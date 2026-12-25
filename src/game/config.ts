@@ -1,4 +1,5 @@
 // Every tuning number from the plan's Difficulty table lives here.
+import type { BotKind } from './laser';
 
 export type DifficultyId = 'recruit' | 'standard' | 'veteran';
 
@@ -43,4 +44,11 @@ export const SHARED = {
   rushSeconds: 45,
   cooldownScale: 0.25,
   accuracy: { deadOn: 0.05, good: 0.12 },
+};
+
+/** Orbital Laser: how long it burns, how wide it is (meters), and what is waiting below. */
+export const LASER: Record<DifficultyId, { seconds: number; radius: number; bots: Record<BotKind, number> }> = {
+  recruit: { seconds: 18, radius: 2.7, bots: { trooper: 8, berserker: 1, devastator: 1, strider: 1, hulk: 1, tank: 0, fabricator: 0 } },
+  standard: { seconds: 16, radius: 2.3, bots: { trooper: 9, berserker: 2, devastator: 2, strider: 1, hulk: 1, tank: 1, fabricator: 0 } },
+  veteran: { seconds: 16, radius: 2, bots: { trooper: 10, berserker: 3, devastator: 2, strider: 2, hulk: 1, tank: 1, fabricator: 1 } },
 };

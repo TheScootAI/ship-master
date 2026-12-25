@@ -1,0 +1,19 @@
+// Saves pictures of a laser run: node tests/look.mjs <name> <phone|small|land|desk> <level> <seed> <t,t,t> [webgl]
+// Needs the development server (npm run dev -- --port 4602). Software drawing: right picture, wrong speed.
+import { chromium } from 'playwright-core';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const SIZES = { phone: [390, 763, 2], small: [320, 568, 2], land: [844, 390, 2], desk: [1440, 900, 1], close: [390, 763, 3] };
+const [name, size, level, seed, times, api] = process.argv.slice(2);
+const [w, h, ratio] = SIZES[size];
+const args = api === 'webgl' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  : ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader', '--disable-vulkan-surface'];
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args });
+const page = await browser.newPage({ viewport: { width: w, height: h } });
+page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
+page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|404|No available/.test(m.text()) && console.log(m.text().slice(0, 500)));
+await page.goto(process.env.URL ?? 'http://localhost:4602/tests/look.html');
+await page.waitForFunction(() => window.ready);
+const shots = await page.evaluate((s) => window.shoot(s), { w, h, ratio, level, seed: +seed, steer: 'auto', times: times.split(',').map(Number) });
+mkdirSync('shots', { recursive: true });
+shots.forEach((s, i) => writeFileSync(`shots/${name}-${i}.png`, Buffer.from(s.split(',')[1], 'base64')));
+await browser.close();

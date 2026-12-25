@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, sizes, keyboard to run only that part.
+// Add one of Recruit, Standard, Veteran, touch, laser, sizes, keyboard to run only that part.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -8,21 +8,22 @@ const page_url = process.env.URL ?? new URL('../dist/index.html', import.meta.ur
 const data = JSON.parse(readFileSync(new URL('../src/data/stratagems.json', import.meta.url)));
 const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
-// The touch part times real flicks. Drawing the 3D room without a graphics chip starves them,
-// so it runs on the plain background, which also checks the game plays without 3D.
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: process.argv[2] === 'touch' ? ['--disable-3d-apis'] : [] });
+// Drawing in 3D without a graphics chip is slow, and starves the real flicks the touch part times.
+// These parts run on the plain background, which also checks the game plays without 3D. The rest draw it all.
+const run3d = !['touch', 'Standard', 'Veteran'].includes(process.argv[2]);
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
   const page = await ctx.newPage();
-  page.setDefaultTimeout(4000);
+  page.setDefaultTimeout(run3d ? 20000 : 4000); // drawing in 3D without a graphics chip can hold the page up
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
   await page.goto(page_url);
-  await page.waitForSelector('.card');
+  await page.waitForSelector('.card', { timeout: 20000 });
   const cdp = await ctx.newCDPSession(page);
   const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id = 0]) => ({ x, y, id })) });
   page.drag = async (x, y, dx, dy, steps = 6) => {
@@ -51,7 +52,8 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   await page.locator('.level', { hasText: level }).tap();
   const seen = new Set();
   const start = await page.scrolled();
-  for (let n = 0; n < 24; n++) {
+  const calls = level === 'Recruit' ? 13 : 24; // Recruit also draws the 3D bridge, slow without a graphics chip
+  for (let n = 0; n < calls; n++) {
     const code = await page.code();
     const want = same(code);
     seen.add(want.id);
@@ -75,6 +77,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     await wait(160);
     const [x, y] = await page.mid(`[data-id=${pick}] .face`);
     await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
+    if (pick === 'laser' && level === 'Recruit') { await page.waitForSelector('.console.away'); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
     await page.waitForFunction((k) => document.querySelector('.tally dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
@@ -83,7 +86,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     if (n === 2 || n === 3) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-result${n}.png` }); }
   }
   assert.equal(seen.size, 12);
-  assert.match(await page.locator('.tally dd').first().innerText(), /23\s*of 24/);
+  assert.match(await page.locator('.tally dd').first().innerText(), new RegExp(`${calls - 1}\\s*of ${calls}`));
   assert.deepEqual(page.errors, []);
   console.log(`ok  ${level}: all 12 codes locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
   await page.context().close();
@@ -165,7 +168,49 @@ if (run('touch')) {
   console.log('ok  rack drags scroll only the rack; request switching, two thumbs, pause and codes work');
 }
 
-// 3. Every layout: nothing cut off, nothing overlapping, thumbs-sized keys.
+// 3. The laser: steer it, pause it, burn things, come back.
+const laser = [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filter(() => run('laser'));
+for (const [w, h, touch] of laser) {
+  const page = await open(w, h, !!touch);
+  await page.locator('.practice').click({ timeout: 20000 });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.laser')).opacity === '1', null, { timeout: 20000 });
+  const left = async () => +(await page.locator('.clock b').innerText());
+  // Sweep the field from side to side, the way a player hunting for bots would.
+  const began = Date.now();
+  let paused = false, x = w / 2, y = h / 2;
+  if (touch) await page.touch('touchStart', [[x, y]]);
+  for (;;) {
+    if (await page.locator('.verdict').count()) break;
+    const a = (Date.now() - began) / 750; // about as fast as the laser can follow
+    x = w / 2 + w * 0.4 * Math.sin(a); y = h * 0.45 + h * 0.28 * Math.sin(a * 0.37);
+    if (touch) await page.touch('touchMove', [[x, y]]); else await page.mouse.move(x, y);
+    await wait(40);
+    if (paused || (await left()) > 11) continue;
+    paused = true;
+    if (touch) await page.touch('touchEnd', []);
+    await page.screenshot({ path: `${shots}laser-${w}x${h}.png` });
+    const cut = await page.evaluate(() => [...document.querySelectorAll('.laser .top, .laser .bottom, .laser .top button')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight; }).length);
+    assert.equal(cut, 0, 'a readout is off the screen');
+    await page.locator('.laser button').click();
+    await page.waitForSelector('.sheet.paused');
+    const held = await left();
+    await wait(600);
+    assert.equal(await left(), held, 'the clock ran while paused');
+    await page.locator('.go').click();
+    if (touch) await page.touch('touchStart', [[x, y]]);
+  }
+  if (touch) await page.touch('touchEnd', []);
+  const [, killed, of] = (await page.locator('.laser .bottom strong').innerText()).match(/(\d+)\s*of (\d+)/);
+  assert.ok(+killed > 0, 'sweeping the whole field burned nothing');
+  await page.screenshot({ path: `${shots}laser-${w}x${h}-end.png` });
+  await page.locator('.practice').waitFor({ timeout: 20000 });
+  assert.match(await page.locator('.practice').innerText(), new RegExp(`${killed} of ${of}`));
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  laser ${w}x${h}: ${killed} of ${of} burned, paused and came back`);
+  await page.context().close();
+}
+
+// 4. Every layout: nothing cut off, nothing overlapping, thumbs-sized keys.
 for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 553, 1], [360, 560, 1], [320, 568, 1], [844, 390, 1], [667, 375, 1], [820, 1180, 1], [1024, 640, 0], [1440, 900, 0], [1920, 1080, 0]].filter(() => run('sizes'))) {
   const page = await open(w, h, !!touch);
   await page.locator('.level', { hasText: 'Veteran' }).click();
@@ -187,7 +232,7 @@ for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 
   await page.context().close();
 }
 
-// 4. Desktop with only a keyboard.
+// 5. Desktop with only a keyboard.
 if (run('keyboard')) {
   const page = await open(1280, 800, false);
   await page.locator('.level', { hasText: 'Standard' }).click();
@@ -207,6 +252,8 @@ if (run('keyboard')) {
     }
     if (n === 1) await page.screenshot({ path: `${shots}desktop-decoded.png` });
     await page.keyboard.press('Enter');
+    if (data[want].id === 'laser') { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); }
+    await page.waitForSelector('.console:not(.away)', { timeout: 60000 });
     await page.waitForSelector('.arrows');
     await wait(100);
   }

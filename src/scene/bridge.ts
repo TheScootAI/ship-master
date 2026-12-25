@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three/webgpu';
 import { Rng } from '../game/rng';
 import type { Beam } from '../game/stratagems';
 import { paintBanner, paintBeam, paintCabinet, paintDisplay, paintGlow } from './displays';
@@ -11,6 +11,9 @@ export interface ViewRect { x: number; y: number; w: number; h: number }
 const BEAM_COLOR = { red: 0xff5a34, blue: 0x62bcff };
 const SKY = { w: 72, h: 36, y: 2.6, z: -46 };
 const WINDOW_Z = -12;
+/** Which crew screen shows the mini-games: the middle station's left one. */
+const MONITOR = 4;
+const ZOOM_SECONDS = 0.95;
 
 /**
  * The bridge as you see it from your seat: the crew pit below, the big
@@ -18,15 +21,16 @@ const WINDOW_Z = -12;
  * the page itself, drawn over the bottom of this.
  */
 export class BridgeScene {
-  private renderer: T.WebGLRenderer;
-  private scene = new T.Scene();
-  private camera = new T.PerspectiveCamera(50, 1, 0.1, 100);
+  readonly scene = new T.Scene();
+  readonly camera = new T.PerspectiveCamera(50, 1, 0.04, 100);
   private planet = new PlanetPainter();
   private sky: T.CanvasTexture;
   private beams = new Map<number, { group: T.Group; mats: T.Material[]; mark: BeamMark; born: number }>();
   private glow = new T.CanvasTexture(paintGlow());
   private beamTex = new T.CanvasTexture(paintBeam());
   private crew: { body: T.Object3D; head: T.Object3D; phase: number }[] = [];
+  private monitor!: { mat: T.MeshBasicMaterial; face: T.Mesh; idle: T.Texture; halo: T.MeshBasicMaterial };
+  private near = 0; // 0 in your seat, 1 with the monitor filling the view
   private screens: { mat: T.MeshBasicMaterial; phase: number }[] = [];
   private pods = new Pods(this.glow);
   private alarm = new T.PointLight(0xff3a1c, 0, 14, 1.4);
@@ -39,12 +43,7 @@ export class BridgeScene {
   private jolt = 0;
   private look = { x: 0, y: 0, tx: 0, ty: 0 };
 
-  constructor(canvas: HTMLCanvasElement) {
-    const context = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power' });
-    if (!context) throw new Error('No 3D graphics here');
-    this.renderer = new T.WebGLRenderer({ canvas, context });
-    this.renderer.toneMapping = T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.25;
+  constructor() {
     this.scene.background = new T.Color(0x020304);
     this.scene.fog = new T.Fog(0x071214, 7, 30);
     this.sky = new T.CanvasTexture(this.planet.canvas);
@@ -52,11 +51,19 @@ export class BridgeScene {
     this.build();
   }
 
-  resize(w: number, h: number, view: ViewRect, pixelRatio: number): void {
+  resize(w: number, h: number, view: ViewRect): void {
     this.size = { w, h };
     this.view = view;
-    this.renderer.setPixelRatio(pixelRatio);
-    this.renderer.setSize(w, h, false);
+  }
+
+  get zoomedIn(): boolean { return this.near === 1; }
+  get zooming(): boolean { return this.near > 0 && this.near < 1; }
+
+  /** Moves toward the crew monitor, which shows `feed`, or back to your seat. */
+  zoom(inside: boolean, dt: number, still: boolean, feed: T.Texture): void {
+    this.near = still ? +inside : Math.max(0, Math.min(1, this.near + ((inside ? 1 : -1) * dt) / ZOOM_SECONDS));
+    const { mat, idle } = this.monitor, map = this.near > 0 ? feed : idle;
+    if (mat.map !== map) mat.map = map;
   }
 
   lookToward(x: number, y: number): void { this.look.tx = x; this.look.ty = y; }
@@ -85,8 +92,8 @@ export class BridgeScene {
     if (kind === 'slip') this.alarm.intensity = Math.max(this.alarm.intensity, 9);
   }
 
-  /** `still` draws the room without any motion. */
-  render(dt: number, still: boolean): void {
+  /** Moves everything on by `dt` seconds. `still` leaves the room without any motion. */
+  update(dt: number, still: boolean): void {
     this.time += still ? 0 : dt;
     const t = this.time;
     if (this.lastSky < 0 || t - this.lastSky > 0.1) { this.planet.paint(t); this.sky.needsUpdate = true; this.lastSky = t; }
@@ -112,6 +119,8 @@ export class BridgeScene {
       }
       for (const s of this.screens) s.mat.color.setScalar(0.7 + 0.06 * Math.sin(t * 2.1 + s.phase) + 0.03 * Math.sin(t * 13 + s.phase * 3));
     }
+    if (this.near > 0) this.monitor.mat.color.setScalar(1);
+    this.monitor.halo.opacity = 0.26 * (1 - Math.min(1, this.near * 1.6)); // up close the glow would only fog the picture
 
     this.look.x += (this.look.tx - this.look.x) * Math.min(1, dt * 3);
     this.look.y += (this.look.ty - this.look.y) * Math.min(1, dt * 3);
@@ -120,18 +129,31 @@ export class BridgeScene {
       this.look.x * 0.32 + 0.05 * Math.sin(t * 0.23) + shake * Math.sin(t * 61),
       2.05 - this.look.y * 0.12 + 0.025 * Math.sin(t * 0.37) + shake * Math.sin(t * 73), 0);
     this.camera.lookAt(this.look.x * 0.9, 1.62, WINDOW_Z);
+    if (this.near > 0) {
+      const { face } = this.monitor, n = this.near, ease = n * n * (3 - 2 * n);
+      const at = face.getWorldPosition(new T.Vector3());
+      const cover = Math.min((0.82 * this.focal()) / this.size.w, (0.56 * this.focal()) / this.size.h);
+      const seat = this.camera.position.clone(), out = new T.Vector3(0, 0, 1).applyQuaternion(face.getWorldQuaternion(new T.Quaternion())), stop = at.clone().addScaledVector(out, cover);
+      // Slides sideways first, so it passes beside the operator and not through them.
+      this.camera.position.set(T.MathUtils.lerp(seat.x, stop.x, 1 - (1 - ease) ** 3), T.MathUtils.lerp(seat.y, stop.y, ease), T.MathUtils.lerp(seat.z, stop.z, ease));
+      this.camera.lookAt(T.MathUtils.lerp(this.look.x * 0.9, at.x, ease), T.MathUtils.lerp(1.62, at.y - out.y, ease), T.MathUtils.lerp(WINDOW_Z, at.z - out.z, ease));
+    }
     this.camera.rotateZ(0.006 * Math.sin(t * 0.19) + shake * 0.12 * Math.sin(t * 47));
     this.aim();
-    this.renderer.render(this.scene, this.camera);
   }
 
   /** Points the lens so the open part of the page looks down the bridge. */
   private aim(): void {
-    const { w, h } = this.size, v = this.view;
-    const focal = Math.max(v.w * (v.w > v.h * 2.2 ? 0.7 : 0.92), v.h * 1.18);
+    const { w, h } = this.size, v = this.view, focal = this.focal();
+    const seat = 1 - this.near * this.near * (3 - 2 * this.near); // the monitor ends up in the middle of the page
     this.camera.aspect = w / h;
     this.camera.fov = 2 * T.MathUtils.RAD2DEG * Math.atan(h / 2 / focal);
-    this.camera.setViewOffset(w, h, w / 2 - (v.x + v.w / 2), h / 2 - (v.y + v.h / 2), w, h);
+    this.camera.setViewOffset(w, h, (w / 2 - (v.x + v.w / 2)) * seat, (h / 2 - (v.y + v.h / 2)) * seat, w, h);
+  }
+
+  private focal(): number {
+    const v = this.view;
+    return Math.max(v.w * (v.w > v.h * 2.2 ? 0.7 : 0.92), v.h * 1.18);
   }
 
   private addBeam(m: BeamMark): void {
@@ -239,8 +261,11 @@ export class BridgeScene {
       const mat = new T.MeshBasicMaterial({ map: tex });
       const g = new T.Group();
       box(w + 0.1, h + 0.1, 0.1, dark, 0, 0, -0.07, g);
-      g.add(new T.Mesh(new T.PlaneGeometry(w, h), mat));
-      const halo = new T.Mesh(new T.PlaneGeometry(w * 2.6, h * 2.8), new T.MeshBasicMaterial({ map: this.glow, color: 0x8a7a1c, transparent: true, opacity: 0.26, blending: T.AdditiveBlending, depthWrite: false }));
+      const face = new T.Mesh(new T.PlaneGeometry(w, h), mat);
+      g.add(face);
+      const light = new T.MeshBasicMaterial({ map: this.glow, color: 0x8a7a1c, transparent: true, opacity: 0.26, blending: T.AdditiveBlending, depthWrite: false });
+      if (n === MONITOR) this.monitor = { mat, face, idle: tex, halo: light };
+      const halo = new T.Mesh(new T.PlaneGeometry(w * 2.6, h * 2.8), light);
       halo.position.z = 0.05;
       g.add(halo);
       g.position.set(x, y, z); g.rotation.x = tilt;
@@ -273,7 +298,7 @@ export class BridgeScene {
         const head = new T.Group();
         const skull = new T.Mesh(new T.SphereGeometry(0.125, 16, 12), cloth);
         skull.scale.set(0.92, 1.15, 1.05);
-        const cap = new T.Mesh(new T.CylinderGeometry(0.135, 0.13, 0.09, 16), dark);
+        const cap = new T.Mesh(new T.CylinderGeometry(0.135, 0.13, 0.09, 16), cloth);
         cap.position.y = 0.085;
         const band = new T.Mesh(new T.TorusGeometry(0.135, 0.018, 6, 20, Math.PI), trim);
         band.position.y = 0.02;

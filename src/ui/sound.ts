@@ -80,6 +80,28 @@ function rush(from: number, to: number, at: number, len: number, level: number) 
   src.start(t);
 }
 
+let humming: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode } | null = null;
+
+/** The laser's own noise. Call it all the time: it fades itself in and out, and roars while something burns. */
+export function hum(on: boolean, biting: boolean): void {
+  if (!ctx || (!on && !humming)) return;
+  if (!humming || humming.ctx !== ctx) {
+    const level = ctx.createGain(), filter = ctx.createBiquadFilter();
+    level.gain.value = 0;
+    filter.type = 'lowpass';
+    for (const [freq, type] of [[55, 'sawtooth'], [55.7, 'sawtooth'], [110.4, 'square']] as const) {
+      const o = ctx.createOscillator();
+      o.type = type; o.frequency.value = freq;
+      o.connect(filter); o.start();
+    }
+    filter.connect(level).connect(out);
+    humming = { ctx, level, filter };
+  }
+  const t = ctx.currentTime;
+  humming.level.gain.setTargetAtTime(on && !muted ? (biting ? 0.17 : 0.1) : 0, t, 0.06);
+  humming.filter.frequency.setTargetAtTime(biting ? 2400 : 700, t, 0.05);
+}
+
 /** The hatch bangs open and the pod rushes away. */
 export function playLaunch(): void {
   tone(95, 38, 0.05, 0.3, 'square', 0.2);
@@ -94,6 +116,11 @@ export function play(e: GameEvent, step = 0): void {
     case 'decoded': [620, 780, 1040].forEach((f, i) => tone(f, f, i * 0.07, 0.13, 'triangle', 0.2)); return;
     case 'locked-right': tone(130, 50, 0, 0.18, 'square', 0.16); tone(880, 880, 0.1, 0.2, 'triangle', 0.16); return;
     case 'locked-wrong': tone(130, 50, 0, 0.18, 'square', 0.16); tone(300, 140, 0.12, 0.45, 'triangle', 0.2); return;
+    case 'laser-on': rush(300, 5000, 0, 0.5, 0.3); return tone(90, 700, 0, 0.4, 'sawtooth', 0.12);
+    case 'laser-off': return tone(500, 45, 0, 0.7, 'sawtooth', 0.12);
+    case 'kill': rush(3200, 400, 0, 0.22, 0.3); return;
+    case 'big-kill': rush(1800, 80, 0, 0.8, 0.5); return tone(120, 34, 0, 0.5, 'square', 0.22);
+    case 'diver-burned': return tone(760, 180, 0, 0.6, 'sawtooth', 0.16);
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);
   }

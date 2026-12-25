@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three/webgpu';
 import type { PodColor } from '../game/stratagems';
 
 export interface PodMark { id: number; color: PodColor; x: number; /** 0 at the hatch, 1 on the ground. */ fall: number }

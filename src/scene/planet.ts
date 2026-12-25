@@ -2,7 +2,7 @@ import { Rng } from '../game/rng';
 
 const N = 256; // land and cloud texture size, wraps at the edges
 
-function noiseTexture(seed: number): Float32Array {
+export function noiseTexture(seed: number): Float32Array {
   const rng = new Rng(seed);
   const out = new Float32Array(N * N);
   let amp = 0.5;
@@ -22,7 +22,7 @@ function noiseTexture(seed: number): Float32Array {
 }
 const land = noiseTexture(11);
 const cloud = noiseTexture(29);
-const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // Everything is in units of the picture's height.
 const R = 2.3, TOP = 0.42;

@@ -30,6 +30,7 @@ function gameAsking(id: string): Game {
 function finish(g: Game, pick = g.active.stratagemId) {
   byId.get(g.active.stratagemId)!.code.forEach((a) => g.arrow(a));
   g.lock(pick);
+  while (g.run) g.advance(0.25); // the laser has to finish before the next call
 }
 
 describe('stratagem data', () => {
@@ -127,7 +128,7 @@ describe('pods', () => {
     const before = g.drops.length;
     finish(g, 'shield');
     expect(g.drops.at(-1)).toMatchObject({ stratagemId: 'shield', beam: 'red' });
-    finish(g, 'laser');
+    finish(g, 'precision');
     expect(g.drops.length).toBe(before + 1);
   });
   it('gives every supply a pod and no strike one', () => {
@@ -139,6 +140,7 @@ describe('sessions', () => {
   it.each(['recruit', 'standard', 'veteran'] as const)('%s never shows two of the same request', (d) => {
     for (let seed = 0; seed < 50; seed++) {
       const g = new Game(d, seed);
+      g.miniGames = false;
       for (let i = 0; i < 60; i++) {
         expect(new Set(g.requests.map((r) => r.stratagemId)).size).toBe(g.rules.beamsMin);
         finish(g);

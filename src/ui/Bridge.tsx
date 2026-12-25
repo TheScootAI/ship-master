@@ -1,9 +1,9 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Game } from '../game/game';
 import { byId } from '../game/stratagems';
-import { BridgeScene } from '../scene/bridge';
+import { Stage } from '../scene/stage';
 
-const FRAME = 1000 / 30;
+const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at 30 frames a second
 
 interface Props {
   game: Game;
@@ -11,60 +11,72 @@ interface Props {
   /** The part of the page left open, where you look out over your console. */
   view: RefObject<HTMLElement | null>;
   pulse: { kind: 'good' | 'bad' | 'slip' | null; n: number };
+  /** Called with null when there are no 3D graphics here. The rest of the game still plays. */
+  onStage: (stage: Stage | null) => void;
 }
 
-export function Bridge({ game, paused, view, pulse }: Props) {
+export function Bridge({ game, paused, view, pulse, onStage }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const scene = useRef<BridgeScene | null>(null);
+  const stage = useRef<Stage | null>(null);
+  const [life, setLife] = useState(0); // goes up when the graphics chip drops us and we start over
   const live = useRef({ game, paused });
   live.current = { game, paused };
 
   useEffect(() => {
-    let s: BridgeScene;
-    // Without 3D graphics the game still plays, on a plain dark background.
-    try { s = scene.current = new BridgeScene(canvas.current!); } catch { return; }
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let raf = 0, last = 0, ratio = Math.min(devicePixelRatio, 1.75), slow = 0, seen = '';
+    let closed = false, stop = () => {};
+    Stage.open(canvas.current!, () => { if (!closed) setLife((n) => n + 1); }).then((s) => {
+      if (closed) { s.close(); return; }
+      stage.current = s;
+      onStage(s);
+      stop = play(s);
+    }, (e) => { console.warn('No 3D graphics:', e); if (!closed) onStage(null); });
+    return () => { closed = true; stop(); stage.current?.close(); stage.current = null; };
 
-    const layout = () => {
-      const v = view.current!.getBoundingClientRect();
-      s.resize(innerWidth, innerHeight, { x: v.left, y: v.top, w: v.width, h: v.height }, ratio);
-      seen = '';
-    };
-    const frame = (now: number) => {
+    function play(s: Stage): () => void {
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let raf = 0, last = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', warmAt = Infinity;
+      const layout = () => {
+        const v = view.current!.getBoundingClientRect();
+        s.resize(innerWidth, innerHeight, { x: v.left, y: v.top, w: v.width, h: v.height }, ratio);
+        seen = '';
+      };
+      const frame = (now: number) => {
+        raf = requestAnimationFrame(frame);
+        const { game: g, paused: p } = live.current;
+        if (now > warmAt && !g.run && !s.room.zooming) { warmAt = Infinity; s.warmUp(); seen = ''; last = 0; }
+        const busy = !!g.run || s.room.zooming; // full speed whenever you are steering or the camera flies
+        const gap = now - last;
+        if (gap < (busy ? 0 : ROOM_FRAME - 4)) return;
+        last = now;
+        const state = `${g.seed}.${g.version}.${g.activeId}`;
+        const resting = (p || still) && !s.room.zooming && !(g.run && !p) && !(g.drops.length > 0 && !p);
+        if (resting && seen === state) return;
+        seen = resting ? state : '';
+        s.room.setBeams([
+          ...g.requests.map((r) => ({ id: r.id + g.seed, beam: byId.get(r.stratagemId)!.beam, x: r.x, active: r.id === g.activeId })),
+          ...g.drops.map((d) => ({ id: d.requestId + g.seed, beam: d.beam, x: d.x, active: true })),
+        ]);
+        s.room.setPods(g.drops.map((d) => ({
+          id: d.requestId + g.seed, color: byId.get(d.stratagemId)!.pod!, x: d.x, fall: (g.seconds - d.launchedAt) / (d.landsAt - d.launchedAt),
+        })), still);
+        if (warmAt === Infinity && !warmed) { warmed = true; warmAt = now + 250; } // the bridge first, then the shaders it will need
+        s.draw(Math.min(0.1, gap / 1000), still, p, g.run);
+        // Struggling phones get a softer picture instead of a slower one.
+        slow = gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);
+        if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
+      };
+      const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.room.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
+      layout();
+      const ro = new ResizeObserver(layout);
+      ro.observe(view.current!);
+      addEventListener('resize', layout);
+      addEventListener('pointermove', lean);
       raf = requestAnimationFrame(frame);
-      if (now - last < FRAME - 4) return;
-      const gap = now - last;
-      last = now;
-      const { game: g, paused: p } = live.current;
-      const resting = p || still;
-      const state = `${g.seed}.${g.version}.${g.activeId}`;
-      const falling = !p && g.drops.length > 0;
-      if (resting && !falling && seen === state) return;
-      seen = resting ? state : '';
-      s.setBeams([
-        ...g.requests.map((r) => ({ id: r.id + g.seed, beam: byId.get(r.stratagemId)!.beam, x: r.x, active: r.id === g.activeId })),
-        ...g.drops.map((d) => ({ id: d.requestId + g.seed, beam: d.beam, x: d.x, active: true })),
-      ]);
-      s.setPods(g.drops.map((d) => ({
-        id: d.requestId + g.seed, color: byId.get(d.stratagemId)!.pod!, x: d.x, fall: (g.seconds - d.launchedAt) / (d.landsAt - d.launchedAt),
-      })), still);
-      s.render(Math.min(0.1, gap / 1000), resting);
-      // Struggling phones get a softer picture instead of a slower one.
-      slow = gap > 55 ? slow + 1 : Math.max(0, slow - 0.5);
-      if (slow > 12 && ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.7); slow = 0; layout(); }
-    };
-    const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
-    layout();
-    const ro = new ResizeObserver(layout);
-    ro.observe(view.current!);
-    addEventListener('resize', layout);
-    addEventListener('pointermove', lean);
-    raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', layout); removeEventListener('pointermove', lean); };
-  }, [view]);
+      return () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', layout); removeEventListener('pointermove', lean); };
+    }
+  }, [view, onStage, life]);
 
-  useEffect(() => { if (pulse.kind) scene.current?.pulse(pulse.kind); }, [pulse]);
+  useEffect(() => { if (pulse.kind) stage.current?.room.pulse(pulse.kind); }, [pulse]);
 
-  return <canvas ref={canvas} className="bridge" aria-hidden="true" />;
+  return <canvas key={life} ref={canvas} className="bridge" aria-hidden="true" />;
 }

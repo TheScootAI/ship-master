@@ -1,4 +1,5 @@
 import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from './config';
+import { LaserRun, type RunEvent, type RunResult } from './laser';
 import { Rng } from './rng';
 import { STRATAGEMS, byId, decode, type Arrow, type Beam } from './stratagems';
 
@@ -36,7 +37,7 @@ export interface Drop {
   landsAt: number;
 }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed';
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -46,6 +47,13 @@ export class Game {
   readonly rules;
   requests: Request[] = [];
   drops: Drop[] = [];
+  /** The mini-game being played, if any. Calls wait while it runs. */
+  run: LaserRun | null = null;
+  lastRun: (RunResult & { requestId: number }) | null = null;
+  /** Off where there is nothing to show them on. */
+  miniGames = true;
+  /** The screen is wider than it is tall, so mini-games lay their map out that way. */
+  wide = false;
   activeId = 0;
   seconds = 0;
   lastPick: Pick | null = null;
@@ -58,6 +66,7 @@ export class Game {
   private bag: string[] = [];
   private nextId = 1;
   private carry = 0;
+  private runFor = 0;
 
   constructor(readonly difficulty: DifficultyId, readonly seed: number) {
     this.rules = DIFFICULTIES[difficulty];
@@ -76,7 +85,8 @@ export class Game {
     while (this.carry >= SHARED.tickSeconds) {
       this.carry -= SHARED.tickSeconds;
       this.seconds += SHARED.tickSeconds;
-      this.active.workSeconds += SHARED.tickSeconds;
+      if (this.run) this.stepRun(this.run);
+      else this.active.workSeconds += SHARED.tickSeconds;
       if (this.drops.some((d) => d.landsAt <= this.seconds)) {
         this.drops = this.drops.filter((d) => d.landsAt > this.seconds);
         this.changed('landed');
@@ -86,7 +96,7 @@ export class Game {
 
   arrow(dir: Arrow): void {
     const r = this.active;
-    if (r.decodedId) return;
+    if (r.decodedId || this.run) return;
     const code = byId.get(r.stratagemId)!.code;
     if (code[r.entered.length] !== dir) {
       r.entered = [];
@@ -100,13 +110,14 @@ export class Game {
   }
 
   work(requestId: number): void {
-    if (requestId === this.activeId || !this.requests.some((r) => r.id === requestId)) return;
+    if (this.run || requestId === this.activeId || !this.requests.some((r) => r.id === requestId)) return;
     this.activeId = requestId;
     this.changed('switch');
   }
 
   /** Lock in a rack tile, with or without entering the code. A wrong tile is accepted on purpose. */
   lock(stratagemId: string): void {
+    if (this.run) return;
     const r = this.active;
     const last = this.lastPick;
     if (last?.pickedId === stratagemId && this.seconds - last.at < SHARED.doubleTapSeconds) return;
@@ -126,9 +137,30 @@ export class Game {
         launchedAt: this.seconds, landsAt: this.seconds + sent.fallTime,
       }];
     }
+    if (this.miniGames && sent.minigame === 'laser') this.startLaser(r.diver, r.id);
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
     this.activeId = this.requests[0].id;
     this.changed(correct ? 'locked-right' : 'locked-wrong');
+  }
+
+  /** Play the laser on its own, outside a call. */
+  practiceLaser(): void {
+    this.startLaser(this.active.diver, 0);
+    this.changed('switch');
+  }
+
+  private startLaser(diver: string, requestId: number): void {
+    this.lastRun = null;
+    this.runFor = requestId;
+    this.run = new LaserRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+  }
+
+  private stepRun(run: LaserRun): void {
+    for (const e of run.step()) this.changed(e);
+    if (!run.over) return;
+    this.lastRun = { ...run.result, requestId: this.runFor };
+    this.run = null;
+    this.changed('run-done');
   }
 
   private changed(e: GameEvent): void {

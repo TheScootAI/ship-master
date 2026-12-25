@@ -4,7 +4,9 @@ import { Game, type GameEvent } from '../game/game';
 import { STRATAGEMS, byId, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
 import { Bridge } from './Bridge';
+import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
+import { LaserView } from './LaserView';
 import { Pad } from './Pad';
 import { Rack, type RackHandle } from './Rack';
 import { listenForTaps, play, playLaunch, setMuted } from './sound';
@@ -35,6 +37,8 @@ export function App() {
   const [flash, setFlash] = useState<{ kind: GameEvent; n: number }>({ kind: 'switch', n: 0 });
   const rack = useRef<RackHandle>(null);
   const view = useRef<HTMLDivElement>(null);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const practice = useRef(false);
   const running = sheet === null;
 
   useEffect(() => {
@@ -46,11 +50,22 @@ export function App() {
     game.onEvent = (e) => {
       play(e, game.active.entered.length);
       if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod) playLaunch(); }
+      if (e === 'run-done' && practice.current) setSheet('start');
       if (e !== 'landed') setFlash((f) => ({ kind: e, n: f.n + 1 }));
       redraw((n) => n + 1);
       if (e === 'locked-right') setSaved((s) => game.stats.streak > (s.best[game.difficulty] ?? 0)
         ? { ...s, best: { ...s.best, [game.difficulty]: game.stats.streak } } : s);
     };
+  }, [game]);
+
+  // Without 3D graphics there is no monitor to play on, so strikes just count.
+  useEffect(() => { game.miniGames = !!stage; }, [game, stage]);
+
+  useEffect(() => {
+    const shape = () => { game.wide = innerWidth > innerHeight; };
+    shape();
+    addEventListener('resize', shape);
+    return () => removeEventListener('resize', shape);
   }, [game]);
 
   // The clock only runs while you are playing.
@@ -78,9 +93,19 @@ export function App() {
   // Keyboard: arrows enter the code, then move along the rack. Q and E move along it any time. Enter locks in.
   useEffect(() => {
     if (!running) return;
+    // During a mini-game the same keys steer for as long as they are held.
+    const held = new Set<Arrow>();
+    const steer = () => { if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
+    const lift = (e: KeyboardEvent) => { const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
+    window.addEventListener('keyup', lift);
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (game.run) {
+        if (dir) { e.preventDefault(); held.add(dir); steer(); }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
       if (dir) {
         e.preventDefault();
         if (!game.active.decodedId) { if (!e.repeat) game.arrow(dir); }
@@ -94,12 +119,21 @@ export function App() {
       } else if (e.key === 'Escape') setSheet('paused');
     };
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    return () => { held.clear(); steer(); window.removeEventListener('keyup', lift); window.removeEventListener('keydown', key); };
   }, [game, running]);
 
   const begin = (level: DifficultyId) => {
     setSaved((s) => ({ ...s, level }));
+    practice.current = false;
     setGame(newGame(level));
+    setSheet(null);
+  };
+  const practiceLaser = () => {
+    const g = newGame(saved.level);
+    g.wide = innerWidth > innerHeight;
+    g.practiceLaser();
+    practice.current = true;
+    setGame(g);
     setSheet(null);
   };
   const resume = () => setSheet(null);
@@ -115,8 +149,8 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}`}>
-      <Bridge game={game} paused={!running} view={view} pulse={pulse} />
+    <main className={`console${running ? '' : ' covered'}${game.run ? ' away' : ''}`}>
+      <Bridge game={game} paused={!running} view={view} pulse={pulse} onStage={setStage} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
@@ -142,9 +176,11 @@ export function App() {
       </nav>
 
       <div className="window" ref={view}>
-        {pick && (
+        {pick && !game.run && !practice.current && (
           <p key={pick.requestId} className={pick.correct ? 'result good' : 'result bad'} role="status">
-            {pick.correct
+            {game.lastRun?.requestId === pick.requestId
+              ? <><b>{game.lastRun.destroyed} of {game.lastRun.total}</b> destroyed{game.lastRun.diverBurned ? `, and ${pick.diver}` : ` for ${pick.diver}`}</>
+              : pick.correct
               ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {pick.seconds.toFixed(1)} s</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
@@ -182,6 +218,8 @@ export function App() {
         <div><dt>Streak</dt><dd>{stats.streak}<small> best {saved.best[game.difficulty] ?? 0}</small></dd></div>
       </dl>
 
+      {stage && <LaserView game={game} field={stage.field} paused={!running} onPause={() => setSheet('paused')} />}
+
       {sheet && (
         <div className={`sheet ${sheet}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : 'Ship Master'}>
           {sheet === 'codes' ? (
@@ -214,6 +252,10 @@ export function App() {
                   <b>{DIFFICULTIES[id].label}</b><span>{DIFFICULTIES[id].blurb}</span>
                 </button>
               ))}
+              {stage && <button type="button" className="level practice" onClick={practiceLaser}>
+                <b>Practice the laser</b>
+                <span>{practice.current && game.lastRun ? `Last run: ${game.lastRun.destroyed} of ${game.lastRun.total} destroyed.` : 'Steer it over the bots from above.'}</span>
+              </button>}
             </div>
           )}
         </div>
