@@ -3,9 +3,9 @@ import { DIFFICULTIES, type DifficultyId } from '../game/config';
 import { Game, type GameEvent } from '../game/game';
 import { STRATAGEMS, byId, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
+import { Bridge } from './Bridge';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
-import { Porthole } from './Porthole';
 import { Rack, type RackHandle } from './Rack';
 import { play, setMuted, wakeSound } from './sound';
 
@@ -33,6 +33,7 @@ export function App() {
   const [, redraw] = useState(0);
   const [flash, setFlash] = useState<{ kind: GameEvent; n: number }>({ kind: 'switch', n: 0 });
   const rack = useRef<RackHandle>(null);
+  const view = useRef<HTMLDivElement>(null);
   const running = sheet === null;
 
   useEffect(() => {
@@ -103,6 +104,10 @@ export function App() {
 
   const pick = game.lastPick;
   const stamp = useMemo(() => pick && { id: pick.pickedId, correct: pick.correct, n: pick.requestId }, [pick]);
+  const pulse = useMemo(() => ({
+    kind: flash.kind === 'locked-right' ? 'good' as const : flash.kind === 'locked-wrong' ? 'bad' as const : flash.kind === 'wrong-arrow' ? 'slip' as const : null,
+    n: flash.n,
+  }), [flash]);
   const { stats } = game;
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
     : flash.kind === 'too-early' ? 'Enter the code first.'
@@ -110,6 +115,8 @@ export function App() {
 
   return (
     <main className={`console${running ? '' : ' covered'}`} onPointerDown={wakeSound}>
+      <Bridge game={game} paused={!running} view={view} pulse={pulse} />
+      <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
         <button type="button" onClick={() => setSheet('codes')}>Codes</button>
@@ -123,7 +130,9 @@ export function App() {
         {game.requests.map((r) => {
           const s = byId.get(r.stratagemId)!;
           return (
-            <button key={r.id} type="button" className={`chip ${s.beam}`} aria-pressed={r.id === active.id} onClick={() => game.work(r.id)}>
+            // Switches on touch: right after a flick of the rack, phones can swallow the click.
+            <button key={r.id} type="button" className={`chip ${s.beam}`} aria-pressed={r.id === active.id}
+              onPointerDown={() => game.work(r.id)} onClick={() => game.work(r.id)}>
               <span className="who">{r.diver}</span>
               <span className="code">{s.code.map((a, i) => <ArrowGlyph key={i} dir={a} />)}</span>
             </button>
@@ -131,8 +140,7 @@ export function App() {
         })}
       </nav>
 
-      <div className="window">
-        <Porthole game={game} paused={!running} />
+      <div className="window" ref={view}>
         {pick && (
           <p key={pick.requestId} className={pick.correct ? 'result good' : 'result bad'} role="status">
             {pick.correct

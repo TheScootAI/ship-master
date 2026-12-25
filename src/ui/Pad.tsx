@@ -49,7 +49,7 @@ export function Pad({ onArrow, dimmed }: { onArrow: (a: Arrow) => void; dimmed: 
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
       <div className="cross">
         {KEYS.map((dir) => (
-          <button key={dir} type="button" data-dir={dir} className={`key ${dir}${down === dir ? ' down' : ''}`} aria-label={dir}
+          <button key={dir} type="button" data-dir={dir} className={`key ${dir}${down === dir ? ' pressed' : ''}`} aria-label={dir}
             onClick={(e) => { if (e.detail === 0) onArrow(dir); /* screen readers and switch controls */ }}>
             <ArrowGlyph dir={dir} />
           </button>

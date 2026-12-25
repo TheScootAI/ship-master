@@ -8,7 +8,9 @@ const page_url = process.env.URL ?? new URL('../dist/index.html', import.meta.ur
 const data = JSON.parse(readFileSync(new URL('../src/data/stratagems.json', import.meta.url)));
 const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
+// The touch part times real flicks. Drawing the 3D room without a graphics chip starves them,
+// so it runs on the plain background, which also checks the game plays without 3D.
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: process.argv[2] === 'touch' ? ['--disable-3d-apis'] : [] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
