@@ -1,6 +1,6 @@
 # Ship Master
 
-You run the bridge console of a destroyer in orbit. Divers call from the surface in arrow codes. Enter the code, pick the matching payload from the rack, and (in later steps) ready it, aim it and launch it.
+You run the bridge console of a destroyer in orbit. Divers call from the surface in arrow codes. Pick the matching payload from the rack (entering the code reveals which one it is), and (in later steps) ready it, aim it and launch it.
 
 This is step 1 of 6: codes and the launch rack.
 

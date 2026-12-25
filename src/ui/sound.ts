@@ -67,7 +67,6 @@ export function play(e: GameEvent, step = 0): void {
     case 'decoded': [620, 780, 1040].forEach((f, i) => tone(f, f, i * 0.07, 0.13, 'triangle', 0.2)); return;
     case 'locked-right': tone(130, 50, 0, 0.18, 'square', 0.16); tone(880, 880, 0.1, 0.2, 'triangle', 0.16); return;
     case 'locked-wrong': tone(130, 50, 0, 0.18, 'square', 0.16); tone(300, 140, 0.12, 0.45, 'triangle', 0.2); return;
-    case 'too-early': return tone(200, 180, 0, 0.08, 'square', 0.08);
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);
   }
 }

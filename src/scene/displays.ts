@@ -1,3 +1,4 @@
+import skullUrl from './winged-skull.png';
 import { Rng } from '../game/rng';
 
 const LIT = '#f2dc4e', MID = '#a5942c', LOW = '#4d450f', HOT = '#ff8a2e';
@@ -54,21 +55,23 @@ export function paintCabinet(seed: number): HTMLCanvasElement {
   return c;
 }
 
-/** The ship's own banner: an anchor under a star. */
-export function paintBanner(): HTMLCanvasElement {
+/** A hanging banner with the winged skull on it. The picture arrives a moment later: `ready` says when. */
+export function paintBanner(ready: () => void): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = 128; c.height = 512;
+  c.width = 320; c.height = 1024;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#14150f'; g.fillRect(0, 0, 128, 512);
-  g.fillStyle = '#b98a1d'; g.fillRect(6, 0, 5, 512); g.fillRect(117, 0, 5, 512); g.fillRect(18, 0, 3, 380); g.fillRect(107, 0, 3, 380); g.fillRect(0, 494, 128, 18);
-  g.translate(64, 400);
-  g.fillStyle = g.strokeStyle = '#e9dcae';
-  g.beginPath();
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? 6 : 15; g.lineTo(Math.cos(a) * q, Math.sin(a) * q - 30); }
-  g.fill();
-  g.lineWidth = 6; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(0, -10); g.lineTo(0, 44); g.moveTo(-14, 2); g.lineTo(14, 2); g.stroke();
-  g.beginPath(); g.arc(0, 18, 27, 0.25, Math.PI - 0.25); g.stroke();
+  g.fillStyle = '#14150f'; g.fillRect(0, 0, 320, 1024);
+  g.fillStyle = '#b98a1d';
+  for (const x of [10, 300]) g.fillRect(x, 0, 10, 1024);
+  for (const x of [34, 280]) g.fillRect(x, 0, 6, 740);
+  g.fillRect(0, 988, 320, 36);
+  const skull = new Image();
+  skull.onload = () => {
+    const w = 264, h = (w * skull.height) / skull.width;
+    g.drawImage(skull, 160 - w / 2, 860 - h / 2, w, h);
+    ready();
+  };
+  skull.src = skullUrl;
   return c;
 }
 

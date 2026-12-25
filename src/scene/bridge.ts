@@ -293,11 +293,12 @@ export class BridgeScene {
     this.crew.push({ body: new T.Group(), head, phase: 4 });
 
     // Banners.
-    const bannerTex = new T.CanvasTexture(paintBanner());
+    const bannerTex: T.CanvasTexture = new T.CanvasTexture(paintBanner(() => { bannerTex.needsUpdate = true; }));
     bannerTex.colorSpace = T.SRGBColorSpace;
+    bannerTex.anisotropy = 4;
     const banner = new T.MeshStandardMaterial({ map: bannerTex, roughness: 0.95, emissive: 0xffffff, emissiveMap: bannerTex, emissiveIntensity: 0.22 });
     for (const [x, z] of [[-4.55, -7.4], [5.0, -7.4]]) {
-      const b = new T.Mesh(new T.PlaneGeometry(0.95, 3.8), banner);
+      const b = new T.Mesh(new T.PlaneGeometry(1.19, 3.8), banner);
       b.position.set(x, 4.1, z);
       scene.add(b);
     }

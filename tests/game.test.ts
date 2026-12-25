@@ -76,10 +76,25 @@ describe('entering codes', () => {
 });
 
 describe('locking a tile', () => {
-  it('refuses before the code is in', () => {
+  it('works without entering the code', () => {
     const g = new Game('recruit', 1);
-    g.lock(g.active.stratagemId);
-    expect(g.stats.calls).toBe(0);
+    const asked = g.active.stratagemId;
+    g.arrow(byId.get(asked)!.code[0]);
+    g.lock(asked);
+    expect(g.lastPick).toMatchObject({ askedId: asked, correct: true });
+    expect(g.stats).toMatchObject({ calls: 1, correct: 1, streak: 1, slips: 0 });
+    expect(g.active.entered).toEqual([]);
+  });
+  it('does not let a double tap answer the next call', () => {
+    const g = new Game('recruit', 1);
+    const asked = g.active.stratagemId;
+    g.lock(asked);
+    g.advance(0.2);
+    g.lock(asked);
+    expect(g.stats.calls).toBe(1);
+    g.advance(0.25); g.advance(0.25);
+    g.lock(asked);
+    expect(g.stats.calls).toBe(2);
   });
   it('accepts a wrong tile and records it', () => {
     const g = gameAsking('resupply');

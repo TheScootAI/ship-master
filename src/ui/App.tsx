@@ -74,7 +74,7 @@ export function App() {
   const { help } = game.rules;
   const arrow = useCallback((a: Arrow) => game.arrow(a), [game]);
 
-  // Keyboard: arrows enter the code, then move along the rack. Enter locks in.
+  // Keyboard: arrows enter the code, then move along the rack. Q and E move along it any time. Enter locks in.
   useEffect(() => {
     if (!running) return;
     const key = (e: KeyboardEvent) => {
@@ -84,7 +84,8 @@ export function App() {
         e.preventDefault();
         if (!game.active.decodedId) { if (!e.repeat) game.arrow(dir); }
         else if (dir === 'left' || dir === 'right') rack.current?.step(dir === 'left' ? -1 : 1);
-      } else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); rack.current?.lockCenter(); }
+      } else if (/^[qe]$/i.test(e.key)) rack.current?.step(e.key.toLowerCase() === 'q' ? -1 : 1);
+      else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); rack.current?.lockCenter(); }
       else if (e.key === 'Tab' && game.requests.length > 1) {
         e.preventDefault();
         const at = game.requests.findIndex((r) => r.id === game.activeId);
@@ -110,8 +111,7 @@ export function App() {
   }), [flash]);
   const { stats } = game;
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
-    : flash.kind === 'too-early' ? 'Enter the code first.'
-    : active.entered.length ? 'Keep going.' : `${active.diver} is calling. Enter the code.`;
+    : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
     <main className={`console${running ? '' : ' covered'}`}>
@@ -153,10 +153,10 @@ export function App() {
       <section key={`r${active.id}`} className={`readout ${byId.get(active.stratagemId)!.beam}`} aria-label="Computer">
         {decoded ? (
           <div className="decoded">
-            {help !== 'accepted-only' && iconFor(decoded) && <img src={iconFor(decoded)} alt="" />}
+            {iconFor(decoded) && <img src={iconFor(decoded)} alt="" />}
             <div>
-              <strong>{help === 'accepted-only' ? 'Accepted' : decoded.name}</strong>
-              <span>{help === 'light-tile' ? 'Tap the lit tile in the rack.' : help === 'name' ? 'Find it in the rack and tap it.' : 'Which one was that? Tap it in the rack.'}</span>
+              <strong>{decoded.name}</strong>
+              <span>{help === 'light-tile' ? 'Tap the lit tile in the rack.' : 'Find it in the rack and tap it.'}</span>
             </div>
           </div>
         ) : (
@@ -171,7 +171,7 @@ export function App() {
         )}
       </section>
 
-      <Rack ref={rack} open={!!decoded} litId={help === 'light-tile' ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
+      <Rack ref={rack} litId={help === 'light-tile' ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
 
       <Pad onArrow={arrow} dimmed={!!decoded} />
 
@@ -197,7 +197,7 @@ export function App() {
               <p className="credit">
                 Icons from the <a href="https://helldivers.wiki.gg/wiki/Stratagems" target="_blank" rel="noreferrer">Helldivers Wiki</a>,
                 {' '}<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>.
-                Original art by Arrowhead Game Studios. Ship Master is an unofficial fan game.
+                Original icon and skull art by Arrowhead Game Studios. Ship Master is an unofficial fan game.
               </p>
               <button type="button" className="go" onClick={() => (stats.calls || active.workSeconds ? resume() : setSheet('start'))}>Back to the bridge</button>
             </div>
@@ -205,7 +205,7 @@ export function App() {
             <div className="card">
               <h2>{sheet === 'start' ? 'Ship Master' : 'Paused'}</h2>
               {sheet === 'start'
-                ? <p>Divers call from the surface in arrows. Enter the code, then tap the matching tile in the rack. Red explodes. Blue delivers.</p>
+                ? <p>Divers call from the surface in arrows. If you know the code, tap its tile in the rack. If not, enter it and the computer reveals the answer. Red explodes. Blue delivers.</p>
                 : <button type="button" className="go" onClick={resume}>Resume</button>}
               <h3>{sheet === 'start' ? 'Choose a shift' : 'Or start again'}</h3>
               {LEVELS.map((id) => (

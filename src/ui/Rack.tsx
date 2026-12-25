@@ -6,7 +6,6 @@ export interface RackHandle { step: (by: number) => void; lockCenter: () => void
 
 interface Props {
   ref: Ref<RackHandle>;
-  open: boolean;
   /** Recruit only: the tile the computer lights up. */
   litId: string | null;
   stamp: { id: string; correct: boolean; n: number } | null;
@@ -17,7 +16,7 @@ interface Props {
 const SPINNING = 0.35;
 
 /** A native sideways scroller. The middle tile is the one that fires. */
-export function Rack({ ref, open, litId, stamp, onLock }: Props) {
+export function Rack({ ref, litId, stamp, onLock }: Props) {
   const strip = useRef<HTMLDivElement>(null);
   const scroll = useRef({ left: 0, at: 0, speed: 0 });
   const press = useRef<{ id: string; x: number; y: number; left: number } | null>(null);
@@ -58,7 +57,7 @@ export function Rack({ ref, open, litId, stamp, onLock }: Props) {
   const litSide = litAt < 0 || Math.abs(litAt - center) <= reach ? '' : litAt < center ? ' lit-left' : ' lit-right';
 
   return (
-    <section className={`rack${open ? ' open' : ''}${litSide}`} aria-label="Launch rack">
+    <section className={`rack${litSide}`} aria-label="Launch rack">
       <button type="button" className="nudge" aria-label="Previous tile" onClick={() => goTo(center - 1)}>‹</button>
       <div className="strip" ref={strip}
         onScroll={(e) => {

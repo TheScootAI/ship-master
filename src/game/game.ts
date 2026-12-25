@@ -25,10 +25,10 @@ export interface Pick {
   at: number;
 }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'too-early' | 'switch';
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch';
 
 /**
- * Step 1 of the game: requests arrive, codes are entered, a tile is picked.
+ * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
  * No browser code in here. Same seed + same inputs = same session.
  */
 export class Game {
@@ -89,10 +89,11 @@ export class Game {
     this.changed('switch');
   }
 
-  /** Lock in a rack tile. A wrong tile is accepted on purpose. */
+  /** Lock in a rack tile, with or without entering the code. A wrong tile is accepted on purpose. */
   lock(stratagemId: string): void {
     const r = this.active;
-    if (!r.decodedId) return this.changed('too-early');
+    const last = this.lastPick;
+    if (last?.pickedId === stratagemId && this.seconds - last.at < SHARED.doubleTapSeconds) return;
     const correct = stratagemId === r.stratagemId;
     this.lastPick = {
       requestId: r.id, diver: r.diver, askedId: r.stratagemId, pickedId: stratagemId,

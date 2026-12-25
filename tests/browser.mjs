@@ -56,16 +56,18 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     const want = same(code);
     seen.add(want.id);
     const rackBefore = await page.scrolled();
-    for (const [i, dir] of code.entries()) {
+    const known = n % 4 === 0; // every fourth call: recognize it and tap, no arrows
+    for (const [i, dir] of known ? [] : code.entries()) {
       if ((n + i) % 2) await page.locator(`.key.${dir}`).tap();
       else { const [x, y] = await page.mid('.pad'); await page.drag(x, y, VEC[dir][0] * 60, VEC[dir][1] * 60); }
       if (n === 1 && i === 1) await page.screenshot({ path: `${shots}phone-${level}-entering.png` });
     }
-    await page.waitForSelector('.decoded');
-    assert.equal(await page.scrolled(), rackBefore, 'entering a code moved the rack');
-    const said = await page.locator('.decoded strong').innerText();
-    assert.equal(said, level === 'Veteran' ? 'Accepted' : want.name);
-    assert.equal(await page.locator('.tile.lit').count(), level === 'Recruit' ? 1 : 0);
+    if (!known) {
+      await page.waitForSelector('.decoded');
+      assert.equal(await page.scrolled(), rackBefore, 'entering a code moved the rack');
+      assert.equal(await page.locator('.decoded strong').innerText(), want.name);
+    }
+    assert.equal(await page.locator('.tile.lit').count(), level === 'Recruit' && !known ? 1 : 0);
     if (n === 1) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-decoded.png` }); }
     // One deliberate wrong pick, then bring the right tile in and tap it.
     const pick = n === 2 ? data.find((s) => s.id !== want.id).id : want.id;
@@ -73,7 +75,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     await wait(160);
     const [x, y] = await page.mid(`[data-id=${pick}] .face`);
     await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
-    await page.waitForSelector('.arrows').catch(async (e) => {
+    await page.waitForFunction((k) => document.querySelector('.tally dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
       throw e;
@@ -83,7 +85,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   assert.equal(seen.size, 12);
   assert.match(await page.locator('.tally dd').first().innerText(), /23\s*of 24/);
   assert.deepEqual(page.errors, []);
-  console.log(`ok  ${level}: all 12 codes decoded and locked in by touch (rack started at ${start})`);
+  console.log(`ok  ${level}: all 12 codes locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
   await page.context().close();
 }
 
@@ -191,18 +193,22 @@ if (run('keyboard')) {
   await page.locator('.level', { hasText: 'Standard' }).click();
   for (let n = 0; n < 6; n++) {
     const code = await page.code();
-    for (const d of code) await page.keyboard.press(`Arrow${d[0].toUpperCase()}${d.slice(1)}`);
-    await page.waitForSelector('.decoded');
+    const known = n % 2 === 0; // Q and E move the rack before the code is in
+    if (!known) {
+      for (const d of code) await page.keyboard.press(`Arrow${d[0].toUpperCase()}${d.slice(1)}`);
+      await page.waitForSelector('.decoded');
+    }
     const want = data.indexOf(same(code));
     for (let i = 0; i < 30; i++) {
       const at = await page.evaluate(() => [...document.querySelectorAll('.tile')].findIndex((t) => t.classList.contains('center')));
       if (at === want) break;
-      await page.keyboard.press(at < want ? 'ArrowRight' : 'ArrowLeft');
+      await page.keyboard.press(at < want ? (known ? 'e' : 'ArrowRight') : (known ? 'q' : 'ArrowLeft'));
       await wait(350);
     }
     if (n === 1) await page.screenshot({ path: `${shots}desktop-decoded.png` });
     await page.keyboard.press('Enter');
     await page.waitForSelector('.arrows');
+    await wait(100);
   }
   assert.match(await page.locator('.tally dd').first().innerText(), /6\s*of 6/);
   console.log('ok  keyboard only: 6 of 6');
