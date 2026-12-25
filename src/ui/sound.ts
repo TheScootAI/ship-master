@@ -2,16 +2,45 @@ import type { GameEvent } from '../game/game';
 
 // Plain synthesized clicks and tones. Real sound design is step 6.
 let ctx: AudioContext | null = null;
+let out: GainNode;
 let muted = false;
 
-export const setMuted = (m: boolean) => { muted = m; };
+/** iPhones silence web sound while the ringer is off, unless the page says it is playing media. */
+function claimSpeaker(): void {
+  const session = (navigator as { audioSession?: { type: string } }).audioSession;
+  if (session) session.type = muted ? 'ambient' : 'playback';
+}
+
+export function setMuted(m: boolean): void {
+  muted = m;
+  claimSpeaker();
+}
 
 /** Phone browsers only allow sound that starts from a tap. */
-export function wakeSound(): void {
+function wake(): void {
   try {
-    ctx ??= new AudioContext();
-    if (ctx.state !== 'running') void ctx.resume();
+    if (!ctx) {
+      claimSpeaker();
+      ctx = new AudioContext();
+      out = ctx.createGain();
+      out.gain.value = 1.8;
+      out.connect(ctx.destination);
+    }
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
   } catch { /* no sound on this device */ }
+}
+
+/** Call once. iPhones count lifting the finger as the tap, not touching down, so listen for every kind. */
+export function listenForTaps(): () => void {
+  const taps = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+  // Sound can come back dead after a call or a trip to another app, so start afresh each time.
+  const drop = () => { if (document.hidden && ctx) { ctx.close().catch(() => {}); ctx = null; } };
+  for (const t of taps) addEventListener(t, wake, true);
+  document.addEventListener('visibilitychange', drop);
+  return () => {
+    for (const t of taps) removeEventListener(t, wake, true);
+    document.removeEventListener('visibilitychange', drop);
+  };
 }
 
 function tone(freq: number, to: number, at: number, len: number, type: OscillatorType, level: number) {
@@ -25,7 +54,7 @@ function tone(freq: number, to: number, at: number, len: number, type: Oscillato
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(level, t + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  o.connect(g).connect(ctx.destination);
+  o.connect(g).connect(out);
   o.start(t);
   o.stop(t + len + 0.02);
 }

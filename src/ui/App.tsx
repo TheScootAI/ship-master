@@ -7,7 +7,7 @@ import { Bridge } from './Bridge';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
 import { Rack, type RackHandle } from './Rack';
-import { play, setMuted, wakeSound } from './sound';
+import { listenForTaps, play, setMuted } from './sound';
 
 const LEVELS = Object.keys(DIFFICULTIES) as DifficultyId[];
 const KEYBOARD: Record<string, Arrow> = {
@@ -28,6 +28,7 @@ const newGame = (level: DifficultyId) => new Game(level, Math.floor(Math.random(
 
 export function App() {
   const [saved, setSaved] = useState(load);
+  useEffect(listenForTaps, []);
   const [game, setGame] = useState(() => newGame(saved.level));
   const [sheet, setSheet] = useState<'start' | 'paused' | 'codes' | null>('start');
   const [, redraw] = useState(0);
@@ -95,12 +96,11 @@ export function App() {
   }, [game, running]);
 
   const begin = (level: DifficultyId) => {
-    wakeSound();
     setSaved((s) => ({ ...s, level }));
     setGame(newGame(level));
     setSheet(null);
   };
-  const resume = () => { wakeSound(); setSheet(null); };
+  const resume = () => setSheet(null);
 
   const pick = game.lastPick;
   const stamp = useMemo(() => pick && { id: pick.pickedId, correct: pick.correct, n: pick.requestId }, [pick]);
@@ -114,13 +114,13 @@ export function App() {
     : active.entered.length ? 'Keep going.' : `${active.diver} is calling. Enter the code.`;
 
   return (
-    <main className={`console${running ? '' : ' covered'}`} onPointerDown={wakeSound}>
+    <main className={`console${running ? '' : ' covered'}`}>
       <Bridge game={game} paused={!running} view={view} pulse={pulse} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
         <button type="button" onClick={() => setSheet('codes')}>Codes</button>
-        <button type="button" aria-pressed={!saved.mute} onClick={() => setSaved((s) => ({ ...s, mute: !s.mute }))}>
+        <button type="button" aria-pressed={!saved.mute} onClick={() => { setMuted(!saved.mute); play('decoded'); setSaved((s) => ({ ...s, mute: !s.mute })); }}>
           {saved.mute ? 'Sound off' : 'Sound on'}
         </button>
         <button type="button" onClick={() => setSheet('paused')}>Pause</button>
