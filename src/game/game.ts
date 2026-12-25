@@ -1,8 +1,6 @@
-import { DIFFICULTIES, SHARED, type DifficultyId } from './config';
+import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from './config';
 import { Rng } from './rng';
 import { STRATAGEMS, byId, decode, type Arrow } from './stratagems';
-
-const DIVERS = ['Osk', 'Pim', 'Brandt', 'Lulu', 'Dozer', 'Fenn', 'Marge', 'Tico'];
 
 export interface Request {
   id: number;
@@ -122,7 +120,7 @@ export class Game {
       this.bag = [...ids.filter((id) => !waiting.has(id)), ...ids.filter((id) => waiting.has(id))];
     }
     const taken = new Set(this.requests.map((r) => r.diver));
-    const divers = DIVERS.filter((d) => !taken.has(d));
+    const divers = SQUAD.filter((d) => !taken.has(d));
     // Keep beams apart so they stay readable.
     let x = 0.5;
     for (let i = 0; i < 12; i++) {

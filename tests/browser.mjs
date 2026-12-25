@@ -173,7 +173,7 @@ for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 
       if (b.left < -0.5 || b.top < -0.5 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5) bad.push(`${s} off screen`);
       for (const [t, c] of parts) if (s < t && b.left < c.right - 1 && c.left < b.right - 1 && b.top < c.bottom - 1 && c.top < b.bottom - 1) bad.push(`${s} overlaps ${t}`);
     }
-    for (const e of document.querySelectorAll('.cross, .arrows, .chip .code, .tally dd, .decoded, header'))
+    for (const e of document.querySelectorAll('.cross, .arrows, .chip .code, .tally dd, .decoded, header, .who'))
       if (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().bottom > e.parentElement.getBoundingClientRect().bottom + 1) bad.push(`${e.className || e.tagName} cut off`);
     return { bad, key: Math.round(document.querySelector('.key').getBoundingClientRect().width), view: Math.round(parts[2][1].height) };
   });
