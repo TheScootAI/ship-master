@@ -2,6 +2,7 @@ import * as T from 'three';
 import { Rng } from '../game/rng';
 import type { Beam } from '../game/stratagems';
 import { paintBanner, paintBeam, paintCabinet, paintDisplay, paintGlow } from './displays';
+import { Pods, type PodMark } from './pods';
 import { PlanetPainter, horizonAt } from './planet';
 
 export interface BeamMark { id: number; beam: Beam; x: number; active: boolean }
@@ -27,7 +28,9 @@ export class BridgeScene {
   private beamTex = new T.CanvasTexture(paintBeam());
   private crew: { body: T.Object3D; head: T.Object3D; phase: number }[] = [];
   private screens: { mat: T.MeshBasicMaterial; phase: number }[] = [];
+  private pods = new Pods(this.glow);
   private alarm = new T.PointLight(0xff3a1c, 0, 14, 1.4);
+  private hatch = new T.PointLight(0xffa25a, 0, 16, 1.3);
   private work = new T.PointLight(0xffd94a, 0, 9, 1.6);
   private view: ViewRect = { x: 0, y: 0, w: 1, h: 1 };
   private size = { w: 1, h: 1 };
@@ -71,6 +74,11 @@ export class BridgeScene {
     }
   }
 
+  setPods(marks: PodMark[], still: boolean): void {
+    const launched = this.pods.set(marks, (x) => this.footOf(x));
+    if (launched && !still) { this.jolt = Math.max(this.jolt, 0.45); this.hatch.intensity = 40; }
+  }
+
   pulse(kind: 'good' | 'bad' | 'slip'): void {
     if (kind === 'good') this.work.intensity = 26;
     if (kind === 'bad') { this.alarm.intensity = 60; this.jolt = 1; }
@@ -84,6 +92,8 @@ export class BridgeScene {
     if (this.lastSky < 0 || t - this.lastSky > 0.1) { this.planet.paint(t); this.sky.needsUpdate = true; this.lastSky = t; }
     this.alarm.intensity *= Math.exp(-dt * 2.2);
     this.work.intensity *= Math.exp(-dt * 3);
+    this.hatch.intensity *= Math.exp(-dt * 2.5);
+    this.pods.update(dt);
     this.jolt *= Math.exp(-dt * 5);
 
     for (const b of this.beams.values()) {
@@ -134,12 +144,19 @@ export class BridgeScene {
     shaft.position.y = tall / 2;
     const foot = new T.Mesh(new T.PlaneGeometry(5.5, 1.5), pool);
     group.add(shaft, foot);
-    // Beams keep to the stretch of ground you can see between the window struts.
-    const across = 0.27 + m.x * 0.46;
-    const down = horizonAt(across, SKY.w / SKY.h) + 0.035;
-    group.position.set((across - 0.5) * SKY.w, SKY.y + SKY.h * (0.5 - down), SKY.z + 1);
+    group.position.copy(this.footOf(m.x));
     this.scene.add(group);
     this.beams.set(m.id, { group, mats: [mat, pool], mark: m, born: this.time });
+  }
+
+  /** Where a beam meets the ground. Beams keep to what you can see through the two middle windows, never behind the strut between them. */
+  private footOf(x: number): T.Vector3 {
+    const LEFT = 2.9, RIGHT = 4; // widths of the two clear stretches, measured on the glass
+    const along = x * (LEFT + RIGHT);
+    const glass = along < LEFT ? along - 4.4 : along - LEFT + 0.4;
+    const across = 0.5 + (glass * (SKY.z + 1)) / WINDOW_Z / SKY.w;
+    const down = horizonAt(across, SKY.w / SKY.h) + 0.035;
+    return new T.Vector3((across - 0.5) * SKY.w, SKY.y + SKY.h * (0.5 - down), SKY.z + 1);
   }
 
   private build(): void {
@@ -163,7 +180,8 @@ export class BridgeScene {
     scene.add(dusk);
     this.alarm.position.set(0, 4.4, -5);
     this.work.position.set(0, 1.4, -1.4);
-    scene.add(this.alarm, this.work);
+    this.hatch.position.set(0, 5, -13.5);
+    scene.add(this.alarm, this.work, this.hatch, this.pods.group);
 
     // Outside.
     const sky = new T.Mesh(new T.PlaneGeometry(SKY.w, SKY.h), new T.MeshBasicMaterial({ map: this.sky, fog: false }));

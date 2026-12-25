@@ -1,6 +1,6 @@
 import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from './config';
 import { Rng } from './rng';
-import { STRATAGEMS, byId, decode, type Arrow } from './stratagems';
+import { STRATAGEMS, byId, decode, type Arrow, type Beam } from './stratagems';
 
 export interface Request {
   id: number;
@@ -25,7 +25,18 @@ export interface Pick {
   at: number;
 }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch';
+/** A pod on its way down to the beam that called for it. */
+export interface Drop {
+  requestId: number;
+  stratagemId: string;
+  /** The beam it is falling to. It stays lit until the pod lands. */
+  beam: Beam;
+  x: number;
+  launchedAt: number;
+  landsAt: number;
+}
+
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed';
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -34,6 +45,7 @@ export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | '
 export class Game {
   readonly rules;
   requests: Request[] = [];
+  drops: Drop[] = [];
   activeId = 0;
   seconds = 0;
   lastPick: Pick | null = null;
@@ -65,6 +77,10 @@ export class Game {
       this.carry -= SHARED.tickSeconds;
       this.seconds += SHARED.tickSeconds;
       this.active.workSeconds += SHARED.tickSeconds;
+      if (this.drops.some((d) => d.landsAt <= this.seconds)) {
+        this.drops = this.drops.filter((d) => d.landsAt > this.seconds);
+        this.changed('landed');
+      }
     }
   }
 
@@ -103,6 +119,13 @@ export class Game {
     this.stats.totalSeconds += r.workSeconds;
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
+    const sent = byId.get(stratagemId)!;
+    if (sent.pod) {
+      this.drops = [...this.drops, {
+        requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x,
+        launchedAt: this.seconds, landsAt: this.seconds + sent.fallTime,
+      }];
+    }
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
     this.activeId = this.requests[0].id;
     this.changed(correct ? 'locked-right' : 'locked-wrong');
@@ -126,7 +149,7 @@ export class Game {
     let x = 0.5;
     for (let i = 0; i < 12; i++) {
       x = 0.12 + this.rng.next() * 0.76;
-      if (this.requests.every((r) => Math.abs(r.x - x) > 0.18)) break;
+      if ([...this.requests, ...this.drops].every((r) => Math.abs(r.x - x) > 0.18)) break;
     }
     return {
       id: this.nextId++, stratagemId: this.bag.shift()!, diver: divers[this.rng.int(divers.length)],

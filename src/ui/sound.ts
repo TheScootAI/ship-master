@@ -59,6 +59,33 @@ function tone(freq: number, to: number, at: number, len: number, type: Oscillato
   o.stop(t + len + 0.02);
 }
 
+/** A rush of air or a rumble: noise through a filter that slides from one pitch to another. */
+function rush(from: number, to: number, at: number, len: number, level: number) {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime + at;
+  const src = ctx.createBufferSource();
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  src.buffer = buffer;
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(from, t);
+  f.frequency.exponentialRampToValueAtTime(to, t + len);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(level, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  src.connect(f).connect(g).connect(out);
+  src.start(t);
+}
+
+/** The hatch bangs open and the pod rushes away. */
+export function playLaunch(): void {
+  tone(95, 38, 0.05, 0.3, 'square', 0.2);
+  rush(2600, 260, 0.1, 1.5, 0.3);
+}
+
 /** `step` is how many arrows are in, so a code climbs as you enter it. */
 export function play(e: GameEvent, step = 0): void {
   switch (e) {
@@ -67,6 +94,7 @@ export function play(e: GameEvent, step = 0): void {
     case 'decoded': [620, 780, 1040].forEach((f, i) => tone(f, f, i * 0.07, 0.13, 'triangle', 0.2)); return;
     case 'locked-right': tone(130, 50, 0, 0.18, 'square', 0.16); tone(880, 880, 0.1, 0.2, 'triangle', 0.16); return;
     case 'locked-wrong': tone(130, 50, 0, 0.18, 'square', 0.16); tone(300, 140, 0.12, 0.45, 'triangle', 0.2); return;
+    case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);
   }
 }

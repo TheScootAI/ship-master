@@ -39,9 +39,16 @@ export function Bridge({ game, paused, view, pulse }: Props) {
       const { game: g, paused: p } = live.current;
       const resting = p || still;
       const state = `${g.seed}.${g.version}.${g.activeId}`;
-      if (resting && seen === state && !(still && gap < 0)) return;
+      const falling = !p && g.drops.length > 0;
+      if (resting && !falling && seen === state) return;
       seen = resting ? state : '';
-      s.setBeams(g.requests.map((r) => ({ id: r.id + g.seed, beam: byId.get(r.stratagemId)!.beam, x: r.x, active: r.id === g.activeId })));
+      s.setBeams([
+        ...g.requests.map((r) => ({ id: r.id + g.seed, beam: byId.get(r.stratagemId)!.beam, x: r.x, active: r.id === g.activeId })),
+        ...g.drops.map((d) => ({ id: d.requestId + g.seed, beam: d.beam, x: d.x, active: true })),
+      ]);
+      s.setPods(g.drops.map((d) => ({
+        id: d.requestId + g.seed, color: byId.get(d.stratagemId)!.pod!, x: d.x, fall: (g.seconds - d.launchedAt) / (d.landsAt - d.launchedAt),
+      })), still);
       s.render(Math.min(0.1, gap / 1000), resting);
       // Struggling phones get a softer picture instead of a slower one.
       slow = gap > 55 ? slow + 1 : Math.max(0, slow - 0.5);

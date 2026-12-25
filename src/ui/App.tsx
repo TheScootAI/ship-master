@@ -7,7 +7,7 @@ import { Bridge } from './Bridge';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
 import { Rack, type RackHandle } from './Rack';
-import { listenForTaps, play, setMuted } from './sound';
+import { listenForTaps, play, playLaunch, setMuted } from './sound';
 
 const LEVELS = Object.keys(DIFFICULTIES) as DifficultyId[];
 const KEYBOARD: Record<string, Arrow> = {
@@ -45,7 +45,8 @@ export function App() {
   useEffect(() => {
     game.onEvent = (e) => {
       play(e, game.active.entered.length);
-      setFlash((f) => ({ kind: e, n: f.n + 1 }));
+      if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod) playLaunch(); }
+      if (e !== 'landed') setFlash((f) => ({ kind: e, n: f.n + 1 }));
       redraw((n) => n + 1);
       if (e === 'locked-right') setSaved((s) => game.stats.streak > (s.best[game.difficulty] ?? 0)
         ? { ...s, best: { ...s.best, [game.difficulty]: game.stats.streak } } : s);
@@ -144,7 +145,7 @@ export function App() {
         {pick && (
           <p key={pick.requestId} className={pick.correct ? 'result good' : 'result bad'} role="status">
             {pick.correct
-              ? <><b>{byId.get(pick.pickedId)!.name}</b> for {pick.diver}, {pick.seconds.toFixed(1)} s</>
+              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {pick.seconds.toFixed(1)} s</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}

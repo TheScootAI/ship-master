@@ -105,6 +105,36 @@ describe('locking a tile', () => {
   });
 });
 
+describe('pods', () => {
+  it('launches for supplies and lands after the fall time', () => {
+    const g = gameAsking('resupply');
+    const { x, id } = g.active;
+    finish(g);
+    const drop = g.drops.find((d) => d.requestId === id)!;
+    expect(drop).toMatchObject({ stratagemId: 'resupply', beam: 'blue', x });
+    expect(drop.landsAt - drop.launchedAt).toBe(byId.get('resupply')!.fallTime);
+    const events: string[] = [];
+    g.onEvent = (e) => events.push(e);
+    for (let t = 0; t < 3.8; t += 0.1) g.advance(0.1);
+    expect(events).not.toContain('landed');
+    for (let t = 0; t < 0.5; t += 0.1) g.advance(0.1);
+    expect(events).toContain('landed');
+    expect(g.drops).toEqual([]);
+  });
+  it('sends what you picked: a pod to a red beam, nothing yet for a strike', () => {
+    const g = new Game('recruit', 7);
+    while (byId.get(g.active.stratagemId)!.beam !== 'red') finish(g);
+    const before = g.drops.length;
+    finish(g, 'shield');
+    expect(g.drops.at(-1)).toMatchObject({ stratagemId: 'shield', beam: 'red' });
+    finish(g, 'laser');
+    expect(g.drops.length).toBe(before + 1);
+  });
+  it('gives every supply a pod and no strike one', () => {
+    for (const s of STRATAGEMS) expect(!!s.pod).toBe(s.beam === 'blue');
+  });
+});
+
 describe('sessions', () => {
   it.each(['recruit', 'standard', 'veteran'] as const)('%s never shows two of the same request', (d) => {
     for (let seed = 0; seed < 50; seed++) {
