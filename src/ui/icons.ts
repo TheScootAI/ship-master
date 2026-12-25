@@ -1,7 +1,7 @@
 import type { Stratagem } from '../game/stratagems';
 
 // Icons load by file name. Drop a file with the same name into src/icons to replace one.
-const files = import.meta.glob<string>('../icons/*', { eager: true, query: '?url', import: 'default' });
+const files = import.meta.glob<string>('../icons/*.svg', { eager: true, query: '?url', import: 'default' });
 
 export const iconFor = (s: Stratagem): string | undefined => files[`../icons/${s.icon}`];
 

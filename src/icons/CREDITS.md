@@ -1,0 +1,7 @@
+# Icon credits
+
+The twelve stratagem icons in this folder come from the [Helldivers Wiki](https://helldivers.wiki.gg/wiki/Stratagems) (wiki.gg), traced by the wiki contributors named inside each file. They are unchanged apart from their file names.
+
+The wiki licenses its content under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), where it is able to: credit the source, no commercial use, share changes under the same license.
+
+The original designs are from Helldivers 2 and belong to Arrowhead Game Studios and Sony Interactive Entertainment. Ship Master is an unofficial fan game and is not affiliated with or endorsed by them.

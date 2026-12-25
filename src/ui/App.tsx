@@ -186,6 +186,11 @@ export function App() {
                   </li>
                 ))}
               </ul>
+              <p className="credit">
+                Icons from the <a href="https://helldivers.wiki.gg/wiki/Stratagems" target="_blank" rel="noreferrer">Helldivers Wiki</a>,
+                {' '}<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>.
+                Original art by Arrowhead Game Studios. Ship Master is an unofficial fan game.
+              </p>
               <button type="button" className="go" onClick={() => (stats.calls || active.workSeconds ? resume() : setSheet('start'))}>Back to the bridge</button>
             </div>
           ) : (

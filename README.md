@@ -9,6 +9,8 @@ This is step 1 of 6: codes and the launch rack.
 - `src/data/stratagems.json` holds the stratagems. Adding one needs no code.
 - `src/icons` holds the icons, found by the file name in the data. Replace a file to replace an icon.
 
+The stratagem icons come from the Helldivers Wiki under CC BY-NC-SA 4.0. See `src/icons/CREDITS.md`. This is an unofficial, non-commercial fan game.
+
 ```
 npm install
 npm run dev            # play it locally
