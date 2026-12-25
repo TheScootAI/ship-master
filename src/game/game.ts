@@ -1,0 +1,137 @@
+import { DIFFICULTIES, SHARED, type DifficultyId } from './config';
+import { Rng } from './rng';
+import { STRATAGEMS, byId, decode, type Arrow } from './stratagems';
+
+const DIVERS = ['Osk', 'Pim', 'Brandt', 'Lulu', 'Dozer', 'Fenn', 'Marge', 'Tico'];
+
+export interface Request {
+  id: number;
+  stratagemId: string;
+  diver: string;
+  /** Where the beam stands on the surface, 0 to 1. */
+  x: number;
+  entered: Arrow[];
+  /** Set once the whole code has been read by the computer. */
+  decodedId: string | null;
+  /** Seconds this request has been the one being worked on. */
+  workSeconds: number;
+}
+
+export interface Pick {
+  requestId: number;
+  diver: string;
+  askedId: string;
+  pickedId: string;
+  correct: boolean;
+  seconds: number;
+  at: number;
+}
+
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'too-early' | 'switch';
+
+/**
+ * Step 1 of the game: requests arrive, codes are entered, a tile is picked.
+ * No browser code in here. Same seed + same inputs = same session.
+ */
+export class Game {
+  readonly rules;
+  requests: Request[] = [];
+  activeId = 0;
+  seconds = 0;
+  lastPick: Pick | null = null;
+  stats = { calls: 0, correct: 0, streak: 0, totalSeconds: 0, slips: 0 };
+  /** Goes up whenever something the screen shows has changed. */
+  version = 0;
+  onEvent: (e: GameEvent) => void = () => {};
+
+  private rng: Rng;
+  private bag: string[] = [];
+  private nextId = 1;
+  private carry = 0;
+
+  constructor(readonly difficulty: DifficultyId, readonly seed: number) {
+    this.rules = DIFFICULTIES[difficulty];
+    this.rng = new Rng(seed);
+    for (let i = 0; i < this.rules.beamsMin; i++) this.requests.push(this.spawn());
+    this.activeId = this.requests[0].id;
+  }
+
+  get active(): Request {
+    return this.requests.find((r) => r.id === this.activeId)!;
+  }
+
+  /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
+  advance(elapsed: number): void {
+    this.carry += Math.min(elapsed, 0.25);
+    while (this.carry >= SHARED.tickSeconds) {
+      this.carry -= SHARED.tickSeconds;
+      this.seconds += SHARED.tickSeconds;
+      this.active.workSeconds += SHARED.tickSeconds;
+    }
+  }
+
+  arrow(dir: Arrow): void {
+    const r = this.active;
+    if (r.decodedId) return;
+    const code = byId.get(r.stratagemId)!.code;
+    if (code[r.entered.length] !== dir) {
+      r.entered = [];
+      this.stats.slips++;
+      return this.changed('wrong-arrow');
+    }
+    r.entered = [...r.entered, dir];
+    if (r.entered.length < code.length) return this.changed('arrow');
+    r.decodedId = decode(r.entered)!.id;
+    this.changed('decoded');
+  }
+
+  work(requestId: number): void {
+    if (requestId === this.activeId || !this.requests.some((r) => r.id === requestId)) return;
+    this.activeId = requestId;
+    this.changed('switch');
+  }
+
+  /** Lock in a rack tile. A wrong tile is accepted on purpose. */
+  lock(stratagemId: string): void {
+    const r = this.active;
+    if (!r.decodedId) return this.changed('too-early');
+    const correct = stratagemId === r.stratagemId;
+    this.lastPick = {
+      requestId: r.id, diver: r.diver, askedId: r.stratagemId, pickedId: stratagemId,
+      correct, seconds: r.workSeconds, at: this.seconds,
+    };
+    this.stats.calls++;
+    this.stats.totalSeconds += r.workSeconds;
+    this.stats.correct += correct ? 1 : 0;
+    this.stats.streak = correct ? this.stats.streak + 1 : 0;
+    this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
+    this.activeId = this.requests[0].id;
+    this.changed(correct ? 'locked-right' : 'locked-wrong');
+  }
+
+  private changed(e: GameEvent): void {
+    this.version++;
+    this.onEvent(e);
+  }
+
+  /** Deals all twelve before any repeats, and never two of the same at once. */
+  private spawn(): Request {
+    const waiting = new Set(this.requests.map((r) => r.stratagemId));
+    if (this.bag.length === 0) {
+      const ids = this.rng.shuffle(STRATAGEMS.map((s) => s.id));
+      this.bag = [...ids.filter((id) => !waiting.has(id)), ...ids.filter((id) => waiting.has(id))];
+    }
+    const taken = new Set(this.requests.map((r) => r.diver));
+    const divers = DIVERS.filter((d) => !taken.has(d));
+    // Keep beams apart so they stay readable.
+    let x = 0.5;
+    for (let i = 0; i < 12; i++) {
+      x = 0.12 + this.rng.next() * 0.76;
+      if (this.requests.every((r) => Math.abs(r.x - x) > 0.18)) break;
+    }
+    return {
+      id: this.nextId++, stratagemId: this.bag.shift()!, diver: divers[this.rng.int(divers.length)],
+      x, entered: [], decodedId: null, workSeconds: 0,
+    };
+  }
+}

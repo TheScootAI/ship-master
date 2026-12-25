@@ -1,0 +1,208 @@
+// Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
+// Add one of Recruit, Standard, Veteran, touch, sizes, keyboard to run only that part.
+import { chromium } from 'playwright-core';
+import { readFileSync, mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const page_url = process.env.URL ?? new URL('../dist/index.html', import.meta.url).href;
+const data = JSON.parse(readFileSync(new URL('../src/data/stratagems.json', import.meta.url)));
+const shots = new URL('../shots/', import.meta.url).pathname;
+mkdirSync(shots, { recursive: true });
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
+const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function open(w, h, touch = true) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(4000);
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
+  await page.goto(page_url);
+  await page.waitForSelector('.card');
+  const cdp = await ctx.newCDPSession(page);
+  const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id = 0]) => ({ x, y, id })) });
+  page.drag = async (x, y, dx, dy, steps = 6) => {
+    await send('touchStart', [[x, y]]);
+    for (let i = 1; i <= steps; i++) await send('touchMove', [[x + (dx * i) / steps, y + (dy * i) / steps]]);
+    await send('touchEnd', []);
+  };
+  page.touch = send;
+  page.box = (sel) => page.locator(sel).first().boundingBox();
+  page.mid = async (sel) => { const b = await page.box(sel); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  page.scrolled = () => page.evaluate(() => document.querySelector('.strip').scrollLeft);
+  /** Read the wanted code off the screen, the way a player does. */
+  page.code = () => page.evaluate(() => [...document.querySelectorAll('.readout .arrows span path')]
+    .map((p) => ({ 0: 'up', 90: 'right', 180: 'down', 270: 'left' })[p.getAttribute('transform').match(/\d+/)[0]]));
+  page.entered = () => page.locator('.readout .in').count();
+  return page;
+}
+const same = (code) => data.find((s) => s.code.join() === code.join());
+
+// 1. Phone: all twelve codes, tapped and swiped in turn, on every level.
+const only = process.argv[2];
+const run = (part) => !only || only === part;
+for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
+  const page = await open(390, 763);
+  if (level === 'Standard') await page.screenshot({ path: `${shots}phone-start.png` });
+  await page.locator('.level', { hasText: level }).tap();
+  const seen = new Set();
+  const start = await page.scrolled();
+  for (let n = 0; n < 24; n++) {
+    const code = await page.code();
+    const want = same(code);
+    seen.add(want.id);
+    const rackBefore = await page.scrolled();
+    for (const [i, dir] of code.entries()) {
+      if ((n + i) % 2) await page.locator(`.key.${dir}`).tap();
+      else { const [x, y] = await page.mid('.pad'); await page.drag(x, y, VEC[dir][0] * 60, VEC[dir][1] * 60); }
+      if (n === 1 && i === 1) await page.screenshot({ path: `${shots}phone-${level}-entering.png` });
+    }
+    await page.waitForSelector('.decoded');
+    assert.equal(await page.scrolled(), rackBefore, 'entering a code moved the rack');
+    const said = await page.locator('.decoded strong').innerText();
+    assert.equal(said, level === 'Veteran' ? 'Accepted' : want.name);
+    assert.equal(await page.locator('.tile.lit').count(), level === 'Recruit' ? 1 : 0);
+    if (n === 1) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-decoded.png` }); }
+    // One deliberate wrong pick, then bring the right tile in and tap it.
+    const pick = n === 2 ? data.find((s) => s.id !== want.id).id : want.id;
+    await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), pick);
+    await wait(160);
+    const [x, y] = await page.mid(`[data-id=${pick}] .face`);
+    await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
+    await page.waitForSelector('.arrows').catch(async (e) => {
+      console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
+      await page.screenshot({ path: `${shots}stuck.png` });
+      throw e;
+    });
+    if (n === 2 || n === 3) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-result${n}.png` }); }
+  }
+  assert.equal(seen.size, 12);
+  assert.match(await page.locator('.tally dd').first().innerText(), /23\s*of 24/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  ${level}: all 12 codes decoded and locked in by touch (rack started at ${start})`);
+  await page.context().close();
+}
+
+// 2. Who owns a touch.
+if (run('touch')) {
+  const page = await open(390, 763);
+  await page.locator('.level', { hasText: 'Standard' }).tap();
+  const pad = await page.box('.pad'), strip = await page.box('.strip');
+  const rest = await page.scrolled();
+  for (let i = 0; i < 200; i++) {
+    const x = pad.x + 6 + Math.random() * (pad.width - 12), y = pad.y + 6 + Math.random() * (pad.height - 12);
+    const runsOff = i % 4 === 0; // every fourth swipe runs off the pad, up over the rack, then sideways
+    if (runsOff) {
+      await page.touch('touchStart', [[x, y]]);
+      for (const [a, b] of [[x, y - 40], [x, strip.y + 40], [x > 195 ? x - 90 : x + 90, strip.y + 40], [x > 195 ? x - 170 : x + 170, strip.y + 40]]) await page.touch('touchMove', [[a, b]]);
+      await page.touch('touchEnd', []);
+    } else await page.drag(x, y, (Math.random() - 0.5) * 240, (Math.random() - 0.5) * 240, 5);
+    assert.equal(await page.scrolled(), rest, `pad swipe ${i} moved the rack`);
+  }
+  console.log('ok  200 swipes from the pad, 50 of them run over the rack: rack never moved');
+}
+if (run('touch')) {
+  const page = await open(390, 763);
+  await page.locator('.level', { hasText: 'Standard' }).tap();
+  const [x, y] = await page.mid('.strip');
+  const before = await page.scrolled();
+  await page.drag(x + 100, y, -200, 0, 10); await wait(700);
+  assert.ok((await page.scrolled()) > before + 80, 'rack drag should scroll');
+  // A flung rack: the touch that stops it must not pick a tile.
+  await page.locator('.go, .key.up').first().waitFor();
+  const wanted = await page.code();
+  for (const d of wanted) await page.locator(`.key.${d}`).tap();
+  await page.waitForSelector('.decoded');
+  let speed = 0; // a slow machine sometimes flicks too gently, so flick until it spins
+  for (let i = 0; i < 6 && speed < 0.5; i++) {
+    await page.evaluate(() => { document.querySelector('.strip').scrollLeft = 0; });
+    await wait(300);
+    await page.drag(x + 150, y, -260, 0, 5); // let go while still moving
+    const flying = await page.scrolled();
+    await wait(40);
+    speed = ((await page.scrolled()) - flying) / 40;
+  }
+  await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
+  await wait(600);
+  console.log(`    rack was moving at about ${speed.toFixed(1)} px/ms when touched`);
+  assert.ok(speed > 0.5, 'the test needs a rack that is really spinning');
+  assert.equal(await page.locator('.decoded').count(), 1, 'stopping the rack picked a tile');
+  // A sideways drag that starts on a tile must not pick it either.
+  await page.drag(x, y, -120, 0, 8); await wait(500);
+  assert.equal(await page.locator('.decoded').count(), 1, 'dragging the rack picked a tile');
+  await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), same(wanted).id);
+  await wait(200);
+  await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
+  await page.waitForSelector('.arrows');
+  await page.drag(x, y, 10, 260, 10); await wait(300);
+  assert.equal(await page.entered(), 0);
+  assert.match(await page.locator('.tally dd').first().innerText(), /1\s*of 1/);
+  assert.equal(await page.evaluate(() => scrollY + document.scrollingElement.scrollTop), 0);
+  const [ , second] = await page.locator('.chip').all();
+  const first = (await page.code()).join();
+  await second.tap();
+  assert.notEqual((await page.code()).join(), first);
+  // Two thumbs: second key goes down before the first comes up.
+  const code = await page.code();
+  const a = await page.mid(`.key.${code[0]}`), b = await page.mid(`.key.${code[1]}`);
+  await page.touch('touchStart', [[...a, 0]]);
+  if (code[0] !== code[1]) { await page.touch('touchStart', [[...a, 0], [...b, 1]]); await page.touch('touchEnd', []); assert.equal(await page.entered(), 2); }
+  else await page.touch('touchEnd', []);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.waitForSelector('.sheet.paused');
+  await page.screenshot({ path: `${shots}phone-paused.png` });
+  await page.locator('.go').tap();
+  await page.locator('header button', { hasText: 'Codes' }).tap();
+  await wait(100);
+  await page.screenshot({ path: `${shots}phone-codes.png` });
+  assert.deepEqual(page.errors, []);
+  console.log('ok  rack drags scroll only the rack; request switching, two thumbs, pause and codes work');
+}
+
+// 3. Every layout: nothing cut off, nothing overlapping, thumbs-sized keys.
+for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 553, 1], [360, 560, 1], [320, 568, 1], [844, 390, 1], [667, 375, 1], [820, 1180, 1], [1024, 640, 0], [1440, 900, 0], [1920, 1080, 0]].filter(() => run('sizes'))) {
+  const page = await open(w, h, !!touch);
+  await page.locator('.level', { hasText: 'Veteran' }).click();
+  await wait(250);
+  const r = await page.evaluate(() => {
+    const parts = ['header', '.requests', '.window', '.readout', '.rack', '.pad', '.tally'].map((s) => [s, document.querySelector(s).getBoundingClientRect()]);
+    const bad = [];
+    for (const [s, b] of parts) {
+      if (b.left < -0.5 || b.top < -0.5 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5) bad.push(`${s} off screen`);
+      for (const [t, c] of parts) if (s < t && b.left < c.right - 1 && c.left < b.right - 1 && b.top < c.bottom - 1 && c.top < b.bottom - 1) bad.push(`${s} overlaps ${t}`);
+    }
+    for (const e of document.querySelectorAll('.cross, .arrows, .chip .code, .tally dd, .decoded, header'))
+      if (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().bottom > e.parentElement.getBoundingClientRect().bottom + 1) bad.push(`${e.className || e.tagName} cut off`);
+    return { bad, key: Math.round(document.querySelector('.key').getBoundingClientRect().width), view: Math.round(parts[2][1].height) };
+  });
+  await page.screenshot({ path: `${shots}size-${w}x${h}.png` });
+  console.log(`${r.bad.length ? 'BAD' : 'ok '} ${w}x${h} key ${r.key}px, window ${r.view}px ${r.bad.join('; ')}`);
+  if (r.bad.length) process.exitCode = 1;
+  await page.context().close();
+}
+
+// 4. Desktop with only a keyboard.
+if (run('keyboard')) {
+  const page = await open(1280, 800, false);
+  await page.locator('.level', { hasText: 'Standard' }).click();
+  for (let n = 0; n < 6; n++) {
+    const code = await page.code();
+    for (const d of code) await page.keyboard.press(`Arrow${d[0].toUpperCase()}${d.slice(1)}`);
+    await page.waitForSelector('.decoded');
+    const want = data.indexOf(same(code));
+    for (let i = 0; i < 30; i++) {
+      const at = await page.evaluate(() => [...document.querySelectorAll('.tile')].findIndex((t) => t.classList.contains('center')));
+      if (at === want) break;
+      await page.keyboard.press(at < want ? 'ArrowRight' : 'ArrowLeft');
+      await wait(350);
+    }
+    if (n === 1) await page.screenshot({ path: `${shots}desktop-decoded.png` });
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.arrows');
+  }
+  assert.match(await page.locator('.tally dd').first().innerText(), /6\s*of 6/);
+  console.log('ok  keyboard only: 6 of 6');
+}
+await browser.close();

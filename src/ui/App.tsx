@@ -1,0 +1,209 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DIFFICULTIES, type DifficultyId } from '../game/config';
+import { Game, type GameEvent } from '../game/game';
+import { STRATAGEMS, byId, type Arrow } from '../game/stratagems';
+import { ArrowGlyph } from './ArrowGlyph';
+import { iconFor } from './icons';
+import { Pad } from './Pad';
+import { Porthole } from './Porthole';
+import { Rack, type RackHandle } from './Rack';
+import { play, setMuted, wakeSound } from './sound';
+
+const LEVELS = Object.keys(DIFFICULTIES) as DifficultyId[];
+const KEYBOARD: Record<string, Arrow> = {
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+  w: 'up', s: 'down', a: 'left', d: 'right',
+};
+
+interface Saved { level: DifficultyId; mute: boolean; best: Partial<Record<DifficultyId, number>> }
+function load(): Saved {
+  const fresh: Saved = { level: 'standard', mute: false, best: {} };
+  try {
+    const s = { ...fresh, ...JSON.parse(localStorage.getItem('ship-master') ?? '{}') };
+    return s.level in DIFFICULTIES ? s : fresh;
+  } catch { return fresh; }
+}
+
+const newGame = (level: DifficultyId) => new Game(level, Math.floor(Math.random() * 2 ** 32));
+
+export function App() {
+  const [saved, setSaved] = useState(load);
+  const [game, setGame] = useState(() => newGame(saved.level));
+  const [sheet, setSheet] = useState<'start' | 'paused' | 'codes' | null>('start');
+  const [, redraw] = useState(0);
+  const [flash, setFlash] = useState<{ kind: GameEvent; n: number }>({ kind: 'switch', n: 0 });
+  const rack = useRef<RackHandle>(null);
+  const running = sheet === null;
+
+  useEffect(() => {
+    try { localStorage.setItem('ship-master', JSON.stringify(saved)); } catch { /* private mode */ }
+    setMuted(saved.mute);
+  }, [saved]);
+
+  useEffect(() => {
+    game.onEvent = (e) => {
+      play(e, game.active.entered.length);
+      setFlash((f) => ({ kind: e, n: f.n + 1 }));
+      redraw((n) => n + 1);
+      if (e === 'locked-right') setSaved((s) => game.stats.streak > (s.best[game.difficulty] ?? 0)
+        ? { ...s, best: { ...s.best, [game.difficulty]: game.stats.streak } } : s);
+    };
+  }, [game]);
+
+  // The clock only runs while you are playing.
+  useEffect(() => {
+    if (!running) return;
+    let raf = 0, last = performance.now();
+    const loop = (now: number) => { game.advance((now - last) / 1000); last = now; raf = requestAnimationFrame(loop); };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [game, running]);
+
+  useEffect(() => {
+    const pause = () => setSheet((s) => s ?? 'paused');
+    const hidden = () => { if (document.hidden) pause(); };
+    window.addEventListener('blur', pause);
+    document.addEventListener('visibilitychange', hidden);
+    return () => { window.removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); };
+  }, []);
+
+  const active = game.active;
+  const decoded = active.decodedId ? byId.get(active.decodedId)! : null;
+  const { help } = game.rules;
+  const arrow = useCallback((a: Arrow) => game.arrow(a), [game]);
+
+  // Keyboard: arrows enter the code, then move along the rack. Enter locks in.
+  useEffect(() => {
+    if (!running) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (dir) {
+        e.preventDefault();
+        if (!game.active.decodedId) { if (!e.repeat) game.arrow(dir); }
+        else if (dir === 'left' || dir === 'right') rack.current?.step(dir === 'left' ? -1 : 1);
+      } else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); rack.current?.lockCenter(); }
+      else if (e.key === 'Tab' && game.requests.length > 1) {
+        e.preventDefault();
+        const at = game.requests.findIndex((r) => r.id === game.activeId);
+        game.work(game.requests[(at + 1) % game.requests.length].id);
+      } else if (e.key === 'Escape') setSheet('paused');
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [game, running]);
+
+  const begin = (level: DifficultyId) => {
+    wakeSound();
+    setSaved((s) => ({ ...s, level }));
+    setGame(newGame(level));
+    setSheet(null);
+  };
+  const resume = () => { wakeSound(); setSheet(null); };
+
+  const pick = game.lastPick;
+  const stamp = useMemo(() => pick && { id: pick.pickedId, correct: pick.correct, n: pick.requestId }, [pick]);
+  const { stats } = game;
+  const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
+    : flash.kind === 'too-early' ? 'Enter the code first.'
+    : active.entered.length ? 'Keep going.' : `${active.diver} is calling. Enter the code.`;
+
+  return (
+    <main className={`console${running ? '' : ' covered'}`} onPointerDown={wakeSound}>
+      <header>
+        <h1>Ship Master</h1>
+        <button type="button" onClick={() => setSheet('codes')}>Codes</button>
+        <button type="button" aria-pressed={!saved.mute} onClick={() => setSaved((s) => ({ ...s, mute: !s.mute }))}>
+          {saved.mute ? 'Sound off' : 'Sound on'}
+        </button>
+        <button type="button" onClick={() => setSheet('paused')}>Pause</button>
+      </header>
+
+      <nav className="requests" aria-label="Requests">
+        {game.requests.map((r) => {
+          const s = byId.get(r.stratagemId)!;
+          return (
+            <button key={r.id} type="button" className={`chip ${s.beam}`} aria-pressed={r.id === active.id} onClick={() => game.work(r.id)}>
+              <span className="who">{r.diver}</span>
+              <span className="code">{s.code.map((a, i) => <ArrowGlyph key={i} dir={a} />)}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="window">
+        <Porthole game={game} paused={!running} />
+        {pick && (
+          <p key={pick.requestId} className={pick.correct ? 'result good' : 'result bad'} role="status">
+            {pick.correct
+              ? <><b>{byId.get(pick.pickedId)!.name}</b> for {pick.diver}, {pick.seconds.toFixed(1)} s</>
+              : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
+          </p>
+        )}
+      </div>
+
+      <section key={`r${active.id}`} className={`readout ${byId.get(active.stratagemId)!.beam}`} aria-label="Computer">
+        {decoded ? (
+          <div className="decoded">
+            {help !== 'accepted-only' && iconFor(decoded) && <img src={iconFor(decoded)} alt="" />}
+            <div>
+              <strong>{help === 'accepted-only' ? 'Accepted' : decoded.name}</strong>
+              <span>{help === 'light-tile' ? 'Tap the lit tile in the rack.' : help === 'name' ? 'Find it in the rack and tap it.' : 'Which one was that? Tap it in the rack.'}</span>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div key={flash.kind === 'wrong-arrow' ? flash.n : 'ok'} className={`arrows${flash.kind === 'wrong-arrow' ? ' shake' : ''}`}>
+              {byId.get(active.stratagemId)!.code.map((a, i) => (
+                <span key={i} className={i < active.entered.length ? 'in' : i === active.entered.length ? 'next' : ''}><ArrowGlyph dir={a} /></span>
+              ))}
+            </div>
+            <span className="hint">{hint}</span>
+          </>
+        )}
+      </section>
+
+      <Rack ref={rack} open={!!decoded} litId={help === 'light-tile' ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
+
+      <Pad onArrow={arrow} dimmed={!!decoded} />
+
+      <dl className="tally">
+        <div><dt>Right picks</dt><dd>{stats.correct}<small> of {stats.calls}</small></dd></div>
+        <div><dt>Average call</dt><dd>{stats.calls ? (stats.totalSeconds / stats.calls).toFixed(1) : '0.0'}<small> s</small></dd></div>
+        <div><dt>Streak</dt><dd>{stats.streak}<small> best {saved.best[game.difficulty] ?? 0}</small></dd></div>
+      </dl>
+
+      {sheet && (
+        <div className={`sheet ${sheet}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : 'Ship Master'}>
+          {sheet === 'codes' ? (
+            <div className="card">
+              <h2>Codes</h2>
+              <ul>
+                {(['red', 'blue'] as const).flatMap((beam) => STRATAGEMS.filter((s) => s.beam === beam)).map((s) => (
+                  <li key={s.id} className={s.beam}>
+                    <img src={iconFor(s)} alt="" /><span>{s.name}</span>
+                    <span className="code">{s.code.map((a, i) => <ArrowGlyph key={i} dir={a} />)}</span>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="go" onClick={() => (stats.calls || active.workSeconds ? resume() : setSheet('start'))}>Back to the bridge</button>
+            </div>
+          ) : (
+            <div className="card">
+              <h2>{sheet === 'start' ? 'Ship Master' : 'Paused'}</h2>
+              {sheet === 'start'
+                ? <p>Divers call from the surface in arrows. Enter the code, then tap the matching tile in the rack. Red explodes. Blue delivers.</p>
+                : <button type="button" className="go" onClick={resume}>Resume</button>}
+              <h3>{sheet === 'start' ? 'Choose a shift' : 'Or start again'}</h3>
+              {LEVELS.map((id) => (
+                <button key={id} type="button" className={`level${id === saved.level ? ' last' : ''}`} onClick={() => begin(id)}>
+                  <b>{DIFFICULTIES[id].label}</b><span>{DIFFICULTIES[id].blurb}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </main>
+  );
+}

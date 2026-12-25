@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { Game } from '../src/game/game';
+import { STRATAGEMS, byId, decode, type Arrow } from '../src/game/stratagems';
+
+const ALL: Arrow[] = ['up', 'down', 'left', 'right'];
+const A: Record<string, Arrow> = { '↑': 'up', '↓': 'down', '←': 'left', '→': 'right' };
+// Copied from the plan's table, not from the data file.
+const PLAN: [string, string, string, number][] = [
+  ['Orbital Precision Strike', 'red', '→→↑', 80],
+  ['Orbital Airburst Strike', 'red', '→→→', 90],
+  ['Orbital Gatling Barrage', 'red', '→↓←↑↑', 70],
+  ['Orbital Railcannon Strike', 'red', '→↑↓↓→', 180],
+  ['Orbital Laser', 'red', '→↓↑→↓', 300],
+  ['Orbital 380mm HE Barrage', 'red', '→↓↑↑←↓↓', 240],
+  ['Resupply', 'blue', '↓↓↑→', 180],
+  ['Reinforce', 'blue', '↑↓→←↑', 0],
+  ['EAT-17 Expendable Anti-Tank', 'blue', '↓↓←↑→', 70],
+  ['MG-43 Machine Gun', 'blue', '↓←↓↑→', 480],
+  ['B-1 Supply Pack', 'blue', '↓←↓↑↑↓', 480],
+  ['FX-12 Shield Generator Relay', 'blue', '↓↓←→←→', 90],
+];
+
+/** Plays until the wanted stratagem is the active request. */
+function gameAsking(id: string): Game {
+  const g = new Game('recruit', 7);
+  for (let i = 0; i < 24 && g.active.stratagemId !== id; i++) finish(g);
+  expect(g.active.stratagemId).toBe(id);
+  return g;
+}
+function finish(g: Game, pick = g.active.stratagemId) {
+  byId.get(g.active.stratagemId)!.code.forEach((a) => g.arrow(a));
+  g.lock(pick);
+}
+
+describe('stratagem data', () => {
+  it('has exactly the twelve in the plan', () => expect(STRATAGEMS.length).toBe(PLAN.length));
+  it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
+    const s = decode([...code].map((c) => A[c]))!;
+    expect(s).toMatchObject({ name, beam, cooldown });
+    expect(s.fallTime).toBe(beam === 'red' ? 3 : 4);
+  });
+  it('has no code that is the start of another', () => {
+    for (const a of STRATAGEMS) for (const b of STRATAGEMS)
+      if (a !== b) expect(b.code.join().startsWith(a.code.join())).toBe(false);
+  });
+});
+
+describe('entering codes', () => {
+  it.each(STRATAGEMS.map((s) => [s.name, s] as const))('%s: right code decodes, any wrong arrow clears', (_n, s) => {
+    const g = gameAsking(s.id);
+    s.code.forEach((right, at) => {
+      for (const wrong of ALL.filter((a) => a !== right)) {
+        s.code.slice(0, at).forEach((a) => g.arrow(a));
+        g.arrow(wrong);
+        expect(g.active.entered).toEqual([]);
+        expect(g.active.decodedId).toBeNull();
+      }
+    });
+    s.code.forEach((a) => g.arrow(a));
+    expect(g.active.decodedId).toBe(s.id);
+  });
+  it('keeps the progress of a request you leave and come back to', () => {
+    const g = new Game('standard', 3);
+    const [a, b] = g.requests;
+    g.arrow(byId.get(a.stratagemId)!.code[0]);
+    g.work(b.id);
+    g.work(a.id);
+    expect(g.active.entered.length).toBe(1);
+  });
+});
+
+describe('locking a tile', () => {
+  it('refuses before the code is in', () => {
+    const g = new Game('recruit', 1);
+    g.lock(g.active.stratagemId);
+    expect(g.stats.calls).toBe(0);
+  });
+  it('accepts a wrong tile and records it', () => {
+    const g = gameAsking('resupply');
+    const before = g.stats.correct;
+    finish(g, 'airburst');
+    expect(g.lastPick).toMatchObject({ askedId: 'resupply', pickedId: 'airburst', correct: false });
+    expect(g.stats).toMatchObject({ streak: 0, correct: before });
+  });
+});
+
+describe('sessions', () => {
+  it.each(['recruit', 'standard', 'veteran'] as const)('%s never shows two of the same request', (d) => {
+    for (let seed = 0; seed < 50; seed++) {
+      const g = new Game(d, seed);
+      for (let i = 0; i < 60; i++) {
+        expect(new Set(g.requests.map((r) => r.stratagemId)).size).toBe(g.rules.beamsMin);
+        finish(g);
+      }
+    }
+  });
+  it('deals all twelve in twelve calls', () => {
+    const g = new Game('recruit', 99);
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) { seen.add(g.active.stratagemId); finish(g); }
+    expect(seen.size).toBe(12);
+  });
+  it('replays the same from the same seed', () => {
+    const play = () => {
+      const g = new Game('veteran', 42);
+      for (let i = 0; i < 30; i++) { g.advance(0.1); finish(g); }
+      return JSON.stringify([g.requests, g.stats, g.seconds]);
+    };
+    expect(play()).toBe(play());
+  });
+});
