@@ -34,6 +34,12 @@ function finish(g: Game, pick = g.active.stratagemId) {
 
 describe('stratagem data', () => {
   it('has exactly the twelve in the plan', () => expect(STRATAGEMS.length).toBe(PLAN.length));
+  it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
+    'reinforce', 'resupply',
+    'gatling', 'airburst', 'barrage380', 'laser', 'railcannon', 'precision',
+    'machinegun', 'eat', 'supplypack',
+    'shield',
+  ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
     const s = decode([...code].map((c) => A[c]))!;
     expect(s).toMatchObject({ name, beam, cooldown });

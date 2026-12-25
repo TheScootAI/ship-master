@@ -187,7 +187,7 @@ export function App() {
             <div className="card">
               <h2>Codes</h2>
               <ul>
-                {(['red', 'blue'] as const).flatMap((beam) => STRATAGEMS.filter((s) => s.beam === beam)).map((s) => (
+                {STRATAGEMS.map((s) => (
                   <li key={s.id} className={s.beam}>
                     <img src={iconFor(s)} alt="" /><span>{s.name}</span>
                     <span className="code">{s.code.map((a, i) => <ArrowGlyph key={i} dir={a} />)}</span>
