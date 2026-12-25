@@ -140,7 +140,11 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .away > header, .away > nav, .away > .window, .away > .deck, .away > .readout, .away > .rack, .away > .pad, .away > .tally { opacity: 0; visibility: hidden; transform: translateY(40px); }
 .console > .laser { position: fixed; inset: 0; z-index: 4; overflow: hidden; touch-action: none; cursor: crosshair; color: #f3f1e6; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
 .glass { position: absolute; inset: 0; box-shadow: inset 0 0 0 5px #15191a, inset 0 0 0 6px var(--steel-hi); background: linear-gradient(#000b, #0000 110px), linear-gradient(#0000 calc(100% - 90px), #000a); }
-.tag { position: absolute; left: 0; top: 0; font-weight: 700; font-size: 15px; line-height: 1; color: var(--blue); white-space: nowrap; } .tag.lost { color: var(--red); }
+/* Player tags, as the game draws them: a bright left edge, a thin frame and a tinted plate. */
+.tag { --c: 255 74 84; position: absolute; left: 0; top: 0; padding: 2px 5px 2px 5px; font-weight: 700; font-size: 14px; line-height: 1; letter-spacing: .06em; white-space: nowrap; text-shadow: none; color: color-mix(in srgb, rgb(var(--c)) 45%, #fff); background: color-mix(in srgb, rgb(var(--c)) 34%, #0a0b0c); border: 1px solid rgb(var(--c) / .7); border-left: 3px solid rgb(var(--c)); }
+.tag.p2 { --c: 82 160 255; } .tag.p3 { --c: 92 214 92; } .tag.p4 { --c: 190 104 255; }
+@media (min-width: 1000px) and (min-height: 600px) { .tag { font-size: 18px; padding: 3px 7px; } }
+.tag:empty { display: none; } .tag.lost { --c: 120 120 120; opacity: .55; text-decoration: line-through; }
 .laser .top, .laser .bottom { position: absolute; left: max(18px, env(safe-area-inset-left)); right: max(18px, env(safe-area-inset-right)); }
 .laser .top { top: max(10px, env(safe-area-inset-top)); display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
 .laser .top strong { font-size: 19px; margin-right: auto; }

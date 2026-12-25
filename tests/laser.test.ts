@@ -30,22 +30,37 @@ describe('the orbital laser', () => {
     expect(hunted).toBeGreaterThan(0.9);
     expect(idle).toBeLessThan(0.45);
   });
-  it('keeps everyone on the map and starts bots away from the diver', () => {
+  it('keeps everyone on the map and starts bots away from the squad', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const run = new LaserRun('veteran', seed, 'Almo', seed % 2 === 0);
-      for (const b of run.bots) expect(Math.hypot(b.x - run.diverAt.x, b.y - run.diverAt.y)).toBeGreaterThan(5);
+      for (const b of run.bots) for (const d of run.divers) expect(Math.hypot(b.x - d.x, b.y - d.y)).toBeGreaterThan(3);
       play(run, (r) => r.aimAt(-99, 999));
-      for (const p of [...run.bots, run.diverAt, run.laser]) {
+      for (const p of [...run.bots, ...run.divers, run.laser]) {
         expect(p.x).toBeGreaterThanOrEqual(-0.5); expect(p.x).toBeLessThanOrEqual(run.width + 0.5);
         expect(p.y).toBeGreaterThanOrEqual(-0.5); expect(p.y).toBeLessThanOrEqual(run.height + 0.5);
       }
     }
   });
-  it('burning the diver costs score, but does not end the run', () => {
-    const run = play(new LaserRun('recruit', 3, 'Almo'), (r) => r.aimAt(r.diverAt.x, r.diverAt.y));
-    expect(run.result.diverBurned).toBe(true);
+  it('burning divers costs score for each one, but does not end the run', () => {
+    const run = play(new LaserRun('recruit', 3, 'Almo'), (r) => { const d = r.divers.find((q) => q.burnedAt === null); if (d) r.aimAt(d.x, d.y); });
+    expect(run.result.burned.length).toBeGreaterThan(0);
     const worth = (dead: boolean) => run.bots.filter((b) => !dead || b.diedAt !== null).reduce((n, b) => n + BOTS[b.kind].worth, 0);
-    expect(run.result.score).toBeCloseTo(Math.max(0, worth(true) / worth(false) - 0.25));
+    expect(run.result.score).toBeCloseTo(Math.max(0, worth(true) / worth(false) - 0.2 * run.result.burned.length));
+  });
+  it('puts the squad down as A1, A2, U3 and B4, and a caller from outside it takes the last place', () => {
+    const tags = (caller: string) => new LaserRun('standard', 1, caller).divers.map((d) => d.tag);
+    expect(tags('UncleBob')).toEqual(['A1', 'A2', 'U3', 'B4']);
+    expect(tags('Firo-Agent')).toEqual(['A1', 'A2', 'U3', 'F4']);
+  });
+  it('keeps the divers running, and apart enough to tell their boxes from each other', () => {
+    let close = 0, looks = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const run = play(new LaserRun('standard', seed, 'Almo', seed % 2 === 0), (r) => {
+        for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) { looks++; if (Math.hypot(r.divers[i].x - r.divers[j].x, r.divers[i].y - r.divers[j].y) < 3) close++; }
+      });
+      for (const d of run.divers) if (d.burnedAt === null) expect(d.walked).toBeGreaterThan(25);
+    }
+    expect(close / looks).toBeLessThan(0.08);
   });
   it('ends early once nothing is left', () => {
     const run = play(new LaserRun('recruit', 3, 'Almo'), hunt);

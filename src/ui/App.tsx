@@ -6,7 +6,7 @@ import { ArrowGlyph } from './ArrowGlyph';
 import { Bridge } from './Bridge';
 import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
-import { LaserView } from './LaserView';
+import { LaserView, names } from './LaserView';
 import { Pad } from './Pad';
 import { Rack, type RackHandle } from './Rack';
 import { listenForTaps, play, playLaunch, setMuted } from './sound';
@@ -179,7 +179,7 @@ export function App() {
         {pick && !game.run && !practice.current && (
           <p key={pick.requestId} className={pick.correct ? 'result good' : 'result bad'} role="status">
             {game.lastRun?.requestId === pick.requestId
-              ? <><b>{game.lastRun.destroyed} of {game.lastRun.total}</b> destroyed{game.lastRun.diverBurned ? `, and ${pick.diver}` : ` for ${pick.diver}`}</>
+              ? <><b>{game.lastRun.destroyed} of {game.lastRun.total}</b> destroyed{game.lastRun.burned.length ? `, and ${names(game.lastRun.burned)}` : ` for ${pick.diver}`}</>
               : pick.correct
               ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {pick.seconds.toFixed(1)} s</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}

@@ -10,8 +10,10 @@ import { Terrain, type Track } from './terrain';
 const FOV = 26;
 const TILT = 0.36; // how far the gunship looks off straight-down, in radians
 const MAX_PER_KIND = 12;
-const CHUNKS = 300, SPARKS = 460, SMOKE = 200, TRACERS = 14, SHADES = 48;
-const RED = new T.Color(1.5, 0.3, 0.1), BLUE = new T.Color(0.45, 1.15, 2.2);
+const CHUNKS = 300, SPARKS = 460, SMOKE = 200, TRACERS = 26, SHADES = 48;
+const RED = new T.Color(1.5, 0.3, 0.1), GONE = new T.Color(0.09, 0.09, 0.09);
+/** Squad colors by place: 1 red, 2 blue, 3 green, 4 purple. The tags use the same ones, in style.css. */
+const PLAYER = [new T.Color(1.5, 0.05, 0.09), new T.Color(0.1, 0.5, 1.9), new T.Color(0.1, 1.2, 0.12), new T.Color(0.85, 0.14, 1.8)];
 
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; grow: number; heat: number; spin: number; drag: number; fall: number; r: number; g: number; b: number; streak: boolean }
 
@@ -86,7 +88,7 @@ export class Battlefield {
   /** Brief white-out from an explosion. */
   readonly flash = uniform(0);
   private glow = paintGlow();
-  private terrain = new Terrain(this.glow);
+  private terrain = new Terrain();
   private crowds = new Map<BotKind, Crowd>();
   private diver: Crowd;
   private chunks: Swarm;
@@ -100,15 +102,14 @@ export class Battlefield {
   private aim = new T.Group();
   private leash: T.Mesh;
   private charge: T.Mesh;
-  private brackets = new T.Group();
-  private bracketMat: T.MeshBasicMaterial;
+  private boxes: { group: T.Group; mat: T.MeshBasicMaterial }[] = [];
   private run: LaserRun | null = null;
   private lastTime = 0;
   private shake = 0;
   private dice = new Rng(4);
   private fuses: { at: number; where: T.Vector3; size: number }[] = []; // explosions still to come
   private seen = new Set<Bot>();
-  private diverSeen = false;
+  private burnedSeen = new Set<string>();
   private look = new T.Vector3();
   private distance = 100;
   private slide = 0;
@@ -132,7 +133,7 @@ export class Battlefield {
       return { model, body: many(model.body, count)!, legs: many(model.leg, count * 2), saws: many(model.saw, count * 2), top: many(model.top, count) };
     };
     for (const kind of Object.keys(MODELS) as BotKind[]) this.crowds.set(kind, crowd(MODELS[kind](), MAX_PER_KIND));
-    this.diver = crowd(DIVER(), 1);
+    this.diver = crowd(DIVER(), PLAYER.length);
 
     const glowMap = new T.CanvasTexture(this.glow);
     const adding = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false } as const;
@@ -209,13 +210,17 @@ export class Battlefield {
     for (let i = 0; i < 4; i++) { const tick = flat(new T.PlaneGeometry(0.22, 1.2), redMat); tick.position.set(Math.sin(i * Math.PI / 2) * 1.6, 0, Math.cos(i * Math.PI / 2) * 1.6); tick.rotation.y = i * Math.PI / 2; this.aim.add(tick); }
     this.leash = flat(new T.PlaneGeometry(0.16, 1), mark(RED, 0.5));
     this.charge = flat(mergeGeometries(Array.from({ length: 6 }, (_, i) => new T.RingGeometry(0.975, 1, 14, 1, (i / 6) * 6.283, 0.82)))!, mark(RED));
-    this.bracketMat = mark(BLUE);
-    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) for (const [w, d] of [[0.9, 0.22], [0.22, 0.9]]) {
-      const bar = flat(new T.PlaneGeometry(w, d), this.bracketMat);
+    this.boxes = PLAYER.map((c) => {
+      const box = { group: new T.Group(), mat: mark(c) };
+      scene.add(box.group);
+      return box;
+    });
+    for (const { group, mat } of this.boxes) for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) for (const [w, d] of [[0.9, 0.22], [0.22, 0.9]]) {
+      const bar = flat(new T.PlaneGeometry(w, d), mat);
       bar.position.set(sx * (1.9 - w / 2), 0, sz * (1.9 - d / 2));
-      this.brackets.add(bar);
+      group.add(bar);
     }
-    scene.add(this.aim, this.leash, this.charge, this.brackets);
+    scene.add(this.aim, this.leash, this.charge);
   }
 
   /** Fits the whole field between the readouts, for a page of this many pixels. */
@@ -243,10 +248,12 @@ export class Battlefield {
   }
   get metersPerPixel(): number { return (2 * Math.tan((FOV * Math.PI) / 360) * this.distance) / this.size.h; }
 
-  /** Page position of the spot just below the diver, for their name. */
-  labelAt(run: LaserRun): { x: number; y: number } {
-    const d = run.diverAt, v = this.place(run, d.x, d.y, 0).add(new T.Vector3(0, 0, 2.6)).project(this.camera);
-    return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h };
+  /** Page position of the top of each diver's box, for their tags. */
+  tagsAt(run: LaserRun): { x: number; y: number }[] {
+    return run.divers.map((d) => {
+      const v = this.place(run, d.x, d.y, 0.4).add(new T.Vector3(0, 0, -2.1)).project(this.camera);
+      return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h };
+    });
   }
 
   update(run: LaserRun, still: boolean): void {
@@ -270,11 +277,11 @@ export class Battlefield {
     if (run.firing && dt > 0) this.spray(run, spot, dt);
 
     for (const b of run.bots) if (b.diedAt !== null && !this.seen.has(b)) { this.seen.add(b); this.destroy(this.place(run, b.x, b.y, 0), BOTS[b.kind].size, t); }
-    if (run.diverAt.burnedAt !== null && !this.diverSeen) { this.diverSeen = true; this.explode(this.place(run, run.diverAt.x, run.diverAt.y, 0), 0.8); }
+    for (const d of run.divers) if (d.burnedAt !== null && !this.burnedSeen.has(d.tag)) { this.burnedSeen.add(d.tag); this.explode(this.place(run, d.x, d.y, 0), 0.8); }
     for (const f of this.fuses) if (t >= f.at) this.explode(f.where, f.size);
     this.fuses = this.fuses.filter((f) => t < f.at);
     this.poseBots(run, t);
-    this.poseDiver(run, t);
+    this.poseDivers(run, t);
     this.shoot(run, t);
     this.marks(run, spot, t);
 
@@ -291,7 +298,7 @@ export class Battlefield {
     this.run = run;
     this.lastTime = run.time;
     this.seen.clear();
-    this.diverSeen = false;
+    this.burnedSeen.clear();
     this.fuses = [];
     this.shake = this.power.value = this.flash.value = 0;
     this.dice = new Rng(run.seed);
@@ -305,8 +312,9 @@ export class Battlefield {
     for (let tick = 0; !ahead.over; ahead.step(), tick++) {
       if (tick % 20) continue;
       for (const b of ahead.bots) out.push({ x: b.x - run.width / 2, z: b.y - run.height / 2, radius: BOTS[b.kind].size });
-      out.push({ x: ahead.diverAt.x - run.width / 2, z: ahead.diverAt.y - run.height / 2, radius: 1.5 });
     }
+    // The squad runs all over its camp, so nothing solid stands there. They can pass under trees.
+    out.push({ x: run.camp.x - run.width / 2, z: run.camp.y - run.height / 2, radius: 13, solidOnly: true });
     return out;
   }
 
@@ -336,7 +344,7 @@ export class Battlefield {
       flat.scale.setScalar(size); flat.updateMatrix();
       this.shade.setMatrixAt(shades++, flat.matrix);
     };
-    shadow(run.diverAt.x, run.diverAt.y, 3, 1);
+    for (const d of run.divers) shadow(d.x, d.y, 3, 1);
     for (const b of run.bots) {
       const i = index.get(b.kind) ?? 0;
       index.set(b.kind, i + 1);
@@ -353,15 +361,17 @@ export class Battlefield {
     for (const [kind, c] of this.crowds) this.show(c, index.get(kind) ?? 0);
   }
 
-  private poseDiver(run: LaserRun, t: number): void {
-    const d = run.diverAt, dead = d.burnedAt === null ? -1 : t - d.burnedAt;
-    this.pose(this.diver, 0, this.place(run, d.x, d.y, 0), d.face, (d.x + d.y) * 1.2, dead < 0 ? 1.5 : 0.13 + 2 * Math.exp(-dead * 1.5), dead, t, BLUE);
-    this.show(this.diver, 1);
+  private poseDivers(run: LaserRun, t: number): void {
+    run.divers.forEach((d, i) => {
+      const dead = d.burnedAt === null ? -1 : t - d.burnedAt;
+      this.pose(this.diver, i, this.place(run, d.x, d.y, 0), d.face, d.walked, dead < 0 ? 1 : 0.06 + 2 * Math.exp(-dead * 1.5), dead, t, PLAYER[i]);
+    });
+    this.show(this.diver, run.divers.length);
   }
 
   private pose(c: Crowd, i: number, at: T.Vector3, face: number, walked: number, glow: number, dead: number, t: number, cast?: T.Color): void {
     const { model } = c, base = new T.Object3D(), part = new T.Object3D(), tint = new T.Color().setScalar(glow);
-    if (cast && dead < 0) tint.setRGB(glow * 0.55, glow * 0.95, glow * 1.7);
+    if (cast && dead < 0) tint.setRGB(0.5 + cast.r * 0.75, 0.5 + cast.g * 0.75, 0.5 + cast.b * 0.75).multiplyScalar(glow);
     // Dice that always fall the same way for this body.
     const odd = (k: number) => { const v = Math.sin(i * 12.9 + k * 78.2 + model.legX * 40) * 43758.5; return v - Math.floor(v) - 0.5; };
     const size = model.scale ?? 1, thrown = dead < 0 ? 0 : 1 - Math.exp(-dead * 5);
@@ -416,17 +426,31 @@ export class Battlefield {
     for (const [m, k] of [[c.body, 1], [c.legs, 2], [c.saws, 2], [c.top, 1]] as const) if (m) { m.count = n * k; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
   }
 
-  /** Bots in range fire at the diver. */
+  /** Bots and divers in range of each other trade shots. */
   private shoot(run: LaserRun, t: number): void {
-    const o = new T.Object3D(), d = run.diverAt;
+    const o = new T.Object3D();
     let n = 0;
-    if (d.burnedAt === null && t > 1.5) for (const b of run.bots) {
-      if (n >= TRACERS || b.diedAt !== null || !BOTS[b.kind].speed || Math.hypot(b.x - d.x, b.y - d.y) > 11) continue;
-      const beat = (t * 1.6 + b.walked * 3 + n * 0.37) % 1;
-      if (beat > 0.3) continue;
-      const from = this.place(run, b.x, b.y, 1.4), to = this.place(run, d.x + 0.8 * Math.sin(n * 5 + Math.floor(t * 1.6)), d.y, 0.6);
+    const shot = (a: { x: number; y: number }, b: { x: number; y: number }, beat: number, wild: number) => {
+      if (n >= TRACERS || beat > 0.3) return;
+      const from = this.place(run, a.x, a.y, 1.4), to = this.place(run, b.x + wild, b.y, 0.8);
       o.position.lerpVectors(from, to, 0.1 + (beat / 0.3) * 0.85); o.lookAt(to); o.updateMatrix();
       this.tracers.setMatrixAt(n++, o.matrix);
+    };
+    const closest = <P extends { x: number; y: number }>(list: P[], to: { x: number; y: number }, reach: number): P | null => {
+      let best: P | null = null, near = reach;
+      for (const p of list) { const d = Math.hypot(p.x - to.x, p.y - to.y); if (d < near) { near = d; best = p; } }
+      return best;
+    };
+    const divers = run.divers.filter((d) => d.burnedAt === null), bots = run.bots.filter((b) => b.diedAt === null);
+    if (t > 1.5) {
+      bots.forEach((b, i) => {
+        const at = BOTS[b.kind].speed ? closest(divers, b, 13) : null;
+        if (at) shot(b, at, (t * 1.6 + i * 0.37) % 1, 0.8 * Math.sin(i * 5 + Math.floor(t * 1.6)));
+      });
+      divers.forEach((d, i) => {
+        const at = closest(bots, d, 17);
+        if (at) shot(d, at, (t * 3.1 + i * 0.29) % 1, 0.9 * Math.sin(i * 3 + Math.floor(t * 3.1)));
+      });
     }
     this.tracers.count = n;
     this.tracers.visible = n > 0;
@@ -448,9 +472,11 @@ export class Battlefield {
     this.charge.visible = !run.firing && !run.ended;
     this.charge.position.copy(spot).y += 0.4;
     this.charge.scale.setScalar(r + 11 * (1 - p) ** 1.6);
-    const lost = run.diverAt.burnedAt !== null;
-    this.brackets.position.copy(this.place(run, run.diverAt.x, run.diverAt.y, 0.4));
-    this.bracketMat.color.copy(lost ? RED : BLUE);
+    this.boxes.forEach(({ group, mat }, i) => {
+      const d = run.divers[i];
+      group.position.copy(this.place(run, d.x, d.y, 0.4));
+      mat.color.copy(d.burnedAt === null ? PLAYER[i] : GONE);
+    });
   }
 
   /** Sparks and steam where the beam meets the ground. */

@@ -123,6 +123,7 @@ export const MODELS: Record<BotKind, () => BotModel> = {
 
 /** The diver who called, with a cape. */
 export const DIVER = (): BotModel => ({
+  scale: 1.25,
   body: build([['box', 1, 0, 1.2, 0, 0.72, 0.72, 0.4], ['ball', 1.7, 0, 1.78, 0, 0.4, 0.42, 0.42], ['box', 0.45, 0, 1.1, 0.42, 0.9, 1, 0.08, 0.35], ['box', 0.9, 0.4, 1.3, -0.3, 0.2, 0.2, 0.7], ['box', 0.4, 0.3, 1.35, -0.7, 0.12, 0.14, 1]]),
   leg: build([['box', 0.85, 0, -0.42, 0, 0.26, 0.9, 0.3]]), legX: 0.2, stride: 0.8, hip: 0.88,
 });

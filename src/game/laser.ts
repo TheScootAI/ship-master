@@ -1,4 +1,4 @@
-import { LASER, SHARED, type DifficultyId } from './config';
+import { LASER, SHARED, SQUAD, type DifficultyId } from './config';
 import { Rng } from './rng';
 
 export type BotKind = 'trooper' | 'berserker' | 'devastator' | 'strider' | 'hulk' | 'tank' | 'fabricator';
@@ -26,15 +26,34 @@ export interface Bot {
   diedAt: number | null;
 }
 
+export interface Diver {
+  name: string;
+  /** First letter and place in the squad, as the game shows it: A1. */
+  tag: string;
+  x: number; y: number; face: number; walked: number;
+  heat: number;
+  burnedAt: number | null;
+  /** Where they are running to, and when they think again. */
+  goal: { x: number; y: number }; thinkAt: number;
+}
+
 export type RunEvent = 'laser-on' | 'laser-off' | 'kill' | 'big-kill' | 'diver-burned';
 
-export interface RunResult { diver: string; destroyed: number; total: number; diverBurned: boolean; score: number }
+export interface RunResult { diver: string; destroyed: number; total: number; burned: string[]; score: number }
 
 const INTRO = 1.5;
 const OUTRO = 2.2;
 const LASER_SPEED = 16;
 const LASER_GRIP = 5; // how quickly it answers the thumb
 const HOLD_RANGE = 10;
+const DIVER_SPEED = 5;
+const DIVER_FLEES = 7; // meters from the laser
+const DIVER_ROAM = 11; // meters they stray from where they landed
+const DIVER_GAP = 4.6; // meters they keep from each other
+const BURNED_COST = 0.2;
+
+const nearest = <P extends { x: number; y: number }>(list: P[], to: { x: number; y: number }): P | null =>
+  list.reduce<P | null>((best, p) => (!best || Math.hypot(p.x - to.x, p.y - to.y) < Math.hypot(best.x - to.x, best.y - to.y) ? p : best), null);
 
 /**
  * Orbital Laser: a beam from the ship burns whatever it touches while you
@@ -46,7 +65,9 @@ export class LaserRun {
   readonly width: number;
   readonly height: number;
   readonly bots: Bot[] = [];
-  readonly diverAt: { x: number; y: number; face: number; burnedAt: number | null };
+  readonly divers: Diver[] = [];
+  /** Where the squad landed. They fight around it. */
+  readonly camp: { x: number; y: number };
   laser: { x: number; y: number; vx: number; vy: number };
   aim: { x: number; y: number };
   /** Keyboard steering, -1 to 1 each way. */
@@ -55,7 +76,7 @@ export class LaserRun {
   /** Something is burning right now. */
   biting = false;
   private offAt: number;
-  private diverHeat = 0;
+  private rng: Rng;
   private events: RunEvent[] = [];
 
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false) {
@@ -63,16 +84,24 @@ export class LaserRun {
     this.offAt = INTRO + this.rules.seconds;
     [this.width, this.height] = wide ? [66, 38] : [40, 62];
     const { width: w, height: h } = this;
-    const rng = new Rng(seed);
-    this.diverAt = wide
-      ? { x: w * (0.12 + rng.next() * 0.1), y: h * (0.35 + rng.next() * 0.3), face: 0, burnedAt: null }
-      : { x: w * (0.35 + rng.next() * 0.3), y: h * (0.86 + rng.next() * 0.05), face: 0, burnedAt: null };
-    // Three groups, kept apart, all well away from the diver.
+    const rng = this.rng = new Rng(seed);
+    this.camp = wide
+      ? { x: w * (0.14 + rng.next() * 0.06), y: h * (0.35 + rng.next() * 0.3) }
+      : { x: w * (0.4 + rng.next() * 0.2), y: h * (0.84 + rng.next() * 0.04) };
+    // Four to a squad. When someone else calls, they have taken the last place.
+    const squad = SQUAD.slice(0, 4);
+    if (diver && !squad.includes(diver)) squad[3] = diver;
+    const turn = rng.next() * 6.28;
+    squad.forEach((name, i) => {
+      const at = this.inside(this.camp.x + Math.cos(turn + i * 1.571) * 4, this.camp.y + Math.sin(turn + i * 1.571) * 4, 3);
+      this.divers.push({ name, tag: `${name[0]}${i + 1}`, ...at, face: rng.next() * 6.28, walked: rng.next() * 3, heat: 0, burnedAt: null, goal: at, thinkAt: 0 });
+    });
+    // Three groups, kept apart, all well away from the squad.
     const groups: { x: number; y: number }[] = [];
     for (let tries = 0; groups.length < 3; tries++) {
       const p = { x: w * (0.14 + rng.next() * 0.72), y: h * (0.12 + rng.next() * 0.7) };
       const apart = tries < 200 ? 17 : 8;
-      if (Math.hypot(p.x - this.diverAt.x, p.y - this.diverAt.y) > apart && groups.every((g) => Math.hypot(p.x - g.x, p.y - g.y) > apart)) groups.push(p);
+      if (Math.hypot(p.x - this.camp.x, p.y - this.camp.y) > apart && groups.every((g) => Math.hypot(p.x - g.x, p.y - g.y) > apart)) groups.push(p);
     }
     let n = 0;
     for (const kind of ['fabricator', 'tank', 'hulk', 'devastator', 'strider', 'berserker', 'trooper'] as const) {
@@ -94,10 +123,10 @@ export class LaserRun {
   get result(): RunResult {
     const dead = this.bots.filter((b) => b.diedAt !== null);
     const worth = (list: Bot[]) => list.reduce((sum, b) => sum + BOTS[b.kind].worth, 0);
-    const diverBurned = this.diverAt.burnedAt !== null;
+    const burned = this.divers.filter((d) => d.burnedAt !== null).map((d) => d.name);
     return {
-      diver: this.diver, destroyed: dead.length, total: this.bots.length, diverBurned,
-      score: Math.max(0, worth(dead) / worth(this.bots) - (diverBurned ? 0.25 : 0)),
+      diver: this.diver, destroyed: dead.length, total: this.bots.length, burned,
+      score: Math.max(0, worth(dead) / worth(this.bots) - burned.length * BURNED_COST),
     };
   }
 
@@ -115,7 +144,7 @@ export class LaserRun {
     if (this.push.x || this.push.y) this.slide(this.push.x * LASER_SPEED * 1.2 * dt, this.push.y * LASER_SPEED * 1.2 * dt);
     this.moveLaser(dt);
     if (this.time > INTRO * 0.6) { this.moveBots(dt); this.shoulder(); }
-    this.moveDiver(dt);
+    for (const d of this.divers) if (d.burnedAt === null) this.moveDiver(d, dt);
     this.biting = false;
     if (this.firing) this.burn(dt);
     if (wasFiring && !this.firing) this.events.push('laser-off');
@@ -134,11 +163,12 @@ export class LaserRun {
   }
 
   private moveBots(dt: number): void {
-    const { laser, diverAt } = this;
+    const { laser } = this, targets = this.divers.filter((d) => d.burnedAt === null);
     for (const b of this.bots) {
       const { speed, scatters } = BOTS[b.kind];
       if (b.diedAt !== null || !speed) continue;
-      let dx = diverAt.x - b.x, dy = diverAt.y - b.y, pace = speed;
+      const target = nearest(targets, b) ?? this.camp;
+      let dx = target.x - b.x, dy = target.y - b.y, pace = speed;
       const range = Math.hypot(dx, dy);
       if (range < HOLD_RANGE) pace = 0;
       if (scatters && this.firing && Math.hypot(b.x - laser.x, b.y - laser.y) < 7) {
@@ -165,21 +195,45 @@ export class LaserRun {
     }
   }
 
-  private moveDiver(dt: number): void {
-    const d = this.diverAt, { laser } = this;
-    if (d.burnedAt !== null) return;
-    const dx = d.x - laser.x, dy = d.y - laser.y, far = Math.hypot(dx, dy) || 1;
-    if (this.firing && far < 7) {
-      d.face = Math.atan2(dx, -dy);
-      Object.assign(d, this.inside(d.x + (dx / far) * 4.5 * dt, d.y + (dy / far) * 4.5 * dt, 1));
-    } else {
-      const b = this.bots.filter((q) => q.diedAt === null).sort((p, q) => Math.hypot(p.x - d.x, p.y - d.y) - Math.hypot(q.x - d.x, q.y - d.y))[0];
-      if (b) d.face = Math.atan2(b.x - d.x, d.y - b.y);
+  /** Divers never stand still for long: they run from spot to spot, shooting, and clear out when the laser comes close. */
+  private moveDiver(d: Diver, dt: number): void {
+    const { laser } = this, from = Math.hypot(d.x - laser.x, d.y - laser.y);
+    const scared = this.firing && from < DIVER_FLEES;
+    if (scared) d.thinkAt = Math.min(d.thinkAt, this.time + 0.2);
+    if (this.time >= d.thinkAt) {
+      d.goal = this.nextSpot(d, scared);
+      d.thinkAt = this.time + (scared ? 0.35 : 1.1 + this.rng.next() * 1.4);
     }
+    const dx = d.goal.x - d.x, dy = d.goal.y - d.y, left = Math.hypot(dx, dy);
+    const threat = nearest(this.bots.filter((b) => b.diedAt === null), d);
+    const running = left > 0.4;
+    const want = running ? Math.atan2(dx, -dy) : threat ? Math.atan2(threat.x - d.x, d.y - threat.y) : d.face;
+    d.face += Math.atan2(Math.sin(want - d.face), Math.cos(want - d.face)) * Math.min(1, dt * 11);
+    if (!running) { d.thinkAt = Math.min(d.thinkAt, this.time + 0.3); return; }
+    const step = Math.min(left, DIVER_SPEED * (scared ? 1.15 : 1) * dt);
+    d.x += (dx / left) * step; d.y += (dy / left) * step;
+    d.walked += step;
+  }
+
+  /** Looks at a few places it could run to and takes the best one. */
+  private nextSpot(d: Diver, scared: boolean): { x: number; y: number } {
+    const { laser, camp } = this, bots = this.bots.filter((b) => b.diedAt === null);
+    let best = { x: d.x, y: d.y }, bestCost = Infinity;
+    for (let i = 0; i < 12; i++) {
+      const a = this.rng.next() * 6.283, far = 3.5 + this.rng.next() * 6.5;
+      const p = this.inside(d.x + Math.cos(a) * far, d.y + Math.sin(a) * far, 2.5);
+      const threat = nearest(bots, p);
+      let cost = this.rng.next() * 2 + Math.max(0, Math.hypot(p.x - camp.x, p.y - camp.y) - DIVER_ROAM) * 1.5;
+      if (threat) cost += Math.max(0, 8 - Math.hypot(p.x - threat.x, p.y - threat.y)) * 1.2;
+      if (this.firing) cost += Math.max(0, DIVER_FLEES + 3 - Math.hypot(p.x - laser.x, p.y - laser.y)) * (scared ? 5 : 2);
+      for (const o of this.divers) if (o !== d && o.burnedAt === null) cost += Math.max(0, DIVER_GAP - Math.min(Math.hypot(p.x - o.x, p.y - o.y), Math.hypot(p.x - o.goal.x, p.y - o.goal.y))) * 2;
+      if (cost < bestCost) { best = p; bestCost = cost; }
+    }
+    return best;
   }
 
   private burn(dt: number): void {
-    const { laser, rules, diverAt } = this;
+    const { laser, rules } = this;
     for (const b of this.bots) {
       const { size, burn } = BOTS[b.kind];
       if (b.diedAt !== null || Math.hypot(b.x - laser.x, b.y - laser.y) > rules.radius + size * 0.6) continue;
@@ -189,9 +243,10 @@ export class LaserRun {
       b.diedAt = this.time;
       this.events.push(size > 1.5 ? 'big-kill' : 'kill');
     }
-    if (diverAt.burnedAt === null && Math.hypot(diverAt.x - laser.x, diverAt.y - laser.y) < rules.radius) {
-      this.diverHeat += dt;
-      if (this.diverHeat > 0.12) { diverAt.burnedAt = this.time; this.events.push('diver-burned'); }
+    for (const d of this.divers) {
+      if (d.burnedAt !== null || Math.hypot(d.x - laser.x, d.y - laser.y) >= rules.radius) continue;
+      d.heat += dt;
+      if (d.heat > 0.12) { d.burnedAt = this.time; this.events.push('diver-burned'); }
     }
     // Nothing left to burn: switch off early.
     if (this.bots.every((b) => b.diedAt !== null)) this.offAt = Math.min(this.offAt, this.time + 0.3);

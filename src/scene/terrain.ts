@@ -13,9 +13,9 @@ const SHADE = 768;
 const SUN = new T.Vector3(-0.66, 0.55, -0.5).normalize();
 
 /** Something standing on the ground that can be taken away for a run, so nobody walks through it. */
-interface Prop { mesh: T.InstancedMesh; index: number; matrix: T.Matrix4; x: number; z: number; wide: number; tall: number }
+interface Prop { mesh: T.InstancedMesh; index: number; matrix: T.Matrix4; x: number; z: number; wide: number; tall: number; solid: boolean }
 /** Ground a bot will cover. */
-export interface Track { x: number; z: number; radius: number }
+export interface Track { x: number; z: number; radius: number; /** Trees may stay. */ solidOnly?: boolean }
 type Surface = (x: number, z: number) => number;
 
 /** The ground as the thermal camera sees it: cold and dark, with a road, craters, rocks and ruins. */
@@ -28,7 +28,7 @@ export class Terrain {
   private heights = new Float32Array((CELLS + 1) ** 2);
   private scorch = document.createElement('canvas');
   private scorchMap: T.CanvasTexture;
-  private dab: HTMLCanvasElement;
+  private dab = document.createElement('canvas');
   private props: Prop[] = [];
   private shade = document.createElement('canvas'); // shadows the props throw
   private shadeMap: T.CanvasTexture;
@@ -36,8 +36,13 @@ export class Terrain {
   private lastSpot: { x: number; z: number } | null = null;
   private turn = 0; // quarter turns, so the same ground looks new each time
 
-  constructor(glow: HTMLCanvasElement) {
-    this.dab = glow;
+  constructor() {
+    // One touch of the laser. Its edge falls off steeply, so a spot that is held still does not burn a flat disc.
+    this.dab.width = this.dab.height = 64;
+    const dab = this.dab.getContext('2d')!, round = dab.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (let i = 0; i <= 10; i++) round.addColorStop(i / 10, `rgba(255,255,255,${(1 - i / 10) ** 4})`);
+    dab.fillStyle = round;
+    dab.fillRect(0, 0, 64, 64);
     this.scorch.width = this.scorch.height = SCORCH;
     this.scorchMap = new T.CanvasTexture(this.scorch);
     this.scorchMap.generateMipmaps = false;
@@ -109,10 +114,10 @@ export class Terrain {
     this.group.rotation.y = (this.turn * Math.PI) / 2;
     sunward.value.copy(SUN).applyAxisAngle(new T.Vector3(0, 1, 0), this.group.rotation.y);
     const s = this.shade.getContext('2d')!, k = SHADE / SIDE, slant = Math.hypot(SUN.x, SUN.z) / SUN.y, gone = new T.Matrix4().makeScale(0, 0, 0);
-    const local = tracks.map((t) => { const [x, z] = this.toLocal(t.x, t.z); return { x, z, radius: t.radius }; });
+    const local = tracks.map((t) => { const [x, z] = this.toLocal(t.x, t.z); return { ...t, x, z }; });
     s.clearRect(0, 0, SHADE, SHADE);
     for (const p of this.props) {
-      const inTheWay = local.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.radius + p.wide);
+      const inTheWay = local.some((t) => (p.solid || !t.solidOnly) && Math.hypot(t.x - p.x, t.z - p.z) < t.radius + p.wide);
       p.mesh.setMatrixAt(p.index, inTheWay ? gone : p.matrix);
       p.mesh.instanceMatrix.needsUpdate = true;
       if (inTheWay) continue;
@@ -153,7 +158,7 @@ export class Terrain {
       this.cooling = 0;
     }
     if (spot) {
-      const [x, z] = this.toLocal(spot.x, spot.z), from = this.lastSpot ?? { x, z }, k = SCORCH / SIDE, q = spot.radius * 1.25 * k;
+      const [x, z] = this.toLocal(spot.x, spot.z), from = this.lastSpot ?? { x, z }, k = SCORCH / SIDE, q = spot.radius * 1.7 * k;
       const dabs = Math.max(1, Math.ceil(Math.hypot(x - from.x, z - from.z) / 0.35)); // an unbroken line, however far it jumped
       s.globalAlpha = Math.min(1, (dt * 12) / dabs);
       for (let i = 1; i <= dabs; i++) s.drawImage(this.dab, (from.x + ((x - from.x) * i) / dabs + SIDE / 2) * k - q, (from.z + ((z - from.z) * i) / dabs + SIDE / 2) * k - q, q * 2, q * 2);
@@ -215,7 +220,7 @@ export class Terrain {
         return { x, z, y: height(x, z) };
       }
     };
-    const place = (geometry: T.BufferGeometry, count: number, shade: () => number, pose: (o: T.Object3D) => { wide: number; tall: number } | void, temp = new Float32Array(geometry.attributes.position.count).fill(1)) => {
+    const place = (geometry: T.BufferGeometry, count: number, shade: () => number, pose: (o: T.Object3D) => { wide: number; tall: number; solid: boolean } | void, temp = new Float32Array(geometry.attributes.position.count).fill(1)) => {
       geometry.setAttribute('temp', new T.BufferAttribute(temp, 1));
       const mesh = new T.InstancedMesh(geometry, bodyMaterial(), count), o = new T.Object3D(), c = new T.Color();
       for (let i = 0; i < count; i++) {
@@ -249,7 +254,7 @@ export class Terrain {
     let next = 0;
     place(new T.BoxGeometry(1, 1, 1), walls.length, () => 0.075 + r.next() * 0.045, (o) => {
       const q = walls[next++]; o.position.set(q.x, q.y + q.h / 2 - 0.4, q.z); o.scale.set(q.w, q.h + 0.8, 0.55); o.rotation.y = q.a;
-      return { wide: q.w / 2, tall: q.h };
+      return { wide: q.w / 2, tall: q.h, solid: true };
     });
     // Boulders: a ball with flat faces broken off it, and rough all over.
     for (let kind = 0; kind < 3; kind++) {
@@ -270,7 +275,7 @@ export class Terrain {
       place(rock, 48, () => 0.05 + r.next() * 0.04, (o) => {
         const q = 0.4 + r.next() ** 3 * 1.9, s = spot(q * 1.3);
         o.position.set(s.x, s.y + q * 0.1, s.z); o.scale.set(q * (0.8 + r.next() * 0.8), q, q); o.rotation.y = r.next() * 6.3;
-        return { wide: q, tall: q * 0.8 };
+        return { wide: q, tall: q * 0.8, solid: true };
       }, temp);
     }
     // Scrub: small dark tufts.
@@ -287,7 +292,7 @@ export class Terrain {
     place(tree, 110, () => 0.04 + r.next() * 0.035, (o) => {
       const q = 0.6 + r.next() * 0.75, s = spot(q);
       o.position.set(s.x, s.y - 0.1, s.z); o.scale.set(q, q * (0.9 + r.next() * 0.5), q); o.rotation.set((r.next() - 0.5) * 0.2, r.next() * 6.3, (r.next() - 0.5) * 0.2);
-      return { wide: 1.2 * q, tall: 3 * q };
+      return { wide: 1.2 * q, tall: 3 * q, solid: false };
     });
   }
 }

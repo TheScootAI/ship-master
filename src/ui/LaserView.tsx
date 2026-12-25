@@ -1,6 +1,6 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import type { Game } from '../game/game';
-import type { LaserRun } from '../game/laser';
+import type { Diver, LaserRun } from '../game/laser';
 import type { Battlefield } from '../scene/battlefield';
 import { hum } from './sound';
 
@@ -9,14 +9,18 @@ const TAP_PX = 10;
 
 interface Props { game: Game; field: Battlefield; paused: boolean; onPause: () => void }
 
+/** "Almo", "Almo and Axeboy", "Almo, UncleBob and Axeboy". */
+export const names = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]);
+
 /** The gunship monitor, filling the screen. Slide anywhere to steer the laser. */
 export function LaserView({ game, field, paused, onPause }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
-  const tag = useRef<HTMLSpanElement>(null);
+  const tags = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const clock = useRef<HTMLElement>(null);
+  const shownSquad = useRef<Diver[]>([]);
   const live = useRef({ game, paused });
   live.current = { game, paused };
   const finger = useRef<{ id: number; x: number; y: number; moved: number } | null>(null);
@@ -41,8 +45,7 @@ export function LaserView({ game, field, paused, onPause }: Props) {
       bar.current!.style.transform = `scaleX(${run.secondsLeft / run.rules.seconds})`;
       clock.current!.textContent = run.secondsLeft.toFixed(1);
       if (!g.run) return;
-      const at = field.labelAt(g.run);
-      tag.current!.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, 0)`;
+      field.tagsAt(g.run).forEach((at, i) => { (tags.current!.children[i] as HTMLElement).style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`; });
     };
     raf = requestAnimationFrame(frame);
     // The field is framed to fit between the readouts, wherever this phone puts them.
@@ -80,12 +83,15 @@ export function LaserView({ game, field, paused, onPause }: Props) {
 
   const { run } = game;
   const r = run?.result ?? game.lastRun;
+  const squad = shownSquad.current = run?.divers ?? shownSquad.current; // stays up while the view fades
   const done = run ? run.ended : true;
   return (
     <div className="laser" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Orbital Laser"
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
       <div className="glass" aria-hidden="true" />
-      <span ref={tag} className={`tag${r?.diverBurned ? ' lost' : ''}`} aria-hidden="true">{r?.diver}</span>
+      <div ref={tags} aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => <span key={i} className={`tag p${i + 1}${squad[i]?.burnedAt != null ? ' lost' : ''}`}>{squad[i]?.tag}</span>)}
+      </div>
       <div className="top" ref={top}>
         <strong>Orbital Laser</strong>
         <span className="clock"><b ref={clock}>0.0</b> s</span>
@@ -94,12 +100,12 @@ export function LaserView({ game, field, paused, onPause }: Props) {
       </div>
       <div className="bottom" ref={bottom}>
         <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>
-        {r && !done && <span>{r.diverBurned ? `You burned ${r.diver}!` : `Slide anywhere to steer. Don't burn ${r.diver}.`}</span>}
+        {r && !done && <span>{r.burned.length ? `You burned ${names(r.burned)}!` : 'Slide anywhere to steer. Don\'t burn the divers.'}</span>}
       </div>
       {r && done && (
         <div className="verdict" role="status">
           <h2>{r.destroyed === r.total ? 'Area clear' : r.score >= 0.7 ? 'Good burn' : r.score >= 0.35 ? 'Some got away' : 'Nice light show'}</h2>
-          <p>{r.diverBurned ? `${r.diver} was not a target.` : `${r.diver} thinks it aims itself.`}</p>
+          <p>{r.burned.length ? `${names(r.burned)} ${r.burned.length > 1 ? 'were not targets' : 'was not a target'}.` : `${r.diver} thinks it aims itself.`}</p>
         </div>
       )}
     </div>

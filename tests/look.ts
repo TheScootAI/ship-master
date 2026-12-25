@@ -8,10 +8,10 @@ interface Shot { w: number; h: number; ratio: number; level: DifficultyId; seed:
 
 let stage: Stage | null = null;
 
-/** Steers like a decent player: to the nearest bot, going around the diver. */
+/** Steers like a decent player: to the nearest bot, going around the divers. */
 function steer(run: LaserRun): void {
-  const { laser: l, diverAt: d } = run;
-  const next = run.bots.filter((b) => b.diedAt === null && Math.hypot(b.x - d.x, b.y - d.y) > run.rules.radius + 1.5)
+  const { laser: l } = run;
+  const next = run.bots.filter((b) => b.diedAt === null && run.divers.every((d) => d.burnedAt !== null || Math.hypot(b.x - d.x, b.y - d.y) > run.rules.radius + 1.5))
     .sort((a, b) => Math.hypot(a.x - l.x, a.y - l.y) - Math.hypot(b.x - l.x, b.y - l.y))[0];
   if (next) run.aimAt(next.x, next.y);
 }
