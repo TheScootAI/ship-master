@@ -3,6 +3,7 @@ import { SQUAD } from '../src/game/config';
 import { CAST, LINES } from '../src/ui/lines';
 import { Game } from '../src/game/game';
 import { LaserRun } from '../src/game/laser';
+import { FALL as SHELL_FALL, PrecisionRun, hitReach } from '../src/game/precision';
 import { RailRun, sizeOf } from '../src/game/rail';
 import { RhythmRun } from '../src/game/rhythm';
 import { SalvoRun } from '../src/game/salvo';
@@ -168,8 +169,85 @@ describe('the gatling', () => {
   });
 });
 
+describe('the Precision Strike', () => {
+  const levels = ['recruit', 'standard', 'veteran'] as const;
+  const miss = (r: PrecisionRun) => Math.hypot(r.aim.x - r.target.x, r.aim.y - r.target.y);
+  /** Fires as the sight stops getting closer, or `late` seconds after it lights up. */
+  const player = (late?: number) => {
+    let was = Infinity, lit = Infinity;
+    return (r: PrecisionRun) => {
+      const now = miss(r);
+      if (!r.firing) return;
+      if (r.on && lit === Infinity) lit = r.time;
+      if (late === undefined ? r.on && now > was : r.time >= lit + late) r.fire();
+      was = now;
+    };
+  };
+  it('has a sight that floats by itself: smooth, always on the map, and never held still', () => {
+    for (const level of levels) for (let seed = 1; seed <= 15; seed++) {
+      const run = new PrecisionRun(level, seed, 'Almo', seed % 2 === 0);
+      let { aim } = run, quiet = 0;
+      while (!run.shot) {
+        run.step();
+        const went = Math.hypot(run.aim.x - aim.x, run.aim.y - aim.y) * 60;
+        expect(went).toBeLessThan(55);
+        quiet = went < 1 ? quiet + 1 : 0;
+        expect(quiet).toBeLessThan(30);
+        expect(Math.min(run.aim.x, run.aim.y, run.width - run.aim.x, run.height - run.aim.y)).toBeGreaterThanOrEqual(0);
+        aim = run.aim;
+      }
+    }
+  });
+  it('comes over the target at least twice, not straight away, and for long enough to react', () => {
+    for (const level of levels) for (let seed = 1; seed <= 40; seed++) {
+      const run = new PrecisionRun(level, seed, 'Almo'), passes: number[] = [];
+      let on = 0;
+      while (!run.shot) { run.step(); if (run.on && run.firing) { if (!on++) expect(run.time).toBeGreaterThan(INTRO); } else if (on) { passes.push(on / 60); on = 0; } }
+      expect(passes.length).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...passes)).toBeGreaterThan(0.24);
+    }
+  });
+  it('sends one shell to where the sight was, a moment later', () => {
+    const run = new PrecisionRun('standard', 4, 'Almo');
+    while (run.time < 3) run.step();
+    const { aim } = run;
+    run.fire();
+    const { shot } = run;
+    expect(shot).toMatchObject(aim);
+    run.aimAt(1, 1); run.fire();
+    while (!run.landed) { run.step(); expect(run.shot).toBe(shot); expect(run.aim).toEqual(aim); }
+    expect(run.time - shot!.firedAt).toBeCloseTo(SHELL_FALL, 1);
+  });
+  it('pays for timing: a good tap, a slow one, and a blind one', () => {
+    for (const level of levels) {
+      const mean = (when: (seed: number) => (r: PrecisionRun) => void) => { let sum = 0; for (let seed = 1; seed <= 40; seed++) { const run = new PrecisionRun(level, seed, 'Almo'); play(run, when(seed)); sum += run.result.score; } return sum / 40; };
+      const good = mean(() => player()), quick = mean(() => player(0.2)), blind = mean((seed) => (r) => { if (r.time > 2 + (seed % 20) * 0.4) r.fire(); });
+      expect(good).toBeGreaterThan(0.82);
+      expect(quick).toBeGreaterThan(0.6);
+      expect(quick).toBeLessThan(good + 0.02);
+      expect(blind).toBeLessThan(0.25);
+    }
+  });
+  it('kills a heavy only with a direct hit, and everything small or friendly in the blast', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const run = new PrecisionRun('veteran', seed, 'Almo');
+      play(run, (r) => { if (r.time > 1.6 + (seed % 20) * 0.3) r.fire(); });
+      const { off, hit } = run.result.precision!;
+      expect(hit).toBe(off < hitReach(run.target));
+      expect(run.result.score).toBeLessThanOrEqual(hit ? 1 : 0.35);
+    }
+  });
+  it('fires by itself when nobody says when, and that is worth little', () => {
+    const run = new PrecisionRun('standard', 3, 'Almo');
+    play(run);
+    expect(run.result.precision!.byItself).toBe(true);
+    expect(run.result.score).toBeLessThan(0.3);
+    expect(run.time).toBeLessThan(18);
+  });
+});
+
 describe('strikes inside a shift', () => {
-  it.each([['barrage380', 'salvo'], ['railcannon', 'rail'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
+  it.each([['barrage380', 'salvo'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
     const g = new Game('standard', 7), diver = g.active.diver;
     g.lock(id);
     expect(g.run?.kind).toBe(kind);
@@ -180,7 +258,7 @@ describe('strikes inside a shift', () => {
 
 describe('the squad', () => {
   it('is spread over the whole map in every strike, one diver to a quarter, and they keep to their corners', () => {
-    for (const Run of [LaserRun, SalvoRun, RailRun, RhythmRun, GatlingRun]) for (let seed = 1; seed <= 20; seed++) {
+    for (const Run of [LaserRun, SalvoRun, RailRun, PrecisionRun, RhythmRun, GatlingRun]) for (let seed = 1; seed <= 20; seed++) {
       const run = new Run('standard', seed, 'Almo', seed % 2 === 0);
       const quarters = () => new Set(run.divers.map((d) => `${d.x > run.width / 2}${d.y > run.height / 2}`)).size;
       expect(quarters()).toBe(4);
