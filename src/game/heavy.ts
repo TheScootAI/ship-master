@@ -4,7 +4,7 @@ import type { RunResult, StrikeKind } from './skirmish';
 
 const LEVEL = 40; // meters up when the bomb goes
 const DIVE = 0.17; // meters it comes down for every meter closer
-const TOP = 44; // the most it starts above that
+const TOP = 32; // the most it starts above that
 const SINK = -0.2; // radians the nose is down when the bomb goes
 const FLOOR = 13; // meters up: the tops of the trees
 const TUG = 0.55; // of a full stick, either way, that counts as pulling up

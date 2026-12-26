@@ -79,7 +79,7 @@ async function shoot(s: Shot): Promise<string[]> {
   for (let tick = 0; tick <= Math.round(last * 60); tick++) {
     if (tick) { if (run instanceof CartRun) wheel(run, s.steer === 'rough'); else if (s.steer === 'auto' || run instanceof HeavyRun) { if (run instanceof DrillRun) teach(run); else if (run instanceof LoadRun) pack(run); else steer(run); } run.step(); since += 1 / 60; }
     const zero = !s.after ? 0 : run instanceof EagleRun && run.droppedAt !== null ? Math.round(run.droppedAt * 60) : Infinity; // times can count from the drop
-    if (tick - zero > Math.max(...s.times) * 60) break;
+    if (tick - zero > Math.round(Math.max(...s.times) * 60)) break;
     const wanted = s.times.some((t) => Math.round(t * 60) === tick - zero);
     const inside = s.leave ? !run.over : true;
     if (!wanted && since < 0.05) continue;

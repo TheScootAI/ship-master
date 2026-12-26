@@ -56,7 +56,7 @@ export const STRIKES: Record<StrikeKind, Words> = {
       const { off } = r.eagle!, got = `${r.destroyed} of ${r.total} destroyed`;
       if (off === null) return { title: 'Never dropped', line: 'Eagle-1 took the big one home.' };
       const line = r.burned.length ? swept(r, '', '', '').line : off < 16 ? `${got}, ${off < 6 ? 'dead center' : `${Math.round(off)} m off the mark`}.` : `${got}. Lovely crater, though.`;
-      return { line, title: r.escape === 'clean' ? (off < 16 ? 'Clean getaway' : 'Got away, so did they') : r.escape === 'singed' ? 'A bit crispy' : 'Well done. Very well done.' };
+      return { line, title: r.escape === 'clean' ? (off < 16 ? 'Clean getaway' : 'Got away, so did they') : r.escape === 'singed' ? 'A bit crispy' : 'Extra crispy' };
     },
   },
   rail: {

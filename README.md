@@ -8,6 +8,8 @@ Blue stratagems send a pod, and it has to be loaded first: turn each part and dr
 
 Backpacks take longer, as they do in Helldivers 2: the Supply Pack comes from storage on a hand cart. Steer it through the hall without tipping the pile, and then answer every "are you sure?" box at the pod.
 
+The Eagle 500kg Bomb is one very large bomb that goes off a moment after it lands. Dive in and drop it like the Airstrike, then swipe to pull up and hit the burners before the shock wave catches Eagle-1.
+
 The other green and yellow pods launch by themselves.
 
 The Machine Gun Sentry (green) has to learn who to shoot first. Steel plates of bots and divers come up on the ship's firing range: tap the bots, leave the divers. Then the whole line-up comes up at once and the sentry shoots by itself, by what you taught it. Shoot a diver and it holds a grudge; let a kind of bot go and it does not know it.

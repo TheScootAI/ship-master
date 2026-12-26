@@ -316,7 +316,8 @@ export class Flight {
       this.at.addScaledVector(this.drift, dt);
     }
     // The fire stands in the upper part of the picture, and the jet flies at you below it.
-    const far = Math.hypot(b.x - this.at.x, b.z - this.at.z), pitch = Math.atan2(b.y - this.at.y, far) + (tall ? 0.31 : 0.2), yaw = Math.atan2(this.at.x - b.x, this.at.z - b.z);
+    const far = Math.hypot(b.x - this.at.x, b.z - this.at.z), low = Math.atan2(jet.y - this.at.y, tall ? 25 : 27) + (tall ? 0.24 : 0.16) + hold, // never so high that the jet is under the picture
+      pitch = Math.min(low, Math.atan2(b.y - this.at.y, far) + (tall ? 0.31 : 0.2)), yaw = Math.atan2(this.at.x - b.x, this.at.z - b.z);
     this.look.set(first ? pitch : this.look.x + (pitch - this.look.x) * Math.min(1, dt * 6), yaw, 0);
     return (tall ? 1.6 : 1.35) - (still ? 0 : 0.18 * smooth(0.8, 4.5, since));
   }

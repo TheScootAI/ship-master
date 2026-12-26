@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, cameraViewMatrix, float, mix, normalView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, cameraViewMatrix, float, mix, normalView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { Rng } from '../game/rng';
 import { sunward } from './bots3d';
 import { glare, mottle, smokeLight } from './daylight';
@@ -11,14 +11,15 @@ import { glare, mottle, smokeLight } from './daylight';
  * worked out from the seconds since the bang, so every frame can be repeated.
  */
 
-type Kind = 'fire' | 'plume' | 'skirt' | 'front' | 'spike';
+type Kind = 'fire' | 'plume' | 'skirt' | 'front';
 interface Puff { kind: Kind; turn: number; out: number; top: number; wide: number; late: number; pace: number; seed: number }
 type Place = (dx: number, dz: number) => number; // height of the ground this far from the bomb
 
-const COUNT: Record<Kind, number> = { fire: 54, plume: 72, skirt: 34, front: 60, spike: 30 };
+const COUNT: Record<Kind, number> = { fire: 54, plume: 78, skirt: 34, front: 60 };
 const TOTAL = Object.values(COUNT).reduce((a, b) => a + b, 0);
 export const BURNS = 9; // seconds until there is nothing left to draw
 const SIZE = 1.35; // of everything but the wave
+const PULL = 0.4; // all of it is drawn this much of the way out and that much smaller: it looks the same, and no hill or tree cuts a line through the fire
 const ease = (s: number, k: number) => 1 - Math.exp(-Math.max(0, s) * k);
 const ramp = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -50,7 +51,7 @@ export class Blast {
       // Lit like a ball with lumps on it, by the sun and by the fire.
       const face = vec3(at.mul(0.8), float(1).sub(d.mul(d)).max(0).sqrt().add(0.3)).normalize();
       const sun = face.dot(cameraViewMatrix.mul(vec4(sunward, 0)).xyz).mul(0.36).add(0.4).add(big.b.sub(0.5).mul(0.85)).add(small.b.sub(0.5).mul(0.5)).add(fine.b.sub(0.5).mul(0.16)).clamp(0, 1);
-      const away = positionWorld.sub(glare.at).length(), lit = vec3(1.5, 0.72, 0.18).mul(glare.power.mul(0.13).div(away.mul(away).mul(0.0009).add(1)));
+      const away = positionWorld.sub(cameraPosition).div(PULL).add(cameraPosition).sub(glare.at).length(), lit = vec3(1.5, 0.72, 0.18).mul(glare.power.mul(0.13).div(away.mul(away).mul(0.0009).add(1)));
       const soot = mix(vec3(0.1, 0.078, 0.062), vec3(0.4, 0.29, 0.19), state.w).mul(lump.mul(0.35).add(0.8));
       const smoke = soot.mul(smokeLight(sun.mul(1.1).sub(0.12).max(0)).add(lit));
       // Fire: the thick parts stay hot longest, and what cools first turns to smoke.
@@ -65,7 +66,7 @@ export class Blast {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
     // The front of the shock wave: a skin of white vapor, thick only where you look along it.
-    const skin = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false });
+    const skin = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.FrontSide, fog: false });
     skin.fragmentNode = Fn(() => {
       const edge = float(1).sub(normalView.dot(positionViewDirection).abs()), low = float(1).sub(uv().y.sub(0.5).mul(2).clamp(0, 1));
       const torn = texture(mottle, vec2(uv().x.mul(3), uv().y.mul(1.6))).r.mul(0.7).add(0.62);
@@ -74,6 +75,12 @@ export class Blast {
     this.dome = new T.Mesh(new T.SphereGeometry(1, 56, 28, 0, Math.PI * 2, 0, Math.PI / 2), skin);
     this.dome.frustumCulled = false;
     this.dome.renderOrder = 2.5;
+    const inside = skin.clone();
+    inside.side = T.BackSide;
+    const far = new T.Mesh(this.dome.geometry, inside); // the far half goes behind the fire, or the place where it meets the ground is a line across it
+    far.frustumCulled = false;
+    far.renderOrder = 1.9;
+    this.dome.add(far);
     this.group.add(this.mesh, this.dome);
     this.group.visible = false;
   }
@@ -95,11 +102,10 @@ export class Blast {
     const { o, mesh, state } = this;
     this.order.forEach(({ i }, n) => { // far ones first, or near smoke would be drawn behind
       const s = this.spots[i];
-      const near = 1 - Math.min(0.5, (s.w * 0.45) / Math.max(1, s.p.distanceTo(camera.position))); // a little closer and that much smaller, or the ground would cut them off in a line
-      o.position.lerpVectors(camera.position, s.p, near);
+      o.position.lerpVectors(camera.position, s.p, PULL);
       o.quaternion.copy(camera.quaternion);
       o.rotateZ(s.roll);
-      o.scale.set(s.solid > 0.004 ? s.w * near : 0, s.h * near, 1);
+      o.scale.set(s.solid > 0.004 ? s.w * PULL : 0, s.h * PULL, 1);
       o.updateMatrix();
       mesh.setMatrixAt(n, o.matrix);
       state.setXYZW(n, s.heat, s.solid, this.puffs[i].seed, s.dust);
@@ -132,19 +138,12 @@ export class Blast {
       q.heat = 0.9 * Math.exp(-s * 4) - 0.05;
       q.dust = 1;
       q.solid = 0.9 * ramp(0, 0.12, s) * (1 - ramp(2.8 + 3 * p.late, 6.4 + 2.4 * p.late, s));
-    } else if (p.kind === 'front') { // and what the wave kicks up as it passes
+    } else { // and what the wave kicks up as it passes
       const out = wave * (0.955 - 0.05 * p.out);
       q.w = (12 + 34 * spent) * p.wide; q.h = q.w * (0.4 + 0.2 * p.late);
       q.p.set(c * out, ground(c * out, z * out) + q.h * 0.2, z * out);
       q.dust = 1;
       q.solid = 0.8 * ramp(0.05, 0.2, s) * (1 - ramp(0.5, 0.98, spent)) * (0.6 + 0.4 * p.seed);
-    } else { // fingers of dirt thrown clear
-      const v = 58 + 46 * p.out, lean = 0.22 + 0.5 * p.late, along = v * Math.sin(lean) * ease(s, 1.1) / 1.1, y = v * Math.cos(lean) * ease(s, 1.1) / 1.1 - 9 * s * s;
-      q.p.set(c * along, Math.max(0, y), z * along);
-      q.w = (3.4 + 6 * ease(s, 1.2)) * p.wide; q.h = q.w * (1 + 2.6 * Math.exp(-s * 1.6));
-      q.dust = 0.35;
-      q.heat = 0.7 * Math.exp(-s * 5) - 0.1;
-      q.solid = 0.95 * ramp(0, 0.06, s) * (1 - ramp(1, 2.3, s)) * (y > 0 ? 1 : 0);
     }
     if (p.kind !== 'front') { q.p.multiplyScalar(SIZE); q.w *= SIZE; q.h *= SIZE; }
     q.p.add(this.at);

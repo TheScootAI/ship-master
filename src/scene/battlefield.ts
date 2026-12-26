@@ -123,6 +123,7 @@ export class Battlefield {
   private chunks: Swarm;
   private sparks: Swarm;
   private smoke: Swarm;
+  private tips = [new T.Vector3(), new T.Vector3()]; // where the wing tips were a moment ago
   private tracers: T.InstancedMesh;
   private shade: T.InstancedMesh; // soft shadows under everything that walks
   private beam = new T.Group();
@@ -844,17 +845,21 @@ export class Battlefield {
     }
     if (dt <= 0 || run.leg === 'home') return;
     const { heading } = run.plane, fx = Math.sin(heading), fz = -Math.cos(heading);
-    if (run.punchedAt !== null && run.caughtAt === null) for (const s of [-1, 1]) { // white lines off the wing tips
-      const tip = this.flight.wingTip(s);
-      for (let k = 0; k < 3; k++) this.smoke.add({ x: tip.x - fx * k * 0.8, y: tip.y, z: tip.z - fz * k * 0.8, life: 0.7, size: 0.3, grow: 0.7, r: 0.3, g: 0.3, b: 0.3 });
+    for (const s of [0, 1]) { // white lines off the wing tips, from where they were to where they are, until the wave has gone by
+      const tip = this.flight.wingTip(s * 2 - 1), from = this.tips[s], steps = Math.ceil(from.distanceTo(tip) / 0.45);
+      if (run.punchedAt !== null && run.blownAt === null && steps < 20) for (let k = 0; k < steps; k++) {
+        const q = from.clone().lerp(tip, (k + 1) / steps);
+        this.smoke.add({ x: q.x, y: q.y, z: q.z, life: 0.42, size: 0.7, grow: 0.9, r: 0.5, g: 0.5, b: 0.52 });
+      }
+      from.copy(tip);
     }
     if (run.scrapedAt !== null && t - run.scrapedAt < 0.25) for (let k = 0; k < 4; k++) this.chunks.add({ x: jet.x + (d.next() - 0.5) * 7, y: jet.y - 1, z: jet.z + (d.next() - 0.5) * 7, vx: fx * 20 + (d.next() - 0.5) * 14, vy: 4 + d.next() * 9, vz: fz * 20 + (d.next() - 0.5) * 14, life: 60, size: 0.25 + d.next() * 0.4, heat: 0, spin: 9, fall: 20 }); // tree tops
     if (run.caughtAt === null) return;
     const since = t - run.caughtAt, bad = run.escape === 'caught';
     if (since < dt * 1.5) { this.shake = bad ? 2.2 : 1.3; this.flash.value = Math.max(this.flash.value, 0.8); }
-    for (let k = 0; k < (bad ? 3 : 1); k++) { // it leaves on fire
-      const v = 0.05 + d.next() * 0.05;
-      this.smoke.add({ x: jet.x - fx * k, y: jet.y, z: jet.z - fz * k, vx: fx * 12, vy: 1.5, vz: fz * 12, life: 1.2 + d.next() * 0.8, size: bad ? 1.6 : 0.8, grow: bad ? 5 : 2.4, r: v * 1.1, g: v, b: v * 0.95 });
+    for (let k = 0; k < (bad ? 3 : 1); k++) { // it leaves on fire, in torn lumps rather than a tube
+      const v = 0.04 + d.next() ** 2 * 0.22, off = () => (d.next() - 0.5) * (bad ? 2.6 : 1), back = d.next() * run.going * dt;
+      this.smoke.add({ x: jet.x - fx * back + off(), y: jet.y - 0.4 + off(), z: jet.z - fz * back + off(), vx: fx * 8 + off() * 2, vy: 1.5 + d.next() * 3, vz: fz * 8 + off() * 2, life: 0.8 + d.next() * 1.3, size: (bad ? 1.1 : 0.6) * (0.6 + d.next()), grow: (bad ? 4.5 : 2.2) * (0.5 + d.next()), r: v * 1.1, g: v, b: v * 0.95 });
       if (bad && since < 2.6) this.sparks.add({ x: jet.x + (d.next() - 0.5) * 1.6, y: jet.y, z: jet.z + (d.next() - 0.5) * 1.6, vx: fx * 30, vy: 1, vz: fz * 30, life: 0.3 + d.next() * 0.25, size: 1.5 + d.next(), r: 2.2, g: 0.8, b: 0.12 });
     }
   }
