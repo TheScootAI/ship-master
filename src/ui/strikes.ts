@@ -80,7 +80,7 @@ export const STRIKES: Record<StrikeKind, Words> = {
     title: 'Orbital EMS Strike', hint: 'Drag to fit your yellow wave to the red one.', burned: 'You stunned',
     verdict: (r) => {
       const { stopped, matches, missed, caught, byItself } = r.ems!, n = matches.length, them = missed.map((m) => `${m}s`);
-      const title = !stopped ? 'Nice light show' : missed.length ? (stopped > r.total / 2 ? 'Mostly stopped' : 'Some of them stopped') : matches.every((m) => m >= 0.9) ? 'Perfect silence' : 'Nobody moves';
+      const title = !stopped ? 'Nice light show' : missed.length ? (stopped > r.total / 2 ? 'Mostly stopped' : 'Some stopped') : matches.every((m) => m >= 0.9) ? 'Perfect silence' : 'Nobody moves';
       if (caught.length) return { title, line: `${names(caught)} stopped instead.` };
       if (!stopped) return { title, line: byItself ? 'It fired itself. Nobody noticed.' : 'The bots looked up, and carried on.' };
       return { title, line: missed.length ? `The ${names(them)} did not get the memo.` : `${n} waves, ${Math.round((matches.reduce((a, b) => a + b, 0) / n) * 100)}% on average.` };

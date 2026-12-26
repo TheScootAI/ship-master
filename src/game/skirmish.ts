@@ -63,7 +63,7 @@ export interface RunResult {
   /** Pelican only: which vehicle, meters from the beacon to where it stands, how much of the Pelican is left, and whether it was dropped. */
   delivery?: { vehicle: 'mech' | 'frv'; off: number; hull: number; smashed: boolean; cut: boolean; shotDown: boolean };
   /** EMS only: how many bots stopped, how well each wave fitted (0 to 1), the kinds that kept going, and the divers that stopped instead. */
-  ems?: { stopped: number; matches: number[]; missed: string[]; caught: string[]; byItself: boolean };
+  ems?: { matched: number; stopped: number; matches: number[]; missed: string[]; caught: string[]; byItself: boolean };
   /** Railcannon only: what it hit, what it should have hit, and how long the choice took. No seconds: nobody chose. */
   rail?: { hit: string; largest: string; right: boolean; seconds: number | null };
 }

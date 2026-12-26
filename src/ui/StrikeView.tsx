@@ -197,7 +197,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       </div>
       <div className="bottom" ref={bottom}>
         {flown && <strong>{r?.destroyed ?? 0}<small> shot down</small></strong>}
-        {kind === 'ems' && <strong>{r?.ems?.stopped ?? 0}<small> of {r?.total ?? 0} stopped</small></strong>}
+        {kind === 'ems' && <strong>{(r?.ems?.stopped || r?.ems?.matched) ?? 0}<small> of {r?.total ?? 0} {run instanceof EmsRun && run.time < run.landsAt ? 'matched' : 'stopped'}</small></strong>}
         {!single && !flown && kind !== 'ems' && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
         {r && !done && !(run instanceof EmsRun && run.sentAt !== null) && <span className={single ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : (run && !run.timed && words.calm) || words.hint}</span>}
         {kind === 'salvo' && <span className="load"><span ref={load} /></span>}

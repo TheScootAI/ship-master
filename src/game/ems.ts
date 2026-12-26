@@ -3,8 +3,9 @@ import { BOTS, INTRO, Skirmish, type Bot, type BotKind, type Diver, type RunResu
 
 /** Seconds from the last lock to the bang. */
 export const DROP = 0.75;
-/** How fast the static rolls out over the ground, in meters a second. */
-export const SPREAD = 34;
+/** How long the shock takes to run out over the ground, slowing down as it goes, and how far: half the map corner to corner, and this much more. */
+export const SWEEP = 0.75;
+const BEYOND = 1.125;
 const HOLD = 0.6; // a locked wave stays up this long before the next one
 const AFTER = 6; // for the squad to make use of it
 const GRIP = 0.55; // seconds of stillness before a diver starts shooting
@@ -114,8 +115,13 @@ export class EmsRun extends Skirmish {
   /** The clock stops when the shell is away. */
   override get secondsLeft(): number { return this.sentAt === null ? super.secondsLeft : this.spare; }
 
-  /** When the static gets to a place. */
-  private reaches(p: { x: number; y: number }): number { return this.landsAt + Math.hypot(p.x - this.width / 2, p.y - this.height / 2) / SPREAD; }
+  /** How far the shock gets. */
+  get reach(): number { return (Math.hypot(this.width, this.height) / 2) * BEYOND; }
+  /** When the shock gets to a place. */
+  reaches(p: { x: number; y: number }): number {
+    const part = Math.min(1, Math.hypot(p.x - this.width / 2, p.y - this.height / 2) / this.reach);
+    return this.landsAt + SWEEP * (1 - Math.sqrt(1 - part));
+  }
 
   /** Standing still, because its orders have stopped coming, or its armor has. */
   override stunned(who: Bot | Diver): boolean {
@@ -162,11 +168,12 @@ export class EmsRun extends Skirmish {
     const base = super.result, n = this.bands.length;
     const got = (m: number) => (m >= SHARP ? 1 : m >= GOOD ? 0.55 + (0.45 * (m - GOOD)) / (SHARP - GOOD) : m * 0.4);
     const good = this.bands.filter((b) => (b.match ?? 0) >= GOOD), kinds = new Set(good.map((b) => b.kind));
+    const matched = this.bots.filter((b) => kinds.has(b.kind)).length;
     const tuned = this.bands.reduce((s, b) => s + got(b.match ?? 0), 0) / n, spare = this.timed ? Math.min(1, (this.secondsLeft / this.seconds) * 2) : UNTIMED;
     const caught = this.bands.flatMap((b) => (b.caught ? [b.caught.name] : []));
     return {
       ...base, score: this.sentAt === null ? 0 : tuned * (0.85 + 0.15 * spare),
-      ems: { stopped: this.hits ? this.bots.filter((b) => kinds.has(b.kind)).length : 0, matches: this.bands.map((b) => b.match ?? 0), missed: this.bands.filter((b) => !good.includes(b)).map((b) => BOTS[b.kind].name), caught, byItself: this.byItself },
+      ems: { matched, stopped: this.hits ? matched : 0, matches: this.bands.map((b) => b.match ?? 0), missed: this.bands.filter((b) => !good.includes(b)).map((b) => BOTS[b.kind].name), caught, byItself: this.byItself },
     };
   }
 }

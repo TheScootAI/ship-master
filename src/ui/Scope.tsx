@@ -51,12 +51,15 @@ export function Scope({ game, paused, ref }: Props) {
       <div className="scope">
         <ol aria-label="Waves">
           {last.current.map((b, i) => (
-            <li key={b.kind} className={b.match === null ? (i === at && !over ? 'on' : '') : b.match >= GOOD ? 'good' : 'loose'}>
+            <li key={b.kind} className={b.match === null ? (over ? 'loose' : i === at ? 'on' : '') : b.match >= GOOD ? 'good' : 'loose'}>
               {BOTS[b.kind].name}s<i role="img" aria-label={b.match === null ? 'not matched yet' : `${Math.round(b.match * 100)}% matched`} style={{ width: `${(b.match ?? 0) * 100}%` }} />
             </li>
           ))}
         </ol>
-        <div className="tube"><canvas aria-hidden="true" /></div>
+        <div className="tube">
+          <canvas aria-hidden="true" />
+          {(['tall', 'long'] as const).map((k) => <span key={k} className={`coach ${k}`} hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l6 7h-4v8h4l-6 7-6-7h4V8H6z" /></svg>{k === 'tall' ? 'height' : 'stretch'}</span>)}
+        </div>
         <button type="button" className="latch" disabled={over} onPointerDown={(e) => { e.preventDefault(); lock(); }} onClick={(e) => { if (!e.detail) lock(); }}>
           <span>{!over ? 'Lock' : run && run.time < run.landsAt ? 'Shell away' : 'Delivered'}</span><b data-match hidden={over}>0%</b>
         </button>
@@ -65,11 +68,16 @@ export function Scope({ game, paused, ref }: Props) {
   );
 }
 
-let seen: { run: EmsRun | null; lead: number } = { run: null, lead: 0 };
+/** Which way of dragging still has to be shown: each goes away once it has been used. */
+let coach: { run: EmsRun | null; from: Wave; todo: Set<keyof Wave> } = { run: null, from: { tall: 0, long: 0 }, todo: new Set() };
 
 /** Once a frame: both waves, and how well they fit. */
 export function drawScope(run: EmsRun, root: HTMLElement, still: boolean): void {
-  if (seen.run !== run) seen = { run, lead: 0 };
+  if (coach.run !== run) coach = { run, from: { ...run.bands[0].knobs }, todo: new Set(['tall', 'long']) };
+  for (const k of ['tall', 'long'] as const) {
+    if (run.at > 0 || run.band.match !== null || Math.abs(run.band.knobs[k] - coach.from[k]) > 0.12) coach.todo.delete(k);
+    root.querySelector<HTMLElement>(`.coach.${k}`)!.hidden = !run.tuning || !coach.todo.has(k);
+  }
   const canvas = root.querySelector('canvas')!, button = root.querySelector<HTMLElement>('.latch')!, label = root.querySelector('[data-match]')!;
   const w = canvas.clientWidth, h = canvas.clientHeight, k = Math.min(2, devicePixelRatio);
   if (!w || !h) return;
@@ -83,6 +91,7 @@ export function drawScope(run: EmsRun, root: HTMLElement, still: boolean): void 
   else pair(c, run, w, h, still);
   const pct = `${Math.round(match * 100)}%`;
   if (label.textContent !== pct) label.textContent = pct;
+  button.style.setProperty('--match', String(match));
   button.classList.toggle('now', run.tuning && match >= GOOD);
   button.classList.toggle('sharp', run.tuning && match >= SHARP);
   button.classList.toggle('done', !sent && band.match !== null);
