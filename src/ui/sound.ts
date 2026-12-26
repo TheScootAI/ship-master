@@ -138,6 +138,29 @@ export function jet(on: boolean, push: number): void {
   jetting.whine.frequency.setTargetAtTime(880 + push * 260, t, 0.15);
 }
 
+let rolling: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode; shake: OscillatorNode } | null = null;
+
+/** The cart's wheels on the deck. Call it all the time, as with `hum`. `pace` is 0 to 1. */
+export function rumble(on: boolean, pace: number): void {
+  if (!ctx || (!on && !rolling)) return;
+  if (!rolling || rolling.ctx !== ctx) {
+    const level = ctx.createGain(), filter = ctx.createBiquadFilter(), src = ctx.createBufferSource(), shake = ctx.createOscillator(), depth = ctx.createGain(), wobble = ctx.createGain();
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0, v = 0; i < data.length; i++) { v = v * 0.9 + (Math.random() * 2 - 1) * 0.3; data[i] = v + (Math.random() < 0.0006 ? (Math.random() - 0.5) * 3 : 0); } // a rumble, with something loose in it
+    src.buffer = buffer; src.loop = true;
+    filter.type = 'lowpass'; level.gain.value = 0; wobble.gain.value = 0.7; depth.gain.value = 0.3;
+    shake.type = 'square'; shake.frequency.value = 11;
+    shake.connect(depth).connect(wobble.gain);
+    src.connect(filter).connect(wobble).connect(level).connect(out);
+    src.start(); shake.start();
+    rolling = { ctx, level, filter, shake };
+  }
+  const t = ctx.currentTime;
+  rolling.level.gain.setTargetAtTime(on && !muted ? 0.05 + pace * 0.16 : 0, t, 0.08);
+  rolling.filter.frequency.setTargetAtTime(260 + pace * 900, t, 0.08);
+  rolling.shake.frequency.setTargetAtTime(4 + pace * 13, t, 0.1);
+}
+
 let humming: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode } | null = null;
 
 /** The laser's own noise. Call it all the time: it fades itself in and out, and roars while something burns. */
@@ -241,6 +264,14 @@ export function play(e: GameEvent, step = 0): void {
     case 'trained': [660, 880].forEach((f, i) => tone(f, f, i * 0.1, 0.14, 'triangle', 0.15)); return;
     case 'sentry-packed': tone(260, 90, 0, 0.5, 'sawtooth', 0.06); rush(1700, 60, 0.45, 0.6, 0.6); return tone(92, 32, 0.45, 0.4, 'square', 0.26);
     case 'hatch': rush(1700, 60, 0, 0.75, 0.8); tone(92, 30, 0, 0.5, 'square', 0.32); [0.2, 0.27].forEach((t) => rush(5000, 1200, t, 0.05, 0.25)); return rush(6500, 3500, 0.34, 0.5, 0.12); // shut, bolted, and the pressure seals
+    case 'cart-go': [1180, 1480].forEach((f, i) => tone(f, f * 1.02, i * 0.13, 0.11, 'square', 0.07)); return rush(900, 200, 0, 0.3, 0.3); // a whistle, and off
+    case 'cart-bump': rush(3200, 90, 0, 0.4, 0.7); tone(140, 48, 0, 0.26, 'square', 0.26); [0.09, 0.17, 0.3].forEach((t, i) => tone(900 - i * 170, 520, t, 0.05, 'square', 0.08)); return;
+    case 'crew-bump': rush(1500, 160, 0, 0.2, 0.5); return tone(520, 240, 0, 0.22, 'sawtooth', 0.09);
+    case 'cargo-off': [0.1, 0.32, 0.48, 0.57].forEach((t, i) => { rush(4200, 500, t, 0.07, 0.42 - i * 0.08); tone(310 - i * 30, 180, t, 0.06, 'square', 0.13 - i * 0.025); }); return; // it bounces
+    case 'cart-in': rush(500, 3600, 0, 0.7, 0.22); return tone(660, 990, 0.1, 0.25, 'triangle', 0.12);
+    case 'ask': [784, 587].forEach((f, i) => tone(f, f, i * 0.09, 0.12, 'triangle', 0.18)); return;
+    case 'ask-yes': return tone(880, 1175, 0, 0.09, 'triangle', 0.18);
+    case 'ask-no': tone(220, 110, 0, 0.4, 'sawtooth', 0.12); return tone(165, 82, 0.05, 0.4, 'square', 0.08);
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);
   }

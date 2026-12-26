@@ -184,6 +184,18 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .bench.drill .verdict { border-color: #6fd65a; inset: 34% 0 auto; margin-inline: auto; translate: none; max-width: calc(100% - 40px); animation: rise .25s .4s ease-out backwards; } .bench.drill .verdict.bad { border-color: #ff6a4d; }
 .drilling.console > .caption { top: auto; right: 0; max-width: min(calc(100% - 28px), 560px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 48px); }
 @keyframes call { from { opacity: 0; margin-top: 12px; } 12%, 65% { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -8px; } }
+/* The backpack: a cart to steer through the hall, and a computer that wants to be sure. */
+.console > .cart { cursor: ew-resize; } .cart .dark { position: absolute; inset: 0; background: #050708; opacity: 0; }
+.ask { position: absolute; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 62px); margin-inline: auto; width: min(330px, calc(100% - 44px)); padding-bottom: 14px; text-align: center; text-shadow: none; cursor: default; color: #f3f1e6; background: #101416f5; border: 2px solid var(--lit); box-shadow: 0 10px 40px #000c, 0 0 0 5px #0008; animation: pop .16s ease-out; }
+.ask .bar { display: flex; justify-content: space-between; padding: 3px 10px; margin: 0; color: #14110a; background: var(--lit); font-size: 15px; font-weight: 600; }
+.ask h2 { margin: 12px 14px 2px; font-size: 27px; line-height: 1.05; text-wrap: balance; } .ask p { margin: 0 16px; font-size: 16px; line-height: 1.2; text-wrap: balance; }
+.ask div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 13px 14px 0; }
+.ask button { min-height: 54px; font-size: 21px; font-weight: 700; color: var(--lit); background: #23292b; border: 2px solid #f4de5599; } .ask button:active, .ask button:focus-visible { color: #14110a; background: var(--lit); outline: none; }
+@keyframes pop { from { transform: scale(.8); opacity: 0; } }
+@media (orientation: landscape) { .ask { inset: 0 24.5% 0 auto; margin-block: auto; height: fit-content; translate: 50%; max-width: 44%; } }
+@media (max-height: 480px) { .ask h2 { margin-top: 7px; font-size: 23px; } .ask div { margin-top: 9px; } .ask button { min-height: 48px; } .ask { padding-bottom: 10px; } }
+.ask button.main { color: #14110a; background: var(--lit); border-color: var(--lit); } .ask button.main:active, .ask button.main:focus-visible { background: #fff3a6; }
+.sent :is(.clock, .time, .top button) { visibility: hidden; }
 /* The Airburst's falling arrows: four lanes over the map, and the line they are tapped on. */
 .strike.rhythm { --pad: 74px; } .strike.rhythm .bottom { padding-top: calc(var(--pad) + 20px); }
 .lanes { position: absolute; inset: 0; margin-inline: auto; width: min(100%, 560px); padding-inline: 6px; background: linear-gradient(90deg, #f4de5500, #f4de5526 1px, #0000 1px) 6px 0 / calc((100% - 12px) / 4) 100%; }

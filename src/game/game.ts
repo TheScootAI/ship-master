@@ -1,4 +1,5 @@
 import { CARGO, DIFFICULTIES, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
+import { CartRun, type CartEvent } from './cart';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
 import { GatlingRun } from './gatling';
@@ -54,7 +55,7 @@ export interface Drop {
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | LoadEvent | DrillEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | LoadEvent | CartEvent | DrillEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -69,6 +70,8 @@ export class Game {
   lastRun: (RunResult & { requestId: number }) | null = null;
   /** The pod being loaded, if any. Everything waits for that too, and the pod launches when it is done. */
   load: LoadRun | null = null;
+  /** The backpack on its way to its pod, if any. */
+  cart: CartRun | null = null;
   lastLoad: (LoadResult & { requestId: number }) | null = null;
   /** The sentry being taught, if any. Its pod launches when that is done. */
   drill: DrillRun | null = null;
@@ -108,7 +111,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.drill); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill); }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
@@ -118,6 +121,7 @@ export class Game {
       this.seconds += SHARED.tickSeconds;
       if (this.run) this.stepRun(this.run);
       else if (this.load) this.stepLoad(this.load);
+      else if (this.cart) this.stepLoad(this.cart);
       else if (this.drill) this.stepDrill(this.drill);
       else {
         this.active.workSeconds += SHARED.tickSeconds;
@@ -222,7 +226,9 @@ export class Game {
   private startLoad(cargo: CargoId, diver: string, requestId: number): void {
     this.lastLoad = null;
     this.runFor = requestId;
-    this.load = new LoadRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide, cargo);
+    const seed = this.rng.int(2 ** 31);
+    if (cargo === 'supplypack') this.cart = new CartRun(this.difficulty, seed, diver, this.wide); // backpacks come from storage
+    else this.load = new LoadRun(this.difficulty, seed, diver, this.wide, cargo);
   }
 
   /** Lets go of the pod that was called for. */
@@ -233,12 +239,12 @@ export class Game {
     this.drops = [...this.drops, { ...waiting, launchedAt: this.seconds, landsAt: this.seconds + byId.get(waiting.stratagemId)!.fallTime }];
   }
 
-  private stepLoad(load: LoadRun): void {
+  private stepLoad(load: LoadRun | CartRun): void {
     for (const e of load.step()) this.changed(e);
     if (!load.over) return;
     this.lastLoad = { ...load.result, requestId: this.runFor };
     if (this.waiting) this.waiting.missing = this.lastLoad.missing;
-    this.load = null;
+    this.load = this.cart = null;
     this.launch();
     this.changed('run-done');
   }

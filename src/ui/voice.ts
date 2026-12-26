@@ -76,7 +76,12 @@ export function comment(e: GameEvent, game: Game): void {
     }
     case 'solo': return say('ship', 'solo', Rank.Alert);
     case 'trained': { const r = game.drill!.result; return say('ship', r.grudges.length ? 'grudge' : r.unknown.length || !r.taught ? 'dunce' : 'trained', Rank.Alert); }
-    case 'hatch': return say('ship', game.load!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
+    case 'hatch': return say('ship', (game.load ?? game.cart)!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
+    case 'cart-in': return say('ship', 'confirm');
+    case 'crew-bump': return say('crew', 'hey', Rank.Alert);
+    case 'cart-bump': return say('crew', 'crash');
+    case 'cargo-off': return say('crew', 'lost', Rank.Chatter);
+    case 'ask-no': return say('ship', 'cancelled', Rank.Alert);
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'diver-burned': return say(by(run!.divers.find((d) => d.burnedAt === run!.time)!.name), 'hit', Rank.Alert);
@@ -99,6 +104,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
   if (game.load) return say('ship', game.load.cargo, rank);
   if (game.drill) return say('ship', 'sentry', rank);
+  if (game.cart) return say('ship', 'supplypack', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (!(run instanceof EagleRun)) return;

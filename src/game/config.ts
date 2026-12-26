@@ -152,3 +152,14 @@ export const DRILL: Record<DifficultyId, { show: [number, number]; extra: number
     bots: ['trooper', 'trooper', 'trooper', 'trooper', 'trooper', 'devastator', 'devastator', 'devastator', 'devastator', 'berserker', 'berserker', 'berserker', 'hulk', 'hulk', 'spy', 'spy', 'spy', 'spy', 'spy'],
   },
 };
+
+/**
+ * Wheeling a backpack to its pod: seconds for all of it, how long the hall is and how fast the
+ * cart rolls (meters), how much the pile sways, the room to spare in each gap, how far apart they come, and how many
+ * boxes the computer wants answered. With `trick`, the last one is worded the other way around.
+ */
+export const CART: Record<DifficultyId, { seconds: number; length: number; speed: number; sway: number; room: number; apart: number; boxes: number; trick: boolean }> = {
+  recruit: { seconds: 20, length: 52, speed: 5, sway: 0.5, room: 0.95, apart: 8.5, boxes: 2, trick: false },
+  standard: { seconds: 18, length: 58, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
+  veteran: { seconds: 17, length: 68, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
+};

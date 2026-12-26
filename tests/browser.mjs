@@ -1,7 +1,7 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, drill, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, load or drill a screen width (390, 844, 1440) to run only that one.
-// After load and a width, add machinegun, eat or supplypack to load only that pod.
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, cart, drill, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, load, cart or drill a screen width (390, 844, 1440) to run only that one.
+// After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -43,6 +43,11 @@ async function open(w, h, touch = true) {
     .map((p) => ({ 0: 'up', 90: 'right', 180: 'down', 270: 'left' })[p.getAttribute('transform').match(/\d+/)[0]]));
   page.entered = () => page.locator('.readout .in').count();
   return page;
+}
+/** Lets the cart roll to the pod by itself, and says yes to every box. */
+async function confirm(page) {
+  await page.waitForSelector('.ask', { timeout: 90000 });
+  while (await page.evaluate(() => window.cart.phase === 'ask')) { await page.evaluate(() => document.querySelector('.ask [data-yes]')?.click()); await wait(100); }
 }
 const same = (code) => data.find((s) => s.code.join() === code.join());
 
@@ -87,7 +92,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
       await page.waitForSelector('.console:not(.crashed) .arrows', { timeout: 20000 });
       assert.equal(await page.entered(), 0, 'the pad worked while the computer was down');
     }
-    if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
+    if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); if (pick === 'supplypack') await confirm(page); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
     await page.waitForFunction((k) => document.querySelector('.tally dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
@@ -360,7 +365,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
 }
 
 // 3f. Loading each blue pod: parts are tapped to turn and dragged into the pod with real touches.
-for (const [w, h, touch, cargo] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('load') && (!process.argv[3] || +process.argv[3] === w)).flatMap((size) => ['machinegun', 'eat', 'supplypack'].filter((c) => !process.argv[4] || process.argv[4] === c).map((c) => [...size, c]))) {
+for (const [w, h, touch, cargo] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('load') && (!process.argv[3] || +process.argv[3] === w)).flatMap((size) => ['machinegun', 'eat'].filter((c) => !process.argv[4] || process.argv[4] === c).map((c) => [...size, c]))) {
   const page = await open(w, h, !!touch);
   await page.locator(`[data-load=${cargo}]`).click();
   await page.waitForFunction(() => window.pod?.load?.open && getComputedStyle(document.querySelector('.bench')).opacity === '1', null, { timeout: 60000 });
@@ -399,7 +404,67 @@ for (const [w, h, touch, cargo] of [[390, 763, 1], [320, 568, 1], [844, 390, 1],
   await page.context().close();
 }
 
-// 3g. Teaching the sentry on the firing range: every bot is tapped, on the picture, and on the small phone one diver too.
+// 3g. The backpack: steer the cart through the hall with real touches, then answer the boxes.
+for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('cart') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, !!touch), name = `${shots}cart-${w}x${h}`;
+  await page.locator('[data-load=supplypack]').click();
+  await page.waitForFunction(() => window.cart?.rolling && getComputedStyle(document.querySelector('.cart')).opacity === '1', null, { timeout: 60000 });
+  const wide = () => page.evaluate(() => {
+    const box = (q) => document.querySelector(q)?.getBoundingClientRect(), top = box('.cart .top'), low = box('.cart .bottom'), ask = box('.ask');
+    return [low.bottom > innerHeight && 'count off the screen', low.height > 60 && 'hint too tall', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways',
+      ask && (ask.top < top.bottom || ask.bottom > low.top || ask.left < 0 || ask.right > innerWidth) && 'box in the way',
+      ask && [...document.querySelectorAll('.ask *')].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') && 'box cuts off its words',
+      ask && [...document.querySelectorAll('.ask button')].some((b) => b.offsetHeight < 44 || b.offsetWidth < 100) && 'buttons too small'].filter(Boolean);
+  });
+  assert.deepEqual(await wide(), []);
+  // Pages are slow to draw here, so the hall waits for the thumb: a few ticks go by after each move.
+  await page.evaluate(() => { const { cart } = window, step = cart.step.bind(cart); window.ticks = 0; cart.step = () => (cart.phase === 'roll' && window.ticks-- <= 0 ? [] : step()); });
+  const x0 = w / 2, y0 = h * 0.7;
+  let x = x0, seen = 0;
+  if (touch) await page.touch('touchStart', [[x, y0]]);
+  for (;;) {
+    const s = await page.evaluate(() => {
+      const { cart, hall } = window;
+      if (cart.phase !== 'roll') return null;
+      const b = cart.blocks.find((q) => q.y + q.deep + 0.55 > cart.y);
+      let to = cart.hand;
+      if (b) { const from = b.from + (b.pace * (b.y - cart.y)) / 6, until = b.to + (b.pace * (b.y - cart.y)) / 6; to = b.kind === 'door' ? (from + until) / 2 : from + 1.9 > 1.9 - until ? Math.max((from - 1.9) / 2, from - 0.6) : Math.min((until + 1.9) / 2, until + 0.6); }
+      return { to, hand: cart.hand, y: cart.y, mpp: hall.metersPerPixel };
+    });
+    if (!s) break;
+    if (touch) { x += Math.max(-40, Math.min(40, (s.to - s.hand) / s.mpp / 1.3)); await page.touch('touchMove', [[x, y0]]); }
+    else await page.mouse.move(w / 2 + s.to / s.mpp, y0);
+    if (s.y > 15 * (seen + 1) && seen < 3) await page.screenshot({ path: `${name}-${seen++}.png` });
+    await page.evaluate(() => { window.ticks = 16; });
+    await page.waitForFunction(() => window.ticks <= 0 || window.cart.phase !== 'roll');
+  }
+  if (touch) { await page.touch('touchEnd', []); assert.notEqual(x, x0); }
+  // The first box is turned down once, which starts them over.
+  await page.waitForSelector('.ask', { timeout: 60000 });
+  await wait(400);
+  await page.screenshot({ path: `${name}-ask.png` });
+  assert.deepEqual(await wide(), []);
+  await page.evaluate(() => { window.cart.seconds += 40; }); // each picture takes a while here
+  const press = (sel) => (touch ? page.locator(sel).tap() : page.locator(sel).click());
+  await press('.ask button:not([data-yes])');
+  await page.waitForFunction(() => document.querySelector('.ask .bar span')?.textContent.startsWith('1 of'));
+  for (let n = 1; ; n++) {
+    await page.waitForFunction((i) => window.cart.phase === 'pod' || document.querySelector('.ask .bar span')?.textContent.startsWith(`${i} of`), n);
+    if (await page.evaluate(() => window.cart.phase === 'pod')) break;
+    assert.deepEqual(await wide(), []);
+    await press('.ask [data-yes]');
+  }
+  await page.waitForSelector('.cart .verdict', { timeout: 60000 });
+  await page.screenshot({ path: `${name}-end.png` });
+  await page.locator('.last-run').waitFor({ timeout: 30000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /\d of 6 in|\d of \d in/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  cart ${w}x${h}: ${said.replace(/\n/g, ' ')}`);
+  await page.context().close();
+}
+
+// 3h. Teaching the sentry on the firing range: every bot is tapped, on the picture, and on the small phone one diver too.
 for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 1], [1440, 900, 0, 0]].filter(([w]) => run('drill') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}drill-${w}x${h}`;
   await page.locator('[data-drill]').click();
