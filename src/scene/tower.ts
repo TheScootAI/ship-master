@@ -205,12 +205,12 @@ export class Cable {
     g.setAttribute('far', this.far = new T.BufferAttribute(new Float32Array(n), 1));
     for (let i = 1; i < rings; i++) for (let k = 0; k < AROUND; k++) { const a = (i - 1) * (AROUND + 1) + k, b = a + AROUND + 1; index.push(a, a + 1, b, a + 1, b + 1, b); }
     g.setIndex(index);
-    const m = new T.MeshStandardNodeMaterial({ roughness: 0.3, metalness: 0, side: T.DoubleSide }), round = normalView.z.max(0).pow(1.4).mul(0.8).add(0.2), far = attribute('far', 'float') as unknown as T.Node<'float'>;
+    const m = new T.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0, side: T.DoubleSide }), round = normalView.z.max(0).pow(1.4).mul(0.8).add(0.2), far = attribute('far', 'float') as unknown as T.Node<'float'>;
     const band = smoothstep(0.05, 0.04, far.div(0.62).fract().sub(0.5).abs()), rush = far.mul(2.3).sub(time.mul(9)).sin().mul(0.5).add(0.5).pow(5);
     m.colorNode = Fn(() => mix(this.ink, this.ink.mul(0.12), band.mul(0.85)))();
     m.emissiveNode = Fn(() => mix(this.ink.mul(0.06), mix(this.ink.mul(0.62), vec3(0.1, 0.55, 1.2), rush.mul(0.85).add(0.08)).mul(round).add(vec3(0.5, 1.6, 2.8).mul(rush).mul(round.pow(2.2))), this.live))();
     this.mesh = new T.Mesh(g, m);
-    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.castShadow = true; // but it takes none: its own would fall on it
     this.mesh.frustumCulled = false;
   }
   lay(p: T.Vector3[]): void {

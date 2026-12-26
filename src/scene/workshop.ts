@@ -203,8 +203,8 @@ export class Workshop {
       const at = (i / (RINGS - 1)) * until;
       while (k < path.length - 1 && lengths[k] < at) k++;
       const f = Math.min(1, (at - lengths[k - 1]) / Math.max(1e-6, lengths[k] - lengths[k - 1])), left = all - at;
-      const out = smooth(0.62, 0.02, at); // out of the front of the duct, and down to the board
-      const z = (at < 0.09 ? -0.24 : 0) + 0.12 + (p.z - 0.05 - 0.12) * smooth(Math.min(all, 0.7 + p.z * 0.9), 0.36, left) * (1 - out) + 0.44 * out;
+      const out = smooth(0.85, 0.02, at); // out of the front of the duct, and down to the board
+      const z = (at < 0.09 ? -0.24 : 0) + 0.12 + (p.z - 0.05 - 0.12) * smooth(Math.min(all, 0.7 + p.z * 0.9), 0.36, left) * (1 - out) + 0.36 * out;
       points.push(new T.Vector3(path[k - 1].x + (path[k].x - path[k - 1].x) * f, path[k - 1].y + (path[k].y - path[k - 1].y) * f, z));
     }
     for (let r = 0; r < 2; r++) for (let i = 1; i < RINGS - 1; i++) { points[i].x += ((points[i - 1].x + points[i + 1].x) / 2 - points[i].x) * 0.5; points[i].y += ((points[i - 1].y + points[i + 1].y) / 2 - points[i].y) * 0.5; }
