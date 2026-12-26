@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, mines, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm or mines a screen width (390, 844, 1440) to run only that one.
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire or mines a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -15,7 +15,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran', 'slips'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'mines']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -60,7 +60,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   await page.locator('.level', { hasText: level }).tap();
   const seen = new Set();
   const start = await page.scrolled();
-  const calls = level === 'Recruit' ? data.length : 26; // Recruit also draws the 3D bridge, slow without a graphics chip
+  const calls = level === 'Recruit' ? data.length : data.length + 12; // Recruit also draws the 3D bridge, slow without a graphics chip
   for (let n = 0; n < calls; n++) {
     const code = await page.code();
     const want = same(code);
@@ -622,7 +622,58 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
   await page.context().close();
 }
 
-// 3i. Filling the mine pod: every empty hole is tapped where it is on the picture, and on the small phone the steel once too.
+// 3i. Wiring the Tesla Tower: every plug is dragged along a free way to its socket, and on the small phone first a wrong one.
+const { rolldown } = await import('rolldown');
+const finder = run('wire') && (await (await rolldown({ input: new URL('wire.ts', import.meta.url).pathname })).generate({ format: 'iife', name: 'finder' })).output[0].code;
+for (const [w, h, oops] of [[390, 763, 0], [320, 568, 1]].filter(([w]) => run('wire') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}wire-${w}x${h}`;
+  await page.addScriptTag({ content: finder });
+  await page.locator('[data-wire]').click();
+  await page.waitForFunction(() => window.bench?.wire?.open && getComputedStyle(document.querySelector('.bench.wire')).opacity === '1', null, { timeout: 60000 });
+  // Without a graphics chip a page draws a frame or two a second, too slow for the real clock and the sparks. tests/wire.test.ts covers those.
+  await page.evaluate(() => Object.assign(window.bench.wire, { seconds: 240, spark: () => ({ now: 'off', k: 0 }) }));
+  await page.screenshot({ path: `${name}-start.png` });
+  const fits = await page.evaluate(() => {
+    const { wire, workshop } = window.bench, all = wire.wires.flatMap((q) => [q.plug, q.socket]).map((p) => workshop.toPage(p.x, p.y));
+    return { left: Math.min(...all.map((p) => p.x)), right: innerWidth - Math.max(...all.map((p) => p.x)), top: Math.min(...all.map((p) => p.y)) - document.querySelector('.wire .top').getBoundingClientRect().bottom,
+      bottom: document.querySelector('.wire .bottom').getBoundingClientRect().top - Math.max(...all.map((p) => p.y)), tip: document.querySelector('.wire .bottom').scrollWidth <= innerWidth };
+  });
+  assert.ok(fits.left > 14 && fits.right > 14 && fits.top > 24 && fits.bottom > 14 && fits.tip, `${w}x${h}: the board does not fit, ${JSON.stringify(fits)}`);
+  /** The page points a finger has to go through to take plug `n` to its socket. The plug rides above the finger. */
+  const drag = async (n) => {
+    const way = await page.evaluate((n) => {
+      const { wire, workshop } = window.bench, q = wire.wires[n], free = window.finder.route(wire, q);
+      return free && [q.plug, ...free.map((p) => ({ x: p.x, y: p.y - 0.85 }))].map((p) => workshop.toPage(p.x, p.y)).map((p) => [p.x, p.y]);
+    }, n);
+    assert.ok(way, `${w}x${h}: no way through for wire ${n + 1}`);
+    await page.touch('touchStart', [way[0]]);
+    for (const p of way.slice(1)) await page.touch('touchMove', [p]);
+    if (n === 1) await page.screenshot({ path: `${name}-drag.png` });
+    await page.touch('touchEnd', []);
+    await wait(300);
+  };
+  if (oops) {
+    await drag(2);
+    await page.waitForFunction(() => window.bench.wire.zaps.length === 1 && !window.bench.wire.stunned);
+    assert.match(await page.locator('.wire .bottom').innerText(), /number 1 goes first/i);
+    await page.screenshot({ path: `${name}-oops.png` });
+  }
+  const total = await page.evaluate(() => window.bench.wire.wires.length);
+  for (let n = 0; n < total; n++) { await drag(n); assert.equal(await page.evaluate(() => window.bench.wire?.wired), n + 1, `${w}x${h}: wire ${n + 1} did not go in`); }
+  await page.waitForSelector('.wire .verdict', { timeout: 60000 });
+  const verdict = await page.locator('.wire .verdict h2').innerText();
+  assert.match(verdict, oops ? /^it works$/i : /^fully charged$/i);
+  await page.screenshot({ path: `${name}-end.png` });
+  await page.waitForSelector('.sheet .last-run', { timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.equal(said, `Last tower: ${total} of ${total} coils, ${oops ? '1 shock' : '0 shocks'}.`);
+  assert.deepEqual(page.errors, []);
+  await page.screenshot({ path: `${name}-sheet.png` });
+  console.log(`ok  wire ${w}x${h}: ${verdict}. ${said}`);
+  await page.context().close();
+}
+
+// 3j. Filling the mine pod: every empty hole is tapped where it is on the picture, and on the small phone the steel once too.
 for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 1], [1440, 900, 0, 0]].filter(([w]) => run('mines') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}mines-${w}x${h}`;
   await page.locator('[data-mines]').click();
@@ -672,7 +723,7 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
   await page.context().close();
 }
 
-// 3j. Requisition slips: printed, added to the total, and still there after the page is opened again.
+// 3k. Requisition slips: printed, added to the total, and still there after the page is opened again.
 for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   const page = await open(w, h);
   await page.locator('.level', { hasText: 'Standard' }).tap();
@@ -728,7 +779,7 @@ for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 
   await page.context().close();
 }
 
-// 3i. The Pelican, with two real thumbs: the left one flies to the light, the right one shoots bots and holds the winch.
+// 3l. The Pelican, with two real thumbs: the left one flies to the light, the right one shoots bots and holds the winch.
 for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv']].filter(([w]) => run('pelican') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h);
   await page.evaluate(() => {

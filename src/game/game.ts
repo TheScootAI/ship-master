@@ -16,6 +16,7 @@ import { RearmRun, type RearmEvent, type RearmResult } from './rearm';
 import { Rng } from './rng';
 import { RhythmRun } from './rhythm';
 import { SalvoRun } from './salvo';
+import { WireRun, type WireEvent, type WireResult } from './wire';
 import type { RunEvent, RunResult, StrikeKind } from './skirmish';
 import { STRATAGEMS, byId, decode, type Arrow, type Beam } from './stratagems';
 
@@ -55,6 +56,8 @@ export interface Drop {
   missing: PartKind[];
   /** Divers that the sentry in it takes for bots. */
   grudges: string[];
+  /** A tower that left without all of its coils. */
+  weak: boolean;
   /** Holes in it that should have had a mine. */
   gaps: number;
 }
@@ -63,7 +66,7 @@ export interface Drop {
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | MinesEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -87,6 +90,9 @@ export class Game {
   /** The Eagle being reloaded, if any. A bonus round: nothing in a shift starts it yet. */
   rearm: RearmRun | null = null;
   lastRearm: RearmResult | null = null;
+  /** The Tesla Tower being wired, if any. Its pod launches when that is done. */
+  wire: WireRun | null = null;
+  lastWire: (WireResult & { requestId: number }) | null = null;
   /** The mine pod being filled, if any. */
   mines: MinesRun | null = null;
   lastMines: (MinesResult & { requestId: number }) | null = null;
@@ -129,7 +135,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.mines); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines); }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
@@ -142,6 +148,7 @@ export class Game {
       else if (this.cart) this.stepLoad(this.cart);
       else if (this.drill) this.stepDrill(this.drill);
       else if (this.rearm) this.stepRearm(this.rearm);
+      else if (this.wire) this.stepWire(this.wire);
       else if (this.mines) this.stepMines(this.mines);
       else {
         this.active.workSeconds += SHARED.tickSeconds;
@@ -198,9 +205,10 @@ export class Game {
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
     if (sent.pod) {
-      this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], gaps: 0 };
+      this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0 };
       if (this.miniGames && stratagemId in CARGO) this.startLoad(stratagemId as CargoId, r.diver, r.id);
       else if (this.miniGames && sent.minigame === 'drill') this.startDrill(r.diver, r.id);
+      else if (this.miniGames && sent.minigame === 'wire') this.startWire(r.diver, r.id);
       else if (this.miniGames && sent.minigame === 'mines') this.startMines(r.diver, r.id);
       else this.launch();
     }
@@ -244,6 +252,29 @@ export class Game {
     this.rearm = null;
     this.changed('run-done');
     this.settle(this.lastRearm.score);
+  }
+
+  /** Wire a tower that stays on the ship. */
+  practiceWire(): void {
+    this.startWire(this.active.diver, 0);
+    this.changed('switch');
+  }
+
+  private startWire(diver: string, requestId: number): void {
+    this.lastWire = null;
+    this.runFor = requestId;
+    this.wire = new WireRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+  }
+
+  private stepWire(wire: WireRun): void {
+    for (const e of wire.step()) this.changed(e);
+    if (!wire.over) return;
+    this.lastWire = { ...wire.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.weak = this.lastWire.wired < this.lastWire.total;
+    this.wire = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastWire.score);
   }
 
   private startDrill(diver: string, requestId: number): void {

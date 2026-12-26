@@ -239,6 +239,18 @@ export const REARM: Record<DifficultyId, { seconds: number; kinds: [number, numb
 };
 
 /**
+ * Wiring a Tesla Tower: how many wires, seconds for all of them, how close the bare tip of a plug
+ * may come to something live, how near a plug must be to its socket to go in (units; the board
+ * is 6 across), how many pairs of posts spark, how often and for how long, and how many wires
+ * would have to cross an earlier one if you went straight.
+ */
+export const WIRE: Record<DifficultyId, { wires: number; seconds: number; touch: number; snap: number; gaps: number; every: number; burns: number; knots: [number, number]; lit: boolean }> = {
+  recruit: { wires: 4, seconds: 28, touch: 0.19, snap: 0.5, gaps: 1, every: 3, burns: 0.8, knots: [1, 2], lit: true },
+  standard: { wires: 5, seconds: 28, touch: 0.22, snap: 0.42, gaps: 2, every: 2.7, burns: 0.9, knots: [2, 3], lit: false },
+  veteran: { wires: 6, seconds: 30, touch: 0.25, snap: 0.36, gaps: 3, every: 2.4, burns: 0.9, knots: [3, 5], lit: false },
+};
+
+/**
  * Loading a mine pod: seconds before it closes, seconds it takes to turn around once, how many of the
  * eight holes in each panel are still empty, and how often the turntable changes its mind.
  */
