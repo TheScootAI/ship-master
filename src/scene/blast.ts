@@ -121,17 +121,17 @@ export class Blast {
       q.p.set(c * out, y, z * out);
       q.w = (12 + 11 * ease(s, 2.4)) * p.wide; q.h = q.w * (1.25 + 0.8 * Math.exp(-s * 1.5));
       q.heat = 1.32 * Math.exp(-s * (0.62 + 0.42 * p.late + 0.3 * p.top)) - 0.1 * s;
-      q.solid = ramp(0, 0.05, s) * (1 - ramp(3.4 + 2.4 * p.late, 6.2 + 2.6 * p.late, s));
+      q.solid = ramp(0, 0.05, s) * (1 - ramp(4 + p.late, 7.4 + p.late, s));
     } else if (p.kind === 'plume') { // smoke around and above it, rolling outward as it climbs
       const high = 22 + 108 * p.top ** 0.8, y = high * ease(s, 1.5 * p.pace) + s * 7, curl = ramp(0.55, 1, p.top);
-      const out = (10 + 17 * p.out + curl * (4 + 15 * p.seed)) * ease(s, 2.2), blown = (y / 100) ** 2 * s * 2.6; // the wind takes the top
+      const out = (10 + 17 * p.out + curl * (4 + 15 * p.seed)) * ease(s, 2.2), blown = (y / 100) ** 2 * s * 1.1; // the wind takes the top
       q.p.set(c * out + blown, y - curl * 26 * p.seed * p.late, z * out - blown * 0.5);
       q.w = q.h = (9 + (17 + curl * 10) * ease(s, 1.3)) * p.wide * (0.7 + 0.6 * p.late);
       q.roll = (p.seed - 0.5) * s * 0.9;
       q.heat = 1.05 * Math.exp(-s * (1.7 + p.late)) - 0.05;
       const sunny = (c * sunward.value.x + z * sunward.value.z) / Math.hypot(sunward.value.x, sunward.value.z);
       q.dust = 0.04 + 0.22 * p.seed + 0.34 * ramp(-0.5, 0.9, sunny) * (0.5 + 0.5 * p.top); // pale where the sun gets at it, sooty on the other side
-      q.solid = 0.94 * ramp(0.02, 0.22, s) * (1 - ramp(4 + 3 * p.late, 7 + 2 * p.late, s));
+      q.solid = 0.94 * ramp(0.02, 0.22, s) * (1 - ramp(4.6 + p.late, 7.8 + p.late, s));
     } else if (p.kind === 'skirt') { // the thick dust at the foot
       const out = (6 + 48 * p.out) * ease(s, 2.6 * p.pace);
       q.w = (11 + 17 * ease(s, 1.4)) * p.wide; q.h = q.w * 0.72;
