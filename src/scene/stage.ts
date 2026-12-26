@@ -7,19 +7,21 @@ import { LaserRun } from '../game/laser';
 import { DrillRun } from '../game/drill';
 import { CartRun } from '../game/cart';
 import { LoadRun } from '../game/load';
+import { WireRun } from '../game/wire';
 import { MinesRun } from '../game/mines';
 import { Bay } from './bay';
 import { Battlefield } from './battlefield';
 import { BridgeScene, type ViewRect } from './bridge';
 import { Hall } from './hall';
 import { Range } from './range';
+import { Workshop } from './workshop';
 import { Silo } from './silo';
 
-export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'silo';
+export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'workshop' | 'silo';
 
 /**
  * Draws the places in the game with one renderer: the bridge, the ground as
- * the gunship monitor sees it, the pod bay, the hall that leads to it, the firing range, and the room where mine pods are filled. Uses WebGPU, or WebGL 2 where a
+ * the gunship monitor sees it, the pod bay, the hall that leads to it, the firing range and the workshop, and the room where mine pods are filled. Uses WebGPU, or WebGL 2 where a
  * browser does not have it.
  */
 export class Stage {
@@ -28,15 +30,17 @@ export class Stage {
   readonly bay = new Bay();
   readonly hall = new Hall();
   readonly range = new Range();
+  readonly workshop = new Workshop();
   readonly silo = new Silo();
   private roomView: T.RenderPipeline;
   private fieldView: T.RenderPipeline;
   private bayView: T.RenderPipeline;
   private hallView: T.RenderPipeline;
   private rangeView: T.RenderPipeline;
+  private workshopView: T.RenderPipeline;
   private siloView: T.RenderPipeline;
   /** Which one the crew monitor shows while the camera is on its way. */
-  private place: 'field' | 'bay' | 'hall' | 'range' | 'silo' = 'field';
+  private place: 'field' | 'bay' | 'hall' | 'range' | 'workshop' | 'silo' = 'field';
   /** What the crew monitor shows while the camera flies up to it. */
   private feed = new T.RenderTarget(738, 504, { type: T.HalfFloatType, samples: 4 });
   private size = { w: 1, h: 1 };
@@ -86,6 +90,7 @@ export class Stage {
     this.bayView = new T.RenderPipeline(renderer, vec4(indoors(this.bay.scene, this.bay.camera), 1));
     this.hallView = new T.RenderPipeline(renderer, vec4(indoors(this.hall.scene, this.hall.camera), 1));
     this.rangeView = new T.RenderPipeline(renderer, vec4(indoors(this.range.scene, this.range.camera, 0.34), 1));
+    this.workshopView = new T.RenderPipeline(renderer, vec4(indoors(this.workshop.scene, this.workshop.camera, 0.42), 1));
     this.siloView = new T.RenderPipeline(renderer, vec4(indoors(this.silo.scene, this.silo.camera, 0.3), 1));
   }
 
@@ -113,6 +118,10 @@ export class Stage {
       this.range.resize(this.size.w, this.size.h, drill);
       this.range.update(drill, 0, true);
       this.range.showEverything(drill);
+    } else if (place === 'workshop') {
+      const tower = new WireRun('veteran', 1, '');
+      this.workshop.resize(this.size.w, this.size.h, tower);
+      this.workshop.showEverything(tower);
     } else if (place === 'silo') {
       const mines = new MinesRun('veteran', 1, '');
       this.silo.resize(this.size.w, this.size.h, mines);
@@ -132,22 +141,24 @@ export class Stage {
     this.drawFeed();
     this.view.render();
     this.range.hide();
+    this.workshop.hide();
   }
-  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, silo: this.siloView }[this.place]; }
+  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, workshop: this.workshopView, silo: this.siloView }[this.place]; }
 
   /**
    * Draws one frame: the ground, the hall, the pod bay or the range while a run fills the screen, and the bridge otherwise.
    * `still` is for people who asked for less motion.
    */
-  draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | MinesRun | null): void {
-    const { room, field, bay, hall, range, silo, renderer } = this;
+  draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | WireRun | MinesRun | null): void {
+    const { room, field, bay, hall, range, workshop, silo, renderer } = this;
     room.zoom(!!run, dt, still, this.feedMap);
     if (run) {
       const pod = run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
-      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof MinesRun ? 'silo' : 'field';
+      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : 'field';
       if (pod) { bay.resize(this.size.w, this.size.h, pod); bay.update(pod, dt, still); }
       else if (run instanceof CartRun) { hall.resize(this.size.w, this.size.h); hall.update(run, dt, still); }
       else if (run instanceof DrillRun) { range.resize(this.size.w, this.size.h, run); range.update(run, dt, still); }
+      else if (run instanceof WireRun) { workshop.resize(this.size.w, this.size.h, run); workshop.update(run, dt, still); }
       else if (run instanceof MinesRun) { silo.resize(this.size.w, this.size.h, run); silo.update(run, dt, still); }
       else if (!(run instanceof LoadRun)) { field.resize(this.size.w, this.size.h, run); field.update(run, still); }
       if (room.zoomedIn) {

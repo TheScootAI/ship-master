@@ -20,9 +20,9 @@ const FRAME = { tall: { w: 9.5, low: -4.7, high: 11.7, eye: 9.6, far: 36 }, wide
 const ROUNDS = 4, BETWEEN = 0.048; // to a burst
 const COOL = new T.Color(0.45, 0.56, 0.6), ALARM = new T.Color(0.95, 0.1, 0.035), PALE = new T.Color(0.25, 0.27, 0.272), LIT = new T.Color(2.4, 2.5, 2.4), OUT = new T.Color(0.1, 0.05, 0.045);
 
-interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number }
+export interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number }
 /** Many of one small thing, drawn in one go. */
-class Bits {
+export class Bits {
   readonly mesh: T.InstancedMesh;
   private list: Bit[] = [];
   private next = 0;
