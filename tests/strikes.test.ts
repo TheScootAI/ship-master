@@ -79,14 +79,14 @@ describe('the railcannon', () => {
   it('pays more for being quick, and little for the wrong one', () => {
     const score = (choose: (r: RailRun) => Bot, wait: number) => { const run = new RailRun('standard', 9, 'Almo'); pick(run, choose, wait); return run.result.score; };
     const small = (r: RailRun) => [...r.bots].sort((a, b) => sizeOf(a) - sizeOf(b))[0];
-    expect(score((r) => r.largest, 0.4)).toBeGreaterThan(score((r) => r.largest, 1.7));
+    expect(score((r) => r.largest, 0.4)).toBeGreaterThan(score((r) => r.largest, 1.3));
     expect(score(small, 0.4)).toBeLessThan(0.2);
   });
-  it('fires by itself at the smallest target after two seconds, and a tap on bare ground does not waste the shot', () => {
+  it('fires by itself at the smallest target after a second and a half, and a tap on bare ground does not waste the shot', () => {
     const run = new RailRun('veteran', 2, 'Almo');
     play(run, (r) => { r.aimAt(-9, -9); if (Math.min(...r.bots.map((b) => Math.hypot(b.x, b.y))) > 9) r.fire(); });
     expect(run.result.rail).toMatchObject({ right: false, seconds: null });
-    expect(run.firedAt - INTRO).toBeCloseTo(2, 1);
+    expect(run.firedAt - INTRO).toBeCloseTo(1.5, 1);
     expect(sizeOf(run.picked!)).toBe(Math.min(...run.bots.map(sizeOf)));
     expect(run.result.destroyed).toBe(1);
     expect(run.result.score).toBeLessThan(0.1);

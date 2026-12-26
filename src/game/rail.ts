@@ -5,11 +5,11 @@ import { BOTS, INTRO, Skirmish, type Bot, type RunResult } from './skirmish';
 const FLIGHT = 0.4;
 const FORGIVES = 3.2; // meters a tap can be off
 const EAGER = 0.4; // a tap this long before the gun is live still counts
-const HALF_PACE = 0.5; // how much of the score is for being quick
+const SLOW = 0.25; // what each second spent choosing costs
 
 export const sizeOf = (b: Bot): number => BOTS[b.kind].size * b.scale;
 
-/** Orbital Railcannon Strike: one shot, two seconds, and only the largest target counts. */
+/** Orbital Railcannon Strike: one shot, a moment to choose, and only the largest target counts. */
 export class RailRun extends Skirmish {
   readonly kind = 'rail';
   readonly largest: Bot;
@@ -66,9 +66,9 @@ export class RailRun extends Skirmish {
   override get result(): RunResult {
     const base = super.result, { picked, largest, pickedIn } = this;
     if (!picked) return { ...base, score: 0 };
-    const right = picked === largest, pace = pickedIn === null ? 0 : 1 - pickedIn / this.seconds;
+    const right = picked === largest;
     return {
-      ...base, score: right ? 1 - HALF_PACE + HALF_PACE * pace : 0.4 * (sizeOf(picked) / sizeOf(largest)) ** 2 * (pickedIn === null ? 0.5 : 1),
+      ...base, score: right ? 1 - SLOW * (pickedIn ?? this.seconds) : 0.4 * (sizeOf(picked) / sizeOf(largest)) ** 2 * (pickedIn === null ? 0.5 : 1),
       rail: { hit: BOTS[picked.kind].name, largest: BOTS[largest.kind].name, right, seconds: pickedIn },
     };
   }

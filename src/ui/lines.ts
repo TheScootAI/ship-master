@@ -30,7 +30,7 @@ const DIVERS = {
 };
 type Intro = Record<StrikeKind, string[]>;
 const intros: Intro = {
-  laser: ['Orbital laser online. You have control.'], salvo: ['380 barrage ready. Pick your spots.'], rail: ['Railcannon charged. Two seconds.'],
+  laser: ['Orbital laser online. You have control.'], salvo: ['380 barrage ready. Pick your spots.'], rail: ['Railcannon charged.'],
   gatling: ['Gatling loaded. Keep the beat.'], rhythm: ['Airburst ready. Keep time.'], eagle: ['Connecting you to Eagle One.'],
 };
 export const LINES = {
