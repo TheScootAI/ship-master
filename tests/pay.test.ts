@@ -88,7 +88,7 @@ describe('getting paid', () => {
   });
   it('practice does not carry over the pick before it', () => {
     const g = new Game('recruit', 3);
-    g.practice('rail');
+    g.practice('railcannon');
     while (g.away) g.advance(0.1);
     expect(g.lastPay!.practice).toBe(true);
   });
