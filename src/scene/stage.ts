@@ -20,8 +20,9 @@ import { Hangar } from './hangar';
 import { Range } from './range';
 import { Workshop } from './workshop';
 import { Silo } from './silo';
+import { Drop, SHOTS } from './drop';
 
-export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'frank';
+export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'frank' | 'drop';
 
 /**
  * Draws the places in the game with one renderer: the bridge, the ground as
@@ -46,6 +47,8 @@ export class Stage {
   private hangarView: T.RenderPipeline;
   private workshopView: T.RenderPipeline;
   private siloView: T.RenderPipeline;
+  /** The squad's way down, there only until it has been seen. */
+  private squad: { drop: Drop; view: T.RenderPipeline } | null = null;
   private frankView: T.RenderPipeline;
   /** Which one the crew monitor shows while the camera is on its way. */
   private place: 'field' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'frank' = 'field';
@@ -119,6 +122,7 @@ export class Stage {
    * Draws over the page, so draw the bridge again right after.
    */
   warmUp(place: Place): void {
+    if (place === 'drop') { const { drop, view } = this.openDrop(); drop.resize(this.size.w, this.size.h); drop.showEverything(); view.render(); return; }
     this.place = place === 'heat' || place === 'daylight' ? 'field' : place;
     if (place === 'hall') {
       const trip = new CartRun('veteran', 1, '');
@@ -208,7 +212,42 @@ export class Stage {
   }
 
 
-  close(): void { this.feed.dispose(); this.room.beyond.dispose(); this.frank.close(); this.renderer.dispose(); }
+  private openDrop() {
+    if (this.squad) return this.squad;
+    const drop = new Drop(), shot = pass(drop.scene, drop.camera).getTextureNode('output');
+    drop.look(this.room.biome);
+    const view = new T.RenderPipeline(this.renderer, Fn(() => {
+      const lit = shot.rgb.add(bloom(shot, 0.42, 0.6, 0.85).rgb), edge = float(1).sub(screenUV.sub(0.5).length().pow(2.8).mul(1.5)).clamp(0.3, 1), grain = rand(uv().add(vec2(time.mul(0.37).fract(), time.mul(0.73).fract()))).sub(0.5).mul(0.012);
+      return vec4(mix(lit.mul(edge).add(grain), vec3(1.6, 1.5, 1.4), drop.white).max(0).mul(drop.black.oneMinus()), 1);
+    })());
+    return this.squad = { drop, view };
+  }
+
+  /** One frame of the squad going down, `t` seconds after the launch button. It starts on the bridge, on the way to the windows. */
+  drawDrop(t: number, dt: number): void {
+    if (t < SHOTS.ship) {
+      this.settled.value = 0;
+      this.room.rush = t / SHOTS.ship;
+      this.room.update(dt, false);
+      this.renderer.setRenderTarget(null);
+      this.roomView.render();
+      return;
+    }
+    const { drop, view } = this.openDrop();
+    drop.resize(this.size.w, this.size.h);
+    drop.update(t);
+    this.renderer.setRenderTarget(null);
+    view.render();
+  }
+
+  /** Back in your seat. The drop is not needed again. */
+  endDrop(): void {
+    this.room.rush = 0;
+    this.squad?.drop.dispose(); this.squad?.view.dispose();
+    this.squad = null;
+  }
+
+  close(): void { this.endDrop(); this.feed.dispose(); this.room.beyond.dispose(); this.frank.close(); this.renderer.dispose(); }
 
   /** The bay as seen through the door, from wherever the bridge camera is on its way there. */
   private drawBeyond(): void {

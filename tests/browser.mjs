@@ -30,6 +30,8 @@ async function open(w, h, touch = true) {
   page.jump = async () => { // from the loading screen to the menu
     await page.waitForSelector('#ftl.ready', { timeout: 60000 });
     await page.locator('#ftl-go')[touch ? 'tap' : 'click']();
+    await page.locator('.launch button')[touch ? 'tap' : 'click']();
+    if (run3d) await page.locator('.plunge')[touch ? 'tap' : 'click']({ timeout: 60000 }); // nobody waits for the whole drop here: the loading part does
     await page.waitForSelector('.card', { timeout: 60000 });
   };
   await page.jump();
@@ -93,7 +95,19 @@ if (run('loading')) {
   assert.equal(await page.evaluate(() => window.marches), 0, 'music before the first tap');
   assert.equal(await page.locator('.card').count(), 0);
   await page.locator('#ftl-go').tap();
+  // The bridge, with the switch where the codes will be, and no codes or menu yet.
+  await page.waitForSelector('.launch button');
+  await page.waitForSelector('#ftl', { state: 'detached' });
+  assert.ok(await page.locator('.requests').isHidden() && await page.locator('.readout').isHidden(), 'codes before anyone is down there');
+  const [a, b, c] = [await page.locator('.launch').boundingBox(), await page.locator('.requests').boundingBox(), await page.locator('.readout').boundingBox()];
+  assert.ok(a.y <= b.y + 1 && a.y + a.height >= c.y + c.height - 8, 'the launch button is not where the codes go');
+  await page.screenshot({ path: `${shots}launch.png` });
+  await page.locator('.launch button').tap();
+  page.setDefaultTimeout(110000); // all of the drop, drawn in software
+  for (const shot of ['away', 'burn', 'fall']) { await page.waitForSelector(`.plunge.${shot}`); await page.screenshot({ path: `${shots}drop-${shot}.png` }); assert.equal(await page.locator('.card').count(), 0, 'the menu came up over the drop'); }
+  await page.waitForFunction(() => [...document.querySelectorAll('.plunge small')].every((s) => s.textContent === 'Down') && document.querySelector('.plunge'));
   await page.waitForSelector('.card');
+  assert.equal(await page.locator('.plunge, .launch').count(), 0, 'the drop is still there');
   assert.match(await page.locator('.card p').first().innerText(), /on Vega Bay/);
   assert.equal(await page.locator('#ftl').count(), 0, 'the loading screen is still there');
   const music = (n, why) => page.waitForFunction((k) => window.marches === k, n, { timeout: 5000 }).catch(() => { throw new Error(why); });
@@ -103,7 +117,7 @@ if (run('loading')) {
   await page.locator('.level', { hasText: 'Recruit' }).tap(); await music(0, 'music during a shift');
   assert.deepEqual(errors, []);
   await ctx.close(); server.close();
-  console.log('ok  loading: up on a slow line, opens when ready, and the march plays on the menu only');
+  console.log('ok  loading: up on a slow line, opens when ready, the squad drops from the launch button, and the march plays on the menu only');
 }
 
 // 1. Phone: every code, tapped and swiped in turn, on every level.
