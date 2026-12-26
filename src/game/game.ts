@@ -1,5 +1,6 @@
-import { CARGO, DIFFICULTIES, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
+import { CARGO, COPIES, DIFFICULTIES, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
 import { CartRun, type CartEvent } from './cart';
+import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
 import { GatlingRun } from './gatling';
@@ -60,13 +61,15 @@ export interface Drop {
   weak: boolean;
   /** Holes in it that should have had a mine. */
   gaps: number;
+  /** Who is in it, if it is a reinforcement, and how they woke up. */
+  fresh: { name: string; mind: Mind } | null;
 }
 
 /** The mini-game for a red strike, or for a vehicle that a Pelican brings. */
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -96,6 +99,10 @@ export class Game {
   /** The mine pod being filled, if any. */
   mines: MinesRun | null = null;
   lastMines: (MinesResult & { requestId: number }) | null = null;
+  /** The clone being woken, if any, and how many there have been of each diver. */
+  clone: CloneRun | null = null;
+  lastClone: (CloneResult & { requestId: number }) | null = null;
+  copies: Record<string, number> = { ...COPIES };
   /** The pod that has just landed. */
   landed: Drop | null = null;
   /** Off where there is nothing to show them on. */
@@ -135,7 +142,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone); }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
@@ -150,6 +157,7 @@ export class Game {
       else if (this.rearm) this.stepRearm(this.rearm);
       else if (this.wire) this.stepWire(this.wire);
       else if (this.mines) this.stepMines(this.mines);
+      else if (this.clone) this.stepClone(this.clone);
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
@@ -205,11 +213,12 @@ export class Game {
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
     if (sent.pod) {
-      this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0 };
+      this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null };
       if (this.miniGames && stratagemId in CARGO) this.startLoad(stratagemId as CargoId, r.diver, r.id);
       else if (this.miniGames && sent.minigame === 'drill') this.startDrill(r.diver, r.id);
       else if (this.miniGames && sent.minigame === 'wire') this.startWire(r.diver, r.id);
       else if (this.miniGames && sent.minigame === 'mines') this.startMines(r.diver, r.id);
+      else if (this.miniGames && sent.minigame === 'clone') this.startClone(r.diver, r.id);
       else this.launch();
     }
     if (this.miniGames && sent.minigame in STRIKES) this.start(sent.minigame as StrikeKind, r.diver, r.id);
@@ -315,6 +324,32 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastMines.score);
+  }
+
+  /** Wake up somebody who is not needed anywhere. */
+  practiceClone(): void {
+    this.startClone(this.active.diver, 0);
+    this.changed('switch');
+  }
+
+  private startClone(diver: string, requestId: number): void {
+    this.lastClone = null;
+    this.runFor = requestId;
+    this.clone = new CloneRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+    this.clone.copy = this.copies[this.clone.fallen] ?? 0;
+  }
+
+  private stepClone(clone: CloneRun): void {
+    for (const e of clone.step()) this.changed(e);
+    if (!clone.over) return;
+    this.lastClone = { ...clone.result, requestId: this.runFor };
+    const { fallen, mind } = this.lastClone;
+    this.copies = { ...this.copies, [fallen]: clone.copy + 1 };
+    if (this.waiting) this.waiting.fresh = { name: fallen, mind };
+    this.clone = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastClone.score);
   }
 
   private startLoad(cargo: CargoId, diver: string, requestId: number): void {

@@ -427,3 +427,17 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
   .cross { --k: min(60px, 16vh); } .result { font-size: 14px; padding: 3px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .lit .face { box-shadow: 0 0 0 5px var(--lit); } .lit-left::before, .lit-right::after { opacity: .8; } }
+/* The clone room: rings to turn, and a memory that you can keep or not. */
+.untimed .clock, .untimed .time { display: none; }
+.clone .oops { color: #ff8468; }
+.bench.clone .bottom { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; align-items: center; max-width: 520px; margin-inline: auto; }
+.recall { grid-column: 1 / -1; min-height: 52px; margin: 0; display: grid; align-content: end; justify-items: center; gap: 1px; line-height: 1.08; text-align: center; }
+.recall b { font-size: 25px; white-space: pre; animation: rise .25s ease-out; } .recall i { min-height: 20px; font-style: normal; font-weight: 700; font-size: 18px; color: #7fe06a; } .recall i.oops { color: #ff8468; }
+.bench .forget { grid-column: 1 / -1; min-height: 58px; font-size: 23px; font-weight: 700; color: #ffd9cf; background: linear-gradient(#5a1c12f2, #35100af2); border: 2px solid #ff6a4d; border-radius: 9px; box-shadow: 0 3px 0 #1a0704, 0 6px 16px #000a; text-shadow: 0 1px 2px #000; transition: opacity .2s; cursor: pointer; }
+.bench .forget:active { translate: 0 2px; background: #a32a16; } .bench .forget:disabled { opacity: .3; }
+.mind { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; } .mind li { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #f3f1e688; background: #0009; }
+.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } .mind .loaded { background: #6fd65a; border-color: #6fd65a; } .mind .forgotten { border-color: #6fd65a; background: linear-gradient(45deg, #0000 41%, #6fd65a 0 59%, #0000 0), #0009; } .mind .bad { border-color: #ff6a4d; background-color: #ff6a4d; } .mind .lost { opacity: .4; }
+.woken .forget, .woken .recall { visibility: hidden; }
+.bench.clone .verdict { border-color: #6fd65a; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 40px); margin-inline: auto; translate: none; max-width: calc(100% - 40px); animation: rise .25s .7s ease-out backwards; } .bench.clone .verdict.bad { border-color: #ff6a4d; }
+.waking.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
+@media (max-height: 620px) { .bench.clone .bottom { row-gap: 5px; } .recall { min-height: 42px; } .recall b { font-size: 21px; } .bench .forget { min-height: 48px; font-size: 20px; } }

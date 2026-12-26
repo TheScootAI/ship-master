@@ -37,7 +37,10 @@ function gameAsking(id: string): Game {
 function finish(g: Game, pick = g.active.stratagemId) {
   byId.get(g.active.stratagemId)!.code.forEach((a) => g.arrow(a));
   g.lock(pick);
-  while (g.away || g.errorLeft) g.advance(0.25); // a strike or a pod has to finish and a crashed computer has to restart before the next call
+  while (g.away || g.errorLeft) {
+    if (g.clone) { g.clone.grab(0); g.clone.turn(9); g.clone.forget(); } // a recruit has all day, so it waits for you
+    g.advance(0.25);
+  } // a strike or a pod has to finish and a crashed computer has to restart before the next call
 }
 
 describe('stratagem data', () => {

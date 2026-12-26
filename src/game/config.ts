@@ -40,6 +40,9 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
 /** The divers on the surface. Squad size is however many names are here (keep it above beamsMax). */
 export const SQUAD = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Agent', 'Fibi'];
 
+/** How many of each diver there have been, before you came along. */
+export const COPIES: Record<string, number> = { Axeboy: 112, Almo: 23, UncleBob: 47, Ballgame68: 67, 'Firo-Agent': 6, Fibi: 31 };
+
 export const SHARED = {
   tickSeconds: 1 / 60,
   /** A second tap on the same tile this soon is a double tap, not an answer to the next call. */
@@ -258,4 +261,16 @@ export const MINES: Record<DifficultyId, { seconds: number; turn: number; empty:
   recruit: { seconds: 22, turn: 9, empty: 4, backs: 0 },
   standard: { seconds: 24, turn: 7.5, empty: 6, backs: 0 },
   veteran: { seconds: 26, turn: 6.2, empty: 8, backs: 2 },
+};
+
+/**
+ * Loading a fresh clone's memories: seconds the clone will hold still (they only run while a memory
+ * is waiting for you), how many rings each memory comes in besides the middle, how many memories there
+ * are and how many of those a Helldiver is better off without, how close a ring has to be to click in
+ * and how fast the loose ones slip around (radians, and radians a second).
+ */
+export const CLONE: Record<DifficultyId, { seconds: number; rings: number; memories: number; bad: [number, number]; snap: number; slip: number }> = {
+  recruit: { seconds: Infinity, rings: 2, memories: 4, bad: [1, 1], snap: 0.24, slip: 0 },
+  standard: { seconds: 30, rings: 3, memories: 5, bad: [1, 2], snap: 0.19, slip: 0 },
+  veteran: { seconds: 24, rings: 3, memories: 6, bad: [2, 3], snap: 0.15, slip: 0.22 },
 };
