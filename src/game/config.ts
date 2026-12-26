@@ -31,7 +31,7 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
     beamSeconds: 45, drift: 'slow', margins: 'wide', help: 'light-tile', replacements: 8,
   },
   standard: {
-    label: 'Standard', blurb: 'Every job has a time limit. Entering a code names it.',
+    label: 'Standard', blurb: 'Time limits. Entering a code names its tile.',
     beamSeconds: 30, drift: 'medium', margins: 'normal', help: 'name', replacements: 5,
   },
   veteran: {
