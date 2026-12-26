@@ -60,7 +60,8 @@ async function packAll(page) {
   await page.waitForFunction(() => window.packline?.pack);
   await page.evaluate(() => {
     const { pack } = window.packline, step = pack.step.bind(pack);
-    pack.step = () => { if (pack.pose === 'crouch') { if (pack.charge >= (pack.zone[0] + pack.zone[1]) / 2) pack.release(); } else { pack.press(); pack.latch(0); pack.latch(1); } return step(); };
+    const play = () => { if (pack.pose === 'crouch') { if (pack.charge >= (pack.zone[0] + pack.zone[1]) / 2) pack.release(); } else { pack.press(); pack.latch(0); pack.latch(1); } return step(); };
+    pack.step = () => Array.from({ length: 8 }, play).flat(); // and faster, for a page that draws slowly
   });
 }
 const same = (code) => data.find((s) => s.code.join() === code.join());
