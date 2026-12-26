@@ -90,7 +90,7 @@ describe('the laser inside a shift', () => {
     g.lock('precision');
     expect(g.run).toBeNull();
     const wrong = g.active.stratagemId === 'laser' ? 'eat' : 'laser';
-    second(g); g.lock(wrong);
+    second(g, 3); g.lock(wrong); // long enough for a crashed computer to come back
     expect(!!g.run).toBe(wrong === 'laser');
   });
   it('practice does not count as a call, and without graphics the strike just counts', () => {

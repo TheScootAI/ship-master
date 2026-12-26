@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DIFFICULTIES, SHARED, type DifficultyId } from '../game/config';
 import { Game, type GameEvent } from '../game/game';
+import { EagleRun } from '../game/eagle';
 import { LaserRun } from '../game/laser';
 import { BeatRun } from '../game/beat';
 import { GatlingRun } from '../game/gatling';
@@ -13,9 +14,11 @@ import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
 import { Rack, type RackHandle } from './Rack';
+import { Captions } from './Captions';
 import { StrikeView } from './StrikeView';
 import { STRIKES, report } from './strikes';
 import { listenForTaps, play, playLaunch, setMuted } from './sound';
+import { begin as speak, comment, hush } from './voice';
 
 const LEVELS = Object.keys(DIFFICULTIES) as DifficultyId[];
 const KEYBOARD: Record<string, Arrow> = {
@@ -55,6 +58,7 @@ export function App() {
   useEffect(() => {
     game.onEvent = (e) => {
       play(e, game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.active.entered.length);
+      comment(e, game);
       if (e === 'beat') return; // nothing on the screen waits for it
       if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod) playLaunch(); }
       if (e === 'run-done' && practice.current) setSheet('start');
@@ -66,6 +70,9 @@ export function App() {
   }, [game]);
 
   // Without 3D graphics there is no monitor to play on, so strikes just count.
+  const greeted = useRef<Game | null>(null);
+  useEffect(() => { if (running && greeted.current !== game) { greeted.current = game; speak(game); } }, [game, running]);
+
   useEffect(() => { game.miniGames = !!stage; }, [game, stage]);
 
   useEffect(() => {
@@ -75,14 +82,14 @@ export function App() {
     return () => removeEventListener('resize', shape);
   }, [game]);
 
-  // The clock only runs while you are playing.
+  // The clock only runs while you are playing, and nobody talks while it is stopped.
   useEffect(() => {
-    if (!running) return;
+    if (!running) { hush(sheet === 'paused'); return; }
     let raf = 0, last = performance.now();
     const loop = (now: number) => { game.advance((now - last) / 1000); last = now; raf = requestAnimationFrame(loop); };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [game, running]);
+  }, [game, running, sheet]);
 
   useEffect(() => {
     const pause = () => setSheet((s) => s ?? 'paused');
@@ -112,7 +119,7 @@ export function App() {
         if (game.run instanceof GatlingRun && (dir || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) game.run.tap(0); }
         else if (dir && game.run instanceof RhythmRun) { e.preventDefault(); if (!e.repeat) game.run.tap(LANES.indexOf(dir)); }
         else if (dir) { e.preventDefault(); held.add(dir); steer(); }
-        else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (!(game.run instanceof LaserRun || game.run instanceof BeatRun)) game.run.fire(); }
+        else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (game.run instanceof EagleRun) game.run.drop(); else if (!(game.run instanceof LaserRun || game.run instanceof BeatRun)) game.run.fire(); }
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
@@ -236,6 +243,7 @@ export function App() {
 
       {stage && <StrikeView game={game} field={stage.field} paused={!running} onPause={() => setSheet('paused')} />}
 
+      <Captions />
       {sheet && (
         <div className={`sheet ${sheet}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : 'Ship Master'}>
           {sheet === 'codes' ? (

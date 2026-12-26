@@ -1,0 +1,96 @@
+import type { Game, GameEvent } from '../game/game';
+import { EagleRun } from '../game/eagle';
+import { CAST, LINES, NAMES, type Cast } from './lines';
+import { playVoice, voiceSeconds } from './sound';
+
+const files = import.meta.glob<string>('../voices/*.mp3', { eager: true, query: '?inline', import: 'default' });
+
+/** Chatter fills a silence, talk waits its turn, and an alert cuts in. */
+const enum Rank { Chatter, Talk, Alert }
+const HUSH = 2.2; // seconds of quiet before anyone makes small talk
+const STALE = 4; // a line that had to wait longer than this is no longer worth saying
+
+export interface Caption { who: Cast; name: string; text: string; n: number }
+interface Line { caption: Caption; file: string; rank: Rank; asked: number }
+
+let current: { line: Line; stop: () => void; timer: number } | null = null;
+let queue: Line[] = [];
+let quietSince = -9;
+let count = 0;
+let show: (c: Caption | null) => void = () => {};
+const said = new Map<string, number>(); // the last one used in each group, so nobody repeats themselves
+const clock = () => performance.now() / 1000;
+
+/** Where captions go. */
+export function onCaption(f: (c: Caption | null) => void): () => void { show = f; return () => { show = () => {}; }; }
+
+function say(who: Cast, what: string, rank = Rank.Talk): void {
+  const lines = (LINES[who] as Record<string, string[]>)[what], key = `${who}-${what}`;
+  if (rank === Rank.Chatter && (current || queue.length || clock() - quietSince < HUSH)) return;
+  const last = said.get(key) ?? -1, pick = lines.length < 2 ? 0 : last < 0 ? Math.floor(Math.random() * lines.length) : (last + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length;
+  said.set(key, pick);
+  const line: Line = { caption: { who, name: NAMES[who], text: lines[pick], n: ++count }, file: files[`../voices/${key}-${pick}.mp3`], rank, asked: clock() };
+  if (rank === Rank.Alert) { queue = []; cut(); }
+  queue.push(line);
+  if (!current) next();
+}
+
+function cut(): void {
+  if (!current) return;
+  clearTimeout(current.timer);
+  current.stop();
+  current = null;
+}
+
+function next(): void {
+  const line = queue.shift();
+  if (!line) { quietSince = clock(); show(null); return; }
+  if (clock() - line.asked > STALE) return next();
+  show(line.caption);
+  const { file } = line;
+  current = { line, stop: playVoice(file), timer: window.setTimeout(() => { current = null; next(); }, voiceSeconds(file) * 1000 + 120) };
+}
+
+/** Nobody starts another line. With `now`, whoever is talking stops too: the game was paused. */
+export function hush(now: boolean): void { queue = []; if (now) { cut(); show(null); } }
+
+let turned = 0; // the Eagle run in which she has already asked for the beacon
+
+/** Who has something to say about what just happened. */
+export function comment(e: GameEvent, game: Game): void {
+  const { run, lastPick: pick } = game;
+  const by = (name: string) => CAST[name];
+  switch (e) {
+    case 'locked-right': case 'locked-wrong':
+      if (e === 'locked-wrong') say('ship', 'wrong', Rank.Alert);
+      if (run) return begin(game, e === 'locked-wrong' ? Rank.Talk : Rank.Alert);
+      if (e === 'locked-wrong') return say(by(pick!.diver), 'wrong');
+      return say(by(game.active.diver), 'call', Rank.Chatter);
+    case 'landed': if (pick?.correct) say(by(pick.diver), 'thanks', Rank.Chatter); return;
+    case 'computer-back': return say('ship', 'back', Rank.Chatter);
+    case 'run-done': return say(by(game.active.diver), 'call', Rank.Chatter);
+    case 'diver-burned': return say(by(run!.divers.find((d) => d.burnedAt === run!.time)!.name), 'hit', Rank.Alert);
+    case 'bombs-away': return say('eagle', 'away', Rank.Alert);
+    case 'lined-up': turned = run!.seed; return say('eagle', 'lined', Rank.Alert);
+    case 'verdict': {
+      const r = run!.result, all = r.destroyed === r.total;
+      if (r.eagle) {
+        const { off } = r.eagle;
+        return say('eagle', off === null ? 'late' : r.burned.length ? 'burned' : off < 6 ? 'perfect' : off < 16 ? 'near' : 'miss', off === null || off < 16 ? Rank.Alert : Rank.Talk);
+      }
+      if (all) return say('ship', 'clear');
+      if (r.score >= 0.7 && !r.burned.includes(r.diver)) say(by(r.diver), 'cheer');
+    }
+  }
+}
+
+/** The start of a shift, or of a strike. */
+export function begin(game: Game, rank = Rank.Alert): void {
+  const { run } = game;
+  if (!run) return say(CAST[game.active.diver], 'call', rank);
+  say('ship', run.kind, rank);
+  if (!(run instanceof EagleRun)) return;
+  say('eagle', 'order');
+  const { seed } = run;
+  setTimeout(() => { if (game.run === run && turned !== seed && !run.release) say('eagle', 'turn', Rank.Chatter); }, 6500);
+}

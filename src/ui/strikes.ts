@@ -42,6 +42,14 @@ export const STRIKES: Record<StrikeKind, Words> = {
     title: 'Orbital Airburst', short: 'Airburst', hint: 'Tap each arrow on its pad.', burned: 'You hit',
     verdict: (r) => kept(r, 'arrows', 'Right on the beat', 'Nearly dancing', 'Two left thumbs'),
   },
+  eagle: {
+    title: 'Eagle Airstrike', short: 'Eagle', hint: '', burned: 'You bombed',
+    verdict: (r) => {
+      const off = r.eagle!.off, m = `${Math.round(off ?? 0)} m off the mark`;
+      if (off === null) return { title: 'Never dropped', line: 'Eagle-1 took the bombs home.' };
+      return { ...swept(r, '', '', off < 6 ? `${r.destroyed} of ${r.total}, dead center.` : off < 30 ? `${r.destroyed} of ${r.total}, ${m}.` : `${m}. The hill lost.`), title: off < 6 ? 'On the mark' : off < 16 ? 'Close enough' : off < 30 ? 'Bit wide' : 'Landscaping' };
+    },
+  },
   rail: {
     title: 'Orbital Railcannon', short: 'Railcannon', hint: 'Quick, tap the largest one.', burned: 'You hit',
     verdict: ({ rail }) => {

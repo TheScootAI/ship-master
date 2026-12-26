@@ -12,6 +12,7 @@ const PLAN: [string, string, string, number][] = [
   ['Orbital Railcannon Strike', 'red', '→↑↓↓→', 180],
   ['Orbital Laser', 'red', '→↓↑→↓', 300],
   ['Orbital 380mm HE Barrage', 'red', '→↓↑↑←↓↓', 240],
+  ['Eagle Airstrike', 'red', '↑→↓→', 15], // not in the plan: the first Eagle, added later
   ['Resupply', 'blue', '↓↓↑→', 180],
   ['Reinforce', 'blue', '↑↓→←↑', 0],
   ['EAT-17 Expendable Anti-Tank', 'blue', '↓↓←↑→', 70],
@@ -34,10 +35,10 @@ function finish(g: Game, pick = g.active.stratagemId) {
 }
 
 describe('stratagem data', () => {
-  it('has exactly the twelve in the plan', () => expect(STRATAGEMS.length).toBe(PLAN.length));
+  it('has exactly the ones in the list above', () => expect(STRATAGEMS.length).toBe(PLAN.length));
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply',
-    'gatling', 'airburst', 'barrage380', 'laser', 'railcannon', 'precision',
+    'gatling', 'airburst', 'barrage380', 'laser', 'railcannon', 'precision', 'airstrike',
     'machinegun', 'eat', 'supplypack',
     'shield',
   ]));
@@ -174,11 +175,11 @@ describe('sessions', () => {
       }
     }
   });
-  it('deals all twelve in twelve calls', () => {
+  it('deals every one before any repeats', () => {
     const g = new Game('recruit', 99);
     const seen = new Set<string>();
-    for (let i = 0; i < 12; i++) { seen.add(g.active.stratagemId); finish(g); }
-    expect(seen.size).toBe(12);
+    for (let i = 0; i < STRATAGEMS.length; i++) { seen.add(g.active.stratagemId); finish(g); }
+    expect(seen.size).toBe(STRATAGEMS.length);
   });
   it('replays the same from the same seed', () => {
     const play = () => {

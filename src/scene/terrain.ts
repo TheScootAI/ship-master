@@ -3,14 +3,13 @@ import { Fn, float, positionWorld, mix, normalWorld, smoothstep, texture, unifor
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
 import { bodyMaterial, sunward } from './bots3d';
+import { Outlands, SIDE, SUN, roadX } from './outlands';
 import { noiseTexture, smooth } from './planet';
 
-const SIDE = 150; // meters of ground
 const CELLS = 200;
 const PICTURE = 1024;
 const SCORCH = 384;
 const SHADE = 768;
-const SUN = new T.Vector3(-0.66, 0.55, -0.5).normalize();
 
 /** Something standing on the ground that can be taken away for a run, so nobody walks through it. */
 interface Prop { mesh: T.InstancedMesh; index: number; matrix: T.Matrix4; x: number; z: number; wide: number; tall: number; solid: boolean }
@@ -21,6 +20,8 @@ type Surface = (x: number, z: number) => number;
 /** The ground as the thermal camera sees it: cold and dark, with a road, craters, rocks and ruins. */
 export class Terrain {
   readonly group = new T.Group();
+  /** Everything past the edge of the map, for when you fly over it. */
+  readonly outlands: Outlands;
   readonly laserAt = uniform(new T.Vector2());
   readonly laserOn = uniform(0);
   /** The camera turns itself down when something very hot comes into view. */
@@ -55,7 +56,6 @@ export class Terrain {
       const q = (a: number, b: number) => noise[(b & (N - 1)) * N + (a & (N - 1))];
       return (q(x0, z0) * (1 - fx) + q(x0 + 1, z0) * fx) * (1 - fz) + (q(x0, z0 + 1) * (1 - fx) + q(x0 + 1, z0 + 1) * fx) * fz;
     };
-    const roadX = (z: number) => 9 * Math.sin(z * 0.045 + 0.6) + 4 * Math.sin(z * 0.11);
     const craters = Array.from({ length: 34 }, () => ({ x: (r.next() - 0.5) * SIDE, z: (r.next() - 0.5) * SIDE, q: 1.6 + r.next() ** 2 * 5 }));
     const height = (x: number, z: number) => {
       let y = (at(x * 1.1 + 60, z * 1.1 + 60) - 0.5) * 7 + (at(x * 4.3, z * 4.3) - 0.5) * 1.1;
@@ -64,8 +64,9 @@ export class Terrain {
         const d = Math.hypot(x - c.x, z - c.z) / c.q;
         if (d < 1.7) y += c.q * 0.3 * (d < 1 ? d * d * 1.5 - 1 : 0.5 * (1 - (d - 1) / 0.7) ** 2);
       }
-      return y;
+      return y * (1 - smooth(62, 75, Math.max(Math.abs(x), Math.abs(z)))); // level at the edges, to meet the land beyond
     };
+    const middle = (x: number, z: number) => 1 - smooth(60, 75, Math.max(Math.abs(x), Math.abs(z)));
 
     const land = new T.PlaneGeometry(SIDE, SIDE, CELLS, CELLS).rotateX(-Math.PI / 2);
     const p = land.attributes.position;
@@ -78,17 +79,19 @@ export class Terrain {
     for (let j = 0; j < PICTURE; j++) for (let i = 0; i < PICTURE; i++) {
       const x = (i / PICTURE - 0.5) * SIDE, z = (j / PICTURE - 0.5) * SIDE;
       const off = Math.abs(x - roadX(z));
-      let v = 58 + 74 * (at(x * 2.3 + 9, z * 2.3) - 0.5) + 40 * (at(x * 9, z * 9 + 31) - 0.5) + 26 * smooth(0.5, 0.75, at(x * 0.9, z * 0.9 + 100));
+      let v = 55 + middle(x, z) * (74 * (at(x * 2.3 + 9, z * 2.3) - 0.5) + 40 * (at(x * 9, z * 9 + 31) - 0.5) + 26 * smooth(0.5, 0.75, at(x * 0.9, z * 0.9 + 100)) + 3);
       v += 34 * (1 - smooth(2.2, 3.4, off)) - 22 * Math.exp(-(((off - 1.1) / 0.28) ** 2));
       const k = (j * PICTURE + i) * 4;
       d[k] = v; d[k + 1] = 255 * smooth(2, 4, off); d[k + 2] = v; d[k + 3] = 255;
     }
     g.putImageData(img, 0, 0);
-    this.scatter(r, at, height, roadX);
+    this.scatter(r, at, height);
     const map = new T.CanvasTexture(pic);
     map.anisotropy = 4;
 
     const gravel = this.gravel(r);
+    this.outlands = new Outlands(gravel);
+    this.group.add(this.outlands.group);
 
     const m = new T.MeshBasicNodeMaterial();
     m.colorNode = Fn(() => {
@@ -141,6 +144,7 @@ export class Terrain {
   /** Height of the ground at a spot in the world. */
   heightAt(x: number, z: number): number {
     [x, z] = this.toLocal(x, z);
+    if (Math.max(Math.abs(x), Math.abs(z)) > SIDE / 2) return this.outlands.heightAt(x, z);
     const i = Math.round((x / SIDE + 0.5) * CELLS), j = Math.round((z / SIDE + 0.5) * CELLS);
     return this.heights[Math.max(0, Math.min(CELLS, j)) * (CELLS + 1) + Math.max(0, Math.min(CELLS, i))];
   }
@@ -235,7 +239,7 @@ export class Terrain {
   }
 
   /** Puts things on the ground. */
-  private scatter(r: Rng, at: Surface, height: Surface, roadX: (z: number) => number): void {
+  private scatter(r: Rng, at: Surface, height: Surface): void {
     const taken: { x: number; z: number; room: number }[] = [];
     const spot = (room = 0) => { // off the road and clear of anything else that needs room
       for (;;) {

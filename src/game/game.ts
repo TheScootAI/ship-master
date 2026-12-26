@@ -1,4 +1,5 @@
 import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from './config';
+import { EagleRun } from './eagle';
 import { GatlingRun } from './gatling';
 import { LaserRun } from './laser';
 import { RailRun } from './rail';
@@ -43,8 +44,8 @@ export interface Drop {
 }
 
 /** The mini-game for a red strike. */
-export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun;
-const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun };
+export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun;
+const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun };
 
 export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | RunEvent;
 
@@ -186,7 +187,7 @@ export class Game {
     this.onEvent(e);
   }
 
-  /** Deals all twelve before any repeats, and never two of the same at once. */
+  /** Deals every one before any repeats, and never two of the same at once. */
   private spawn(): Request {
     const waiting = new Set(this.requests.map((r) => r.stratagemId));
     if (this.bag.length === 0) {

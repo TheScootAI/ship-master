@@ -1,0 +1,258 @@
+import * as T from 'three/webgpu';
+import { Fn, attribute, cameraPosition, float, mx_noise_float, normalWorld, positionLocal, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BOMBS, FALL, type EagleRun } from '../game/eagle';
+import { bodyMaterial, sunward } from './bots3d';
+import { smooth } from './planet';
+
+const HIGH = 40; // meters up
+const SCALE = 0.62;
+const BANK = 0.95; // radians over at full stick
+const PITCH = [-0.36, -0.52]; // the camera looks down more as the beacon gets close
+const RED = new T.Color(1.9, 0.16, 0.08), PALE = new T.Color(0.95, 0.95, 0.85), READY = new T.Color(1.9, 1.5, 0.2);
+
+type Place = (x: number, y: number, up: number) => T.Vector3;
+/** Outline points, right side first: [across, along]. */
+type Outline = [number, number][];
+
+const heat = (g: T.BufferGeometry, temp: number): T.BufferGeometry => {
+  const flat = g.index ? g.toNonIndexed() : g;
+  flat.deleteAttribute('uv');
+  flat.computeVertexNormals(); // hard edges, like folded metal
+  flat.setAttribute('temp', new T.BufferAttribute(new Float32Array(flat.attributes.position.count).fill(temp), 1));
+  return flat;
+};
+/** A flat plate cut to an outline. */
+const slab = (points: Outline, thick: number, temp: number) =>
+  heat(new T.ExtrudeGeometry(new T.Shape(points.map(([x, z]) => new T.Vector2(x, z))), { depth: thick, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, thick / 2, 0), temp);
+/** A hull through eight-sided slices: [along, half width, top, bottom]. */
+function loft(slices: [number, number, number, number][], temp: number, shift = 0): T.BufferGeometry {
+  const ring = ([z, w, top, low]: [number, number, number, number]) => {
+    const mid = (top + low) / 2, h = (top - low) / 2;
+    return [[0.5, 1], [1, 0.25], [1, -0.3], [0.6, -1], [-0.6, -1], [-1, -0.3], [-1, 0.25], [-0.5, 1]].map(([x, y]) => [shift + x * w, mid + y * h, z]);
+  };
+  const out: number[] = [], rings = slices.map(ring);
+  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < 8; k++) {
+    const a = rings[i][k], b = rings[i][(k + 1) % 8], c = rings[i + 1][k], d = rings[i + 1][(k + 1) % 8];
+    out.push(...a, ...b, ...c, ...b, ...d, ...c);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(out), 3));
+  g.setAttribute('uv', new T.BufferAttribute(new Float32Array((out.length / 3) * 2), 2));
+  return heat(g, temp);
+}
+const mirror = (points: Outline): Outline => points.map(([x, z]) => [-x, z]);
+
+/** Eagle-1's jet: broad cranked wings, two engines, two leaning tails. Nose to -z, in meters. */
+function jet(): T.BufferGeometry {
+  const wing: Outline = [[0.8, -2.6], [2.5, -0.5], [6.2, 2], [6.5, 3.1], [5.2, 3.3], [2.6, 2.7], [0.8, 3]];
+  const flap: Outline = [[2.7, 2.15], [5.1, 2.7], [5.1, 3.2], [2.7, 2.65]], stripe: Outline = [[4.1, 0.75], [4.7, 1.15], [4.7, 2.95], [4.1, 2.85]];
+  const tip: Outline = [[5.9, 1.95], [6.25, 2.1], [6.45, 3.05], [6.05, 3.1]], back: Outline = [[1.5, 3.9], [3.7, 5.2], [3.8, 6], [1.5, 5.7]];
+  const parts = [
+    loft([[-7.2, 0.06, -0.02, -0.12], [-5.8, 0.42, 0.28, -0.34], [-3.6, 0.8, 0.72, -0.55], [-1, 1.05, 0.95, -0.62], [2.4, 1.1, 0.8, -0.55], [5, 0.7, 0.5, -0.3]], 0.56),
+    loft([[-5, 0.12, 0.4, 0.2], [-4, 0.42, 1.02, 0.4], [-2.6, 0.46, 1.3, 0.6], [-0.9, 0.2, 1, 0.7]], 0.22), // canopy
+    loft([[-0.8, 0.13, 1.06, 0.8], [2, 0.13, 1.16, 0.7], [4.6, 0.08, 0.7, 0.4]], 0.9), // spine
+  ];
+  for (const s of [1, -1]) {
+    const side = (o: Outline) => (s > 0 ? o : mirror(o));
+    parts.push(
+      slab(side(wing), 0.2, 0.44), slab(side(flap), 0.27, 0.33), slab(side(stripe), 0.24, 0.92), slab(side(tip), 0.34, 0.95), slab(side(back), 0.16, 0.48),
+      loft([[-1.9, 0.42, 0.52, -0.34], [0, 0.6, 0.72, -0.5], [3.4, 0.64, 0.7, -0.5], [5.3, 0.5, 0.52, -0.36]], 0.62, s * 1.42), // engine
+      loft([[-1.95, 0.32, 0.42, -0.24], [-1.9, 0.32, 0.42, -0.24]], 0.12, s * 1.42),
+      heat(new T.CylinderGeometry(0.52, 0.47, 0.55, 14, 1, true).rotateX(Math.PI / 2).translate(s * 1.42, 0.08, 5.5), 0.34), // nozzle: a cool rim around a hot throat
+      heat(new T.CircleGeometry(0.42, 14).translate(s * 1.42, 0.08, 5.45), 1.55),
+      heat(new T.ExtrudeGeometry(new T.Shape([[2.6, 0], [4.6, 2.5], [5.7, 2.6], [5.5, 0]].map(([z, y]) => new T.Vector2(z, y))), { depth: 0.14, bevelEnabled: false })
+        .rotateY(-Math.PI / 2).translate(0.07, 0, 0).rotateZ(-s * 0.36).translate(s * 1.75, 0.5, 0), 0.7), // tail
+    );
+  }
+  return mergeGeometries(parts)!;
+}
+
+const bomb = () => mergeGeometries([
+  heat(new T.CapsuleGeometry(0.3, 1.7, 3, 8).rotateX(Math.PI / 2), 0.4),
+  heat(new T.SphereGeometry(0.24, 8, 6).translate(0, 0, -0.98), 1.5), // the fuse
+  ...[0, 1].map((k) => heat(new T.BoxGeometry(1.05, 0.06, 0.5).rotateZ(Math.PI / 4 + (k * Math.PI) / 2).translate(0, 0, 1.1), 0.5)),
+])!;
+
+/** Everything only the Eagle run needs: the jet, its bombs, the beacon, the sight on the ground, and the camera behind it all. */
+export class Flight {
+  readonly group = new T.Group();
+  /** How thick the haze is. None for the other strikes, which look straight down. */
+  readonly haze = uniform(0);
+  private jet = new T.Group();
+  private shadow: T.Mesh;
+  private flames: T.Mesh[] = [];
+  private bombs: T.Mesh[];
+  private beam: T.Mesh;
+  private light: T.Mesh;
+  private rings: T.Mesh[];
+  private sight = new T.Group();
+  private sightMat: T.MeshBasicMaterial;
+  private frame: T.Mesh;
+  private ticks: T.Mesh[];
+  private run: EagleRun | null = null;
+  private yaw = 0;
+  private at = new T.Vector3();
+  private look = new T.Euler(0, 0, 0, 'YXZ');
+  private from = new T.Vector3(); // the camera when the bombs went
+
+  constructor(glow: T.Texture) {
+    const adding = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false } as const;
+    const shape = jet();
+    // Painted metal: seams between the panels, streaks along the airflow, and the evening sun on top.
+    const skin = new T.MeshBasicNodeMaterial({ transparent: true, side: T.DoubleSide }); // drawn after the marks on the ground, so it covers them
+    skin.colorNode = Fn(() => {
+      const p = positionLocal, seam = (v: T.Node<'float'>, every: number) => float(1).sub(smoothstep(0.012, 0.04, v.div(every).fract().sub(0.5).abs().mul(every)));
+      const seams = seam(p.z.add(p.x.abs().mul(0.45)), 1.35).max(seam(p.x.abs(), 0.92)).mul(0.42).oneMinus();
+      const worn = mx_noise_float(vec2(p.x.mul(3.2), p.z.mul(0.5))).mul(0.16).add(mx_noise_float(p.mul(1.1)).mul(0.14)).add(1);
+      const sun = normalWorld.dot(sunward).mul(0.5).add(0.72), sky = normalWorld.y.mul(0.2).add(0.8);
+      const rim = normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().oneMinus().pow(3).mul(0.5);
+      const temp = attribute<'float'>('temp', 'float').pow(2);
+      return vec3(temp.mul(sun).mul(sky).mul(seams).mul(worn).mul(0.8).add(rim.mul(0.16)));
+    })();
+    const hull = new T.Mesh(shape, skin);
+    this.jet.add(hull);
+    const flame = new T.MeshBasicNodeMaterial({ ...adding, side: T.DoubleSide });
+    flame.colorNode = Fn(() => { // hot at the nozzle, thinning out behind, with the bright knots of a jet exhaust
+      const back = uv().y.oneMinus(), off = uv().x.sub(0.5).abs().mul(2), wide = back.mul(0.5).add(0.32);
+      const body = float(1).sub(smoothstep(0, 1, off.div(wide))).mul(back.oneMinus().pow(1.6)), knots = back.mul(34).sub(time.mul(3)).sin().mul(0.22).add(0.9);
+      return vec3(2.6, 0.95, 0.28).mul(body).mul(knots).add(vec3(2, 1.8, 1.5).mul(body.pow(5))).mul(mx_noise_float(vec2(time.mul(22), back.mul(3))).mul(0.25).add(1));
+    })();
+    const plume = new T.PlaneGeometry(1.5, 7).translate(0, -3.5, 0).rotateX(-Math.PI / 2); // uv.y 1 at the nozzle
+    for (const x of [1.42, -1.42]) for (const roll of [0, Math.PI / 2]) {
+      const f = new T.Mesh(plume, flame);
+      f.position.set(x, 0.08, 5.5); f.rotation.z = roll;
+      this.flames.push(f);
+      this.jet.add(f);
+    }
+    this.jet.scale.setScalar(SCALE);
+    const dark = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false });
+    this.shadow = new T.Mesh(shape.clone().scale(SCALE, 0.001, SCALE), dark);
+    const one = bomb();
+    this.bombs = Array.from({ length: BOMBS }, () => { const m = new T.Mesh(one, bodyMaterial()); m.scale.setScalar(0.85); return m; });
+
+    const pillar = new T.MeshBasicNodeMaterial({ ...adding, side: T.DoubleSide });
+    pillar.colorNode = Fn(() => {
+      const off = uv().x.sub(0.5).abs().mul(2), up = uv().y, pulse = up.mul(26).sub(time.mul(5)).sin().mul(0.16).add(0.9);
+      return vec3(2.6, 0.2, 0.1).mul(off.oneMinus().max(0).pow(2)).add(vec3(1.6, 1.1, 0.9).mul(off.oneMinus().max(0).pow(10))).mul(up.oneMinus().pow(1.2)).mul(pulse);
+    })();
+    this.beam = new T.Mesh(new T.PlaneGeometry(1, 190).translate(0, 95, 0), pillar);
+    const pool = new T.MeshBasicNodeMaterial({ ...adding, depthTest: false });
+    pool.colorNode = vec3(1.7, 0.16, 0.07).mul(texture(glow, uv()).a.pow(1.5));
+    this.light = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pool);
+    const mark = (c: T.Color, opacity = 1) => new T.MeshBasicMaterial({ color: c, transparent: true, opacity, depthTest: false, depthWrite: false, fog: false });
+    const flat = (g: T.BufferGeometry, m: T.Material) => new T.Mesh(g.rotateX(-Math.PI / 2), m);
+    this.rings = [flat(new T.RingGeometry(0.9, 1, 48), mark(RED)), flat(new T.RingGeometry(0.95, 1, 48), mark(RED, 0.7))];
+    this.sightMat = mark(PALE.clone());
+    this.frame = new T.Mesh(new T.BufferGeometry(), this.sightMat);
+    this.ticks = Array.from({ length: BOMBS }, () => flat(new T.CircleGeometry(0.55, 14), this.sightMat));
+    this.sight.add(this.frame, ...this.ticks);
+    this.group.add(this.jet, this.shadow, ...this.bombs, this.beam, this.light, ...this.rings, this.sight);
+    this.beam.renderOrder = 5; this.light.renderOrder = 4;
+    for (const o of [...this.rings, this.frame, ...this.ticks]) o.renderOrder = 6;
+    hull.renderOrder = 11;
+    for (const f of this.flames) f.renderOrder = 12;
+    this.group.traverse((o) => { o.frustumCulled = false; });
+    this.group.visible = false;
+  }
+
+  get jetAt(): T.Vector3 { return this.jet.position; }
+  /** -1 is the left one. */
+  wingTip(side: number): T.Vector3 { return new T.Vector3(side * 6.3, 0, 3).multiplyScalar(SCALE).applyEuler(this.jet.rotation).add(this.jet.position); }
+
+  begin(run: EagleRun): void {
+    this.run = run;
+    this.yaw = run.plane.heading;
+    // The sight is the shape of what will be hit: six circles run together.
+    const outline = (r: number) => { const s = new T.Shape(); s.absarc(0, run.half, r, 0, Math.PI, false); s.absarc(0, -run.half, r, Math.PI, 2 * Math.PI, false); return s; };
+    const s = outline(run.radius);
+    s.holes.push(new T.Path(outline(run.radius - 0.45).getPoints(24)));
+    this.frame.geometry.dispose();
+    this.frame.geometry = new T.ShapeGeometry(s, 24).rotateX(-Math.PI / 2);
+    this.ticks.forEach((o, i) => o.position.set(0, 0, (i - (BOMBS - 1) / 2) * ((run.half * 2) / (BOMBS - 1))));
+  }
+
+  /** How high the plane is, and how far its nose is up. It climbs away when the job is done. */
+  private climb(run: EagleRun, t: number): { up: number; nose: number } {
+    const since = Math.max(0, t - (run.droppedAt ?? (run.leg === 'home' ? run.seconds + 1.5 : t)) - 0.25);
+    return { up: HIGH + since ** 2 * 9, nose: Math.min(0.5, since * 0.45) };
+  }
+
+  update(run: EagleRun, t: number, dt: number, place: Place): void {
+    const { plane, mark } = run, { up, nose } = this.climb(run, t), at = place(plane.x, plane.y, 0), since = run.droppedAt === null ? -1 : t - run.droppedAt;
+    at.y = up;
+    this.jet.position.copy(at);
+    // A good drop earns a victory roll.
+    const flip = since > 1.15 && run.miss < 6 ? smooth(1.15, 2.05, since) * Math.PI * 2 : 0;
+    this.jet.rotation.set(nose + 0.012 * Math.sin(t * 3.1), -plane.heading, -plane.bank * BANK - flip + 0.02 * Math.sin(t * 2.3), 'YXZ');
+    for (const f of this.flames) f.scale.z = 1 + 0.35 * Math.min(1, Math.max(0, since)) + 0.05 * Math.sin(t * 47);
+    // Its shadow runs along the ground ahead, off the right wing. The real one would often be out of the picture.
+    const s = Math.sin(plane.heading), c = Math.cos(plane.heading), sx = plane.x + s * 40 + c * 13, sy = plane.y - c * 40 + s * 13;
+    this.shadow.position.copy(place(sx, sy, 0.9));
+    this.shadow.rotation.set(0, -plane.heading, 0);
+
+    this.bombs.forEach((o, i) => {
+      const b = run.bombs[i];
+      o.visible = !b || t < b.at;
+      const side = (i % 2 ? 1 : -1) * (2.3 + Math.floor(i / 2) * 1.05) * SCALE, hung = new T.Vector3(side, -0.42, 0.7);
+      if (!b) { o.position.copy(hung).applyEuler(this.jet.rotation).add(at); o.rotation.copy(this.jet.rotation); return; }
+      const r = run.release!, q = Math.min(1, Math.max(0, since / (b.at - run.droppedAt!))), land = place(b.x, b.y, 0), start = place(r.x, r.y, 0);
+      hung.applyEuler(new T.Euler(0, -r.heading, 0)).multiplyScalar(1 - q);
+      o.position.set(start.x + (land.x - start.x) * q + hung.x, land.y + (HIGH - land.y) * (1 - q * q) + hung.y, start.z + (land.z - start.z) * q + hung.z);
+      o.rotation.set(-0.95 * q, -r.heading, 0, 'YXZ');
+    });
+
+    const base = place(mark.x, mark.y, 0.5), far = base.distanceTo(this.at), gone = since > FALL ? Math.max(0, 1 - (since - FALL) * 2.5) : 1;
+    this.beam.visible = this.light.visible = gone > 0;
+    this.beam.position.copy(base);
+    this.beam.scale.set(Math.min(9, Math.max(1.6, far / 42)) * gone, 1, 1); // never thinner than a few pixels, however far off
+    this.beam.rotation.y = Math.atan2(this.at.x - base.x, this.at.z - base.z);
+    this.light.position.copy(base);
+    this.light.scale.setScalar((22 + 2 * Math.sin(t * 6)) * gone);
+    const beat = (t * 0.8) % 1;
+    this.rings.forEach((o, i) => {
+      o.visible = since < 0;
+      o.position.copy(base);
+      const q = i ? 3 + 13 * beat : 3;
+      o.scale.set(q, 1, q);
+      if (i) (o.material as T.MeshBasicMaterial).opacity = 0.7 * (1 - beat);
+    });
+
+    this.sight.visible = !run.ended && since < 0.6 && run.leg !== 'home' && t > 1;
+    const p = run.release ? { x: (run.bombs[0].x + run.bombs[BOMBS - 1].x) / 2, y: (run.bombs[0].y + run.bombs[BOMBS - 1].y) / 2 } : run.pip;
+    this.sight.position.copy(place(p.x, p.y, 0.6));
+    this.sight.rotation.y = -(run.release ?? plane).heading;
+    const near = smooth(26, 6, run.miss); // warms up before it is time, so nobody is caught out
+    this.sightMat.color.copy(PALE).lerp(READY, near);
+    this.sightMat.opacity = 0.75 + 0.25 * near;
+  }
+
+  /** The chase camera. When the bombs go it hangs back to watch them, and the plane flies on. */
+  fly(cameras: T.PerspectiveCamera[], run: EagleRun, t: number, dt: number, shake: number, still: boolean, tall: boolean, place: Place): void {
+    if (this.run !== run) return;
+    const { plane, release } = run, [back, above] = tall ? [13, 13.5] : [13, 11.5];
+    if (!release) {
+      this.yaw += Math.atan2(Math.sin(plane.heading - this.yaw), Math.cos(plane.heading - this.yaw)) * Math.min(1, dt * 6);
+      const close = smooth(run.speed * 5, run.lead * 1.1, run.range) * smooth(1.2, 0.3, Math.abs(run.bearing));
+      const { up } = this.climb(run, t);
+      this.at.copy(place(plane.x, plane.y, 0)).setY(up + above).add(new T.Vector3(-Math.sin(this.yaw) * back, 0, Math.cos(this.yaw) * back));
+      this.look.set(PITCH[0] + (PITCH[1] - PITCH[0]) * close - (tall ? 0 : 0.03), -this.yaw, still ? 0 : -plane.bank * 0.32);
+      this.from.copy(this.at);
+    } else {
+      const s = t - run.droppedAt!, reach = 42, k = 1 - Math.exp((-s * run.speed) / reach), ahead = reach * k; // slows down without a jolt
+      this.yaw += Math.atan2(Math.sin(release.heading - this.yaw), Math.cos(release.heading - this.yaw)) * Math.min(1, dt * 6);
+      this.at.set(this.from.x + Math.sin(release.heading) * ahead, this.from.y - 25 * smooth(0, 1.6, s), this.from.z - Math.cos(release.heading) * ahead);
+      this.look.x += ((tall ? -0.56 : -0.5) - this.look.x) * Math.min(1, dt * 2.5);
+      this.look.y = -this.yaw;
+      this.look.z *= Math.exp(-dt * 4);
+    }
+    const s = still ? 0 : shake, hum = still ? 0 : 0.05;
+    const zoom = release ? 1 + 0.45 * smooth(0.5, 1.7, t - run.droppedAt!) : 1; // leans in to watch
+    for (const c of cameras) {
+      if (c.zoom !== zoom) { c.zoom = zoom; c.updateProjectionMatrix(); }
+      c.position.copy(this.at).add(new T.Vector3(s * 0.7 * Math.sin(t * 83) + hum * Math.sin(t * 31), s * 0.7 * Math.sin(t * 71) + hum * Math.sin(t * 37), 0));
+      c.rotation.copy(this.look);
+      c.updateMatrixWorld();
+    }
+  }
+}

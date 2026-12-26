@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { SQUAD } from '../src/game/config';
+import { CAST, LINES } from '../src/ui/lines';
 import { Game } from '../src/game/game';
 import { LaserRun } from '../src/game/laser';
 import { RailRun, sizeOf } from '../src/game/rail';
 import { RhythmRun } from '../src/game/rhythm';
 import { SalvoRun } from '../src/game/salvo';
+import { FALL, EagleRun } from '../src/game/eagle';
 import { GatlingRun } from '../src/game/gatling';
 import { INTRO, type Bot, type RunEvent, type Skirmish } from '../src/game/skirmish';
 
@@ -184,5 +187,79 @@ describe('the squad', () => {
       while (!run.over) run.step();
       for (const d of run.divers) expect(Math.hypot(d.x - d.home.x, d.y - d.home.y)).toBeLessThan(13);
     }
+  });
+});
+
+describe('the Eagle run', () => {
+  /** Turns onto the beacon and lets go when the sight is over it, `late` seconds after the best moment. */
+  const fly = (late = 0) => {
+    let was = Infinity, due = Infinity;
+    return (r: EagleRun) => {
+      r.stick = Math.max(-1, Math.min(1, r.bearing * 2.5));
+      if (due === Infinity && r.miss > was && r.miss < 14) due = r.time + late;
+      was = r.miss;
+      if (r.time >= due) r.drop();
+    };
+  };
+  const average = (level: (typeof LEVELS)[number], late: number) => {
+    let score = 0;
+    for (let seed = 1; seed <= 12; seed++) { const run = new EagleRun(level, seed, 'Almo', seed % 2 === 0); play(run, fly(late)); score += run.result.score / 12; }
+    return score;
+  };
+  it.each(LEVELS)('%s: starts pointing away from the beacon, from far off', (level) => {
+    for (let seed = 1; seed <= 30; seed++) { const run = new EagleRun(level, seed, 'Almo'); expect(Math.abs(run.bearing)).toBeGreaterThan(1); expect(run.range).toBeGreaterThan(300); }
+  });
+  it.each(LEVELS)('%s: a good drop pays, a late one pays less, and no drop pays nothing', (level) => {
+    const good = average(level, 0), late = average(level, 0.3);
+    expect(good).toBeGreaterThan(0.8);
+    expect(late).toBeLessThan(good - 0.3);
+    const idle = new EagleRun(level, 3, 'Almo'), events = play(idle);
+    expect(idle.result).toMatchObject({ score: 0, destroyed: 0, eagle: { off: null } });
+    expect(events.slice(-1)).toEqual(['verdict']);
+  }, 20000);
+  it('lands six bombs in a line, centered on where the sight was', () => {
+    const run = new EagleRun('standard', 4, 'Almo');
+    while (run.time < 4) run.step();
+    const { x, y } = run.pip, at = run.time;
+    run.drop(); run.drop(); // a second press does nothing
+    const events = play(run);
+    expect(events.filter((e) => e === 'bombs-away')).toHaveLength(1);
+    expect(events.filter((e) => e === 'bomb-hit')).toHaveLength(6);
+    expect(run.bombs.reduce((s, b) => s + b.x / 6, 0)).toBeCloseTo(x);
+    expect(run.bombs.reduce((s, b) => s + b.y / 6, 0)).toBeCloseTo(y);
+    expect(run.bombs.reduce((s, b) => s + b.at / 6, 0)).toBeCloseTo(at + FALL);
+  });
+  it('turns the way you steer, and flies straight when you let go', () => {
+    const run = new EagleRun('standard', 4, 'Almo'), from = run.plane.heading;
+    run.stick = 1;
+    for (let i = 0; i < 30; i++) run.step();
+    const turned = Math.sin(run.plane.heading - from);
+    expect(turned).toBeGreaterThan(0.1);
+    run.stick = 0;
+    for (let i = 0; i < 90; i++) run.step();
+    const now = run.plane.heading;
+    for (let i = 0; i < 30; i++) run.step();
+    expect(run.plane.heading).toBeCloseTo(now, 2);
+  });
+  it('bombs on a diver cost score', () => {
+    const run = new EagleRun('recruit', 6, 'Almo');
+    let hit = 0;
+    for (let seed = 1; seed <= 60 && !hit; seed++) { // flies at a diver and not at the beacon
+      const r = new EagleRun('recruit', seed, 'Almo');
+      play(r, (q) => { const d = q.divers[0]; Object.assign(q.mark, { x: d.x, y: d.y }); fly()(q); q.stick = Math.max(-1, Math.min(1, q.bearing * 2.5)); if (q.miss < 2) q.drop(); });
+      hit = r.result.burned.length;
+      if (hit) expect(r.result.score).toBeLessThan(0.9);
+    }
+    expect(hit).toBeGreaterThan(0);
+    expect(run.result.burned).toEqual([]);
+  });
+});
+
+describe('the voices', () => {
+  it('there is a recording for every line, and a line for every recording', () => {
+    const files = Object.keys(import.meta.glob('../src/voices/*.mp3')).map((f) => f.split('/').pop()!.replace('.mp3', '')).sort();
+    const lines = Object.entries(LINES).flatMap(([who, groups]) => Object.entries(groups).flatMap(([what, said]) => said.map((_: string, i: number) => `${who}-${what}-${i}`))).sort();
+    expect(files).toEqual(lines);
+    for (const name of SQUAD) expect(CAST[name]).toBeTruthy();
   });
 });

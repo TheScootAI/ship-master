@@ -42,8 +42,8 @@ export interface Diver {
   goal: { x: number; y: number }; thinkAt: number;
 }
 
-export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm' | 'gatling';
-export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict';
+export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm' | 'gatling' | 'eagle';
+export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict';
 
 export interface RunResult {
   strike: StrikeKind; diver: string; destroyed: number; total: number;
@@ -52,6 +52,8 @@ export interface RunResult {
   score: number;
   /** Airburst and Gatling only: taps on the beat, and the longest run of them. */
   rhythm?: { hits: number; notes: number; streak: number };
+  /** Eagle only: meters from the beacon to the middle of the bombs. Nothing if they were never let go. */
+  eagle?: { off: number | null };
   /** Railcannon only: what it hit, what it should have hit, and how long the choice took. No seconds: nobody chose. */
   rail?: { hit: string; largest: string; right: boolean; seconds: number | null };
 }
@@ -89,6 +91,8 @@ export abstract class Skirmish {
   readonly seconds: number;
   /** Places to run away from right now. */
   protected dangers: { x: number; y: number; reach: number }[] = [];
+  /** The middle of each group of bots. */
+  protected groups: { x: number; y: number }[] = [];
   protected offAt: number;
   protected rng: Rng;
   protected events: RunEvent[] = [];
@@ -111,7 +115,7 @@ export abstract class Skirmish {
       this.divers.push({ name, tag: `${name[0]}${i + 1}`, ...home, face: rng.next() * 6.28, walked: rng.next() * 3, heat: 0, burnedAt: null, home, goal: home, thinkAt: 0 });
     });
     // The bots come in groups, kept apart, and never on top of a diver.
-    const groups: { x: number; y: number }[] = [];
+    const { groups } = this;
     for (let tries = 0; groups.length < setup.groups; tries++) {
       const p = { x: w * (0.14 + rng.next() * 0.72), y: h * (0.12 + rng.next() * 0.76) };
       const apart = tries < 200 ? 17 : tries < 400 ? 12 : 8, clear = tries < 600 ? 11 : 9;

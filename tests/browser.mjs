@@ -14,7 +14,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -45,7 +45,7 @@ async function open(w, h, touch = true) {
 }
 const same = (code) => data.find((s) => s.code.join() === code.join());
 
-// 1. Phone: all twelve codes, tapped and swiped in turn, on every level.
+// 1. Phone: every code, tapped and swiped in turn, on every level.
 const only = process.argv[2];
 const run = (part) => !only || only === part;
 for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
@@ -54,7 +54,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   await page.locator('.level', { hasText: level }).tap();
   const seen = new Set();
   const start = await page.scrolled();
-  const calls = level === 'Recruit' ? 13 : 24; // Recruit also draws the 3D bridge, slow without a graphics chip
+  const calls = level === 'Recruit' ? 14 : 26; // Recruit also draws the 3D bridge, slow without a graphics chip
   for (let n = 0; n < calls; n++) {
     const code = await page.code();
     const want = same(code);
@@ -94,10 +94,10 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     });
     if (n === 2 || n === 3) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-result${n}.png` }); }
   }
-  assert.equal(seen.size, 12);
+  assert.equal(seen.size, data.length);
   assert.match(await page.locator('.tally dd').first().innerText(), new RegExp(`${calls - 1}\\s*of ${calls}`));
   assert.deepEqual(page.errors, []);
-  console.log(`ok  ${level}: all 12 codes locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
+  console.log(`ok  ${level}: all ${data.length} codes locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
   await page.context().close();
 }
 
@@ -315,6 +315,46 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
   await page.screenshot({ path: `${shots}practice-${w}x${h}.png` });
   assert.deepEqual(page.errors, []);
   console.log(`ok  gatling ${w}x${h}: ${await page.evaluate(() => window.verdict)} ${await page.locator('.last-run').innerText()}`);
+  await page.context().close();
+}
+
+// 3e. Eagle-1: a thumb steers toward the arrow, then toward the light, and the other one drops.
+for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('eagle') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, !!touch);
+  await page.evaluate(() => {
+    const send = (el, type, x) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, button: 0, pointerType: 'touch', clientX: x, clientY: innerHeight / 2 }));
+    window.said = new Set(); window.legs = new Set();
+    let down = false;
+    setInterval(() => {
+      const c = document.querySelector('.console.away .cockpit'), v = document.querySelector('.console.away .verdict'), caption = document.querySelector('.caption');
+      if (caption) window.said.add(caption.textContent);
+      if (v) window.verdict = v.innerText.replace(/\s+/g, ' ');
+      if (!c || !c.dataset.leg) return;
+      const { leg } = c.dataset, view = document.querySelector('.strike'), way = c.querySelector('.way'), range = c.querySelector('.range');
+      window.legs.add(leg);
+      if (leg === 'drop') return send(c.querySelector('.drop'), 'pointerdown', 0);
+      view.setPointerCapture = () => {};
+      const at = +(/translate\((-?[\d.]+)px/.exec(range.style.transform)?.[1] ?? 0) - 16 - innerWidth / 2;
+      if (!down) { send(view, 'pointerdown', 200); down = true; }
+      send(view, 'pointermove', 200 + (way.style.display !== 'none' ? (way.classList.contains('left') ? -64 : 64) : Math.max(-64, Math.min(64, at / 2))));
+    }, 8);
+  });
+  await page.locator('[data-strike=eagle]').click();
+  await page.waitForFunction(() => window.legs.has('in'), null, { timeout: 90000 });
+  await page.screenshot({ path: `${shots}eagle-${w}x${h}.png` });
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(q).getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const drop = box('.drop'), tell = box('.tell'), low = box('.strike .bottom strong'), said = document.querySelector('.caption')?.getBoundingClientRect();
+    return [drop.width < 80 && 'small drop button', hit(drop, low) && 'drop over the count', hit(drop, tell) && 'drop over the order', hit(tell, low) && 'order over the count', said && hit(said, tell) && 'caption over the order',
+      (drop.right > innerWidth || low.bottom > innerHeight) && 'off the screen', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  await page.waitForFunction(() => window.verdict, null, { timeout: 90000 });
+  await page.locator('.last-run').waitFor({ timeout: 30000 });
+  const said = await page.evaluate(() => [...window.said]);
+  assert.ok(said.some((s) => s.startsWith('Eagle-1')), 'Eagle-1 never spoke');
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  eagle ${w}x${h}: ${await page.evaluate(() => window.verdict)} ${said.join(' | ')}`);
   await page.context().close();
 }
 

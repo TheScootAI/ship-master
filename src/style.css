@@ -37,6 +37,9 @@ h1 { font-size: 20px; font-weight: 700; margin-right: auto; white-space: nowrap;
 header button { min-height: 44px; padding: 0 9px; font-weight: 700; font-size: 15px; color: var(--mid); white-space: nowrap; text-shadow: 0 1px 6px #000; }
 header button:hover, header button:active { color: var(--lit); }
 
+/* Who is on the radio. */
+.console > .caption { position: fixed; z-index: 5; top: calc(max(10px, env(safe-area-inset-top)) + 60px); left: 0; right: 0; margin-inline: auto; width: fit-content; max-width: min(calc(100% - 28px), 560px); padding: 5px 12px; font-size: 16px; line-height: 1.25; text-align: center; text-wrap: balance; color: #f3f1e6; background: #0a0d0dd6; border-left: 3px solid var(--mid); pointer-events: none; animation: rise .15s ease-out; }
+.caption b { color: var(--lit); } .caption.eagle { border-color: #ff6a4d; } .caption.eagle b { color: #ff9a84; } .caption.ship { border-color: #7fb7c9; } .caption.ship b { color: #a5dbec; }
 .window { grid-area: view; }
 .result { position: absolute; inset: auto 0 2px; margin: auto; width: fit-content; max-width: 100%; padding: 6px 12px; background: #0a0d0ddb; font-size: 15px; text-align: center; border-left: 3px solid var(--lit); animation: rise .25s ease-out; }
 .result.good b { color: var(--lit); }
@@ -186,9 +189,19 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .chamber.best { background: #fff3a8; border-color: #fff; box-shadow: 0 0 34px #ffd98a; } .chamber.good { background: #f4de5590; } .chamber.bad { background: #ff6a4d66; border-color: #ff6a4d; }
 .belt .call { left: 30%; width: 140px; margin-left: -70px; bottom: calc(var(--pad) + 14px); }
 @media (max-height: 480px) { .strike.gatling { --pad: 54px; } .round { left: -8px; width: 16px; } .chamber { width: 40px; } }
+/* Flying Eagle-1: steer with one thumb, drop with the other. */
+.strike.eagle { cursor: default; } .cockpit { position: absolute; inset: 0; }
+.drop { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px); width: 104px; height: 104px; border-radius: 50%; font-weight: 700; font-size: 25px; color: #ffd9cf; background: #3d120bd9; border: 3px solid #ff6a4d; box-shadow: 0 0 0 5px #0b0d0e99; text-shadow: none; }
+.drop:active { transform: scale(.94); } .drop.now { color: #14110a; background: var(--lit); border-color: #fff; box-shadow: 0 0 0 5px #0b0d0e99, 0 0 34px #ffd98a; }
+.tell { position: absolute; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top)) + 108px); margin-inline: auto; width: fit-content; max-width: calc(100% - 40px); text-align: center; text-wrap: balance; font-size: 21px; line-height: 1.15; font-weight: 700; text-shadow: 0 0 4px #000, 0 1px 8px #000; } [data-leg=drop] .tell { color: var(--lit); font-size: 32px; }
+.range { position: absolute; left: 0; top: 0; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; color: #ffb7a8; white-space: nowrap; }
+.way { position: absolute; top: 34%; right: 16px; width: 52px; animation: nudge .7s ease-in-out infinite alternate; } .way.left { right: auto; left: 16px; scale: -1 1; }
+.way svg { display: block; } .way path { fill: none; stroke: #ff6a4d; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 5px #000); }
+@keyframes nudge { to { transform: translateX(8px); } }
 .tag.biggest { --c: 255 214 70; }
 .verdict { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: calc(100% - 40px); padding: 14px 24px; text-align: center; background: #0a0d0de0; border-block: 3px solid var(--red); animation: rise .25s ease-out; }
-.verdict.low { margin-bottom: 64px; }
+.verdict.low { margin-bottom: 64px; } .eagle .verdict.low { margin-bottom: 84px; }
+@media (max-height: 480px) { .drop { width: 88px; height: 88px; font-size: 21px; } .tell, [data-leg=drop] .tell { font-size: 20px; top: auto; right: auto; bottom: 50px; left: max(18px, env(safe-area-inset-left)); max-width: 210px; text-align: left; } .eagle .verdict.low { margin-bottom: 12px; padding-block: 8px; } }
 .verdict h2 { font-size: 34px; line-height: 1.05; } .verdict p { font-size: 17px; }
 
 /* A crew tablet held up in front of you. */
@@ -273,6 +286,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
   .tally dt { font-size: 13px; } .tally dd { font-size: 17px; }
   .readout { height: 56px; gap: 4px; } .arrows span { width: 28px; padding: 4px; } .arrows .next { padding: 3px; } .hint, .decoded span { font-size: 13px; } .decoded img { width: 40px; height: 40px; } .decoded strong { font-size: 18px; }
   .face { width: 44px; height: 44px; padding: 3px 3px 6px; } .name { height: 14px; white-space: nowrap; text-overflow: ellipsis; width: 100%; } .strip { padding-block: 5px; }
+  .console:not(.away) > .caption { top: 44px; right: 40%; max-width: 54%; font-size: 14px; }
   .cross { --k: min(60px, 16vh); } .result { font-size: 14px; padding: 3px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .lit .face { box-shadow: 0 0 0 5px var(--lit); } .lit-left::before, .lit-right::after { opacity: .8; } }

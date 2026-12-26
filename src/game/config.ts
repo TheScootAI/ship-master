@@ -90,6 +90,17 @@ export const GATLING: Record<DifficultyId, Tempo & { bars: number[][] }> = {
 };
 
 /**
+ * Eagle Airstrike: the plane's speed (meters per second) and how hard it turns
+ * (radians per second), how far off course it starts (radians), how wide each
+ * bomb hits and how far apart they land (meters).
+ */
+export const EAGLE: Record<DifficultyId, { seconds: number; speed: number; turn: number; from: number; radius: number; gap: number; bots: Partial<Record<BotKind, number>> }> = {
+  recruit: { seconds: 22, speed: 50, turn: 0.85, from: 1.1, radius: 6.8, gap: 4.2, bots: { trooper: 10, berserker: 2, devastator: 2, tank: 1 } },
+  standard: { seconds: 19, speed: 58, turn: 0.85, from: 1.4, radius: 6.4, gap: 4.2, bots: { trooper: 11, berserker: 3, devastator: 3, hulk: 1, tank: 1 } },
+  veteran: { seconds: 16, speed: 68, turn: 0.9, from: 1.7, radius: 6, gap: 4.2, bots: { trooper: 12, berserker: 4, devastator: 3, hulk: 2, tank: 1, fabricator: 1 } },
+};
+
+/**
  * Orbital Railcannon: who is down there, on each level. `closest` is
  * how near in size the runner-up may come to the largest (1 would be the same).
  */

@@ -80,6 +80,64 @@ function rush(from: number, to: number, at: number, len: number, level: number) 
   src.start(t);
 }
 
+// The recorded voices. Unpacked here and not fetched, because some places this page is shown forbid fetching.
+const packed = new Map<string, { bytes: ArrayBuffer; seconds: number }>();
+let voices = { ctx: null as AudioContext | null, ready: new Map<string, AudioBuffer>() };
+const VOICE_BITS = 40_000; // a second of every recording is this many bits
+
+function unpack(file: string) {
+  let v = packed.get(file);
+  if (!v) {
+    const bytes = Uint8Array.from(atob(file.slice(file.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    packed.set(file, v = { bytes: bytes.buffer, seconds: (bytes.length * 8) / VOICE_BITS });
+  }
+  return v;
+}
+export const voiceSeconds = (file: string): number => unpack(file).seconds;
+
+/** Plays a recording, and gives back a way to cut it off. */
+export function playVoice(file: string): () => void {
+  if (!ctx || muted) return () => {};
+  const here = ctx, level = here.createGain();
+  if (voices.ctx !== here) voices = { ctx: here, ready: new Map() };
+  const { ready } = voices;
+  let stopped = false, src: AudioBufferSourceNode | null = null;
+  const start = (b: AudioBuffer) => {
+    ready.set(file, b);
+    if (stopped || here.state === 'closed') return;
+    src = here.createBufferSource();
+    src.buffer = b;
+    level.gain.value = 0.85;
+    src.connect(level).connect(out);
+    src.start();
+  };
+  const b = ready.get(file);
+  if (b) start(b); else here.decodeAudioData(unpack(file).bytes.slice(0)).then(start, () => { /* the caption still shows */ });
+  return () => { stopped = true; if (src) { level.gain.setTargetAtTime(0, here.currentTime, 0.02); src.stop(here.currentTime + 0.1); } };
+}
+
+let jetting: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode; whine: OscillatorNode } | null = null;
+
+/** The jet around you. Call it all the time, as with `hum`. `push` is how hard it is turning, 0 to 1. */
+export function jet(on: boolean, push: number): void {
+  if (!ctx || (!on && !jetting)) return;
+  if (!jetting || jetting.ctx !== ctx) {
+    const level = ctx.createGain(), filter = ctx.createBiquadFilter(), src = ctx.createBufferSource(), whine = ctx.createOscillator(), thin = ctx.createGain();
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0, v = 0; i < data.length; i++) { v = v * 0.93 + (Math.random() * 2 - 1) * 0.22; data[i] = v; }
+    src.buffer = buffer; src.loop = true;
+    filter.type = 'lowpass'; level.gain.value = 0; thin.gain.value = 0.05;
+    whine.type = 'triangle'; whine.frequency.value = 900;
+    src.connect(filter).connect(level); whine.connect(thin).connect(level); level.connect(out);
+    src.start(); whine.start();
+    jetting = { ctx, level, filter, whine };
+  }
+  const t = ctx.currentTime;
+  jetting.level.gain.setTargetAtTime(on && !muted ? 0.17 + push * 0.08 : 0, t, 0.25);
+  jetting.filter.frequency.setTargetAtTime(700 + push * 1100, t, 0.12);
+  jetting.whine.frequency.setTargetAtTime(880 + push * 260, t, 0.15);
+}
+
 let humming: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode } | null = null;
 
 /** The laser's own noise. Call it all the time: it fades itself in and out, and roars while something burns. */
@@ -133,6 +191,10 @@ export function play(e: GameEvent, step = 0): void {
     case 'dead-key': case 'not-ready': return tone(150, 140, 0, 0.06, 'square', 0.08);
     case 'shell-away': rush(700, 60, 0, 0.5, 0.45); tone(80, 36, 0, 0.3, 'square', 0.2); return tone(1500, 420, 0.35, 0.75, 'sine', 0.06); // the gun, then the whistle
     case 'shell-hit': rush(2600, 50, 0, 1.3, 0.75); return tone(90, 26, 0, 0.8, 'square', 0.3);
+    case 'lined-up': [880, 1174].forEach((f, i) => tone(f, f, i * 0.08, 0.1, 'triangle', 0.14)); return;
+    case 'over-mark': [0, 0.09, 0.18].forEach((t) => tone(1480, 1480, t, 0.07, 'square', 0.07)); return;
+    case 'bombs-away': tone(150, 60, 0, 0.16, 'square', 0.22); return tone(1300, 330, 0.12, 1, 'sine', 0.07); // the clamps, then the whistle
+    case 'bomb-hit': rush(2400, 45, 0, 1.2, 0.5); return tone(84, 26, 0, 0.6, 'square', 0.2);
     case 'beat': { // a march: drum on every beat, snare on two and four, and a bass line that turns every eight
       tone(170, 48, 0, 0.16, 'triangle', 0.4);
       if (step % 2) rush(6000, 1800, 0, 0.11, 0.13);

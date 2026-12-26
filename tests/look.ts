@@ -3,6 +3,7 @@
 import type { Strike } from '../src/game/game';
 import { LaserRun } from '../src/game/laser';
 import { RailRun } from '../src/game/rail';
+import { EagleRun } from '../src/game/eagle';
 import { GatlingRun } from '../src/game/gatling';
 import { RhythmRun } from '../src/game/rhythm';
 import { SalvoRun } from '../src/game/salvo';
@@ -24,6 +25,7 @@ function steer(run: Strike): void {
     if (best && run.loaded === 1) { run.aimAt(best.x, best.y); run.fire(); }
     return;
   }
+  if (run instanceof EagleRun) { run.stick = Math.max(-1, Math.min(1, run.bearing * 2.2)); if (run.miss < 2.5) run.drop(); return; }
   const { laser: l } = run;
   const next = run.bots.filter((b) => b.diedAt === null && run.divers.every((d) => d.burnedAt !== null || Math.hypot(b.x - d.x, b.y - d.y) > run.radius + 1.5))
     .sort((a, b) => Math.hypot(a.x - l.x, a.y - l.y) - Math.hypot(b.x - l.x, b.y - l.y))[0];
@@ -37,7 +39,7 @@ async function shoot(s: Shot): Promise<string[]> {
   stage = await Stage.open(canvas, () => console.log('graphics lost'));
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
-  const run: Strike = new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun }[s.strike](s.level, s.seed, 'Axeboy', land), out: string[] = [];
+  const run: Strike = new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun }[s.strike](s.level, s.seed, 'Axeboy', land), out: string[] = [];
   stage.warmUp();
   for (let i = 0; i < 6; i++) { stage.draw(1 / 30, false, false, null); await new Promise((f) => setTimeout(f, 60)); } // let shaders build
   const last = Math.max(...s.times);

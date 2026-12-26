@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, cameraViewMatrix, float, max, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, cameraViewMatrix, float, fog, max, mix, mx_noise_float, normalView, normalWorldGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Strike } from '../game/game';
 import { LaserRun } from '../game/laser';
@@ -7,17 +7,20 @@ import { RailRun, sizeOf } from '../game/rail';
 import { BeatRun } from '../game/beat';
 import { GatlingRun, type Hit } from '../game/gatling';
 import { RhythmRun, type Burst } from '../game/rhythm';
+import { EagleRun } from '../game/eagle';
 import { FLIGHT, SalvoRun } from '../game/salvo';
 import { BOTS, type Bot, type BotKind } from '../game/skirmish';
 import { Rng } from '../game/rng';
 import { DIVER, MODELS, bodyMaterial, sunward, type BotModel } from './bots3d';
 import { paintGlow } from './displays';
+import { Flight } from './flight';
 import { Terrain, type Track } from './terrain';
 
 const FOV = 26;
+const CHASE = { tall: 72, wide: 62 }; // the same behind Eagle-1, on a tall page and a wide one
 const TILT = 0.36; // how far the gunship looks off straight-down, in radians
 const MAX_PER_KIND = 28;
-const CHUNKS = 300, SPARKS = 460, SMOKE = 200, TRACERS = 26, TRACER = 0.07, SHADES = 64, FALLING = 3;
+const CHUNKS = 300, SPARKS = 760, SMOKE = 340, TRACERS = 26, TRACER = 0.07, SHADES = 64, FALLING = 3;
 const RED = new T.Color(1.5, 0.3, 0.1), GONE = new T.Color(0.09, 0.09, 0.09);
 /** Squad colors by place: 1 red, 2 blue, 3 green, 4 purple. The tags use the same ones, in style.css. */
 const PLAYER = [new T.Color(1.5, 0.05, 0.09), new T.Color(0.1, 0.5, 1.9), new T.Color(0.1, 1.2, 0.12), new T.Color(0.85, 0.14, 1.8)];
@@ -95,6 +98,7 @@ export class Battlefield {
   /** Brief white-out from an explosion. */
   readonly flash = uniform(0);
   private glow = paintGlow();
+  private flight: Flight;
   private terrain = new Terrain();
   private crowds = new Map<BotKind, Crowd>();
   private diver: Crowd;
@@ -117,6 +121,8 @@ export class Battlefield {
   private boltPower = uniform(0);
   private answer = new T.Group(); // around the one the railcannon should have hit
   private craters = 0;
+  private flying = false; // behind Eagle-1, much closer to it all than the gunship
+  private lit = 0; // time not yet spent on flames in the bomb craters
   /** How many of the Airburst's shells are on their way down. */
   private incoming = 0;
   /** Set while there is a mouse or keyboard to aim with. A thumb needs no marker. */
@@ -138,7 +144,6 @@ export class Battlefield {
 
   constructor() {
     const { scene } = this;
-    scene.background = new T.Color(0x070707);
     scene.add(this.terrain.group);
     const crowd = (model: BotModel, count: number): Crowd => {
       const many = (g: T.BufferGeometry | undefined, n: number) => {
@@ -155,7 +160,13 @@ export class Battlefield {
     this.diver = crowd(DIVER(), PLAYER.length);
 
     const glowMap = new T.CanvasTexture(this.glow);
-    const adding = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false } as const;
+    this.flight = new Flight(glowMap);
+    scene.add(this.flight.group);
+    // Haze, and a last band of evening light where the ground ends. Only Eagle-1 flies low enough to see either.
+    const air = vec3(0.1, 0.09, 0.083), up = normalWorldGeometry.y.max(0);
+    scene.fogNode = fog(air, float(1).sub(positionView.z.mul(this.flight.haze).pow(2).negate().exp()));
+    scene.backgroundNode = mix(vec3(0.012, 0.013, 0.016), air, up.mul(-5).exp()).add(vec3(0.5, 0.2, 0.07).mul(up.mul(-13).exp()).mul(normalWorldGeometry.dot(sunward).max(0).pow(3)));
+    const adding = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false } as const;
     const puff = new T.MeshBasicNodeMaterial(adding);
     // Torn by noise fixed to the place, so no two puffs are the same round blob.
     puff.opacityNode = texture(glowMap, uv()).a.pow(1.35).mul(smoothstep(-0.55, 0.5, mx_noise_float(positionWorld.mul(1.15)).add(mx_noise_float(positionWorld.mul(3)).mul(0.5)))).mul(1.15);
@@ -219,7 +230,7 @@ export class Battlefield {
     scene.add(this.beam, this.spot);
 
     // Marks drawn by the monitor, not part of the ground: always on top.
-    const mark = (c: T.Color, opacity = 1) => new T.MeshBasicMaterial({ color: c, transparent: true, opacity, depthTest: false, depthWrite: false });
+    const mark = (c: T.Color, opacity = 1) => new T.MeshBasicMaterial({ color: c, transparent: true, opacity, depthTest: false, depthWrite: false, fog: false });
     const redMat = mark(RED);
     const flat = (g: T.BufferGeometry, m: T.Material) => { const o = new T.Mesh(g.rotateX(-Math.PI / 2), m); o.renderOrder = 9; return o; };
     const shadeMat = mark(new T.Color(0, 0, 0), 0.6); // a dark edge keeps it readable over the beam
@@ -283,17 +294,19 @@ export class Battlefield {
   resize(w: number, h: number, run: Strike): void {
     this.size = { w, h };
     const { top, bottom } = this.clear;
-    const half = Math.tan((FOV * Math.PI) / 360), clear = (h - top - bottom) / h;
+    const chase = run.kind === 'eagle', fov = !chase ? FOV : w > h ? CHASE.wide : CHASE.tall;
+    const half = Math.tan((fov * Math.PI) / 360), clear = (h - top - bottom) / h;
     // The near edge of the ground is closer to the camera, so it needs a little more room than the middle.
     this.distance = Math.max(((run.height / 2) * 1.04) / (half * clear), ((run.width / 2) * 1.09) / (half * (w / h)));
     this.distance = Math.min(this.distance, 64 / (half * (w / h))); // never past the edge of the ground
     this.slide = ((bottom - top) / 2 / h) * 2 * half * this.distance;
     this.camera.aspect = w / h;
-    this.camera.fov = FOV;
+    this.camera.fov = fov;
+    for (const c of [this.camera, this.monitorCamera]) { c.near = chase ? 2 : 10; c.far = chase ? 2200 : 400; }
     this.camera.updateProjectionMatrix();
     // The monitor shows exactly this view in its middle.
     this.monitorCamera.aspect = 0.82 / 0.56;
-    this.monitorCamera.fov = w / h < 0.82 / 0.56 ? FOV : (2 * Math.atan((half * (w / h)) / (0.82 / 0.56)) * 180) / Math.PI;
+    this.monitorCamera.fov = w / h < 0.82 / 0.56 ? fov : (2 * Math.atan((half * (w / h)) / (0.82 / 0.56)) * 180) / Math.PI;
     this.monitorCamera.updateProjectionMatrix();
   }
 
@@ -307,17 +320,20 @@ export class Battlefield {
 
   /** Page position of the top of each diver's box, for their tags. */
   tagsAt(run: Strike): { x: number; y: number }[] {
-    return run.divers.map((d) => this.labelAt(run, d.x, d.y, 2.1));
+    const far = run instanceof EagleRun && run.range > 240; // from there they would only cover each other
+    return run.divers.map((d) => (far ? { x: -999, y: -999 } : this.labelAt(run, d.x, d.y, run.kind === 'eagle' ? 4 : 2.1)));
   }
 
-  /** Page position just above a spot on the ground. */
+  /** Page position just above a spot on the ground. From behind Eagle-1, "above" is up in the air, and things can be behind you. */
   labelAt(run: Strike, x: number, y: number, up: number): { x: number; y: number } {
-    const v = this.place(run, x, y, 0.4).add(new T.Vector3(0, 0, -up)).project(this.camera);
+    const v = run.kind === 'eagle' ? this.place(run, x, y, up) : this.place(run, x, y, 0.4).add(new T.Vector3(0, 0, -up));
+    if (v.project(this.camera).z > 1) return { x: -999, y: -999 };
     return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h };
   }
 
   /** Puts every kind of thing in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
+    this.flight.group.visible = this.terrain.outlands.group.visible = true;
     for (const c of this.crowds.values()) this.show(c, 1);
     for (const o of [this.beam, this.spot, this.bolt, this.reach, this.answer, this.leash, this.charge, this.aim, this.tracers, ...this.rings.map((q) => q.mesh), ...this.shells.flatMap((q) => [q.mark, q.closing, q.body])]) o.visible = true;
   }
@@ -336,6 +352,11 @@ export class Battlefield {
     this.terrain.gain.value = 1 - this.power.value * 0.22 - this.flash.value * 0.5;
     this.poseShells(run, t);
     this.poseBolt(run, t);
+    if (run instanceof EagleRun) {
+      this.flight.update(run, t, dt, (x, y, up) => this.place(run, x, y, up));
+      if (dt > 0) this.rushBy(run, t, dt);
+      for (; this.craters < run.landed; this.craters++) this.bang(run, run.bombs[this.craters].x, run.bombs[this.craters].y, run.radius, t);
+    }
     if (run instanceof RhythmRun) for (; this.incoming < run.bursts.length; this.incoming++) { // the shell itself, straight down past the camera
       const { x, y, at: lands } = run.bursts[this.incoming], to = this.place(run, x, y, 4), life = Math.max(0.05, lands - t);
       this.sparks.add({ x: to.x + 3, y: to.y + 24, z: to.z - 5, vx: -3 / life, vy: -24 / life, vz: 5 / life, life, size: 1.1, r: 3, g: 2.4, b: 1.6, streak: true });
@@ -361,7 +382,10 @@ export class Battlefield {
 
     this.shake *= Math.exp(-dt * 5);
     this.flash.value *= Math.exp(-dt * 7);
-    this.fly(t, still);
+    if (run instanceof EagleRun) {
+      this.flight.fly([this.camera, this.monitorCamera], run, t, dt, this.shake, still, this.size.h > this.size.w, (x, y, up) => this.place(run, x, y, up));
+      this.terrain.outlands.face(this.terrain.group.worldToLocal(this.camera.position.clone()));
+    } else this.fly(t, still);
     const floor = (x: number, z: number) => this.terrain.heightAt(x, z);
     this.chunks.update(dt, this.camera, floor, (b) => 0.035 + b.heat * Math.exp(-b.age * 1.5));
     this.sparks.update(dt, this.camera, null, (_b, q) => (1 - q) ** 1.6);
@@ -423,7 +447,7 @@ export class Battlefield {
   /** A naval shell going off: fire in the middle, a ring racing out, and dirt thrown everywhere. */
   private bang(run: Strike, x: number, y: number, radius: number, t: number): void {
     const at = this.place(run, x, y, 0), d = this.dice;
-    this.explode(at, radius * 0.5); // the fire fills the dashed circle and no more
+    this.explode(at, radius * (this.flying ? 0.38 : 0.5)); // the fire fills the dashed circle and no more
     this.shake = 0.95;
     this.flash.value = 0.55;
     this.terrain.laserAt.value.set(at.x, at.z);
@@ -436,7 +460,7 @@ export class Battlefield {
     }
     for (let i = 0; i < 16; i++) { // clods
       const a = d.next() * 6.283, s = 5 + d.next() * 11;
-      this.chunks.add({ x: at.x, y: at.y + 0.6, z: at.z, vx: Math.cos(a) * s, vy: 9 + d.next() * 14, vz: Math.sin(a) * s, life: 60, size: 0.16 + d.next() ** 2 * 0.4, heat: d.next() < 0.3 ? 1.4 : 0.12, spin: 6 + d.next() * 9, fall: 26 });
+      this.chunks.add({ x: at.x, y: at.y + 0.6, z: at.z, vx: Math.cos(a) * s, vy: 9 + d.next() * 14, vz: Math.sin(a) * s, life: 60, size: (0.16 + d.next() ** 2 * 0.4) * (this.flying ? 0.6 : 1), heat: d.next() < 0.3 ? 1.4 : 0.12, ...this.ember(), spin: 6 + d.next() * 9, fall: 26 });
     }
   }
 
@@ -520,6 +544,11 @@ export class Battlefield {
     this.dice = new Rng(run.seed);
     this.terrain.reset(run.seed, this.tracks(run));
     this.chunks.clear(); this.sparks.clear(); this.smoke.clear();
+    const flying = this.flying = run instanceof EagleRun;
+    this.flight.group.visible = this.terrain.outlands.group.visible = flying;
+    this.flight.haze.value = flying ? 0.00125 : 0;
+    this.camera.zoom = this.monitorCamera.zoom = 1;
+    if (flying) this.flight.begin(run);
   }
 
   /** Where everyone will walk if nobody stops them, found by playing the run through ahead of time. */
@@ -679,7 +708,7 @@ export class Battlefield {
 
   private marks(run: Strike, t: number): void {
     const rail = run instanceof RailRun ? run : null, picked = rail?.picked;
-    this.aim.visible = picked ? !run.ended : !run.ended && (run.kind === 'laser' || (this.pointer && !(run instanceof BeatRun)));
+    this.aim.visible = picked ? !run.ended : !run.ended && (run.kind === 'laser' || (this.pointer && !(run instanceof BeatRun || run instanceof EagleRun)));
     this.aim.position.copy(this.place(run, run.aim.x, run.aim.y, 0.4));
     // The railcannon's marker snaps shut around whatever was picked.
     const snap = picked ? sizeOf(picked) * 0.95 * (1 + 2.2 * Math.max(0, 1 - (t - rail!.firedAt) / 0.18)) : 1;
@@ -715,6 +744,34 @@ export class Battlefield {
     for (let i = 0; i < more; i++) this.fuses.push({ at: t + 0.16 + i * 0.17, where: at.clone().add(new T.Vector3((this.dice.next() - 0.5) * size * 1.7, 0.5, (this.dice.next() - 0.5) * size * 1.7)), size: i === more - 1 ? size : size * 0.45 });
   }
 
+  /** The color of hot scrap: white to the gunship's camera, orange up close. */
+  private ember(): Partial<Bit> { return this.flying ? { r: 0.9, g: 0.3, b: 0.09 } : {}; }
+
+  /** Air rushing past, vapor off the wing tips in a turn, and fire in the craters afterwards. */
+  private rushBy(run: EagleRun, t: number, dt: number): void {
+    const d = this.dice, { plane } = run, sin = Math.sin(plane.heading), cos = Math.cos(plane.heading), at = this.flight.jetAt;
+    this.lit += dt;
+    if (!run.release) {
+      for (let n = 26 * dt + d.next(); n > 1; n--) {
+        const side = (d.next() - 0.5) * 34, ahead = 26 + d.next() * 30, v = 0.1 + d.next() * 0.14;
+        this.sparks.add({ x: at.x + sin * ahead + cos * side, y: at.y - 12 + d.next() * 17, z: at.z - cos * ahead + sin * side, vx: -sin * 26, vy: 0, vz: cos * 26, life: 0.5, size: 0.13, r: v, g: v, b: v, streak: true });
+      }
+      if (Math.abs(plane.bank) > 0.35) for (const s of [-1, 1]) {
+        const tip = this.flight.wingTip(s), v = 0.2 * Math.abs(plane.bank);
+        for (let k = 0; k < 2; k++) this.smoke.add({ x: tip.x + sin * k * 0.5, y: tip.y, z: tip.z - cos * k * 0.5, life: 0.6, size: 0.35, grow: 0.9, r: v, g: v, b: v });
+      }
+    }
+    if (this.lit < 0.09) return;
+    this.lit = 0;
+    for (const b of run.bombs) { // each crater keeps burning
+      const since = t - b.at;
+      if (since < 0.25) continue;
+      const p = this.place(run, b.x + (d.next() - 0.5) * 2.4, b.y + (d.next() - 0.5) * 2.4, 0.4), hot = d.next();
+      this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: d.next() - 0.5, vy: 3 + d.next() * 3, vz: d.next() - 0.5, life: 0.45 + d.next() * 0.35, size: 1.5 + d.next(), grow: -0.9, r: 1.3 + hot * 0.7, g: 0.36 + hot * 0.4, b: 0.07 });
+      if (hot < 0.6) this.smoke.add({ x: p.x, y: p.y + 2, z: p.z, vx: 1.4, vy: 5 + d.next() * 3, vz: -0.8, life: 2 + d.next(), size: 1.4, grow: 5.5, drag: 0.25, r: 0.1, g: 0.088, b: 0.08 });
+    }
+  }
+
   private explode(at: T.Vector3, size: number): void {
     const d = this.dice, big = size > 1.5;
     this.shake = Math.max(this.shake, size * 0.17);
@@ -732,7 +789,7 @@ export class Battlefield {
     }
     for (let i = 0; i < 3 + size * 5; i++) {
       const a = d.next() * 6.283, s = 2 + d.next() * 5 * Math.sqrt(size);
-      this.chunks.add({ x: at.x, y: at.y + size * 0.8, z: at.z, vx: Math.cos(a) * s, vy: 5 + d.next() * 8, vz: Math.sin(a) * s, life: 60, size: size ** 0.7 * (0.08 + d.next() ** 2 * 0.22), heat: 1 + d.next() * 1.6, spin: 5 + d.next() * 9, fall: 22 });
+      this.chunks.add({ x: at.x, y: at.y + size * 0.8, z: at.z, vx: Math.cos(a) * s, vy: 5 + d.next() * 8, vz: Math.sin(a) * s, life: 60, size: size ** 0.7 * (0.08 + d.next() ** 2 * 0.22) * (this.flying ? 0.55 : 1), heat: 1 + d.next() * 1.6, ...this.ember(), spin: 5 + d.next() * 9, fall: 22 });
     }
     for (let i = 0; i < 5 + size * 4; i++) { // smoke: warm at first, then thin and grey, drifting off
       const v = 0.1 + d.next() * 0.08;
