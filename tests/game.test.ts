@@ -40,7 +40,10 @@ function finish(g: Game, pick = g.active.stratagemId) {
   byId.get(g.active.stratagemId)!.code.forEach((a) => g.arrow(a));
   g.lock(pick);
   if (g.pack) for (const bot = new Packer(g.pack); g.pack;) { bot.step(); g.advance(1 / 60); } // without a clock it is over when it is packed
-  while (g.away || g.errorLeft) g.advance(0.25); // a strike or a pod has to finish and a crashed computer has to restart before the next call
+  while (g.away || g.errorLeft) {
+    if (g.clone) { g.clone.grab(0); g.clone.turn(9); g.clone.forget(); } // a recruit has all day, so it waits for you
+    g.advance(0.25);
+  } // a strike or a pod has to finish and a crashed computer has to restart before the next call
 }
 
 describe('stratagem data', () => {

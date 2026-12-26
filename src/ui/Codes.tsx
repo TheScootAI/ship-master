@@ -3,6 +3,7 @@ import { DIFFICULTIES, type DifficultyId } from '../game/config';
 import { Game } from '../game/game';
 import { STRATAGEMS } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
+import { wokenAs } from './clone';
 import { schooling } from './drill';
 import { landing } from './FrankView';
 import { iconFor } from './icons';
@@ -31,6 +32,7 @@ function outcome(g: Game): [string, string] | null {
   if (g.lastDrill) return [`${g.lastDrill.taught} of ${g.lastDrill.total} bots`, g.lastDrill.grudges.length ? `, ${schooling(g.lastDrill)}` : ', no divers'];
   if (g.lastWire) return [`${g.lastWire.wired} of ${g.lastWire.total} coils`, `, ${g.lastWire.zaps === 1 ? '1 shock' : `${g.lastWire.zaps} shocks`}`];
   if (g.lastMines) return [`${g.lastMines.placed} of ${g.lastMines.total} mines`, g.lastMines.dropped ? `, ${g.lastMines.dropped} dropped` : ', none dropped'];
+  if (g.lastClone) return [`${g.lastClone.right} of ${g.lastClone.total} memories`, `. ${wokenAs(g.lastClone)}`];
   if (g.lastPack) return [`${g.lastPack.boxes} of 4 boxes`, `, ${g.lastPack.things} of ${g.lastPack.total} things${g.lastPack.stowaway ? ', 1 packer' : ''}`];
   if (g.lastRearm) return [`${g.lastRearm.loaded} of ${g.lastRearm.total} loads`, `, ${stocked(g.lastRearm)}`];
   if (g.lastFlight) return [landing(g.lastFlight).title.replace(/\.$/, ''), ''];

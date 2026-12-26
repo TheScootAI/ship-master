@@ -28,6 +28,8 @@ import { charged } from './wire';
 import { LoadView } from './LoadView';
 import { MinesView } from './MinesView';
 import { mining } from './mines';
+import { CloneView } from './CloneView';
+import { wokenAs } from './clone';
 import { PackView } from './PackView';
 import { packedUp } from './pack';
 import { packing } from './loading';
@@ -45,9 +47,9 @@ const KEYBOARD: Record<string, Arrow> = {
   w: 'up', s: 'down', a: 'left', d: 'right',
 };
 
-interface Saved { level: DifficultyId; mute: boolean; best: Partial<Record<DifficultyId, number>>; /** Requisition slips, earned and not spent. */ slips: number }
+interface Saved { level: DifficultyId; mute: boolean; best: Partial<Record<DifficultyId, number>>; /** Requisition slips, earned and not spent. */ slips: number; /** How many there have been of each diver. */ copies: Record<string, number> }
 function load(): Saved {
-  const fresh: Saved = { level: 'standard', mute: false, best: {}, slips: 0 };
+  const fresh: Saved = { level: 'standard', mute: false, best: {}, slips: 0, copies: {} };
   try {
     const s = { ...fresh, ...JSON.parse(localStorage.getItem('ship-master') ?? '{}') };
     return s.level in DIFFICULTIES && Number.isFinite(s.slips) ? s : fresh;
@@ -119,9 +121,9 @@ export function App() {
 
   useEffect(() => {
     game.onEvent = (e) => {
-      play(e, e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.active.entered.length);
+      play(e, e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
       comment(e, game);
-      if (e === 'beat') return; // nothing on the screen waits for it
+      if (e === 'beat' || e === 'ring-tick') return; // nothing on the screen waits for it
       if (e === 'paid' || e === 'unpaid') { // its own slip, so the console does not blink for it
         const pay = game.lastPay!;
         setSlip(pay);
@@ -133,6 +135,7 @@ export function App() {
       if (e === 'pod-away' || e === 'supplies-away') playLaunch();
       if (e === 'run-done' && game.lastDrill && !practice.current && game.lastDrill.requestId === game.lastPick?.requestId) playLaunch();
       if (e === 'run-done' && game.lastWire && !practice.current && game.lastWire.requestId === game.lastPick?.requestId) playLaunch();
+      if (e === 'run-done' && game.lastClone) setSaved((s) => ({ ...s, copies: { ...s.copies, [game.lastClone!.fallen]: game.lastClone!.copy + 1 } }));
       if (e === 'run-done' && practice.current) setSheet('codes');
       if (e !== 'landed' && e !== 'dead-key') setFlash((f) => ({ kind: e, n: f.n + 1 }));
       redraw((n) => n + 1);
@@ -146,6 +149,7 @@ export function App() {
   useEffect(() => { if (running && !greeted.current.has(game)) { greeted.current.add(game); speak(game); } }, [game, running]);
 
   useEffect(() => { game.miniGames = !!stage; }, [game, stage]);
+  useEffect(() => { game.copies = { ...game.copies, ...saved.copies }; }, [game, saved.copies]); // a shift that waited too: nobody gets the same number twice
 
   useEffect(() => {
     const shape = () => { game.wide = innerWidth > innerHeight; };
@@ -182,7 +186,7 @@ export function App() {
     // During a mini-game the same keys steer for as long as they are held.
     const held = new Set<Arrow>();
     let space = false; // makes Frank fly without steering
-    const steer = () => { if (game.frank) { game.frank.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (held.size) game.frank.hold(true); else if (!space) game.frank.hold(false); } if (game.wire) game.wire.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
+    const steer = () => { if (game.clone) game.clone.push = +held.has('right') - +held.has('left'); if (game.frank) { game.frank.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (held.size) game.frank.hold(true); else if (!space) game.frank.hold(false); } if (game.wire) game.wire.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
     const lift = (e: KeyboardEvent) => { if (space && (e.key === ' ' || e.key === 'Enter')) { space = false; steer(); } if (game.pack && (e.key === 'Enter' || e.key === ' ')) game.pack.release(); if (game.run instanceof PelicanRun) { if (e.key === 'Enter' || e.key === ' ') game.run.lowering = false; if (/^f$/i.test(e.key)) { game.run.trigger = false; game.run.target = null; } } const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
     window.addEventListener('keyup', lift);
     const key = (e: KeyboardEvent) => {
@@ -227,6 +231,14 @@ export function App() {
       if (game.mines) { // up and down choose a row, and the front panel gets the next mine
         if (dir) { e.preventDefault(); game.mines.look(+(dir === 'down') - +(dir === 'up')); }
         else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) game.mines.press(); }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
+      if (game.clone) { // up and down choose a ring, left and right turn it, Enter lets it click in
+        if (dir === 'up' || dir === 'down') { e.preventDefault(); game.clone.look(dir === 'up' ? 1 : -1); }
+        else if (dir) { e.preventDefault(); if (game.clone.eye === null) game.clone.look(0); held.add(dir); steer(); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) game.clone.release(); }
+        else if (e.key === 'Backspace' || /^f$/i.test(e.key)) { e.preventDefault(); if (!e.repeat) game.clone.forget(); }
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
@@ -314,7 +326,7 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.pack ? ' packing-up' : ''}${game.frank ? ' franking' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.frank ? ' franking' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'home'} early={trip !== 'done'} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -352,7 +364,7 @@ export function App() {
             {game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
               : pick.correct
-              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : `${pick.seconds.toFixed(1)} s`}</>
+              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : `${pick.seconds.toFixed(1)} s`}</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}
@@ -404,6 +416,8 @@ export function App() {
       {stage && <DrillView game={game} range={stage.range} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <WireView game={game} workshop={stage.workshop} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <MinesView game={game} silo={stage.silo} paused={!running} onPause={() => setSheet('paused')} />}
+
+      {stage && <CloneView game={game} vat={stage.vat} paused={!running} onPause={() => setSheet('paused')} />}
 
       {stage && <PackView game={game} packing={stage.packing} paused={!running} onPause={() => setSheet('paused')} />}
 

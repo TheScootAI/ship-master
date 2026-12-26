@@ -419,7 +419,7 @@ export function playBanked(coins: number): void {
   [1318, 1976].forEach((f, i) => tone(f, f, coins * 0.055 + i * 0.07, 0.3, 'triangle', 0.13));
 }
 
-/** `step` is how many arrows are in, so a code climbs as you enter it. In the Airburst it is the beat, or the lane, on a tower how many wires are in, and in a mine pod how many its panel has. */
+/** `step` is how many arrows are in, so a code climbs as you enter it. In the Airburst it is the beat, or the lane, on a tower how many wires are in, in a mine pod how many its panel has, and in a clone how many rings fit. */
 export function play(e: GameEvent, step = 0): void {
   switch (e) {
     case 'arrow': return tone(420 * 1.09 ** step, 400 * 1.09 ** step, 0, 0.09, 'triangle', 0.22);
@@ -535,6 +535,24 @@ export function play(e: GameEvent, step = 0): void {
     case 'mine-dropped': clang(250, 0.11, 0.14); [0.55, 0.88, 1.06].forEach((t, i) => { rush(3800, 500, t, 0.07, 0.36 - i * 0.09); tone(330 - i * 30, 190, t, 0.06, 'square', 0.12 - i * 0.03); }); [1.3, 1.5, 1.7].forEach((t) => tone(1760, 1760, t, 0.07, 'square', 0.06)); return; // off the steel, onto the floor, and it wakes up
     case 'spin-back': rush(1500, 300, 0, 0.3, 0.3); [0, 0.16].forEach((t) => tone(620, 600, t, 0.1, 'square', 0.09)); return tone(150, 70, 0, 0.45, 'sawtooth', 0.1);
     case 'mines-shut': case 'hatch': rush(1700, 60, 0, 0.75, 0.8); tone(92, 30, 0, 0.5, 'square', 0.32); [0.2, 0.27].forEach((t) => rush(5000, 1200, t, 0.05, 0.25)); return rush(6500, 3500, 0.34, 0.5, 0.12); // shut, bolted, and the pressure seals
+    case 'plug-near': tone(180, 240, 0, 0.35, 'sawtooth', 0.06); return rush(700, 1500, 0, 0.35, 0.14); // the arm swings in
+    case 'plug-in': rush(2600, 160, 0, 0.16, 0.6); tone(130, 52, 0, 0.2, 'square', 0.26); rush(7000, 2600, 0.16, 0.55, 0.2); return tone(90, 360, 0.2, 0.6, 'sawtooth', 0.07); // locked, a hiss, and it wakes up
+    case 'ring-tick': rush(5200, 2400, 0, 0.018, 0.2); return tone(1500, 1200, 0, 0.018, 'square', 0.05);
+    case 'ring-in': { // a safe being opened, and every ring is a note higher
+      const f = 392 * 2 ** ([0, 0, 4, 7, 12][Math.min(4, step)] / 12);
+      rush(3000, 220, 0, 0.1, 0.45); tone(170, 70, 0, 0.12, 'square', 0.2);
+      return tone(f, f, 0.03, 0.26, 'triangle', 0.18);
+    }
+    case 'ring-loose': rush(1800, 500, 0, 0.06, 0.2); return tone(230, 180, 0, 0.1, 'triangle', 0.16);
+    case 'memory-up': rush(400, 5200, 0, 0.32, 0.14); return tone(300, 620, 0, 0.3, 'triangle', 0.08);
+    case 'memory-in': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.14 + i * 0.07, 0.3, 'triangle', 0.13)); return rush(5000, 900, 0.4, 0.5, 0.1); // and down the hose
+    case 'memory-bad': [330, 311, 220].forEach((f, i) => tone(f, f * 0.98, 0.14 + i * 0.16, 0.24, 'sawtooth', 0.1)); return rush(900, 200, 0.14, 0.4, 0.2);
+    case 'forgot-bad': tone(880, 90, 0, 0.42, 'sine', 0.24); rush(4800, 240, 0, 0.45, 0.35); return tone(1175, 1175, 0.44, 0.12, 'triangle', 0.12); // down the drain, and good riddance
+    case 'forgot-good': tone(880, 90, 0, 0.42, 'sine', 0.24); rush(4800, 240, 0, 0.45, 0.35); return [0.44, 0.6].forEach((t) => tone(185, 170, t, 0.12, 'sawtooth', 0.14));
+    case 'clone-hurry': [0, 1, 2, 3, 3.5, 4, 4.25, 4.5, 4.75].forEach((t) => tone(740, 740, t, 0.09, 'square', 0.07)); return;
+    case 'clone-done': [660, 880].forEach((f, i) => tone(f, f, i * 0.1, 0.14, 'triangle', 0.15)); return;
+    case 'hose-off': rush(9000, 500, 0, 0.7, 0.75); tone(520, 1500, 0, 0.07, 'sine', 0.24); tone(120, 50, 0, 0.18, 'square', 0.22); return [0.5, 0.72, 0.86].forEach((t, i) => rush(2400, 500, t, 0.05, 0.24 - i * 0.06)); // pop, and the end of it slaps against things
+    case 'doors-shut': rush(1700, 60, 0, 0.75, 0.8); tone(92, 30, 0, 0.5, 'square', 0.32); [0.2, 0.27].forEach((t) => rush(5000, 1200, t, 0.05, 0.25)); return rush(6500, 3500, 0.34, 0.4, 0.12);
     case 'cart-go': [1180, 1480].forEach((f, i) => tone(f, f * 1.02, i * 0.13, 0.11, 'square', 0.07)); return rush(900, 200, 0, 0.3, 0.3); // a whistle, and off
     case 'cart-bump': rush(3200, 90, 0, 0.4, 0.7); tone(140, 48, 0, 0.26, 'square', 0.26); [0.09, 0.17, 0.3].forEach((t, i) => tone(900 - i * 170, 520, t, 0.05, 'square', 0.08)); return;
     case 'crew-bump': rush(1500, 160, 0, 0.2, 0.5); return tone(520, 240, 0, 0.22, 'sawtooth', 0.09);

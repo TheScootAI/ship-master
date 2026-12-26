@@ -9,6 +9,7 @@ import { LoadRun } from '../src/game/load';
 import { COMES, fromPlane, RearmRun } from '../src/game/rearm';
 import { DrillRun } from '../src/game/drill';
 import { MinesRun } from '../src/game/mines';
+import { CloneRun, isGood } from '../src/game/clone';
 import { PackRun } from '../src/game/pack';
 import { Packer } from './packer';
 import { EagleRun } from '../src/game/eagle';
@@ -27,7 +28,7 @@ import { WireRun } from '../src/game/wire';
 import { drive, mind } from './drive';
 import { Hand } from './wire';
 
-interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'rearm' | 'wire' | 'mines' | 'pack' | 'frank' | 'drop'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; after?: boolean; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'rearm' | 'wire' | 'mines' | 'clone' | 'pack' | 'frank' | 'drop'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; after?: boolean; leave?: boolean }
 
 let stage: Stage | null = null;
 let mood: Shot['steer'] = 'auto';
@@ -61,6 +62,15 @@ function fill(run: MinesRun, rough: boolean): void {
   if (rough ? tick % 78 === 0 : tick % 338 === 0) { const a = Math.sin(tick) * 0.6; run.fumble({ x: a, y: 2.6 + a, z: 2.4 }); return; }
   const h = run.reachable.sort((a, b) => Math.abs(run.faces(a.panel)) - Math.abs(run.faces(b.panel)) || a.id - b.id)[0];
   if (h) run.place(h);
+}
+/** Twists the plug in, turns ring after ring at a person's pace, and forgets what is better forgotten. Rough hands load all of it. */
+function remember(run: CloneRun, rough: boolean): void {
+  if (run.twisting) { if (run.time > 2.5) { run.grab(0); run.turn(1.9 / 30); } return; }
+  const m = run.memory;
+  if (!run.open || !m || run.time < m.from + 0.9) return;
+  if (!rough && !isGood(m.id) && m.in[0]) return run.forget();
+  const i = m.in.indexOf(false), a = m.rings[i];
+  if (run.held === null) { if (Math.round(run.time * 60) % 15 === 0) run.grab(i); } else if (Math.abs(a) < 0.03) run.release(); else run.turn(-Math.sign(a) * Math.min(Math.abs(a), 0.06));
 }
 /** Wheels the cart to the pod and answers its boxes, one and a half seconds each. Rough hands bump into everything. */
 function wheel(run: CartRun, rough: boolean): void {
@@ -121,17 +131,17 @@ async function shoot(s: Shot): Promise<string[]> {
     for (const t of s.times) { for (let i = 0; i < 3; i++) { await new Promise(requestAnimationFrame); stage.drawDrop(t, 1 / 60); } shots.push(canvas.toDataURL('image/png')); }
     return shots;
   }
-  const run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | PackRun | FrankRun = s.strike === 'pack' ? new PackRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'frank' ? new FrankRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'rearm' ? new RearmRun(s.level, s.seed, land) : s.strike === 'wire' ? new WireRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'mines' ? new MinesRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
+  const run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | FrankRun = s.strike === 'pack' ? new PackRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'frank' ? new FrankRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'clone' ? new CloneRun(s.level, s.seed, 'Axeboy', land, 47) : s.strike === 'rearm' ? new RearmRun(s.level, s.seed, land) : s.strike === 'wire' ? new WireRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'mines' ? new MinesRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
   if (run instanceof CartRun) stage.warmUp('hall');
   const packer = run instanceof PackRun ? new Packer(run, 0.15, s.steer === 'rough' ? () => 0.97 : undefined, s.steer !== 'none') : null;
   const hand = run instanceof WireRun ? new Hand(run, 5.5, 0.6) : null;
-  stage.warmUp(run instanceof FrankRun ? 'frank' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof PackRun ? 'packing' : run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : ['eagle', 'heavy', 'mech', 'frv'].includes(s.strike) ? 'daylight' : 'heat');
+  stage.warmUp(run instanceof FrankRun ? 'frank' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : ['eagle', 'heavy', 'mech', 'frv'].includes(s.strike) ? 'daylight' : 'heat');
   for (let i = 0; i < 6; i++) { stage.draw(1 / 30, false, false, null); await new Promise((f) => setTimeout(f, 60)); } // let shaders build
   const last = Math.max(...s.times) + (s.after ? 40 : 0);
   let since = 0;
   for (let tick = 0; tick <= Math.round(last * 60); tick++) {
-    if (tick) { if (packer) packer.step(); else if (run instanceof WireRun && s.steer === 'rough') blunder(run); else if (run instanceof CartRun) wheel(run, s.steer === 'rough'); else if (run instanceof FrankRun) { if (s.steer === 'auto') mind(run); } else if (run instanceof MinesRun) { if (s.steer !== 'none') fill(run, s.steer === 'rough'); } else if (s.steer === 'auto' || run instanceof HeavyRun) { if (run instanceof RearmRun) stock(run); else if (run instanceof WireRun) hand!.step(); else if (run instanceof DrillRun) teach(run); else if (run instanceof LoadRun) pack(run); else if (!(run instanceof PackRun)) steer(run as Strike); } run.step(); since += 1 / 60; }
-    const zero = !s.after ? 0 : run instanceof EagleRun && run.droppedAt !== null ? Math.round(run.droppedAt * 60) : Infinity; // times can count from the drop
+    if (tick) { if (packer) packer.step(); else if (run instanceof CloneRun) { if (s.steer !== 'none') remember(run, s.steer === 'rough'); } else if (run instanceof WireRun && s.steer === 'rough') blunder(run); else if (run instanceof CartRun) wheel(run, s.steer === 'rough'); else if (run instanceof FrankRun) { if (s.steer === 'auto') mind(run); } else if (run instanceof MinesRun) { if (s.steer !== 'none') fill(run, s.steer === 'rough'); } else if (s.steer === 'auto' || run instanceof HeavyRun) { if (run instanceof RearmRun) stock(run); else if (run instanceof WireRun) hand!.step(); else if (run instanceof DrillRun) teach(run); else if (run instanceof LoadRun) pack(run); else if (!(run instanceof PackRun)) steer(run as Strike); } run.step(); since += 1 / 60; }
+    const zero = !s.after ? 0 : run instanceof EagleRun && run.droppedAt !== null ? Math.round(run.droppedAt * 60) : run instanceof CloneRun && run.ended ? Math.round(run.doneAt * 60) : Infinity; // times can count from the drop
     if (tick - zero > Math.round(Math.max(...s.times) * 60)) break;
     const wanted = s.times.some((t) => Math.round(t * 60) === tick - zero);
     const inside = s.leave ? !run.over : true;
@@ -142,7 +152,7 @@ async function shoot(s: Shot): Promise<string[]> {
       out.push(canvas.toDataURL('image/png'));
     } else { // keep things moving between shots without drawing them
       stage.room.zoom(inside, since, false, stage.feedMap, run instanceof RearmRun);
-      if (inside) { if (run instanceof CartRun) { if (run.atPod) { stage.bay.resize(s.w, s.h, run.pod); stage.bay.update(run.pod, since, false); } else { stage.hall.resize(s.w, s.h); stage.hall.update(run, since, false); } } else if (run instanceof RearmRun) { stage.hangar.resize(s.w, s.h); stage.hangar.update(run, since, false); } else if (run instanceof PackRun) { stage.packing.resize(s.w, s.h); stage.packing.update(run, since, false); } else if (run instanceof FrankRun) stage.frank.update(run, false); else if (run instanceof MinesRun) { stage.silo.resize(s.w, s.h, run); stage.silo.update(run, since, false); } else if (run instanceof DrillRun) { stage.range.resize(s.w, s.h, run); stage.range.update(run, since, false); } else if (run instanceof LoadRun) { stage.bay.resize(s.w, s.h, run); stage.bay.update(run, since, false); } else if (run instanceof WireRun) { stage.workshop.resize(s.w, s.h, run); stage.workshop.update(run, since, false); } else stage.field.update(run, false); }
+      if (inside) { if (run instanceof CartRun) { if (run.atPod) { stage.bay.resize(s.w, s.h, run.pod); stage.bay.update(run.pod, since, false); } else { stage.hall.resize(s.w, s.h); stage.hall.update(run, since, false); } } else if (run instanceof RearmRun) { stage.hangar.resize(s.w, s.h); stage.hangar.update(run, since, false); } else if (run instanceof CloneRun) { stage.vat.resize(s.w, s.h, run); stage.vat.update(run, since, false); } else if (run instanceof PackRun) { stage.packing.resize(s.w, s.h); stage.packing.update(run, since, false); } else if (run instanceof FrankRun) stage.frank.update(run, false); else if (run instanceof MinesRun) { stage.silo.resize(s.w, s.h, run); stage.silo.update(run, since, false); } else if (run instanceof DrillRun) { stage.range.resize(s.w, s.h, run); stage.range.update(run, since, false); } else if (run instanceof LoadRun) { stage.bay.resize(s.w, s.h, run); stage.bay.update(run, since, false); } else if (run instanceof WireRun) { stage.workshop.resize(s.w, s.h, run); stage.workshop.update(run, since, false); } else stage.field.update(run, false); }
     }
     since = 0;
   }

@@ -1,5 +1,6 @@
-import { DIFFICULTIES, EXTRACT_AFTER, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
+import { COPIES, DIFFICULTIES, EXTRACT_AFTER, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
 import { CartRun, type CartEvent } from './cart';
+import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
 import { FrankRun, type FlightResult, type FrankEvent } from './frank';
@@ -62,6 +63,8 @@ export interface Drop {
   weak: boolean;
   /** Holes in it that should have had a mine. */
   gaps: number;
+  /** Who is in it, if it is a reinforcement, and how they woke up. */
+  fresh: { name: string; mind: Mind } | null;
   /** A resupply: how its packing went. */
   packing: PackResult | null;
 }
@@ -70,7 +73,7 @@ export interface Drop {
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | PackEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -88,6 +91,7 @@ export class Game {
     drill: (g, diver, requestId) => g.startDrill(diver, requestId),
     wire: (g, diver, requestId) => g.startWire(diver, requestId),
     mines: (g, diver, requestId) => g.startMines(diver, requestId),
+    clone: (g, diver, requestId) => g.startClone(diver, requestId),
     pack: (g, diver, requestId) => g.startPack(diver, requestId),
   };
   /** Whether a stratagem has a mini-game yet. */
@@ -116,6 +120,10 @@ export class Game {
   /** The mine pod being filled, if any. */
   mines: MinesRun | null = null;
   lastMines: (MinesResult & { requestId: number }) | null = null;
+  /** The clone being woken, if any, and how many there have been of each diver. */
+  clone: CloneRun | null = null;
+  lastClone: (CloneResult & { requestId: number }) | null = null;
+  copies: Record<string, number> = { ...COPIES };
   /** The resupply being packed, if any. */
   pack: PackRun | null = null;
   lastPack: (PackResult & { requestId: number }) | null = null;
@@ -164,7 +172,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.pack ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.frank); }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
@@ -179,6 +187,7 @@ export class Game {
       else if (this.rearm) this.stepRearm(this.rearm);
       else if (this.wire) this.stepWire(this.wire);
       else if (this.mines) this.stepMines(this.mines);
+      else if (this.clone) this.stepClone(this.clone);
       else if (this.pack) this.stepPack(this.pack);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.leaving && !this.errorLeft && !this.drops.length && this.miniGames) { this.leaving = false; this.sendFrank(false); }
@@ -237,7 +246,7 @@ export class Game {
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, packing: null };
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null };
     if (this.miniGames && Game.playable(sent)) Game.MINIGAMES[sent.minigame](this, r.diver, r.id, stratagemId);
     else this.launch();
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
@@ -340,6 +349,26 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastMines.score);
+  }
+
+  private startClone(diver: string, requestId: number): void {
+    this.lastClone = null;
+    this.runFor = requestId;
+    this.clone = new CloneRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+    this.clone.copy = this.copies[this.clone.fallen] ?? 0;
+  }
+
+  private stepClone(clone: CloneRun): void {
+    for (const e of clone.step()) this.changed(e);
+    if (!clone.over) return;
+    this.lastClone = { ...clone.result, requestId: this.runFor };
+    const { fallen, mind } = this.lastClone;
+    this.copies = { ...this.copies, [fallen]: clone.copy + 1 };
+    if (this.waiting) this.waiting.fresh = { name: fallen, mind };
+    this.clone = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastClone.score);
   }
 
   private startPack(diver: string, requestId: number): void {

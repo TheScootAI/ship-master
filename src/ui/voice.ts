@@ -63,6 +63,7 @@ export function hush(now: boolean): void { hushes++; queue = []; if (now) { cut(
 
 let turned = 0; // the Eagle run in which she has already lined up on the beacon
 let hurt = 0; // the delivery in which Frank has already complained about the holes
+let explained: Game | null = null; // the game in which the ship has already said what the port is for
 let flown: Game | null = null; // the game in which she has already flown
 
 let told = ''; // what Frank last said he was up to, and on which flight
@@ -105,6 +106,8 @@ export function comment(e: GameEvent, game: Game): void {
     case 'landed': {
       const hated = game.landed!.grudges;
       if (hated.length) return say(by(hated.includes(pick!.diver) ? pick!.diver : hated[0]), 'turret');
+      const { fresh } = game.landed!;
+      if (fresh) return say(by(fresh.name), fresh.mind === 'fine' ? 'reborn' : fresh.mind);
       if (pick?.correct && game.landed?.requestId === pick.requestId) {
         if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
@@ -124,6 +127,12 @@ export function comment(e: GameEvent, game: Game): void {
     case 'hatch': return say('ship', (game.load ?? game.cart)!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
     case 'mine-dropped': return say('crew', 'dropped', Rank.Chatter);
     case 'mines-shut': return say('ship', game.mines!.result.seconds === null ? 'unpacked' : 'packed', Rank.Alert);
+    case 'memory-up': if (explained === game || game.clone!.at) return;
+      explained = game;
+      return say('ship', 'oxygen');
+    case 'memory-bad': return say('ship', 'secret', Rank.Alert);
+    case 'forgot-good': return say('ship', 'useful', Rank.Alert);
+    case 'clone-done': return say('ship', { fine: 'woken', blank: 'patchy', knows: 'remembers' }[game.clone!.result.mind], Rank.Alert);
     case 'lid-on': return game.pack!.box ? undefined : say('crew', 'fits', Rank.Talk, 0); // after the ship has said what it is
     case 'pour': { const { box } = game.pack!; return box ? say('crew', 'fits', Rank.Talk, box) : undefined; }
     case 'bonk': return say('crew', 'bonk', Rank.Alert);
@@ -217,6 +226,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.rearm) { say('eagle', 'nest', rank); return say('crew', 'home'); }
   if (game.drill) return say('ship', 'sentry', rank);
   if (game.mines) return say('ship', 'mines', rank);
+  if (game.clone) return say('ship', 'clone', rank);
   if (game.cart) return say('ship', 'supplypack', rank);
   if (game.pack) return say('ship', 'resupply', rank);
   if (game.wire) return say('ship', 'tesla', rank);
