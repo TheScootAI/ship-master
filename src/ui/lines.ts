@@ -14,8 +14,8 @@ const DIVERS = {
   },
   unclebob: {
     call: ['Ship Master, it\'s Bob. I could use a hand.', 'More robots. Always more robots. Send it down!', 'My knees can\'t outrun these things. Hurry!'],
-    thanks: ['There she is. Good work.', 'Well now, that\'ll do nicely.'],
-    wrong: ['What in the world am I supposed to do with this?'], hit: ['Dang it! I just cleaned this armor!'], short: ['Back in my day, a pod came with everything in it.'], turret: ['I\'ve been shot by bots, bugs, and now the furniture!'], cheer: ['Woo! That\'ll warm your bones!'],
+    thanks: ['Well, there she is. Good work.', 'Well now, that\'ll do nicely.'],
+    wrong: ['What in the world am I supposed to do with this?'], hit: ['Oof. Dang it. I just cleaned this armor.'], short: ['Back in my day, a pod came with everything in it.'], turret: ['I\'ve been shot by bots, bugs, and now the furniture!'], cheer: ['Woo! That\'ll warm your bones!'],
   },
   ballgame: {
     call: ['Bottom of the ninth, Ship Master! I need that call!', 'Code coming in! Swing for the fences!', 'Bases are loaded with bots! Send it!'],
@@ -26,6 +26,11 @@ const DIVERS = {
     call: ['Agent Firo, requesting assistance. Urgently.', 'Code sent. Clock\'s ticking.', 'I\'m surrounded. It\'s fine. Send it anyway.'],
     thanks: ['Package secured. Nice work.', 'Right on time, for once.'],
     wrong: ['Interesting choice. Wrong, but interesting.'], hit: ['Agent down. Thanks for that.'], short: ['Half a delivery. Then I\'ll need half a miracle.'], turret: ['Your sentry and I are going to need some distance.'], cheer: ['Clean. Very clean.'],
+  },
+  fibi: {
+    call: ['Fibi here! It\'s loud, it\'s on fire, and I need that pod!', 'A dozen bots, one of me. Hardly fair on them. Send it!', 'Sending the code! I typed it with one hand!'],
+    thanks: ['Oh, you beauty! Right on my doorstep!', 'That\'s what I wanted! Cover your ears!'],
+    wrong: ['Cute. Now send the one I asked for.'], hit: ['Ow! I am standing right here!'], short: ['Half a pod? Fine. I\'ll win with half a pod.'], turret: ['Your sentry has terrible taste in targets!'], cheer: ['Now that is what I call a barbecue!'],
   },
 };
 type Intro = Record<StrikeKind, string[]>;
@@ -56,5 +61,5 @@ export const LINES = {
 };
 export type Cast = keyof typeof LINES;
 /** Which recordings belong to which diver. */
-export const CAST: Record<string, keyof typeof DIVERS> = { Axeboy: 'axeboy', Almo: 'almo', UncleBob: 'unclebob', Ballgame68: 'ballgame', 'Firo-Agent': 'firo' };
-export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Agent', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1' };
+export const CAST: Record<string, keyof typeof DIVERS> = { Axeboy: 'axeboy', Almo: 'almo', UncleBob: 'unclebob', Ballgame68: 'ballgame', 'Firo-Agent': 'firo', Fibi: 'fibi' };
+export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Agent', fibi: 'Fibi', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1' };
