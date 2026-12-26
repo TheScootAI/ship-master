@@ -739,12 +739,14 @@ for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv']].filter(([w]) 
   await page.screenshot({ path: `${shots}pelican-${kind}-end-${w}.png` });
   await page.waitForFunction(() => window.verdict, null, { timeout: 60000 });
   await page.screenshot({ path: `${shots}pelican-${kind}-verdict-${w}.png` });
-  const r = await page.evaluate(() => ({ tasks: [...window.tasks], tells: [...window.tells], bad: [...window.bad], said: [...window.said], verdict: window.verdict, shells: window.lift.run.fired.length, hits: window.lift.run.fired.filter((s) => s.hit).length, cut: window.lift.run.cutAt, off: window.lift.run.off }));
+  const r = await page.evaluate(() => ({ tasks: [...window.tasks], tells: [...window.tells], bad: [...window.bad], said: [...window.said], verdict: window.verdict, shells: window.lift.run.fired.length, hits: window.lift.run.fired.filter((s) => s.hit).length, cut: window.lift.run.cutAt, horns: +!!window.lift.run.horn, off: window.lift.run.off }));
   console.log(`    ${JSON.stringify(r)}`);
   assert.deepEqual(r.bad, []);
   for (const t of ['in', 'lower']) assert.ok(r.tasks.includes(t), `never got to ${t}`);
   assert.ok(r.shells > 5 && r.hits > 1, 'the cannon hit nothing');
   assert.equal(r.cut, null, 'the cargo was cut loose');
+  assert.equal(r.horns, kind === 'frv' ? 1 : 0, 'only the FRV has a horn');
+  if (kind === 'frv') assert.ok(r.said.filter((s) => /horn|honk|trumpets|antique|a train|hear it now/i.test(s)).length >= 2, 'Frank did not talk about his horn');
   await page.locator('.last-run').waitFor({ timeout: 30000 });
   assert.deepEqual(page.errors, []);
   console.log(`ok  pelican ${kind} ${w}x${h}: ${r.verdict}`);

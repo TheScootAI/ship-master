@@ -1,3 +1,4 @@
+import type { Horn } from './horns';
 import { PELICAN, type DifficultyId } from './config';
 import { BOTS, INTRO, Skirmish, nearest, type Bot, type BotKind, type RunResult } from './skirmish';
 
@@ -66,6 +67,8 @@ export abstract class PelicanRun extends Skirmish {
   cutAt: number | null = null;
   crashedAt: number | null = null;
   aboardAt: number | null = null;
+  /** The horn it blew when it was let go, and when. Only for show: whoever plays the sound picks it. */
+  horn: { is: Horn; at: number; broken: boolean } | null = null;
   readonly fired: Round[] = [];
   readonly incoming: Round[] = [];
   /** What the vehicle itself shoots, once someone is in it. */
