@@ -2,6 +2,7 @@ import { useEffect, useRef, type PointerEvent } from 'react';
 import { AMMO } from '../game/config';
 import type { Game } from '../game/game';
 import type { RearmRun } from '../game/rearm';
+import { TURN_SECONDS } from '../scene/bridge';
 import type { Hangar } from '../scene/hangar';
 import { LOOKS, verdictOn } from './rearm';
 import { showClock } from './clock';
@@ -32,7 +33,7 @@ export function RearmView({ game, hangar, paused, onPause }: Props) {
       last = now;
       const { rearm } = live.current.game;
       if (!rearm) drag.current = null;
-      shown = Math.max(0, Math.min(1, shown + dt * (rearm && (still || rearm.time > 0.7) ? 4 : -6)));
+      shown = Math.max(0, Math.min(1, shown + dt * (rearm && (still || rearm.time > TURN_SECONDS) ? 4 : -6)));
       el.style.opacity = String(shown);
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!rearm || shown === 0) return;
