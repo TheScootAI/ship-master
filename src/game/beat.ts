@@ -1,6 +1,7 @@
 import type { DifficultyId } from './config';
 import { INTRO, Skirmish, type BotKind, type RunResult, type StrikeKind } from './skirmish';
 
+const NEARLY = 0.8; // what a tap that is only close to the beat is worth
 const WAVES = 0.6; // share of the bots that walk in while the tune plays
 
 export type Judged = 'perfect' | 'good' | 'miss';
@@ -102,6 +103,8 @@ export abstract class BeatRun<Rules extends Tempo = Tempo> extends Skirmish {
   }
 
   override get result(): RunResult {
-    return { ...super.result, rhythm: { hits: this.notes.filter((n) => n.judged && n.judged !== 'miss').length, notes: this.notes.length, streak: this.best } };
+    const base = super.result, { notes } = this, perfect = notes.filter((n) => n.judged === 'perfect').length, good = notes.filter((n) => n.judged === 'good').length;
+    // A few loud shells clear the map, so how well time was kept counts as well.
+    return { ...base, score: (base.score * (perfect + good * NEARLY)) / notes.length, rhythm: { hits: perfect + good, notes: notes.length, streak: this.best } };
   }
 }
