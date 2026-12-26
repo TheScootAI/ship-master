@@ -42,8 +42,9 @@ export function CartView({ game, hall, bay, paused, onPause }: Props) {
       bar.current!.style.transform = `scaleX(${left / run.seconds})`;
       clock.current!.textContent = left.toFixed(1);
       dark.current!.style.opacity = String(run.dark);
+      el.classList.toggle('sent', run.phase === 'pod');
       el.classList.toggle('hurry', left < 3 && run.phase !== 'pod');
-      const text = run.phase === 'pod' ? '' : run.atPod ? 'Support weapons skip this part.' : run.y < 9 ? 'Slide to steer. Swerve too hard and the pile tips.' : `${Math.max(0, Math.ceil(run.length - run.y))} m to the pod`;
+      const text = run.phase === 'pod' ? '' : run.atPod ? 'Support weapons get to skip this part.' : run.y < 9 ? 'Slide to steer. Swerve too hard and the pile tips.' : `${Math.max(0, Math.ceil(run.length - run.y))} m to the pod`;
       if (hint.current!.textContent !== text) hint.current!.textContent = text;
     };
     raf = requestAnimationFrame(frame);
@@ -74,7 +75,7 @@ export function CartView({ game, hall, bay, paused, onPause }: Props) {
   const end = (e: PointerEvent) => { if (finger.current?.id === e.pointerId) finger.current = null; };
 
   const run = game.cart, r = run?.result ?? (game.lastLoad?.cargo === 'supplypack' ? game.lastLoad : null), said = r && (run ? run.ended : true) ? verdictOf(r) : null, q = run?.question;
-  const yes = q && <button key="yes" type="button" data-yes onClick={() => run!.answer(true)}>{q.yes}</button>, no = q && <button key="no" type="button" onClick={() => run!.answer(false)}>{q.no}</button>;
+  const yes = q && <button key="yes" type="button" data-yes className={run!.level === 'veteran' ? '' : 'main'} onClick={() => run!.answer(true)}>{q.yes}</button>, no = q && <button key="no" type="button" onClick={() => run!.answer(false)}>{q.no}</button>;
   return (
     <div className="bench cart" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Wheel the backpack to its pod"
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>

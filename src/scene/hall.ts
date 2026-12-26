@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { Fn, color, float, mix, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DOLLY, type Block, type CartRun, type Item } from '../game/cart';
+import { DOLLY, HALL, type Block, type CartRun, type Item } from '../game/cart';
 import type { PartKind } from '../game/parts';
 import { reflections } from './bay';
 import { Person } from './crew';
@@ -10,9 +10,9 @@ import { assemble, block, finish, kit, model, patches, plate, rect, stencil, tur
 import { smooth } from './planet';
 
 const STEP = 4, SLOTS = 16; // meters from one rib of the hall to the next, and how many stretches are kept
-const WALL = 2.42, HIGH = 4.3;
+const WALL = 2.42, HIGH = 5;
 const BED = 0.3, SCALE = 0.42; // the cart's floor, and how big the gear is next to a person
-const WARM = 0xfff0dc;
+const LIGHT = 0xe6eff5; // the ship's lamps are cool; what the crew looks at is warm
 
 const zBlock = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, bevel = 0.015) => block((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, bevel);
 /** A slab along the hall whose cross-section runs from one point to the next. */
@@ -32,8 +32,8 @@ const picture = (c: HTMLCanvasElement) => { const t = new T.CanvasTexture(c); t.
 function paintDeck(): T.Texture {
   const W = 2 * WALL, K = 180, [c, g] = canvas(Math.round(W * K), 8 * K), r = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
   const X = (m: number) => (m + WALL) * K;
-  g.fillStyle = '#5b5852'; g.fillRect(0, 0, c.width, c.height);
-  for (let i = 0; i < 900; i++) { g.globalAlpha = 0.05; g.fillStyle = r(i) > 0.5 ? '#8f8a80' : '#1c1a17'; const s = 10 + r(i + 7) * 120; g.fillRect(r(i + 1) * c.width - s / 2, r(i + 2) * c.height - s / 4, s, s * (0.1 + r(i + 3) * 0.4)); }
+  g.fillStyle = '#454c52'; g.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < 900; i++) { g.globalAlpha = 0.05; g.fillStyle = r(i) > 0.5 ? '#7f8a92' : '#15191c'; const s = 10 + r(i + 7) * 120; g.fillRect(r(i + 1) * c.width - s / 2, r(i + 2) * c.height - s / 4, s, s * (0.1 + r(i + 3) * 0.4)); }
   g.globalAlpha = 1;
   // Plates, two meters long, with their corners cut.
   for (let k = 0; k < 4; k++) for (const [a, b, off] of [[-WALL, -1.05, 0], [-1.05, 1.05, 0.7], [1.05, WALL, 0.3]]) {
@@ -41,7 +41,7 @@ function paintDeck(): T.Texture {
     for (const yy of [y, y - 8 * K]) {
       g.beginPath(); g.moveTo(x0 + 16, yy); g.lineTo(x1 - 16, yy); g.lineTo(x1, yy + 16); g.lineTo(x1, yy + h - 16); g.lineTo(x1 - 16, yy + h); g.lineTo(x0 + 16, yy + h); g.lineTo(x0, yy + h - 16); g.lineTo(x0, yy + 16); g.closePath();
       g.fillStyle = `rgba(${r(k + off) > 0.5 ? '255,250,235' : '0,0,0'},${0.03 + r(k * 3 + off) * 0.06})`; g.fill();
-      g.strokeStyle = '#1a1816'; g.lineWidth = 7; g.stroke(); g.strokeStyle = '#8b867a55'; g.lineWidth = 2; g.stroke();
+      g.strokeStyle = '#12161a'; g.lineWidth = 7; g.stroke(); g.strokeStyle = '#8a969f55'; g.lineWidth = 2; g.stroke();
       g.fillStyle = '#26241f'; for (const [px, py] of [[x0 + 26, yy + 26], [x1 - 26, yy + 26], [x0 + 26, yy + h - 26], [x1 - 26, yy + h - 26]]) { g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill(); }
     }
   }
@@ -59,7 +59,7 @@ function paintDeck(): T.Texture {
   }
   // Lane lines, and years of boots and wheels.
   g.fillStyle = '#d8d5ca'; for (const s of [-1, 1]) g.fillRect(X(s * 1.86) - 7, 0, 14, c.height);
-  g.fillStyle = '#4b4842'; for (let i = 0; i < 1500; i++) { g.globalAlpha = 0.12 + r(i) * 0.3; const across = i % 3 ? (r(i + 4) - 0.5) * 2 * half : (r(i + 5) - 0.5) * 2 * WALL; g.fillRect(X(across), r(i + 6) * c.height, 1 + r(i + 8) * 5, 4 + r(i + 9) * 46); }
+  g.fillStyle = '#3f464b'; for (let i = 0; i < 1500; i++) { g.globalAlpha = 0.04 + r(i) * 0.14; const across = i % 3 ? (r(i + 4) - 0.5) * 2 * half : (r(i + 5) - 0.5) * 2 * WALL; g.fillRect(X(across), r(i + 6) * c.height, 1 + r(i + 8) * 2, 8 + r(i + 9) * 60); }
   g.globalAlpha = 1;
   const t = picture(c);
   t.wrapS = t.wrapT = T.RepeatWrapping;
@@ -87,6 +87,19 @@ function paintFlag(): T.Texture {
 interface Walker { person: Person; block: Block | null; phase: number }
 interface Lost { item: Item; mesh: T.Object3D; vx: number; vy: number; vz: number; spin: number }
 
+/** The inside of the open pod, as you see it from the hall: a lit, ribbed wall with a space the shape of a backpack. */
+function paintPod(): HTMLCanvasElement {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!;
+  c.width = 256; c.height = 470;
+  g.fillStyle = '#2b78bd'; g.fillRect(0, 0, 256, 470);
+  g.fillStyle = '#dfe6e6'; g.fillRect(20, 20, 216, 430);
+  g.fillStyle = '#aab5b8'; for (let x = 32; x < 232; x += 13) g.fillRect(x, 20, 4, 430);
+  for (const [x, y, w, h, r] of [[52, 236, 152, 176, 22], [44, 96, 74, 92, 10], [146, 84, 62, 112, 26]]) {
+    g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = '#10171b'; g.fill(); g.lineWidth = 11; g.strokeStyle = '#f4c531'; g.stroke();
+  }
+  return c;
+}
+
 /** The hall between storage and the pod bay, seen from behind whoever is pushing the cart. */
 export class Hall {
   readonly scene = new T.Scene();
@@ -98,7 +111,8 @@ export class Hall {
   private kit = kit();
   private stretches: T.Group[] = [];
   private strips: T.PointLight[] = [];
-  private key = new T.DirectionalLight(WARM, 1.7);
+  private key = new T.DirectionalLight(LIGHT, 1.7);
+  private fill = new T.HemisphereLight(0xc3cbd0, 0x3a332b, 1.35);
   private cart = new T.Group();
   private pile = new T.Group();
   private wheels: T.Mesh[] = [];
@@ -110,6 +124,7 @@ export class Hall {
   private tools: T.Group[] = [];
   private doors: T.Group[] = [];
   private props = new Map<Block, T.Group>();
+  private marks: T.Mesh[] = [];
   private end = new T.Group();
   private lost: Lost[] = [];
   private shine = uniform(0); // how far the cart has come: the light on the deck follows
@@ -124,12 +139,12 @@ export class Hall {
     scene.fog = new T.Fog(0x14171a, 16, 62);
     scene.environment = reflections();
     scene.environmentIntensity = 0.5;
-    scene.add(new T.HemisphereLight(0xc3cbd0, 0x3a332b, 1.35));
+    scene.add(this.fill);
     const { key } = this;
     key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 3; key.shadow.bias = -0.0008; key.shadow.normalBias = 0.02;
     Object.assign(key.shadow.camera, { left: -4, right: 4, top: 9, bottom: -5, near: 1, far: 18 });
     scene.add(key, key.target);
-    for (let i = 0; i < 4; i++) { const l = new T.PointLight(WARM, 0, 9, 1.5); this.strips.push(l); scene.add(l); }
+    for (let i = 0; i < 4; i++) { const l = new T.PointLight(LIGHT, 0, 9, 1.5); this.strips.push(l); scene.add(l); }
     this.buildDeck(); this.buildWalls(); this.buildCart(); this.buildThings(); this.buildEnd();
   }
 
@@ -137,7 +152,8 @@ export class Hall {
     this.size = { w, h };
     const wide = w / h;
     // Both walls of the lane have to be in the picture where the cart is.
-    this.look.fov = wide < 1 ? Math.min(76, (2 * Math.atan(0.395 / wide * 0.82) * 180) / Math.PI) : 50;
+    this.look.fov = wide < 1 ? Math.min(74, (2 * Math.atan(0.37 / wide * 0.82) * 180) / Math.PI) : 52;
+    this.fill.intensity = wide < 1 ? 1.35 : 2.3; // a wide picture shows more of the walls, away from the lamps
     this.camera.fov = this.look.fov; this.camera.aspect = wide;
     const off = ((this.clear.bottom - this.clear.top) / 2) * 0.6;
     if (off) this.camera.setViewOffset(w, h, 0, off, w, h); else this.camera.clearViewOffset();
@@ -146,7 +162,7 @@ export class Hall {
   /** Where in the hall a page position is, from side to side, at the cart. */
   laneAt(px: number): number { return this.look.x + (px - this.size.w / 2) * this.metersPerPixel; }
   /** How many meters the cart moves for one pixel of the thumb. */
-  get metersPerPixel(): number { return (2 * Math.tan((this.look.fov * Math.PI) / 360) * 5.6 * (this.size.w / this.size.h)) / this.size.w; }
+  get metersPerPixel(): number { return (2 * Math.tan((this.look.fov * Math.PI) / 360) * 6.05 * (this.size.w / this.size.h)) / this.size.w; }
 
   update(run: CartRun, dt: number, still: boolean): void {
     if (run !== this.run) this.begin(run);
@@ -157,7 +173,7 @@ export class Hall {
     this.stretches.forEach((s, j) => { const first = Math.floor((y - 7) / STEP), i = first + ((((j - first) % SLOTS) + SLOTS) % SLOTS); s.position.z = -i * STEP; s.visible = i * STEP < run.length + 1; });
     if (run.blocks.some((b) => b.hitAt !== null && b.hitAt > t - step - 1e-6)) this.bump(1);
     const near = Math.floor((y - 2) / 8);
-    this.strips.forEach((l, j) => { const i = near + ((((j - near) % 4) + 4) % 4), at = i * 8 + 4, ahead = at - y; l.position.set(0, HIGH - 0.5, -at); l.intensity = 9 * smooth(-7, -3, ahead) * smooth(24, 14, ahead); });
+    this.strips.forEach((l, j) => { const i = near + ((((j - near) % 4) + 4) % 4), at = i * 8 + 4, ahead = at - y; l.position.set(0, HIGH - 0.5, -at); l.intensity = 7 * smooth(-7, -3, ahead) * smooth(24, 14, ahead); });
     this.key.position.set(x * 0.3 - 2.2, 8, -y + 1.5); this.key.target.position.set(x * 0.3, 0, -y - 2.5);
 
     const pace = run.speed / run.top, tilt = run.vx * -0.035;
@@ -183,7 +199,7 @@ export class Hall {
     this.jolt *= Math.exp(-dt * 7);
     const bob = still ? 0 : Math.sin(y * 4.5) * 0.012 * pace, shake = still ? 0 : this.jolt * 0.05;
     this.look.x += (x * 0.5 - this.look.x) * Math.min(1, dt * 5);
-    const start = 1 - smooth(0, 1.1, t), back = 4.9 + start * 1.3 + pace * 0.35, up = 3.55 + start * 0.5;
+    const start = 1 - smooth(0, 1.1, t), back = 4.9 + start * 1.3 + pace * 0.35, up = 4.15 + start * 0.25;
     for (const c of [this.camera, this.monitorCamera]) {
       c.position.set(this.look.x + shake * Math.sin(t * 91), up + bob + shake * Math.sin(t * 77), -y + back);
       c.lookAt(this.look.x * 0.9, 0.95, -y - 2.9);
@@ -195,7 +211,7 @@ export class Hall {
   bump(size: number): void { this.jolt = Math.max(this.jolt, size); }
 
   showEverything(): void {
-    for (const g of [...this.stretches, this.end, ...this.crates, ...this.tools, ...this.doors, ...this.guards.map((q) => q.person.body), ...this.walkers.map((w) => w.person.body)]) g.visible = true;
+    for (const g of [...this.stretches, ...this.marks, this.end, ...this.crates, ...this.tools, ...this.doors, ...this.guards.map((q) => q.person.body), ...this.walkers.map((w) => w.person.body)]) g.visible = true;
   }
 
   /** Puts everything in its place for a new run. */
@@ -206,6 +222,9 @@ export class Hall {
     const pools = { crates: [...this.crates], tools: [...this.tools], door: [...this.doors] };
     for (const g of [...this.crates, ...this.tools, ...this.doors]) g.visible = false;
     for (const w of this.walkers) { w.block = null; w.person.body.visible = false; }
+    // Stripes on the deck in front of whatever stands there: the plain part is the way through.
+    const shut = run.blocks.flatMap((b) => (b.kind === 'crew' ? [] : b.kind === 'door' ? [[b, -HALL.half - 0.2, b.from], [b, b.to, HALL.half + 0.2]] : [[b, b.from, b.to]]) as [Block, number, number][]);
+    this.marks.forEach((m, i) => { m.visible = i < shut.length; if (!m.visible) return; const [b, from, to] = shut[i]; m.scale.x = to - from; m.position.set((from + to) / 2, 0.012, -b.y + b.deep + 0.42); });
     for (const b of run.blocks) {
       if (b.kind === 'crew') { const w = this.walkers.find((q) => !q.block); if (w) { w.block = b; w.phase = b.y; } continue; }
       const g = pools[b.kind].shift();
@@ -231,7 +250,7 @@ export class Hall {
   private stack(run: CartRun): void {
     let top = 0.39;
     for (const { kind } of run.items) {
-      const g = this.gear.get(kind)!, size = kind === 'pack' ? SCALE : kind === 'crate' ? 0.46 : 0.5, low = { pack: 1.06, crate: 0.56, grenade: 0.56, stim: 0.16 }[kind as 'pack'], high = { pack: 0.98, crate: 0.44, grenade: 0.56, stim: 0.16 }[kind as 'pack'];
+      const g = this.gear.get(kind)!, size = kind === 'pack' ? SCALE : kind === 'crate' ? 0.46 : kind === 'grenade' ? 0.4 : 0.5, low = { pack: 1.06, crate: 0.56, grenade: 0.56, stim: 0.16 }[kind as 'pack'], high = { pack: 0.98, crate: 0.44, grenade: 0.56, stim: 0.16 }[kind as 'pack'];
       g.scale.setScalar(size); g.rotation.set(0, 0, 0); g.userData.turn = 0;
       g.position.set(kind === 'grenade' ? 0.02 : 0, top + low * size, 0);
       top += (low + high) * size;
@@ -287,7 +306,7 @@ export class Hall {
     deck.metalnessNode = mix(float(0.35), float(0), runner);
     // The strips overhead, smeared in the polished steel.
     const z = positionWorld.z.negate().add(this.shine.mul(0)).div(8).fract().sub(0.5).abs().mul(8);
-    deck.emissiveNode = Fn(() => vec3(1, 0.86, 0.66).mul(smoothstep(1.7, 0, z).pow(2)).mul(smoothstep(WALL, 0.4, positionWorld.x.abs())).mul(mix(float(0.05), float(0.018), runner)).mul(wear.mul(0.6).add(0.5)))();
+    deck.emissiveNode = Fn(() => vec3(0.72, 0.88, 1).mul(smoothstep(1.7, 0, z).pow(2)).mul(smoothstep(WALL, 0.4, positionWorld.x.abs())).mul(mix(float(0.05), float(0.018), runner)).mul(wear.mul(0.6).add(0.5)))();
     const m = new T.Mesh(new T.PlaneGeometry(2 * WALL + 2, 120).rotateX(-Math.PI / 2), deck);
     m.position.z = -45; m.receiveShadow = true;
     this.scene.add(m);
@@ -296,17 +315,17 @@ export class Hall {
   /** One stretch: a rib, and what is on the wall on each side of it. */
   private buildWalls(): void {
     const k = this.kit, hull = finish(0x5d6264, { rough: 0.74, metal: 0.15, worn: 0.3 }), deep = finish(0x2f3436, { rough: 0.8, metal: 0.15, worn: 0.2 }), blue = finish(0x2a4f86, { rough: 0.5, metal: 0.2, worn: 0.7 });
-    const lamp = new T.MeshBasicMaterial({ color: new T.Color(2.6, 2.3, 1.85) }), ember = new T.MeshBasicMaterial({ color: new T.Color(2.4, 1.05, 0.24) });
+    const lamp = new T.MeshBasicMaterial({ color: new T.Color(2.1, 2.35, 2.5) }), cool = new T.MeshBasicMaterial({ color: new T.Color(0.42, 1.15, 1.9) }), ember = new T.MeshBasicMaterial({ color: new T.Color(2.4, 1.05, 0.24) });
     const flag = new T.MeshStandardMaterial({ map: paintFlag(), roughness: 0.95, emissive: 0xffffff, emissiveMap: paintFlag(), emissiveIntensity: 0.16 });
-    const screens = [11, 23, 37, 52].map((s, i) => { const t = picture(paintDisplay(s, (['map', 'rows', 'bars', 'map'] as const)[i])); return new T.MeshBasicMaterial({ map: t, color: i % 2 ? new T.Color(1.25, 1.2, 1.1) : new T.Color(0.55, 1.35, 1.5) }); });
+    const screens = [11, 23, 37, 52].map((s, i) => { const t = picture(paintDisplay(s, (['map', 'rows', 'bars', 'map'] as const)[i])); return new T.MeshBasicMaterial({ map: t, color: i % 2 ? new T.Color(1.25, 1.2, 1.1) : new T.Color(1.35, 0.86, 0.5) }); });
     const halo = new T.MeshBasicMaterial({ map: picture(paintGlow()), color: 0xff9a3c, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false, fog: false });
-    type Side = Partial<Record<'hull' | 'deep' | 'dark' | 'steel' | 'yellow' | 'lamp' | 'ember' | 'blue' | 'black' | 'olive', T.BufferGeometry[]>>;
-    const mats = { hull, deep, blue, lamp, ember, dark: k.dark, steel: k.steel, yellow: k.yellow, black: k.black, olive: k.olive };
-    const Z0 = -STEP + 0.55, Z1 = -0.05; // the wall between two ribs
+    type Side = Partial<Record<'hull' | 'deep' | 'dark' | 'steel' | 'yellow' | 'lamp' | 'ember' | 'cool' | 'blue' | 'black' | 'olive', T.BufferGeometry[]>>;
+    const mats = { hull, deep, blue, lamp, ember, cool, dark: k.dark, steel: k.steel, yellow: k.yellow, black: k.black, olive: k.olive };
+    const Z0 = -STEP, Z1 = 0; // the wall between two ribs
     const wall: Side = { // drawn for the right-hand side
       deep: [slab(WALL + 0.06, 0, WALL + 0.06, 1.95, 0.1, Z0, Z1), slab(WALL + 0.04, 1.9, 1.5, HIGH, 0.1, Z0, Z1)],
       hull: [zBlock(WALL - 0.18, WALL + 0.1, 0, 0.17, Z0, Z1), ...[0, 1, 2].map((i) => slab(WALL - 0.04 - i * 0.27, 2.06 + i * 0.7, WALL - 0.29 - i * 0.27, 2.68 + i * 0.7, 0.05, Z0 + 0.12, Z1 - 0.12, 0.02))],
-      ember: [zBlock(WALL - 0.2, WALL - 0.17, 0.04, 0.075, Z0 + 0.3, Z1 - 0.3, 0)],
+      cool: [zBlock(WALL - 0.21, WALL - 0.17, 0.035, 0.085, Z0 + 0.6, Z1 - 0.6, 0)],
     };
     const pipe = (y: number, x: number, r: number) => turned([[-(Z1 - Z0) / 2, r], [(Z1 - Z0) / 2, r]], 0, 0, 12).rotateY(Math.PI / 2).translate(x, y, (Z0 + Z1) / 2);
     const mid = (Z0 + Z1) / 2;
@@ -333,8 +352,7 @@ export class Hall {
     };
     const built = [[0, 3], [2, 1], [3, 2], [1, 0]].map(([left, right], j) => {
       const list: Side = {
-        hull: [arch(0.5, 0.2, -0.5, 0.02)], dark: [arch(0.3, 0.12, -0.4, -0.08, WALL - 0.3)],
-        ember: [...[-1, 1].map((s) => zBlock(s * (WALL - 0.33) - 0.012, s * (WALL - 0.33) + 0.012, 0.22, 1.5, -0.255, -0.225, 0))],
+        hull: [arch(0.5, 0.2, -0.5, 0.02)], blue: [arch(0.3, 0.12, -0.4, -0.08, WALL - 0.3)],
         deep: [zBlock(-1.6, 1.6, HIGH - 0.02, HIGH + 0.06, -STEP, 0, 0)],
       };
       if (j % 2) list.lamp = [zBlock(-0.95, 0.95, HIGH - 0.2, HIGH - 0.13, -2.08, -1.98, 0)];
@@ -342,6 +360,7 @@ export class Hall {
       add(wall, false); add(wall, true); add(kinds[right].parts, false); add(kinds[left].parts, true);
       const g = new T.Group();
       for (const [m, parts] of Object.entries(list)) { const mesh = new T.Mesh(mergeGeometries(parts)!, mats[m as keyof typeof mats]); mesh.receiveShadow = m === 'hull' || m === 'deep' || m === 'dark'; g.add(mesh); }
+      if (j % 2) for (const s of [-1, 1]) { const m = new T.Mesh(new T.PlaneGeometry(0.56, 1.4), flag); m.position.set(s * 1.32, HIGH - 1.15, 0.05); g.add(m); } // pennants under every other rib
       kinds[right].more?.(g, 1); kinds[left].more?.(g, -1);
       return g;
     });
@@ -369,7 +388,7 @@ export class Hall {
   }
 
   private buildThings(): void {
-    const k = this.kit, shell = finish(0x8b9195, { rough: 0.6, metal: 0.2, worn: 0.6 }), hazard = new T.MeshStandardMaterial({ map: paintHazard(), roughness: 0.65 });
+    const k = this.kit, shell = finish(0xb7bec2, { rough: 0.6, metal: 0.2, worn: 0.6 }), hazard = new T.MeshStandardMaterial({ map: paintHazard(), roughness: 0.65 });
     const add = (g: T.Group, list: T.Group[]) => { g.visible = false; g.traverse((o) => { if (o instanceof T.Mesh) o.castShadow = o.receiveShadow = true; }); this.scene.add(g); list.push(g); };
     const case_ = (x0: number, x1: number, y0: number, y1: number, d: number) => ({
       mid: [zBlock(x0, x1, y0, y1, -d, d, 0.04)],
@@ -406,8 +425,11 @@ export class Hall {
       }
       add(g, this.doors);
     }
+    const paint = new T.MeshStandardNodeMaterial({ roughness: 0.75, transparent: true, depthWrite: false }), band = positionWorld.x.add(positionWorld.z).mul(3.6).fract().sub(0.5).abs();
+    paint.colorNode = mix(color(0x15130d), color(0xe3b01f), smoothstep(0.23, 0.27, band)); paint.opacityNode = patches(positionWorld.xz.mul(1.7)).mul(0.35).add(0.62);
+    for (let i = 0; i < 20; i++) { const m = new T.Mesh(new T.PlaneGeometry(1, 0.42).rotateX(-Math.PI / 2), paint); m.visible = false; m.receiveShadow = true; this.marks.push(m); this.scene.add(m); }
     for (let i = 0; i < 5; i++) {
-      const person = new Person(i);
+      const person = new Person(i, true);
       if (i % 2) { person.body.userData.carries = true; const b = assemble(k, { olive: [zBlock(-0.17, 0.17, 1.02, 1.26, -0.48, -0.2, 0.02)], yellow: [zBlock(-0.12, 0.12, 1.255, 1.27, -0.42, -0.26, 0.004)] }); person.body.add(b); }
       person.body.visible = false; this.scene.add(person.body); this.walkers.push({ person, block: null, phase: 0 });
     }
@@ -416,7 +438,7 @@ export class Hall {
 
   /** The way into the pod bay, with a pod waiting in the light. */
   private buildEnd(): void {
-    const { kit: k, end } = this, hull = finish(0x53595b, { rough: 0.74, metal: 0.15, worn: 0.3 }), glow = new T.MeshBasicMaterial({ color: new T.Color(0.95, 1.25, 1.4), fog: false });
+    const { kit: k, end } = this, hull = finish(0x53595b, { rough: 0.74, metal: 0.15, worn: 0.3 }), glow = new T.MeshBasicMaterial({ map: picture(paintPod()), color: new T.Color(1.1, 1.18, 1.22), fog: false });
     const hole = [[1.45, 0], [1.45, 1.75], [0.85, 2.6], [-0.85, 2.6], [-1.45, 1.75], [-1.45, 0]].map(([x, y]) => ({ x, y })), out = [[3, 0], [3, HIGH + 0.3], [-3, HIGH + 0.3], [-3, 0]].map(([x, y]) => ({ x, y }));
     const add = (g: T.BufferGeometry, m: T.Material) => { const o = new T.Mesh(g, m); end.add(o); return o; };
     add(plate([...hole, ...out.reverse()].reverse(), 0.35, -0.2, 0.05), hull);
@@ -427,10 +449,15 @@ export class Hall {
     const room = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, roughness: 0.8 });
     room.colorNode = color(0x3c4347); room.emissiveNode = vec3(0.16, 0.24, 0.28).mul(smoothstep(0, 0.9, uv().y).mul(0.8).add(0.35));
     const shell = add(new T.CylinderGeometry(3.4, 3.4, 5, 24, 1, true, Math.PI / 2, Math.PI), room); shell.position.set(0, 2.5, -3.6);
-    const body = (g: T.BufferGeometry, m: T.Material) => { const o = add(g, m); o.position.set(0, 1.62, -3.4); o.castShadow = false; return o; };
+    const body = (g: T.BufferGeometry, m: T.Material) => { const o = add(g, m); o.scale.setScalar(0.84); o.position.set(0, 1.36, -3.4); o.castShadow = false; return o; };
     body(new T.CylinderGeometry(0.92, 0.92, 2.7, 28, 1, true, Math.PI * 0.28, Math.PI * 1.44), k.mid); body(new T.CylinderGeometry(0.5, 0.95, 0.5, 28).translate(0, 1.6, 0), finish(0x2b78bd, { rough: 0.45, metal: 0.25, worn: 0.8 }));
     body(new T.PlaneGeometry(1.42, 2.6).translate(0, 0, 0.5), glow);
     for (const s of [-1, 1]) body(new T.CylinderGeometry(0.92, 0.92, 2.7, 10, 1, true, 0, 0.75).rotateY(s > 0 ? 1.1 : -1.85).translate(s * 0.95, 0, 0.55), k.steel);
+    // What holds it, and the lamps beside it.
+    for (const s of [-1, 1]) {
+      add(zBlock(s * 1.12 - 0.13, s * 1.12 + 0.13, 0, 3.4, -4, -3.7, 0.03), k.dark); add(zBlock(s * 0.92 - 0.16, s * 0.92 + 0.16, 0.7, 0.98, -3.75, -3.1, 0.03), k.yellow); add(zBlock(s * 0.92 - 0.16, s * 0.92 + 0.16, 1.8, 2.08, -3.75, -3.1, 0.03), k.yellow);
+      add(zBlock(s * 1.32 - 0.03, s * 1.32 + 0.03, 0.3, 3, -3.9, -3.85, 0), new T.MeshBasicMaterial({ color: new T.Color(0.9, 2, 2.6), fog: false }));
+    }
     const light = new T.PointLight(0xbfe8ff, 16, 14, 1.4); light.position.set(0, 2, -1.2); end.add(light);
     const spill = new T.Mesh(new T.PlaneGeometry(4.4, 7).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: picture(paintGlow()), color: 0x5fa8c8, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false })); spill.position.set(0, 0.02, 1.2); end.add(spill);
     this.scene.add(end);

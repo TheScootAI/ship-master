@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { Game } from '../src/game/game';
 import { CartRun, DOLLY, HALL } from '../src/game/cart';
-import { CART } from '../src/game/config';
+import { CARGO, CART } from '../src/game/config';
 import { drive } from './drive';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
@@ -62,5 +63,28 @@ describe('wheeling a backpack to its pod', () => {
     const run = new CartRun('recruit', 8, 'Almo');
     until(run, () => run.over, () => drive(run));
     expect(run.result).toMatchObject({ missing: [], late: true, seconds: null });
+  });
+});
+
+describe('a backpack on its way', () => {
+  it('launches its pod once every box is answered, and says so', () => {
+    const g = new Game('standard', 5), events: string[] = [];
+    g.onEvent = (e) => events.push(e);
+    g.practiceLoad('supplypack');
+    expect(g.load).toBeNull();
+    expect(g.away).toBe(true);
+    while (g.cart) { if (g.cart.rolling) drive(g.cart); if (g.cart.question) g.cart.answer(true); g.advance(1 / 60); }
+    expect(g.lastLoad).toMatchObject({ cargo: 'supplypack', total: 1 + CARGO.supplypack.standard.length });
+    expect(g.away).toBe(false);
+    expect(events).toEqual(expect.arrayContaining(['cart-go', 'cart-in', 'ask', 'ask-yes', 'hatch', 'pod-away', 'run-done']));
+  });
+  it('sends the pod for the diver who asked, without what fell off', () => {
+    const g = new Game('standard', 5), { id } = g.active;
+    g.lock('supplypack');
+    while (g.cart) g.advance(0.1); // nobody at the cart, nobody at the boxes
+    expect(g.drops).toHaveLength(1);
+    expect(g.drops[0]).toMatchObject({ requestId: id, stratagemId: 'supplypack' });
+    expect(g.lastLoad).toMatchObject({ requestId: id, seconds: null, late: true });
+    expect(g.drops[0].missing).toEqual(g.lastLoad!.missing);
   });
 });

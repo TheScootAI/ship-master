@@ -184,6 +184,8 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 @keyframes pop { from { transform: scale(.8); opacity: 0; } }
 @media (orientation: landscape) { .ask { inset: 0 24.5% 0 auto; margin-block: auto; height: fit-content; translate: 50%; max-width: 44%; } }
 @media (max-height: 480px) { .ask h2 { margin-top: 7px; font-size: 23px; } .ask div { margin-top: 9px; } .ask button { min-height: 48px; } .ask { padding-bottom: 10px; } }
+.ask button.main { color: #14110a; background: var(--lit); border-color: var(--lit); } .ask button.main:active, .ask button.main:focus-visible { background: #fff3a6; }
+.sent :is(.clock, .time, .top button) { visibility: hidden; }
 /* The Airburst's falling arrows: four lanes over the map, and the line they are tapped on. */
 .strike.rhythm { --pad: 74px; } .strike.rhythm .bottom { padding-top: calc(var(--pad) + 20px); }
 .lanes { position: absolute; inset: 0; margin-inline: auto; width: min(100%, 560px); padding-inline: 6px; background: linear-gradient(90deg, #f4de5500, #f4de5526 1px, #0000 1px) 6px 0 / calc((100% - 12px) / 4) 100%; }

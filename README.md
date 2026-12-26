@@ -4,7 +4,11 @@ You run the bridge console of a destroyer in orbit. Divers call from the surface
 
 So far: codes, the launch rack, supply pods, and mini-games for the red strikes. The orbital ones are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Practice them from the start screen.
 
-Blue stratagems send a pod, and it has to be loaded first: turn each part and drop it into the cut-out of its own shape before the hatch closes. The Machine Gun goes with its ammo boxes and belt, the EAT-17 is two launchers and spare rockets, and the Supply Pack is the backpack with an ammo crate, a grenade and a stim. Harder levels pack more and give less time. Whatever is not in stays behind. Green and yellow pods launch by themselves.
+Blue stratagems send a pod, and it has to be loaded first: turn each part and drop it into the cut-out of its own shape before the hatch closes. The Machine Gun goes with its ammo boxes and belt, and the EAT-17 is two launchers and spare rockets. Harder levels pack more and give less time. Whatever is not in stays behind.
+
+Backpacks take longer, as they do in Helldivers 2: the Supply Pack comes from storage on a hand cart. Steer it through the hall without tipping the pile, and then answer every "are you sure?" box at the pod.
+
+Green and yellow pods launch by themselves.
 
 - `src/game` is the game itself: plain TypeScript, seeded, fixed time step, no browser code.
 - `src/game/config.ts` holds every tuning number.

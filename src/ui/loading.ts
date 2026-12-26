@@ -21,7 +21,7 @@ export function verdictOf(r: LoadResult): { title: string; line: string } {
   if (lost('tube')) return { title: 'One launcher', line: `${diver} had better not miss.` };
   if (lost('pack')) return { title: 'No backpack', line: `${diver} is going to need big pockets.` };
   if (missing.length === total - 1 && cargo === 'machinegun') return { title: 'No ammo', line: `${diver} gets a heavy stick.` };
-  return { title: 'Hatch shut', line: `It left without the ${listed(missing)}.` };
+  return { title: 'Pod away', line: `It left without the ${listed(missing)}.` };
 }
 
 /** The end of the line on the bridge: how the pod that is on its way was packed. */
