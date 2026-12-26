@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
-import { CartRun, DOLLY, HALL } from '../src/game/cart';
+import { CartRun, DOLLY, DOOR, HALL, STOP } from '../src/game/cart';
 import { CARGO, CART } from '../src/game/config';
 import { drive } from './drive';
 
@@ -10,9 +10,9 @@ const until = (run: CartRun, done: () => boolean, each: () => void = () => {}) =
 describe('wheeling a backpack to its pod', () => {
   it.each(LEVELS)('%s: every hall can be driven clean, in time', (level) => {
     let clean = 0, longest = 0;
-    for (let seed = 0; seed < 200; seed++) clean += +[2.2, 2.6, 3.2, 4].flatMap((h) => [[h, 9], [h, 0.25]]).some(([hurry, hug]) => { // one of these hands gets it all there
+    for (let seed = 0; seed < 200; seed++) clean += +[2.2, 2.6, 3.2, 4].flatMap((h) => [[h, 9, 0], [h, 0.25, 0], [h, 9, 0.5], [h, 0.25, 0.5]]).some(([hurry, hug, wary]) => { // one of these hands gets it all there
       const run = new CartRun(level, seed, 'Almo');
-      until(run, () => run.phase !== 'roll', () => drive(run, hurry, hug));
+      until(run, () => run.phase !== 'roll', () => drive(run, hurry, hug, wary));
       expect(run.late).toBe(false);
       longest = Math.max(longest, run.time);
       return run.aboard.length === run.items.length;
@@ -63,6 +63,20 @@ describe('wheeling a backpack to its pod', () => {
     const run = new CartRun('recruit', 8, 'Almo');
     until(run, () => run.over, () => drive(run));
     expect(run.result).toMatchObject({ missing: [], late: true, seconds: null });
+  });
+});
+
+describe('the end of the hall', () => {
+  it.each(LEVELS)('%s: fits through the bay door and stops short of the pod', (level) => {
+    for (const side of [-2, 0, 2]) {
+      const run = new CartRun(level, 4, 'Almo');
+      run.blocks.length = 0;
+      until(run, () => run.phase !== 'roll', () => run.steer(side));
+      expect(Math.abs(run.x) + DOLLY.x).toBeLessThan(1.45); // half the door
+      until(run, () => run.phase !== 'in', () => expect(run.y + DOLLY.y).toBeLessThan(run.length + DOOR + 2)); // the pod's shell starts at 2.6
+      expect(run.y).toBeGreaterThan(run.length + STOP - 0.15);
+      expect(run.speed).toBeLessThan(0.7);
+    }
   });
 });
 
