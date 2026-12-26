@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AMMO, REARM, type DifficultyId } from '../src/game/config';
-import { COMES, DECK, RearmRun, deckHalf, type Ammo } from '../src/game/rearm';
+import { COMES, DECK, RearmRun, deckHalf, fromPlane, toPlane, type Ammo } from '../src/game/rearm';
 
 const LEVELS = Object.keys(REARM) as DifficultyId[];
 const wait = (run: RearmRun, seconds: number) => { const e = []; for (let i = 0; i < Math.round(seconds * 60); i++) e.push(...run.step()); return e; };
@@ -11,11 +11,18 @@ function dig(run: RearmRun, a: Ammo): void {
   for (let i = 0; i < 40; i++) {
     const got = run.grab(above(a))!;
     if (got === a) return;
-    run.moveTo({ x: a.x > 0 ? -2.5 : 2.5, y: 1.5, z: a.z > 4.5 ? 2.5 : 6.5 }); wait(run, 0.3); run.release(); wait(run, 0.5);
+    run.moveTo({ x: a.x > 0 ? -2.5 : 2.5, y: 1.5, z: a.z > 2.5 ? 0.5 : 4.5 }); wait(run, 0.3); run.release(); wait(run, 0.5);
   }
   throw new Error('could not reach it');
 }
-const bring = (run: RearmRun, a: Ammo) => { dig(run, a); const p = free(run); run.moveTo({ x: p.x, y: p.y, z: 0.75 }); wait(run, 0.1); };
+const bring = (run: RearmRun, a: Ammo) => { dig(run, a); const p = free(run); run.moveTo(fromPlane({ ...p, z: 0.75 })); wait(run, 0.1); };
+
+it('a place on the plane is the same place in the bay', () => {
+  const p = { x: 1.2, y: 5.1, z: 0.7 }, q = toPlane(fromPlane(p));
+  for (const k of ['x', 'y', 'z'] as const) expect(q[k]).toBeCloseTo(p[k], 6);
+  expect(fromPlane({ x: 0, y: 7, z: 0 }).z).toBeLessThan(fromPlane({ x: 0, y: 1, z: 0 }).z); // her nose is away from you
+  expect(fromPlane({ ...p, z: 1 }).y).toBeLessThan(fromPlane({ ...p, z: 0 }).y); // and her belly is down
+});
 
 describe('the order', () => {
   for (const level of LEVELS) it(`${level}: carries what an Eagle carries, and all of it is on the deck`, () => {

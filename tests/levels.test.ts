@@ -11,7 +11,7 @@ import { MinesRun } from '../src/game/mines';
 import { FrvRun, MechRun } from '../src/game/pelican';
 import { PrecisionRun } from '../src/game/precision';
 import { RailRun } from '../src/game/rail';
-import { COMES, RearmRun } from '../src/game/rearm';
+import { COMES, fromPlane, RearmRun } from '../src/game/rearm';
 import { SalvoRun } from '../src/game/salvo';
 import { WireRun } from '../src/game/wire';
 import { drive } from './drive';
@@ -19,7 +19,7 @@ import { deliver, shellAt } from './pilot';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, RAIL_SECONDS } = config;
+const { FLIGHT, LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, RAIL_SECONDS } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -33,7 +33,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, FLIGHT }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
@@ -62,11 +62,11 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
       if (!r.open) return;
       const { held } = r, spot = r.pylons.find((p) => !p.ammo)!;
       if (held && !r.wants(held.kind)) { if (Math.hypot(r.hand.x - held.x, r.hand.z - held.z) < 0.1 && r.hand !== last) r.release(); return; }
-      if (held) return r.moveTo({ x: spot.x, y: spot.y, z: 0.75 });
+      if (held) return r.moveTo(fromPlane({ x: spot.x, y: spot.y, z: 0.75 }));
       const a = r.ammo.filter((q) => !q.pylon && r.wants(q.kind)).sort((p, q) => q.layer - p.layer)[0];
       if (a) r.grab({ from: { x: a.x, y: 20, z: a.z }, way: { x: 0, y: -1, z: 0 } });
       last = r.hand;
-      if (r.held && r.held !== a) r.moveTo({ x: a.x > 0 ? -2.5 : 2.5, y: 1.5, z: a.z > 4.5 ? 2.5 : 6.5 }); // lay it aside
+      if (r.held && r.held !== a) r.moveTo({ x: a.x > 0 ? -2.5 : 2.5, y: 1.5, z: a.z > 2.5 ? 0.5 : 4.5 }); // lay it aside
     }];
   },
 };

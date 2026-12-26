@@ -169,9 +169,9 @@ export const RAIL: Record<DifficultyId, { closest: number; line: (seed: number) 
  * the blast is (meters), and what it is for. One of `prey` is down there, among the rest.
  */
 export const PRECISION: Record<DifficultyId, { seconds: number; leg: number; feints: number; radius: number; prey: BotKind[]; bots: Partial<Record<BotKind, number>> }> = {
-  recruit: { seconds: Infinity, leg: 1.7, feints: 0, radius: 5.5, prey: ['fabricator', 'tank'], bots: { trooper: 9, berserker: 1, devastator: 1 } },
-  standard: { seconds: 12, leg: 1.2, feints: 0.3, radius: 5.5, prey: ['tank', 'fabricator', 'hulk'], bots: { trooper: 10, berserker: 2, devastator: 2 } },
-  veteran: { seconds: 10, leg: 1, feints: 0.4, radius: 5.5, prey: ['hulk', 'tank'], bots: { trooper: 11, berserker: 3, devastator: 3 } },
+  recruit: { seconds: Infinity, leg: 1.7, feints: 0, radius: 6.5, prey: ['fabricator', 'tank'], bots: { trooper: 9, berserker: 1, devastator: 1 } },
+  standard: { seconds: 12, leg: 1.2, feints: 0.3, radius: 6.5, prey: ['tank', 'fabricator', 'hulk'], bots: { trooper: 10, berserker: 2, devastator: 2 } },
+  veteran: { seconds: 10, leg: 1, feints: 0.4, radius: 6.5, prey: ['hulk', 'tank'], bots: { trooper: 11, berserker: 3, devastator: 3 } },
 };
 
 /**
@@ -270,4 +270,19 @@ export const MINES: Record<DifficultyId, { seconds: number; turn: number; empty:
   recruit: { seconds: Infinity, turn: 9, empty: 4, backs: 0 },
   standard: { seconds: 24, turn: 7.5, empty: 6, backs: 0 },
   veteran: { seconds: 22, turn: 6.2, empty: 7, backs: 2 },
+};
+
+/** A squad has done its job, and wants to go home, after this many calls. */
+export const EXTRACT_AFTER = 8;
+/** What the clock says when a Pelican is called for an extraction. */
+export const EXTRACT_CLOCK = 180;
+/**
+ * Frank's flight to an extraction: real seconds until the clock runs out (Recruit has none), what is on his list
+ * (`chores` long, `each` seconds apiece), how far ahead a peak shows, how long a call rings,
+ * and how long he is left in peace between two interruptions.
+ */
+export const FLIGHT: Record<DifficultyId, { seconds: number; chores: number; each: number; ahead: number; ring: number; peace: [number, number]; wide: number }> = {
+  recruit: { seconds: Infinity, chores: 3, each: 4.6, ahead: 4.2, ring: 2.4, peace: [2.3, 3.1], wide: 1.7 },
+  standard: { seconds: 38, chores: 4, each: 3.8, ahead: 3, ring: 1.25, peace: [1.8, 2.6], wide: 2 },
+  veteran: { seconds: 34, chores: 5, each: 2.8, ahead: 2.5, ring: 0.9, peace: [1.5, 2.4], wide: 2.3 },
 };
