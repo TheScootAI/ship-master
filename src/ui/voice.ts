@@ -132,7 +132,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'cargo-cut': say('frank', 'dropcut', Rank.Alert);
       if (run!.kind === 'frv' && (run as PelicanRun).releasedAt !== null) toot(game, 1.4); // it was as good as down
       return;
-    case 'cargo-crash': if (run!.kind === 'frv') toot(game, 1.4, run!.result.delivery!.smashed);
+    case 'cargo-crash': if (run!.kind === 'frv') toot(game, 0.8, run!.result.delivery!.smashed);
       return;
     case 'hull-hit':
       if (hurt === run!.seed || (run as PelicanRun).hull > 0.5) return;
@@ -144,7 +144,7 @@ export function comment(e: GameEvent, game: Game): void {
       const r = run!.result, all = r.destroyed === r.total;
       if (r.delivery) {
         if (r.burned.length) say('frank', 'dropflat', Rank.Alert);
-        else if (r.delivery.smashed) say('frank', 'dropsmashed', r.delivery.vehicle === 'frv' ? Rank.Talk : Rank.Alert); // the good news about the horn goes first
+        else if (r.delivery.smashed && r.delivery.vehicle === 'mech') say('frank', 'dropsmashed', Rank.Alert); // about the FRV he has better news
         return;
       }
       if (r.eagle) {
