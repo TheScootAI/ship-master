@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, instanceColor, mix, normalWorld, positionLocal, positionView, positionWorld, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, instanceColor, mix, normalLocal, normalWorld, positionLocal, positionView, positionWorld, smoothstep, step, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { sunward } from './bots3d';
 import { SUN } from './outlands';
 import { noiseTexture } from './planet';
@@ -167,6 +167,28 @@ export const paint = Fn(() => {
   const glass = vec3(0.015, 0.02, 0.028).add(vec3(0.5, 0.62, 0.8).mul(rim.mul(0.8).add(0.1)));
   return mix(mix(coat.mul(light()), glass, canopy).add(shine(36, 0.16)).add(vec3(0.4, 0.5, 0.62).mul(rim).mul(0.3)), vec3(4, 1.5, 0.4), hot);
 });
+/**
+ * The Pelican and what it brings: worn paint in the colors of its plates, dirt in long
+ * streaks, bright metal on the edges, and lamps. `skin` holds the color, then the gloss
+ * from 0 to 1, or over 1 how brightly it glows. `power` turns the lamps on.
+ */
+export const enamel = (power: Float | number = 1) => {
+  const m = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
+  m.fragmentNode = Fn(() => {
+    const skin = attribute<'vec4'>('skin', 'vec4'), p = positionLocal, n = normalLocal.abs();
+    // The same grime on every side, whichever way the plate faces.
+    const face = mix(mix(p.xy, p.zy, step(n.z, n.x)), p.xz, step(n.x.max(n.z), n.y));
+    const patch = texture(mottle, face.div(5.3)).rg, streak = texture(mottle, vec2(face.x.mul(0.55), face.y.mul(0.07))).r, speck = texture(mottle, face.mul(0.8)).g;
+    const line = (v: Float, every: number) => float(1).sub(smoothstep(0.006, 0.022, v.div(every).fract().sub(0.5).abs().mul(every)));
+    const seams = line(face.x.add(0.31), 1.24).max(line(face.y.add(0.17), 0.93)).mul(0.42).oneMinus();
+    const grime = patch.r.mul(0.55).add(streak.mul(0.5)).add(speck.mul(0.22)).add(0.34), bare = smoothstep(0.63, 0.7, patch.g.mul(0.6).add(speck.mul(0.42)));
+    const coat = mix(skin.rgb.mul(grime), vec3(0.24, 0.235, 0.225), bare.mul(0.5).mul(smoothstep(0.02, 0.08, skin.g))).mul(seams);
+    const eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().pow(4), gloss = skin.a.min(1), sky = mix(vec3(0.16, 0.13, 0.1), vec3(0.5, 0.56, 0.64), smoothstep(-0.25, 0.4, eye.negate().reflect(normalWorld).y));
+    const lit = coat.mul(light()).add(shine(30, 0.3).mul(gloss)).add(sky.mul(rim.mul(0.7).add(0.045)).mul(gloss));
+    return vec4(mix(lit, skin.rgb.mul(skin.a).mul(power), smoothstep(1.2, 1.6, skin.a)), 1);
+  })();
+  return m;
+};
 /** Light on smoke: `top` is 1 on its sunny side. */
 export const smokeLight = (top: Float): Vec3 => SUNLIGHT.mul(top.mul(0.75).add(0.2)).add(SHADE);
 /** Ragged edges for smoke and fire, about -0.5 to 0.5. Moves with the place, so no two puffs match. */
