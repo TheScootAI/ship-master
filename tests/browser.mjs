@@ -55,6 +55,14 @@ async function confirm(page) {
   await page.waitForSelector('.ask', { timeout: 150000 });
   while (await page.evaluate(() => window.cart.phase === 'ask')) { await page.evaluate(() => document.querySelector('.ask [data-yes]')?.click()); await wait(100); }
 }
+/** Packs a resupply by itself: on Recruit it waits for you, and would wait forever. */
+async function packAll(page) {
+  await page.waitForFunction(() => window.packline?.pack);
+  await page.evaluate(() => {
+    const { pack } = window.packline, step = pack.step.bind(pack);
+    pack.step = () => { if (pack.pose === 'crouch') { if (pack.charge >= (pack.zone[0] + pack.zone[1]) / 2) pack.release(); } else { pack.press(); pack.latch(0); pack.latch(1); } return step(); };
+  });
+}
 const same = (code) => data.find((s) => s.code.join() === code.join());
 
 const only = process.argv[2];
@@ -145,7 +153,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
       await page.waitForSelector('.console:not(.crashed) .arrows', { timeout: 20000 });
       assert.equal(await page.entered(), 0, 'the pad worked while the computer was down');
     }
-    if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); if (pick === 'supplypack') await confirm(page); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
+    if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); if (pick === 'supplypack') await confirm(page); if (pick === 'resupply') await packAll(page); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
     await page.waitForFunction((k) => document.querySelector('.picks dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
@@ -998,7 +1006,7 @@ if (run('keyboard')) {
     }
     if (n === 1) await page.screenshot({ path: `${shots}desktop-decoded.png` });
     await page.keyboard.press('Enter');
-    if (STRIKES.includes(data[want].id)) { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); if (data[want].id === 'supplypack') await confirm(page); }
+    if (STRIKES.includes(data[want].id)) { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); if (data[want].id === 'supplypack') await confirm(page); if (data[want].id === 'resupply') await packAll(page); }
     await page.waitForSelector('.console:not(.away)', { timeout: 60000 });
     await page.waitForSelector('.arrows');
     await wait(100);
