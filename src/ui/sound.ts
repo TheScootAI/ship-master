@@ -435,6 +435,7 @@ export function play(e: GameEvent, step = 0): void {
     case 'ask': [784, 587].forEach((f, i) => tone(f, f, i * 0.09, 0.12, 'triangle', 0.18)); return;
     case 'ask-yes': return tone(880, 1175, 0, 0.09, 'triangle', 0.18);
     case 'ask-no': tone(220, 110, 0, 0.4, 'sawtooth', 0.12); return tone(165, 82, 0.05, 0.4, 'square', 0.08);
+    case 'bay-door': tone(64, 58, 0, 0.8, 'sawtooth', 0.1); rush(420, 260, 0, 0.8, 0.3); rush(3000, 700, 0, 0.14, 0.3); tone(80, 38, 0.8, 0.3, 'square', 0.22); return rush(1400, 200, 0.8, 0.2, 0.4); // a heavy door slides open and stops
     case 'eagle-in': rush(900, 120, 0, 0.7, 0.5); [0.02, 0.11].forEach((t) => { tone(120, 52, t, 0.2, 'square', 0.24); rush(4200, 900, t, 0.06, 0.3); }); return; // two clamps
     case 'ammo-up': tone(240, 360, 0, 0.08, 'triangle', 0.16); return rush(2200, 700, 0, 0.1, 0.18);
     case 'ammo-down': tone(210, 96, 0, 0.16, 'triangle', 0.26); return rush(1900, 240, 0, 0.12, 0.34); // a hollow clonk, and it had better not be more

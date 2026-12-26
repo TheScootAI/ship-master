@@ -12,7 +12,7 @@ import { WireRun } from '../game/wire';
 import { MinesRun } from '../game/mines';
 import { Bay } from './bay';
 import { Battlefield } from './battlefield';
-import { BridgeScene, type ViewRect } from './bridge';
+import { BridgeScene, LEDGE, type ViewRect } from './bridge';
 import { Hall } from './hall';
 import { Hangar } from './hangar';
 import { Range } from './range';
@@ -104,6 +104,7 @@ export class Stage {
     this.room.resize(w, h, view);
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(w, h, false);
+    this.room.beyond.setSize(Math.round(w * pixelRatio * 0.75), Math.round(h * pixelRatio * 0.75));
   }
 
   /**
@@ -129,6 +130,10 @@ export class Stage {
       this.hangar.resize(this.size.w, this.size.h);
       this.hangar.update(visit, 0, true);
       this.hangar.showEverything();
+      // The bridge from behind too, with its door open.
+      this.room.zoom(true, 0.8, false, this.feedMap, true); this.room.bay = this.hangar.gaze; this.room.update(0, true);
+      this.drawBeyond(); this.renderer.setRenderTarget(null); this.roomView.render();
+      this.room.zoom(false, 9, false, this.feedMap);
     } else if (place === 'workshop') {
       const tower = new WireRun('veteran', 1, '');
       this.workshop.resize(this.size.w, this.size.h, tower);
@@ -149,7 +154,7 @@ export class Stage {
       this.field.update(trial, true);
       this.field.showEverything();
     }
-    this.drawFeed();
+    if (place !== 'hangar') this.drawFeed();
     this.view.render();
     this.range.hide();
     this.workshop.hide();
@@ -162,7 +167,7 @@ export class Stage {
    */
   draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | null): void {
     const { room, field, bay, hall, range, hangar, workshop, silo, renderer } = this;
-    room.zoom(!!run, dt, still, this.feedMap);
+    room.zoom(!!run, dt, still, this.feedMap, run instanceof RearmRun);
     if (run) {
       const pod = run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
       this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : 'field';
@@ -180,14 +185,24 @@ export class Stage {
       }
     }
     this.settled.value = 0;
-    if (room.zooming) this.drawFeed();
+    if (room.zooming && !room.turned) this.drawFeed();
+    if (room.turned) room.bay = hangar.gaze;
     room.update(dt, still || (paused && !room.zooming));
+    if (room.turned) this.drawBeyond();
     renderer.setRenderTarget(null);
     this.roomView.render();
   }
 
 
-  close(): void { this.feed.dispose(); this.renderer.dispose(); }
+  close(): void { this.feed.dispose(); this.room.beyond.dispose(); this.renderer.dispose(); }
+
+  /** The bay as seen through the door, from wherever the bridge camera is on its way there. */
+  private drawBeyond(): void {
+    this.hangar.lookFrom(this.room.camera, LEDGE);
+    this.renderer.setRenderTarget(this.room.beyond);
+    this.renderer.render(this.hangar.scene, this.hangar.doorCamera);
+    this.renderer.setRenderTarget(null);
+  }
 
   private drawFeed(): void {
     this.renderer.setRenderTarget(this.feed);

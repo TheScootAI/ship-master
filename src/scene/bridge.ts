@@ -1,7 +1,11 @@
 import * as T from 'three/webgpu';
+import { screenUV, texture } from 'three/tsl';
 import { Rng } from '../game/rng';
 import type { Beam } from '../game/stratagems';
-import { paintBanner, paintBeam, paintCabinet, paintDisplay, paintGlow } from './displays';
+import { Person } from './crew';
+import { paintBanner, paintBeam, paintCabinet, paintDisplay, paintGlow, paintStripes } from './displays';
+import { still as frozen } from './eaglebay';
+import { stencil } from './gear';
 import { Pods, type PodMark } from './pods';
 import { PlanetPainter, horizonAt } from './planet';
 
@@ -14,6 +18,12 @@ const WINDOW_Z = -12;
 /** Which crew screen shows the mini-games: the middle station's left one. */
 const MONITOR = 4;
 const ZOOM_SECONDS = 0.95;
+/** The Eagle's bay is behind you: you turn around in your seat and go back to the door that opens onto it. */
+export const TURN_SECONDS = 1.9;
+const DOOR = { z: 9, half: 2.35, top: 4.35 }, EYE = 2.05;
+/** Where you end up, at the edge of the bay. Stage lays the bay out from here. */
+export const LEDGE = { y: EYE, z: DOOR.z - 0.12 };
+const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /**
  * The bridge as you see it from your seat: the crew pit below, the big
@@ -31,6 +41,10 @@ export class BridgeScene {
   private crew: { body: T.Object3D; head: T.Object3D; phase: number }[] = [];
   private monitor!: { mat: T.MeshBasicMaterial; face: T.Mesh; idle: T.Texture; halo: T.MeshBasicMaterial };
   private near = 0; // 0 in your seat, 1 with the monitor filling the view
+  private behind = false; // on the way to the bay behind you, not to the monitor
+  private leaves: T.Object3D[] = [];
+  private portal!: T.Mesh;
+  private spill = new T.PointLight(0xffe2a8, 0, 11, 1.2);
   private screens: { mat: T.MeshBasicMaterial; phase: number }[] = [];
   private pods = new Pods(this.glow);
   private alarm = new T.PointLight(0xff3a1c, 0, 14, 1.4);
@@ -42,6 +56,9 @@ export class BridgeScene {
   private lastSky = -1;
   private jolt = 0;
   private look = { x: 0, y: 0, tx: 0, ty: 0 };
+
+  /** What you see of the bay through its door. Stage draws it, as large as the page. */
+  readonly beyond = new T.RenderTarget(16, 16, { type: T.HalfFloatType, samples: 4 });
 
   constructor() {
     this.scene.background = new T.Color(0x020304);
@@ -59,10 +76,15 @@ export class BridgeScene {
   get zoomedIn(): boolean { return this.near === 1; }
   get zooming(): boolean { return this.near > 0 && this.near < 1; }
 
-  /** Moves toward the crew monitor, which shows `feed`, or back to your seat. */
-  zoom(inside: boolean, dt: number, still: boolean, feed: T.Texture): void {
-    this.near = still ? +inside : Math.max(0, Math.min(1, this.near + ((inside ? 1 : -1) * dt) / ZOOM_SECONDS));
-    const { mat, idle } = this.monitor, map = this.near > 0 ? feed : idle;
+  /** Whether the way there or back leads through the door behind you. */
+  get turned(): boolean { return this.behind; }
+
+  /** Moves toward the crew monitor, which shows `feed`, or with `behind` to the Eagle's bay, or back to your seat. */
+  zoom(inside: boolean, dt: number, still: boolean, feed: T.Texture, behind = false): void {
+    if (inside && this.near === 0) this.behind = behind;
+    this.near = still ? +inside : Math.max(0, Math.min(1, this.near + ((inside ? 1 : -1) * dt) / (this.behind ? TURN_SECONDS : ZOOM_SECONDS)));
+    if (!inside && this.near === 0) this.behind = false;
+    const { mat, idle } = this.monitor, map = this.near > 0 && !this.behind ? feed : idle;
     if (mat.map !== map) mat.map = map;
   }
 
@@ -119,8 +141,9 @@ export class BridgeScene {
       }
       for (const s of this.screens) s.mat.color.setScalar(0.7 + 0.06 * Math.sin(t * 2.1 + s.phase) + 0.03 * Math.sin(t * 13 + s.phase * 3));
     }
-    if (this.near > 0) this.monitor.mat.color.setScalar(1);
-    this.monitor.halo.opacity = 0.26 * (1 - Math.min(1, this.near * 1.6)); // up close the glow would only fog the picture
+    const close = this.behind ? 0 : this.near;
+    if (close > 0) this.monitor.mat.color.setScalar(1);
+    this.monitor.halo.opacity = 0.26 * (1 - Math.min(1, close * 1.6)); // up close the glow would only fog the picture
 
     this.look.x += (this.look.tx - this.look.x) * Math.min(1, dt * 3);
     this.look.y += (this.look.ty - this.look.y) * Math.min(1, dt * 3);
@@ -129,7 +152,16 @@ export class BridgeScene {
       this.look.x * 0.32 + 0.05 * Math.sin(t * 0.23) + shake * Math.sin(t * 61),
       2.05 - this.look.y * 0.12 + 0.025 * Math.sin(t * 0.37) + shake * Math.sin(t * 73), 0);
     this.camera.lookAt(this.look.x * 0.9, 1.62, WINDOW_Z);
-    if (this.near > 0) {
+    const open = this.behind ? smooth(0.34, 0.74, this.near) : 0;
+    this.leaves.forEach((l, i) => { l.position.x = (i ? 1 : -1) * open * (DOOR.half + 0.25); });
+    this.portal.visible = open > 0;
+    this.spill.intensity = this.behind ? 9 * smooth(0, 0.25, this.near) + 17 * open : 0;
+    if (this.behind && this.near > 0) {
+      // Around over the right shoulder, and on your way before you have quite finished turning.
+      const seat = this.camera.position, turn = smooth(0, 0.6, this.near), go = smooth(0.3, 1, this.near), pitch = Math.asin((1.62 - seat.y) / Math.hypot(WINDOW_Z, 1.62 - seat.y));
+      seat.set(seat.x * (1 - go), T.MathUtils.lerp(seat.y, LEDGE.y, go) + 0.035 * Math.sin(go * Math.PI * 5) * (1 - go), LEDGE.z * go);
+      this.camera.rotation.set(T.MathUtils.lerp(pitch, this.bay.pitch, smooth(0.2, 0.95, this.near)), -Math.PI * turn - this.look.x * 0.075 * (1 - turn), 0, 'YXZ');
+    } else if (this.near > 0) {
       const { face } = this.monitor, n = this.near, ease = n * n * (3 - 2 * n);
       const at = face.getWorldPosition(new T.Vector3());
       const cover = Math.min((0.82 * this.focal()) / this.size.w, (0.56 * this.focal()) / this.size.h);
@@ -142,9 +174,12 @@ export class BridgeScene {
     this.aim();
   }
 
+  /** How the bay is being looked at: how far up, and with how long a lens in pixels. You arrive with the same. */
+  bay = { pitch: 0, focal: 1 };
+
   /** Points the lens so the open part of the page looks down the bridge. */
   private aim(): void {
-    const { w, h } = this.size, v = this.view, focal = this.focal();
+    const { w, h } = this.size, v = this.view, focal = this.behind ? this.focal() * (this.bay.focal / this.focal()) ** smooth(0.3, 1, this.near) : this.focal();
     const seat = 1 - this.near * this.near * (3 - 2 * this.near); // the monitor ends up in the middle of the page
     this.camera.aspect = w / h;
     this.camera.fov = 2 * T.MathUtils.RAD2DEG * Math.atan(h / 2 / focal);
@@ -355,6 +390,62 @@ export class BridgeScene {
     const strip = new T.PointLight(0xdff2ff, 2.2, 3.5, 1.6);
     strip.position.set(0, 0.2, -2.9);
     scene.add(strip);
+    this.buildRear(hull, dark, trim, lamp, banner);
+  }
+
+  /** The part of the bridge behind your seat, up to the blast door of the Eagle's bay. */
+  private buildRear(hull: T.Material, dark: T.Material, trim: T.Material, lamp: T.Material, banner: T.Material): void {
+    const { scene } = this, { z, half, top } = DOOR, stripes = new T.CanvasTexture(paintStripes()), pale = new T.MeshBasicMaterial({ color: 0xffe9b8 }), warm = new T.MeshBasicMaterial({ color: 0xffa640 });
+    const box = (w: number, h: number, d: number, mat: T.Material, x: number, y: number, at: number, parent: T.Object3D = scene) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, at); parent.add(m); return m; };
+    stripes.colorSpace = T.SRGBColorSpace; stripes.wrapS = T.RepeatWrapping; stripes.anisotropy = 4;
+    // Floor with a lit way to the door, roof, and walls that lean in.
+    box(13, 0.12, 13, dark, 0, -0.06, 3.4);
+    for (const s of [-1, 1]) { box(0.06, 0.02, 7.6, warm, s * 1.5, 0.012, 4.9); for (let i = 0; i < 5; i++) box(1.35, 0.03, 1.5, hull, s * 0.72, 0.005, 1.7 + i * 1.62); }
+    box(13, 0.3, 11, dark, 0, 5.4, 4.6);
+    for (const at of [2.2, 5.2, 8]) {
+      box(11, 0.4, 0.45, hull, 0, 5.1, at);
+      for (const s of [-1, 1]) { const rib = box(0.5, 6, 0.5, hull, s * 4.75, 2.5, at); rib.rotation.z = s * 0.16; box(1.5, 0.05, 0.12, pale, s * 1.9, 4.88, at); }
+    }
+    for (const s of [-1, 1]) {
+      const side = box(0.3, 6.4, 11, dark, s * 5.15, 2.5, 4.4); side.rotation.z = s * 0.16;
+      for (const at of [2.9, 4.95]) { const tube = box(0.05, 2.6, 0.09, warm, s * 4.52, 2.9, at); tube.rotation.z = s * 0.16; }
+      for (const at of [3.9, 6.6]) {
+        const tex = new T.CanvasTexture(paintCabinet(60 + at * 10 + s)); tex.colorSpace = T.SRGBColorSpace;
+        box(0.55, 2.1, 1.5, hull, s * 4.5, 1.05, at);
+        const f = new T.Mesh(new T.PlaneGeometry(1.3, 1.9), new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.7 }));
+        f.position.set(s * 4.21, 1.08, at); f.rotation.y = -s * Math.PI / 2; scene.add(f);
+      }
+      const b = new T.Mesh(new T.PlaneGeometry(1.0, 3.2), banner); b.position.set(s * 3.45, 3.05, z - 0.42); b.rotation.y = Math.PI; scene.add(b);
+    }
+    // The wall, with the way through cut out of it.
+    const wall = new T.Shape([[-7, -0.5], [7, -0.5], [7, 6], [-7, 6]].map(([x, y]) => new T.Vector2(x, y))), cut = [[-half, -0.02], [half, -0.02], [half, top - 1.1], [half - 1.1, top], [-half + 1.1, top], [-half, top - 1.1]];
+    wall.holes.push(rounded(cut, 0.12));
+    const w = new T.Mesh(new T.ExtrudeGeometry(wall, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 2 }), hull); w.position.z = z - 0.3; scene.add(w);
+    // Warning stripes around it, and across the sill. A sign over it.
+    const tape = (w: number, h: number, x: number, y: number, at: number, turn = 0, parent: T.Object3D = scene) => {
+      const map = stripes.clone(); map.repeat.set(w / (h * 2), 1); map.needsUpdate = true;
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map, roughness: 0.75 })); m.rotation.set(0, Math.PI, turn); m.position.set(x, y, at); parent.add(m); return m;
+    };
+    for (const s of [-1, 1]) tape(3.1, 0.17, s * (half + 0.24), 1.6, z - 0.395, Math.PI / 2);
+    tape(2.3, 0.17, 0, top + 0.24, z - 0.395);
+    tape(half * 2 - 0.2, 0.42, 0, 0.026, z - 0.72).rotation.set(-Math.PI / 2, 0, 0);
+    const sign = stencil('EAGLE BAY', 1.7, 0.34, '#f2dfa0'); sign.position.set(0, top + 0.62, z - 0.4); sign.rotation.y = Math.PI; scene.add(sign);
+    for (const s of [-1, 1]) box(0.34, 0.12, 0.08, warm, s * 1.25, top + 0.62, z - 0.42);
+    // The two halves of the door slide into the wall.
+    for (const s of [-1, 1]) {
+      const leaf = new T.Group();
+      box(half + 0.02, top + 0.1, 0.16, trim, (s * half) / 2, top / 2, z + 0.12, leaf);
+      for (const y of [0.7, 1.75, 2.8]) box(half - 0.5, 0.75, 0.06, hull, (s * half) / 2, y, z + 0.02, leaf);
+      tape(top - 0.2, 0.2, s * 0.14, top / 2, z + 0.03, Math.PI / 2, leaf);
+      scene.add(leaf); this.leaves.push(leaf);
+    }
+    const view = new T.MeshBasicNodeMaterial({ fog: false });
+    view.colorNode = texture(this.beyond.texture, screenUV);
+    this.portal = new T.Mesh(new T.PlaneGeometry(half * 2 + 0.3, top + 0.4).rotateY(Math.PI).translate(0, top / 2, z + 0.3), view);
+    scene.add(this.portal);
+    this.spill.position.set(0, 3, z - 1.6); scene.add(this.spill);
+    // Two of the deck crew see you off.
+    for (const s of [-1, 1]) { const p = new Person(s < 0 ? 1 : 3, true); p.salute(); p.body.position.set(s * 2.95, 0, z - 1.5); p.body.rotation.y = s * 0.35; scene.add(...frozen(p.body, 0.42)); }
   }
 }
 

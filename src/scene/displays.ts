@@ -101,3 +101,16 @@ export function paintBeam(): HTMLCanvasElement {
   g.putImageData(img, 0, 0);
   return c;
 }
+
+/** Black and yellow warning tape, one repeat of it, scuffed. */
+export function paintStripes(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 64;
+  const g = c.getContext('2d')!, r = new Rng(8);
+  g.fillStyle = '#14130f'; g.fillRect(0, 0, 128, 64);
+  g.fillStyle = '#c08e16';
+  for (const x of [-64, 0, 64, 128]) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 32, 64); g.lineTo(x + 96, 0); g.lineTo(x + 64, 0); g.fill(); }
+  g.fillStyle = '#14130f'; g.globalAlpha = 0.35;
+  for (let i = 0; i < 60; i++) g.fillRect(r.next() * 128, r.next() * 64, 1 + r.next() * 7, 1);
+  return c;
+}
