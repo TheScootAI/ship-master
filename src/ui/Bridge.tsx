@@ -35,7 +35,7 @@ export function Bridge({ game, paused, view, pulse, onStage }: Props) {
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       let raf = 0, last = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', warmAt = Infinity;
-      const cold: Place[] = ['heat', 'daylight', 'bay', 'hall', 'range']; // what still needs its shaders, one a frame
+      const cold: Place[] = ['heat', 'daylight', 'bay', 'hall', 'range', 'silo']; // what still needs its shaders, one a frame
       const layout = () => {
         const v = view.current!.getBoundingClientRect();
         s.resize(innerWidth, innerHeight, { x: v.left, y: v.top, w: v.width, h: v.height }, ratio);
@@ -64,7 +64,7 @@ export function Bridge({ game, paused, view, pulse, onStage }: Props) {
         // Struggling phones get a softer picture instead of a slower one. A new size wipes the canvas, so draw right after.
         slow = gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);
         if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
-        s.draw(Math.min(0.1, gap / 1000), still, p, g.run ?? g.load ?? g.cart ?? g.drill);
+        s.draw(Math.min(0.1, gap / 1000), still, p, g.run ?? g.load ?? g.cart ?? g.drill ?? g.mines);
       };
       const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.room.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
       layout();

@@ -208,3 +208,13 @@ export const CART: Record<DifficultyId, { seconds: number; length: number; speed
   standard: { seconds: 25, length: 90, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
   veteran: { seconds: 24, length: 104, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
 };
+
+/**
+ * Loading a mine pod: seconds before it closes, seconds it takes to turn around once, how many of the
+ * eight holes in each panel are still empty, and how often the turntable changes its mind.
+ */
+export const MINES: Record<DifficultyId, { seconds: number; turn: number; empty: number; backs: number }> = {
+  recruit: { seconds: 22, turn: 9, empty: 4, backs: 0 },
+  standard: { seconds: 24, turn: 7.5, empty: 6, backs: 0 },
+  veteran: { seconds: 26, turn: 6.2, empty: 8, backs: 2 },
+};
