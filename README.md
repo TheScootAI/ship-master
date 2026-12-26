@@ -12,6 +12,8 @@ Backpacks take longer, as they do in Helldivers 2: the Supply Pack comes from st
 
 The Eagle 500kg Bomb is one very large bomb that goes off a moment after it lands. Dive in and drop it like the Airstrike, then swipe to pull up and hit the burners before the shock wave catches Eagle-1.
 
+Eagle-1 herself is one shared model (`src/scene/eagle1.ts`), shaped after the picture of the Eagle-1A on the Helldivers Wiki.
+
 The Patriot Exosuit and the Gunner FRV come by Pelican, and you fly it. Steer to the blue light with your left thumb, hold it over the ring in the wind, hold Lower until the vehicle stands, and then Release. Your right thumb shoots the bots with the cannon under the nose, but it cannot shoot and lower at once. Then the diver climbs in and uses what you brought.
 
 The Resupply is four small boxes with far too much in each, and a crew member who has had eight weeks of training. Hold to crouch and let go in the green to jump on the lid. Too much, and they hit the bar and things pop out: tap those to throw them back. When the lid is down, tap both latches before it opens again. The pod needs one more jump, but not too hard, or the packer goes with it.
@@ -44,6 +46,7 @@ npm run build          # one self-contained dist/index.html
 npm run test:browser   # plays the build in Chrome with real touches
 node tests/loading.mjs # saves pictures of the loading screen and the jump
 node tests/look.mjs    # saves pictures of chosen moments of a strike (see the top of the file)
+node tests/jet.mjs     # saves pictures of Eagle-1 on its own (see the top of the file)
 ```
 
 Pushing to `main` tests, builds and publishes to GitHub Pages.

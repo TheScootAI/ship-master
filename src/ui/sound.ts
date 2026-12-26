@@ -409,8 +409,8 @@ export function play(e: GameEvent, step = 0): void {
     case 'shell-hit': rush(2600, 50, 0, 1.3, 0.75); return tone(90, 26, 0, 0.8, 'square', 0.3);
     case 'lined-up': [880, 1174].forEach((f, i) => tone(f, f, i * 0.08, 0.1, 'triangle', 0.14)); return;
     case 'sighted': [0, 0.06].forEach((t) => tone(1760, 1760, t, 0.045, 'square', 0.075)); return;
-    case 'precision-fire': rush(900, 40, 0, 0.7, 0.6); tone(70, 30, 0, 0.45, 'square', 0.26); return tone(1900, 300, 0.12, 0.62, 'sine', 0.08); // the big gun, then one long whistle
-    case 'precision-hit': rush(3400, 40, 0, 2.2, 0.95); rush(500, 60, 0.12, 1.6, 0.5); tone(64, 20, 0, 1.3, 'square', 0.34); return tone(160, 30, 0, 0.35, 'sawtooth', 0.2);
+    case 'precision-fire': rush(12000, 2500, 0, 0.09, 0.7); return tone(3200, 300, 0, 0.08, 'sawtooth', 0.14); // no whistle: the crack of it, and then it is there
+    case 'precision-hit': rush(14000, 700, 0, 0.12, 1); rush(4200, 34, 0, 2.6, 1); rush(420, 45, 0.1, 2.8, 0.75); tone(110, 18, 0, 1.5, 'square', 0.42); tone(52, 24, 0, 1.9, 'sine', 0.6); return tone(260, 28, 0, 0.3, 'sawtooth', 0.28); // slap, blast, and a long roll of thunder
     case 'over-mark': [0, 0.09, 0.18].forEach((t) => tone(1480, 1480, t, 0.07, 'square', 0.07)); return;
     case 'bombs-away': tone(150, 60, 0, 0.16, 'square', 0.22); return tone(1300, 330, 0.12, 1, 'sine', 0.07); // the clamps, then the whistle
     case 'bomb-hit': rush(2400, 45, 0, 1.2, 0.5); return tone(84, 26, 0, 0.6, 'square', 0.2);

@@ -862,7 +862,8 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
     await wait(1000);
     const sum = +(await page.locator('.slip .sum').innerText()).replace(/\D/g, '');
     await page.screenshot({ path: `${shots}slips-${w}x${h}-${right ? 'right' : 'wrong'}.png` });
-    const cut = await page.evaluate(() => { const b = document.querySelector('.slip').getBoundingClientRect(), chips = document.querySelector('.requests').getBoundingClientRect(), head = document.querySelector('header').getBoundingClientRect(); return [b.left < 0 && 'off the left', b.right > innerWidth && 'off the right', b.top < head.bottom - 8 && 'over the buttons', b.bottom > chips.top + 4 && 'over the calls'].filter(Boolean); });
+    // On the console it prints in the tally panel, under the total, so the windows stay clear for the pod.
+    const cut = await page.evaluate(() => { const box = (q) => document.querySelector(q).getBoundingClientRect(), b = box('.slip'), panel = box('.tally'), total = box('.tally .purse'); return [(b.left < panel.left || b.right > panel.right || b.bottom > panel.bottom) && 'outside the panel', b.top < total.bottom - 6 && 'over the total', b.top < box('.window').bottom && 'over the windows', [...document.querySelectorAll('.slip li')].some((l) => l.scrollWidth > l.clientWidth + 1) && 'cut off'].filter(Boolean); });
     assert.deepEqual(cut, []);
     return sum;
   };
