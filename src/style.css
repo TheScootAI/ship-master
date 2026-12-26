@@ -278,7 +278,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .card h3 { font-size: 16px; font-weight: 700; margin-top: 4px; }
 .level { display: grid; gap: 1px; text-align: left; min-height: 54px; align-content: center; padding: 6px 14px; border: 1px solid var(--mid); color: var(--bone); }
 .level b { font-size: 19px; line-height: 1.15; color: var(--lit); } .level span { font-size: 15px; }
-.practice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .practice .level { min-height: 48px; padding: 6px; text-align: center; } .practice .level:last-child:nth-child(odd) { grid-column: 1 / -1; } .practice.thirds { grid-template-columns: repeat(3, minmax(0, 1fr)); } .practice.thirds .level:last-child:nth-child(odd) { grid-column: auto; } .practice.thirds b { font-size: 17px; } .last-run { font-size: 15px; }
+.practice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .practice .level { min-height: 48px; padding: 6px; text-align: center; } .practice .level:last-child:nth-child(odd) { grid-column: 1 / -1; } .practice.snug { display: flex; flex-wrap: wrap; } .practice.snug .level { flex: 1 0 auto; padding: 6px 12px; } .practice.snug b { font-size: 17px; } .last-run { font-size: 15px; }
 .level.last, .level:hover { background: var(--lit); color: #1b1805; }
 .level.last b, .level:hover b { color: inherit; }
 .go { min-height: 52px; background: var(--lit); color: #1b1805; font-weight: 700; font-size: 19px; }
