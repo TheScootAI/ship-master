@@ -80,6 +80,7 @@ export abstract class PelicanRun extends Skirmish {
   private loadedAt = 0;
   private landedShells = 0;
   private stung = 0;
+  private readonly askew: number;
   private stings: { at: number; much: number; side: number }[] = [];
 
   constructor(level: DifficultyId, seed: number, diver: string, wide = false) {
@@ -91,6 +92,7 @@ export abstract class PelicanRun extends Skirmish {
     this.mark = { x: w / 2, y: h * 0.62 };
     this.aim = { x: this.mark.x, y: this.mark.y - 30 };
     this.craft = { x: this.mark.x + (rng.next() < 0.5 ? -1 : 1) * (15 + rng.next() * 9), y: this.mark.y + FAR, up: HOVER + COMES_IN, vx: 0, vy: -CRUISE, ax: 0, ay: 0, face: 0 };
+    this.askew = this.craft.x < this.mark.x ? 0.62 : -0.62;
     this.gust = Array.from({ length: 4 }, () => rng.next() * 6.283);
     // The squad holds the ground around the light, where the camera can see them.
     const posts = rng.shuffle([[-7.5, -7], [7.5, -8], [-8, 1.5], [8, 2]]);
@@ -125,6 +127,9 @@ export abstract class PelicanRun extends Skirmish {
   /** The clock stops when the cargo is let go. */
   override get secondsLeft(): number { return this.releasedAt === null ? super.secondsLeft : Math.max(0, this.seconds + INTRO - this.releasedAt); }
 
+  /** The arrow keys fly here, and never move the aim. */
+  override slide(): void {}
+
   /** Opens the clamps. Only once the cargo stands on something. */
   release(): void {
     if (!this.grounded || this.flown || !this.firing) return;
@@ -143,7 +148,7 @@ export abstract class PelicanRun extends Skirmish {
     this.answer();
     if (this.releasedAt !== null) this.board(dt);
     this.dangers = !this.flown && g.low < 7.5 ? [{ x: g.x, y: g.y, reach: 4.2 }] : this.cutAt !== null && this.crashedAt === null ? [{ x: g.x, y: g.y, reach: 6 }] : [];
-    if (!this.flown) g.face = c.face * 0.5;
+    if (!this.flown && !this.grounded) g.face = c.face;
   }
 
   private blow(): void {
@@ -248,7 +253,8 @@ export abstract class PelicanRun extends Skirmish {
     if (this.target) this.aim = { x: this.target.x, y: this.target.y };
     const live = this.trigger && !busy, want = live ? Math.max(-1.35, Math.min(1.35, Math.atan2(this.aim.x - c.x, c.y - this.aim.y))) : 0;
     this.gun += Math.max(-9 * dt, Math.min(9 * dt, want - this.gun));
-    const face = live ? want * 0.45 : this.flown ? 0 : clamp(c.vx * 0.03);
+    // It hangs a little askew, which brings the cannon and the cockpit into view, and leans toward whatever it shoots at.
+    const askew = this.askew * this.tilt, face = this.flown ? 0 : askew + (live ? (want - askew) * 0.3 : clamp(c.vx * 0.03));
     c.face += (face - c.face) * Math.min(1, dt * 1.8);
     if (live && this.time >= this.loadedAt && Math.abs(want - this.gun) < 0.12 && this.inReach(this.aim)) {
       this.loadedAt = this.time + RELOAD;
