@@ -149,6 +149,7 @@ export class Battlefield {
   private sightRing!: T.Mesh;
   private sightColor = new T.MeshBasicMaterial({ color: SIGHT.clone(), transparent: true, depthTest: false, depthWrite: false, fog: false });
   private quarry = new T.Group();
+  private burst: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>; // the light of its one shell
   private smolder = 0;
   private answer = new T.Group(); // around the one the railcannon should have hit
   private craters = 0;
@@ -163,6 +164,7 @@ export class Battlefield {
   private run: Strike | null = null;
   private lastTime = 0;
   private shake = 0;
+  private kick = 0; // how far a blow has thrown the camera at the ground
   private dice = new Rng(4);
   private fuses: { at: number; where: T.Vector3; size: number }[] = []; // explosions still to come
   private seen = new Set<Bot>();
@@ -322,6 +324,9 @@ export class Battlefield {
       this.rings.push({ mesh, age, born: -9, size: 1 });
       scene.add(target, closing, body, mesh);
     }
+    this.burst = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glowMap, ...adding }));
+    this.burst.renderOrder = 7;
+    scene.add(this.burst);
     this.reach = flat(dashes(12, 0.965), mark(RED, 0.55));
     // The railcannon: a line of light from the ship to the target, there and gone.
     const streak = new T.MeshBasicNodeMaterial(adding);
@@ -411,7 +416,7 @@ export class Battlefield {
     this.flight.group.visible = this.terrain.outlands.group.visible = this.blast.group.visible = true;
     this.delivery.showEverything();
     for (const c of this.crowds.values()) this.show(c, 1);
-    for (const o of [this.beam, this.spot, this.bolt, this.reach, this.answer, this.sight, this.quarry, this.leash, this.charge, this.aim, this.tracers, ...this.rings.map((q) => q.mesh), ...this.shells.flatMap((q) => [q.mark, q.closing, q.body])]) o.visible = true;
+    for (const o of [this.beam, this.spot, this.burst, this.bolt, this.reach, this.answer, this.sight, this.quarry, this.leash, this.charge, this.aim, this.tracers, ...this.rings.map((q) => q.mesh), ...this.shells.flatMap((q) => [q.mark, q.closing, q.body])]) o.visible = true;
   }
 
   update(run: Strike, still: boolean): void {
@@ -459,7 +464,8 @@ export class Battlefield {
     this.marks(run, t);
 
     const huge = run instanceof HeavyRun && run.blownAt !== null;
-    this.shake *= Math.exp(-dt * (huge ? 2.2 : 5));
+    this.shake *= Math.exp(-dt * (huge ? 2.2 : run instanceof PrecisionRun ? 3.4 : 5));
+    this.kick *= Math.exp(-dt * 4);
     this.flash.value *= Math.exp(-dt * (huge ? 4.5 : 7));
     if (run instanceof EagleRun) {
       this.flight.fly([this.camera, this.monitorCamera], run, t, dt, this.shake, still, this.size.h > this.size.w, (x, y, up) => this.place(run, x, y, up));
@@ -522,13 +528,22 @@ export class Battlefield {
       mark.scale.set(radius * pop, 1, radius * pop);
       const c = radius * (0.16 + 1.35 * (1 - p) ** 1.2);
       closing.scale.set(c, 1, c);
-      const up = left * 135;
+      const up = left * (one ? 1100 : 135);
       body.visible = up < 95;
-      body.scale.setScalar(one ? 1.7 : 1);
+      body.scale.set(one ? 2.6 : 1, one ? 14 : 1, one ? 2.6 : 1); // the big one is only ever a line of light
       body.position.copy(at).addScaledVector(lean, up);
-      if (body.visible) for (let k = 0; k < 2; k++) this.sparks.add({ x: body.position.x + lean.x * (5 + k * 1.2), y: body.position.y + lean.y * (5 + k * 1.2), z: body.position.z + lean.z * (5 + k * 1.2), life: 0.28, size: one ? 2.6 : 1.5, grow: -0.6, r: 1.5, g: 0.62, b: 0.2 });
+      if (body.visible && !one) for (let k = 0; k < 2; k++) this.sparks.add({ x: body.position.x + lean.x * (5 + k * 1.2), y: body.position.y + lean.y * (5 + k * 1.2), z: body.position.z + lean.z * (5 + k * 1.2), life: 0.28, size: 1.5, grow: -0.6, r: 1.5, g: 0.62, b: 0.2 });
     });
-    if (one?.landed) this.crater(one, t);
+    this.burst.visible = !!one?.landed && t - one.shot!.landsAt < 0.9;
+    if (one?.landed) {
+      const since = t - one.shot!.landsAt, at = this.place(run, one.shot!.x, one.shot!.y, 1), hot = Math.exp(-since * 14), warm = Math.exp(-since * 4.5);
+      this.burst.position.copy(at); // at its biggest the moment it lands
+      this.burst.scale.setScalar(one.radius * (5 + 5 * hot));
+      this.burst.material.color.setRGB(1.9 * hot + 0.7 * warm, 1.5 * hot + 0.24 * warm, 1.1 * hot + 0.05 * warm);
+      const { body } = this.shells[0], thin = 1 - since / 0.2; // the line it drew through the air goes last
+      if (thin > 0) { body.visible = true; body.position.copy(at); body.scale.set(2.6 * thin, 18, 2.6 * thin); }
+      this.crater(one, t);
+    }
     if (run instanceof SalvoRun) for (; this.craters < run.landed.length; this.craters++) this.bang(run, run.landed[this.craters].x, run.landed[this.craters].y, run.radius, t);
     for (const q of this.rings) { q.age.value = Math.min(1, (t - q.born) / 0.75); q.mesh.visible = q.age.value < 1; }
   }
@@ -559,21 +574,30 @@ export class Battlefield {
     if (!this.craters) {
       this.craters = 1;
       this.bang(run, x, y, run.radius * 1.15, t);
-      this.shake = 2.1;
-      this.flash.value = 1;
-      this.terrain.laserOn.value = 6;
-      this.ring(at, run.radius * 4.6, t + 0.06);
-      for (let i = 0; i < 70; i++) { // a crown of white-hot dirt
-        const a = d.next() * 6.283, s = 14 + d.next() * 30;
+      this.shake = 3.2;
+      this.kick = 1;
+      this.flash.value = 1.5;
+      this.terrain.laserOn.value = 9;
+      this.ring(at, run.radius * 5.2, t + 0.04);
+      for (let i = 0; i < 54; i++) { // a wall of dust, going out fast
+        const a = (i / 54) * 6.283 + d.next() * 0.1, out = run.radius * (6 + d.next() * 3.5), v = 0.16 + d.next() * 0.1;
+        this.smoke.add({ x: at.x + Math.cos(a) * run.radius * 0.6, y: at.y + 0.7, z: at.z + Math.sin(a) * run.radius * 0.6, vx: Math.cos(a) * out, vy: 1.5 + d.next() * 3, vz: Math.sin(a) * out, life: 1.1 + d.next() * 1.2, size: 2.2, grow: 7, drag: 3.2, r: v * 1.25, g: v, b: v * 0.8 });
+      }
+      for (let i = 0; i < 26; i++) { // and big pieces of the ground
+        const a = d.next() * 6.283, s = 8 + d.next() * 20;
+        this.chunks.add({ x: at.x, y: at.y + 0.8, z: at.z, vx: Math.cos(a) * s, vy: 14 + d.next() * 22, vz: Math.sin(a) * s, life: 60, size: 0.3 + d.next() ** 2 * 0.75, heat: d.next() < 0.4 ? 1.6 : 0.12, ...this.ember(), spin: 6 + d.next() * 9, fall: 30 });
+      }
+      for (let i = 0; i < 90; i++) { // a crown of white-hot dirt
+        const a = d.next() * 6.283, s = 18 + d.next() * 44;
         this.sparks.add({ x: at.x, y: at.y + 1, z: at.z, vx: Math.cos(a) * s, vy: 10 + d.next() * 26, vz: Math.sin(a) * s, life: 0.5 + d.next() * 0.9, size: 0.4 + d.next() * 0.4, fall: 30, drag: 1.1, r: 2.8, g: 1.7, b: 0.8, streak: true });
       }
       for (let i = 0; i < 3; i++) this.fuses.push({ at: t + 0.09 + i * 0.09, where: at.clone().add(new T.Vector3((d.next() - 0.5) * run.radius, 1.5 + i * 2, (d.next() - 0.5) * run.radius)), size: run.radius * (0.42 - i * 0.07) });
     }
     if (since > 2.6 || t <= this.smolder) return;
-    this.smolder = t + 0.03;
-    const a = d.next() * 6.283, out = Math.sqrt(d.next()) * run.radius * 0.45, hot = Math.exp(-since * 1.2);
-    this.smoke.add({ x: at.x + Math.cos(a) * out, y: at.y + 1, z: at.z + Math.sin(a) * out, vx: 1.2 + d.next(), vy: 7 + d.next() * 5, vz: -1.5 - d.next() * 2, life: 1.3 + d.next() * 1.2, size: 1.8, grow: 4.5, drag: 1.1, r: 0.2 + hot * 0.5, g: 0.17 + hot * 0.2, b: 0.15 + hot * 0.05 });
-    this.sparks.add({ x: at.x + Math.cos(a) * out, y: at.y + 0.5, z: at.z + Math.sin(a) * out, vy: 3 + d.next() * 4, life: 0.3 + d.next() * 0.4, size: 1 + d.next(), r: 1.6 * hot + 0.3, g: 0.55 * hot + 0.06, b: 0.12 * hot });
+    this.smolder = t + 0.02;
+    const a = d.next() * 6.283, out = Math.sqrt(d.next()) * run.radius * 0.7, hot = Math.exp(-since * 1.2);
+    this.smoke.add({ x: at.x + Math.cos(a) * out, y: at.y + 1, z: at.z + Math.sin(a) * out, vx: 1.2 + d.next(), vy: 7 + d.next() * 5, vz: -1.5 - d.next() * 2, life: 1.5 + d.next() * 1.4, size: 2.6, grow: 6.5, drag: 1.1, r: 0.2 + hot * 0.5, g: 0.17 + hot * 0.2, b: 0.15 + hot * 0.05 });
+    this.sparks.add({ x: at.x + Math.cos(a) * out, y: at.y + 0.5, z: at.z + Math.sin(a) * out, vy: 3 + d.next() * 4, life: 0.4 + d.next() * 0.5, size: 1.6 + d.next() * 1.6, r: 1.6 * hot + 0.6, g: 0.55 * hot + 0.13, b: 0.12 * hot + 0.02 });
   }
 
   /** One gatling round hitting the ground: a snap of light, a spurt of dirt and a small scar. */
@@ -652,7 +676,7 @@ export class Battlefield {
     this.fuses = [];
     this.craters = this.incoming = this.smolder = 0;
     for (const q of this.rings) q.born = -9;
-    this.shake = this.power.value = this.flash.value = this.terrain.laserOn.value = 0;
+    this.shake = this.kick = this.power.value = this.flash.value = this.terrain.laserOn.value = 0;
     this.dice = new Rng(run.seed);
     this.terrain.reset(run.seed, this.tracks(run));
     this.chunks.clear(); this.sparks.clear(); this.smoke.clear();
@@ -699,10 +723,10 @@ export class Battlefield {
   /** The gunship circles slowly, so nothing ever sits quite still. */
   private fly(t: number, still: boolean): void {
     const sway = still ? 0 : 1, a = 0.05 * Math.sin(t * 0.21) * sway, tilt = TILT + 0.02 * Math.sin(t * 0.33) * sway;
-    const s = still ? 0 : this.shake;
+    const s = still ? 0 : this.shake, far = this.distance * (1 - 0.1 * (still ? 0 : this.kick));
     this.look.set(0.4 * Math.sin(t * 0.4) * sway + s * Math.sin(t * 83), 0, this.slide + 0.4 * Math.cos(t * 0.31) * sway + s * Math.sin(t * 71));
     for (const c of [this.camera, this.monitorCamera]) {
-      c.position.set(this.look.x + Math.sin(a) * Math.sin(tilt) * this.distance, Math.cos(tilt) * this.distance, this.look.z + Math.cos(a) * Math.sin(tilt) * this.distance);
+      c.position.set(this.look.x + Math.sin(a) * Math.sin(tilt) * far, Math.cos(tilt) * far, this.look.z + Math.cos(a) * Math.sin(tilt) * far);
       c.lookAt(this.look);
       c.updateMatrixWorld();
     }
