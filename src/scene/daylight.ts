@@ -163,6 +163,8 @@ export const woods = (usual = 0.1) => still(`woods${usual}`, usual, (odd) => pin
 /** Scraps in the air: dirt and metal, still glowing at first. */
 export const scraps = () => made('scraps', () => vec3(0.085, 0.066, 0.052).mul(light()).add(instanceColor.mul(0.9)));
 
+/** How scorched the jet is. */
+export const burnt = uniform(0);
 /** Eagle-1's paint: grey, with yellow bands, a dark canopy and hot engines. Also on the bombs. */
 export const paint = Fn(() => {
   const p = positionLocal, seam = (v: Float, every: number) => float(1).sub(smoothstep(0.008, 0.028, v.div(every).fract().sub(0.5).abs().mul(every)));
@@ -172,7 +174,11 @@ export const paint = Fn(() => {
   const grey = mix(vec3(0.05, 0.057, 0.068), vec3(0.155, 0.17, 0.185), smoothstep(0.3, 0.72, warm)), coat = mix(grey, vec3(0.5, 0.31, 0.045), band.mul(smoothstep(0.62, 0.7, texture(mottle, p.xz.mul(0.13)).g).mul(0.8).oneMinus())).mul(seams).mul(worn).mul(smoothstep(1.5, 5.6, p.z).mul(smoothstep(2.6, 1.2, p.x.abs())).mul(0.5).oneMinus());
   const eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().pow(4);
   const glass = vec3(0.015, 0.02, 0.028).add(vec3(0.5, 0.62, 0.8).mul(rim.mul(0.8).add(0.1)));
-  return mix(mix(coat.mul(light()), glass, canopy).add(shine(36, 0.16)).add(vec3(0.4, 0.5, 0.62).mul(rim).mul(0.3)), vec3(4, 1.5, 0.4), hot);
+  const soot = smoothstep(0.62, 0.3, texture(mottle, p.xz.mul(0.09)).r.add(p.z.mul(-0.022))).mul(0.85).mul(burnt).oneMinus(); // worst at the back
+  // Against the flash it is a dark shape, with orange only on what faces the fire.
+  const to = glare.at.sub(positionWorld), away = to.length(), blaze = glare.power.div(26).min(1);
+  const fire = vec3(1, 0.4, 0.09).mul(blaze.mul(3).div(away.mul(0.006).add(1))).mul(normalWorld.dot(to.div(away.max(1))).add(0.12).max(0));
+  return mix(mix(coat.mul(light().sub(glareOn(normalWorld))).mul(soot), glass, canopy).mul(blaze.mul(0.6).oneMinus()).add(fire).add(shine(36, 0.16)).add(vec3(0.4, 0.5, 0.62).mul(rim).mul(0.3)), vec3(4, 1.5, 0.4), hot);
 });
 /** Light on smoke: `top` is 1 on its sunny side. */
 export const smokeLight = (top: Float): Vec3 => SUNLIGHT.mul(top.mul(0.75).add(0.2)).add(SHADE);

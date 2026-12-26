@@ -112,6 +112,7 @@ export class Battlefield {
   readonly flash = uniform(0);
   /** 1 when this is a view with your own eyes and not the heat camera. */
   readonly natural = uniform(0);
+  readonly calm = uniform(1); // less glow while the 500kg goes off, or its light would wash out the jet
   private looks: { mesh: T.Mesh; heat: T.Material; day: T.Material }[] = [];
   private shadeDepth = uniform(0.85);
   private glow = paintGlow();
@@ -123,7 +124,6 @@ export class Battlefield {
   private chunks: Swarm;
   private sparks: Swarm;
   private smoke: Swarm;
-  private tips = [new T.Vector3(), new T.Vector3()]; // where the wing tips were a moment ago
   private tracers: T.InstancedMesh;
   private shade: T.InstancedMesh; // soft shadows under everything that walks
   private beam = new T.Group();
@@ -586,6 +586,7 @@ export class Battlefield {
     this.flight.group.visible = this.terrain.outlands.group.visible = flying;
     haze.value = flying ? 0.00145 : 0;
     this.natural.value = flying ? 1 : 0;
+    this.calm.value = 1;
     this.shadeDepth.value = flying ? 0.78 : 0.85;
     (this.tracers.material as T.MeshBasicMaterial).color.copy(flying ? TRACE_DAY : TRACE);
     this.terrain.daylight(flying);
@@ -593,7 +594,7 @@ export class Battlefield {
     this.camera.zoom = this.monitorCamera.zoom = 1;
     this.blast.group.visible = false;
     glare.power.value = 0;
-    this.smoke.mesh.renderOrder = this.sparks.mesh.renderOrder = run instanceof HeavyRun ? 3 : 0; // what trails off the jet is in front of the blast
+    this.smoke.mesh.renderOrder = this.sparks.mesh.renderOrder = run instanceof HeavyRun ? 13 : 0; // in front of the blast, and of the jet when it is on fire
     if (flying) this.flight.begin(run);
   }
 
@@ -836,7 +837,7 @@ export class Battlefield {
       this.craters = 2;
       const at = this.place(run, b.x, b.y, 0);
       this.shake = 0.9;
-      this.flash.value = 3.2;
+      this.flash.value = 1.5;
       this.terrain.blast(at.x, at.z, 13, true);
       for (let i = 0; i < 90; i++) { // half the field goes up with it
         const a = d.next() * 6.283, s = 10 + d.next() * 46;
@@ -845,22 +846,21 @@ export class Battlefield {
     }
     if (dt <= 0 || run.leg === 'home') return;
     const { heading } = run.plane, fx = Math.sin(heading), fz = -Math.cos(heading);
-    for (const s of [0, 1]) { // white lines off the wing tips, from where they were to where they are, until the wave has gone by
-      const tip = this.flight.wingTip(s * 2 - 1), from = this.tips[s], steps = Math.ceil(from.distanceTo(tip) / 0.45);
-      if (run.punchedAt !== null && run.blownAt === null && steps < 20) for (let k = 0; k < steps; k++) {
-        const q = from.clone().lerp(tip, (k + 1) / steps);
-        this.smoke.add({ x: q.x, y: q.y, z: q.z, life: 0.42, size: 0.7, grow: 0.9, r: 0.5, g: 0.5, b: 0.52 });
-      }
-      from.copy(tip);
-    }
     if (run.scrapedAt !== null && t - run.scrapedAt < 0.25) for (let k = 0; k < 4; k++) this.chunks.add({ x: jet.x + (d.next() - 0.5) * 7, y: jet.y - 1, z: jet.z + (d.next() - 0.5) * 7, vx: fx * 20 + (d.next() - 0.5) * 14, vy: 4 + d.next() * 9, vz: fz * 20 + (d.next() - 0.5) * 14, life: 60, size: 0.25 + d.next() * 0.4, heat: 0, spin: 9, fall: 20 }); // tree tops
     if (run.caughtAt === null) return;
     const since = t - run.caughtAt, bad = run.escape === 'caught';
-    if (since < dt * 1.5) { this.shake = bad ? 2.2 : 1.3; this.flash.value = Math.max(this.flash.value, 0.8); }
+    if (since < dt * 1.5) {
+      this.shake = bad ? 2.2 : 1.3;
+      this.flash.value = Math.max(this.flash.value, 0.6);
+      for (let i = 0; bad && i < 12; i++) this.chunks.add({ x: jet.x + (d.next() - 0.5) * 5, y: jet.y, z: jet.z + (d.next() - 0.5) * 5, vx: fx * 60 + (d.next() - 0.5) * 30, vy: (d.next() - 0.3) * 24, vz: fz * 60 + (d.next() - 0.5) * 30, life: 60, size: 0.12 + d.next() * 0.3, heat: 1.2, r: 1.4, g: 0.6, b: 0.14, spin: 14, fall: 22 }); // bits of it
+    }
     for (let k = 0; k < (bad ? 3 : 1); k++) { // it leaves on fire, in torn lumps rather than a tube
       const v = 0.04 + d.next() ** 2 * 0.22, off = () => (d.next() - 0.5) * (bad ? 2.6 : 1), back = d.next() * run.going * dt;
-      this.smoke.add({ x: jet.x - fx * back + off(), y: jet.y - 0.4 + off(), z: jet.z - fz * back + off(), vx: fx * 8 + off() * 2, vy: 1.5 + d.next() * 3, vz: fz * 8 + off() * 2, life: 0.8 + d.next() * 1.3, size: (bad ? 1.1 : 0.6) * (0.6 + d.next()), grow: (bad ? 4.5 : 2.2) * (0.5 + d.next()), r: v * 1.1, g: v, b: v * 0.95 });
-      if (bad && since < 2.6) this.sparks.add({ x: jet.x + (d.next() - 0.5) * 1.6, y: jet.y, z: jet.z + (d.next() - 0.5) * 1.6, vx: fx * 30, vy: 1, vz: fz * 30, life: 0.3 + d.next() * 0.25, size: 1.5 + d.next(), r: 2.2, g: 0.8, b: 0.12 });
+      this.smoke.add({ x: jet.x - fx * back + off(), y: jet.y - 0.4 + off(), z: jet.z - fz * back + off(), vx: fx * run.going * 0.55 + off() * 2, vy: 1.5 + d.next() * 3, vz: fz * run.going * 0.55 + off() * 2, life: 0.8 + d.next() * 1.3, size: (bad ? 1.8 : 0.9) * (0.7 + d.next() * 0.6), grow: (bad ? 4.5 : 2.2) * (0.5 + d.next()), r: v * 1.1, g: v, b: v * 0.95 });
+      if (bad && since < 2.6) { // one engine and that wing are burning
+        const x = 1.5 + d.next() ** 2 * 3.6, p = this.flight.onJet(x, 0.6, 1.4 + d.next() * 2.6);
+        this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: fx * run.going * 0.93, vy: 2 + d.next() * 3, vz: fz * run.going * 0.93, life: 0.25 + d.next() * 0.3, size: (2.6 + d.next() * 2.2) * (1 - x * 0.1), grow: -1, r: 2.4, g: 0.85, b: 0.12 });
+      }
     }
   }
 
@@ -868,6 +868,7 @@ export class Battlefield {
     const b = run.bombs[0], since = run.blownAt === null ? -1 : t - run.blownAt;
     if (!b) return;
     const at = this.place(run, b.x, b.y, 0);
+    this.calm.value = since < 0 ? 1 : 1 - 0.7 * Math.exp(-since * 0.8);
     this.blast.update(at, since, run.wave, run.reach, (dx, dz) => this.terrain.heightAt(at.x + dx, at.z + dz) - at.y, this.camera);
   }
 

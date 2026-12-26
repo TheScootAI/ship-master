@@ -15,7 +15,7 @@ type Kind = 'fire' | 'plume' | 'skirt' | 'front';
 interface Puff { kind: Kind; turn: number; out: number; top: number; wide: number; late: number; pace: number; seed: number }
 type Place = (dx: number, dz: number) => number; // height of the ground this far from the bomb
 
-const COUNT: Record<Kind, number> = { fire: 54, plume: 78, skirt: 34, front: 60 };
+const COUNT: Record<Kind, number> = { fire: 54, plume: 92, skirt: 52, front: 60 };
 const TOTAL = Object.values(COUNT).reduce((a, b) => a + b, 0);
 export const BURNS = 9; // seconds until there is nothing left to draw
 const SIZE = 1.35; // of everything but the wave
@@ -47,7 +47,7 @@ export class Blast {
       const from = vec2(seed.mul(7.31), seed.mul(3.77)), tall = mix(vec2(1, 1), vec2(1.5, 0.55), heat.clamp(0, 1)); // flames are drawn out upward
       const big = texture(mottle, uv().mul(tall).mul(0.2).add(from)), small = texture(mottle, uv().mul(tall).mul(0.47).add(from.yx)), fine = texture(mottle, uv().mul(tall).mul(1.15).sub(from));
       const lump = big.r.mul(0.5).add(small.g.mul(0.32)).add(fine.r.mul(0.18)).sub(0.5).mul(2.3); // about -1 to 1
-      const body = smoothstep(1, 0.3, d.sub(lump.mul(0.75)).add(0.08)).mul(smoothstep(1, 0.7, d));
+      const body = smoothstep(0.96, 0.4, d.sub(lump.mul(0.75)).add(0.08)).mul(smoothstep(1, 0.7, d));
       // Lit like a ball with lumps on it, by the sun and by the fire.
       const face = vec3(at.mul(0.8), float(1).sub(d.mul(d)).max(0).sqrt().add(0.3)).normalize();
       const sun = face.dot(cameraViewMatrix.mul(vec4(sunward, 0)).xyz).mul(0.36).add(0.4).add(big.b.sub(0.5).mul(0.85)).add(small.b.sub(0.5).mul(0.5)).add(fine.b.sub(0.5).mul(0.16)).clamp(0, 1);
@@ -88,7 +88,7 @@ export class Blast {
   /** `since` is seconds from the bang, `wave` how far out the shock wave is, `reach` how far it will get. */
   update(at: T.Vector3, since: number, wave: number, reach: number, ground: Place, camera: T.Camera): void {
     this.group.visible = since >= 0 && since < BURNS;
-    glare.power.value = since < 0 ? 0 : 34 * Math.exp(-since * 1.5) * (1 + 0.12 * Math.sin(since * 41) * Math.sin(since * 23)) + 60 * Math.exp(-since * 9);
+    glare.power.value = since < 0 ? 0 : ramp(0, 0.09, since) * (30 * Math.exp(-since * 1.5) * (1 + 0.12 * Math.sin(since * 41) * Math.sin(since * 23)) + 26 * Math.exp(-since * 7));
     if (!this.group.visible) return;
     this.at.copy(at);
     glare.at.value.copy(at).y += 26;
@@ -124,15 +124,16 @@ export class Blast {
       q.solid = ramp(0, 0.05, s) * (1 - ramp(3.4 + 2.4 * p.late, 6.2 + 2.6 * p.late, s));
     } else if (p.kind === 'plume') { // smoke around and above it, rolling outward as it climbs
       const high = 22 + 108 * p.top ** 0.8, y = high * ease(s, 1.5 * p.pace) + s * 7, curl = ramp(0.55, 1, p.top);
-      const out = (12 + 15 * p.out + curl * 19) * ease(s, 2.2);
-      q.p.set(c * out, y, z * out);
-      q.w = q.h = (11 + (20 + curl * 9) * ease(s, 1.3)) * p.wide;
+      const out = (10 + 17 * p.out + curl * (4 + 15 * p.seed)) * ease(s, 2.2), blown = (y / 100) ** 2 * s * 2.6; // the wind takes the top
+      q.p.set(c * out + blown, y - curl * 26 * p.seed * p.late, z * out - blown * 0.5);
+      q.w = q.h = (9 + (17 + curl * 10) * ease(s, 1.3)) * p.wide * (0.7 + 0.6 * p.late);
       q.roll = (p.seed - 0.5) * s * 0.9;
       q.heat = 1.05 * Math.exp(-s * (1.7 + p.late)) - 0.05;
-      q.dust = 0.08 + 0.34 * p.seed;
+      const sunny = (c * sunward.value.x + z * sunward.value.z) / Math.hypot(sunward.value.x, sunward.value.z);
+      q.dust = 0.04 + 0.22 * p.seed + 0.34 * ramp(-0.5, 0.9, sunny) * (0.5 + 0.5 * p.top); // pale where the sun gets at it, sooty on the other side
       q.solid = 0.94 * ramp(0.02, 0.22, s) * (1 - ramp(4 + 3 * p.late, 7 + 2 * p.late, s));
     } else if (p.kind === 'skirt') { // the thick dust at the foot
-      const out = (24 + 26 * p.out) * ease(s, 2.6 * p.pace);
+      const out = (6 + 48 * p.out) * ease(s, 2.6 * p.pace);
       q.w = (11 + 17 * ease(s, 1.4)) * p.wide; q.h = q.w * 0.72;
       q.p.set(c * out, ground(c * out * SIZE, z * out * SIZE) / SIZE + q.h * 0.26 + s * 0.8, z * out);
       q.heat = 0.9 * Math.exp(-s * 4) - 0.05;

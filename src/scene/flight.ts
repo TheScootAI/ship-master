@@ -3,7 +3,7 @@ import { Fn, float, mx_noise_float, smoothstep, texture, time, uv, vec2, vec3, v
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOMBS, FALL, type EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
-import { paint } from './daylight';
+import { burnt, paint } from './daylight';
 import { smooth } from './planet';
 
 const HIGH = 40; // meters up
@@ -99,6 +99,7 @@ export class Flight {
   private bombs: T.Mesh[];
   private big = new T.Group();
   private fins: T.Mesh[] = [];
+  private vapor: T.Mesh[] = []; // white lines off the wing tips
   private burn = 0; // how far the burners are lit
   private cut = false; // looking back at it from in front of the jet
   private drift = new T.Vector3();
@@ -138,6 +139,18 @@ export class Flight {
       f.position.set(x, 0.08, 5.5); f.rotation.z = roll;
       this.flames.push(f);
       this.jet.add(f);
+    }
+    const mist = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
+    mist.fragmentNode = Fn(() => {
+      const back = uv().y.oneMinus(), off = uv().x.sub(0.5).abs().mul(2);
+      return vec4(vec3(1.15, 1.1, 1.05), float(1).sub(smoothstep(0.1, 1, off)).mul(back.oneMinus().pow(1.7)).mul(smoothstep(0, 0.03, back)).mul(0.6));
+    })();
+    const line = new T.PlaneGeometry(0.55, 34).translate(0, -17, 0).rotateX(-Math.PI / 2);
+    for (const x of [6.3, -6.3]) for (const roll of [0, Math.PI / 2]) {
+      const v = new T.Mesh(line, mist);
+      v.position.set(x, 0, 3.4); v.rotation.z = roll; v.renderOrder = 10; v.visible = false;
+      this.vapor.push(v);
+      this.jet.add(v);
     }
     this.jet.scale.setScalar(SCALE);
     // Its shadow, with the soft edge a shadow has from this high up.
@@ -188,13 +201,16 @@ export class Flight {
 
   get jetAt(): T.Vector3 { return this.jet.position; }
   /** -1 is the left one. */
-  wingTip(side: number): T.Vector3 { return new T.Vector3(side * 6.3, 0, 3).multiplyScalar(SCALE).applyEuler(this.jet.rotation).add(this.jet.position); }
+  wingTip(side: number): T.Vector3 { return this.onJet(side * 6.3, 0, 3); }
+  /** A point on the jet, from its own axes. */
+  onJet(x: number, y: number, z: number): T.Vector3 { return new T.Vector3(x, y, z).multiplyScalar(SCALE).applyEuler(this.jet.rotation).add(this.jet.position); }
 
   begin(run: EagleRun): void {
     this.run = run;
     this.yaw = run.plane.heading;
     this.lift = -1;
-    this.burn = 0;
+    this.burn = burnt.value = 0;
+    for (const v of this.vapor) v.visible = false;
     this.cut = false;
     // The sight is the shape of what will be hit: six circles run together.
     const outline = (r: number) => { const s = new T.Shape(); s.absarc(0, run.half, r, 0, Math.PI, false); s.absarc(0, -run.half, r, Math.PI, 2 * Math.PI, false); return s; };
@@ -229,6 +245,8 @@ export class Flight {
       const roll = clean ? smooth(0.75, 1.65, t - heavy.blownAt!) * Math.PI * 2 : hit > 0 ? bad * (0.9 * Math.sin(hit * 13) * Math.exp(-hit * 1.3) + (bad === 1 ? hit * hit * 1.6 : 0)) : 0;
       this.jet.rotation.z = -plane.bank * BANK - roll + 0.02 * Math.sin(t * 2.3);
       if (hit > 0) this.jet.rotation.x += bad * 0.35 * Math.sin(hit * 9 + 1) * Math.exp(-hit * 1.6);
+      for (const v of this.vapor) { v.visible = this.burn > 0.05 && heavy.caughtAt === null; v.scale.z = this.burn * (heavy.blownAt === null ? 1 : Math.max(0.01, 1 - (t - heavy.blownAt) * 0.7)); }
+      burnt.value = hit < 0 ? 0 : Math.min(1, hit * 5) * (bad === 1 ? 1 : 0.35);
       this.burn += ((heavy.punchedAt === null ? 0 : 1) - this.burn) * Math.min(1, dt * 9);
     }
     const kick = heavy?.punchedAt != null ? Math.exp(-(t - heavy.punchedAt) * 3.5) : 0;

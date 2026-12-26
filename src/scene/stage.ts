@@ -64,7 +64,7 @@ export class Stage {
     const glow = bloom(ground, 0.38, 0.55, 1);
     const heat = this.field.natural.oneMinus(); // the monitor's own look belongs to the heat camera
     const shot = Fn(() => {
-      const raw = ground.rgb.add(glow.rgb.mul(this.settled.mul(0.7).add(0.3))).mul(this.field.flash.mul(heat.mul(0.9).add(0.4)).add(1));
+      const raw = ground.rgb.add(glow.rgb.mul(this.settled.mul(0.7).add(0.3)).mul(this.field.calm)).mul(this.field.flash.mul(heat.mul(0.9).add(0.4)).add(1));
       const picture = mix(raw, mix(vec3(raw.dot(vec3(0.3, 0.6, 0.1))), raw, 1.1).mul(0.88).max(0), this.field.natural);
       const grain = rand(uv().add(vec2(time.mul(0.37).fract(), time.mul(0.73).fract()))).sub(0.5).mul(0.05).mul(heat.mul(0.75).add(0.25));
       const lines = screenCoordinate.y.mul(2.1).sin().mul(0.022).mul(heat).add(1);
