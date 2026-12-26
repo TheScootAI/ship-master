@@ -13,6 +13,8 @@ import { GatlingRun } from '../src/game/gatling';
 import { RhythmRun } from '../src/game/rhythm';
 import { SalvoRun } from '../src/game/salvo';
 import type { StrikeKind } from '../src/game/skirmish';
+import { FrvRun, MechRun, PelicanRun } from '../src/game/pelican';
+import { deliver } from './pilot';
 import { CARGO, type CargoId, type DifficultyId } from '../src/game/config';
 import { Stage } from '../src/scene/stage';
 import { drive } from './drive';
@@ -60,6 +62,7 @@ function steer(run: Strike): void {
   if (run instanceof HeavyRun && run.release) { const since = run.time - run.droppedAt!, [pull, punch] = { auto: [0.5, 0.95], rough: [1, 9], none: [9, 9] }[mood]; if (since > pull) run.pull(); if (since > punch) run.punch(); return; }
   if (run instanceof EagleRun) { run.stick = Math.max(-1, Math.min(1, run.bearing * 2.2)); if (run.miss < 2.5) run.drop(); return; }
   if (run instanceof PrecisionRun) { if (run.time > FIRE_AT && run.on && Math.hypot(run.aim.x - run.target.x, run.aim.y - run.target.y) < 1.2) run.fire(); return; }
+  if (run instanceof PelicanRun) { deliver(run); return; }
   const { laser: l } = run;
   const next = run.bots.filter((b) => b.diedAt === null && run.divers.every((d) => d.burnedAt !== null || Math.hypot(b.x - d.x, b.y - d.y) > run.radius + 1.5))
     .sort((a, b) => Math.hypot(a.x - l.x, a.y - l.y) - Math.hypot(b.x - l.x, b.y - l.y))[0];
@@ -74,9 +77,9 @@ async function shoot(s: Shot): Promise<string[]> {
   stage = await Stage.open(canvas, () => console.log('graphics lost'));
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
-  const run: Strike | LoadRun | CartRun | DrillRun = s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
+  const run: Strike | LoadRun | CartRun | DrillRun = s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
   if (run instanceof CartRun) stage.warmUp('hall');
-  stage.warmUp(run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : s.strike === 'eagle' || s.strike === 'heavy' ? 'daylight' : 'heat');
+  stage.warmUp(run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : ['eagle', 'heavy', 'mech', 'frv'].includes(s.strike) ? 'daylight' : 'heat');
   for (let i = 0; i < 6; i++) { stage.draw(1 / 30, false, false, null); await new Promise((f) => setTimeout(f, 60)); } // let shaders build
   const last = Math.max(...s.times) + (s.after ? 40 : 0);
   let since = 0;

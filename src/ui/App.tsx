@@ -3,10 +3,11 @@ import { CARGO, DIFFICULTIES, SHARED, type CargoId, type DifficultyId } from '..
 import { Game, type GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { LaserRun } from '../game/laser';
+import { PelicanRun } from '../game/pelican';
 import { BeatRun } from '../game/beat';
 import { GatlingRun } from '../game/gatling';
 import { LANES, RhythmRun } from '../game/rhythm';
-import type { StrikeKind } from '../game/skirmish';
+import { nearest, type StrikeKind } from '../game/skirmish';
 import type { Pay } from '../game/pay';
 import { STRATAGEMS, byId, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
@@ -129,7 +130,7 @@ export function App() {
     // During a mini-game the same keys steer for as long as they are held.
     const held = new Set<Arrow>();
     const steer = () => { if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
-    const lift = (e: KeyboardEvent) => { const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
+    const lift = (e: KeyboardEvent) => { if (game.run instanceof PelicanRun) { if (e.key === 'Enter' || e.key === ' ') game.run.lowering = false; if (/^f$/i.test(e.key)) { game.run.trigger = false; game.run.target = null; } } const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
     window.addEventListener('keyup', lift);
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -152,6 +153,14 @@ export function App() {
       if (game.drill) { // from plate to plate, and shoot
         if (dir) { e.preventDefault(); game.drill.look(+(dir === 'right') - +(dir === 'left'), +(dir === 'up') - +(dir === 'down')); }
         else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { if (game.drill.eye) game.drill.shoot(game.drill.eye); else game.drill.look(0, 0); } }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
+      if (game.run instanceof PelicanRun) { // fly with the arrows, hold Enter for the winch and F for the cannon
+        const { run } = game;
+        if (dir) { e.preventDefault(); held.add(dir); steer(); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { if (run.grounded) run.release(); else run.lowering = true; } }
+        else if (/^f$/i.test(e.key)) { run.target = nearest(run.bots.filter((b) => b.diedAt === null && run.inReach(b)), run.mark); run.trigger = !!run.target; }
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }

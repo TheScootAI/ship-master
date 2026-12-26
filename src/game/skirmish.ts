@@ -36,14 +36,16 @@ export interface Diver {
   x: number; y: number; face: number; walked: number;
   heat: number;
   burnedAt: number | null;
+  /** Has climbed into a vehicle, and is out of sight. */
+  aboard?: boolean;
   /** Their corner of the map. They fight around it. */
   home: { x: number; y: number };
   /** Where they are running to, and when they think again. */
   goal: { x: number; y: number }; thinkAt: number;
 }
 
-export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm' | 'gatling' | 'eagle' | 'precision' | 'heavy';
-export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'sighted' | 'precision-fire' | 'precision-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'bomb-stuck' | 'warn' | 'pulled' | 'punched' | 'scraped' | 'big-blast' | 'wave-hit' | 'wave-past' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict';
+export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm' | 'gatling' | 'eagle' | 'precision' | 'heavy' | 'mech' | 'frv';
+export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'sighted' | 'precision-fire' | 'precision-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'bomb-stuck' | 'warn' | 'pulled' | 'punched' | 'scraped' | 'big-blast' | 'wave-hit' | 'wave-past' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict' | 'hovering' | 'winch-on' | 'winch-off' | 'cargo-down' | 'cargo-up' | 'cargo-free' | 'cargo-cut' | 'cargo-crash' | 'cannon' | 'hull-hit' | 'aboard' | 'minigun';
 
 export interface RunResult {
   strike: StrikeKind; diver: string; destroyed: number; total: number;
@@ -58,6 +60,8 @@ export interface RunResult {
   precision?: { target: string; off: number; hit: boolean; byItself: boolean };
   /** 500kg only: how Eagle-1 got away from the blast. */
   escape?: 'clean' | 'singed' | 'caught';
+  /** Pelican only: which vehicle, meters from the beacon to where it stands, how much of the Pelican is left, and whether it was dropped. */
+  delivery?: { vehicle: 'mech' | 'frv'; off: number; hull: number; smashed: boolean; cut: boolean; shotDown: boolean };
   /** Railcannon only: what it hit, what it should have hit, and how long the choice took. No seconds: nobody chose. */
   rail?: { hit: string; largest: string; right: boolean; seconds: number | null };
 }
@@ -98,6 +102,8 @@ export abstract class Skirmish {
   /** The middle of each group of bots. */
   protected groups: { x: number; y: number }[] = [];
   protected offAt: number;
+  /** Killing every bot ends the run. */
+  protected readonly sweeps: boolean = true;
   protected rng: Rng;
   protected events: RunEvent[] = [];
   private after: number;
@@ -164,7 +170,7 @@ export abstract class Skirmish {
     if (this.push.x || this.push.y) this.slide(this.push.x * AIM_SPEED * dt, this.push.y * AIM_SPEED * dt);
     this.strike(dt);
     if (this.time > INTRO * 0.6) { this.moveBots(dt); this.shoulder(); }
-    for (const d of this.divers) if (d.burnedAt === null) this.moveDiver(d, dt);
+    for (const d of this.divers) if (d.burnedAt === null && !d.aboard) this.moveDiver(d, dt);
     if (this.ended && !wasEnded) this.events.push('verdict');
     const happened = this.events; // including what a tap did since the last tick
     this.events = [];
@@ -182,7 +188,7 @@ export abstract class Skirmish {
     b.diedAt = this.time;
     this.events.push(BOTS[b.kind].size > 1.5 ? 'big-kill' : 'kill');
     // Nothing left to hit: finish early.
-    if (this.bots.every((q) => q.diedAt !== null)) this.offAt = Math.min(this.offAt, this.time + 0.3);
+    if (this.sweeps && this.bots.every((q) => q.diedAt !== null)) this.offAt = Math.min(this.offAt, this.time + 0.3);
   }
 
   protected burnDiver(d: Diver): void {
@@ -196,7 +202,7 @@ export abstract class Skirmish {
   }
 
   private moveBots(dt: number): void {
-    const targets = this.divers.filter((d) => d.burnedAt === null);
+    const targets = this.divers.filter((d) => d.burnedAt === null && !d.aboard);
     for (const [i, b] of this.bots.entries()) {
       const { speed, scatters } = BOTS[b.kind];
       if (b.diedAt !== null || !speed || this.waits(i)) continue;

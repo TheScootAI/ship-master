@@ -12,6 +12,8 @@
   { "id": "machinegun", "name": "MG-43 Machine Gun", "beam": "blue", "pod": "blue", "code": ["down", "left", "down", "up", "right"], "cooldown": 480, "fallTime": 4, "blastRadius": 0.02, "minigame": "load", "icon": "machine-gun.svg" },
   { "id": "eat", "name": "EAT-17 Expendable Anti-Tank", "beam": "blue", "pod": "blue", "code": ["down", "down", "left", "up", "right"], "cooldown": 70, "fallTime": 4, "blastRadius": 0.02, "minigame": "load", "icon": "expendable-anti-tank.svg" },
   { "id": "supplypack", "name": "B-1 Supply Pack", "beam": "blue", "pod": "blue", "code": ["down", "left", "down", "up", "up", "down"], "cooldown": 480, "fallTime": 4, "blastRadius": 0.02, "minigame": "cart", "icon": "supply-pack.svg" },
+  { "id": "mech", "name": "EXO-45 Patriot Exosuit", "beam": "blue", "code": ["left", "down", "right", "up", "left", "down", "down"], "cooldown": 420, "fallTime": 4, "blastRadius": 0.03, "minigame": "mech", "icon": "patriot-exosuit.svg" },
+  { "id": "frv", "name": "M-102 Gunner FRV", "beam": "blue", "code": ["left", "down", "right", "down", "right", "down", "up"], "cooldown": 480, "fallTime": 4, "blastRadius": 0.03, "minigame": "frv", "icon": "gunner-frv.svg" },
   { "id": "shield", "name": "FX-12 Shield Generator Relay", "beam": "blue", "pod": "green", "code": ["down", "down", "left", "right", "left", "right"], "cooldown": 90, "fallTime": 4, "blastRadius": 0.02, "minigame": "wave", "icon": "shield-generator-relay.svg" },
   { "id": "sentry", "name": "A/MG-43 Machine Gun Sentry", "beam": "blue", "pod": "green", "code": ["down", "up", "right", "right", "up"], "cooldown": 90, "fallTime": 4, "blastRadius": 0.02, "minigame": "drill", "icon": "machine-gun-sentry.svg" }
 ]
