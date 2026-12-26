@@ -58,6 +58,9 @@ export const LINES = {
     drophurt: ['That was my good wing! Shoot back, would you?', 'They\'re putting holes in my Pelican!'],
     dropcut: ['Can\'t hold it! Letting go!', 'Sorry! Heads up down there!'],
     dropsmashed: ['It\'s, uh, some assembly required.', 'In my defense, gravity was very undemocratic.'],
+    drophorn: ['Somebody kept complaining the horn was too quiet. So I put in a better one.', 'You know who you are. The horn is louder now. Much louder.', 'We got a thousand complaints about the quiet horn. All from one person. Fixed it!', 'I threw out the spare tire to fit a bigger horn. Priorities!', 'The old horn just went beep. Where\'s the liberty in that?', 'The factory horn was far too polite. I fixed that.'],
+    drophonk: ['Six trumpets! I took out the airbags to fit them.', 'That one\'s an antique! Like me!', 'I borrowed that off a train. The train was fine with it.', 'Every honk, a salute. I cried installing it.', 'Can you hear it now? Super Earth can!', 'The first one was the old horn. Hear the difference?'], // one for each of HORNS
+    drophornok: ['Good news! The horn still works!'],
     dropflat: ['Did I just land that on somebody?'],
   },
   crew: {
