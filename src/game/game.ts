@@ -3,6 +3,7 @@ import { CartRun, type CartEvent } from './cart';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
 import { GatlingRun } from './gatling';
+import { HeavyRun } from './heavy';
 import { LaserRun } from './laser';
 import { LoadRun, type LoadEvent, type LoadResult } from './load';
 import type { PartKind } from './parts';
@@ -54,8 +55,8 @@ export interface Drop {
 }
 
 /** The mini-game for a red strike. */
-export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun;
-const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun };
+export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun;
+const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun };
 
 export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RunEvent;
 

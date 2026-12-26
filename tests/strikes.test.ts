@@ -8,6 +8,7 @@ import { RailRun, sizeOf } from '../src/game/rail';
 import { RhythmRun } from '../src/game/rhythm';
 import { SalvoRun } from '../src/game/salvo';
 import { FALL, EagleRun } from '../src/game/eagle';
+import { HeavyRun } from '../src/game/heavy';
 import { GatlingRun } from '../src/game/gatling';
 import { INTRO, type Bot, type RunEvent, type Skirmish } from '../src/game/skirmish';
 
@@ -246,7 +247,7 @@ describe('the Precision Strike', () => {
 });
 
 describe('strikes inside a shift', () => {
-  it.each([['barrage380', 'salvo'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling']] as const)('%s opens its own mini-game', (id, kind) => {
+  it.each([['barrage380', 'salvo'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
     const g = new Game('standard', 7), diver = g.active.diver;
     g.lock(id);
     expect(g.run?.kind).toBe(kind);
@@ -330,6 +331,58 @@ describe('the Eagle run', () => {
     }
     expect(hit).toBeGreaterThan(0);
     expect(run.result.burned).toEqual([]);
+  });
+});
+
+describe('the 500kg run', () => {
+  /** Drops on the beacon, pulls up `pull` seconds after that, and lights the burners `punch` seconds later. */
+  const fly = (pull: number, punch: number) => (r: HeavyRun) => {
+    if (!r.release) { r.stick = Math.max(-1, Math.min(1, r.bearing * 2.5)); if (r.miss < 2.5) r.press(); return; }
+    const since = r.time - r.droppedAt!;
+    if (since > pull) r.pull();
+    if (since > pull + punch) r.press();
+  };
+  const flown = (level: (typeof LEVELS)[number], seed: number, pull: number, punch: number) => { const run = new HeavyRun(level, seed, 'Almo', seed % 2 === 0), events = play(run, fly(pull, punch)); return { run, events, ...run.result }; };
+  it.each(LEVELS)('%s: quick hands get clear, slow ones do not, and it shows in the score', (level) => {
+    let good = 0, slow = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const a = flown(level, seed, 0.45, 0.35), b = flown(level, seed, 1.6, 1.4);
+      expect(a.escape).toBe('clean');
+      expect(a.events).toContain('wave-past');
+      expect(b.escape).not.toBe('clean');
+      expect(b.events).toContain('wave-hit');
+      good += a.score / 20; slow += b.score / 20;
+    }
+    expect(good).toBeGreaterThan(0.85);
+    expect(slow).toBeLessThan(good - 0.25);
+  });
+  it('a bomb nobody runs from catches the jet, on every level', () => {
+    for (const level of LEVELS) for (const [pull, punch] of [[99, 99], [0.4, 99]]) expect(flown(level, 4, pull, punch).escape).not.toBe('clean');
+  });
+  it('sits in the ground before it goes off, and nothing dies until then', () => {
+    const run = new HeavyRun('standard', 4, 'Almo'), hand = fly(0.5, 0.4);
+    while (run.blownAt === null) { expect(run.bots.every((b) => b.diedAt === null)).toBe(true); hand(run); run.step(); }
+    expect(run.blownAt - run.droppedAt!).toBeCloseTo(FALL + run.fuse, 1);
+    expect(run.bots.filter((b) => b.diedAt !== null).length).toBeGreaterThan(run.bots.length / 2);
+  });
+  it('the burners wait until the nose is up, so a double tap on the button does not spoil it', () => {
+    const run = new HeavyRun('standard', 4, 'Almo');
+    while (run.time < 4) run.step();
+    run.press(); run.press();
+    expect(run.punchedAt).toBeNull();
+    expect(run.step()).toContain('not-ready');
+    run.pull(); run.press();
+    expect(run.punchedAt).not.toBeNull();
+  });
+  it('gives the squad time to run', () => {
+    let burned = 0;
+    for (const level of LEVELS) for (let seed = 1; seed <= 20; seed++) burned += flown(level, seed, 0.5, 0.4).burned.length;
+    expect(burned).toBeLessThan(3);
+  });
+  it('never dropped is worth nothing, and still ends', () => {
+    const run = new HeavyRun('veteran', 3, 'Almo'), events = play(run);
+    expect(run.result).toMatchObject({ score: 0, destroyed: 0, eagle: { off: null } });
+    expect(events.at(-1)).toBe('verdict');
   });
 });
 
