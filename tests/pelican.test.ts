@@ -1,3 +1,5 @@
+import { HORNS, hornSeconds, noteAt } from '../src/game/horns';
+import { LINES } from '../src/ui/lines';
 import { describe, expect, it } from 'vitest';
 import { FrvRun, HOVER, MechRun, type PelicanRun } from '../src/game/pelican';
 import type { RunEvent } from '../src/game/skirmish';
@@ -80,5 +82,16 @@ describe('the Pelican delivery', () => {
   it('the same seed always gives the same run', () => {
     const [a, b] = [1, 2].map(() => { const r = new MechRun('standard', 11, 'Firo-Agent'); play(r, deliver); return JSON.stringify([r.result, r.fired.length, r.craft]); });
     expect(a).toBe(b);
+  });
+});
+
+describe('the horns', () => {
+  it('there is a remark for every horn, and no two notes overlap', () => {
+    expect(LINES.frank.drophonk).toHaveLength(HORNS.length);
+    for (const h of HORNS) {
+      h.notes.forEach(([at, len], i) => { expect(noteAt(h, at + len / 2)).toBe(i); if (i) expect(at).toBeGreaterThanOrEqual(h.notes[i - 1][0] + h.notes[i - 1][1] - 1e-9); });
+      expect(hornSeconds(h)).toBeLessThan(2.6);
+      expect(noteAt(h, hornSeconds(h) + 0.01)).toBe(-1);
+    }
   });
 });
