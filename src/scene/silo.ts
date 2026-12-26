@@ -72,6 +72,7 @@ export class Silo {
   private lamps: T.Mesh[] = [];
   private lampOn = new T.Color(3, 0.5, 0.1);
   private boards: T.Mesh[] = [];
+  private hung = new T.Group(); // both of them, and what they hang on
   private run: MinesRun | null = null;
   private jolt = 0;
   private slid = 0;
@@ -137,6 +138,10 @@ export class Silo {
     };
     aim(this.camera, w / h, open, (bottom - top) / 2 / h);
     aim(this.monitorCamera, aspect, 0.95, 0);
+    // The sign hangs where the readouts leave it in sight.
+    const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(0, 1 - (2 * (top + 14)) / h), this.camera);
+    const { origin: o, direction: d } = ray.ray, highest = o.y + (d.y / d.z) * (-2.4 - o.z);
+    this.hung.position.set(run.wide ? -2.6 : 0, Math.min(0, highest - 0.75 - 6.3), 0);
   }
 
   update(run: MinesRun, dt: number, still: boolean): void {
@@ -388,14 +393,15 @@ export class Silo {
     for (let c = -5; c <= 5; c++) shelves.push(block(c * GAP * 3 + GAP * 1.5, 4.6, WALL - 0.05, 0.14, 9.6, 0.3, 0.02));
     add(mergeGeometries(shelves)!, k.mid, scene, false);
     const far = mineParts(false);
-    for (const [g, m] of [[far.dark, new T.MeshStandardMaterial({ color: 0x1b1f21, roughness: 0.6, metalness: 0.5 })], [far.copper, new T.MeshStandardMaterial({ color: 0xa9532f, roughness: 0.45, metalness: 0.7 })], [far.light, new T.MeshBasicMaterial({ color: new T.Color(0.3, 0.025, 0.01) })]] as const) { const o = new T.InstancedMesh(g, m, spots.length); spots.forEach((p, i) => o.setMatrixAt(i, p)); o.frustumCulled = false; scene.add(o); }
+    for (const [g, m] of [[far.dark, new T.MeshStandardMaterial({ color: 0x1b1f21, roughness: 0.6, metalness: 0.5 })], [far.copper, new T.MeshStandardMaterial({ color: 0x8a4a30, roughness: 0.42, metalness: 0.8 })], [far.light, new T.MeshBasicMaterial({ color: new T.Color(0.3, 0.025, 0.01) })]] as const) { const o = new T.InstancedMesh(g, m, spots.length); spots.forEach((p, i) => o.setMatrixAt(i, p)); o.frustumCulled = false; scene.add(o); }
     const glow = new T.MeshBasicMaterial({ color: new T.Color(2.2, 1.7, 0.9) });
     for (const x of [-10.08, -3.36, 3.36, 10.08]) add(block(x, 9.6, WALL + 0.4, 5.4, 0.1, 0.1, 0.01), glow, scene, false);
     // One light for all of it: every light costs a phone time on every pixel.
-    const lamp = new T.PointLight(0xffd9a0, 42, 20, 1.3); lamp.position.set(0, 7.6, WALL + 3.4); scene.add(lamp);
+    const lamp = new T.PointLight(0xffd9a0, 17, 9.5, 1.4); lamp.position.set(0, 7, WALL + 2.8); scene.add(lamp);
     // How well it has been going.
-    for (const days of ['12', '0']) { const b = this.sign(days); b.position.set(-1.98, 6.3, -2.4); b.rotation.set(-0.12, 0.12, days === '0' ? -0.09 : 0.015); this.boards.push(b); scene.add(b); }
-    add(mergeGeometries([-0.62, 0.62].map((x) => new T.CylinderGeometry(0.014, 0.014, 8, 6).translate(-1.98 + x, 10.9, -2.42)))!, k.steel, scene, false);
+    for (const days of ['12', '0']) { const b = this.sign(days); b.position.set(-1.98, 6.3, -2.4); b.rotation.set(-0.12, 0.12, days === '0' ? -0.09 : 0.015); this.boards.push(b); this.hung.add(b); }
+    scene.add(this.hung);
+    add(mergeGeometries([-0.62, 0.62].map((x) => new T.CylinderGeometry(0.014, 0.014, 8, 6).translate(-1.98 + x, 10.9, -2.42)))!, k.steel, this.hung, false);
   }
 
   private sign(days: string): T.Mesh {

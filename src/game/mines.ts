@@ -39,7 +39,7 @@ const OPENS = 1.1; // the camera has arrived and the panels are out
 const FLIGHT = 0.17; // seconds from the belt to a hole
 const JAM = 0.35; // and before the belt has another one, after a drop
 const FOLDS = 0.42, SINKS = 0.75, LEAVES = 1.5; // the panels shut, the column goes down and the lid lands, and the pod is gone
-const DROP_COST = 0.04, QUICK = 0.55; // what a mine on the floor takes off the score, and the share of the time a quick hand needs
+const DROP_COST = 0.04, QUICK = 0.3; // what a mine on the floor takes off the score, and the share of the time a quick hand needs
 const HURRY = 3.6; // how much faster it turns while there is nothing to fill in front of you
 /** How far from the front a panel can still be reached, in radians. */
 export const REACH = 1.12;

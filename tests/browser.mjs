@@ -519,15 +519,15 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
   });
   assert.deepEqual(bad, []);
   const tap = (at) => touch ? Promise.all([page.touch('touchStart', [at]), page.touch('touchEnd', [])]) : page.mouse.click(...at);
-  // Without a graphics chip a page draws a frame or two a second, so the clock and the turntable wait, and
-  // the taps for everything in front go out together. tests/mines.test.ts covers the clock and the turning.
+  // Without a graphics chip a page draws a frame or two a second, and takes one touch in each. So the room stands
+  // still while everything in front is tapped, and goes on after. tests/mines.test.ts covers the clock and the turning.
   const next = () => page.evaluate(() => {
     const { mines, silo } = window.mineroom;
     if (!mines?.open) return null;
     mines.time = Math.min(mines.time, 9);
     const top = document.querySelector('.bench.mines .top').getBoundingClientRect().bottom, low = document.querySelector('.bench.mines .bottom').getBoundingClientRect().top;
     const near = mines.reachable.filter((h) => Math.abs(mines.faces(h.panel)) < 0.8);
-    if (near.length) mines.spin = 0;
+    if (near.length) mines.step = () => [];
     return near.map((h) => { const p = silo.toPage(mines, h); return { id: h.id, at: [p.x, p.y], size: p.size, off: Math.abs(mines.faces(h.panel)) < 0.5 && (p.x < p.size || p.x > innerWidth - p.size || p.y < top || p.y > low) }; });
   });
   if (oops) {
@@ -543,6 +543,7 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
     for (const n of all) { assert.ok(!n.off, `hole ${n.id} is not in view`); smallest = Math.min(smallest, n.size * 2); }
     taps += all.length;
     if (touch) await Promise.all(all.map((n) => tap(n.at))); else for (const n of all) await tap(n.at);
+    await page.evaluate(() => { delete window.mineroom.mines.step; });
     if (taps > 11 && !shot) { shot = true; await page.screenshot({ path: `${name}.png` }); }
   }
   await page.waitForSelector('.mines .verdict', { timeout: 60000 });
@@ -554,6 +555,9 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
   assert.deepEqual(page.errors, []);
   await page.screenshot({ path: `${name}-sheet.png` });
   console.log(`ok  mines ${w}x${h}: ${verdict}. ${said} ${taps} taps, holes from ${Math.round(smallest)} pixels`);
+  await page.context().close();
+}
+
 // 3j. Requisition slips: printed, added to the total, and still there after the page is opened again.
 for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   const page = await open(w, h);

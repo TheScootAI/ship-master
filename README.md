@@ -12,6 +12,8 @@ The other green and yellow pods launch by themselves.
 
 The Machine Gun Sentry (green) has to learn who to shoot first. Steel plates of bots and divers come up on the ship's firing range: tap the bots, leave the divers. Then the whole line-up comes up at once and the sentry shoots by itself, by what you taught it. Shoot a diver and it holds a grudge; let a kind of bot go and it does not know it.
 
+The Anti-Personnel Minefield (green) stands open on a turntable in the mine room, as it does on the ground when it throws its mines: six panels of eight holes around a column. Tap the empty holes as they come by and a mine goes in from the belt. A full panel folds shut. When the time is up it closes with whatever is in it, sinks into its pod and launches. Tap the steel and the mine ends up on the floor.
+
 Every call pays requisition slips: for the right stratagem, for being quick, for a streak, and for how well its mini-game went (the `score` in its result, 0 to 1). The wrong stratagem pays nothing, and practice pays half. The total is kept on the phone. The rates are `PAY` in the config, and a new mini-game only has to end with `settle(score)` in `src/game/game.ts`.
 
 - `src/game` is the game itself: plain TypeScript, seeded, fixed time step, no browser code.

@@ -124,7 +124,6 @@ describe('filling a mine pod', () => {
 });  it('is worth more the fuller and faster it goes, and less for every drop', () => {
     const worth = (pace: number, slips?: number) => { let sum = 0; for (let seed = 0; seed < 12; seed++) { const run = new MinesRun('standard', seed, 'Fibi'); play(run, pace, slips); sum += run.result.score; } return sum / 12; };
     const quick = worth(0.24), good = worth(0.34), clumsy = worth(0.34, 8), slow = worth(1), idle = worth(Infinity);
-    console.log(quick,good,clumsy,slow,idle);
     expect(quick).toBeGreaterThan(good);
     expect(good).toBeGreaterThan(clumsy);
     expect(clumsy).toBeGreaterThan(slow);
