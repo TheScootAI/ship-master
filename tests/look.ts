@@ -7,6 +7,7 @@ import { CartRun } from '../src/game/cart';
 import { LoadRun } from '../src/game/load';
 import { DrillRun } from '../src/game/drill';
 import { EagleRun } from '../src/game/eagle';
+import { HeavyRun } from '../src/game/heavy';
 import { GatlingRun } from '../src/game/gatling';
 import { RhythmRun } from '../src/game/rhythm';
 import { SalvoRun } from '../src/game/salvo';
@@ -18,9 +19,10 @@ import { Stage } from '../src/scene/stage';
 import { drive, mind } from './drive';
 import { FrankRun } from '../src/game/frank';
 
-interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'frank'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'frank'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; after?: boolean; leave?: boolean }
 
 let stage: Stage | null = null;
+let mood: Shot['steer'] = 'auto';
 
 /** Loads the pod one part after another, at a person's pace: up, turned on the way, and in. */
 function pack(run: LoadRun): void {
@@ -55,6 +57,7 @@ function steer(run: Strike): void {
     if (best && run.loaded === 1) { run.aimAt(best.x, best.y); run.fire(); }
     return;
   }
+  if (run instanceof HeavyRun && run.release) { const since = run.time - run.droppedAt!, [pull, punch] = { auto: [0.5, 0.95], rough: [1, 9], none: [9, 9] }[mood]; if (since > pull) run.pull(); if (since > punch) run.punch(); return; }
   if (run instanceof EagleRun) { run.stick = Math.max(-1, Math.min(1, run.bearing * 2.2)); if (run.miss < 2.5) run.drop(); return; }
   if (run instanceof PelicanRun) { deliver(run); return; }
   const { laser: l } = run;
@@ -64,21 +67,24 @@ function steer(run: Strike): void {
 }
 
 async function shoot(s: Shot): Promise<string[]> {
+  mood = s.steer;
   const canvas = document.createElement('canvas');
   document.body.replaceChildren(canvas);
   stage?.close();
   stage = await Stage.open(canvas, () => console.log('graphics lost'));
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
-  const run: Strike | LoadRun | CartRun | DrillRun | FrankRun = s.strike === 'frank' ? new FrankRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, mech: MechRun, frv: FrvRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
+  const run: Strike | LoadRun | CartRun | DrillRun | FrankRun = s.strike === 'frank' ? new FrankRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
   if (run instanceof CartRun) stage.warmUp('hall');
-  stage.warmUp(run instanceof FrankRun ? 'frank' : run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : ['eagle', 'mech', 'frv'].includes(s.strike) ? 'daylight' : 'heat');
+  stage.warmUp(run instanceof FrankRun ? 'frank' : run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : ['eagle', 'heavy', 'mech', 'frv'].includes(s.strike) ? 'daylight' : 'heat');
   for (let i = 0; i < 6; i++) { stage.draw(1 / 30, false, false, null); await new Promise((f) => setTimeout(f, 60)); } // let shaders build
-  const last = Math.max(...s.times);
+  const last = Math.max(...s.times) + (s.after ? 40 : 0);
   let since = 0;
   for (let tick = 0; tick <= Math.round(last * 60); tick++) {
-    if (tick) { if (run instanceof CartRun) wheel(run, s.steer === 'rough'); else if (run instanceof FrankRun) { if (s.steer === 'auto') mind(run); } else if (s.steer === 'auto') { if (run instanceof DrillRun) teach(run); else if (run instanceof LoadRun) pack(run); else steer(run); } run.step(); since += 1 / 60; }
-    const wanted = s.times.some((t) => Math.round(t * 60) === tick);
+    if (tick) { if (run instanceof CartRun) wheel(run, s.steer === 'rough'); else if (run instanceof FrankRun) { if (s.steer === 'auto') mind(run); } else if (s.steer === 'auto' || run instanceof HeavyRun) { if (run instanceof DrillRun) teach(run); else if (run instanceof LoadRun) pack(run); else steer(run); } run.step(); since += 1 / 60; }
+    const zero = !s.after ? 0 : run instanceof EagleRun && run.droppedAt !== null ? Math.round(run.droppedAt * 60) : Infinity; // times can count from the drop
+    if (tick - zero > Math.round(Math.max(...s.times) * 60)) break;
+    const wanted = s.times.some((t) => Math.round(t * 60) === tick - zero);
     const inside = s.leave ? !run.over : true;
     if (!wanted && since < 0.05) continue;
     if (wanted) {

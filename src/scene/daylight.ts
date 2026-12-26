@@ -20,7 +20,7 @@ const SUNLIGHT = vec3(4.2, 2.95, 1.75), SHADE = vec3(0.21, 0.3, 0.46), BOUNCE = 
 export const haze = uniform(0);
 
 /** Soft noise that repeats without a seam, far cheaper than working it out per pixel: two kinds in red and green, and in blue how the red one is lit from the sun's side. */
-const mottle = (() => {
+export const mottle = (() => {
   const N = 256, a = noiseTexture(301), b = noiseTexture(302), d = new Uint8Array(N * N * 4);
   const sx = SUN.x * 5.5, sz = SUN.z * 5.5;
   for (let i = 0; i < N * N; i++) {
@@ -81,11 +81,18 @@ export const sky = Fn(([dir]: [Vec3]) => {
   return mix(clear, mix(cloud, air(dir), up.mul(-7).exp()), thick.mul(0.88)).add(vec3(1.4, 0.85, 0.42).mul(sun.pow(24)).mul(0.45)).add(vec3(5, 4, 2.6).mul(smoothstep(0.9993, 0.9997, sun)));
 }, { dir: 'vec3', return: 'vec3' });
 
+/** The light of one enormous explosion, for everything near it. */
+export const glare = { at: uniform(new T.Vector3()), power: uniform(0) };
+const glareOn = (normal: Vec3): Vec3 => {
+  const to = glare.at.sub(positionWorld), far = to.length();
+  return vec3(1, 0.6, 0.2).mul(glare.power.div(far.mul(far).mul(0.00055).add(1))).mul(normal.dot(to.div(far.max(1))).mul(0.7).add(0.3).max(0.06));
+};
+
 /** What light does to a surface. `open` is 0 where something keeps the sun off it. */
 export const light = (open: Float | number = 1, wrap = 0): Vec3 => {
   const cloud = smoothstep(0.47, 0.62, noise(positionWorld.xz.add(time.mul(5)), 1500).g).mul(0.62).oneMinus();
   const sun = normalWorld.dot(sunward).add(wrap).div(1 + wrap).max(0).mul(open).mul(cloud);
-  return SUNLIGHT.mul(sun).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5)));
+  return SUNLIGHT.mul(sun).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
 };
 
 /** Bare ground, dry grass, rock on the steep parts, a dirt road, and snow up high. */
@@ -160,6 +167,8 @@ export const woods = (usual = 0.1) => still(`woods${usual}`, usual, (odd) => pin
 /** Scraps in the air: dirt and metal, still glowing at first. */
 export const scraps = () => made('scraps', () => vec3(0.085, 0.066, 0.052).mul(light()).add(instanceColor.mul(0.9)));
 
+/** How scorched the jet is. */
+export const burnt = uniform(0);
 /** Eagle-1's paint: grey, with yellow bands, a dark canopy and hot engines. Also on the bombs. */
 export const paint = Fn(() => {
   const p = positionLocal, seam = (v: Float, every: number) => float(1).sub(smoothstep(0.008, 0.028, v.div(every).fract().sub(0.5).abs().mul(every)));
@@ -169,7 +178,11 @@ export const paint = Fn(() => {
   const grey = mix(vec3(0.05, 0.057, 0.068), vec3(0.155, 0.17, 0.185), smoothstep(0.3, 0.72, warm)), coat = mix(grey, vec3(0.5, 0.31, 0.045), band.mul(smoothstep(0.62, 0.7, texture(mottle, p.xz.mul(0.13)).g).mul(0.8).oneMinus())).mul(seams).mul(worn).mul(smoothstep(1.5, 5.6, p.z).mul(smoothstep(2.6, 1.2, p.x.abs())).mul(0.5).oneMinus());
   const eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().pow(4);
   const glass = vec3(0.015, 0.02, 0.028).add(vec3(0.5, 0.62, 0.8).mul(rim.mul(0.8).add(0.1)));
-  return mix(mix(coat.mul(light()), glass, canopy).add(shine(36, 0.16)).add(vec3(0.4, 0.5, 0.62).mul(rim).mul(0.3)), vec3(4, 1.5, 0.4), hot);
+  const soot = smoothstep(0.62, 0.3, texture(mottle, p.xz.mul(0.09)).r.add(p.z.mul(-0.022))).mul(0.85).mul(burnt).oneMinus(); // worst at the back
+  // Against the flash it is a dark shape, with orange only on what faces the fire.
+  const to = glare.at.sub(positionWorld), away = to.length(), blaze = glare.power.div(26).min(1);
+  const fire = vec3(1, 0.4, 0.09).mul(blaze.mul(3).div(away.mul(0.006).add(1))).mul(normalWorld.dot(to.div(away.max(1))).add(0.12).max(0));
+  return mix(mix(coat.mul(light().sub(glareOn(normalWorld))).mul(soot), glass, canopy).mul(blaze.mul(0.6).oneMinus()).add(fire).add(shine(36, 0.16)).add(vec3(0.4, 0.5, 0.62).mul(rim).mul(0.3)), vec3(4, 1.5, 0.4), hot);
 });
 /**
  * The Pelican and what it brings: worn paint in the colors of its plates, dirt in long

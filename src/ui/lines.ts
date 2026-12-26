@@ -48,7 +48,7 @@ const DIVERS = {
 type Intro = Record<StrikeKind, string[]>;
 const intros: Intro = {
   laser: ['Orbital laser online. You have control.'], salvo: ['380 barrage ready. Pick your spots.'], rail: ['Railcannon charged.'],
-  gatling: ['Gatling loaded. Keep the beat.'], rhythm: ['Airburst ready. Keep time.'], eagle: ['Connecting you to Eagle One.'], mech: ['Exosuit on the hook. You have the Pelican.'], frv: ['Vehicle on the hook. You have the Pelican.'],
+  gatling: ['Gatling loaded. Keep the beat.'], rhythm: ['Airburst ready. Keep time.'], eagle: ['Connecting you to Eagle One.'], heavy: ['Five hundred kilogram bomb. Please stand well back.'], mech: ['Exosuit on the hook. You have the Pelican.'], frv: ['Vehicle on the hook. You have the Pelican.'],
 };
 export const LINES = {
   ...DIVERS,
@@ -98,6 +98,11 @@ export const LINES = {
     near: ['Close enough! I\'m counting it.', 'They\'ll still feel the freedom!', 'Democracy has a wide blast radius!'],
     miss: ['Well, that hill had it coming.', 'That dirt was plotting against Super Earth.', 'I have liberated a very dangerous bush.'],
     burned: ['Uh, was that one of ours?', 'Tell them I\'m sorry. Really loudly.', 'Friendly freedom! Sorry! Friendly freedom!', 'They gave everything for democracy.'],
+    bigorder: ['Eagle One! I brought the big one!', 'Five hundred kilos of democracy, coming through!', 'One bomb. One very large bomb. Point me at it!'],
+    bigaway: ['Big one\'s away! Pull up! Pull up!', 'It\'s lit! Get me out of here!', 'Short fuse! Up, up, up!'],
+    bigclean: ['Not even a scratch on the paint!', 'I felt that freedom from here!', 'Heroes never look back. I looked. It was beautiful!'],
+    bigsinged: ['I\'m slightly on fire! Patriotically on fire!', 'Ooh, warm! Liberty is very warm!'],
+    bigcaught: ['Everything is beeping! Why is everything beeping?', 'Next time, punch it sooner! Please!', 'I flew through democracy. It hurts!'],
     late: ['Never got the call. Heading home.', 'No drop? Democracy waits for no one!', 'Fine. Taking my freedom back to the ship.'],
   },
 };

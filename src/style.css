@@ -250,6 +250,10 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 /* Flying Eagle-1: steer with one thumb, drop with the other. */
 .strike.eagle { cursor: default; } .cockpit { position: absolute; inset: 0; }
 .drop { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px); width: 104px; height: 104px; border-radius: 50%; font-weight: 700; font-size: 25px; color: #ffd9cf; background: #3d120bd9; border: 3px solid #ff6a4d; box-shadow: 0 0 0 5px #0b0d0e99; text-shadow: none; }
+.heavy [data-leg=pull] .drop { opacity: .4; } .heavy [data-leg=punch] .drop { animation: urge .28s ease-in-out infinite alternate; } @keyframes urge { to { transform: scale(1.12); } }
+.heave { position: absolute; left: 0; right: 0; top: 44%; display: none; justify-items: center; } [data-leg=pull] .heave { display: grid; } .heave svg { width: 112px; margin-top: -14px; animation: heave .6s linear infinite; } .heave svg:nth-child(2) { animation-delay: -.2s; } .heave svg:nth-child(1) { animation-delay: -.4s; }
+.heave path { fill: none; stroke: var(--lit); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 5px #000); } @keyframes heave { 0% { opacity: .15; } 40% { opacity: 1; } 100% { opacity: .15; transform: translateY(-26px); } }
+[data-leg=pull] .tell, [data-leg=punch] .tell { color: var(--lit); font-size: 46px; text-transform: uppercase; animation: rise .12s ease-out; }
 .drop:active { transform: scale(.94); } .drop.now { color: #14110a; background: var(--lit); border-color: #fff; box-shadow: 0 0 0 5px #0b0d0e99, 0 0 34px #ffd98a; }
 .tell { position: absolute; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top)) + 108px); margin-inline: auto; width: fit-content; max-width: calc(100% - 40px); text-align: center; text-wrap: balance; font-size: 21px; line-height: 1.15; font-weight: 700; text-shadow: 0 0 4px #000, 0 1px 8px #000; } [data-leg=drop] .tell { color: var(--lit); font-size: 32px; }
 .range { position: absolute; left: 0; top: 0; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; color: #ffb7a8; white-space: nowrap; }
@@ -291,7 +295,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .card h3 { font-size: 16px; font-weight: 700; margin-top: 4px; }
 .level { display: grid; gap: 1px; text-align: left; min-height: 54px; align-content: center; padding: 6px 14px; border: 1px solid var(--mid); color: var(--bone); }
 .level b { font-size: 19px; line-height: 1.15; color: var(--lit); } .level span { font-size: 15px; }
-.practice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .practice .level { min-height: 48px; padding: 6px; text-align: center; } .practice .level:last-child:nth-child(odd) { grid-column: 1 / -1; } .practice.thirds { grid-template-columns: repeat(3, minmax(0, 1fr)); } .practice.thirds .level:last-child:nth-child(odd) { grid-column: auto; } .practice.thirds b { font-size: 17px; } .last-run { font-size: 15px; }
+.practice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .practice .level { min-height: 48px; padding: 6px; text-align: center; } .practice .level:last-child:nth-child(odd) { grid-column: 1 / -1; } .practice.snug { display: flex; flex-wrap: wrap; } .practice.snug .level { flex: 1 0 auto; padding: 6px 12px; } .practice.snug b { font-size: 17px; } .last-run { font-size: 15px; }
 .level.last, .level:hover { background: var(--lit); color: #1b1805; }
 .level.last b, .level:hover b { color: inherit; }
 .go { min-height: 52px; background: var(--lit); color: #1b1805; font-weight: 700; font-size: 19px; }
