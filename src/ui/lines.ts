@@ -5,32 +5,32 @@ const DIVERS = {
   axeboy: {
     call: ['Ship Master! We need that stratagem, now!', 'They\'re everywhere! Send it down!', 'Code\'s in! Hurry it up!'],
     thanks: ['That\'s the one! Thank you, Ship Master!', 'Delivery received. Let\'s move!'],
-    wrong: ['That is not what I ordered!'], hit: ['Agh! That was me! You hit me!'], short: ['This pod is half empty! What am I supposed to do, throw it?!'], turret: ['Why is your sentry aiming at me? Ship Master? Ship Master!'], cheer: ['Ha! Look at them burn!'],
+    wrong: ['That is not what I ordered!'], hit: ['Agh! That was me! You hit me!'], short: ['This pod is half empty! What am I supposed to do, throw it?!'], turret: ['Why is your sentry aiming at me? Ship Master? Ship Master!'], tower: ['Tower\'s live! Everybody down! Get down!'], weak: ['It\'s a lamp. You sent me a lamp!'], cheer: ['Ha! Look at them burn!'],
   },
   almo: {
     call: ['Ship Master, bit of a situation down here!', 'Sending the code! Please be quick!', 'Whenever you\'re ready! Preferably now!'],
     thanks: ['Oh, brilliant! You\'re a star!', 'Got it! Much obliged!'],
-    wrong: ['Um, I don\'t think that\'s mine.'], hit: ['Ow! Wrong side! Wrong side!'], short: ['Um, I think some of it fell out on the way down.'], turret: ['Um, your sentry seems to have it in for me!'], cheer: ['Did you see that? Lovely!'],
+    wrong: ['Um, I don\'t think that\'s mine.'], hit: ['Ow! Wrong side! Wrong side!'], short: ['Um, I think some of it fell out on the way down.'], turret: ['Um, your sentry seems to have it in for me!'], tower: ['I say, is it meant to spark at me like that?'], weak: ['It hums rather nicely. The bots don\'t seem to mind.'], cheer: ['Did you see that? Lovely!'],
   },
   unclebob: {
     call: ['Ship Master, it\'s Bob. I could use a hand.', 'More robots. Always more robots. Send it down!', 'My knees can\'t outrun these things. Hurry!'],
     thanks: ['Well, there she is. Good work.', 'Well now, that\'ll do nicely.'],
-    wrong: ['What in the world am I supposed to do with this?'], hit: ['Oof. Dang it. I just cleaned this armor.'], short: ['Back in my day, a pod came with everything in it.'], turret: ['I\'ve been shot by bots, bugs, and now the furniture!'], cheer: ['Woo! That\'ll warm your bones!'],
+    wrong: ['What in the world am I supposed to do with this?'], hit: ['Oof. Dang it. I just cleaned this armor.'], short: ['Back in my day, a pod came with everything in it.'], turret: ['I\'ve been shot by bots, bugs, and now the furniture!'], tower: ['I\'m lying down. I was going to anyway.'], weak: ['I\'ve had bigger shocks from a doorknob.'], cheer: ['Woo! That\'ll warm your bones!'],
   },
   ballgame: {
     call: ['Bottom of the ninth, Ship Master! I need that call!', 'Code coming in! Swing for the fences!', 'Bases are loaded with bots! Send it!'],
     thanks: ['Home run! Thank you!', 'Great throw! I\'ve got it!'],
-    wrong: ['Foul ball! That\'s not the one!'], hit: ['I\'m out! You got me!'], short: ['You left runners on base! Where\'s the rest of it?'], turret: ['Our own pitcher\'s throwing at my head!'], cheer: ['It\'s outta the park!'],
+    wrong: ['Foul ball! That\'s not the one!'], hit: ['I\'m out! You got me!'], short: ['You left runners on base! Where\'s the rest of it?'], turret: ['Our own pitcher\'s throwing at my head!'], tower: ['Everybody slide! And stay on the ground!'], weak: ['That pitch had nothing on it!'], cheer: ['It\'s outta the park!'],
   },
   firo: {
     call: ['Agent Firo, requesting assistance. Urgently.', 'Code sent. Clock\'s ticking.', 'I\'m surrounded. It\'s fine. Send it anyway.'],
     thanks: ['Package secured. Nice work.', 'Right on time, for once.'],
-    wrong: ['Interesting choice. Wrong, but interesting.'], hit: ['Agent down. Thanks for that.'], short: ['Half a delivery. Then I\'ll need half a miracle.'], turret: ['Your sentry and I are going to need some distance.'], cheer: ['Clean. Very clean.'],
+    wrong: ['Interesting choice. Wrong, but interesting.'], hit: ['Agent down. Thanks for that.'], short: ['Half a delivery. Then I\'ll need half a miracle.'], turret: ['Your sentry and I are going to need some distance.'], tower: ['Everyone down. It doesn\'t take sides.'], weak: ['The bots are warming their hands on it.'], cheer: ['Clean. Very clean.'],
   },
   fibi: {
     call: ['Fibi here! It\'s loud, it\'s on fire, and I need that pod!', 'A dozen bots, one of me. Hardly fair on them. Send it!', 'Sending the code! I typed it with one hand!'],
     thanks: ['Oh, you beauty! Right on my doorstep!', 'That\'s what I wanted! Cover your ears!'],
-    wrong: ['Cute. Now send the one I asked for.'], hit: ['Ow! I am standing right here!'], short: ['Half a pod? Fine. I\'ll win with half a pod.'], turret: ['Your sentry has terrible taste in targets!'], cheer: ['Now that is what I call a barbecue!'],
+    wrong: ['Cute. Now send the one I asked for.'], hit: ['Ow! I am standing right here!'], short: ['Half a pod? Fine. I\'ll win with half a pod.'], turret: ['Your sentry has terrible taste in targets!'], tower: ['Oh, it\'s gorgeous! Nobody stand up!'], weak: ['It tickled one. It actually giggled.'], cheer: ['Now that is what I call a barbecue!'],
   },
 };
 type Intro = Record<StrikeKind, string[]>;
@@ -40,7 +40,7 @@ const intros: Intro = {
 };
 export const LINES = {
   ...DIVERS,
-  ship: { ...intros, wrong: ['Incorrect stratagem. Computer error.', 'That is not what they asked for. Restarting.'], back: ['Computer restored.'], machinegun: ['Pod open. Load the machine gun.'], eat: ['Pod open. Load both launchers.'], supplypack: ['Backpack requested. Fetch the hand cart.'], confirm: ['Please confirm intent to launch.'], cancelled: ['Launch cancelled. Please start again.'], sentry: ['Sentry on the range. Teach it who to shoot.'], solo: ['Weapons free. Let us see what it learned.'], trained: ['Sentry trained. Launching.'], dunce: ['The sentry is confused. Sending it anyway.'], grudge: ['Warning. The sentry has formed an opinion about a diver.'], packed: ['Pod packed. Launching.'], unpacked: ['Hatch closed. Pod incomplete.'], clear: ['Area clear. Well done, Ship Master.'] },
+  ship: { ...intros, wrong: ['Incorrect stratagem. Computer error.', 'That is not what they asked for. Restarting.'], back: ['Computer restored.'], machinegun: ['Pod open. Load the machine gun.'], eat: ['Pod open. Load both launchers.'], supplypack: ['Backpack requested. Fetch the hand cart.'], confirm: ['Please confirm intent to launch.'], cancelled: ['Launch cancelled. Please start again.'], sentry: ['Sentry on the range. Teach it who to shoot.'], solo: ['Weapons free. Let us see what it learned.'], trained: ['Sentry trained. Launching.'], dunce: ['The sentry is confused. Sending it anyway.'], grudge: ['Warning. The sentry has formed an opinion about a diver.'], tesla: ['Tesla Tower on the bench. Connect the coils in order.'], live: ['Please do not touch the live wires.'], relive: ['That one was also live.'], charged: ['Tower charged. It does not know who its friends are.'], lowpower: ['Tower at low power. Sending it anyway.'], smoking: ['Tower ready. Ship Master, you are smoking.'], packed: ['Pod packed. Launching.'], unpacked: ['Hatch closed. Pod incomplete.'], clear: ['Area clear. Well done, Ship Master.'] },
   crew: {
     hey: ['Hey! Watch the cart!', 'My toes! They were my best ones!', 'I was walking here, Ship Master!'],
     crash: ['Mind the furniture!', 'That was only slightly expensive!'],

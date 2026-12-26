@@ -7,7 +7,7 @@ export function gradeOf(r: WireResult): { title: string; line: string } {
   const { wired, total, zaps, diver } = r;
   if (!wired) return { title: 'It does nothing', line: `${diver} gets a very tall coat rack.` };
   if (wired < total) return { title: 'Low power', line: `${wired} of ${total} coils. It tickles.` };
-  if (zaps > 3) return { title: 'It works. Do you?', line: `${shocks(zaps)}. Please sit down, Ship Master.` };
+  if (zaps > 2) return { title: 'It works. Do you?', line: `${shocks(zaps)}. Please sit down, Ship Master.` };
   return { title: zaps ? 'It works' : 'Fully charged', line: `It hits everyone, so tell ${diver} to lie down.` };
 }
 
