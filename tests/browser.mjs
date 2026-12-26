@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, pack, frank, slips, sizes, keyboard to run only that part,
+// Add one of loading, codes, Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, pack, frank, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, pack or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
@@ -35,6 +35,11 @@ async function open(w, h, touch = true) {
     await page.waitForSelector('.card', { timeout: 60000 });
   };
   await page.jump();
+  /** One mini-game, by the id of its stratagem, from the Codes screen. */
+  page.play = async (id) => {
+    if (await page.locator('.sheet.start').count()) await page.locator('[data-codes]').click();
+    await page.locator(`[data-play=${id}]`).click();
+  };
   const cdp = await ctx.newCDPSession(page);
   const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id = 0]) => ({ x, y, id })) });
   page.drag = async (x, y, dx, dy, steps = 6) => {
@@ -99,7 +104,7 @@ if (run('loading')) {
   assert.ok(part > 10 && part < 40, `the bar shows ${part}% with 40% of the page here`);
   await page.screenshot({ path: `${shots}loading-slow.png` });
   finish();
-  await page.waitForSelector('#ftl.ready');
+  await page.waitForSelector('#ftl.ready', { timeout: 90000 }); // every place, built without a graphics chip
   assert.equal(await page.locator('#ftl-go').innerText(), 'FTL to Vega Bay');
   assert.equal(await page.evaluate(() => window.marches), 0, 'music before the first tap');
   assert.equal(await page.locator('.card').count(), 0);
@@ -121,8 +126,8 @@ if (run('loading')) {
   assert.equal(await page.locator('#ftl').count(), 0, 'the loading screen is still there');
   const music = (n, why) => page.waitForFunction((k) => window.marches === k, n, { timeout: 5000 }).catch(() => { throw new Error(why); });
   await music(1, 'no music on the menu');
-  await page.locator('.title button').tap(); await music(0, 'music with the sound off');
-  await page.locator('.title button').tap(); await music(1, 'no music with the sound on again');
+  await page.locator('[data-sound]').tap(); await music(0, 'music with the sound off');
+  await page.locator('[data-sound]').tap(); await music(1, 'no music with the sound on again');
   await page.locator('.level', { hasText: 'Recruit' }).tap(); await music(0, 'music during a shift');
   assert.deepEqual(errors, []);
   await ctx.close(); server.close();
@@ -266,11 +271,66 @@ if (run('touch')) {
   console.log('ok  rack drags scroll only the rack; request switching, two thumbs, pause and codes work');
 }
 
+// 2b. The Codes screen: it scrolls by touch without starting anything, a tap plays a mini-game, and afterwards the shift goes on.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), top = () => page.evaluate(() => document.querySelector('.shelf').scrollTop), flick = async (dy) => { await page.drag(w / 2, h / 2, 0, dy, 8); await wait(900); };
+  const start = page.locator('.sheet.start');
+  assert.equal(await start.locator('.level').count(), 3);
+  assert.equal(await start.locator('button').count(), 5, 'the menu has more on it than levels, Codes and Sound');
+  await page.screenshot({ path: `${shots}codes-${w}x${h}-menu.png` });
+  await page.locator('[data-codes]').tap();
+  await page.waitForSelector('.sheet.codes');
+  await page.screenshot({ path: `${shots}codes-${w}x${h}.png` });
+  const rows = await page.evaluate(() => [...document.querySelectorAll('[data-play]')].map((b) => b.dataset.play));
+  assert.deepEqual(rows, [...data.map((s) => s.id).filter((id) => STRIKES.includes(id)), 'rearm', 'frank']);
+  assert.equal(await page.locator('.shelf li').count(), data.length + 2);
+  const bad = await page.evaluate(() => { const go = document.querySelector('.go').getBoundingClientRect(), list = document.querySelector('.shelf'); return [go.bottom > innerHeight && 'the way out is off the screen', list.scrollWidth > list.clientWidth && 'the list is too wide', list.clientHeight < innerHeight * 0.4 && 'the list is too short', [...document.querySelectorAll('.shelf li > *')].some((r) => r.getBoundingClientRect().height < 44) && 'a row is too small for a thumb'].filter(Boolean); });
+  assert.deepEqual(bad, []);
+  for (let i = 0, was = -1; i < 20 && (await top()) !== was; i++) { was = await top(); await flick(-h * 0.35); }
+  assert.ok(await page.evaluate(() => { const l = document.querySelector('.shelf'); return l.scrollTop > 100 && l.scrollTop + l.clientHeight > l.scrollHeight - 2; }), 'a thumb does not reach the end of the list');
+  assert.equal(await page.locator('.sheet.codes').count(), 1, 'scrolling started a mini-game');
+  await page.screenshot({ path: `${shots}codes-${w}x${h}-end.png` });
+  // A shift that has begun waits for you, and the level of the switch is the one you play.
+  await page.locator('.go').tap();
+  await start.locator('.level', { hasText: 'Standard' }).tap();
+  await page.waitForFunction(() => document.querySelector('.requests'));
+  const calls = () => page.evaluate(() => document.querySelector('.requests').innerText);
+  const before = await calls();
+  await page.locator(`.key.${(await page.code())[0]}`).tap();
+  await page.waitForFunction(() => document.querySelectorAll('.readout .in').length === 1);
+  await page.locator('header button', { hasText: 'Codes' }).tap();
+  await page.locator('.levels button', { hasText: 'Recruit' }).tap();
+  await page.locator('[data-play=tesla]').scrollIntoViewIfNeeded();
+  const at = await top();
+  await page.locator('[data-play=tesla]').tap();
+  await page.waitForFunction(() => window.wire?.wire.difficulty === 'recruit' || window.wire?.difficulty === 'recruit' || document.querySelector('.console.wiring'), null, { timeout: 60000 });
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.waitForSelector('.sheet.paused');
+  assert.match(await page.locator('.sheet.paused p').innerText(), /Tesla Tower/);
+  assert.equal(await page.locator('.sheet.paused .level').count(), 1, 'the pause offers to start the shift again');
+  await page.screenshot({ path: `${shots}codes-${w}x${h}-paused.png` });
+  await page.locator('.quit').tap();
+  await page.waitForSelector('.sheet.codes');
+  assert.ok(Math.abs((await top()) - at) < 3, 'the list lost its place');
+  assert.equal(await page.locator('.last-run').count(), 0, 'a result for a game that was left');
+  await page.play('railcannon'); // over by itself in a few seconds
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  assert.match(await page.locator('li:has([data-play=railcannon]) .last-run').innerText(), /destroyed/);
+  await page.screenshot({ path: `${shots}codes-${w}x${h}-played.png` });
+  await page.locator('.go', { hasText: 'Back to the bridge' }).tap();
+  await page.waitForSelector('.console:not(.covered)');
+  assert.equal(await calls(), before, 'the shift is another one');
+  assert.equal(await page.entered(), 1, 'the shift lost its place');
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  codes ${w}x${h}: scrolls by touch, ${rows.length} to play, and the shift was still there`);
+  await page.context().close();
+}
+
 // 3. The laser: steer it, pause it, burn things, come back.
 const laser = [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filter(() => run('laser'));
 for (const [w, h, touch] of laser) {
   const page = await open(w, h, !!touch);
-  await page.locator('[data-strike=laser]').click({ timeout: 20000 });
+  await page.play('laser');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 20000 });
   const left = async () => +(await page.locator('.strike .clock b').innerText());
   // Sweep the field from side to side, the way a player hunting for bots would.
@@ -301,7 +361,7 @@ for (const [w, h, touch] of laser) {
   const [, killed, of] = (await page.locator('.strike .bottom strong').innerText()).match(/(\d+)\s*of (\d+)/);
   assert.ok(+killed > 0, 'sweeping the whole field burned nothing');
   await page.screenshot({ path: `${shots}laser-${w}x${h}-end.png` });
-  await page.locator('.practice').first().waitFor({ timeout: 20000 });
+  await page.locator('.sheet.codes').waitFor({ timeout: 20000 });
   assert.match(await page.locator('.last-run').innerText(), new RegExp(`${killed} of ${of}`));
   assert.deepEqual(page.errors, []);
   console.log(`ok  laser ${w}x${h}: ${killed} of ${of} burned, paused and came back`);
@@ -313,7 +373,7 @@ for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filte
   const page = await open(w, h, !!touch);
   const tap = async (x, y) => { if (touch) { await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []); } else await page.mouse.click(x, y); };
   const shown = () => page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 20000 });
-  await page.locator('[data-strike=salvo]').click();
+  await page.play('barrage380');
   await shown();
   const spots = [[0.3, 0.3], [0.7, 0.35], [0.5, 0.5], [0.25, 0.55], [0.75, 0.6], [0.5, 0.25]];
   for (let i = 0; !(await page.locator('.console.away .verdict').count()); i++) {
@@ -328,14 +388,14 @@ for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filte
   assert.match(await page.locator('.last-run').innerText(), new RegExp(`${killed} of `));
   // A slow computer can miss the two seconds the verdict is up, so the page writes it down.
   await page.evaluate(() => new MutationObserver(() => { const v = document.querySelector('.console.away .verdict'); if (v) window.verdict = v.textContent; }).observe(document.body, { childList: true, subtree: true, attributes: true }));
-  await page.locator('[data-strike=rail]').click();
+  await page.play('railcannon');
   await shown();
   await page.waitForFunction(() => +document.querySelector('.strike .clock b').innerText > 0);
   for (let y = 0.15; y < 0.8 && !(await page.evaluate(() => window.verdict)); y += 0.12) for (const x of [0.2, 0.4, 0.6, 0.8]) await tap(x * w, y * h);
   await page.waitForFunction(() => window.verdict, null, { timeout: 20000 });
   const verdict = await page.evaluate(() => window.verdict);
   await page.screenshot({ path: `${shots}rail-${w}x${h}.png` });
-  await page.locator('.practice').first().waitFor({ timeout: 20000 });
+  await page.locator('.sheet.codes').waitFor({ timeout: 20000 });
   assert.match(await page.locator('.last-run').innerText(), /destroyed/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  strikes ${w}x${h}: 380 destroyed ${killed}; railcannon said "${verdict.replace(/\s+/g, ' ')}"`);
@@ -346,7 +406,7 @@ for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filte
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('precision') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, true);
   await page.evaluate(() => new MutationObserver(() => { const v = document.querySelector('.console.away .verdict'); if (v) window.verdict = v.textContent; }).observe(document.body, { childList: true, subtree: true, attributes: true }));
-  await page.locator('[data-strike=precision]').click();
+  await page.play('precision');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 20000 });
   const box = await page.locator('.drop.fire').boundingBox(), hint = await page.locator('.strike .order').boundingBox();
   assert.ok(box.width >= 88 && box.x >= 0 && box.x + box.width <= w && box.y + box.height <= h, 'the Fire button is off the screen');
@@ -359,11 +419,11 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('precision') &
   await page.screenshot({ path: `${shots}precision-${w}x${h}-end.png` });
   const verdict = await page.evaluate(() => window.verdict);
   assert.match(verdict, /Direct hit|Dead center/);
-  await page.locator('.practice').first().waitFor({ timeout: 20000 });
+  await page.locator('.sheet.codes').waitFor({ timeout: 20000 });
   assert.match(await page.locator('.last-run').innerText(), /destroyed.*one shell/);
   // Tapping anywhere else fires it too.
   await page.evaluate(() => { window.verdict = ''; });
-  await page.locator('[data-strike=precision]').click();
+  await page.play('precision');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1' && +document.querySelector('.strike .clock b').innerText > 0, null, { timeout: 20000 });
   while (!(await page.evaluate(() => getComputedStyle(document.querySelector('.drop.fire')).visibility === 'hidden'))) { await page.touch('touchStart', [[w * 0.5, h * 0.3]]); await page.touch('touchEnd', []); await wait(150); }
   await page.waitForFunction(() => window.verdict, null, { timeout: 20000 });
@@ -390,7 +450,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
       }
     }, 8);
   });
-  await page.locator('[data-strike=rhythm]').click();
+  await page.play('airburst');
   await page.waitForFunction(() => +document.querySelector('.strike .clock b')?.innerText < 9 && +document.querySelector('.strike .bottom strong').textContent.match(/\d+/)[0] > 0, null, { timeout: 60000 });
   await page.screenshot({ path: `${shots}airburst-${w}x${h}.png` });
   const bad = await page.evaluate(() => {
@@ -421,7 +481,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
       }
     }, 8);
   });
-  await page.locator('[data-strike=gatling]').click();
+  await page.play('gatling');
   await page.waitForFunction(() => +document.querySelector('.strike .clock b')?.innerText < 7 && +document.querySelector('.strike .bottom strong').textContent.match(/\d+/)[0] > 0, null, { timeout: 60000 });
   await page.screenshot({ path: `${shots}gatling-${w}x${h}.png` });
   const bad = await page.evaluate(() => {
@@ -461,7 +521,7 @@ for (const [pace, ...say] of [['quick', 'Clean getaway'], ['slow', 'A bit crispy
     };
     hands();
   }, pace === 'quick');
-  await page.locator('[data-strike=heavy]').click();
+  await page.play('bomb500');
   for (const leg of ['in', 'pull']) { await page.waitForFunction((l) => window.legs.has(l), leg, { timeout: 90000 }); await page.screenshot({ path: `${shots}heavy-${pace}-${leg}.png` }); }
   await page.waitForFunction(() => window.verdict, null, { timeout: 90000 });
   await page.screenshot({ path: `${shots}heavy-${pace}-end.png` });
@@ -495,7 +555,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
       send(view, 'pointermove', 200 + (way.style.display !== 'none' ? (way.classList.contains('left') ? -64 : 64) : Math.max(-64, Math.min(64, at / 2))));
     }, 8);
   });
-  await page.locator('[data-strike=eagle]').click();
+  await page.play('airstrike');
   await page.waitForFunction(() => window.legs.has('in'), null, { timeout: 90000 });
   await page.screenshot({ path: `${shots}eagle-${w}x${h}.png` });
   const bad = await page.evaluate(() => {
@@ -517,7 +577,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
 // 3f. Loading each blue pod: parts are tapped to turn and dragged into the pod with real touches.
 for (const [w, h, touch, cargo] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('load') && (!process.argv[3] || +process.argv[3] === w)).flatMap((size) => ['machinegun', 'eat'].filter((c) => !process.argv[4] || process.argv[4] === c).map((c) => [...size, c]))) {
   const page = await open(w, h, !!touch);
-  await page.locator(`[data-load=${cargo}]`).click();
+  await page.play(cargo);
   await page.waitForFunction(() => window.pod?.load?.open && getComputedStyle(document.querySelector('.bench')).opacity === '1', null, { timeout: 60000 });
   const bad = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect(), top = box('.bench .top'), low = box('.bench .bottom'), { bay, load } = window.pod, { fit } = load.board;
@@ -557,7 +617,7 @@ for (const [w, h, touch, cargo] of [[390, 763, 1], [320, 568, 1], [844, 390, 1],
 // 3g. The backpack: steer the cart through the hall with real touches, then answer the boxes.
 for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('cart') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}cart-${w}x${h}`;
-  await page.locator('[data-load=supplypack]').click();
+  await page.play('supplypack');
   await page.waitForFunction(() => window.cart?.rolling && getComputedStyle(document.querySelector('.cart')).opacity === '1', null, { timeout: 60000 });
   const wide = () => page.evaluate(() => {
     const box = (q) => document.querySelector(q)?.getBoundingClientRect(), top = box('.cart .top'), low = box('.cart .bottom'), ask = box('.ask');
@@ -617,7 +677,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
 // The bonus round: an Eagle to reload. One wrong load first, and then all the right ones, dragged by hand.
 for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('rearm') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}rearm-${w}x${h}`;
-  await page.locator('[data-rearm]').click();
+  await page.play('rearm');
   await page.waitForFunction(() => window.deck?.rearm?.open && getComputedStyle(document.querySelector('.bench.rearm')).opacity === '1', null, { timeout: 60000 });
   await page.screenshot({ path: `${name}-start.png` });
   /** Something to drag, and where to. The clock is held, because a page without a graphics chip draws too slowly for it. */
@@ -658,7 +718,7 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
   assert.match(said, /All \d on/);
   await page.screenshot({ path: `${name}-end.png` });
   await page.waitForSelector('.card', { timeout: 60000 });
-  assert.match(await page.locator('.last-run').innerText(), /Last Eagle/);
+  assert.match(await page.locator('.last-run').innerText(), /\d of \d loads/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  rearm ${w}x${h}: ${said.replace(/\n+/g, '. ')}`);
   await page.context().close();
@@ -667,7 +727,7 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
 // 3h. Teaching the sentry on the firing range: every bot is tapped, on the picture, and on the small phone one diver too.
 for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 1], [1440, 900, 0, 0]].filter(([w]) => run('drill') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}drill-${w}x${h}`;
-  await page.locator('[data-drill]').click();
+  await page.play('sentry');
   await page.waitForFunction(() => window.gallery?.drill?.up.length && getComputedStyle(document.querySelector('.bench.drill')).opacity === '1', null, { timeout: 60000 });
   // Without a graphics chip a page draws a frame or two a second, too slow for the real clock. tests/drill.test.ts covers the clock.
   const next = (oops) => page.evaluate((oops) => {
@@ -714,7 +774,7 @@ const finder = run('wire') && (await (await rolldown({ input: new URL('wire.ts',
 for (const [w, h, oops] of [[390, 763, 0], [320, 568, 1]].filter(([w]) => run('wire') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}wire-${w}x${h}`;
   await page.addScriptTag({ content: finder });
-  await page.locator('[data-wire]').click();
+  await page.play('tesla');
   await page.waitForFunction(() => window.bench?.wire?.open && getComputedStyle(document.querySelector('.bench.wire')).opacity === '1', null, { timeout: 60000 });
   // Without a graphics chip a page draws a frame or two a second, too slow for the real clock and the sparks. tests/wire.test.ts covers those.
   await page.evaluate(() => Object.assign(window.bench.wire, { seconds: 240, spark: () => ({ now: 'off', k: 0 }) }));
@@ -752,7 +812,7 @@ for (const [w, h, oops] of [[390, 763, 0], [320, 568, 1]].filter(([w]) => run('w
   await page.screenshot({ path: `${name}-end.png` });
   await page.waitForSelector('.sheet .last-run', { timeout: 60000 });
   const said = await page.locator('.last-run').innerText();
-  assert.equal(said, `Last tower: ${total} of ${total} coils, ${oops ? '1 shock' : '0 shocks'}.`);
+  assert.equal(said, `${total} of ${total} coils, ${oops ? '1 shock' : '0 shocks'}`);
   assert.deepEqual(page.errors, []);
   await page.screenshot({ path: `${name}-sheet.png` });
   console.log(`ok  wire ${w}x${h}: ${verdict}. ${said}`);
@@ -762,7 +822,7 @@ for (const [w, h, oops] of [[390, 763, 0], [320, 568, 1]].filter(([w]) => run('w
 // 3j. Filling the mine pod: every empty hole is tapped where it is on the picture, and on the small phone the steel once too.
 for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 1], [1440, 900, 0, 0]].filter(([w]) => run('mines') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}mines-${w}x${h}`;
-  await page.locator('[data-mines]').click();
+  await page.play('mines');
   await page.waitForFunction(() => window.mineroom?.mines?.open && getComputedStyle(document.querySelector('.bench.mines')).opacity === '1', null, { timeout: 60000 });
   const bad = await page.evaluate(() => {
     const low = document.querySelector('.bench.mines .bottom').getBoundingClientRect();
@@ -812,7 +872,7 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
 // 3k. Packing a resupply: real presses, held for the right time, both latches, and what falls out is thrown back.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}pack-${w}x${h}`;
-  await page.locator('[data-pack]').tap();
+  await page.play('resupply');
   // Without a graphics chip a page draws a frame or two a second, so the test hands out the time. tests/pack.test.ts covers the clock.
   await page.waitForFunction(() => window.packline?.pack, null, { timeout: 60000 });
   await page.evaluate(() => {
@@ -920,7 +980,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
 // 3j. Frank's flight: a thumb down makes him fly, a drag steers around the mountain, and lifted he goes back to his list.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('frank') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}frank-${w}x${h}`;
-  await page.locator('[data-frank]').click();
+  await page.play('frank');
   await page.waitForFunction(() => window.flight?.phase === 'fly' && getComputedStyle(document.querySelector('.bench.frank')).opacity === '1', null, { timeout: 60000 });
   // Without a graphics chip the page is slower than the clock, so it is moved on by hand up to the moments that matter. tests/frank.test.ts covers the rules.
   const until = (what) => page.evaluate((what) => { const f = window.flight, ok = { busy: () => f.busy, peak: () => f.danger && f.danger.eta < 2.2, ring: () => f.call && !f.onAir }[what]; for (let i = 0; i < 1800 && !ok(); i++) f.step(); return ok(); }, what);
@@ -1002,7 +1062,7 @@ for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv']].filter(([w]) 
       parts.forEach(([n, a], i) => { if (a.left < 0 || a.right > innerWidth || a.bottom > innerHeight) window.bad.add(`${n} off the screen`); parts.slice(i + 1).forEach(([m, b]) => hit(a, b) && window.bad.add(`${n} over ${m}`)); });
     }, 60);
   });
-  await page.locator(`[data-strike=${kind}]`).tap();
+  await page.play(kind);
   await page.waitForSelector('.console.away .helm[data-task]', { timeout: 90000 });
   // Two real thumbs at once: the left one steers while the right one shoots, and a pause lets go of both.
   await page.waitForFunction(() => window.lift?.run.time > 2.2);
