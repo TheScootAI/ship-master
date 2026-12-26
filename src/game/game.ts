@@ -44,7 +44,7 @@ export interface Drop {
 export type Strike = LaserRun | SalvoRun | RailRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -61,6 +61,8 @@ export class Game {
   miniGames = true;
   /** The screen is wider than it is tall, so mini-games lay their map out that way. */
   wide = false;
+  /** Seconds until the computer works again after a wrong pick. It waits for a mini-game to end first. */
+  errorLeft = 0;
   activeId = 0;
   seconds = 0;
   lastPick: Pick | null = null;
@@ -93,7 +95,10 @@ export class Game {
       this.carry -= SHARED.tickSeconds;
       this.seconds += SHARED.tickSeconds;
       if (this.run) this.stepRun(this.run);
-      else this.active.workSeconds += SHARED.tickSeconds;
+      else {
+        this.active.workSeconds += SHARED.tickSeconds;
+        if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
+      }
       if (this.drops.some((d) => d.landsAt <= this.seconds)) {
         this.drops = this.drops.filter((d) => d.landsAt > this.seconds);
         this.changed('landed');
@@ -104,6 +109,7 @@ export class Game {
   arrow(dir: Arrow): void {
     const r = this.active;
     if (r.decodedId || this.run) return;
+    if (this.errorLeft) return this.changed('dead-key');
     const code = byId.get(r.stratagemId)!.code;
     if (code[r.entered.length] !== dir) {
       r.entered = [];
@@ -118,6 +124,7 @@ export class Game {
 
   work(requestId: number): void {
     if (this.run || requestId === this.activeId || !this.requests.some((r) => r.id === requestId)) return;
+    if (this.errorLeft) return this.changed('dead-key');
     this.activeId = requestId;
     this.changed('switch');
   }
@@ -128,7 +135,9 @@ export class Game {
     const r = this.active;
     const last = this.lastPick;
     if (last?.pickedId === stratagemId && this.seconds - last.at < SHARED.doubleTapSeconds) return;
+    if (this.errorLeft) return this.changed('dead-key');
     const correct = stratagemId === r.stratagemId;
+    if (!correct) this.errorLeft = SHARED.errorSeconds;
     this.lastPick = {
       requestId: r.id, diver: r.diver, askedId: r.stratagemId, pickedId: stratagemId,
       correct, seconds: r.workSeconds, at: this.seconds,

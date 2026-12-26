@@ -79,6 +79,13 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     await wait(160);
     const [x, y] = await page.mid(`[data-id=${pick}] .face`);
     await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
+    if (n === 2) { // the computer crashes, ignores the pad, and comes back by itself
+      await page.waitForSelector('.crashed .error');
+      await page.touch('touchStart', [await page.mid('.key.up')]); await page.touch('touchEnd', []);
+      await page.screenshot({ path: `${shots}phone-${level}-error.png` });
+      await page.waitForSelector('.console:not(.crashed) .arrows', { timeout: 20000 });
+      assert.equal(await page.entered(), 0, 'the pad worked while the computer was down');
+    }
     if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
     await page.waitForFunction((k) => document.querySelector('.tally dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });

@@ -41,6 +41,8 @@ export const SHARED = {
   tickSeconds: 1 / 60,
   /** A second tap on the same tile this soon is a double tap, not an answer to the next call. */
   doubleTapSeconds: 0.4,
+  /** A wrong pick crashes the computer for this long. */
+  errorSeconds: 2,
   missionSeconds: 180,
   rushSeconds: 45,
   cooldownScale: 0.25,

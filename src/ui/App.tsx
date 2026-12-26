@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DIFFICULTIES, type DifficultyId } from '../game/config';
+import { DIFFICULTIES, SHARED, type DifficultyId } from '../game/config';
 import { Game, type GameEvent } from '../game/game';
 import { LaserRun } from '../game/laser';
 import type { StrikeKind } from '../game/skirmish';
@@ -54,7 +54,7 @@ export function App() {
       play(e, game.active.entered.length);
       if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod) playLaunch(); }
       if (e === 'run-done' && practice.current) setSheet('start');
-      if (e !== 'landed') setFlash((f) => ({ kind: e, n: f.n + 1 }));
+      if (e !== 'landed' && e !== 'dead-key') setFlash((f) => ({ kind: e, n: f.n + 1 }));
       redraw((n) => n + 1);
       if (e === 'locked-right') setSaved((s) => game.stats.streak > (s.best[game.difficulty] ?? 0)
         ? { ...s, best: { ...s.best, [game.difficulty]: game.stats.streak } } : s);
@@ -153,7 +153,7 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${game.run ? ' away' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${game.run ? ' away' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running} view={view} pulse={pulse} onStage={setStage} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -192,7 +192,13 @@ export function App() {
       </div>
 
       <section key={`r${active.id}`} className={`readout ${byId.get(active.stratagemId)!.beam}`} aria-label="Computer">
-        {decoded ? (
+        {game.errorLeft ? (
+          <div className="error" role="alert">
+            <strong>Computer error</strong>
+            <span>Wrong stratagem. Restarting.</span>
+            <i style={{ animationDuration: `${SHARED.errorSeconds}s` }} />
+          </div>
+        ) : decoded ? (
           <div className="decoded">
             {iconFor(decoded) && <img src={iconFor(decoded)} alt="" />}
             <div>
@@ -214,7 +220,7 @@ export function App() {
 
       <Rack ref={rack} litId={help === 'light-tile' ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
 
-      <Pad onArrow={arrow} dimmed={!!decoded} />
+      <Pad onArrow={arrow} dimmed={!!decoded || game.errorLeft > 0} />
 
       <dl className="tally">
         <div><dt>Right picks</dt><dd>{stats.correct}<small> of {stats.calls}</small></dd></div>

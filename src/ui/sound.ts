@@ -115,14 +115,15 @@ export function play(e: GameEvent, step = 0): void {
     case 'wrong-arrow': return tone(170, 90, 0, 0.22, 'sawtooth', 0.14);
     case 'decoded': [620, 780, 1040].forEach((f, i) => tone(f, f, i * 0.07, 0.13, 'triangle', 0.2)); return;
     case 'locked-right': tone(130, 50, 0, 0.18, 'square', 0.16); tone(880, 880, 0.1, 0.2, 'triangle', 0.16); return;
-    case 'locked-wrong': tone(130, 50, 0, 0.18, 'square', 0.16); tone(300, 140, 0.12, 0.45, 'triangle', 0.2); return;
+    case 'locked-wrong': tone(130, 50, 0, 0.18, 'square', 0.16); tone(300, 140, 0.12, 0.45, 'triangle', 0.2); [0.5, 0.75, 1].forEach((t) => tone(196, 190, t, 0.13, 'square', 0.09)); return;
     case 'laser-on': rush(300, 5000, 0, 0.5, 0.3); return tone(90, 700, 0, 0.4, 'sawtooth', 0.12);
     case 'laser-off': return tone(500, 45, 0, 0.7, 'sawtooth', 0.12);
     case 'kill': rush(3200, 400, 0, 0.22, 0.3); return;
     case 'big-kill': rush(1800, 80, 0, 0.8, 0.5); return tone(120, 34, 0, 0.5, 'square', 0.22);
     case 'diver-burned': return tone(760, 180, 0, 0.6, 'sawtooth', 0.16);
     case 'loaded': tone(210, 120, 0, 0.07, 'square', 0.12); return tone(330, 300, 0.07, 0.05, 'square', 0.1);
-    case 'not-ready': return tone(150, 140, 0, 0.06, 'square', 0.08);
+    case 'computer-back': return tone(520, 780, 0, 0.12, 'triangle', 0.16);
+    case 'dead-key': case 'not-ready': return tone(150, 140, 0, 0.06, 'square', 0.08);
     case 'shell-away': rush(700, 60, 0, 0.5, 0.45); tone(80, 36, 0, 0.3, 'square', 0.2); return tone(1500, 420, 0.35, 0.75, 'sine', 0.06); // the gun, then the whistle
     case 'shell-hit': rush(2600, 50, 0, 1.3, 0.75); return tone(90, 26, 0, 0.8, 'square', 0.3);
     case 'rail-ready': [990, 990].forEach((f, i) => tone(f, f, i * 0.12, 0.08, 'square', 0.1)); return;

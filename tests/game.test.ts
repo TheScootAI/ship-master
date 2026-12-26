@@ -30,7 +30,7 @@ function gameAsking(id: string): Game {
 function finish(g: Game, pick = g.active.stratagemId) {
   byId.get(g.active.stratagemId)!.code.forEach((a) => g.arrow(a));
   g.lock(pick);
-  while (g.run) g.advance(0.25); // a strike has to finish before the next call
+  while (g.run || g.errorLeft) g.advance(0.25); // a strike has to finish and a crashed computer has to restart before the next call
 }
 
 describe('stratagem data', () => {
@@ -98,6 +98,29 @@ describe('locking a tile', () => {
     g.lock(asked);
     expect(g.stats.calls).toBe(2);
   });
+  it('crashes the computer for two seconds after a wrong tile, and only then', () => {
+    const g = new Game('standard', 1), [first] = g.requests;
+    const wrong = first.stratagemId === 'eat' ? 'resupply' : 'eat';
+    g.lock(wrong);
+    expect(g.drops).toHaveLength(1); // the wrong pod still goes
+    const code = byId.get(g.active.stratagemId)!.code, right = g.active.stratagemId, on = g.activeId;
+    for (let i = 0; i < 7; i++) g.advance(0.25); // 1.75 s
+    g.arrow(code[0]); g.lock(right); g.work(g.requests.find((r) => r.id !== on)!.id);
+    expect(g.active.entered).toEqual([]);
+    expect(g.stats).toMatchObject({ calls: 1, slips: 0 });
+    expect(g.activeId).toBe(on);
+    g.advance(0.25); g.advance(0.05);
+    expect(g.errorLeft).toBe(0);
+    g.lock(right);
+    expect(g.stats).toMatchObject({ calls: 2, correct: 1 });
+    expect(g.errorLeft).toBe(0);
+  });
+  it('restarts only after a wrongly picked strike has been played', () => {
+    const g = new Game('standard', 7), wrong = g.active.stratagemId === 'railcannon' ? 'laser' : 'railcannon';
+    g.lock(wrong);
+    while (g.run) g.advance(0.25);
+    expect(g.errorLeft).toBeGreaterThan(1.7);
+  });
   it('accepts a wrong tile and records it', () => {
     const g = gameAsking('resupply');
     const before = g.stats.correct;
@@ -127,10 +150,13 @@ describe('pods', () => {
     const g = new Game('recruit', 7);
     while (byId.get(g.active.stratagemId)!.beam !== 'red') finish(g);
     const before = g.drops.length;
-    finish(g, 'shield');
+    g.lock('shield');
     expect(g.drops.at(-1)).toMatchObject({ stratagemId: 'shield', beam: 'red' });
-    finish(g, 'precision');
     expect(g.drops.length).toBe(before + 1);
+    const strike = new Game('recruit', 7);
+    strike.lock('precision');
+    expect(strike.stats.calls).toBe(1);
+    expect(strike.drops).toEqual([]);
   });
   it('gives every supply a pod and no strike one', () => {
     for (const s of STRATAGEMS) expect(!!s.pod).toBe(s.beam === 'blue');
