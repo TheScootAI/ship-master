@@ -596,12 +596,15 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
     if (!rearm?.open) return null;
     rearm.time = Math.min(rearm.time, 6);
     const spot = rearm.pylons.find((p) => !p.ammo), to = hangar.toPage(hangar.under(spot)), all = [...rearm.ammo].sort((a, b) => b.layer - a.layer);
-    for (const wanted of [true, false]) for (const a of all) { // the right one if it can be reached, or else whatever lies on top
-      if (a.pylon || (wanted && rearm.wants(a.kind) !== right)) continue;
+    const low = document.querySelector('.bench.rearm .bottom').getBoundingClientRect().top, over = [];
+    for (const a of all) {
+      if (a.pylon || rearm.wants(a.kind) !== right) continue;
       const at = hangar.toPage(a), hit = rearm.grab(hangar.ray(at.x, at.y));
       rearm.held = null;
-      if (hit === a) return { from: [at.x, at.y], to: wanted ? [to.x, to.y + 44] : [a.x > 0 ? 60 : innerWidth - 60, innerHeight - 90], id: a.id, wanted, low: at.y > document.querySelector('.bench.rearm .bottom').getBoundingClientRect().top };
+      if (hit === a) return { from: [at.x, at.y], to: [to.x, to.y + 44], low: at.y > low };
+      if (hit) over.push({ from: [at.x, at.y], to: [hit.x > 0 ? 60 : innerWidth - 60, innerHeight - 90], low: at.y > low });
     }
+    return over[0]; // none of them can be reached, so what hides one goes out of the way
   }, right);
   const drag = async ({ from, to, low }) => { assert.ok(!low, 'a load lies under the readouts'); await page.touch('touchStart', [from]); for (let i = 1; i <= 8; i++) { await page.touch('touchMove', [[from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]]); await wait(30); } await wait(120); };
   // The verdict is up for two seconds, which can pass between two looks from out here.

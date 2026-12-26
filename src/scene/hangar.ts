@@ -6,56 +6,23 @@ import type { Point } from '../game/parts';
 import { COMES, DECK, fromPlane, HOVER, RearmRun, type Ammo, type Pylon, type Ray, type Spot3 } from '../game/rearm';
 import { casing, depth, shape, sign } from './ammo';
 import { reflections } from './bay';
-import { assemble, block, finish, kit, patches, plate, stencil, turned, type Kit } from './gear';
+import { assemble, block, kit, patches, turned } from './gear';
+import { eagle1, metalwork, NOZZLE, type Eagle1 } from './eagle1';
 import { BACK, Crane, DOOR_Y, EagleBay, LIP } from './eaglebay';
 import { smooth } from './planet';
 
-const EYE = { y: 3.8, z: 10.5 };
+const EYE = { y: 4.5, z: 10.5 };
+/** How much smaller she is than on the battlefield, so that both her wings fit a phone, and where her belly and her nozzles are then. */
+const SIZE = 0.64, BELLY = 0.42, JET = { x: NOZZLE.x * SIZE, y: HOVER.at - NOZZLE.z * SIZE, z: -NOZZLE.y * SIZE };
 /** What has to fit in the picture: her tail, the front of the deck, and the tips of her wings. */
-const FRAME = { tail: fromPlane({ x: 0, y: 0.7, z: 0.2 }), front: { y: 0.25, z: DECK.front + 0.1 }, tip: fromPlane({ x: 4.1, y: 2.75, z: 0.3 }) };
-const WING = 0.3; // how far the underside of the wings is from the middle of the plane
-const HOLD = 0.78, CARRY = 0.95, FAR = 12.4; // where a held one hangs: this far under the plane, or this high over the deck, and in between this far from you
+const FRAME = { tail: fromPlane({ x: 0, y: JET.y + 0.35, z: JET.z }), front: { y: 0.25, z: DECK.front + 0.1 }, tip: fromPlane({ x: 4.24, y: 3.6, z: 0 }) };
+const HOLD = 0.6, CARRY = 0.95, FAR = 12.4; // where a held one hangs: this far under the plane, or this high over the deck, and in between this far from you
 const LOOK = -0.09; // how far down you look while she comes in and goes out
 const AWAY = -27; // where on the rail the crane picks her up
 const FREE = new T.Color(0.5, 0.34, 0.04), CALL = new T.Color(2, 1.35, 0.12), YES = new T.Color(2.6, 2.4, 1.7), NO = new T.Color(2.2, 0.06, 0.02), FULL = new T.Color(0.06, 0.95, 0.28);
 
-const mirror = (o: Point[]): Point[] => [...o, ...o.slice().reverse().map(({ x, y }) => ({ x: -x, y }))];
-const pts = (...list: [number, number][]): Point[] => list.map(([x, y]) => ({ x, y }));
 /** Round, standing along y, through [height, radius] steps, and flattened front to back. */
 const standing = (steps: [number, number][], x = 0, z = 0, deep = 1, sides = 28) => turned(steps, 0, 0, sides).rotateZ(Math.PI / 2).scale(1, 1, deep).translate(x, 0, z);
-
-/**
- * The plane that comes home to be loaded: straight stubby wings, two tail booms and one big scoop. x is across,
- * y along it, z out of its belly.
- */
-function plane(k: Kit): T.Group {
-  const navy = finish(0x2f4660, { rough: 0.46, metal: 0.35, worn: 0.75 }), cream = finish(0xcfc6ac, { rough: 0.52, metal: 0.15, worn: 0.7 }), coral = finish(0xd9602f, { rough: 0.5, metal: 0.1, worn: 0.6 });
-  const g = new T.Group(), add = (parts: T.BufferGeometry[], m: T.Material) => { const o = new T.Mesh(mergeGeometries(parts)!, m); o.castShadow = o.receiveShadow = true; g.add(o); };
-  const wing = mirror(pts([0.3, 5.55], [1.15, 5.3], [3.75, 4.75], [4.02, 4.45], [4.02, 3.3], [3.8, 3.12], [0.3, 2.62]));
-  const inset = (x0: number, x1: number, y0: number, y1: number, lean = 0) => [-1, 1].map((s) => plate((s > 0 ? (p: Point[]) => p : (p: Point[]) => p.map(({ x, y }) => ({ x: -x, y })).reverse())(pts([x0, y0], [x1, y0 + lean], [x1, y1 + lean], [x0, y1])), 0.03, WING - 0.005, 0.008));
-  add([plate(wing, 0.2, WING - 0.12, 0.05)], navy);
-  add([
-    standing([[1.05, 0], [1.05, 0.3], [1.5, 0.5], [2.6, 0.62], [5, 0.64], [6.2, 0.5], [7, 0.3], [7.5, 0.13], [7.85, 0]], 0, 0.12, 0.85),
-    ...[-1, 1].map((s) => standing([[0.75, 0], [0.75, 0.3], [1.1, 0.33], [3, 0.31], [3.7, 0.2], [4, 0]], s * 1.02, 0.02, 0.9)),
-  ], cream);
-  add([
-    ...inset(3.42, 3.72, 3.12, 4.72, -0.03), // stripes near the tips
-    standing([[6.5, 0.3], [6.5, 0.425], [6.62, 0.402], [6.62, 0.3]], 0, 0.12, 0.86), standing([[7.42, 0], [7.42, 0.168], [7.5, 0.134], [7.85, 0.004], [7.85, 0]], 0, 0.12, 0.86),
-    ...[-1, 1].map((s) => standing([[1.5, 0.3], [1.5, 0.336], [1.72, 0.336], [1.72, 0.3]], s * 1.02, 0.02, 0.9)),
-  ], coral);
-  add([
-    plate(mirror(pts([0, 1.45], [2.1, 1.3], [2.35, 1.05], [2.35, 0.72], [0, 0.72])), 0.1, -0.02, 0.03), // tail
-    ...inset(0.75, 3.3, 2.86, 3.02, 0.1), ...inset(1.55, 1.6, 3.1, 5.1, -0.05), ...inset(2.42, 2.47, 3.1, 4.95, -0.05),
-    plate(mirror(pts([0, 5.55], [0.44, 5.55], [0.5, 5.3], [0.4, 3.5], [0.25, 3.05], [0, 3.05])), 0.34, 0.62, 0.09), // the scoop
-    ...[-1, 1].map((s) => standing([[0.45, 0.2], [0.45, 0.26], [0.8, 0.31], [0.8, 0.2]], s * 1.02, 0.02, 1)),
-  ], k.dark);
-  add([plate(mirror(pts([0, 5.6], [0.38, 5.6], [0.38, 5.5], [0, 5.5])), 0.22, 0.63, 0.01), ...[-1, 1].map((s) => standing([[0.5, 0], [0.5, 0.24], [0.52, 0.24], [0.52, 0]], s * 1.02, 0.02, 1)), ...[-1, 1].flatMap((s) => [block(s * 0.27, 6.05, 0.525, 0.12, 0.5, 0.03, 0.01)])], k.black);
-  add([...[1.9, 2.3].flatMap((y) => [block(0, y, 0.655, 0.5, 0.03, 0.02, 0.005)]), ...[-1, 1].flatMap((s) => [3.4, 4.05, 4.7].map((y) => block(s * 0.62, y, 0.45, 0.05, 0.24, 0.06, 0.012))), ...[-1, 1].map((s) => block(s * 4.0, 4.85, WING - 0.1, 0.05, 0.75, 0.05, 0.015))], k.steel);
-  const say = (words: string, w: number, h: number, x: number, y: number, z: number, ink = '#e9e2cc', turn = 0) => { const m = stencil(words, w, h, ink); m.position.set(x, y, z); m.rotation.z = turn + Math.PI; g.add(m); };
-  say('LUCKY', 0.62, 0.2, 0, 4, 0.795); say('7', 0.4, 0.5, 0, 4.45, 0.795, '#f0b22a');
-  say('NO STEP', 0.55, 0.1, -2.9, 3.2, WING + 0.014); say('NO STEP', 0.55, 0.1, 2.9, 3.2, WING + 0.014);
-  return g;
-}
 
 /** A rounded frame around a load, seen from the front. */
 function outline(wide: number, tall: number, thick: number): T.BufferGeometry {
@@ -65,7 +32,7 @@ function outline(wide: number, tall: number, thick: number): T.BufferGeometry {
   return new T.ShapeGeometry(s);
 }
 
-interface Mark { group: T.Group; frame: T.Mesh; ink: T.Color; pylon: Pylon | null }
+interface Mark { group: T.Group; at: number; frame: T.Mesh; ink: T.Color; pylon: Pylon | null }
 interface Spark { mesh: T.Mesh; vx: number; vy: number; vz: number; life: number }
 
 /** The hangar: the plane hanging from the crane at the edge of the bay, and the deck under it, covered in ammunition. */
@@ -79,7 +46,8 @@ export class Hangar {
   clear = { top: 110, bottom: 56 };
   private size = { w: 1, h: 1 };
   private kit = kit();
-  private plane: T.Group;
+  private plane = new T.Group();
+  private jet: Eagle1;
   private bay: EagleBay;
   private marks: Mark[] = [];
   private crane: Crane;
@@ -120,7 +88,14 @@ export class Hangar {
     this.buildRoom();
     this.bay = new EagleBay(k, scene);
     this.crane = new Crane(k);
-    this.plane = plane(k);
+    const paint = metalwork().clone() as T.MeshStandardNodeMaterial;
+    paint.colorNode = (metalwork() as T.MeshStandardNodeMaterial).colorNode!.mul(2.4); // black against a dark roof would be lost
+    this.jet = eagle1(paint, { pods: false });
+    // Her nose goes along y and her belly along z, which is how `fromPlane` counts.
+    this.jet.group.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(-1, 0, 0), new T.Vector3(0, 0, -1), new T.Vector3(0, -1, 0)));
+    this.jet.group.position.y = HOVER.at;
+    this.jet.group.scale.setScalar(SIZE);
+    this.plane.add(this.jet.group);
     scene.add(this.crane.group, this.plane);
 
     const burn = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
@@ -130,8 +105,8 @@ export class Hangar {
       return vec3(2.6, 0.85, 0.2).mul(body).add(vec3(2.6, 2.3, 1.9).mul(body.pow(3)));
     })();
     for (const s of [-1, 1]) {
-      const f = new T.Mesh(mergeGeometries([0, 1, 2].map((i) => new T.PlaneGeometry(1.1, 4.6).translate(0, -2.3, 0).rotateY((i * Math.PI) / 3)))!, burn);
-      f.position.set(s * 1.02, 0.5, 0.1);
+      const f = new T.Mesh(mergeGeometries([0, 1, 2].map((i) => new T.PlaneGeometry(0.85, 4.2).translate(0, -2.1, 0).rotateY((i * Math.PI) / 3)))!, burn);
+      f.position.set(s * JET.x, JET.y, JET.z);
       f.renderOrder = 6;
       this.flames.push(f);
       this.plane.add(f);
@@ -139,7 +114,7 @@ export class Hangar {
     // The nozzles, looking right into them.
     const glow = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false });
     glow.colorNode = Fn(() => { const d = uv().sub(0.5).length().mul(2); return vec3(3, 1.25, 0.35).mul(d.mul(-4.5).exp()).add(vec3(3, 2.6, 2.1).mul(smoothstep(0.3, 0.12, d))).mul(smoothstep(1, 0.5, d)).mul(this.heat); })();
-    for (const s of [-1, 1]) { const g = new T.Mesh(new T.PlaneGeometry(2.4, 2.4).rotateX(Math.PI / 2), glow); g.position.set(s * 1.02, 0.4, 0.05); g.renderOrder = 6; this.glows.push(g); this.plane.add(g); }
+    for (const s of [-1, 1]) { const g = new T.Mesh(new T.PlaneGeometry(1.9, 1.9).rotateX(Math.PI / 2), glow); g.position.set(s * JET.x, JET.y - 0.03, JET.z); g.renderOrder = 6; this.glows.push(g); this.plane.add(g); }
     // What the engines blow across the deck.
     const puff = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), age = this.blown, p = positionGeometry.xy, out = vec2(p.x.mul(0.8), p.y.add(4)).length(), front = age.mul(7).add(0.6);
     const curl = patches(vec2(p.x, p.y).mul(0.16).sub(vec2(0, age.mul(-0.22)))).mul(0.6).add(patches(vec2(p.x, p.y).mul(0.5).add(vec2(age.mul(0.2), age.mul(0.5)))).mul(0.4));
@@ -160,17 +135,17 @@ export class Hangar {
       frame.position.z = 0.02;
       group.add(frame, rack);
       this.plane.add(group);
-      this.marks.push({ group, frame, ink, pylon: null });
+      this.marks.push({ group, at: 0, frame, ink, pylon: null });
     }
 
     const bit = new T.BoxGeometry(0.13, 0.02, 0.02), hot = new T.MeshBasicMaterial({ color: new T.Color(3.4, 2, 0.6), transparent: true, blending: T.AdditiveBlending, depthWrite: false });
     for (let i = 0; i < 40; i++) { const mesh = new T.Mesh(bit, hot); mesh.visible = false; scene.add(mesh); this.sparks.push({ mesh, vx: 0, vy: 0, vz: 0, life: 0 }); }
 
-    const paint = casing();
+    const coat = casing();
     for (const kind of Object.keys(AMMO) as AmmoId[]) {
       const body = shape(kind), top = sign(kind);
       this.spares.set(kind, Array.from({ length: 9 }, () => {
-        const g = new T.Group(), m = new T.Mesh(body, paint);
+        const g = new T.Group(), m = new T.Mesh(body, coat);
         m.castShadow = m.receiveShadow = true;
         g.add(m);
         if (top) g.add(top.clone());
@@ -274,6 +249,9 @@ export class Hangar {
     const fall = gone > 0 ? 1.5 * smooth(0, 0.75, gone) : 0, race = Math.max(0, gone - 0.3), ahead = 5 * race ** 2 + 5.5 * race ** 3, level = smooth(0.05, 0.9, gone);
     this.place(along - ahead, -fall - (HOVER.y - 1.5 - DOOR_Y) * smooth(9, -BACK, ahead), swing - HOVER.dip * level, gone > 0 && !still ? 0.1 * Math.sin(race * 5) * level : 0);
     this.plane.visible = this.plane.position.z > BACK - 6;
+    // Her wings hang folded down on the rail, and swing out for the loads.
+    const spread = still ? smooth(COMES - 0.5, COMES - 0.3, t) : smooth(COMES - 1.05, COMES - 0.12, t);
+    this.jet.fold(1 - spread);
     const lit = smooth(0.05, 0.35, gone), ember = 0.12 * smooth(COMES + 6, COMES - 1, t);
     for (const f of this.flames) { f.visible = lit > 0; f.scale.set(0.75 + 0.5 * lit, lit * (still ? 1 : 1 + 0.07 * Math.sin(t * 83)), 0.75 + 0.5 * lit); }
     for (const g of this.glows) { g.visible = lit + ember > 0.01; g.scale.setScalar(0.4 + 0.75 * lit + 0.05 * ahead ** 0.6); }
@@ -293,8 +271,8 @@ export class Hangar {
       if (!pylon) continue;
       const no = run.refused?.pylon === pylon && t - run.refused.at < 0.5, want = pylon.ammo ? FULL : no ? NO : near === pylon ? (right ? YES : NO) : FREE;
       m.ink.lerp(want === FREE && right ? new T.Color().copy(FREE).lerp(CALL, wave) : want, Math.min(1, dt * 16));
-      m.frame.scale.setScalar(near === pylon && right && !still ? 1.06 : 1);
-      m.group.position.x = -pylon.x + (no && !still ? 0.05 * Math.sin((t - run.refused!.at) * 70) : 0);
+      m.frame.scale.setScalar(near === pylon && right && !still ? 1.06 : 1); m.frame.visible = spread > 0.98;
+      m.group.position.x = m.at + (no && !still ? 0.07 * Math.sin((t - run.refused!.at) * 70) : 0);
     }
     this.pop.intensity *= Math.exp(-step * 8);
     this.jolt *= Math.exp(-step * 9);
@@ -342,7 +320,7 @@ export class Hangar {
     g.quaternion.setFromRotationMatrix(this.frame.makeBasis(nose, side, face));
     g.visible = true;
     if (!a.pylon) { g.position.set(a.x, a.y, a.z); return; }
-    const k = Math.max(0, 1 - (run.time - a.inAt) / 0.1), rest = (a.pylon.x ? WING : 0.81) + depth(a.kind) + 0.03;
+    const since = run.time - a.inAt, k = since < 0 ? 0 : Math.max(0, 1 - since / 0.1), rest = (a.pylon.x ? 0 : BELLY) + depth(a.kind) + 0.05;
     this.plane.localToWorld(g.position.set(-a.pylon.x, a.pylon.y, rest)).lerp(this.aim.set(a.x, a.y, a.z), k);
     g.visible = this.plane.visible;
   }
@@ -354,7 +332,7 @@ export class Hangar {
     this.pop.color.set(size < 1 ? 0xff4020 : 0xffe0a0);
     this.sparks.filter((s) => s.life <= 0).slice(0, size < 1 ? 10 : 18).forEach((s, i, all) => {
       const a = (i / all.length) * Math.PI * 2 + Math.sin(i * 7) * 0.4, pace = 1.5 + 2 * Math.abs(Math.sin(i * 5.3));
-      this.plane.localToWorld(s.mesh.position.set(Math.cos(a) * 0.3 - p.x, p.y + Math.sin(a) * 0.75, WING + 0.2));
+      this.plane.localToWorld(s.mesh.position.set(Math.cos(a) * 0.3 - p.x, p.y + Math.sin(a) * 0.75, 0.2));
       s.vx = Math.cos(a) * pace; s.vy = -0.4; s.vz = -Math.sin(a) * pace;
       s.life = 0.26 + 0.22 * Math.abs(Math.sin(i * 9.7));
       s.mesh.rotation.set(0, a, 0);
@@ -374,13 +352,19 @@ export class Hangar {
       this.models.set(a, g);
     }
     const big = run.order.some((w) => w.kind === 'heavy');
+    this.jet.fold(0);
+    this.plane.updateMatrixWorld(true);
     this.marks.forEach((m, i) => {
       const p = m.pylon = run.pylons[i] ?? null;
       m.group.visible = !!p;
       if (!p) return;
       m.frame.geometry.dispose();
-      m.frame.geometry = outline(p.x ? 0.68 : 0.74, big ? 2 : 1.8, 0.05);
-      m.group.position.set(-p.x, p.y, p.x ? WING + 0.05 : 0.86);
+      m.frame.geometry = outline(0.64, big ? 1.8 : 1.6, 0.045);
+      m.group.position.set(-p.x, p.y, p.x ? 0.06 : BELLY + 0.06); m.group.quaternion.identity(); m.group.scale.setScalar(1);
+      this.plane.add(m.group);
+      m.group.updateMatrixWorld(true);
+      if (p.x) this.jet.wings[p.x > 0 ? 1 : 0].attach(m.group); // so that it folds along
+      m.at = m.group.position.x;
       m.ink.copy(FREE);
     });
   }

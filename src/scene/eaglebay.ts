@@ -244,12 +244,12 @@ export class Crane {
     const { head } = this, y = CLAW.y, z = CLAW.z;
     const cutOff = (w: number, h: number, c: number): Point[] => [[-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c]].map(([x, q]) => ({ x, y: q + y }));
     const drum = (s: number, steps: [number, number][]) => turned(steps, 0, 0, 26).rotateY(-Math.PI / 2).translate(s * 1.62, y + 0.42, z + 0.25);
-    put(head, [plate(cutOff(1.5, 0.5, 0.26), 1, z, 0.08), block(0, y + 0.75, z, 1, 0.7, 0.9, 0.08), block(0, y + 1.05, z + 2.6, 0.5, 0.4, 5.4, 0.06), ...SIDES.map((s) => drum(s, [[-0.6, 0], [-0.6, 0.5], [0.42, 0.5], [0.5, 0.46], [0.5, 0.36], [0.38, 0.34], [0.38, 0]]))], tan);
+    put(head, [plate(cutOff(1.5, 0.5, 0.26), 1, z, 0.08), block(0, y + 0.75, z, 1, 0.7, 0.9, 0.08), block(0, y + 1.42, z + 2.6, 0.5, 0.36, 5.4, 0.06), block(0, y + 1.2, z + 4.3, 0.4, 0.5, 0.8, 0.05), ...SIDES.map((s) => drum(s, [[-0.6, 0], [-0.6, 0.5], [0.42, 0.5], [0.5, 0.46], [0.5, 0.36], [0.38, 0.34], [0.38, 0]]))], tan);
     put(head, [plate(cutOff(1.1, 0.3, 0.18), 0.14, z + 0.52, 0.04), ...SIDES.map((s) => block(s * 1.95, y - 0.12, z, 0.7, 0.42, 0.6, 0.08))], k.dark);
     put(head, SIDES.flatMap((s) => [drum(s, [[0.38, 0], [0.46, 0], [0.46, 0.13], [0.38, 0.15]]), drum(s, [[0.4, 0.22], [0.44, 0.22], [0.44, 0.27], [0.4, 0.27]])]), pale);
-    put(head, SIDES.map((s) => turned([[-0.12, 0], [-0.12, 0.17], [0.12, 0.17], [0.12, 0]], 0, 0, 16).rotateY(-Math.PI / 2).translate(s * CLAW.wide, y - 0.12, z + 0.4)), k.yellow);
+    put(head, SIDES.map((s) => turned([[-0.12, 0], [-0.12, 0.17], [0.12, 0.17], [0.12, 0]], 0, 0, 16).rotateY(-Math.PI / 2).translate(s * CLAW.wide, y - 0.12, z + 0.4)), ocher);
     for (const s of SIDES) {
-      const leg = new T.Group(), foot: [number, number, number] = [-s * (CLAW.wide - 0.3), CLAW.grip.y - y, CLAW.grip.z - z];
+      const leg = new T.Group(), foot: [number, number, number] = [-s * (CLAW.wide - 0.36), CLAW.grip.y - y, CLAW.grip.z - z];
       const part = (u: number, out = 0): [number, number, number] => [foot[0] * u + s * out, foot[1] * u - out * 0.6, foot[2] * u];
       leg.position.set(s * CLAW.wide, y, z);
       put(leg, [bar([0, 0, 0], part(0.96), 0.12, 12), bar(part(0.12, 0.2), part(0.6, 0.16), 0.055)], pale);
@@ -264,9 +264,9 @@ export class Crane {
   set(along: number, open: number, up: number): void {
     this.group.position.z = along;
     this.head.position.y = up;
-    this.mast.scale.y = RAIL - 1 - (CLAW.y + 0.9 + up);
+    this.mast.scale.y = RAIL - 1 - (CLAW.y + 1 + up);
     this.legs.forEach((leg, i) => { leg.rotation.z = SIDES[i] * open * 1.9; });
   }
 }
 /** Where the head of the crane is, how far apart its shoulders are, and where the legs meet under the nose. */
-const CLAW = { y: 7.1, z: -4.5, wide: 2.2, grip: { y: 5.72, z: -2.5 } };
+const CLAW = { y: 7.1, z: -4.5, wide: 2.2, grip: { y: 5.82, z: -2.7 } };

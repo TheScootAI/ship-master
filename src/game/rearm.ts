@@ -32,7 +32,7 @@ export interface RearmResult { order: Want[]; loaded: number; total: number; wro
 export const COMES = 3.7; // seconds until the Eagle hangs in its clamps. The first two you need to turn around to her
 const CLAMPS = 0.7, LEAVES = 3.9; // from the last load to the engines, and on to the end
 /** How it hangs: `at` meters along the plane is `y` above the deck, straight over z 0, with its nose `dip` radians down. */
-export const HOVER = { y: 7.2, at: 4.2, dip: 0.31 };
+export const HOVER = { y: 7.2, at: 4.2, dip: 0.36 };
 const DIP = { c: Math.cos(HOVER.dip), s: Math.sin(HOVER.dip) };
 /** From a place on the plane (across, along it toward the nose, out of its belly) to one in the bay, and back. */
 export const fromPlane = (p: Spot3): Spot3 => ({ x: p.x, y: HOVER.y - DIP.s * (p.y - HOVER.at) - DIP.c * p.z, z: -DIP.c * (p.y - HOVER.at) + DIP.s * p.z });
@@ -44,8 +44,8 @@ export const DECK = { back: -0.6, front: 5.9 };
 /** Half the width of the deck you can see at `z`. */
 export const deckHalf = (z: number): number => Math.min(3.9, 4.35 - 0.4 * z);
 /** Where the loads hang on each side, for that many on a side. */
-const SIDES: Record<number, number[]> = { 1: [2.2], 2: [1.5, 2.9], 3: [1.25, 2.2, 3.15], 4: [1.14, 1.93, 2.72, 3.51] };
-const HEAPS = [{ x: -2, z: 1 }, { x: 1.95, z: 1.2 }, { x: -1.2, z: 3.7 }, { x: 1.15, z: 4.2 }];
+const SIDES: Record<number, number[]> = { 1: [2.7], 2: [2.05, 3.3], 3: [1.85, 2.72, 3.6], 4: [1.72, 2.42, 3.12, 3.82] };
+const HEAPS = [{ x: -2, z: 1 }, { x: 1.95, z: 1.2 }, { x: -1.25, z: 4 }, { x: 1.2, z: 4.6 }];
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** Its middle line, along the deck: forward is the way its nose points. */
@@ -84,8 +84,8 @@ export class RearmRun {
     this.pictures = rules.pictures;
     this.order = this.choose(rng);
     const total = this.order.reduce((n, w) => n + w.loads, 0), side = SIDES[Math.floor(total / 2)];
-    this.pylons = side.flatMap((x) => [-x, x]).map((x) => ({ x, y: 4.2 - 0.1 * (Math.abs(x) - 1), ammo: null }));
-    if (total % 2) this.pylons.push({ x: 0, y: 3.5, ammo: null }); // the odd one goes under the belly
+    this.pylons = side.flatMap((x) => [-x, x]).map((x) => ({ x, y: 4.22 - 0.05 * (Math.abs(x) - 1.7), ammo: null }));
+    if (total % 2) this.pylons.push({ x: 0, y: 5.55, ammo: null }); // the odd one goes under the belly
     this.scatter(rng, rules.lying, rules.spare);
   }
 
@@ -109,7 +109,7 @@ export class RearmRun {
       const heap = HEAPS[i % HEAPS.length];
       let best: Ammo | null = null;
       for (let tries = 0; tries < 3; tries++) { // a heap, not a tower: it rolls to the lowest of a few places
-        const a = rng.next() * Math.PI * 2, far = 1.15 * Math.sqrt(rng.next());
+        const a = rng.next() * Math.PI * 2, far = 1.3 * Math.sqrt(rng.next());
         const one: Ammo = {
           id: i, kind, x: heap.x + Math.cos(a) * far, y: 0, z: heap.z + Math.sin(a) * far * 1.1, yaw: (rng.next() - 0.5) * 2 + rng.int(2) * Math.PI, pitch: 0, roll: (rng.next() - 0.5) * 0.9,
           layer: i, rest: { y: 0, pitch: 0 }, speed: 0, up: 0, pylon: null, inAt: 0,
