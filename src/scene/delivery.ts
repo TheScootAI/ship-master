@@ -302,9 +302,9 @@ export class Delivery {
     const { craft: c, cargo: g, mark } = run, spot = place(mark.x, mark.y, 0), first = this.at.lengthSq() === 0, ease = (k: number) => (first ? 1 : 1 - Math.exp(-dt * k));
     const near = smooth(70, 8, c.y - mark.y), free = run.releasedAt ?? run.cutAt;
     this.closeness += (near - this.closeness) * ease(3);
-    const k = this.closeness, hold = (v: number) => 0.45 * Math.max(-6, Math.min(6, v)), mid = run.flown ? place(g.x, g.y, 0) : place(c.x - hold(c.x - mark.x) * k, c.y - hold(c.y - mark.y) * k, 0);
+    const k = this.closeness, hold = (v: number) => 0.5 * Math.max(-12, Math.min(12, v)), wide = run.flown ? 0 : Math.min(12, run.drift) * k, mid = run.flown ? place(g.x, g.y, 0) : place(c.x - hold(c.x - mark.x) * k, c.y - hold(c.y - mark.y) * k, 0);
     const after = free === null ? 0 : smooth(0.35, 1.9, t - free), chase = run.kind === 'frv' && run.aboardAt !== null ? smooth(0.4, 1.6, t - run.aboardAt) : 0;
-    const back = (tall ? 25 : 23) + 4 * k - after * (tall ? 9 : 10), side = (tall ? 4.5 : 6) * k * (1 - after * 0.4), high = c.up + 7.5 - k * (tall ? 12 : 13) - after * 4;
+    const back = (tall ? 25 : 23) + 4 * k + Math.max(0, wide - 2) * 0.8 - after * (tall ? 9 : 10), side = (tall ? 4.5 : 6) * k * (1 - after * 0.4), high = c.up + 7.5 - k * (tall ? 12 : 13) - after * 4;
     const want = new T.Vector3(mid.x + side, spot.y + (run.flown ? (tall ? 12.5 : 11.5) - after * 4 : high), mid.z + back - chase * 4);
     want.y = Math.max(want.y, place(want.x + run.width / 2, want.z + run.height / 2, 0).y + 5);
     if (first) this.at.copy(want); else { this.at.x += (want.x - this.at.x) * ease(3.4); this.at.y += (want.y - this.at.y) * ease(3.2); this.at.z += (want.z - this.at.z) * ease(run.hovering ? 3.4 : 9); }

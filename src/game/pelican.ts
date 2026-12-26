@@ -7,6 +7,7 @@ const COMES_IN = 18;
 const FAR = 128; // meters out at the start
 const CRUISE = 25; // meters per second on the way in
 const PULL = 10, DRAG = 1.3; // how hard the thumb pushes it, and the air that slows it
+const BRAKES = 1.7;
 const SWING_DRAG = 0.75;
 const RELOAD = 0.15; // seconds from one cannon shell to the next
 const SHELL_SPEED = 120;
@@ -166,14 +167,15 @@ export abstract class PelicanRun extends Skirmish {
       ay = (-(4 + (CRUISE - 4) * smooth(6, 62, ahead)) + y * 5 - c.vy) * 1.9;
       if (ahead < 9) { this.hovering = true; this.events.push('hovering'); }
     } else {
-      const help = this.drift < this.ring * 1.6 ? this.rules.help : 0;
-      ax = x * PULL + this.wind.x - c.vx * DRAG + (mark.x - c.x) * help;
-      ay = y * PULL + this.wind.y - c.vy * DRAG + (mark.y - c.y) * help;
+      // Let go of the stick and Frank brakes, so nobody has to fly backward to stop.
+      const slow = DRAG + (x || y ? 0 : BRAKES), help = this.drift < this.ring * 1.6 ? this.rules.help : 0;
+      ax = x * PULL + this.wind.x - c.vx * slow + (mark.x - c.x) * help;
+      ay = y * PULL + this.wind.y - c.vy * slow + (mark.y - c.y) * help;
     }
     c.vx += ax * dt; c.vy += ay * dt;
     c.x = Math.max(mark.x - 34, Math.min(mark.x + 34, c.x + c.vx * dt));
     c.y = Math.max(mark.y - 16, c.y + c.vy * dt);
-    if (this.hovering) c.y = Math.min(mark.y + 16, c.y);
+    if (this.hovering) { c.y = Math.min(mark.y + 14, c.y); if (Math.abs(c.x - mark.x) > 16) c.vx += (mark.x - c.x) * dt; } // never so far that you lose the light
     c.ax += (ax - c.ax) * Math.min(1, dt * 7); c.ay += (ay - c.ay) * Math.min(1, dt * 7);
     c.up = HOVER + COMES_IN * smooth(14, 105, ahead);
   }
@@ -341,8 +343,8 @@ export abstract class PelicanRun extends Skirmish {
     const base = super.result, { cargo: g } = this;
     const byGun = this.bots.filter((b) => b.diedAt !== null && (this.releasedAt === null || b.diedAt <= this.releasedAt)).length;
     const smashed = this.cutAt !== null && g.fallen > FALLS, landed = this.releasedAt !== null || this.crashedAt !== null;
-    const place = Math.max(0, 1 - Math.max(0, this.off - 0.7) / (this.ring * 1.5));
-    const score = !landed ? 0 : (0.55 * place + 0.3 * this.hull + 0.15 * Math.min(1, byGun / (this.bots.length * 0.5))) * (smashed ? 0.3 : 1) - base.burned.length * 0.2;
+    const place = Math.max(0, 1 - Math.max(0, this.off - 0.4) / (this.ring * 1.2));
+    const score = !landed ? 0 : (0.5 * place + 0.25 * this.hull + 0.25 * Math.min(1, byGun / (this.bots.length * 0.7))) * (smashed ? 0.3 : 1) - base.burned.length * 0.2;
     return { ...base, destroyed: byGun, score: Math.max(0, score), delivery: { vehicle: this.kind, off: this.off, hull: this.hull, smashed, cut: this.cutAt !== null, shotDown: this.hull === 0 } };
   }
 }

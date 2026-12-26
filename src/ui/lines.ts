@@ -18,7 +18,7 @@ const DIVERS = {
     call: ['Ship Master, it\'s Bob. I could use a hand.', 'More robots. Always more robots. Send it down!', 'My knees can\'t outrun these things. Hurry!'],
     thanks: ['There she is. Good work.', 'Well now, that\'ll do nicely.'],
     wrong: ['What in the world am I supposed to do with this?'], hit: ['Dang it! I just cleaned this armor!'], short: ['Back in my day, a pod came with everything in it.'], turret: ['I\'ve been shot by bots, bugs, and now the furniture!'], cheer: ['Woo! That\'ll warm your bones!'],
-    ride: ['Finally! Something with a seat.'],
+    ride: ['Well, finally! Something I can sit down in!'],
   },
   ballgame: {
     call: ['Bottom of the ninth, Ship Master! I need that call!', 'Code coming in! Swing for the fences!', 'Bases are loaded with bots! Send it!'],
@@ -44,7 +44,7 @@ export const LINES = {
   frank: { // the pilot of Pelican-1
     dropmech: ['Pelican One, inbound with one walking argument for democracy.', 'One exosuit, coming down. I only scratched it a little.'],
     dropfrv: ['Pelican One, inbound. One vehicle, full tank, no seat belts.', 'Somebody order a ride? Frank delivers.'],
-    dropguns: ['Bots below! The nose gun\'s all yours.', 'Tyranny, straight ahead! Use the cannon!'],
+    dropguns: ['Robots down there! The nose gun is all yours.', 'Tyranny, straight ahead! Use the cannon!'],
     droplight: ['That\'s the light. Keep her steady for me.', 'Right above it. Down she goes, nice and gentle.', 'Hovering. My coffee hasn\'t moved an inch.'],
     dropdown: ['It\'s down! Let go!', 'Touchdown! Open the clamps!'],
     dropaway: ['Delivered in under a minute! Ask me about extraction. Actually, don\'t.', 'Special delivery, courtesy of Super Earth!', 'Liberty has landed. Frank, out.', 'Signed for by freedom. I\'ll see myself out.'],
