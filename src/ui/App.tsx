@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CARGO, DIFFICULTIES, SHARED, SQUAD, type CargoId, type DifficultyId } from '../game/config';
+import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from '../game/config';
 import { Game, type GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { LaserRun } from '../game/laser';
@@ -7,11 +7,12 @@ import { PelicanRun } from '../game/pelican';
 import { BeatRun } from '../game/beat';
 import { GatlingRun } from '../game/gatling';
 import { LANES, RhythmRun } from '../game/rhythm';
-import { nearest, type StrikeKind } from '../game/skirmish';
+import { nearest } from '../game/skirmish';
 import type { Pay } from '../game/pay';
-import { STRATAGEMS, byId, type Arrow } from '../game/stratagems';
+import { byId, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
 import { Bridge } from './Bridge';
+import { Codes, nameOf, playOne } from './Codes';
 import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
@@ -20,8 +21,7 @@ import { Rack, type RackHandle } from './Rack';
 import { CartView } from './CartView';
 import { DrillView } from './DrillView';
 import { RearmView } from './RearmView';
-import { stocked } from './rearm';
-import { FrankView, landing } from './FrankView';
+import { FrankView } from './FrankView';
 import { schooling } from './drill';
 import { WireView } from './WireView';
 import { charged } from './wire';
@@ -35,7 +35,7 @@ import { packedUp } from './pack';
 import { packing } from './loading';
 import { Captions } from './Captions';
 import { StrikeView } from './StrikeView';
-import { STRIKES, report } from './strikes';
+import { report } from './strikes';
 import { DropView, IDS } from './DropView';
 import { FETCHED, ftl } from '../boot/ftl';
 import { listenForTaps, play, playJump, playLaunch, playMarch, readyMarch, setMuted } from './sound';
@@ -56,21 +56,27 @@ function load(): Saved {
   } catch { return fresh; }
 }
 
-const newGame = (level: DifficultyId, copies: Saved['copies']) => { const g = new Game(level, Math.floor(Math.random() * 2 ** 32)); g.copies = { ...g.copies, ...copies }; return g; };
+/** A shift that has begun, so it is worth coming back to. */
+const underway = (g: Game) => g.stats.calls > 0 || g.active.workSeconds > 0;
+const newGame = (level: DifficultyId) => new Game(level, Math.floor(Math.random() * 2 ** 32));
 
 export function App() {
   const [saved, setSaved] = useState(load);
   useEffect(listenForTaps, []);
-  const [game, setGame] = useState(() => newGame(saved.level, saved.copies));
+  const [game, setGame] = useState(() => newGame(saved.level));
   const [sheet, setSheet] = useState<'start' | 'paused' | 'codes' | null>('start');
   const [, redraw] = useState(0);
   const [flash, setFlash] = useState<{ kind: GameEvent; n: number }>({ kind: 'switch', n: 0 });
   const rack = useRef<RackHandle>(null);
   const view = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
+  /** The game on the screen is one mini-game, played from the Codes screen. */
   const practice = useRef(false);
+  /** Which one, and the shift that waits meanwhile, if there is one. */
+  const played = useRef<string | null>(null), waiting = useRef<Game | null>(null);
+  const opened = useRef(false);
   /** On the way here: behind the loading screen, in the jump, on the bridge with the squad still in its pods, watching them go down, and then the menu. */
-  const [trip, setTrip] = useState<'away' | 'jumping' | 'ready' | 'dropping' | 'done'>(ftl ? 'away' : 'done');
+  const [trip, setTrip] = useState<'away' | 'jumping' | 'ready' | 'dropping' | 'home' | 'done'>(ftl ? 'away' : 'done');
   const clip = useRef<{ time: number } | null>(null);
   const [landed, setLanded] = useState(false);
   const running = sheet === null;
@@ -93,7 +99,7 @@ export function App() {
     if (!ftl) return;
     const late = setTimeout(() => ftl!.load(1), 20000);
     const jump = () => { playJump(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2.7); setTrip('jumping'); };
-    const arrive = () => { setTrip('ready'); ftl!.clear(); announce('squad'); };
+    const arrive = () => { setTrip('ready'); ftl!.clear(); };
     addEventListener('ftl-jump', jump); addEventListener('ftl-arrive', arrive);
     return () => { clearTimeout(late); removeEventListener('ftl-jump', jump); removeEventListener('ftl-arrive', arrive); };
   }, [progress]);
@@ -102,8 +108,16 @@ export function App() {
     clip.current = { time: 0 };
     setTrip('dropping');
   };
-  const down = () => { clip.current = null; setLanded(true); setTrip('done'); announce('landed'); };
-  useEffect(() => { playMarch(sheet === 'start' && trip !== 'away'); }, [sheet, trip]);
+  const down = (skipped: boolean) => { clip.current = null; setLanded(true); setTrip(skipped ? 'done' : 'home'); announce('landed'); };
+  // Back on the bridge, with a moment for the ship to say so before the menu covers it.
+  useEffect(() => {
+    if (trip !== 'home') return;
+    const soon = setTimeout(() => setTrip('done'), 3900);
+    return () => clearTimeout(soon);
+  }, [trip]);
+  const shift = practice.current ? waiting.current : underway(game) ? game : null;
+  const menu = sheet === 'start' || (sheet === 'codes' && !shift);
+  useEffect(() => { playMarch(menu && trip !== 'away'); }, [menu, trip]);
 
   useEffect(() => {
     game.onEvent = (e) => {
@@ -122,7 +136,7 @@ export function App() {
       if (e === 'run-done' && game.lastDrill && !practice.current && game.lastDrill.requestId === game.lastPick?.requestId) playLaunch();
       if (e === 'run-done' && game.lastWire && !practice.current && game.lastWire.requestId === game.lastPick?.requestId) playLaunch();
       if (e === 'run-done' && game.lastClone) setSaved((s) => ({ ...s, copies: { ...s.copies, [game.lastClone!.fallen]: game.lastClone!.copy + 1 } }));
-      if (e === 'run-done' && practice.current) setSheet('start');
+      if (e === 'run-done' && practice.current) setSheet('codes');
       if (e !== 'landed' && e !== 'dead-key') setFlash((f) => ({ kind: e, n: f.n + 1 }));
       redraw((n) => n + 1);
       if (e === 'locked-right') setSaved((s) => game.stats.streak > (s.best[game.difficulty] ?? 0)
@@ -131,10 +145,11 @@ export function App() {
   }, [game]);
 
   // Without 3D graphics there is no monitor to play on, so strikes just count.
-  const greeted = useRef<Game | null>(null);
-  useEffect(() => { if (running && greeted.current !== game) { greeted.current = game; speak(game); } }, [game, running]);
+  const greeted = useRef(new WeakSet<Game>());
+  useEffect(() => { if (running && !greeted.current.has(game)) { greeted.current.add(game); speak(game); } }, [game, running]);
 
   useEffect(() => { game.miniGames = !!stage; }, [game, stage]);
+  useEffect(() => { game.copies = { ...game.copies, ...saved.copies }; }, [game, saved.copies]); // a shift that waited too: nobody gets the same number twice
 
   useEffect(() => {
     const shape = () => { game.wide = innerWidth > innerHeight; };
@@ -269,19 +284,29 @@ export function App() {
 
   const begin = (level: DifficultyId) => {
     setSaved((s) => ({ ...s, level }));
-    practice.current = false;
-    setGame(newGame(level, saved.copies));
+    practice.current = false; waiting.current = null;
+    setGame(newGame(level));
     setSlip(null);
     setSheet(null);
   };
-  const rehearse = (what: StrikeKind | CargoId | 'drill' | 'rearm' | 'wire' | 'mines' | 'clone' | 'pack' | 'frank') => {
-    const g = newGame(saved.level, saved.copies);
+  const rehearse = (id: string) => {
+    const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    if (what === 'rearm') g.practiceRearm(); else if (what === 'drill') g.practiceDrill(); else if (what === 'wire') g.practiceWire(); else if (what === 'mines') g.practiceMines(); else if (what === 'clone') g.practiceClone(); else if (what === 'pack') g.practicePack(); else if (what === 'frank') g.practiceFrank(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
-    practice.current = true;
+    playOne(g, id);
+    if (!practice.current) waiting.current = shift;
+    practice.current = true; played.current = id;
     setGame(g);
     setSlip(null);
     setSheet(null);
+  };
+  const openCodes = () => { opened.current = true; setSheet('codes'); };
+  /** Out of a mini-game before it is over. */
+  const quit = () => { setGame(newGame(saved.level)); openCodes(); };
+  /** Back to the shift that was on, or else to the menu. */
+  const leaveCodes = () => {
+    if (practice.current) { setGame(shift ?? newGame(saved.level)); setSlip(null); }
+    practice.current = false; played.current = waiting.current = null;
+    setSheet(shift ? null : 'start');
   };
   const resume = () => setSheet(null);
   const sound = () => { setMuted(!saved.mute); play('decoded'); setSaved((s) => ({ ...s, mute: !s.mute })); };
@@ -301,12 +326,12 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${trip === 'ready' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.frank ? ' franking' : ''}${game.errorLeft ? ' crashed' : ''}`}>
-      <Bridge game={game} paused={!running && trip !== 'ready'} early={trip !== 'done'} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onBuilt={built} />
+    <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.frank ? ' franking' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'home'} early={trip !== 'done'} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
-        <button type="button" onClick={() => setSheet('codes')}>Codes</button>
+        <button type="button" onClick={openCodes}>Codes</button>
         <button type="button" aria-pressed={!saved.mute} onClick={sound}>
           {saved.mute ? 'Sound off' : 'Sound on'}
         </button>
@@ -400,70 +425,34 @@ export function App() {
 
       {stage && <FrankView game={game} cutaway={stage.frank} paused={!running} onPause={() => setSheet('paused')} />}
       {trip === 'dropping' && clip.current && <DropView clip={clip.current} onDone={down} />}
-      {landed && trip === 'done' && <div className="touchdown" aria-hidden="true" />}
+      {trip === 'home' && <button type="button" className="home" autoFocus aria-label="Open the menu" onClick={() => setTrip('done')} />}
+      {landed && (trip === 'home' || trip === 'done') && <div className="touchdown" aria-hidden="true" />}
       <Captions />
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
-        <div className={`sheet ${sheet}${ftl && !stats.calls && !practice.current ? ' landing' : ''}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : 'Ship Master'}>
+        <div className={`sheet ${sheet}${ftl && sheet === 'start' && !opened.current ? ' landing' : ''}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : 'Ship Master'}>
           {sheet === 'codes' ? (
-            <div className="card">
-              <h2>Codes</h2>
-              <ul>
-                {STRATAGEMS.map((s) => (
-                  <li key={s.id} className={s.beam}>
-                    <img src={iconFor(s)} alt="" /><span>{s.name}</span>
-                    <span className="code">{s.code.map((a, i) => <ArrowGlyph key={i} dir={a} />)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="credit">
-                Icons from the <a href="https://helldivers.wiki.gg/wiki/Stratagems" target="_blank" rel="noreferrer">Helldivers Wiki</a>,
-                {' '}<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>.
-                Original icon and skull art by Arrowhead Game Studios. Ship Master is an unofficial fan game.
-              </p>
-              <button type="button" className="go" onClick={() => (stats.calls || active.workSeconds ? resume() : setSheet('start'))}>Back to the bridge</button>
-            </div>
+            <Codes game={practice.current ? game : null} played={played.current} level={saved.level} purse={purse} canPlay={!!stage}
+              back={shift ? 'Back to the bridge' : 'Back to the menu'} onBack={leaveCodes} onPlay={rehearse} onLevel={(level) => setSaved((s) => ({ ...s, level }))} />
           ) : (
             <div className="card">
               <div className="title"><h2>{sheet === 'start' ? 'Ship Master' : 'Paused'}</h2>
-                {sheet === 'start' && <button type="button" aria-pressed={!saved.mute} onClick={sound}>{saved.mute ? 'Sound off' : 'Sound on'}</button>}
                 <Purse total={purse} /></div>
               {sheet === 'start'
                 ? <p>Divers {ftl ? `on ${ftl.planet.name} call` : 'call from the surface'} in arrows. If you know the code, tap its tile in the rack. If not, enter it and the computer reveals the answer. Red explodes. Blue delivers. Good work pays in requisition slips.</p>
-                : <><p>This shift has earned {stats.earned.toLocaleString('en-US')} requisition slips.</p><button type="button" className="go" onClick={resume}>Resume</button></>}
-              <h3>{sheet === 'start' ? 'Choose a shift' : 'Or start again'}</h3>
-              {LEVELS.map((id) => (
-                <button key={id} type="button" className={`level${id === saved.level ? ' last' : ''}`} onClick={() => begin(id)}>
-                  <b>{DIFFICULTIES[id].label}</b><span>{DIFFICULTIES[id].blurb}</span>
-                </button>
-              ))}
-              {stage && <>
-                <h3>Or practice one job</h3>
-                <div className="practice">
-                  {(Object.keys(STRIKES) as StrikeKind[]).map((id) => (
-                    <button key={id} type="button" className="level" data-strike={id} onClick={() => rehearse(id)}><b>{STRIKES[id].short}</b></button>
-                  ))}
-                  <button type="button" className="level" data-frank onClick={() => rehearse('frank')}><b>Extraction</b></button>
-                  {([['machinegun', 'Machine Gun'], ['eat', 'EAT-17'], ['supplypack', 'Supply Pack']] as const).map(([id, label]) => (
-                    <button key={id} type="button" className="level" data-load={id} onClick={() => rehearse(id)}><b>{label}</b></button>
-                  ))}
-                  <button type="button" className="level" data-drill onClick={() => rehearse('drill')}><b>Sentry</b></button>
-                  <button type="button" className="level" data-rearm onClick={() => rehearse('rearm')}><b>Eagle reload</b></button>
-                  <button type="button" className="level" data-wire onClick={() => rehearse('wire')}><b>Tesla Tower</b></button>
-                  <button type="button" className="level" data-mines onClick={() => rehearse('mines')}><b>Minefield</b></button>
-                  <button type="button" className="level" data-clone onClick={() => rehearse('clone')}><b>Reinforce</b></button>
-                  <button type="button" className="level" data-pack onClick={() => rehearse('pack')}><b>Resupply</b></button>
-                </div>
-                {practice.current && game.lastLoad && <p className="last-run">Last pod: <b>{game.lastLoad.total - game.lastLoad.missing.length} of {game.lastLoad.total}</b> in, {packing(game.lastLoad)}.</p>}
-                {practice.current && game.lastDrill && <p className="last-run">Last sentry: <b>{game.lastDrill.taught} of {game.lastDrill.total} bots</b>{game.lastDrill.grudges.length ? `, ${schooling(game.lastDrill)}` : ', no divers'}.</p>}
-                {practice.current && game.lastRearm && <p className="last-run">Last Eagle: <b>{game.lastRearm.loaded} of {game.lastRearm.total}</b> loads, {stocked(game.lastRearm)}.</p>}
-                {practice.current && game.lastWire && <p className="last-run">Last tower: <b>{game.lastWire.wired} of {game.lastWire.total} coils</b>, {game.lastWire.zaps === 1 ? '1 shock' : `${game.lastWire.zaps} shocks`}.</p>}
-                {practice.current && game.lastMines && <p className="last-run">Last mine pod: <b>{game.lastMines.placed} of {game.lastMines.total} mines</b>{game.lastMines.dropped ? `, ${game.lastMines.dropped} dropped` : ', none dropped'}.</p>}
-                {practice.current && game.lastClone && <p className="last-run">Last diver: <b>{game.lastClone.right} of {game.lastClone.total} memories</b> right. {wokenAs(game.lastClone)}.</p>}
-                {practice.current && game.lastPack && <p className="last-run">Last resupply: <b>{game.lastPack.boxes} of 4 boxes</b>, {game.lastPack.things} of {game.lastPack.total} things{game.lastPack.stowaway ? ', 1 packer' : ''}.</p>}
-                {practice.current && game.lastFlight && <p className="last-run">Last flight: <b>{landing(game.lastFlight).title.replace(/\.$/, '')}</b>.</p>}
-                {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
+                : <><p>{practice.current ? `You are playing ${nameOf(played.current!)} from the Codes screen.` : `This shift has earned ${stats.earned.toLocaleString('en-US')} requisition slips.`}</p><button type="button" className="go" onClick={resume}>Resume</button></>}
+              {practice.current && sheet === 'paused' ? <button type="button" className="level quit" onClick={quit}><b>Back to the codes</b></button> : <>
+                <h3>{sheet === 'start' ? 'Choose a shift' : 'Or start again'}</h3>
+                {LEVELS.map((id) => (
+                  <button key={id} type="button" className={`level${id === saved.level ? ' last' : ''}`} onClick={() => begin(id)}>
+                    <b>{DIFFICULTIES[id].label}</b><span>{DIFFICULTIES[id].blurb}</span>
+                  </button>
+                ))}
               </>}
+              {sheet === 'start' && <div className="aside">
+                <button type="button" data-codes onClick={openCodes}>Codes</button>
+                <button type="button" data-sound aria-pressed={!saved.mute} onClick={sound}>{saved.mute ? 'Sound off' : 'Sound on'}</button>
+              </div>}
             </div>
           )}
         </div>

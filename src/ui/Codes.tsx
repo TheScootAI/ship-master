@@ -1,0 +1,116 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { DIFFICULTIES, type DifficultyId } from '../game/config';
+import { Game } from '../game/game';
+import { STRATAGEMS } from '../game/stratagems';
+import { ArrowGlyph } from './ArrowGlyph';
+import { wokenAs } from './clone';
+import { schooling } from './drill';
+import { landing } from './FrankView';
+import { iconFor } from './icons';
+import { packing } from './loading';
+import { Purse } from './PaySlip';
+import { stocked } from './rearm';
+import { report } from './strikes';
+
+/** Games that no code calls for. They have their own group at the end of the list. */
+export const BONUS: { id: string; name: string; icon: string; start: (g: Game) => void }[] = [
+  { id: 'rearm', name: 'Eagle reload', icon: 'eagle-rearm.svg', start: (g) => g.practiceRearm() },
+  { id: 'frank', name: 'Extraction, with Frank', icon: 'extraction.svg', start: (g) => g.practiceFrank() },
+];
+
+/** Starts whatever a row of the list stands for. */
+export function playOne(game: Game, id: string): void {
+  const bonus = BONUS.find((b) => b.id === id);
+  if (bonus) bonus.start(game); else game.practice(id);
+}
+export const nameOf = (id: string): string => (BONUS.find((b) => b.id === id) ?? STRATAGEMS.find((s) => s.id === id)!).name;
+
+/** How the game you just played went: a bold part, then the rest. Nothing if you left it early. */
+function outcome(g: Game): [string, string] | null {
+  if (g.lastRun) return report(g.lastRun);
+  if (g.lastLoad) return [`${g.lastLoad.total - g.lastLoad.missing.length} of ${g.lastLoad.total}`, ` in, ${packing(g.lastLoad)}`];
+  if (g.lastDrill) return [`${g.lastDrill.taught} of ${g.lastDrill.total} bots`, g.lastDrill.grudges.length ? `, ${schooling(g.lastDrill)}` : ', no divers'];
+  if (g.lastWire) return [`${g.lastWire.wired} of ${g.lastWire.total} coils`, `, ${g.lastWire.zaps === 1 ? '1 shock' : `${g.lastWire.zaps} shocks`}`];
+  if (g.lastMines) return [`${g.lastMines.placed} of ${g.lastMines.total} mines`, g.lastMines.dropped ? `, ${g.lastMines.dropped} dropped` : ', none dropped'];
+  if (g.lastClone) return [`${g.lastClone.right} of ${g.lastClone.total} memories`, `. ${wokenAs(g.lastClone)}`];
+  if (g.lastPack) return [`${g.lastPack.boxes} of 4 boxes`, `, ${g.lastPack.things} of ${g.lastPack.total} things${g.lastPack.stowaway ? ', 1 packer' : ''}`];
+  if (g.lastRearm) return [`${g.lastRearm.loaded} of ${g.lastRearm.total} loads`, `, ${stocked(g.lastRearm)}`];
+  if (g.lastFlight) return [landing(g.lastFlight).title.replace(/\.$/, ''), ''];
+  return null;
+}
+
+/** Where the list was, for when you come back to it from a game. */
+let scrolled = 0;
+
+interface Props {
+  /** The practice game that was just played, and what it was. */
+  game: Game | null;
+  played: string | null;
+  level: DifficultyId;
+  purse: number;
+  /** Without 3D graphics there is nothing to play them on, so the list is only for looking up codes. */
+  canPlay: boolean;
+  /** What waits behind this screen. */
+  back: string;
+  onLevel: (level: DifficultyId) => void;
+  onPlay: (id: string) => void;
+  onBack: () => void;
+}
+
+/** Every code, and the mini-game behind it. */
+export function Codes({ game, played, level, purse, canPlay, back, onLevel, onPlay, onBack }: Props) {
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { list.current!.scrollTop = scrolled; }, []);
+  const result = game && outcome(game);
+
+  const row = (id: string, name: string, icon: string, tone: string, playable: boolean, code: ReactNode) => {
+    const inside = (
+      <>
+        <img src={iconFor({ icon })} alt="" />
+        <span className="what">
+          <b>{name}</b>
+          {code}
+          {id === played && result && <span className="last-run"><b>{result[0]}</b>{result[1]}</span>}
+        </span>
+        {playable && <svg className="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z" fill="currentColor" /></svg>}
+      </>
+    );
+    return (
+      <li key={id} className={tone}>
+        {playable ? <button type="button" data-play={id} aria-label={`Play ${name}`} onClick={() => onPlay(id)}>{inside}</button> : <div>{inside}</div>}
+      </li>
+    );
+  };
+
+  return (
+    <div className="card book">
+      <div className="top">
+        <div className="title"><h2>Codes</h2><Purse total={purse} /></div>
+        {canPlay && <>
+          <p>Tap one to play its mini-game, for half pay.</p>
+          <div className="levels" role="group" aria-label="Level for the mini-games">
+            {(Object.keys(DIFFICULTIES) as DifficultyId[]).map((id) => (
+              <button key={id} type="button" aria-pressed={id === level} onClick={() => onLevel(id)}>{DIFFICULTIES[id].label}</button>
+            ))}
+          </div>
+        </>}
+      </div>
+      <div className="shelf" ref={list} onScroll={(e) => { scrolled = e.currentTarget.scrollTop; }}>
+        <ul>
+          {STRATAGEMS.map((s) => row(s.id, s.name, s.icon, s.beam, canPlay && Game.playable(s),
+            <span className="code">{s.code.map((a, i) => <ArrowGlyph key={i} dir={a} />)}</span>))}
+        </ul>
+        {canPlay && <>
+          <h3>No code needed</h3>
+          <ul>{BONUS.map((b) => row(b.id, b.name, b.icon, 'bonus', true, null))}</ul>
+        </>}
+        <p className="credit">
+          Icons from the <a href="https://helldivers.wiki.gg/wiki/Stratagems" target="_blank" rel="noreferrer">Helldivers Wiki</a>,
+          {' '}<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>.
+          Original icon and skull art by Arrowhead Game Studios. Ship Master is an unofficial fan game.
+        </p>
+      </div>
+      <button type="button" className="go" onClick={onBack}>{back}</button>
+    </div>
+  );
+}

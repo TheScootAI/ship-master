@@ -1,4 +1,4 @@
-import { CARGO, COPIES, DIFFICULTIES, EXTRACT_AFTER, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
+import { COPIES, DIFFICULTIES, EXTRACT_AFTER, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
 import { CartRun, type CartEvent } from './cart';
 import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
@@ -21,7 +21,7 @@ import { RhythmRun } from './rhythm';
 import { SalvoRun } from './salvo';
 import { WireRun, type WireEvent, type WireResult } from './wire';
 import type { RunEvent, RunResult, StrikeKind } from './skirmish';
-import { STRATAGEMS, byId, decode, type Arrow, type Beam } from './stratagems';
+import { STRATAGEMS, byId, decode, type Arrow, type Beam, type Stratagem } from './stratagems';
 
 export interface Request {
   id: number;
@@ -80,6 +80,23 @@ export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | '
  * No browser code in here. Same seed + same inputs = same session.
  */
 export class Game {
+  /**
+   * Every mini-game, by the `minigame` of its stratagem. What is in here opens
+   * on a call, and can be played on its own from the Codes screen.
+   */
+  private static readonly MINIGAMES: Record<string, (game: Game, diver: string, requestId: number, stratagemId: string) => void> = {
+    ...Object.fromEntries((Object.keys(STRIKES) as StrikeKind[]).map((kind) => [kind, (g: Game, diver: string, requestId: number) => g.start(kind, diver, requestId)])),
+    load: (g, diver, requestId, id) => g.startLoad(id as CargoId, diver, requestId),
+    cart: (g, diver, requestId, id) => g.startLoad(id as CargoId, diver, requestId),
+    drill: (g, diver, requestId) => g.startDrill(diver, requestId),
+    wire: (g, diver, requestId) => g.startWire(diver, requestId),
+    mines: (g, diver, requestId) => g.startMines(diver, requestId),
+    clone: (g, diver, requestId) => g.startClone(diver, requestId),
+    pack: (g, diver, requestId) => g.startPack(diver, requestId),
+  };
+  /** Whether a stratagem has a mini-game yet. */
+  static playable(s: Stratagem): boolean { return s.minigame in Game.MINIGAMES; }
+
   readonly rules;
   requests: Request[] = [];
   drops: Drop[] = [];
@@ -229,17 +246,9 @@ export class Game {
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) {
-      this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null };
-      if (this.miniGames && stratagemId in CARGO) this.startLoad(stratagemId as CargoId, r.diver, r.id);
-      else if (this.miniGames && sent.minigame === 'drill') this.startDrill(r.diver, r.id);
-      else if (this.miniGames && sent.minigame === 'wire') this.startWire(r.diver, r.id);
-      else if (this.miniGames && sent.minigame === 'mines') this.startMines(r.diver, r.id);
-      else if (this.miniGames && sent.minigame === 'clone') this.startClone(r.diver, r.id);
-      else if (this.miniGames && sent.minigame === 'pack') this.startPack(r.diver, r.id);
-      else this.launch();
-    }
-    if (this.miniGames && sent.minigame in STRIKES) this.start(sent.minigame as StrikeKind, r.diver, r.id);
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null };
+    if (this.miniGames && Game.playable(sent)) Game.MINIGAMES[sent.minigame](this, r.diver, r.id, stratagemId);
+    else this.launch();
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
     this.activeId = this.requests[0].id;
     this.changed(correct ? 'locked-right' : 'locked-wrong');
@@ -247,21 +256,9 @@ export class Game {
     if (!this.away) this.settle(null);
   }
 
-  /** Play one strike on its own, outside a call. */
-  practice(strike: StrikeKind): void {
-    this.start(strike, this.active.diver, 0);
-    this.changed('switch');
-  }
-
-  /** Load a pod for nobody in particular. */
-  practiceLoad(cargo: CargoId): void {
-    this.startLoad(cargo, this.active.diver, 0);
-    this.changed('switch');
-  }
-
-  /** Teach a sentry that is not going anywhere. */
-  practiceDrill(): void {
-    this.startDrill(this.active.diver, 0);
+  /** Play the mini-game of one stratagem on its own, outside a call. What it readies goes nowhere. */
+  practice(stratagemId: string): void {
+    Game.MINIGAMES[byId.get(stratagemId)!.minigame](this, this.active.diver, 0, stratagemId);
     this.changed('switch');
   }
 
@@ -279,12 +276,6 @@ export class Game {
     this.rearm = null;
     this.changed('run-done');
     this.settle(this.lastRearm.score);
-  }
-
-  /** Wire a tower that stays on the ship. */
-  practiceWire(): void {
-    this.startWire(this.active.diver, 0);
-    this.changed('switch');
   }
 
   private startWire(diver: string, requestId: number): void {
@@ -343,12 +334,6 @@ export class Game {
     this.settle(this.lastDrill.score);
   }
 
-  /** Fill a mine pod that nobody asked for. */
-  practiceMines(): void {
-    this.startMines(this.active.diver, 0);
-    this.changed('switch');
-  }
-
   private startMines(diver: string, requestId: number): void {
     this.lastMines = null;
     this.runFor = requestId;
@@ -364,12 +349,6 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastMines.score);
-  }
-
-  /** Wake up somebody who is not needed anywhere. */
-  practiceClone(): void {
-    this.startClone(this.active.diver, 0);
-    this.changed('switch');
   }
 
   private startClone(diver: string, requestId: number): void {
@@ -390,12 +369,6 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastClone.score);
-  }
-
-  /** Pack four boxes for whoever finds them. */
-  practicePack(): void {
-    this.startPack(this.active.diver, 0);
-    this.changed('switch');
   }
 
   private startPack(diver: string, requestId: number): void {
