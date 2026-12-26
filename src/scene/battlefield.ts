@@ -806,7 +806,7 @@ export class Battlefield {
     for (const d of run.divers) if (!d.aboard) shadow(d.x, d.y, 3, 1);
     const ems = run instanceof EmsRun ? run : null, blue = new T.Color();
     /** Tuned in is a little blue, and stopped is a lot. */
-    const charge = (b: Bot) => { const on = ems!.stunned(b), k = on ? 0.75 + 0.45 * Math.sin(t * 47 + b.x * 9) * Math.sin(t * 31 + b.y) : 0.5; return on || (ems!.bands.find((q) => q.kind === b.kind)!.match ?? 0) >= GOOD ? blue.setRGB(-0.45, 0.35 * k, 1.9 * k) : undefined; };
+    const charge = (b: Bot) => { const on = ems!.stunned(b), k = on ? 0.75 + 0.45 * Math.sin(t * 47 + b.x * 9) * Math.sin(t * 31 + b.y) : 0; return on ? blue.setRGB(-0.45, 0.35 * k, 1.9 * k) : (ems!.bands.find((q) => q.kind === b.kind)!.match ?? 0) >= GOOD ? blue.setRGB(-0.12, 0.12, 0.42) : undefined; };
     for (const b of run.bots) {
       const i = index.get(b.kind) ?? 0;
       index.set(b.kind, i + 1);

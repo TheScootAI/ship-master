@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, frank, slips, sizes, keyboard to run only that part,
+// Add one of loading, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, frank, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'resupply', 'reinforce']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'ems', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'resupply', 'reinforce']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true, chrome = browser, level = null) {
@@ -469,6 +469,44 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('precision') &
   await page.waitForFunction(() => window.verdict, null, { timeout: 20000 });
   assert.deepEqual(page.errors, []);
   console.log(`ok  precision ${w}x${h}: Fire said "${verdict}", a tap anywhere said "${await page.evaluate(() => window.verdict)}"`);
+  await page.context().close();
+}
+
+// 3b3. The EMS: dragging changes the wave both ways, a fitting wave locks with the button, and the bots stop.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ems') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true, browser, process.argv[4] ?? 'recruit');
+  await page.play('ems');
+  await page.waitForFunction(() => window.ems?.tuning && getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 60000 });
+  const lock = await page.box('.scope .latch'), tube = await page.box('.tube'), hint = await page.box('.strike .bottom span');
+  assert.ok(lock.height >= 50 && lock.x >= 0 && lock.x + lock.width <= w && lock.y + lock.height <= h, 'the Lock button is off the screen');
+  assert.ok(tube.height > 100, `only ${tube.height} px for the waves`);
+  assert.ok(lock.y >= tube.y + tube.height && lock.width > tube.width * 0.9, 'the Lock button is not under the waves');
+  assert.ok(hint.y + hint.height <= (await page.box('.scope')).y + 1, 'the hint is under the console');
+  await page.screenshot({ path: `${shots}ems-${w}x${h}.png` });
+  const waves = await page.evaluate(() => window.ems.bands.length);
+  for (let i = 0; i < waves; i++) {
+    await page.waitForFunction((n) => window.ems.at === n && window.ems.tuning, i);
+    for (let tries = 0; tries < 12; tries++) { // drags by what is still between the two waves
+      const [tall, long, match] = await page.evaluate(() => { const { yours, band: { theirs }, match } = window.ems; return [theirs.tall - yours.tall, theirs.long - yours.long, match]; });
+      if (tries === 1 && !i) await page.screenshot({ path: `${shots}ems-${w}x${h}-near.png` });
+      if (match > 0.8) break;
+      await page.drag(w / 2 - long * 165, h * (i % 2 ? 0.7 : 0.35) + tall * 105, long * 330, -tall * 210); // on the map too, not only on the console
+    }
+    await page.touch('touchStart', [await page.mid('.scope .latch')]); await page.touch('touchEnd', []);
+    await page.waitForFunction((n) => window.ems.bands[n].match !== null, i);
+    if (i === 1) await page.screenshot({ path: `${shots}ems-${w}x${h}-locked.png` });
+  }
+  const matches = await page.evaluate(() => window.ems.bands.map((b) => b.match));
+  assert.ok(matches.every((m) => m > 0.5), `locked at ${matches}`);
+  for (const [name, after] of [['hit', 0.3], ['still', 1.6]]) { await page.waitForFunction((s) => window.ems.time > window.ems.landsAt + s, after); await page.screenshot({ path: `${shots}ems-${w}x${h}-${name}.png` }); }
+  await page.waitForSelector('.console.away .verdict');
+  await page.screenshot({ path: `${shots}ems-${w}x${h}-end.png` });
+  const verdict = await page.locator('.verdict').innerText();
+  assert.match(verdict, /Nobody moves|Perfect silence/);
+  await page.locator('.sheet.codes').waitFor();
+  assert.match(await page.locator('.last-run').innerText(), /stopped for/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  ems ${w}x${h}: locked at ${matches.map((m) => Math.round(m * 100)).join(', ')}%, "${verdict.replace(/\s+/g, ' ')}"`);
   await page.context().close();
 }
 

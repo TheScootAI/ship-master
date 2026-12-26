@@ -238,9 +238,9 @@ export abstract class Skirmish {
       const a = live[i], b = live[j], gap = (BOTS[a.kind].size * a.scale + BOTS[b.kind].size * b.scale) * 1.2;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
       if (d >= gap || !this.onMap(a) || !this.onMap(b)) continue;
-      const move = (gap - d) * 0.25, still = (k: BotKind) => BOTS[k].speed === 0;
-      if (!still(a.kind)) Object.assign(a, this.inside(a.x - (dx / d) * move, a.y - (dy / d) * move, 1));
-      if (!still(b.kind)) Object.assign(b, this.inside(b.x + (dx / d) * move, b.y + (dy / d) * move, 1));
+      const move = (gap - d) * 0.25, still = (q: Bot) => BOTS[q.kind].speed === 0 || this.stunned(q);
+      if (!still(a)) Object.assign(a, this.inside(a.x - (dx / d) * move, a.y - (dy / d) * move, 1));
+      if (!still(b)) Object.assign(b, this.inside(b.x + (dx / d) * move, b.y + (dy / d) * move, 1));
     }
   }
 

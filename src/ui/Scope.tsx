@@ -52,13 +52,13 @@ export function Scope({ game, paused, ref }: Props) {
         <ol aria-label="Waves">
           {last.current.map((b, i) => (
             <li key={b.kind} className={b.match === null ? (i === at && !over ? 'on' : '') : b.match >= GOOD ? 'good' : 'loose'}>
-              <span>{BOTS[b.kind].name}s</span><b>{b.match === null ? '' : `${Math.round(b.match * 100)}%`}</b>
+              {BOTS[b.kind].name}s<i role="img" aria-label={b.match === null ? 'not matched yet' : `${Math.round(b.match * 100)}% matched`} style={{ width: `${(b.match ?? 0) * 100}%` }} />
             </li>
           ))}
         </ol>
         <div className="tube"><canvas aria-hidden="true" /></div>
-        <button type="button" className="lock" disabled={over} onPointerDown={(e) => { e.preventDefault(); lock(); }} onClick={(e) => { if (!e.detail) lock(); }}>
-          <span>Lock</span><b data-match>0%</b>
+        <button type="button" className="latch" disabled={over} onPointerDown={(e) => { e.preventDefault(); lock(); }} onClick={(e) => { if (!e.detail) lock(); }}>
+          <span>{!over ? 'Lock' : run && run.time < run.landsAt ? 'Shell away' : 'Delivered'}</span><b data-match hidden={over}>0%</b>
         </button>
       </div>
     </div>
@@ -70,7 +70,7 @@ let seen: { run: EmsRun | null; lead: number } = { run: null, lead: 0 };
 /** Once a frame: both waves, and how well they fit. */
 export function drawScope(run: EmsRun, root: HTMLElement, still: boolean): void {
   if (seen.run !== run) seen = { run, lead: 0 };
-  const canvas = root.querySelector('canvas')!, button = root.querySelector<HTMLElement>('.lock')!, label = root.querySelector('[data-match]')!;
+  const canvas = root.querySelector('canvas')!, button = root.querySelector<HTMLElement>('.latch')!, label = root.querySelector('[data-match]')!;
   const w = canvas.clientWidth, h = canvas.clientHeight, k = Math.min(2, devicePixelRatio);
   if (!w || !h) return;
   if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
@@ -120,9 +120,15 @@ function pair(c: CanvasRenderingContext2D, run: EmsRun, w: number, h: number, st
 /** After the last lock: what every kind of bot is getting now. Nothing, if you did it right. */
 function rows(c: CanvasRenderingContext2D, run: EmsRun, w: number, h: number, still: boolean): void {
   const { time: t, bands } = run, since = t - run.landsAt, row = h / bands.length;
+  c.font = `600 15px ${getComputedStyle(c.canvas).fontFamily}`; c.textBaseline = 'middle';
   bands.forEach((b, i) => {
     const mid = row * (i + 0.5), good = (b.match ?? 0) >= GOOD, dead = good && since > 0 ? Math.exp(-since * 3.2) : 1, jolt = since > 0 ? Math.exp(-since * 2.4) : 0;
     trace(c, w, mid, (row / 2 - 5) * (good ? dead : 1), b.kind, b.theirs, roll(t, still) * (good || since < 0 ? 1 : 1.5), still ? undefined : () => (Math.random() - 0.5) * row * 0.75 * jolt);
     if (good && since > 0) glow(c, STATIC, 2.4, 0.55 + 0.45 * jolt); else glow(c, RED, 2.4, 0.95);
+    c.globalCompositeOperation = 'source-over'; // the name sits in a gap in its line
+    const name = `${BOTS[b.kind].name}s`, wide = c.measureText(name).width + 14;
+    c.fillStyle = '#161304'; c.beginPath(); c.roundRect(8, mid - 11, wide, 22, 4); c.fill();
+    c.fillStyle = good ? '#bfe6ff' : '#ff9c80'; c.fillText(name, 15, mid + 1);
+    c.globalCompositeOperation = 'lighter';
   });
 }
