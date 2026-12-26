@@ -13,17 +13,46 @@ const CABLES = 4;
 const ROUNDS = 40; // in the air at once
 const OURS = new T.Color(4, 2.7, 0.9), THEIRS = new T.Color(4, 0.35, 0.12);
 
-/** A soft shadow in the shape of some boxes, each as x, z, width and length. The picture is `across` meters wide. */
-function shadowOf(across: number, soft: number, boxes: [number, number, number, number][]): T.Texture {
+/** Black shapes with a soft edge. `across` is how many meters the picture is wide. */
+function soften(across: number, soft: number, draw: (g: CanvasRenderingContext2D, k: number, half: number) => void): HTMLCanvasElement {
   const N = 256, c = document.createElement('canvas'), g = c.getContext('2d')!, k = N / across;
   c.width = c.height = N;
   // Drawn far outside the picture, so only its blurred shadow falls inside. That works on phones that lack canvas filters.
   g.shadowColor = '#000'; g.shadowBlur = soft * k; g.shadowOffsetX = N * 2; g.fillStyle = '#000';
+  g.translate(-N * 2, 0);
   g.beginPath();
-  for (const [x, z, w, l] of boxes) g.rect((x - w / 2) * k + N / 2 - N * 2, (z - l / 2) * k + N / 2, w * k, l * k);
+  draw(g, k, N / 2);
   g.fill();
-  return new T.CanvasTexture(c);
+  return c;
 }
+const boxes = (across: number, soft: number, list: [number, number, number, number][]) => new T.CanvasTexture(soften(across, soft, (g, k, half) => { for (const [x, z, w, l] of list) g.rect((x - w / 2) * k + half, (z - l / 2) * k + half, w * k, l * k); }));
+
+/** What the sun throws on flat ground when it shines on a model that stands at 0: every face of it, pushed down along the light. */
+function castBy(model: T.Object3D, sun: T.Vector3, soft: number): { canvas: HTMLCanvasElement; x: number; z: number; across: number } {
+  const v = new T.Vector3(), flat: number[] = [], home = model.matrix.clone();
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  model.updateMatrixWorld(true);
+  const back = model.matrixWorld.clone().invert(), m = new T.Matrix4();
+  model.traverse((o) => {
+    if (!(o instanceof T.Mesh) || !o.geometry.attributes.skin) return;
+    const p = o.geometry.attributes.position;
+    m.multiplyMatrices(back, o.matrixWorld);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m);
+      const x = v.x - (sun.x / sun.y) * v.y, z = v.z - (sun.z / sun.y) * v.y;
+      flat.push(x, z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+    }
+  });
+  model.matrix.copy(home);
+  const x = (x0 + x1) / 2, z = (z0 + z1) / 2, across = Math.max(x1 - x0, z1 - z0) + soft * 3;
+  return { x, z, across, canvas: soften(across, soft, (g, k, half) => {
+    for (let i = 0; i < flat.length; i += 6) { // all turned the same way round, or two faces would cancel out
+      const [ax, az, bx, bz, cx, cz] = flat.slice(i, i + 6).map((q, n) => (q - (n % 2 ? z : x)) * k + half), turn = (bx - ax) * (cz - az) - (bz - az) * (cx - ax) > 0;
+      g.moveTo(ax, az); if (turn) { g.lineTo(bx, bz); g.lineTo(cx, cz); } else { g.lineTo(cx, cz); g.lineTo(bx, bz); } g.closePath();
+    }
+  }) };
+}
+interface Cast { mesh: T.Mesh; x: number; z: number }
 
 type Place = (x: number, y: number, up: number) => T.Vector3;
 
@@ -52,7 +81,8 @@ export class Delivery {
   private footMat: T.MeshBasicMaterial;
   private plumb: T.Mesh;
   private plumbMat: T.MeshBasicMaterial;
-  private shadows: { craft: T.Mesh; mech: T.Mesh; frv: T.Mesh };
+  private shadows: Record<'craft' | VehicleKind, Cast>;
+  private shone = new T.Vector3(); // the sun they were drawn for
   private under: Record<VehicleKind, T.Mesh>; // the dark right below it, once it is near the ground
   private rounds: T.InstancedMesh;
   private run: PelicanRun | null = null;
@@ -73,7 +103,7 @@ export class Delivery {
     this.mech.add(this.torso);
     add(this.torso, p.hips); add(this.torso, p.torso);
     this.barrels = add(this.torso, p.barrels);
-    this.barrels.position.set(1.98, 0.85, -0.8);
+    this.barrels.position.set(2.14, 0.85, -0.8);
     for (const s of [1, -1]) {
       const hip = new T.Group(), knee = new T.Group();
       hip.position.x = s * JOINT.out; knee.position.y = -JOINT.thigh;
@@ -85,7 +115,7 @@ export class Delivery {
     }
     add(this.body, frv());
     this.roof = add(this.body, roofGun());
-    this.roof.position.set(0, 2.44, 0.35);
+    this.roof.position.set(0, 2.5, 0.42);
     this.car.add(this.body);
     const tire = wheel();
     for (const z of [WHEEL.front, WHEEL.back]) for (const s of [1, -1]) { const w = add(this.car, tire); w.position.set(s * WHEEL.out, WHEEL.r, z); this.wheels.push(w); }
@@ -124,23 +154,22 @@ export class Delivery {
     this.plumbMat = mark(PALE, 0.4);
     this.plumbMat.depthTest = true;
     this.plumb = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 1, 5).translate(0, 0.5, 0), this.plumbMat);
-    // Shadows far off in the direction of a low sun. The cargo's one runs in to meet it as it comes down.
-    const dark = (opacity: number, across: number, soft: number, ...boxes: [number, number, number, number][]) => {
-      const mesh = new T.Mesh(new T.PlaneGeometry(across, across).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity, depthWrite: false, depthTest: false, color: 0x04060a, map: shadowOf(across, soft, boxes) }));
-      mesh.renderOrder = 3;
+    // Shadows fall away from a low sun. The cargo's one runs in to meet it as it comes down.
+    const dark = (opacity: number, map: T.Texture) => {
+      const mesh = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity, depthWrite: false, depthTest: false, color: 0x05070b, map }));
+      mesh.renderOrder = 4;
       return mesh;
     };
-    this.shadows = {
-      craft: dark(0.5, 20, 1.5, [0, 0, 2.7, 10.5], [0, 0, 10, 1.7], [4.8, 0.2, 2, 3.6], [-4.8, 0.2, 2, 3.6], [0, 5, 6, 1.4]),
-      mech: dark(0.6, 9, 0.9, [0, 0, 3.4, 2.2]), frv: dark(0.6, 11, 0.9, [0, 0, 2.6, 5.2]),
-    };
-    this.under = { mech: dark(0.8, 7, 0.9, [0.75, -0.1, 1, 1.7], [-0.75, -0.1, 1, 1.7]), frv: dark(0.85, 9, 0.7, [0, 0, 2.7, 5]) };
-    this.rounds = new T.InstancedMesh(new T.BoxGeometry(0.13, 0.13, 1), new T.MeshBasicMaterial({ fog: false }), ROUNDS);
+    const cast = (opacity: number): Cast => ({ mesh: dark(opacity, new T.CanvasTexture(soften(1, 0, () => {}))), x: 0, z: 0 });
+    this.shadows = { craft: cast(0.55), mech: cast(0.74), frv: cast(0.74) };
+    this.under = { mech: dark(1, boxes(6, 0.55, [[0.86, -0.1, 1.1, 1.7], [-0.86, -0.1, 1.1, 1.7]])), frv: dark(1, boxes(9, 0.7, [[0, -0.1, 2.5, 4.6], [1.28, WHEEL.front, 0.7, 1.2], [-1.28, WHEEL.front, 0.7, 1.2], [1.28, WHEEL.back, 0.7, 1.2], [-1.28, WHEEL.back, 0.7, 1.2]])) };
+    this.under.mech.scale.setScalar(6); this.under.frv.scale.setScalar(9);
+    this.rounds = new T.InstancedMesh(new T.CylinderGeometry(0.075, 0.012, 1, 6).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ fog: false }), ROUNDS);
     for (let i = 0; i < ROUNDS; i++) this.rounds.setColorAt(i, OURS);
-    this.group.add(this.rounds, ...Object.values(this.shadows), ...Object.values(this.under), this.pelican.group, this.mech, this.car, this.frames.mech.group, this.frames.frv.group, ...this.cables, this.beam, this.light, this.ring, this.pulse, this.foot, this.plumb);
+    this.group.add(this.rounds, ...Object.values(this.shadows).map((q) => q.mesh), ...Object.values(this.under), this.pelican.group, this.mech, this.car, this.frames.mech.group, this.frames.frv.group, ...this.cables, this.beam, this.light, this.ring, this.pulse, this.foot, this.plumb);
     this.light.renderOrder = 3;
-    for (const o of [this.ring, this.pulse, ...this.foot.children]) o.renderOrder = 4;
-    this.beam.renderOrder = 5; this.plumb.renderOrder = 5;
+    for (const o of [this.ring, this.pulse, ...this.foot.children]) o.renderOrder = 5;
+    this.beam.renderOrder = 6; this.plumb.renderOrder = 6;
     for (const o of [this.mech, this.car, this.frames.mech.group, this.frames.frv.group]) o.traverse((q) => { q.renderOrder = 8; });
     this.pelican.group.traverse((q) => { q.renderOrder = 9; });
     this.group.traverse((o) => { o.frustumCulled = false; });
@@ -161,10 +190,10 @@ export class Delivery {
   /** Where the muzzle is, for flashes and shells. */
   muzzle(): T.Vector3 { return this.pelican.gun.localToWorld(new T.Vector3(0, -0.22, -2.9)); }
   /** Where the vehicle's own gun ends. */
-  barrel(): T.Vector3 { return this.run!.kind === 'mech' ? this.barrels.localToWorld(new T.Vector3(0, 0, -1.8)) : this.roof.localToWorld(new T.Vector3(0, 0.58, -1.7)); }
+  barrel(): T.Vector3 { return this.run!.kind === 'mech' ? this.barrels.localToWorld(new T.Vector3(0, 0, -1.8)) : this.roof.localToWorld(new T.Vector3(0, 0.58, -2.1)); }
   get craftAt(): T.Vector3 { return this.pelican.group.position; }
   /** The two streams of an engine. */
-  exhaust(side: number): T.Vector3 { return this.pelican.group.localToWorld(new T.Vector3(side * 4.75, -2.4, 0.6)); }
+  exhaust(side: number): T.Vector3 { return this.pelican.group.localToWorld(new T.Vector3(side * 4.75, -2, 0.6)); }
   /** A shell just left. */
   recoil(): void { this.kick = 1; }
 
@@ -175,7 +204,7 @@ export class Delivery {
     const at = place(c.x, c.y, 0).setY(this.base + c.up + (run.hovering ? 0.16 * Math.sin(t * 1.7) : 0));
     const over = run.hovering ? 0 : Math.max(0, ...[-20, -8, 0, 12, 30].map((k) => place(c.x, c.y - k, 0).y + 13 - at.y)); // nobody flies through a hill
     at.y += over;
-    this.lean.x += ((run.tilt < 1 && !run.flown ? 0.13 : 0) + c.ay * 0.022 - (run.flown ? 0.12 * (1 - run.tilt) : 0) - this.lean.x) * ease(3.2);
+    this.lean.x += ((run.tilt < 1 && !run.flown ? 0.13 : 0) + Math.max(-0.3, c.ay * 0.022) - (run.flown ? 0.12 * (1 - run.tilt) : 0) - this.lean.x) * ease(3.2);
     this.lean.z += (-c.ax * 0.03 - this.lean.z) * ease(3.2);
     const body = this.pelican.group;
     body.position.copy(at);
@@ -221,7 +250,7 @@ export class Delivery {
     this.beam.scale.set((Math.max(0.75, far / 95) * (1 - near) + 0.34 * near) * gone, 1, 1);
     this.beam.rotation.y = Math.atan2(this.at.x - spot.x, this.at.z - spot.z);
     this.beamPower.value = 0.95 - 0.55 * near;
-    this.light.position.copy(spot); this.light.scale.setScalar(17 * gone);
+    this.light.position.copy(spot); this.light.scale.setScalar(17 * gone * (1 - 0.5 * smooth(3, 0, g.low)));
     this.ring.visible = gone > 0; this.ring.position.copy(spot); this.ring.scale.set(run.ring, 1, run.ring); this.ring.rotation.y = t * 0.25;
     this.ringMat.color.lerp(ready ? READY : BLUE, ease(9));
     const beat = (t * 0.7) % 1;
@@ -233,18 +262,40 @@ export class Delivery {
     this.footMat.opacity = smooth(0.35, 0.8, run.tilt);
     this.plumb.position.copy(this.foot.position); this.plumb.scale.set(1, Math.max(0.01, feet - this.foot.position.y), 1); this.plumbMat.opacity = 0.42 * this.footMat.opacity;
     // Shadows fall away from the sun, further the higher the thing is.
-    const cast = (o: T.Mesh, x: number, z: number, high: number, lift: number) => { const k = high / sun.y; o.position.set(x - sun.x * k, 0, z - sun.z * k); o.position.y = lift; };
-    const world = place(0, 0, 0), onGround = (o: T.Mesh) => { o.position.y = place(o.position.x - world.x, o.position.z - world.z, 0.5).y; };
-    cast(this.shadows.craft, at.x, at.z, at.y - this.base, 0); onGround(this.shadows.craft);
-    this.shadows.craft.rotation.y = -c.face;
+    if (this.shone.distanceToSquared(sun) > 1e-4) this.shine(sun);
+    const world = place(0, 0, 0), lay = (o: T.Mesh, x: number, z: number) => { o.position.set(x, place(x - world.x, z - world.z, 0.06).y, z); };
+    const cast = ({ mesh, x, z }: Cast, from: T.Vector3, high: number, face: number) => {
+      const k = high / sun.y, a = Math.cos(face), b = Math.sin(face);
+      lay(mesh, from.x - sun.x * k + x * a - z * b, from.z - sun.z * k + x * b + z * a);
+      mesh.rotation.y = -face;
+    };
+    cast(this.shadows.craft, at, at.y - this.base, c.face * 0.5);
     for (const k of ['mech', 'frv'] as const) {
       const long = this.shadows[k], below = this.under[k];
-      long.visible = below.visible = k === kind;
-      cast(long, thing.position.x, thing.position.z, g.low + (k === 'mech' ? 1.9 : 1), 0); onGround(long);
-      below.position.set(thing.position.x, 0, thing.position.z); onGround(below);
-      long.rotation.y = below.rotation.y = -g.face;
-      (below.material as T.MeshBasicMaterial).opacity = 0.85 * smooth(5, 0, g.low);
+      long.mesh.visible = below.visible = k === kind;
+      cast(long, thing.position, Math.max(0, g.low), g.face * 0.5);
+      lay(below, thing.position.x, thing.position.z);
+      below.rotation.y = -g.face;
+      (below.material as T.MeshBasicMaterial).opacity = 0.9 * smooth(6, 0, g.low);
+      (long.mesh.material as T.MeshBasicMaterial).opacity = 0.74 * (1 - 0.8 * tumble);
     }
+  }
+
+  /** Draws the shadows again for where the sun stands over this battlefield. */
+  private shine(sun: T.Vector3): void {
+    this.shone.copy(sun);
+    const draw = (q: Cast, model: T.Object3D, soft: number) => {
+      const { x, z, across, canvas } = castBy(model, sun, soft), m = q.mesh.material as T.MeshBasicMaterial;
+      q.x = x; q.z = z; q.mesh.scale.setScalar(across);
+      const old = m.map!;
+      old.image = canvas; old.needsUpdate = true;
+    };
+    draw(this.shadows.craft, this.pelican.group, 1.3);
+    // The exosuit stands up straight for its picture.
+    this.torso.position.y = JOINT.thigh + JOINT.shin;
+    for (const { hip, knee, foot } of this.legs) { hip.position.y = this.torso.position.y; hip.rotation.x = 0.25; knee.rotation.x = -0.5; foot.rotation.x = 0.25; }
+    draw(this.shadows.mech, this.mech, 0.5);
+    draw(this.shadows.frv, this.car, 0.5);
   }
 
   /** Every shot in the air, as a line of light. */
@@ -258,8 +309,8 @@ export class Delivery {
       this.rounds.setMatrixAt(n, o.matrix); this.rounds.setColorAt(n++, color);
     };
     const muzzle = this.muzzle(), barrel = this.barrel();
-    for (const s of run.fired.slice(-10)) draw(muzzle, place(s.toX, s.toY, 1), s.at, s.lands, 5, 1.7, OURS);
-    for (const s of run.incoming.slice(-22)) draw(a.copy(place(s.x, s.y, 1.9)), b.copy(this.craftAt).add(new T.Vector3(s.toX - run.craft.x, s.hit ? 0.2 : 2.5, s.hit ? 0 : -3)), s.at, s.hit ? s.lands : s.lands + 0.1, 3, 1.5, THEIRS);
+    for (const s of run.fired.slice(-10)) draw(muzzle, place(s.toX, s.toY, 1), s.at, s.lands, 6, 1.3, OURS);
+    for (const s of run.incoming.slice(-22)) draw(a.copy(place(s.x, s.y, 1.9)), b.copy(this.craftAt).add(new T.Vector3(s.toX - run.craft.x, s.hit ? 0.2 : 2.5, s.hit ? 0 : -3)), s.at, s.hit ? s.lands : s.lands + 0.1, 4, 1.4, THEIRS);
     for (const s of run.parting.slice(-8)) draw(barrel, place(s.toX, s.toY, 1.2), s.at, s.lands, 7, 1.1, OURS);
     this.rounds.count = n;
     this.rounds.visible = n > 0;
@@ -303,14 +354,14 @@ export class Delivery {
     const near = smooth(70, 8, c.y - mark.y), free = run.releasedAt ?? run.cutAt;
     this.closeness += (near - this.closeness) * ease(3);
     const k = this.closeness, hold = (v: number) => 0.5 * Math.max(-12, Math.min(12, v)), wide = run.flown ? 0 : Math.min(12, run.drift) * k, mid = run.flown ? place(g.x, g.y, 0) : place(c.x - hold(c.x - mark.x) * k, c.y - hold(c.y - mark.y) * k, 0);
-    const after = free === null ? 0 : smooth(0.35, 1.9, t - free), chase = run.kind === 'frv' && run.aboardAt !== null ? smooth(0.4, 1.6, t - run.aboardAt) : 0;
-    const back = (tall ? 25 : 23) + 4 * k + Math.max(0, wide - 2) * 0.8 - after * (tall ? 9 : 10), side = (tall ? 4.5 : 6) * k * (1 - after * 0.4), high = c.up + 7.5 - k * (tall ? 12 : 13) - after * 4;
+    const after = free === null ? 0 : smooth(0.7, 2.7, t - free), chase = run.kind === 'frv' && run.aboardAt !== null ? smooth(0.4, 1.6, t - run.aboardAt) : 0;
+    const back = (tall ? 25 : 23) + 4 * k + Math.max(0, wide - 2) * 0.8 - after * (tall ? 9 : 10), side = (tall ? 4.5 : 6) * k * (1 + after * (run.kind === 'mech' ? 1.5 : 0.4)), high = c.up + 7.5 - k * (tall ? 12 : 13) - after * 4;
     const want = new T.Vector3(mid.x + side, spot.y + (run.flown ? (tall ? 12.5 : 11.5) - after * 4 : high), mid.z + back - chase * 4);
     want.y = Math.max(want.y, place(want.x + run.width / 2, want.z + run.height / 2, 0).y + 5);
     if (first) this.at.copy(want); else { this.at.x += (want.x - this.at.x) * ease(3.4); this.at.y += (want.y - this.at.y) * ease(3.2); this.at.z += (want.z - this.at.z) * ease(run.hovering ? 3.4 : 9); }
     // Looks between the Pelican and the ground, and then at what was delivered.
-    const upAim = spot.y + (run.flown ? 8.6 * (1 - after) + (tall ? 3.2 : 2.8) * after : c.up * (0.92 - 0.44 * k) - (tall ? 0 : 0) * k);
-    const aim = new T.Vector3(mid.x + (tall ? 0 : 0), upAim, mid.z - 12 * (1 - k) - after * 3);
+    const upAim = spot.y + (run.flown ? 8.6 * (1 - after) + (tall ? 3.2 : 2.8) * after : c.up * (0.86 - 0.38 * k - 0.5 * k * (1 - k)));
+    const aim = new T.Vector3(mid.x, upAim, mid.z - 12 * (1 - k) - after * 3);
     if (first) this.aim.copy(aim); else this.aim.lerp(aim, ease(run.hovering ? 3.6 : 8));
     const s = still ? 0 : shake;
     for (const q of cameras) {

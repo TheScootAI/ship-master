@@ -183,10 +183,10 @@ export abstract class PelicanRun extends Skirmish {
   /** The job is done: nose down, engines forward, and out over the bots. */
   private leave(dt: number): void {
     const { craft: c } = this, since = this.time - (this.releasedAt ?? this.cutAt)!;
-    const ay = -16 * smooth(0.5, 1.8, since), ax = (0 - c.vx) * 1.2 + 3 * smooth(0.6, 2, since);
+    const ay = -30 * smooth(0.3, 1.3, since), ax = -c.vx * 0.5 + 3 * smooth(0.7, 1.6, since);
     c.vx += ax * dt; c.vy += (ay - (since < 0.5 ? c.vy * 2 : 0)) * dt;
     c.x += c.vx * dt; c.y += c.vy * dt;
-    c.up += (5 * smooth(0.1, 1, since) + 9 * smooth(1, 2.5, since)) * dt;
+    c.up += (3 * smooth(0.1, 1, since) + 4 * smooth(1.5, 3, since)) * dt; // low, so you see it go
     c.ax += (ax - c.ax) * Math.min(1, dt * 5); c.ay += (ay - c.ay) * Math.min(1, dt * 5);
     this.cable = Math.max(0.3, this.cable - 9 * dt);
   }
@@ -256,7 +256,7 @@ export abstract class PelicanRun extends Skirmish {
     const live = this.trigger && !busy, want = live ? Math.max(-1.35, Math.min(1.35, Math.atan2(this.aim.x - c.x, c.y - this.aim.y))) : 0;
     this.gun += Math.max(-9 * dt, Math.min(9 * dt, want - this.gun));
     // It hangs a little askew, which brings the cannon and the cockpit into view, and leans toward whatever it shoots at.
-    const askew = this.askew * this.tilt, face = this.flown ? 0 : askew + (live ? (want - askew) * 0.3 : clamp(c.vx * 0.03));
+    const askew = this.askew * this.tilt, face = this.flown ? 0.45 * smooth(0.5, 1.8, this.time - (this.releasedAt ?? this.cutAt)!) : askew + (live ? (want - askew) * 0.3 : clamp(c.vx * 0.03));
     c.face += (face - c.face) * Math.min(1, dt * 1.8);
     if (live && this.time >= this.loadedAt && Math.abs(want - this.gun) < 0.12 && this.inReach(this.aim)) {
       this.loadedAt = this.time + RELOAD;

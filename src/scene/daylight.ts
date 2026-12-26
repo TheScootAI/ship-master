@@ -133,7 +133,7 @@ export const metal = () => made('metal', () => {
   const warm = temp(), alive = instanceColor.r, whole = smoothstep(0.05, 0.9, alive), worn = patches(14);
   const plate = mix(vec3(0.03, 0.031, 0.035), vec3(0.17, 0.16, 0.15), warm.clamp(0, 1).pow(1.6)), rust = vec3(0.23, 0.085, 0.035);
   const bone = smoothstep(1.07, 1.1, warm).mul(smoothstep(1.2, 1.25, warm).oneMinus()); // a bare steel skull
-  const paint = mix(mix(plate, rust, smoothstep(0.5, 0.62, worn.r).mul(0.75)), vec3(0.4, 0.375, 0.34), bone).mul(whole.mul(0.86).add(0.14));
+  const paint = mix(mix(plate, rust, smoothstep(0.5, 0.62, worn.r).mul(0.75)), vec3(0.4, 0.375, 0.34), bone).mul(whole.mul(0.72).add(0.28));
   const vent = smoothstep(1.25, 1.45, warm).mul(whole), eyes = vent.mul(smoothstep(-0.16, -0.05, positionLocal.z).oneMinus().mul(0.94).add(0.06));
   const rim = normalWorld.dot(toEye()).abs().oneMinus().pow(3);
   return paint.mul(light()).add(shine(28, 0.5).mul(whole)).add(vec3(0.3, 0.36, 0.44).mul(rim).mul(whole.mul(0.3))).mul(eyes.mul(0.9).oneMinus()).add(vec3(2.1, 0.07, 0.025).mul(eyes)).add(vec3(0.75, 0.12, 0.012).mul(alive.sub(1.1).max(0)).mul(smoothstep(0.46, 0.66, patches(3).g).mul(1.5).add(0.12)));
@@ -186,8 +186,8 @@ export const enamel = (power: Float | number = 1) => {
     const patch = texture(mottle, face.div(5.3)).rg, streak = texture(mottle, vec2(face.x.mul(0.55), face.y.mul(0.07))).r, speck = texture(mottle, face.mul(0.8)).g;
     const line = (v: Float, every: number) => float(1).sub(smoothstep(0.006, 0.022, v.div(every).fract().sub(0.5).abs().mul(every)));
     const seams = line(face.x.add(0.31), 1.24).max(line(face.y.add(0.17), 0.93)).mul(0.42).oneMinus();
-    const grime = patch.r.mul(0.55).add(streak.mul(0.5)).add(speck.mul(0.22)).add(0.34), bare = smoothstep(0.63, 0.7, patch.g.mul(0.6).add(speck.mul(0.42)));
-    const coat = mix(skin.rgb.mul(grime), vec3(0.24, 0.235, 0.225), bare.mul(0.5).mul(smoothstep(0.02, 0.08, skin.g))).mul(seams);
+    const grime = patch.r.mul(0.34).add(streak.mul(0.42)).add(speck.mul(0.16)).add(0.52), bare = smoothstep(0.63, 0.7, patch.g.mul(0.6).add(speck.mul(0.42)));
+    const coat = mix(skin.rgb.mul(grime), vec3(0.24, 0.235, 0.225), bare.mul(0.3).mul(smoothstep(0.02, 0.08, skin.g))).mul(seams);
     const eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().pow(4), gloss = skin.a.min(1), sky = mix(vec3(0.16, 0.13, 0.1), vec3(0.5, 0.56, 0.64), smoothstep(-0.25, 0.4, eye.negate().reflect(normalWorld).y));
     const lit = coat.mul(light()).add(shine(30, 0.3).mul(gloss)).add(sky.mul(rim.mul(0.7).add(0.045)).mul(gloss));
     return vec4(mix(lit, skin.rgb.mul(skin.a).mul(power), smoothstep(1.2, 1.6, skin.a)), 1);
