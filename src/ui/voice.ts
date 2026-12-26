@@ -1,9 +1,10 @@
 import type { Game, GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
+import { HORNS, hornSeconds } from '../game/horns';
 import { PelicanRun } from '../game/pelican';
 import { CAST, LINES, NAMES, type Cast } from './lines';
-import { playVoice, voiceSeconds } from './sound';
+import { honk, playVoice, voiceSeconds } from './sound';
 
 const files = import.meta.glob<string>('../voices/*.mp3', { eager: true, query: '?inline', import: 'default' });
 
@@ -13,7 +14,7 @@ const HUSH = 2.2; // seconds of quiet before anyone makes small talk
 const STALE = 4; // a line that had to wait longer than this is no longer worth saying
 
 export interface Caption { who: Cast; name: string; text: string; n: number }
-interface Line { caption: Caption; file: string; rank: Rank; asked: number }
+interface Line { caption: Caption; what: string; file: string; rank: Rank; asked: number }
 
 let current: { line: Line; stop: () => void; timer: number } | null = null;
 let queue: Line[] = [];
@@ -23,15 +24,17 @@ let show: (c: Caption | null) => void = () => {};
 const said = new Map<string, number>(); // the last one used in each group, so nobody repeats themselves
 const clock = () => performance.now() / 1000;
 
+const by = (name: string) => CAST[name];
+
 /** Where captions go. */
 export function onCaption(f: (c: Caption | null) => void): () => void { show = f; return () => { show = () => {}; }; }
 
-function say(who: Cast, what: string, rank = Rank.Talk): void {
+function say(who: Cast, what: string, rank = Rank.Talk, only?: number): void {
   const lines = (LINES[who] as Record<string, string[]>)[what], key = `${who}-${what}`;
   if (rank === Rank.Chatter && (current || queue.length || clock() - quietSince < HUSH)) return;
-  const last = said.get(key) ?? -1, pick = lines.length < 2 ? 0 : last < 0 ? Math.floor(Math.random() * lines.length) : (last + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length;
+  const last = said.get(key) ?? -1, pick = only ?? (lines.length < 2 ? 0 : last < 0 ? Math.floor(Math.random() * lines.length) : (last + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length);
   said.set(key, pick);
-  const line: Line = { caption: { who, name: NAMES[who], text: lines[pick], n: ++count }, file: files[`../voices/${key}-${pick}.mp3`], rank, asked: clock() };
+  const line: Line = { caption: { who, name: NAMES[who], text: lines[pick], n: ++count }, what, file: files[`../voices/${key}-${pick}.mp3`], rank, asked: clock() };
   if (rank === Rank.Alert) { queue = []; cut(); }
   queue.push(line);
   if (!current) next();
@@ -54,16 +57,42 @@ function next(): void {
 }
 
 /** Nobody starts another line. With `now`, whoever is talking stops too: the game was paused. */
-export function hush(now: boolean): void { queue = []; if (now) { cut(); show(null); } }
+export function hush(now: boolean): void { hushes++; queue = []; if (now) { cut(); show(null); stopHorn(); } }
 
 let turned = 0; // the Eagle run in which she has already lined up on the beacon
 let hurt = 0; // the delivery in which Frank has already complained about the holes
 let flown: Game | null = null; // the game in which she has already flown
 
+let stopHorn: () => void = () => {};
+let hushes = 0; // so that nothing planned before a pause goes off after it
+let horn = Math.floor(Math.random() * HORNS.length);
+
+/** Does something later, unless the game was paused or this strike is over by then. */
+function later(game: Game, seconds: number, f: () => void): void {
+  const { run } = game, before = hushes;
+  setTimeout(() => { if (hushes === before && game.run === run) f(); }, seconds * 1000);
+}
+
+/** The FRV shows off its new horn, and Frank waits for it before he says his part. */
+function toot(game: Game, wait: number, broken = false): void {
+  const run = game.run as PelicanRun;
+  if (!broken) horn = (horn + 1 + Math.floor(Math.random() * (HORNS.length - 1))) % HORNS.length; // never the same one twice in a row
+  const remark = broken ? 4 : horn, is = HORNS[remark];
+  later(game, wait, () => {
+    run.horn = { is, at: run.time, broken };
+    stopHorn = honk(is, broken);
+    later(game, hornSeconds(is) + 0.15, () => {
+      if (broken) return say('frank', 'drophornok', Rank.Alert);
+      say('frank', 'drophonk', Rank.Alert, remark);
+      const driver = run.divers.find((d) => d.aboard);
+      if (driver) say(by(driver.name), 'ride');
+    });
+  });
+}
+
 /** Who has something to say about what just happened. */
 export function comment(e: GameEvent, game: Game): void {
   const { run, lastPick: pick } = game;
-  const by = (name: string) => CAST[name];
   switch (e) {
     case 'locked-right': case 'locked-wrong':
       if (e === 'locked-wrong') say('ship', 'wrong', Rank.Alert);
@@ -95,27 +124,34 @@ export function comment(e: GameEvent, game: Game): void {
       return say('eagle', whole ? 'nestfull' : 'nesthalf');
     }
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
-    case 'run-done': return say(by(game.active.diver), 'call', Rank.Chatter);
+    case 'run-done': stopHorn(); return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'diver-burned': if (run instanceof HeavyRun) return; // not in the middle of getting away: Eagle-1 owns up afterwards
       return say(by(run!.divers.find((d) => d.burnedAt === run!.time)!.name), 'hit', Rank.Alert);
     case 'bombs-away': return say('eagle', run instanceof HeavyRun ? 'bigaway' : 'away', Rank.Alert);
     case 'wave-past': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigclean', Rank.Alert);
     case 'wave-hit': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigcaught', Rank.Alert);
     case 'lined-up': turned = run!.seed; return say('eagle', 'lined', Rank.Alert);
-    case 'hovering': return say('frank', 'droplight');
-    case 'cargo-down': return say('frank', 'dropdown', Rank.Alert);
-    case 'cargo-free': return say('frank', run!.result.delivery!.off < 1 ? 'dropperfect' : 'dropaway', Rank.Alert);
-    case 'cargo-cut': return say('frank', 'dropcut', Rank.Alert);
+    case 'hovering': return say('frank', run!.kind === 'frv' ? 'drophorn' : 'droplight');
+    case 'cargo-down': if (current?.line.what === 'drophorn') return; // the button says it too, and this is a good story
+      return say('frank', 'dropdown', Rank.Alert);
+    case 'cargo-free': if (run!.kind === 'frv') { queue = []; cut(); show(null); return toot(game, 0.3); }
+      return say('frank', run!.result.delivery!.off < 1 ? 'dropperfect' : 'dropaway', Rank.Alert);
+    case 'cargo-cut': say('frank', 'dropcut', Rank.Alert);
+      if (run!.kind === 'frv' && (run as PelicanRun).releasedAt !== null) toot(game, 1.4); // it was as good as down
+      return;
+    case 'cargo-crash': if (run!.kind === 'frv') toot(game, 0.8, run!.result.delivery!.smashed);
+      return;
     case 'hull-hit':
       if (hurt === run!.seed || (run as PelicanRun).hull > 0.5) return;
       hurt = run!.seed;
       return say('frank', 'drophurt');
-    case 'aboard': return say(by(run!.divers.find((d) => d.aboard)!.name), 'ride');
+    case 'aboard': if (run!.kind === 'frv') return; // after the horn
+      return say(by(run!.divers.find((d) => d.aboard)!.name), 'ride');
     case 'verdict': {
       const r = run!.result, all = r.destroyed === r.total;
       if (r.delivery) {
         if (r.burned.length) say('frank', 'dropflat', Rank.Alert);
-        else if (r.delivery.smashed) say('frank', 'dropsmashed', Rank.Alert);
+        else if (r.delivery.smashed && r.delivery.vehicle === 'mech') say('frank', 'dropsmashed', Rank.Alert); // about the FRV he has better news
         return;
       }
       if (r.eagle) {

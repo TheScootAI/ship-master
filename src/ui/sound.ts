@@ -1,9 +1,11 @@
 import type { GameEvent } from '../game/game';
+import { hornSeconds, type Horn } from '../game/horns';
 
 // Plain synthesized clicks and tones. Real sound design is step 6.
 let ctx: AudioContext | null = null;
 let out: GainNode;
 let muted = false;
+const LOUD = 0.8; // for the horn. Scott always says that it is too quiet
 
 /** iPhones silence web sound while the ringer is off, unless the page says it is playing media. */
 function claimSpeaker(): void {
@@ -57,6 +59,46 @@ function tone(freq: number, to: number, at: number, len: number, type: Oscillato
   o.connect(g).connect(out);
   o.start(t);
   o.stop(t + len + 0.02);
+}
+
+/** Blows a horn, far louder than anything else in the game: everything else ducks under it. A broken one runs out of air. Gives back a way to stop it. */
+export function honk(horn: Horn, broken = false): () => void {
+  if (!ctx || muted) return () => {};
+  const { notes, bend, growl, soft } = horn, long = hornSeconds(horn), from = ctx, hold = out;
+  const here = ctx.currentTime + 0.02, bell = ctx.createBiquadFilter(), body = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), drive = ctx.createWaveShaper(), level = ctx.createGain(), limit = ctx.createDynamicsCompressor();
+  body.type = 'highpass'; body.frequency.value = 120;
+  bell.type = 'peaking'; bell.frequency.value = 1500; bell.gain.value = 9; bell.Q.value = 0.8; // brass rings here, and so do small speakers
+  low.type = 'lowpass'; low.frequency.value = 5200;
+  drive.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.6));
+  limit.threshold.value = -4; limit.knee.value = 2; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.08;
+  level.gain.value = LOUD;
+  body.connect(bell).connect(drive).connect(low).connect(level).connect(limit).connect(ctx.destination); // past the brake that holds the rest down
+  out.gain.setTargetAtTime(0.4, here, 0.03);
+  out.gain.setTargetAtTime(1.8, here + long, 0.25);
+  notes.forEach(([at, len, ...pitches], n) => {
+    const t = here + at, end = t + len, g = ctx!.createGain(), top = (soft && !n ? soft : 1) * 0.62 / Math.sqrt(pitches.length);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(top, t + 0.018);
+    g.gain.setValueAtTime(top, end - 0.05);
+    g.gain.linearRampToValueAtTime(0, end);
+    g.connect(body);
+    for (const f of pitches) for (const off of [-5, 5]) {
+      const o = ctx!.createOscillator();
+      o.type = 'sawtooth'; o.detune.value = off;
+      o.frequency.setValueAtTime(f * (bend && n ? 0.55 : 0.97), t);
+      o.frequency.exponentialRampToValueAtTime(f, t + (bend && n ? 0.22 : 0.03)); // the air takes a moment to get going
+      if (bend && n) { o.frequency.setValueAtTime(f, end - 0.6); o.frequency.exponentialRampToValueAtTime(f * bend, end); }
+      if (broken) { o.frequency.setValueAtTime(f, t + 0.04); o.frequency.exponentialRampToValueAtTime(f * (n === notes.length - 1 ? 0.45 : 0.9), end); }
+      if (growl) { const w = ctx!.createOscillator(), deep = ctx!.createGain(); w.frequency.value = growl; deep.gain.value = f * 0.045; w.connect(deep).connect(o.frequency); w.start(t); w.stop(end); }
+      o.connect(g); o.start(t); o.stop(end + 0.02);
+    }
+  });
+  return () => {
+    if (from.state === 'closed') return;
+    level.gain.setTargetAtTime(0, from.currentTime, 0.02);
+    hold.gain.cancelScheduledValues(from.currentTime);
+    hold.gain.setTargetAtTime(1.8, from.currentTime, 0.05);
+  };
 }
 
 /** A rush of air or a rumble: noise through a filter that slides from one pitch to another. */
