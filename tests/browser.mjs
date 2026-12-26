@@ -534,7 +534,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
 // The bonus round: an Eagle to reload. One wrong load first, and then all the right ones, dragged by hand.
 for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('rearm') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}rearm-${w}x${h}`;
-  await page.locator('[data-rearm]').click();
+  await page.locator('[data-rearm]').click({ timeout: 90000 }); // every place gets its shaders first
   await page.waitForFunction(() => window.deck?.rearm?.open && getComputedStyle(document.querySelector('.bench.rearm')).opacity === '1', null, { timeout: 60000 });
   await page.screenshot({ path: `${name}-start.png` });
   /** Something to drag, and where to. The clock is held, because a page without a graphics chip draws too slowly for it. */
