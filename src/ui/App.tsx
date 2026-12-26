@@ -21,6 +21,7 @@ import { CartView } from './CartView';
 import { DrillView } from './DrillView';
 import { RearmView } from './RearmView';
 import { stocked } from './rearm';
+import { FrankView, landing } from './FrankView';
 import { schooling } from './drill';
 import { WireView } from './WireView';
 import { charged } from './wire';
@@ -164,12 +165,19 @@ export function App() {
     if (!running) return;
     // During a mini-game the same keys steer for as long as they are held.
     const held = new Set<Arrow>();
-    const steer = () => { if (game.wire) game.wire.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
-    const lift = (e: KeyboardEvent) => { if (game.run instanceof PelicanRun) { if (e.key === 'Enter' || e.key === ' ') game.run.lowering = false; if (/^f$/i.test(e.key)) { game.run.trigger = false; game.run.target = null; } } const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
+    let space = false; // makes Frank fly without steering
+    const steer = () => { if (game.frank) { game.frank.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (held.size) game.frank.hold(true); else if (!space) game.frank.hold(false); } if (game.wire) game.wire.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
+    const lift = (e: KeyboardEvent) => { if (space && (e.key === ' ' || e.key === 'Enter')) { space = false; steer(); } if (game.run instanceof PelicanRun) { if (e.key === 'Enter' || e.key === ' ') game.run.lowering = false; if (/^f$/i.test(e.key)) { game.run.trigger = false; game.run.target = null; } } const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
     window.addEventListener('keyup', lift);
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (game.frank) { // held down, he flies
+        if (dir === 'left' || dir === 'right') { e.preventDefault(); held.add(dir); steer(); }
+        else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); space = true; game.frank.hold(true); }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
       if (game.cart) {
         const boxes = document.querySelectorAll<HTMLButtonElement>('.ask button');
         if (e.key === 'Escape') setSheet('paused');
@@ -245,10 +253,10 @@ export function App() {
     setSlip(null);
     setSheet(null);
   };
-  const rehearse = (what: StrikeKind | CargoId | 'drill' | 'rearm' | 'wire' | 'mines') => {
+  const rehearse = (what: StrikeKind | CargoId | 'drill' | 'rearm' | 'wire' | 'mines' | 'frank') => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    if (what === 'rearm') g.practiceRearm(); else if (what === 'drill') g.practiceDrill(); else if (what === 'wire') g.practiceWire(); else if (what === 'mines') g.practiceMines(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
+    if (what === 'rearm') g.practiceRearm(); else if (what === 'drill') g.practiceDrill(); else if (what === 'wire') g.practiceWire(); else if (what === 'mines') g.practiceMines(); else if (what === 'frank') g.practiceFrank(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
     practice.current = true;
     setGame(g);
     setSlip(null);
@@ -266,13 +274,13 @@ export function App() {
   const { stats } = game;
   const paper = slip && !game.away && (
     <PaySlip key={`${game.seed}.${slip.requestId}`} pay={slip} onFiled={() => setSlip(null)}
-      title={slip.practice ? 'Practice, at half pay' : undefined} excuse={slip.grade === 'rejected' ? 'Wrong order.' : 'Nothing to pay for.'} />
+      title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : 'Extraction'} excuse={slip.grade === 'rejected' ? 'Wrong order.' : 'Nothing to pay for.'} />
   );
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${trip === 'ready' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${trip === 'ready' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.frank ? ' franking' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running && trip !== 'ready'} early={trip !== 'done'} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -365,6 +373,7 @@ export function App() {
 
       {stage && <RearmView game={game} hangar={stage.hangar} paused={!running} onPause={() => setSheet('paused')} />}
 
+      {stage && <FrankView game={game} cutaway={stage.frank} paused={!running} onPause={() => setSheet('paused')} />}
       {trip === 'dropping' && clip.current && <DropView clip={clip.current} onDone={down} />}
       {landed && trip === 'done' && <div className="touchdown" aria-hidden="true" />}
       <Captions />
@@ -409,6 +418,7 @@ export function App() {
                   {(Object.keys(STRIKES) as StrikeKind[]).map((id) => (
                     <button key={id} type="button" className="level" data-strike={id} onClick={() => rehearse(id)}><b>{STRIKES[id].short}</b></button>
                   ))}
+                  <button type="button" className="level" data-frank onClick={() => rehearse('frank')}><b>Extraction</b></button>
                   {([['machinegun', 'Machine Gun'], ['eat', 'EAT-17'], ['supplypack', 'Supply Pack']] as const).map(([id, label]) => (
                     <button key={id} type="button" className="level" data-load={id} onClick={() => rehearse(id)}><b>{label}</b></button>
                   ))}
@@ -422,6 +432,7 @@ export function App() {
                 {practice.current && game.lastRearm && <p className="last-run">Last Eagle: <b>{game.lastRearm.loaded} of {game.lastRearm.total}</b> loads, {stocked(game.lastRearm)}.</p>}
                 {practice.current && game.lastWire && <p className="last-run">Last tower: <b>{game.lastWire.wired} of {game.lastWire.total} coils</b>, {game.lastWire.zaps === 1 ? '1 shock' : `${game.lastWire.zaps} shocks`}.</p>}
                 {practice.current && game.lastMines && <p className="last-run">Last mine pod: <b>{game.lastMines.placed} of {game.lastMines.total} mines</b>{game.lastMines.dropped ? `, ${game.lastMines.dropped} dropped` : ', none dropped'}.</p>}
+                {practice.current && game.lastFlight && <p className="last-run">Last flight: <b>{landing(game.lastFlight).title.replace(/\.$/, '')}</b>.</p>}
                 {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
               </>}
             </div>
