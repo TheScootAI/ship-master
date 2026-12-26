@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
+import { Packer } from './packer';
 import { STRATAGEMS, byId, decode, type Arrow } from '../src/game/stratagems';
 
 const ALL: Arrow[] = ['up', 'down', 'left', 'right'];
@@ -37,6 +38,7 @@ function gameAsking(id: string): Game {
 function finish(g: Game, pick = g.active.stratagemId) {
   byId.get(g.active.stratagemId)!.code.forEach((a) => g.arrow(a));
   g.lock(pick);
+  if (g.pack) for (const bot = new Packer(g.pack); g.pack;) { bot.step(); g.advance(1 / 60); } // without a clock it is over when it is packed
   while (g.away || g.errorLeft) g.advance(0.25); // a strike or a pod has to finish and a crashed computer has to restart before the next call
 }
 
@@ -107,7 +109,7 @@ describe('locking a tile', () => {
   });
   it('crashes the computer for two seconds after a wrong tile, and only then', () => {
     const g = new Game('standard', 1), [first] = g.requests;
-    const wrong = first.stratagemId === 'shield' ? 'resupply' : 'shield';
+    const wrong = first.stratagemId === 'shield' ? 'reinforce' : 'shield';
     g.lock(wrong);
     expect(g.drops).toHaveLength(1); // the wrong pod still goes
     const code = byId.get(g.active.stratagemId)!.code, right = g.active.stratagemId, on = g.activeId;
@@ -129,23 +131,23 @@ describe('locking a tile', () => {
     expect(g.errorLeft).toBeGreaterThan(1.7);
   });
   it('accepts a wrong tile and records it', () => {
-    const g = gameAsking('resupply');
+    const g = gameAsking('reinforce');
     const before = g.stats.correct;
     finish(g, 'airburst');
-    expect(g.lastPick).toMatchObject({ askedId: 'resupply', pickedId: 'airburst', correct: false });
+    expect(g.lastPick).toMatchObject({ askedId: 'reinforce', pickedId: 'airburst', correct: false });
     expect(g.stats).toMatchObject({ streak: 0, correct: before });
   });
 });
 
 describe('pods', () => {
   it('launches for supplies and lands after the fall time', () => {
-    const g = gameAsking('resupply');
+    const g = gameAsking('reinforce');
     while (g.drops.length || g.leaving || g.away) g.advance(0.1); // from the calls before this one, and an extraction if it is time for that
     const { x, id } = g.active;
     finish(g);
     const drop = g.drops.find((d) => d.requestId === id)!;
-    expect(drop).toMatchObject({ stratagemId: 'resupply', beam: 'blue', x });
-    expect(drop.landsAt - drop.launchedAt).toBe(byId.get('resupply')!.fallTime);
+    expect(drop).toMatchObject({ stratagemId: 'reinforce', beam: 'blue', x });
+    expect(drop.landsAt - drop.launchedAt).toBe(byId.get('reinforce')!.fallTime);
     const events: string[] = [];
     g.onEvent = (e) => events.push(e);
     for (let t = 0; t < 3.8; t += 0.1) g.advance(0.1);

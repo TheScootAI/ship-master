@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, codes, Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines or frank a screen width (390, 844, 1440) to run only that one.
+// Add one of loading, codes, Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, pack, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, pack or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -16,7 +16,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran', 'slips'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'resupply']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -61,6 +61,15 @@ async function open(w, h, touch = true) {
 async function confirm(page) {
   await page.waitForSelector('.ask', { timeout: 150000 });
   while (await page.evaluate(() => window.cart.phase === 'ask')) { await page.evaluate(() => document.querySelector('.ask [data-yes]')?.click()); await wait(100); }
+}
+/** Packs a resupply by itself: on Recruit it waits for you, and would wait forever. */
+async function packAll(page) {
+  await page.waitForFunction(() => window.packline?.pack);
+  await page.evaluate(() => {
+    const { pack } = window.packline, step = pack.step.bind(pack);
+    const play = () => { if (pack.pose === 'crouch') { if (pack.charge >= (pack.zone[0] + pack.zone[1]) / 2) pack.release(); } else { pack.press(); pack.latch(0); pack.latch(1); } return step(); };
+    pack.step = () => Array.from({ length: 8 }, play).flat(); // and faster, for a page that draws slowly
+  });
 }
 const same = (code) => data.find((s) => s.code.join() === code.join());
 
@@ -171,7 +180,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
       await page.waitForFunction(() => document.querySelector('.slip h2')?.textContent === 'Extraction', null, { timeout: 60000 });
       await page.screenshot({ path: `${shots}phone-${level}-extraction.png` });
       await page.waitForSelector('.console:not(.away)'); await wait(500);
-    } else if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); if (pick === 'supplypack') await confirm(page); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
+    } else if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); if (pick === 'supplypack') await confirm(page); if (pick === 'resupply') await packAll(page); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
     await page.waitForFunction((k) => document.querySelector('.picks dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
@@ -860,7 +869,79 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
   await page.context().close();
 }
 
-// 3k. Requisition slips: printed, added to the total, and still there after the page is opened again.
+// 3k. Packing a resupply: real presses, held for the right time, both latches, and what falls out is thrown back.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}pack-${w}x${h}`;
+  await page.play('resupply');
+  // Without a graphics chip a page draws a frame or two a second, so the test hands out the time. tests/pack.test.ts covers the clock.
+  await page.waitForFunction(() => window.packline?.pack, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const { pack } = window.packline, step = pack.step.bind(pack);
+    let enough = (p) => p.phase === 'jump';
+    pack.step = () => { const seen = []; for (let i = 0; i < 90 && !enough(pack); i++) seen.push(...step()); return seen; };
+    window.until = (what) => { enough = { ready: (p) => p.pose === 'stand' || p.phase === 'latch', middle: (p) => p.charge >= (p.zone[0] + p.zone[1]) / 2, much: (p) => p.charge > 0.96, hit: (p) => p.pose !== 'air' || (p.hop.over && p.time > (p.hop.at + p.hop.lands) / 2 + 0.03), down: (p) => p.pose !== 'air', settled: (p) => p.time > p.landed.at + 0.5, boxed: (p) => p.latches.some((l) => l === null) || p.phase === 'jump' || (p.phase === 'pod' && p.pose === 'stand'), told: (p) => p.leaving > 1.5, gone: () => false, hold: () => true }[what]; window.enough = () => enough(pack); };
+    window.enough = () => enough(pack);
+  });
+  const go = async (what) => { await page.evaluate((k) => window.until(k), what); await page.waitForFunction(() => window.enough(), null, { timeout: 60000 }); await page.evaluate(() => window.until('hold')); };
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const state = () => page.evaluate(() => { const { pack: p } = window.packline; return { box: p.box, phase: p.phase, pose: p.pose, loose: p.loose.length, done: p.done, charge: p.charge }; });
+  const tap = async (at) => { await page.touch('touchStart', [at]); await page.touch('touchEnd', []); };
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.packing')).opacity === '1' && window.packline.pack.pose === 'stand', null, { timeout: 60000 });
+  await page.evaluate(() => window.until('hold'));
+  await page.screenshot({ path: `${name}.png` });
+  const bad = await page.evaluate(() => {
+    const low = document.querySelector('.bench.packing .bottom').getBoundingClientRect(), squat = document.querySelector('.squat').getBoundingClientRect();
+    return [low.bottom > innerHeight && 'text off the screen', low.height > 90 && 'text too tall', (squat.right > innerWidth || squat.top < 0) && 'gauge off the screen', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', document.querySelector('.bench.packing .clock').hidden === window.packline.pack.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  let jumps = 0, shot = 0, threw = 0;
+  for (let s = await state(); s.phase !== 'done' && jumps < 40; s = await state()) {
+    if (s.phase === 'latch') {
+      await frames();
+      if (shot === 2) { shot = 3; await page.screenshot({ path: `${name}-latch.png` }); }
+      for (const i of [0, 1]) { const b = await page.locator('.hook').nth(i).boundingBox(); assert.ok(b.x > -2 && b.x + b.width < w + 2, 'a latch is off the screen'); await tap([b.x + b.width / 2, b.y + b.height / 2]); }
+      await page.waitForFunction(() => window.packline.pack.latches.every((l) => l !== null) || window.packline.pack.phase !== 'latch');
+      await go('boxed'); await go('ready');
+      continue;
+    }
+    const much = jumps === 1; // once too far
+    await page.touch('touchStart', [[w * 0.5, h * 0.7]]);
+    await page.waitForFunction(() => window.packline.pack.pose === 'crouch');
+    await go(much ? 'much' : 'middle');
+    if (!shot) { shot = 1; await frames(); await page.screenshot({ path: `${name}-crouch.png` }); }
+    if (much) { await frames(); await page.screenshot({ path: `${name}-much.png` }); }
+    await page.touch('touchEnd', []);
+    await page.waitForFunction(() => window.packline.pack.pose === 'air');
+    if (much) { await go('hit'); await frames(); await page.evaluate(() => document.querySelector('.bonk b').getAnimations().forEach((a) => { a.pause(); a.currentTime = 250; })); await page.screenshot({ path: `${name}-bonk.png` }); }
+    await go('down');
+    jumps++;
+    if (much) {
+      await go('settled'); await frames();
+      await page.screenshot({ path: `${name}-strays.png` }); shot = 2;
+      const rings = await page.evaluate(() => [...document.querySelectorAll('.stray')].filter((r) => getComputedStyle(r).visibility === 'visible').map((r) => { const b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }));
+      assert.ok(rings.length, 'nothing to throw back');
+      for (const at of rings) { assert.ok(at[0] > 0 && at[0] < w && at[1] < h, 'something fell out of the picture'); await tap(at); threw++; }
+      await page.waitForFunction(() => !window.packline.pack.loose.length);
+    }
+    if ((await state()).phase !== 'done') await go('ready');
+    if (jumps === 8) { await frames(); await page.screenshot({ path: `${name}-late.png` }); }
+  }
+  await go('told');
+  await page.waitForSelector('.packing .verdict', { timeout: 60000 });
+  const verdict = await page.locator('.packing .verdict h2').innerText();
+  await page.screenshot({ path: `${name}-end.png` });
+  await page.evaluate(() => window.until('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 30000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /4 of 4 boxes/);
+  assert.equal(verdict, 'How?!?');
+  assert.deepEqual(page.errors, []);
+  await page.screenshot({ path: `${name}-sheet.png` });
+  console.log(`ok  pack ${w}x${h}: ${verdict} ${said} ${jumps} jumps, ${threw} thrown back`);
+  await page.context().close();
+}
+
+// 3l. Requisition slips: printed, added to the total, and still there after the page is opened again.
 for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   const page = await open(w, h);
   await page.locator('.level', { hasText: 'Standard' }).tap();
@@ -1056,7 +1137,7 @@ if (run('keyboard')) {
     }
     if (n === 1) await page.screenshot({ path: `${shots}desktop-decoded.png` });
     await page.keyboard.press('Enter');
-    if (STRIKES.includes(data[want].id)) { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); if (data[want].id === 'supplypack') await confirm(page); }
+    if (STRIKES.includes(data[want].id)) { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); if (data[want].id === 'supplypack') await confirm(page); if (data[want].id === 'resupply') await packAll(page); }
     await page.waitForSelector('.console:not(.away)', { timeout: 60000 });
     await page.waitForSelector('.arrows');
     await wait(100);
