@@ -167,6 +167,16 @@ function chime(lane: number, level: number): void {
   tone(f * 2, f * 2, 0, 0.12, 'square', level * 0.18);
 }
 
+/** A bullet on a steel plate: a few tones that do not belong together. `f` is how big the plate sounds. */
+function clang(f: number, at: number, level: number): void {
+  [[1, 0.5], [2.76, 0.34], [5.4, 0.2], [8.9, 0.1]].forEach(([k, len], i) => tone(f * k, f * k * 0.995, at, len, 'sine', level / (1 + i * 0.7)));
+  rush(7000, 2500, at, 0.05, level * 1.4);
+}
+/** The sentry's gun: `shots` rounds, close together. */
+function chatter(shots: number): void {
+  for (let i = 0; i < shots; i++) { rush(4600, 260, i * 0.048, 0.075, 0.5); tone(190, 62, i * 0.048, 0.06, 'square', 0.17); }
+}
+
 /** The hatch bangs open and the pod rushes away. */
 export function playLaunch(): void {
   tone(95, 38, 0.05, 0.3, 'square', 0.2);
@@ -219,6 +229,17 @@ export function play(e: GameEvent, step = 0): void {
     case 'part-in': rush(2400, 140, 0, 0.22, 0.6); tone(128, 46, 0, 0.24, 'square', 0.28); [0.1, 0.15].forEach((t) => { tone(1500, 900, t, 0.03, 'square', 0.08); rush(6000, 2500, t, 0.04, 0.2); }); return tone(1046, 1046, 0.13, 0.22, 'triangle', 0.12); // the thud, two clips, and a chime
     case 'part-no': rush(1200, 200, 0, 0.12, 0.35); return tone(150, 110, 0, 0.14, 'square', 0.12);
     case 'last-seconds': [0, 0.5, 1, 1.5, 2, 2.25, 2.5, 2.75].forEach((t) => tone(740, 740, t, 0.09, 'square', 0.07)); return;
+    case 'plates-up': rush(2600, 700, 0, 0.1, 0.22); tone(140, 90, 0.02, 0.08, 'square', 0.12); return tone(1250, 1180, 0.13, 0.06, 'triangle', 0.09); // springs, and the stop
+    case 'drill-hit': chatter(4); return clang(430, 0.05, 0.13);
+    case 'drill-friend': chatter(4); clang(330, 0.05, 0.13); [0.24, 0.42].forEach((t) => tone(185, 170, t, 0.15, 'sawtooth', 0.15)); return;
+    case 'drill-missed': return tone(240, 130, 0, 0.2, 'triangle', 0.15);
+    case 'drill-stray': chatter(4); return tone(2600, 700, 0.07, 0.3, 'sine', 0.05); // off the wall
+    case 'solo': [0, 0.3].forEach((t) => tone(440, 760, t, 0.26, 'sawtooth', 0.08)); return rush(2600, 500, 0.02, 0.2, 0.4);
+    case 'solo-hit': chatter(4); return clang(430, 0.05, 0.13);
+    case 'solo-friend': chatter(7); clang(330, 0.05, 0.13); return clang(300, 0.28, 0.1);
+    case 'solo-unknown': tone(700, 720, 0, 0.09, 'square', 0.05); return tone(720, 1250, 0.13, 0.16, 'square', 0.05); // "hm?"
+    case 'trained': [660, 880].forEach((f, i) => tone(f, f, i * 0.1, 0.14, 'triangle', 0.15)); return;
+    case 'sentry-packed': tone(260, 90, 0, 0.5, 'sawtooth', 0.06); rush(1700, 60, 0.45, 0.6, 0.6); return tone(92, 32, 0.45, 0.4, 'square', 0.26);
     case 'hatch': rush(1700, 60, 0, 0.75, 0.8); tone(92, 30, 0, 0.5, 'square', 0.32); [0.2, 0.27].forEach((t) => rush(5000, 1200, t, 0.05, 0.25)); return rush(6500, 3500, 0.34, 0.5, 0.12); // shut, bolted, and the pressure seals
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);

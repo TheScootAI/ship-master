@@ -174,6 +174,16 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 @keyframes twist { 0%, 15% { transform: rotate(25deg); } 70%, 100% { transform: rotate(-65deg); } }
 .bench .verdict { border-color: var(--lit); inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 15%); }
 @media (orientation: landscape) { .bench .verdict { inset: 0 24.5% 0 auto; translate: 50%; max-width: 44%; } }
+/* The firing range: tap a plate and the sentry learns to shoot it. */
+.console > .drill, .drill:active { cursor: crosshair; } .drill .time { visibility: visible; } .solo .time { visibility: hidden; }
+.drill .clock b { font-size: 21px; } .drill .oops { color: #ff8468; font-weight: 700; }
+.drill .call { width: max-content; bottom: auto; transform: translateX(-50%); font-size: 20px; animation: call 1.1s ease-out forwards; }
+.drill .tag { transform: translateX(-50%); }
+@media (max-width: 350px) { .drill .call { font-size: 15px; } .drill .top strong { font-size: 17px; } .drill .clock b { font-size: 18px; } }
+.eye { position: absolute; left: 0; top: 0; border: 3px solid var(--lit); border-radius: 6px; box-shadow: 0 0 10px #000; opacity: 0; pointer-events: none; }
+.bench.drill .verdict { border-color: #6fd65a; inset: 34% 0 auto; margin-inline: auto; translate: none; max-width: calc(100% - 40px); animation: rise .25s .4s ease-out backwards; } .bench.drill .verdict.bad { border-color: #ff6a4d; }
+.drilling.console > .caption { top: auto; right: 0; max-width: min(calc(100% - 28px), 560px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 48px); }
+@keyframes call { from { opacity: 0; margin-top: 12px; } 12%, 65% { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -8px; } }
 /* The Airburst's falling arrows: four lanes over the map, and the line they are tapped on. */
 .strike.rhythm { --pad: 74px; } .strike.rhythm .bottom { padding-top: calc(var(--pad) + 20px); }
 .lanes { position: absolute; inset: 0; margin-inline: auto; width: min(100%, 560px); padding-inline: 6px; background: linear-gradient(90deg, #f4de5500, #f4de5526 1px, #0000 1px) 6px 0 / calc((100% - 12px) / 4) 100%; }

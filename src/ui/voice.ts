@@ -67,9 +67,15 @@ export function comment(e: GameEvent, game: Game): void {
       if (game.away) return begin(game, e === 'locked-wrong' ? Rank.Talk : Rank.Alert);
       if (e === 'locked-wrong') return say(by(pick!.diver), 'wrong');
       return say(by(game.active.diver), 'call', Rank.Chatter);
-    case 'landed':
+    case 'landed': {
+      const hated = game.landed!.grudges;
+      if (hated.length) return say(by(hated.includes(pick!.diver) ? pick!.diver : hated[0]), 'turret');
       if (pick?.correct && game.landed?.requestId === pick.requestId && game.landed.missing.length) return say(by(pick.diver), 'short');
-      if (pick?.correct) say(by(pick.diver), 'thanks', Rank.Chatter); return;
+      if (pick?.correct) say(by(pick.diver), 'thanks', Rank.Chatter);
+      return;
+    }
+    case 'solo': return say('ship', 'solo', Rank.Alert);
+    case 'trained': { const r = game.drill!.result; return say('ship', r.grudges.length ? 'grudge' : r.unknown.length || !r.taught ? 'dunce' : 'trained', Rank.Alert); }
     case 'hatch': return say('ship', game.load!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': return say(by(game.active.diver), 'call', Rank.Chatter);
@@ -92,6 +98,7 @@ export function comment(e: GameEvent, game: Game): void {
 export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
   if (game.load) return say('ship', game.load.cargo, rank);
+  if (game.drill) return say('ship', 'sentry', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (!(run instanceof EagleRun)) return;

@@ -14,6 +14,8 @@ import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
 import { Rack, type RackHandle } from './Rack';
+import { DrillView } from './DrillView';
+import { schooling } from './drill';
 import { LoadView } from './LoadView';
 import { packing } from './loading';
 import { Captions } from './Captions';
@@ -62,8 +64,9 @@ export function App() {
       play(e, game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.active.entered.length);
       comment(e, game);
       if (e === 'beat') return; // nothing on the screen waits for it
-      if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.load) playLaunch(); }
+      if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.away) playLaunch(); }
       if (e === 'pod-away') playLaunch();
+      if (e === 'run-done' && game.lastDrill && !practice.current && game.lastDrill.requestId === game.lastPick?.requestId) playLaunch();
       if (e === 'run-done' && practice.current) setSheet('start');
       if (e !== 'landed' && e !== 'dead-key') setFlash((f) => ({ kind: e, n: f.n + 1 }));
       redraw((n) => n + 1);
@@ -124,6 +127,12 @@ export function App() {
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
+      if (game.drill) { // from plate to plate, and shoot
+        if (dir) { e.preventDefault(); game.drill.look(+(dir === 'right') - +(dir === 'left'), +(dir === 'up') - +(dir === 'down')); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { if (game.drill.eye) game.drill.shoot(game.drill.eye); else game.drill.look(0, 0); } }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
       if (game.run) {
         if (game.run instanceof GatlingRun && (dir || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) game.run.tap(0); }
         else if (dir && game.run instanceof RhythmRun) { e.preventDefault(); if (!e.repeat) game.run.tap(LANES.indexOf(dir)); }
@@ -154,10 +163,10 @@ export function App() {
     setGame(newGame(level));
     setSheet(null);
   };
-  const rehearse = (what: StrikeKind | CargoId) => {
+  const rehearse = (what: StrikeKind | CargoId | 'drill') => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
+    if (what === 'drill') g.practiceDrill(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
     practice.current = true;
     setGame(g);
     setSheet(null);
@@ -175,7 +184,7 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill ? ' drilling' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running} view={view} pulse={pulse} onStage={setStage} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -207,7 +216,7 @@ export function App() {
             {game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
               : pick.correct
-              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : `${pick.seconds.toFixed(1)} s`}</>
+              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : `${pick.seconds.toFixed(1)} s`}</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}
@@ -253,6 +262,8 @@ export function App() {
       {stage && <StrikeView game={game} field={stage.field} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <LoadView game={game} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
 
+      {stage && <DrillView game={game} range={stage.range} paused={!running} onPause={() => setSheet('paused')} />}
+
       <Captions />
       {sheet && (
         <div className={`sheet ${sheet}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : 'Ship Master'}>
@@ -293,13 +304,15 @@ export function App() {
                     <button key={id} type="button" className="level" data-strike={id} onClick={() => rehearse(id)}><b>{STRIKES[id].short}</b></button>
                   ))}
                 </div>
-                <h3>Or practice loading a pod</h3>
+                <h3>Or practice getting a pod ready</h3>
                 <div className="practice">
                   {([['machinegun', 'Machine Gun'], ['eat', 'EAT-17'], ['supplypack', 'Supply Pack']] as const).map(([id, label]) => (
                     <button key={id} type="button" className="level" data-load={id} onClick={() => rehearse(id)}><b>{label}</b></button>
                   ))}
+                  <button type="button" className="level" data-drill onClick={() => rehearse('drill')}><b>Sentry</b></button>
                 </div>
                 {practice.current && game.lastLoad && <p className="last-run">Last pod: <b>{game.lastLoad.total - game.lastLoad.missing.length} of {game.lastLoad.total}</b> in, {packing(game.lastLoad)}.</p>}
+                {practice.current && game.lastDrill && <p className="last-run">Last sentry: <b>{game.lastDrill.taught} of {game.lastDrill.total} bots</b>{game.lastDrill.grudges.length ? `, ${schooling(game.lastDrill)}` : ', no divers'}.</p>}
                 {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
               </>}
             </div>

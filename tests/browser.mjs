@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle or load a screen width (390, 844, 1440) to run only that one.
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, drill, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, load or drill a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun, eat or supplypack to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -15,7 +15,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'machinegun', 'eat', 'supplypack']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'machinegun', 'eat', 'supplypack', 'sentry']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -396,6 +396,50 @@ for (const [w, h, touch, cargo] of [[390, 763, 1], [320, 568, 1], [844, 390, 1],
   assert.match(said, /3 of 3 in, packed in/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  load ${cargo} ${w}x${h}: ${said}`);
+  await page.context().close();
+}
+
+// 3g. Teaching the sentry on the firing range: every bot is tapped, on the picture, and on the small phone one diver too.
+for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 1], [1440, 900, 0, 0]].filter(([w]) => run('drill') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, !!touch), name = `${shots}drill-${w}x${h}`;
+  await page.locator('[data-drill]').click();
+  await page.waitForFunction(() => window.gallery?.drill?.up.length && getComputedStyle(document.querySelector('.bench.drill')).opacity === '1', null, { timeout: 60000 });
+  // Without a graphics chip a page draws a frame or two a second, too slow for the real clock. tests/drill.test.ts covers the clock.
+  const next = (oops) => page.evaluate((oops) => {
+    const { drill, range } = window.gallery;
+    if (!drill?.teaching) return null;
+    const { up } = drill, bot = up.find((t) => !t.diver), t = oops && bot ? up.find((q) => q.diver) ?? bot : bot;
+    if (bot) for (const q of up) q.downAt = drill.time + 20;
+    if (!t || drill.time < t.upAt + 0.25) return {};
+    const b = range.box(drill, t);
+    return { at: [(b.left + b.right) / 2, (b.top + b.bottom) / 2], id: t.id, diver: !!t.diver, off: b.left < -2 || b.right > innerWidth + 2, high: b.top < document.querySelector('.bench.drill .top').getBoundingClientRect().bottom - 2 };
+  }, oops);
+  let slip = !!oops, tapped = 0, shot = false;
+  const bad = await page.evaluate(() => {
+    const low = document.querySelector('.bench.drill .bottom').getBoundingClientRect();
+    return [low.bottom > innerHeight && 'count off the screen', low.height > 60 && 'hint too tall', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  for (let n = await next(slip), i = 0; n && i < 400; n = await next(slip), i++) {
+    if (!n.at) { await wait(60); continue; }
+    assert.ok(!n.off && !n.high, `plate ${n.id} is not all in view`);
+    if (tapped === 3 && !shot) { shot = true; await page.screenshot({ path: `${name}.png` }); }
+    if (touch) { await page.touch('touchStart', [n.at]); await page.touch('touchEnd', []); } else await page.mouse.click(...n.at);
+    if (await page.evaluate((id) => window.gallery.drill?.targets[id].shotAt !== null, n.id)) { tapped++; if (n.diver) { slip = false; await wait(150); await page.screenshot({ path: `${name}-oops.png` }); } }
+  }
+  await page.waitForFunction(() => { const d = window.gallery.drill; return d && d.solo.filter((s) => s.at < d.time).length > 4; }, null, { timeout: 60000 });
+  await page.screenshot({ path: `${name}-alone.png` });
+  await page.waitForSelector('.drill .verdict', { timeout: 60000 });
+  const verdict = await page.locator('.drill .verdict h2').innerText();
+  assert.ok(verdict);
+  await page.screenshot({ path: `${name}-end.png` });
+  await page.locator('.last-run').waitFor({ timeout: 30000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, oops ? /10 of 10 bots|14 of 14 bots/ : /(10 of 10|14 of 14) bots, no divers/);
+  assert.equal(/it hates/.test(said), !!oops);
+  assert.deepEqual(page.errors, []);
+  await page.screenshot({ path: `${name}-sheet.png` });
+  console.log(`ok  drill ${w}x${h}: ${verdict}. ${said}`);
   await page.context().close();
 }
 

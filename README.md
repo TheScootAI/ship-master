@@ -4,7 +4,9 @@ You run the bridge console of a destroyer in orbit. Divers call from the surface
 
 So far: codes, the launch rack, supply pods, and mini-games for the red strikes. The orbital ones are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Practice them from the start screen.
 
-Blue stratagems send a pod, and it has to be loaded first: turn each part and drop it into the cut-out of its own shape before the hatch closes. The Machine Gun goes with its ammo boxes and belt, the EAT-17 is two launchers and spare rockets, and the Supply Pack is the backpack with an ammo crate, a grenade and a stim. Harder levels pack more and give less time. Whatever is not in stays behind. Green and yellow pods launch by themselves.
+Blue stratagems send a pod, and it has to be loaded first: turn each part and drop it into the cut-out of its own shape before the hatch closes. The Machine Gun goes with its ammo boxes and belt, the EAT-17 is two launchers and spare rockets, and the Supply Pack is the backpack with an ammo crate, a grenade and a stim. Harder levels pack more and give less time. Whatever is not in stays behind. The other green and yellow pods launch by themselves.
+
+The Machine Gun Sentry (green) has to learn who to shoot first. Steel plates of bots and divers come up on the ship's firing range: tap the bots, leave the divers. Then the whole line-up comes up at once and the sentry shoots by itself, by what you taught it. Shoot a diver and it holds a grudge; let a kind of bot go and it does not know it.
 
 - `src/game` is the game itself: plain TypeScript, seeded, fixed time step, no browser code.
 - `src/game/config.ts` holds every tuning number.
@@ -17,7 +19,7 @@ The stratagem icons come from the Helldivers Wiki under CC BY-NC-SA 4.0. See `sr
 ```
 npm install
 npm run dev            # play it locally
-npm test               # game rules and all twelve codes
+npm test               # game rules and every code
 npm run build          # one self-contained dist/index.html
 npm run test:browser   # plays the build in Chrome with real touches
 node tests/look.mjs    # saves pictures of chosen moments of a strike (see the top of the file)
