@@ -496,6 +496,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .woken .forget, .woken .recall { visibility: hidden; }
 .bench.clone .verdict { border-color: #6fd65a; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 40px); margin-inline: auto; translate: none; max-width: calc(100% - 40px); animation: rise .25s .7s ease-out backwards; } .bench.clone .verdict.bad { border-color: #ff6a4d; }
 .waking.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
+@media (max-width: 350px) { .clone .top strong { font-size: 16px; } }
 @media (max-height: 620px) { .bench.clone .bottom { row-gap: 5px; } .bench.clone .bottom > span { font-size: 17px; } .recall { min-height: 42px; } .recall b { font-size: 21px; } .bench .forget { min-height: 48px; font-size: 20px; } }
 
 /* Frank's flight. The sky is on top and the cabin camera below, with one strip of news between them. */
