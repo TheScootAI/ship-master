@@ -64,6 +64,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       if (!run || shown === 0) return;
       bar.current!.style.transform = `scaleX(${run.secondsLeft / run.seconds})`;
       clock.current!.textContent = run.secondsLeft.toFixed(1);
+      clock.current!.parentElement!.style.visibility = run instanceof PelicanRun && run.flown ? 'hidden' : 'inherit'; // the hurry is over
       if (load.current && run instanceof SalvoRun) {
         load.current.style.transform = `scaleX(${run.loaded})`;
         load.current.classList.toggle('ready', run.loaded === 1);
@@ -77,7 +78,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
         const { largest } = g.run, at = field.labelAt(g.run, largest.x, largest.y, 7);
         answer.current.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`;
       }
-      field.tagsAt(g.run).forEach((at, i) => { (tags.current!.children[i] as HTMLElement).style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`; });
+      field.tagsAt(g.run).forEach((at, i) => { if (g.run instanceof PelicanRun && (at.x < 24 || at.x > innerWidth - 24)) at.x = -999; (tags.current!.children[i] as HTMLElement).style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`; });
     };
     raf = requestAnimationFrame(frame);
     // The field is framed to fit between the readouts, wherever this phone puts them.

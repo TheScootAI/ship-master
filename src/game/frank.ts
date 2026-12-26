@@ -14,14 +14,14 @@ export interface Call { ringAt: number; onAt: number; offAt: number; diver: stri
 export interface FlightResult { diver: string; level: DifficultyId; done: Chore[]; list: Chore[]; dents: number; caught: Chore[]; /** What the clock said when he landed. */ left: number; /** 0 to 1, where 1 is about as good as it gets. */ score: number }
 
 /** What a skilled player has left on the clock. */
-const PAR: Record<DifficultyId, number> = { recruit: 70, standard: 60, veteran: 50 };
+const PAR: Record<DifficultyId, number> = { recruit: 95, standard: 80, veteran: 65 };
 const LEAVES = 4.2; // he looks like he means it for this long, which is one call on the radio
 const GRAB = 0.16; // from whatever he is holding to the stick
 const SWAP = 0.55; // from one thing on the list to the next
 const TALK = 1.7; // how long a diver looks at him
 const RUSH = 2.6; // how long the trip takes when he feels like it
 const LANDING = 6.4, RAMP = 1.1;
-const SHOCK = 1.1; // after a bump or an awkward call
+const SHOCK = 1.9; // after a bump or an awkward call, before he has it all picked up again
 const SWERVE = 9; // meters a second, at most
 
 /**
@@ -92,6 +92,11 @@ export class FrankRun {
   get danger(): { peak: Peak; eta: number } | null {
     const peak = this.peaks.find((p) => p.at > this.time && Math.abs(p.x - this.x) < p.half + PELICAN_HALF);
     return peak ? { peak, eta: peak.at - this.time } : null;
+  }
+  /** The shorter way around a peak, 1 for right and -1 for left. At the edge of the sky there is only one. */
+  wayAround(peak: Peak): 1 | -1 {
+    const near = this.x < peak.x ? -1 : 1, to = peak.x + near * (peak.half + PELICAN_HALF + 0.3);
+    return Math.abs(to) > SKY_LANE ? (-near as 1 | -1) : near;
   }
   get ended(): boolean { return this.phase === 'land' && this.time >= this.since + LANDING - 3.4; }
   get over(): boolean { return this.phase === 'land' && this.time >= this.since + LANDING; }
@@ -191,10 +196,10 @@ export class FrankRun {
   private dodge(dt: number, was: number): number {
     const next = this.peaks.find((p) => p.at > was);
     if (!next) return 0;
-    const room = next.half + PELICAN_HALF + 0.3, side = Math.sign(this.x - next.x) || 1, to = next.x + side * room;
+    const room = next.half + PELICAN_HALF + 0.3, to = next.x + this.wayAround(next) * room;
     if (Math.abs(this.x - next.x) >= room - 0.35) next.at -= dt * (this.speed / CRUISE - 1); // clear of it, so it can come as fast as the rest
     if (next.at <= this.time) this.events.push('peak-past');
-    return Math.abs(to) > SKY_LANE ? next.x - side * room : to;
+    return to;
   }
 
   /** Something always comes up: a mountain, or somebody on the radio. */

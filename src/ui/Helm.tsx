@@ -109,5 +109,6 @@ export function drawHelm(run: PelicanRun, el: HTMLElement, field: Battlefield): 
   (winch.querySelector('circle') as SVGCircleElement).style.strokeDashoffset = String(1 - Math.min(1, run.cable / run.reach));
   const bar = hull.querySelector('b')!;
   bar.style.transform = `scaleX(${run.hull})`;
+  hull.style.visibility = done ? 'hidden' : 'visible';
   hull.classList.toggle('hurt', run.hull < 0.4);
 }

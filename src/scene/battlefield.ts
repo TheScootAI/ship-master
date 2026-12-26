@@ -901,7 +901,7 @@ export class Battlefield {
     this.terrain.laserOn.value = Math.max(this.terrain.laserOn.value, 0.9);
     this.terrain.blast(at.x, at.z, 1, true);
     this.sparks.add({ x: at.x, y: at.y + 0.6, z: at.z, life: 0.08, size: 2.2, grow: 2.5, r: 2.6, g: 1.9, b: 1.1 });
-    this.sparks.add({ x: at.x, y: at.y + 0.6, z: at.z, life: 0.3, size: 1.1, grow: 2, r: 1.9, g: 0.6, b: 0.14 });
+    this.sparks.add({ x: at.x, y: at.y + 0.6, z: at.z, life: 0.2, size: 1.1, grow: 2, r: 1.9, g: 0.6, b: 0.14 });
     for (let i = 0; i < (hit ? 7 : 4); i++) { const a = d.next() * 6.283, s = 4 + d.next() * 8; this.sparks.add({ x: at.x, y: at.y + 0.5, z: at.z, vx: Math.cos(a) * s, vy: 4 + d.next() * 7, vz: Math.sin(a) * s, life: 0.2 + d.next() * 0.25, size: 0.26, fall: 24, r: 2.6, g: 1.3, b: 0.4, streak: true }); }
     for (let i = 0; i < 2; i++) { const q = 0.1 + d.next() * 0.07; this.smoke.add({ x: at.x, y: at.y + 0.4, z: at.z, vx: (d.next() - 0.5) * 3, vy: 3 + d.next() * 3, vz: (d.next() - 0.5) * 3, life: 0.6 + d.next() * 0.6, size: 0.7, grow: 2.6, drag: 2.6, r: q * 1.2, g: q, b: q * 0.8 }); }
   }

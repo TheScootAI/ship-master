@@ -52,6 +52,19 @@ export const SHARED = {
   accuracy: { deadOn: 0.05, good: 0.12 },
 };
 
+/**
+ * Requisition slips. A right pick, how quickly it was made, the streak, and how well the
+ * mini-game went (its score, 0 to 1, times `job`), all times the level.
+ */
+export const PAY = {
+  pick: 50, quick: 50, streak: 5, streakMost: 50, job: 200,
+  level: { recruit: 1, standard: 1.5, veteran: 2 } satisfies Record<DifficultyId, number>,
+  /** Practice pays this share. */
+  practice: 0.5,
+  /** Seconds a call may take and still get all of `quick`, and when none of it is left. */
+  quickSeconds: { recruit: { fast: 4, slow: 15 }, standard: { fast: 3, slow: 12 }, veteran: { fast: 2.5, slow: 10 } } satisfies Record<DifficultyId, { fast: number; slow: number }>,
+};
+
 /** Orbital Laser: how long it burns, how wide it is (meters), and what is waiting below. */
 export const LASER: Record<DifficultyId, { seconds: number; radius: number; bots: Partial<Record<BotKind, number>> }> = {
   recruit: { seconds: 18, radius: 2.7, bots: { trooper: 8, berserker: 1, devastator: 1, strider: 1, hulk: 1 } },
@@ -185,7 +198,7 @@ export const EXTRACT_CLOCK = 180;
  * and how long he is left in peace between two interruptions.
  */
 export const FLIGHT: Record<DifficultyId, { seconds: number; chores: number; each: number; ahead: number; ring: number; peace: [number, number]; wide: number }> = {
-  recruit: { seconds: 34, chores: 3, each: 4.8, ahead: 3.6, ring: 1.7, peace: [1.8, 2.4], wide: 1.7 },
-  standard: { seconds: 36, chores: 4, each: 4.2, ahead: 3, ring: 1.25, peace: [1.4, 2], wide: 2 },
-  veteran: { seconds: 38, chores: 5, each: 3.7, ahead: 2.5, ring: 0.9, peace: [1.1, 1.7], wide: 2.3 },
+  recruit: { seconds: 34, chores: 3, each: 4.6, ahead: 3.6, ring: 1.7, peace: [2.3, 3.1], wide: 1.7 },
+  standard: { seconds: 38, chores: 4, each: 3.8, ahead: 3, ring: 1.25, peace: [1.8, 2.6], wide: 2 },
+  veteran: { seconds: 40, chores: 5, each: 3.3, ahead: 2.5, ring: 0.9, peace: [1.4, 2.2], wide: 2.3 },
 };

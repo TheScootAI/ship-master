@@ -92,7 +92,7 @@ export function FrankView({ game, cutaway, paused, onPause }: Props) {
       const danger = run.phase === 'fly' ? run.danger : null, at = danger && danger.eta < 2.6 ? cutaway.skies.mark(danger.peak) : null, w = warning.current!;
       w.style.visibility = at ? 'visible' : 'hidden';
       if (at && danger) { // next to the mountain, pointing at the way around it
-        const side = Math.sign(run.x - danger.peak.x) || 1;
+        const side = run.wayAround(danger.peak);
         w.dataset.way = side > 0 ? 'right' : 'left';
         w.style.transform = `translate(${Math.max(30, Math.min(innerWidth - 30, at.x * innerWidth + side * 74))}px, ${cutaway.seam * innerHeight * 0.42}px)`;
       }

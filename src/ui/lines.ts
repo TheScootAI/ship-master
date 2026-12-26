@@ -41,6 +41,7 @@ const DIVERS = {
     call: ['Fibi here! It\'s loud, it\'s on fire, and I need that pod!', 'A dozen bots, one of me. Hardly fair on them. Send it!', 'Sending the code! I typed it with one hand!'],
     thanks: ['Oh, you beauty! Right on my doorstep!', 'That\'s what I wanted! Cover your ears!'],
     wrong: ['Cute. Now send the one I asked for.'], hit: ['Ow! I am standing right here!'], short: ['Half a pod? Fine. I\'ll win with half a pod.'], turret: ['Your sentry has terrible taste in targets!'], cheer: ['Now that is what I call a barbecue!'],
+    ride: ['Ooh, this one\'s mine! Which button is the loud one?'],
     wait: ['Take your time, Pelican! I love it here!'], caught: ['Oh, this is going on the group channel!'],
   },
 };

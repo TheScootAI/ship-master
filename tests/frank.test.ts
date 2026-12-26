@@ -74,7 +74,7 @@ describe('an empty Pelican, and why it takes three minutes', () => {
     expect(a).toBe(b);
   });
   it('comes for the squad after enough calls, and then the shift goes on', () => {
-    const g = new Game('standard', 5);
+    const g = new Game('standard', 5), events: string[] = [];
     const go = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) { if (g.run) g.run.over || (g.run.time < 0); g.advance(1 / 60); } };
     for (let i = 0; i < EXTRACT_AFTER; i++) {
       expect(g.frank).toBeNull();
@@ -84,8 +84,11 @@ describe('an empty Pelican, and why it takes three minutes', () => {
     go(15);
     expect(g.frank).not.toBeNull();
     expect(g.away).toBe(true);
+    g.onEvent = (e) => events.push(e);
     for (let i = 0; i < 60 * 80 && g.frank; i++) g.advance(1 / 60);
     expect(g.frank).toBeNull();
+    expect(events.slice(-2)[0]).toBe('run-done');
+    expect(g.lastPay).toMatchObject({ practice: false, requestId: 0 });
     expect(g.lastFlight).not.toBeNull();
     expect(g.away).toBe(false);
   });
@@ -113,4 +116,45 @@ describe('what is said on the way', () => {
     const said: Record<string, string[]> = LINES.frank;
     for (const chore of new FrankRun('veteran', 1, 'Almo').list) { expect(said[chore]?.length, chore).toBeGreaterThan(0); expect(said[`seen${chore}`]?.length, chore).toBeGreaterThan(0); }
   });
+});
+
+it('pays a practice flight as practice', () => {
+  const g = new Game('recruit', 3);
+  g.practiceFrank();
+  for (let i = 0; i < 60 * 80 && g.frank; i++) g.advance(1 / 60);
+  expect(g.lastPay).toMatchObject({ practice: true });
+});
+
+it.each(LEVELS)('%s: the way around that is pointed out always has room, and gets him past', (level) => {
+  let met = 0;
+  for (let seed = 0; seed < 150; seed++) {
+    const run = new FrankRun(level, seed, 'Almo');
+    let last = 0;
+    // Someone who only looks at the arrow, and hugs whichever edge it sends him to.
+    until(run, () => run.phase !== 'fly' && run.phase !== 'leave', () => {
+      const d = run.danger;
+      if (d) { const way = run.wayAround(d.peak); expect(Math.abs(d.peak.x + way * (d.peak.half + PELICAN_HALF))).toBeLessThan(SKY_LANE); run.hold(true); run.steer(way * SKY_LANE); last = run.time; met++; }
+      else if (run.call) run.hold(true); else if (run.time > last + 0.2) run.hold(false);
+    });
+    expect(run.dents, `${level} ${seed}`).toBe(0);
+  }
+  expect(met).toBeGreaterThan(100);
+});
+
+it.each(LEVELS)('%s: a careful player who waits for every call to end is on time, with room for a mistake', (level) => {
+  let left = 0, late = 0, score = 0;
+  for (let seed = 0; seed < 150; seed++) {
+    const run = new FrankRun(level, seed, 'Almo');
+    let keep = 0;
+    until(run, () => run.over, () => {
+      const { danger: d, call: c } = run;
+      if ((c && run.time > c.ringAt + 0.45) || (d && d.eta < 1.5 && run.time > d.peak.seenAt + 0.45)) keep = run.time + 0.4;
+      run.hold(run.time < keep);
+      if (d) run.steer(d.peak.x + run.wayAround(d.peak) * (d.peak.half + PELICAN_HALF + 0.7));
+    });
+    left += run.result.left / 150; late += +(run.result.left <= 0); score += run.result.score / 150;
+  }
+  expect(late).toBeLessThan(4);
+  expect(left).toBeGreaterThan(20); // a mistake costs about that much of the clock
+  expect(score).toBeGreaterThan(0.55); expect(score).toBeLessThan(0.9);
 });

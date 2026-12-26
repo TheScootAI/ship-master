@@ -8,12 +8,14 @@ import { BeatRun } from '../game/beat';
 import { GatlingRun } from '../game/gatling';
 import { LANES, RhythmRun } from '../game/rhythm';
 import { nearest, type StrikeKind } from '../game/skirmish';
+import type { Pay } from '../game/pay';
 import { STRATAGEMS, byId, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
 import { Bridge } from './Bridge';
 import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
+import { PaySlip, Purse } from './PaySlip';
 import { Rack, type RackHandle } from './Rack';
 import { CartView } from './CartView';
 import { DrillView } from './DrillView';
@@ -33,12 +35,12 @@ const KEYBOARD: Record<string, Arrow> = {
   w: 'up', s: 'down', a: 'left', d: 'right',
 };
 
-interface Saved { level: DifficultyId; mute: boolean; best: Partial<Record<DifficultyId, number>> }
+interface Saved { level: DifficultyId; mute: boolean; best: Partial<Record<DifficultyId, number>>; /** Requisition slips, earned and not spent. */ slips: number }
 function load(): Saved {
-  const fresh: Saved = { level: 'standard', mute: false, best: {} };
+  const fresh: Saved = { level: 'standard', mute: false, best: {}, slips: 0 };
   try {
     const s = { ...fresh, ...JSON.parse(localStorage.getItem('ship-master') ?? '{}') };
-    return s.level in DIFFICULTIES ? s : fresh;
+    return s.level in DIFFICULTIES && Number.isFinite(s.slips) ? s : fresh;
   } catch { return fresh; }
 }
 
@@ -56,6 +58,9 @@ export function App() {
   const [stage, setStage] = useState<Stage | null>(null);
   const practice = useRef(false);
   const running = sheet === null;
+  /** The slip on its way to the others. The total on the screen waits for it. */
+  const [slip, setSlip] = useState<Pay | null>(null);
+  const purse = saved.slips - (slip?.total ?? 0);
 
   useEffect(() => {
     try { localStorage.setItem('ship-master', JSON.stringify(saved)); } catch { /* private mode */ }
@@ -67,6 +72,13 @@ export function App() {
       play(e, game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.active.entered.length);
       comment(e, game);
       if (e === 'beat') return; // nothing on the screen waits for it
+      if (e === 'paid' || e === 'unpaid') { // its own slip, so the console does not blink for it
+        const pay = game.lastPay!;
+        setSlip(pay);
+        setSaved((s) => ({ ...s, slips: s.slips + pay.total }));
+        return;
+      }
+      if (e === 'locked-right' || e === 'locked-wrong') setSlip(null);
       if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.away) playLaunch(); }
       if (e === 'pod-away') playLaunch();
       if (e === 'run-done' && game.lastDrill && !practice.current && game.lastDrill.requestId === game.lastPick?.requestId) playLaunch();
@@ -188,14 +200,16 @@ export function App() {
     setSaved((s) => ({ ...s, level }));
     practice.current = false;
     setGame(newGame(level));
+    setSlip(null);
     setSheet(null);
   };
   const rehearse = (what: StrikeKind | CargoId | 'drill' | 'frank') => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    if (what === 'drill') g.practiceDrill(); else if (what === 'frank') g.sendFrank(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
+    if (what === 'drill') g.practiceDrill(); else if (what === 'frank') g.practiceFrank(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
     practice.current = true;
     setGame(g);
+    setSlip(null);
     setSheet(null);
   };
   const resume = () => setSheet(null);
@@ -207,6 +221,10 @@ export function App() {
     n: flash.n,
   }), [flash]);
   const { stats } = game;
+  const paper = slip && !game.away && (
+    <PaySlip key={`${game.seed}.${slip.requestId}`} pay={slip} onFiled={() => setSlip(null)}
+      title={slip.practice ? 'Practice, at half pay' : !slip.requestId || !pick ? `Extraction for ${game.lastFlight?.diver}` : `${byId.get(pick.pickedId)!.name} for ${pick.diver}`} excuse={slip.grade === 'rejected' ? `${pick?.diver} ordered something else.` : 'Nothing to pay for.'} />
+  );
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
@@ -247,6 +265,7 @@ export function App() {
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}
+        {!slip?.practice && paper}
       </div>
 
       <section key={`r${active.id}`} className={`readout ${byId.get(active.stratagemId)!.beam}`} aria-label="Computer">
@@ -281,8 +300,9 @@ export function App() {
       <Pad onArrow={arrow} dimmed={!!decoded || game.errorLeft > 0} />
 
       <dl className="tally">
-        <div><dt>Right picks</dt><dd>{stats.correct}<small> of {stats.calls}</small></dd></div>
-        <div><dt>Average call</dt><dd>{stats.calls ? (stats.totalSeconds / stats.calls).toFixed(1) : '0.0'}<small> s</small></dd></div>
+        <div className="money"><dt>Slips</dt><dd><Purse total={purse} /></dd></div>
+        <div className="picks"><dt>Right picks</dt><dd>{stats.correct}<small> of {stats.calls}</small></dd></div>
+        <div className="pace"><dt>Average call</dt><dd>{stats.calls ? (stats.totalSeconds / stats.calls).toFixed(1) : '0.0'}<small> s</small></dd></div>
         <div><dt>Streak</dt><dd>{stats.streak}<small> best {saved.best[game.difficulty] ?? 0}</small></dd></div>
       </dl>
 
@@ -294,6 +314,7 @@ export function App() {
 
       {stage && <FrankView game={game} cutaway={stage.frank} paused={!running} onPause={() => setSheet('paused')} />}
       <Captions />
+      {slip?.practice && paper}
       {sheet && (
         <div className={`sheet ${sheet}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : 'Ship Master'}>
           {sheet === 'codes' ? (
@@ -316,10 +337,10 @@ export function App() {
             </div>
           ) : (
             <div className="card">
-              <h2>{sheet === 'start' ? 'Ship Master' : 'Paused'}</h2>
+              <div className="title"><h2>{sheet === 'start' ? 'Ship Master' : 'Paused'}</h2><Purse total={purse} /></div>
               {sheet === 'start'
-                ? <p>Divers call from the surface in arrows. If you know the code, tap its tile in the rack. If not, enter it and the computer reveals the answer. Red explodes. Blue delivers.</p>
-                : <button type="button" className="go" onClick={resume}>Resume</button>}
+                ? <p>Divers call from the surface in arrows. If you know the code, tap its tile in the rack. If not, enter it and the computer reveals the answer. Red explodes. Blue delivers. Good work pays in requisition slips.</p>
+                : <><p>This shift has earned {stats.earned.toLocaleString('en-US')} requisition slips.</p><button type="button" className="go" onClick={resume}>Resume</button></>}
               <h3>{sheet === 'start' ? 'Choose a shift' : 'Or start again'}</h3>
               {LEVELS.map((id) => (
                 <button key={id} type="button" className={`level${id === saved.level ? ' last' : ''}`} onClick={() => begin(id)}>
