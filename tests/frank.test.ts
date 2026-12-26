@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { EXTRACT_AFTER, EXTRACT_CLOCK, FLIGHT } from '../src/game/config';
+import { FrankRun, SKY_LANE } from '../src/game/frank';
+import { Game } from '../src/game/game';
+import { mind } from './drive';
+
+const LEVELS = ['recruit', 'standard', 'veteran'] as const;
+const until = (run: FrankRun, done: () => boolean, each: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < 60 * 90 && !done(); i++) { each(); seen.push(...run.step()); } return seen; };
+
+describe('an empty Pelican, and why it takes three minutes', () => {
+  it.each(LEVELS)('%s: someone who pays attention gets him through his list, unseen and unscratched', (level) => {
+    let left = 0, full = 0, clean = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const run = new FrankRun(level, seed, 'Almo');
+      until(run, () => run.over, () => mind(run));
+      expect(run.over).toBe(true);
+      const r = run.result;
+      full += +(r.done.length === r.list.length); clean += +(!r.dents && !r.caught.length); left += r.left / 200;
+    }
+    expect(full).toBeGreaterThan(190);
+    expect(clean).toBeGreaterThan(190);
+    expect(left).toBeGreaterThan(15); // on the clock, so there is time for a mistake or two
+    expect(left).toBeLessThan(90);
+  });
+  it.each(LEVELS)('%s: left alone he is seen, hits things, and is late', (level) => {
+    let late = 0, trouble = 0;
+    for (let seed = 0; seed < 100; seed++) {
+      const run = new FrankRun(level, seed, 'Almo');
+      until(run, () => run.over);
+      late += +(run.result.left === 0 && run.result.done.length < FLIGHT[level].chores);
+      trouble += (run.result.caught.length + run.result.dents) / 100;
+    }
+    expect(late).toBeGreaterThan(65); // now and then he is lucky
+    expect(trouble).toBeGreaterThan(5);
+  });
+  it('gets nothing done with his hands on the stick', () => {
+    const run = new FrankRun('standard', 4, 'Almo');
+    until(run, () => run.over, () => run.hold(true));
+    expect(run.result.done).toEqual([]);
+    expect(run.result.caught).toEqual([]);
+  });
+  it('starts a thing over when he is seen at it, and when he flies into a mountain', () => {
+    const run = new FrankRun('standard', 4, 'Almo');
+    until(run, () => run.busy);
+    for (let i = 0; i < 6000 && !run.over; i++) {
+      const at = run.at, seen = run.step();
+      if (seen.includes('call-caught')) expect(run.progress[at]).toBe(0);
+      if (seen.includes('peak-hit')) expect(run.progress[at]).toBe(0);
+    }
+  });
+  it('is in a hurry as soon as the list is done, and nothing is in the way then', () => {
+    const run = new FrankRun('recruit', 9, 'Almo'), seen = until(run, () => run.phase === 'rush', () => mind(run));
+    expect(seen).toContain('list-done');
+    const { clock } = run;
+    expect(clock).toBeGreaterThan(0); expect(clock).toBeLessThan(EXTRACT_CLOCK);
+    const rest = until(run, () => run.over);
+    expect(rest).not.toContain('peak-hit'); expect(rest).not.toContain('call-on');
+    expect(rest.filter((e) => ['touchdown', 'ramp', 'frank-verdict'].includes(e))).toEqual(['touchdown', 'ramp', 'frank-verdict']);
+    expect(run.result.left).toBe(clock);
+  });
+  it('stays inside its lane, and steers only with a hand on the stick', () => {
+    const run = new FrankRun('standard', 4, 'Almo');
+    until(run, () => run.busy);
+    run.steer(5);
+    until(run, () => run.time > 5);
+    expect(run.x).toBe(0);
+    run.hold(true);
+    until(run, () => run.time > 8, () => run.steer(99));
+    expect(run.x).toBeCloseTo(SKY_LANE, 1);
+  });
+  it('is the same flight for the same seed and hands', () => {
+    const [a, b] = [0, 1].map(() => { const run = new FrankRun('veteran', 77, 'Almo'); return until(run, () => run.over, () => mind(run)).join(); });
+    expect(a).toBe(b);
+  });
+  it('comes for the squad after enough calls, and then the shift goes on', () => {
+    const g = new Game('standard', 5);
+    const go = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) { if (g.run) g.run.over || (g.run.time < 0); g.advance(1 / 60); } };
+    for (let i = 0; i < EXTRACT_AFTER; i++) {
+      expect(g.frank).toBeNull();
+      g.miniGames = false; g.lock(g.active.stratagemId); go(1);
+    }
+    g.miniGames = true;
+    go(15);
+    expect(g.frank).not.toBeNull();
+    expect(g.away).toBe(true);
+    for (let i = 0; i < 60 * 80 && g.frank; i++) g.advance(1 / 60);
+    expect(g.frank).toBeNull();
+    expect(g.lastFlight).not.toBeNull();
+    expect(g.away).toBe(false);
+  });
+});

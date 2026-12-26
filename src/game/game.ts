@@ -1,7 +1,8 @@
-import { CARGO, DIFFICULTIES, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
+import { CARGO, DIFFICULTIES, EXTRACT_AFTER, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
 import { CartRun, type CartEvent } from './cart';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
+import { FrankRun, type FlightResult, type FrankEvent } from './frank';
 import { GatlingRun } from './gatling';
 import { LaserRun } from './laser';
 import { LoadRun, type LoadEvent, type LoadResult } from './load';
@@ -55,7 +56,7 @@ export interface Drop {
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | LoadEvent | CartEvent | DrillEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | LoadEvent | CartEvent | DrillEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -76,6 +77,11 @@ export class Game {
   /** The sentry being taught, if any. Its pod launches when that is done. */
   drill: DrillRun | null = null;
   lastDrill: (DrillResult & { requestId: number }) | null = null;
+  /** The Pelican on its way to pick the squad up, if any. */
+  frank: FrankRun | null = null;
+  lastFlight: FlightResult | null = null;
+  /** The squad has done what it came for, and wants to go home. */
+  leaving = false;
   /** The pod that has just landed. */
   landed: Drop | null = null;
   /** Off where there is nothing to show them on. */
@@ -111,7 +117,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.frank); }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
@@ -123,6 +129,8 @@ export class Game {
       else if (this.load) this.stepLoad(this.load);
       else if (this.cart) this.stepLoad(this.cart);
       else if (this.drill) this.stepDrill(this.drill);
+      else if (this.frank) this.stepFrank(this.frank);
+      else if (this.leaving && !this.errorLeft && !this.drops.length && this.miniGames) { this.leaving = false; this.sendFrank(); }
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
@@ -173,6 +181,7 @@ export class Game {
       correct, seconds: r.workSeconds, at: this.seconds,
     };
     this.stats.calls++;
+    if (this.stats.calls % EXTRACT_AFTER === 0) this.leaving = true;
     this.stats.totalSeconds += r.workSeconds;
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
@@ -205,6 +214,21 @@ export class Game {
   practiceDrill(): void {
     this.startDrill(this.active.diver, 0);
     this.changed('switch');
+  }
+
+  /** Fly a Pelican down to a squad that has had enough. */
+  sendFrank(): void {
+    this.lastFlight = null;
+    this.frank = new FrankRun(this.difficulty, this.rng.int(2 ** 31), this.active.diver, this.wide);
+    this.changed('switch');
+  }
+
+  private stepFrank(frank: FrankRun): void {
+    for (const e of frank.step()) this.changed(e);
+    if (!frank.over) return;
+    this.lastFlight = frank.result;
+    this.frank = null;
+    this.changed('run-done');
   }
 
   private startDrill(diver: string, requestId: number): void {

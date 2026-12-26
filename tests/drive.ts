@@ -1,3 +1,4 @@
+import { PELICAN_HALF, SKY_LANE, type FrankRun } from '../src/game/frank';
 import { DOLLY, HALL, type CartRun } from '../src/game/cart';
 
 /** Looks ahead and slides over to the next gap, no faster than a careful thumb. */
@@ -18,4 +19,15 @@ export function drive(run: CartRun, hurry = 2.6, hug = 9): void {
     to = (both ? near === 'left' : from + HALL.half > HALL.half - until) ? a : c;
   }
   run.steer(run.hand + Math.max(-hurry / 60, Math.min(hurry / 60, to - run.hand)));
+}
+
+/** Looks after Frank: on the stick for a call or a mountain, and back to his list as soon as it is over. `late` is how long this person takes to notice. */
+export function mind(run: FrankRun, late = 0.35): void {
+  const c = run.call, d = run.danger;
+  const answer = !!c && run.time > c.ringAt + late && run.time < c.onAt + 0.4;
+  const dodge = !!d && d.eta < 1.5 && run.time > d.peak.seenAt + late;
+  run.hold(answer || dodge);
+  if (!dodge) return;
+  const { peak: p } = d!, need = p.half + PELICAN_HALF + 0.6, left = p.x - need, right = p.x + need;
+  run.steer(left < -SKY_LANE ? right : right > SKY_LANE ? left : Math.abs(left - run.x) < Math.abs(right - run.x) ? left : right);
 }

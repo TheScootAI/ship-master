@@ -163,3 +163,18 @@ export const CART: Record<DifficultyId, { seconds: number; length: number; speed
   standard: { seconds: 18, length: 58, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
   veteran: { seconds: 17, length: 68, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
 };
+
+/** A squad has done its job, and wants to go home, after this many calls. */
+export const EXTRACT_AFTER = 8;
+/** What the clock says when a Pelican is called for an extraction. */
+export const EXTRACT_CLOCK = 180;
+/**
+ * Frank's flight to an extraction: real seconds until the clock runs out, what is on his list
+ * (`chores` long, `each` seconds apiece), how far ahead a peak shows, how long a call rings,
+ * and how long he is left in peace between two interruptions.
+ */
+export const FLIGHT: Record<DifficultyId, { seconds: number; chores: number; each: number; ahead: number; ring: number; peace: [number, number]; wide: number }> = {
+  recruit: { seconds: 34, chores: 3, each: 4.8, ahead: 3.6, ring: 1.7, peace: [1.8, 2.4], wide: 1.7 },
+  standard: { seconds: 36, chores: 4, each: 4.2, ahead: 3, ring: 1.25, peace: [1.4, 2], wide: 2 },
+  veteran: { seconds: 38, chores: 5, each: 3.7, ahead: 2.5, ring: 0.9, peace: [1.1, 1.7], wide: 2.3 },
+};
