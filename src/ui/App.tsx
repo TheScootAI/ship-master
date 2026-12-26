@@ -341,15 +341,14 @@ export function App() {
                     <button key={id} type="button" className="level" data-strike={id} onClick={() => rehearse(id)}><b>{STRIKES[id].short}</b></button>
                   ))}
                 </div>
-                <h3>Or practice getting a pod ready</h3>
-                <div className="practice">
+                <h3>Or practice getting things ready</h3>
+                <div className="practice thirds">
                   {([['machinegun', 'Machine Gun'], ['eat', 'EAT-17'], ['supplypack', 'Supply Pack']] as const).map(([id, label]) => (
                     <button key={id} type="button" className="level" data-load={id} onClick={() => rehearse(id)}><b>{label}</b></button>
                   ))}
                   <button type="button" className="level" data-drill onClick={() => rehearse('drill')}><b>Sentry</b></button>
+                  <button type="button" className="level" data-rearm onClick={() => rehearse('rearm')}><b>Eagle reload</b></button>
                 </div>
-                <h3>Or play the bonus round</h3>
-                <div className="practice"><button type="button" className="level" data-rearm onClick={() => rehearse('rearm')}><b>Reload the Eagle</b></button></div>
                 {practice.current && game.lastLoad && <p className="last-run">Last pod: <b>{game.lastLoad.total - game.lastLoad.missing.length} of {game.lastLoad.total}</b> in, {packing(game.lastLoad)}.</p>}
                 {practice.current && game.lastDrill && <p className="last-run">Last sentry: <b>{game.lastDrill.taught} of {game.lastDrill.total} bots</b>{game.lastDrill.grudges.length ? `, ${schooling(game.lastDrill)}` : ', no divers'}.</p>}
                 {practice.current && game.lastRearm && <p className="last-run">Last Eagle: <b>{game.lastRearm.loaded} of {game.lastRearm.total}</b> loads, {stocked(game.lastRearm)}.</p>}

@@ -484,6 +484,8 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
     }
   }, right);
   const drag = async ({ from, to, low }) => { assert.ok(!low, 'a load lies under the readouts'); await page.touch('touchStart', [from]); for (let i = 1; i <= 8; i++) { await page.touch('touchMove', [[from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]]); await wait(30); } await wait(120); };
+  // The verdict is up for two seconds, which can pass between two looks from out here.
+  await page.evaluate(() => { const look = () => { const v = document.querySelector('.rearm .verdict'); if (v?.checkVisibility({ visibilityProperty: true })) window.heard = v.innerText; else requestAnimationFrame(look); }; look(); });
   const bad = await next(false);
   await drag(bad);
   await page.screenshot({ path: `${name}-wrong.png` });
@@ -497,8 +499,8 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
     await page.touch('touchEnd', []);
     await wait(350);
   }
-  await page.waitForSelector('.rearm .verdict', { timeout: 30000 });
-  const said = await page.locator('.rearm .verdict').innerText();
+  await page.waitForFunction(() => window.heard, null, { timeout: 30000 });
+  const said = await page.evaluate(() => window.heard);
   assert.match(said, /All \d on/);
   await page.screenshot({ path: `${name}-end.png` });
   await page.waitForSelector('.card', { timeout: 60000 });
