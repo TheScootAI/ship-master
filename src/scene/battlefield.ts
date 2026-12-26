@@ -8,11 +8,13 @@ import { BeatRun } from '../game/beat';
 import { GatlingRun, type Hit } from '../game/gatling';
 import { RhythmRun, type Burst } from '../game/rhythm';
 import { EagleRun } from '../game/eagle';
+import { HeavyRun } from '../game/heavy';
 import { FLIGHT, SalvoRun } from '../game/salvo';
 import { BOTS, type Bot, type BotKind } from '../game/skirmish';
 import { Rng } from '../game/rng';
 import { DIVER, MODELS, bodyMaterial, sunward, type BotModel } from './bots3d';
-import { armor, haze, hazeOver, metal, ragged, scraps, sky, smokeLight } from './daylight';
+import { armor, glare, haze, hazeOver, metal, ragged, scraps, sky, smokeLight } from './daylight';
+import { Blast } from './blast';
 import { paintGlow } from './displays';
 import { Flight } from './flight';
 import { Terrain, type Track } from './terrain';
@@ -110,10 +112,12 @@ export class Battlefield {
   readonly flash = uniform(0);
   /** 1 when this is a view with your own eyes and not the heat camera. */
   readonly natural = uniform(0);
+  readonly calm = uniform(1); // less glow while the 500kg goes off, or its light would wash out the jet
   private looks: { mesh: T.Mesh; heat: T.Material; day: T.Material }[] = [];
   private shadeDepth = uniform(0.85);
   private glow = paintGlow();
   private flight: Flight;
+  private blast = new Blast();
   private terrain = new Terrain();
   private crowds = new Map<BotKind, Crowd>();
   private diver: Crowd;
@@ -177,7 +181,7 @@ export class Battlefield {
 
     const glowMap = new T.CanvasTexture(this.glow);
     this.flight = new Flight(glowMap);
-    scene.add(this.flight.group);
+    scene.add(this.flight.group, this.blast.group);
     // Haze and sky. Only Eagle-1 flies low enough to see either.
     const air = hazeOver();
     scene.fogNode = fog(air.rgb, air.a);
@@ -324,7 +328,7 @@ export class Battlefield {
   resize(w: number, h: number, run: Strike): void {
     this.size = { w, h };
     const { top, bottom } = this.clear;
-    const chase = run.kind === 'eagle', fov = !chase ? FOV : w > h ? CHASE.wide : CHASE.tall;
+    const chase = run instanceof EagleRun, fov = !chase ? FOV : w > h ? CHASE.wide : CHASE.tall;
     const half = Math.tan((fov * Math.PI) / 360), clear = (h - top - bottom) / h;
     // The near edge of the ground is closer to the camera, so it needs a little more room than the middle.
     this.distance = Math.max(((run.height / 2) * 1.04) / (half * clear), ((run.width / 2) * 1.09) / (half * (w / h)));
@@ -350,20 +354,20 @@ export class Battlefield {
 
   /** Page position of the top of each diver's box, for their tags. */
   tagsAt(run: Strike): { x: number; y: number }[] {
-    const far = run instanceof EagleRun && run.range > 240; // from there they would only cover each other
-    return run.divers.map((d) => (far ? { x: -999, y: -999 } : this.labelAt(run, d.x, d.y, run.kind === 'eagle' ? 4 : 2.1)));
+    const far = run instanceof EagleRun && (run.range > 240 || (run instanceof HeavyRun && run.blownAt !== null)); // from there they would only cover each other
+    return run.divers.map((d) => (far ? { x: -999, y: -999 } : this.labelAt(run, d.x, d.y, run instanceof EagleRun ? 4 : 2.1)));
   }
 
   /** Page position just above a spot on the ground. From behind Eagle-1, "above" is up in the air, and things can be behind you. */
   labelAt(run: Strike, x: number, y: number, up: number): { x: number; y: number } {
-    const v = run.kind === 'eagle' ? this.place(run, x, y, up) : this.place(run, x, y, 0.4).add(new T.Vector3(0, 0, -up));
+    const v = run instanceof EagleRun ? this.place(run, x, y, up) : this.place(run, x, y, 0.4).add(new T.Vector3(0, 0, -up));
     if (v.project(this.camera).z > 1) return { x: -999, y: -999 };
     return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h };
   }
 
   /** Puts every kind of thing in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
-    this.flight.group.visible = this.terrain.outlands.group.visible = true;
+    this.flight.group.visible = this.terrain.outlands.group.visible = this.blast.group.visible = true;
     for (const c of this.crowds.values()) this.show(c, 1);
     for (const o of [this.beam, this.spot, this.bolt, this.reach, this.answer, this.leash, this.charge, this.aim, this.tracers, ...this.rings.map((q) => q.mesh), ...this.shells.flatMap((q) => [q.mark, q.closing, q.body])]) o.visible = true;
   }
@@ -385,7 +389,8 @@ export class Battlefield {
     if (run instanceof EagleRun) {
       this.flight.update(run, t, dt, (x, y, up) => this.place(run, x, y, up));
       if (dt > 0) this.rushBy(run, t, dt);
-      for (; this.craters < run.landed; this.craters++) this.bang(run, run.bombs[this.craters].x, run.bombs[this.craters].y, run.radius, t);
+      if (run instanceof HeavyRun) this.big(run, t, dt);
+      else for (; this.craters < run.landed; this.craters++) this.bang(run, run.bombs[this.craters].x, run.bombs[this.craters].y, run.radius, t);
     }
     if (run instanceof RhythmRun) for (; this.incoming < run.bursts.length; this.incoming++) { // the shell itself, straight down past the camera
       const { x, y, at: lands } = run.bursts[this.incoming], to = this.place(run, x, y, 4), life = Math.max(0.05, lands - t);
@@ -401,7 +406,7 @@ export class Battlefield {
       for (; this.craters < run.hits.length && run.hits[this.craters].at <= t; this.craters++) this.strafe(run, run.hits[this.craters]);
     }
 
-    for (const b of run.bots) if (b.diedAt !== null && !this.seen.has(b)) { this.seen.add(b); this.destroy(this.place(run, b.x, b.y, 0), BOTS[b.kind].size * b.scale, t); }
+    for (const b of run.bots) if (b.diedAt !== null && !this.seen.has(b)) { this.seen.add(b); if (!(run instanceof HeavyRun)) this.destroy(this.place(run, b.x, b.y, 0), BOTS[b.kind].size * b.scale, t); } // the big one hides them all
     for (const d of run.divers) if (d.burnedAt !== null && !this.burnedSeen.has(d.tag)) { this.burnedSeen.add(d.tag); this.explode(this.place(run, d.x, d.y, 0), 0.8); }
     for (const f of this.fuses) if (t >= f.at) this.explode(f.where, f.size);
     this.fuses = this.fuses.filter((f) => t < f.at);
@@ -410,10 +415,12 @@ export class Battlefield {
     this.shoot(run, t);
     this.marks(run, t);
 
-    this.shake *= Math.exp(-dt * 5);
-    this.flash.value *= Math.exp(-dt * 7);
+    const huge = run instanceof HeavyRun && run.blownAt !== null;
+    this.shake *= Math.exp(-dt * (huge ? 2.2 : 5));
+    this.flash.value *= Math.exp(-dt * (huge ? 4.5 : 7));
     if (run instanceof EagleRun) {
       this.flight.fly([this.camera, this.monitorCamera], run, t, dt, this.shake, still, this.size.h > this.size.w, (x, y, up) => this.place(run, x, y, up));
+      if (run instanceof HeavyRun) this.blow(run, t);
       this.terrain.outlands.face(this.terrain.group.worldToLocal(this.camera.position.clone()));
     } else this.fly(t, still);
     const floor = (x: number, z: number) => this.terrain.heightAt(x, z);
@@ -579,11 +586,15 @@ export class Battlefield {
     this.flight.group.visible = this.terrain.outlands.group.visible = flying;
     haze.value = flying ? 0.00145 : 0;
     this.natural.value = flying ? 1 : 0;
+    this.calm.value = 1;
     this.shadeDepth.value = flying ? 0.78 : 0.85;
     (this.tracers.material as T.MeshBasicMaterial).color.copy(flying ? TRACE_DAY : TRACE);
     this.terrain.daylight(flying);
     for (const l of this.looks) l.mesh.material = flying ? l.day : l.heat;
     this.camera.zoom = this.monitorCamera.zoom = 1;
+    this.blast.group.visible = false;
+    glare.power.value = 0;
+    this.smoke.mesh.renderOrder = this.sparks.mesh.renderOrder = run instanceof HeavyRun ? 13 : 0; // in front of the blast, and of the jet when it is on fire
     if (flying) this.flight.begin(run);
   }
 
@@ -755,6 +766,7 @@ export class Battlefield {
     if (rail) { this.answer.position.copy(this.place(run, rail.largest.x, rail.largest.y, 0.4)); this.answer.scale.setScalar(sizeOf(rail.largest) * 1.05); }
     this.boxes.forEach(({ group, mat }, i) => {
       const d = run.divers[i];
+      group.visible = !(run instanceof HeavyRun && run.blownAt !== null); // nobody could see them through that
       group.position.copy(this.place(run, d.x, d.y, 0.4));
       mat.color.copy(d.burnedAt === null ? PLAYER[i] : GONE);
     });
@@ -800,12 +812,64 @@ export class Battlefield {
     if (this.lit < 0.05) return;
     this.lit = 0;
     for (const b of run.bombs) { // each crater keeps burning
-      const since = t - b.at;
+      const since = run instanceof HeavyRun ? -1 : t - b.at;
       if (since < 0.25) continue;
       const p = this.place(run, b.x + (d.next() - 0.5) * 2.4, b.y + (d.next() - 0.5) * 2.4, 0.4), hot = d.next();
       this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: d.next() - 0.5, vy: 3 + d.next() * 3, vz: d.next() - 0.5, life: 0.45 + d.next() * 0.35, size: 0.8 + d.next() * 1.1, grow: -0.5, r: 1.3 + hot * 0.7, g: 0.36 + hot * 0.4, b: 0.07 });
       if (hot < 0.6) this.smoke.add({ x: p.x, y: p.y + 2, z: p.z, vx: 1.4, vy: 5 + d.next() * 3, vz: -0.8, life: 2 + d.next(), size: 1.4, grow: 5.5, drag: 0.25, r: 0.1, g: 0.088, b: 0.08 });
     }
+  }
+
+  /** The 500kg: the thud, the bang, and what the wave does to the jet. */
+  private big(run: HeavyRun, t: number, dt: number): void {
+    const d = this.dice, b = run.bombs[0], jet = this.flight.jetAt;
+    if (this.craters < 1 && run.landed) { // it goes in like a nail, and dirt comes out
+      this.craters = 1;
+      const at = this.place(run, b.x, b.y, 0);
+      this.shake = 0.35;
+      for (let i = 0; i < 26; i++) {
+        const a = d.next() * 6.283, s = 3 + d.next() * 9, v = 0.12 + d.next() * 0.08;
+        this.smoke.add({ x: at.x, y: at.y + 1, z: at.z, vx: Math.cos(a) * s, vy: 6 + d.next() * 16, vz: Math.sin(a) * s, life: 1.2 + d.next(), size: 1.6, grow: 5, drag: 2, r: v * 1.25, g: v, b: v * 0.8 });
+        this.chunks.add({ x: at.x, y: at.y + 0.6, z: at.z, vx: Math.cos(a) * s, vy: 12 + d.next() * 14, vz: Math.sin(a) * s, life: 60, size: 0.12 + d.next() ** 2 * 0.4, heat: 0.1, spin: 6 + d.next() * 9, fall: 26 });
+      }
+    }
+    if (this.craters === 1 && run.blownAt !== null) {
+      this.craters = 2;
+      const at = this.place(run, b.x, b.y, 0);
+      this.shake = 0.9;
+      this.flash.value = 1.5;
+      this.terrain.blast(at.x, at.z, 13, true);
+      for (let i = 0; i < 90; i++) { // half the field goes up with it
+        const a = d.next() * 6.283, s = 10 + d.next() * 46;
+        this.chunks.add({ x: at.x, y: at.y + 3, z: at.z, vx: Math.cos(a) * s, vy: 26 + d.next() * 62, vz: Math.sin(a) * s, life: 60, size: 0.4 + d.next() ** 2 * 1.7, heat: 1 + d.next() * 1.4, r: 1.6, g: 0.7, b: 0.16, spin: 3 + d.next() * 7, fall: 26 });
+      }
+    }
+    if (dt <= 0 || run.leg === 'home') return;
+    const { heading } = run.plane, fx = Math.sin(heading), fz = -Math.cos(heading);
+    if (run.scrapedAt !== null && t - run.scrapedAt < 0.25) for (let k = 0; k < 4; k++) this.chunks.add({ x: jet.x + (d.next() - 0.5) * 7, y: jet.y - 1, z: jet.z + (d.next() - 0.5) * 7, vx: fx * 20 + (d.next() - 0.5) * 14, vy: 4 + d.next() * 9, vz: fz * 20 + (d.next() - 0.5) * 14, life: 60, size: 0.25 + d.next() * 0.4, heat: 0, spin: 9, fall: 20 }); // tree tops
+    if (run.caughtAt === null) return;
+    const since = t - run.caughtAt, bad = run.escape === 'caught';
+    if (since < dt * 1.5) {
+      this.shake = bad ? 2.2 : 1.3;
+      this.flash.value = Math.max(this.flash.value, 0.6);
+      for (let i = 0; bad && i < 12; i++) this.chunks.add({ x: jet.x + (d.next() - 0.5) * 5, y: jet.y, z: jet.z + (d.next() - 0.5) * 5, vx: fx * 60 + (d.next() - 0.5) * 30, vy: (d.next() - 0.3) * 24, vz: fz * 60 + (d.next() - 0.5) * 30, life: 60, size: 0.12 + d.next() * 0.3, heat: 1.2, r: 1.4, g: 0.6, b: 0.14, spin: 14, fall: 22 }); // bits of it
+    }
+    for (let k = 0; k < (bad ? 3 : 1); k++) { // it leaves on fire, in torn lumps rather than a tube
+      const v = 0.04 + d.next() ** 2 * 0.22, off = () => (d.next() - 0.5) * (bad ? 2.6 : 1), back = d.next() * run.going * dt;
+      this.smoke.add({ x: jet.x - fx * back + off(), y: jet.y - 0.4 + off(), z: jet.z - fz * back + off(), vx: fx * run.going * 0.55 + off() * 2, vy: 1.5 + d.next() * 3, vz: fz * run.going * 0.55 + off() * 2, life: 0.8 + d.next() * 1.3, size: (bad ? 1.8 : 0.9) * (0.7 + d.next() * 0.6), grow: (bad ? 4.5 : 2.2) * (0.5 + d.next()), r: v * 1.1, g: v, b: v * 0.95 });
+      if (bad && since < 2.6) { // one engine and that wing are burning
+        const x = 1.5 + d.next() ** 2 * 3.6, p = this.flight.onJet(x, 0.6, 1.4 + d.next() * 2.6);
+        this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: fx * run.going * 0.93, vy: 2 + d.next() * 3, vz: fz * run.going * 0.93, life: 0.25 + d.next() * 0.3, size: (2.6 + d.next() * 2.2) * (1 - x * 0.1), grow: -1, r: 2.4, g: 0.85, b: 0.12 });
+      }
+    }
+  }
+
+  private blow(run: HeavyRun, t: number): void {
+    const b = run.bombs[0], since = run.blownAt === null ? -1 : t - run.blownAt;
+    if (!b) return;
+    const at = this.place(run, b.x, b.y, 0);
+    this.calm.value = since < 0 ? 1 : 1 - 0.7 * Math.exp(-since * 0.8);
+    this.blast.update(at, since, run.wave, run.reach, (dx, dz) => this.terrain.heightAt(at.x + dx, at.z + dz) - at.y, this.camera);
   }
 
   private explode(at: T.Vector3, size: number): void {
