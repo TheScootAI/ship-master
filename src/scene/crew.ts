@@ -105,4 +105,90 @@ export class Person {
     this.arms[0].top.rotation.set(0.03, 0, -0.06); this.arms[0].low.rotation.x = 0.08;
     this.arms[1].top.rotation.set(1.1, 0, 1.15); this.arms[1].low.rotation.set(1.2, 0, -1.9);
   }
+
+  // The packer, who jumps on things for a living. `sink` is how far the hips are down, in meters, with the feet where they are.
+  private squat(sink: number, apart = 0.1): void {
+    const tilt = 0.32, high = (b: number) => 0.0475 + 0.42 * Math.cos(b) + 0.4325 * Math.cos(b * tilt);
+    let bend = 0, step = 0.8;
+    for (let i = 0; i < 12; i++, step /= 2) if (high(bend + step) > 0.9 - sink) bend += step;
+    const back = bend * tilt;
+    this.legs.forEach((l, i) => { l.top.rotation.set(bend, 0, (i ? 1 : -1) * apart); l.low.rotation.set(-bend - back, 0, 0); });
+    this.hips.position.set(0, high(bend), 0.42 * Math.sin(bend) - 0.4 * Math.sin(back));
+    this.hips.rotation.set(0, 0, 0);
+  }
+  private reach(ahead: number, wide: number, bent: number): void {
+    this.arms.forEach((a, i) => { a.top.rotation.set(ahead, 0, (i ? 1 : -1) * wide); a.low.rotation.set(bent, 0, 0); });
+  }
+  /** On something that moves: arms out, more so the higher up it is. */
+  balance(t: number, fear: number, sink = 0): void {
+    this.squat(0.02 + sink + 0.05 * fear, 0.09 + 0.05 * fear);
+    const sway = Math.sin(t * 5.3) * 0.5 + Math.sin(t * 8.1) * 0.5;
+    this.chest.rotation.set(-0.06 - 0.12 * fear - sink * 1.4, sway * 0.05, sway * 0.1 * fear);
+    this.reach(0.15, 0.2 + 0.85 * fear + sink * 1.6, 0.35);
+    this.arms.forEach((a, i) => { a.top.rotation.z += sway * 0.3 * fear * (i ? 1 : -1) * (i ? 1 : -1); });
+    this.head.rotation.set(-0.1 - 0.2 * fear, -sway * 0.12, 0);
+  }
+  /** Winding up for it. `k` is how far down, `shake` how much the legs have had enough. */
+  windUp(k: number, shake: number, t: number): void {
+    const r = shake * 0.02 * Math.sin(t * 83);
+    this.squat(0.02 + 0.4 * k, 0.12 + 0.24 * k);
+    this.hips.position.x = r;
+    this.chest.rotation.set(-0.08 - 0.75 * k, 0, r * 2);
+    this.reach(-0.15 - 1.05 * k, 0.2 + 0.12 * k, 0.15);
+    this.head.rotation.set(0.05 + 0.62 * k, r * 6, 0);
+  }
+  /** In the air: `k` 0 to 1 from leaving to landing. Arms up, knees up, and then feet first. */
+  fly(k: number, much: boolean): void {
+    const tuck = Math.sin(Math.min(1, k * 1.15) * Math.PI) * (much ? 0.5 : 1), drop = Math.max(0, k * 2 - 1);
+    this.squat(0.02, 0.12);
+    this.legs.forEach((l, i) => { l.top.rotation.set(1.15 * tuck, 0, (i ? 1 : -1) * (0.12 + 0.25 * tuck)); l.low.rotation.set(-1.7 * tuck, 0, 0); });
+    this.chest.rotation.set(-0.1 - 0.2 * tuck, 0, 0);
+    this.reach(0.2, 0.6 + 1.9 * Math.min(1, k * 4) * (1 - 0.45 * drop), 0.25);
+    this.head.rotation.set(much && k > 0.45 ? 0.55 * (1 - drop * 0.6) : -0.12, 0, much && k > 0.45 ? 0.3 : 0);
+  }
+  /** From a bar, by both hands, which are at `HANG` over the feet. */
+  dangle(t: number): void {
+    this.squat(0, 0.03);
+    this.legs.forEach((l, i) => { const kick = Math.sin(t * 7 + i * Math.PI); l.top.rotation.x = 0.22 + 0.32 * kick; l.low.rotation.x = -0.45 + 0.3 * kick; });
+    this.chest.rotation.set(0, Math.sin(t * 3.1) * 0.08, 0);
+    this.reach(0, 2.98, 0.05);
+    this.head.rotation.set(-0.3, Math.sin(t * 2.3) * 0.25, 0);
+  }
+  /** On the way down with something that was supposed to go alone. */
+  flail(t: number): void {
+    this.squat(0.12, 0.3);
+    this.chest.rotation.set(0, Math.sin(t * 9) * 0.2, 0);
+    this.arms.forEach((a, i) => { a.top.rotation.set(0.2, 0, (i ? 1 : -1) * (2.3 + 0.5 * Math.sin(t * 21 + i * 2))); a.low.rotation.set(0.5, 0, 0); });
+    this.head.rotation.set(-0.45, 0, 0);
+  }
+}
+/** How far over a hanging person's soles the bar is. */
+export const HANG = 1.98;
+
+/** A face for someone you see from close by: it goes on `head`. The mouth can open and the brows can move. */
+export class Face {
+  readonly group = new T.Group();
+  private mouth: T.Mesh;
+  private brows: T.Mesh[] = [];
+  private lids: T.Mesh[] = [];
+  constructor(hair: number) {
+    const add = (g: T.BufferGeometry, m: T.Material) => { const o = new T.Mesh(g, m); this.group.add(o); return o; };
+    const white = cloth(0xf3efe4, 0.4), ink = cloth(0x17120f, 0.35), fur = cloth(hair, 0.9), inside = cloth(0x3a0f0c, 0.7), pink = SKIN[1];
+    add(mergeGeometries([-1, 1].map((s) => ball(0.021, s * 0.037, 0.117, -0.092, 1, 1.15, 0.6)))!, white);
+    add(mergeGeometries([-1, 1].map((s) => ball(0.0105, s * 0.035, 0.117, -0.1035, 1, 1.15, 0.5)))!, ink);
+    add(ball(0.021, 0, 0.089, -0.112, 0.95, 1, 1.05), pink);
+    // The moustache, which arrives a little before he does.
+    add(mergeGeometries([-1, 1].flatMap((s) => [flat(new T.CapsuleGeometry(0.0155, 0.044, 4, 10).rotateZ(Math.PI / 2 - s * 0.28).translate(s * 0.03, 0.061, -0.112)), flat(new T.CapsuleGeometry(0.0095, 0.026, 4, 8).rotateZ(Math.PI / 2 + s * 0.55).translate(s * 0.066, 0.058, -0.098))]))!, fur);
+    this.mouth = add(ball(0.024, 0, 0, 0, 1, 1, 0.5), inside); this.mouth.position.set(0, 0.033, -0.094);
+    for (const s of [-1, 1]) {
+      const b = add(flat(new T.CapsuleGeometry(0.0075, 0.03, 4, 8).rotateZ(Math.PI / 2)), fur); b.position.set(s * 0.038, 0.147, -0.102); this.brows.push(b);
+      const l = add(ball(0.0225, 0, 0, 0, 1, 1.15, 0.6), pink); l.position.set(s * 0.037, 0.117, -0.0925); this.lids.push(l);
+    }
+  }
+  /** `open` is the mouth, `worry` -1 (determined) to 1 (alarmed), `shut` the eyes. */
+  set(open: number, worry: number, shut = 0): void {
+    this.mouth.scale.set(0.75 + 0.35 * open, Math.max(0.12, open), 1); this.mouth.position.y = 0.036 - 0.012 * open;
+    this.brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * -0.42 * worry; b.position.y = 0.148 + 0.011 * Math.max(0, worry) - 0.008 * Math.max(0, -worry); });
+    this.lids.forEach((l) => { l.visible = shut > 0.5; });
+  }
 }

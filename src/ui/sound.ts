@@ -305,6 +305,26 @@ export function whir(on: boolean, pace: number): void {
   turning.tick.frequency.setTargetAtTime(1 + pace * 11, t, 0.06);
 }
 
+let straining: { ctx: AudioContext; level: GainNode; spring: OscillatorNode; creak: OscillatorNode } | null = null;
+
+/** A spring being wound up, for as long as the packer is on the way down. Call it all the time. `k` is how far, 0 to 1. */
+export function strain(on: boolean, k: number, much: boolean): void {
+  if (!ctx || (!on && !straining)) return;
+  if (!straining || straining.ctx !== ctx) {
+    const level = ctx.createGain(), filter = ctx.createBiquadFilter(), spring = ctx.createOscillator(), creak = ctx.createOscillator(), depth = ctx.createGain();
+    level.gain.value = 0; filter.type = 'lowpass'; filter.frequency.value = 1500; depth.gain.value = 26;
+    spring.type = 'triangle'; creak.type = 'square';
+    creak.connect(depth).connect(spring.frequency);
+    spring.connect(filter).connect(level).connect(out);
+    spring.start(); creak.start();
+    straining = { ctx, level, spring, creak };
+  }
+  const t = ctx.currentTime;
+  straining.level.gain.setTargetAtTime(on && !muted ? 0.09 + k * 0.05 : 0, t, on ? 0.03 : 0.015);
+  straining.spring.frequency.setTargetAtTime(150 + k * 330 + (much ? 90 : 0), t, 0.03);
+  straining.creak.frequency.setTargetAtTime(much ? 31 : 13 + k * 9, t, 0.03);
+}
+
 let humming: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode } | null = null;
 
 /** The laser's own noise. Call it all the time: it fades itself in and out, and roars while something burns. */
@@ -437,6 +457,21 @@ export function play(e: GameEvent, step = 0): void {
     case 'part-turn': tone(180, 240, 0, 0.08, 'sawtooth', 0.06); tone(900, 700, 0.07, 0.03, 'square', 0.07); return rush(4200, 1500, 0.06, 0.05, 0.16); // a servo, then its stop
     case 'part-in': rush(2400, 140, 0, 0.22, 0.6); tone(128, 46, 0, 0.24, 'square', 0.28); [0.1, 0.15].forEach((t) => { tone(1500, 900, t, 0.03, 'square', 0.08); rush(6000, 2500, t, 0.04, 0.2); }); return tone(1046, 1046, 0.13, 0.22, 'triangle', 0.12); // the thud, two clips, and a chime
     case 'part-no': rush(1200, 200, 0, 0.12, 0.35); return tone(150, 110, 0, 0.14, 'square', 0.12);
+    case 'pour': for (let i = 0; i < 24; i++) { const at = 0.12 + i * 0.03 + Math.random() * 0.03; rush(5200 - i * 90, 900, at, 0.05, 0.22); tone(500 + Math.random() * 1500, 420, at, 0.035, i % 3 ? 'triangle' : 'square', 0.06); } return rush(1400, 300, 0.05, 0.85, 0.22); // a cupboard, falling down the stairs
+    case 'lid-on': rush(1500, 160, 0, 0.18, 0.5); return tone(170, 70, 0, 0.16, 'square', 0.18);
+    case 'hop': return tone(260, 820, 0, 0.26, 'sine', 0.16); // boing
+    case 'bonk': [1, 2.4, 4.1].forEach((k) => tone(415 * k, 408 * k, 0, 0.7 / k, 'sine', 0.24 / k)); return tone(190, 120, 0, 0.07, 'square', 0.16); // a head, and then a long steel bar
+    case 'thud': rush(1300, 140, 0, 0.16, 0.45); return tone(120, 52, 0, 0.16, 'square', 0.18);
+    case 'big-thud': rush(1900, 70, 0, 0.34, 0.85); tone(96, 30, 0, 0.32, 'square', 0.32); [0.05, 0.09, 0.14, 0.2].forEach((t) => { rush(5200, 1400, t, 0.05, 0.26); tone(620 + 700 * Math.random(), 420, t, 0.04, 'square', 0.06); }); return tone(150, 330, 0.08, 0.2, 'sine', 0.1); // and the springs under it
+    case 'pop-out': [0, 0.07, 0.13].forEach((t, i) => tone(520 + i * 170, 1250 + i * 200, t, 0.09, 'sine', 0.13)); return [0.42, 0.52, 0.66].forEach((t) => rush(5200, 1600, t, 0.04, 0.26));
+    case 'toss': return tone(420, 980, 0, 0.2, 'sine', 0.12);
+    case 'toss-in': rush(3400, 600, 0, 0.08, 0.4); return tone(300, 190, 0, 0.08, 'square', 0.12);
+    case 'lid-shut': rush(2200, 60, 0, 0.4, 0.8); tone(110, 34, 0, 0.3, 'square', 0.3); return [0.16, 0.4, 0.62, 0.8].forEach((t) => tone(150, 176, t, 0.16, 'sawtooth', 0.06)); // it does not like this
+    case 'latch': rush(6000, 1500, 0, 0.05, 0.6); tone(1400, 760, 0, 0.05, 'square', 0.14); return tone(240, 120, 0.02, 0.07, 'square', 0.18);
+    case 'lid-pop': tone(180, 920, 0, 0.3, 'sawtooth', 0.14); return rush(1200, 4200, 0, 0.24, 0.4);
+    case 'box-shut': [660, 880, 1175].forEach((f, i) => tone(f, f, i * 0.07, 0.16, 'triangle', 0.17)); return rush(700, 1500, 0.2, 0.5, 0.14);
+    case 'to-pod': return tone(240, 900, 0, 0.5, 'sine', 0.14);
+    case 'rammed': rush(2600, 40, 0, 0.9, 1); tone(74, 24, 0, 0.7, 'square', 0.4); return [1, 2.3, 3.9].forEach((k) => tone(140 * k, 136 * k, 0, 0.9 / k, 'sine', 0.2 / k));
     case 'last-seconds': [0, 0.5, 1, 1.5, 2, 2.25, 2.5, 2.75].forEach((t) => tone(740, 740, t, 0.09, 'square', 0.07)); return;
     case 'plates-up': rush(2600, 700, 0, 0.1, 0.22); tone(140, 90, 0.02, 0.08, 'square', 0.12); return tone(1250, 1180, 0.13, 0.06, 'triangle', 0.09); // springs, and the stop
     case 'drill-hit': chatter(4); return clang(430, 0.05, 0.13);

@@ -259,3 +259,14 @@ export const MINES: Record<DifficultyId, { seconds: number; turn: number; empty:
   standard: { seconds: 24, turn: 7.5, empty: 6, backs: 0 },
   veteran: { seconds: 26, turn: 6.2, empty: 8, backs: 2 },
 };
+
+/**
+ * Packing the resupply: seconds before the pod leaves (Recruit has no clock), how many good jumps each of the
+ * four boxes takes, seconds to go all the way down into a crouch, which part of that makes a good jump
+ * (past it is too much), how many things too much throws out, and how long a shut lid waits for its latches.
+ */
+export const PACK: Record<DifficultyId, { seconds: number; jumps: [number, number, number, number]; crouch: number; zone: [number, number]; spills: number; holds: number }> = {
+  recruit: { seconds: Infinity, jumps: [2, 2, 3, 3], crouch: 1.15, zone: [0.5, 0.86], spills: 1, holds: 3.5 },
+  standard: { seconds: 32, jumps: [2, 3, 3, 4], crouch: 1, zone: [0.54, 0.83], spills: 2, holds: 2.2 },
+  veteran: { seconds: 29, jumps: [2, 3, 4, 4], crouch: 0.8, zone: [0.58, 0.81], spills: 3, holds: 1.5 },
+};

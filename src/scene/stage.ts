@@ -10,6 +10,7 @@ import { LoadRun } from '../game/load';
 import { COMES, RearmRun } from '../game/rearm';
 import { WireRun } from '../game/wire';
 import { MinesRun } from '../game/mines';
+import { PackRun } from '../game/pack';
 import { Bay } from './bay';
 import { Battlefield } from './battlefield';
 import { BridgeScene, type ViewRect } from './bridge';
@@ -18,12 +19,13 @@ import { Hangar } from './hangar';
 import { Range } from './range';
 import { Workshop } from './workshop';
 import { Silo } from './silo';
+import { Packing } from './packing';
 
-export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo';
+export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'packing';
 
 /**
  * Draws the places in the game with one renderer: the bridge, the ground as
- * the gunship monitor sees it, the pod bay, the hall that leads to it, the firing range, the workshop, the Eagle's hangar, and the room where mine pods are filled. Uses WebGPU, or WebGL 2 where a
+ * the gunship monitor sees it, the pod bay, the hall that leads to it, the firing range, the workshop, the Eagle's hangar, the room where mine pods are filled, and the packing line. Uses WebGPU, or WebGL 2 where a
  * browser does not have it.
  */
 export class Stage {
@@ -35,6 +37,7 @@ export class Stage {
   readonly hangar = new Hangar();
   readonly workshop = new Workshop();
   readonly silo = new Silo();
+  readonly packing = new Packing();
   private roomView: T.RenderPipeline;
   private fieldView: T.RenderPipeline;
   private bayView: T.RenderPipeline;
@@ -43,8 +46,9 @@ export class Stage {
   private hangarView: T.RenderPipeline;
   private workshopView: T.RenderPipeline;
   private siloView: T.RenderPipeline;
+  private packingView: T.RenderPipeline;
   /** Which one the crew monitor shows while the camera is on its way. */
-  private place: 'field' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' = 'field';
+  private place: 'field' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'packing' = 'field';
   /** What the crew monitor shows while the camera flies up to it. */
   private feed = new T.RenderTarget(738, 504, { type: T.HalfFloatType, samples: 4 });
   private size = { w: 1, h: 1 };
@@ -97,6 +101,7 @@ export class Stage {
     this.hangarView = new T.RenderPipeline(renderer, vec4(indoors(this.hangar.scene, this.hangar.camera), 1));
     this.workshopView = new T.RenderPipeline(renderer, vec4(indoors(this.workshop.scene, this.workshop.camera, 0.42), 1));
     this.siloView = new T.RenderPipeline(renderer, vec4(indoors(this.silo.scene, this.silo.camera, 0.3), 1));
+    this.packingView = new T.RenderPipeline(renderer, vec4(indoors(this.packing.scene, this.packing.camera, 0.3), 1));
   }
 
   resize(w: number, h: number, view: ViewRect, pixelRatio: number): void {
@@ -138,6 +143,12 @@ export class Stage {
       this.silo.resize(this.size.w, this.size.h, mines);
       this.silo.update(mines, 0, true);
       this.silo.showEverything(mines);
+    } else if (place === 'packing') {
+      const boxes = new PackRun('veteran', 1, '');
+      boxes.time = 0.9; // with everything on its way in
+      this.packing.resize(this.size.w, this.size.h);
+      this.packing.update(boxes, 0, true);
+      this.packing.showEverything();
     } else if (place === 'bay') {
       const pod = new LoadRun('veteran', 1, '');
       this.bay.resize(this.size.w, this.size.h, pod);
@@ -154,24 +165,25 @@ export class Stage {
     this.range.hide();
     this.workshop.hide();
   }
-  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, hangar: this.hangarView, workshop: this.workshopView, silo: this.siloView }[this.place]; }
+  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, hangar: this.hangarView, workshop: this.workshopView, silo: this.siloView, packing: this.packingView }[this.place]; }
 
   /**
    * Draws one frame: the ground, the hall, the pod bay, the range or the hangar while a run fills the screen, and the bridge otherwise.
    * `still` is for people who asked for less motion.
    */
-  draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | null): void {
-    const { room, field, bay, hall, range, hangar, workshop, silo, renderer } = this;
+  draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | PackRun | null): void {
+    const { room, field, bay, hall, range, hangar, workshop, silo, packing, renderer } = this;
     room.zoom(!!run, dt, still, this.feedMap);
     if (run) {
       const pod = run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
-      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : 'field';
+      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof PackRun ? 'packing' : 'field';
       if (pod) { bay.resize(this.size.w, this.size.h, pod); bay.update(pod, dt, still); }
       else if (run instanceof CartRun) { hall.resize(this.size.w, this.size.h); hall.update(run, dt, still); }
       else if (run instanceof DrillRun) { range.resize(this.size.w, this.size.h, run); range.update(run, dt, still); }
       else if (run instanceof RearmRun) { hangar.resize(this.size.w, this.size.h); hangar.update(run, dt, still); }
       else if (run instanceof WireRun) { workshop.resize(this.size.w, this.size.h, run); workshop.update(run, dt, still); }
       else if (run instanceof MinesRun) { silo.resize(this.size.w, this.size.h, run); silo.update(run, dt, still); }
+      else if (run instanceof PackRun) { packing.resize(this.size.w, this.size.h); packing.update(run, dt, still); }
       else if (!(run instanceof LoadRun)) { field.resize(this.size.w, this.size.h, run); field.update(run, still); }
       if (room.zoomedIn) {
         this.settled.value = still ? 1 : Math.min(1, this.settled.value + dt * 3);
