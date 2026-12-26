@@ -1,4 +1,4 @@
-import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from './config';
+import { CARGO, DIFFICULTIES, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
 import { EagleRun } from './eagle';
 import { GatlingRun } from './gatling';
 import { LaserRun } from './laser';
@@ -168,7 +168,7 @@ export class Game {
     const sent = byId.get(stratagemId)!;
     if (sent.pod) {
       this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [] };
-      if (this.miniGames && sent.minigame === 'load') this.startLoad(r.diver, r.id);
+      if (this.miniGames && stratagemId in CARGO) this.startLoad(stratagemId as CargoId, r.diver, r.id);
       else this.launch();
     }
     if (this.miniGames && sent.minigame in STRIKES) this.start(sent.minigame as StrikeKind, r.diver, r.id);
@@ -184,15 +184,15 @@ export class Game {
   }
 
   /** Load a pod for nobody in particular. */
-  practiceLoad(): void {
-    this.startLoad(this.active.diver, 0);
+  practiceLoad(cargo: CargoId): void {
+    this.startLoad(cargo, this.active.diver, 0);
     this.changed('switch');
   }
 
-  private startLoad(diver: string, requestId: number): void {
+  private startLoad(cargo: CargoId, diver: string, requestId: number): void {
     this.lastLoad = null;
     this.runFor = requestId;
-    this.load = new LoadRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+    this.load = new LoadRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide, cargo);
   }
 
   /** Lets go of the pod that was called for. */

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { CARGO, type CargoId } from '../src/game/config';
 import { Game } from '../src/game/game';
 import { BAY, LoadRun, type Part } from '../src/game/load';
 import { OUTLINES, REACH, grow, quarter, type Point } from '../src/game/parts';
 import { STRATAGEMS } from '../src/game/stratagems';
 
-const LEVELS = ['recruit', 'standard', 'veteran'] as const;
+const LEVELS = ['recruit', 'standard', 'veteran'] as const, CARGOES = Object.keys(CARGO) as CargoId[];
+const EACH = CARGOES.flatMap((cargo) => LEVELS.map((level) => [cargo, level] as const));
 const until = (run: LoadRun, done: () => boolean) => { const seen: string[] = []; for (let i = 0; i < 60 * 40 && !done(); i++) seen.push(...run.step()); return seen; };
-const opened = (level: typeof LEVELS[number], seed: number, wide = false) => { const run = new LoadRun(level, seed, 'Almo', wide); until(run, () => run.open); return run; };
+const opened = (level: typeof LEVELS[number], seed: number, wide = false, cargo: CargoId = 'machinegun') => { const run = new LoadRun(level, seed, 'Almo', wide, cargo); until(run, () => run.open); return run; };
 const slotFor = (run: LoadRun, p: Part) => run.slots.find((s) => s.kind === p.kind && !s.part)!;
 /** Taps until it is the right way around, then drags it over. */
 function seat(run: LoadRun, p: Part): void {
@@ -18,16 +20,20 @@ function seat(run: LoadRun, p: Part): void {
 }
 const placed = (o: Point[], at: { x: number; y: number; turn: number }) => o.map((p) => { const q = quarter(p, at.turn); return { x: q.x + at.x, y: q.y + at.y }; });
 const inside = (p: Point, poly: Point[]) => poly.reduce((hit, a, i) => { const b = poly[(i + 1) % poly.length]; return (a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x ? !hit : hit; }, false);
+/** How far a spot is from the edge of an outline. */
+const away = (p: Point, o: Point[]) => Math.min(...o.map((a, i) => { const b = o[(i + 1) % o.length], x = b.x - a.x, y = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / (x * x + y * y))); return Math.hypot(p.x - a.x - t * x, p.y - a.y - t * y); }));
 
 describe('loading a pod', () => {
-  it.each(LEVELS)('%s: the cut-outs fit the pod, never touch each other, and every part has one', (level) => {
+  it.each(EACH)('%s, %s: the cut-outs fit the pod, never touch each other, and every part has one', (cargo, level) => {
     for (const wide of [false, true]) for (let seed = 0; seed < 150; seed++) {
-      const run = new LoadRun(level, seed, 'Almo', wide), { pod } = run.board;
+      const run = new LoadRun(level, seed, 'Almo', wide, cargo), { pod } = run.board;
       expect(run.slots.map((s) => s.kind).sort()).toEqual(run.parts.map((p) => p.kind).sort());
-      const cuts = run.slots.map((s) => placed(grow(OUTLINES[s.kind], 0.1), s));
+      const cuts = run.slots.map((s) => placed(grow(OUTLINES[s.kind], 0.1), s)), bare = run.slots.map((s) => placed(OUTLINES[s.kind], s));
       cuts.forEach((c, i) => {
         for (const p of c) { const q = quarter({ x: p.x - pod.x, y: p.y - pod.y }, -pod.turn); expect(Math.abs(q.x)).toBeLessThan(BAY.x); expect(Math.abs(q.y)).toBeLessThan(BAY.y); }
         cuts.forEach((d, k) => { if (k !== i) for (const p of c) expect(inside(p, d), `${level} ${seed} ${run.slots[i].kind} in ${run.slots[k].kind}`).toBe(false); });
+        // The yellow line around each one reaches out to 0.115, and some white has to show between two of them.
+        bare.forEach((d, k) => { if (k !== i) expect(Math.min(...bare[i].map((p) => away(p, d))), `${seed} ${run.slots[i].kind} by ${run.slots[k].kind}`).toBeGreaterThan(0.3); });
       });
       for (const p of run.parts) {
         expect((p.turn - run.slots.find((s) => s.kind === p.kind)!.turn) % 4, 'no part starts the right way around').not.toBe(0);
@@ -35,9 +41,15 @@ describe('loading a pod', () => {
       }
     }
   });
-  it.each(LEVELS)('%s: turning and dragging each part in shuts the hatch', (level) => {
+  it.each(EACH)('%s, %s: no part lies on another one on the tray', (cargo, level) => {
+    for (const wide of [false, true]) for (let seed = 0; seed < 150; seed++) {
+      const run = new LoadRun(level, seed, 'Almo', wide, cargo), lying = run.parts.map((p) => placed(OUTLINES[p.kind], p));
+      lying.forEach((c, i) => lying.forEach((d, k) => { if (k !== i) for (const p of c) expect(inside(p, d), `${seed} ${wide} ${run.parts[i].kind} on ${run.parts[k].kind}`).toBe(false); }));
+    }
+  });
+  it.each(EACH)('%s, %s: turning and dragging each part in shuts the hatch', (cargo, level) => {
     for (const wide of [false, true]) for (let seed = 0; seed < 25; seed++) {
-      const run = opened(level, seed, wide);
+      const run = opened(level, seed, wide, cargo);
       for (const p of run.parts) seat(run, p);
       const seen = until(run, () => run.over);
       expect(seen.filter((e) => e === 'hatch' || e === 'pod-away')).toEqual(['hatch', 'pod-away']);
@@ -82,10 +94,10 @@ describe('loading a pod', () => {
     });
     expect(run.result.missing).toEqual([]);
   });
-  it('gives every part something to hold on to', () => { for (const r of Object.values(REACH)) expect(Math.min(r.x, r.y)).toBeGreaterThan(0.3); });
+  it('has no part thinner than a finger can find, with the slack that grab() allows', () => { for (const r of Object.values(REACH)) expect(Math.min(r.x, r.y)).toBeGreaterThan(0.15); });
 });
 
-describe('the machine gun', () => {
+describe('a pod that is loaded by hand', () => {
   const asking = () => { for (let seed = 0; ; seed++) { const g = new Game('standard', seed); if (g.active.stratagemId === 'machinegun') return g; } };
   it('launches its pod once it is loaded, with a note of what is missing', () => {
     const g = asking(), { id } = g.active, events: string[] = [];
@@ -111,5 +123,14 @@ describe('the machine gun', () => {
     expect(g.load).toBeNull();
     expect(g.drops).toHaveLength(1);
   });
-  it('is the only one loaded by hand for now', () => { expect(STRATAGEMS.filter((s) => s.minigame === 'load').map((s) => s.id)).toEqual(['machinegun']); });
+  it('is every blue one', () => {
+    expect(STRATAGEMS.filter((s) => s.pod === 'blue').map((s) => s.id).sort()).toEqual([...CARGOES].sort());
+    expect(STRATAGEMS.filter((s) => s.minigame === 'load').map((s) => s.id).sort()).toEqual([...CARGOES].sort());
+  });
+  it.each(CARGOES)('%s: opens its own pod', (cargo) => {
+    const g = new Game('veteran', 3);
+    g.lock(cargo);
+    expect(g.load!.cargo).toBe(cargo);
+    expect(new Set(g.load!.parts.map((p) => p.kind))).toEqual(new Set({ machinegun: ['gun', 'box', 'belt'], eat: ['tube', 'rocket'], supplypack: ['pack', 'crate', 'grenade', 'stim'] }[cargo]));
+  });
 });

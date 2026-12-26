@@ -1,6 +1,7 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
 // Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle or load a screen width (390, 844, 1440) to run only that one.
+// After load and a width, add machinegun, eat or supplypack to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -14,7 +15,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'machinegun']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'machinegun', 'eat', 'supplypack']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -358,10 +359,10 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
   await page.context().close();
 }
 
-// 3f. Loading the machine gun: parts are tapped to turn and dragged into the pod with real touches.
-for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('load') && (!process.argv[3] || +process.argv[3] === w))) {
+// 3f. Loading each blue pod: parts are tapped to turn and dragged into the pod with real touches.
+for (const [w, h, touch, cargo] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('load') && (!process.argv[3] || +process.argv[3] === w)).flatMap((size) => ['machinegun', 'eat', 'supplypack'].filter((c) => !process.argv[4] || process.argv[4] === c).map((c) => [...size, c]))) {
   const page = await open(w, h, !!touch);
-  await page.locator('[data-load]').click();
+  await page.locator(`[data-load=${cargo}]`).click();
   await page.waitForFunction(() => window.pod?.load?.open && getComputedStyle(document.querySelector('.bench')).opacity === '1', null, { timeout: 60000 });
   const bad = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect(), top = box('.bench .top'), low = box('.bench .bottom'), { bay, load } = window.pod, { fit } = load.board;
@@ -369,7 +370,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
     return [low.bottom > innerHeight && 'count off the screen', low.height > 60 && 'hint too tall', spots[1].y < top.bottom - 2 && 'pod under the clock', spots[0].y > low.top + 2 && 'tray under the count', (spots[0].x < 0 || spots[1].x > innerWidth) && 'off the sides', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
   });
   assert.deepEqual(bad, []);
-  await page.screenshot({ path: `${shots}load-${w}x${h}.png` });
+  await page.screenshot({ path: `${shots}load-${cargo}-${w}x${h}.png` });
   // Without a graphics chip a page draws a frame or two a second, too slow for the real clock. tests/load.test.ts covers the clock.
   await page.evaluate(() => { window.pod.load.seconds = 90; });
   /** Where a part is on the page, where it goes, and how many turns it needs. */
@@ -377,7 +378,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
     const { bay, load } = window.pod, p = load?.open && load.parts.find((q) => q.inAt === null);
     if (!p) return null;
     const s = load.slots.find((q) => q.kind === p.kind && !q.part), at = bay.toPage(p.x, p.y), to = bay.toPage(s.x, s.y);
-    return { at: [at.x, at.y], to: [to.x, to.y], turns: (((s.turn - p.turn) % 4) + 4) % 4, small: p.kind !== 'gun' };
+    return { at: [at.x, at.y], to: [to.x, to.y], turns: (((s.turn - p.turn) % 4) + 4) % 4, small: !['gun', 'tube', 'pack'].includes(p.kind) };
   });
   for (let n = await next(), i = 0; n && i < 40; n = await next(), i++) {
     if (n.turns) { if (touch) { await page.touch('touchStart', [n.at]); await page.touch('touchEnd', []); } else await page.mouse.click(...n.at); continue; }
@@ -385,16 +386,16 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
     const [dx, dy] = [n.to[0] - n.at[0], n.to[1] - n.at[1] + (touch ? (n.small ? h * 0.05 : h * 0.03) : 0)];
     if (touch) await page.drag(...n.at, dx, dy, 8);
     else { await page.mouse.move(...n.at); await page.mouse.down(); await page.mouse.move(n.at[0] + dx, n.at[1] + dy, { steps: 8 }); await page.mouse.up(); }
-    if (i === 1) await page.screenshot({ path: `${shots}load-${w}x${h}-part.png` });
+    if (i === 1) await page.screenshot({ path: `${shots}load-${cargo}-${w}x${h}-part.png` });
     await wait(250);
   }
   await page.waitForSelector('.bench .verdict', { timeout: 60000 });
-  await page.screenshot({ path: `${shots}load-${w}x${h}-end.png` });
+  await page.screenshot({ path: `${shots}load-${cargo}-${w}x${h}-end.png` });
   await page.locator('.last-run').waitFor({ timeout: 30000 });
   const said = await page.locator('.last-run').innerText();
   assert.match(said, /3 of 3 in, packed in/);
   assert.deepEqual(page.errors, []);
-  console.log(`ok  load ${w}x${h}: ${said}`);
+  console.log(`ok  load ${cargo} ${w}x${h}: ${said}`);
   await page.context().close();
 }
 

@@ -91,7 +91,7 @@ export function comment(e: GameEvent, game: Game): void {
 /** The start of a shift, or of a strike. */
 export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
-  if (game.load) return say('ship', 'load', rank);
+  if (game.load) return say('ship', game.load.cargo, rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (!(run instanceof EagleRun)) return;

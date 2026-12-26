@@ -1,4 +1,4 @@
-import { LOAD, SHARED, type DifficultyId } from './config';
+import { CARGO, LOAD, SHARED, type CargoId, type DifficultyId } from './config';
 import { REACH, quarter, type PartKind, type Point } from './parts';
 import { Rng } from './rng';
 
@@ -18,7 +18,7 @@ export interface Part extends Spot {
   /** When it went in. */
   inAt: number | null;
 }
-export interface LoadResult { diver: string; missing: PartKind[]; total: number; /** Null if the hatch had to close by itself. */ seconds: number | null }
+export interface LoadResult { cargo: CargoId; diver: string; missing: PartKind[]; total: number; /** Null if the hatch had to close by itself. */ seconds: number | null }
 
 /** The inside of the pod, and the tray beside it. The pod stands up on a tall screen and lies down on a wide one. */
 export const BAY = { x: 1.42, y: 2.5 };
@@ -54,32 +54,65 @@ export class LoadRun {
   private snap: number;
   private events: LoadEvent[] = [];
 
-  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false) {
+  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false, readonly cargo: CargoId = 'machinegun') {
     const rules = LOAD[level], rng = new Rng(seed);
     this.seconds = rules.seconds;
     this.snap = rules.snap;
     this.board = wide ? BOARD.wide : BOARD.tall;
-    const { pod, tray } = this.board;
-    // Laid out with the muzzle up and the gun down the left side. Half the pods are packed the other way around.
-    const flip = rng.int(2) * 2, small = rng.shuffle(rules.small), foot = small[0], top = small.slice(1);
-    const into = (kind: PartKind, x: number, y: number, turn: number) => {
-      const p = quarter(quarter({ x, y }, flip), pod.turn);
-      this.slots.push({ kind, x: pod.x + p.x, y: pod.y + p.y, turn: (turn + flip + pod.turn) % 4, part: null });
-    };
-    into('gun', -0.78, 0.03, 1);
+    const flip = rng.int(2) * 2; // half the pods are packed the other way around
+    this[cargo](rng, flip, rng.shuffle(CARGO[cargo][level]), rules.taps);
+  }
+
+  // Each pod is laid out standing up, with the first part at the top or the left.
+
+  private machinegun(rng: Rng, flip: number, small: PartKind[], taps: number): void {
+    const { tray } = this.board, foot = small[0], top = small.slice(1);
+    this.cut(flip, 'gun', -0.78, 0.03, 1);
     const footTurn = rng.int(4);
-    if (foot) into(foot, footTurn % 2 ? 0.76 : 0.62, footTurn % 2 ? -1.7 : -1.86, footTurn);
-    top.forEach((kind, i) => into(kind, 0.52, top.length > 1 ? 0.5 + i * 1.23 : 1.1, top.length > 1 ? rng.int(2) * 2 : rng.int(4)));
+    if (foot) this.cut(flip, foot, footTurn % 2 ? 0.76 : 0.62, footTurn % 2 ? -1.7 : -1.86, footTurn);
+    top.forEach((kind, i) => this.cut(flip, kind, 0.52, top.length > 1 ? 0.42 + i * 1.33 : 1.1, top.length > 1 ? rng.int(2) * 2 : rng.int(4)));
 
     const { length: n } = small;
-    const way = (wide ? this.slots[0].turn + 2 : rng.int(2) * 2) % 4;
+    const way = (this.wide ? this.slots[0].turn + 2 : rng.int(2) * 2) % 4;
     this.lay('gun', tray.x, tray.y + (way ? 0.5 : 0.82), way); // the grip stays inside the tray's edge
-    rng.shuffle(small).forEach((kind, i) => {
-      const want = this.slots.find((s) => s.kind === kind)!.turn;
-      // Turns go one way only, so the start says how many taps it will take.
-      this.lay(kind, tray.x + (i - (n - 1) / 2) * (n > 2 ? 1.52 : 1.9), tray.y - 0.68, want - 1 - rng.int(rules.taps));
-    });
+    rng.shuffle(small).forEach((kind, i) => this.lay(kind, tray.x + (i - (n - 1) / 2) * (n > 2 ? 1.52 : 1.9), tray.y - 0.68, this.wanted(kind) - 1 - rng.int(taps)));
   }
+
+  private eat(rng: Rng, flip: number, rockets: PartKind[]): void {
+    const { tray } = this.board, way = 1 + rng.int(2) * 2, turn = rockets.length > 1 ? 1 + rng.int(2) * 2 : rng.int(4), side = rng.int(2) * 2 - 1;
+    for (const x of [-0.71, 0.71]) this.cut(flip, 'tube', x, 0.7, way);
+    rockets.forEach((kind, i) => this.cut(flip, kind, (i - (rockets.length - 1) / 2) * 1.2, -1.74, turn));
+    // Everything is long, so it all lies flat on the tray.
+    const flat = (kind: PartKind) => { const want = this.wanted(kind); return want % 2 ? rng.int(2) * 2 : want + 2; };
+    this.lay('tube', tray.x - 0.45 * side, tray.y + 0.8, flat('tube'));
+    this.lay('tube', tray.x + 0.45 * side, tray.y - 0.14, flat('tube'));
+    rockets.forEach((kind, i) => this.lay(kind, tray.x + (i - (rockets.length - 1) / 2) * 1.7, tray.y - 0.99, flat(kind)));
+  }
+
+  private supplypack(rng: Rng, flip: number, small: PartKind[], taps: number): void {
+    const { tray } = this.board, rest = small.filter((k) => k !== 'stim'), side = rng.int(2) * 2 - 1;
+    this.cut(flip, 'pack', 0, 1.22, rng.int(4));
+    rest.forEach((kind, i) => this.cut(flip, kind, (i - (rest.length - 1) / 2) * 1.36, small.length > rest.length ? -0.86 : -1.25, kind === 'grenade' ? rng.int(2) * 2 : rng.int(4))); // a grenade on its side would touch the box
+    if (small.length > rest.length) this.cut(flip, 'stim', 0, -2.12, rng.int(2) * 2);
+    this.lay('pack', tray.x - 1.2 * side, tray.y, this.wanted('pack') - 1 - rng.int(taps));
+    if (small.length > rest.length) { // it only fits with the thin ones lying straight
+      const straight = (kind: PartKind) => { const t = rng.int(2) * 2; return same(t, this.wanted(kind)) ? t + 2 : t; };
+      const [box, can] = rng.int(2) ? [0.66, 1.8] : [1.68, 0.5];
+      this.lay('crate', tray.x + box * side, tray.y + 0.66, this.wanted('crate') - 1 - rng.int(taps));
+      this.lay('grenade', tray.x + can * side, tray.y + 0.66, straight('grenade'));
+      this.lay('stim', tray.x + 1.2 * side, tray.y - 0.7, straight('stim'));
+      return;
+    }
+    rng.shuffle(small).forEach((kind, i) => this.lay(kind, tray.x + 1.2 * side, tray.y + (small.length > 1 ? 0.66 - i * 1.32 : 0), this.wanted(kind) - 1 - rng.int(taps)));
+  }
+
+  /** Cuts a part's shape into the panel. */
+  private cut(flip: number, kind: PartKind, x: number, y: number, turn: number): void {
+    const { pod } = this.board, p = quarter(quarter({ x, y }, flip), pod.turn);
+    this.slots.push({ kind, x: pod.x + p.x, y: pod.y + p.y, turn: (turn + flip + pod.turn) % 4, part: null });
+  }
+  /** Which way around a kind of part has to go. Turns go one way only, so this also says how many taps it will take. */
+  private wanted(kind: PartKind): number { return this.slots.find((s) => s.kind === kind)!.turn; }
 
   private lay(kind: PartKind, x: number, y: number, turn: number): void {
     const t = ((turn % 4) + 4) % 4;
@@ -97,7 +130,7 @@ export class LoadRun {
 
   get result(): LoadResult {
     const missing = this.slots.filter((s) => !s.part).map((s) => s.kind);
-    return { diver: this.diver, missing, total: this.slots.length, seconds: missing.length ? null : this.shutAt - OPENS };
+    return { cargo: this.cargo, diver: this.diver, missing, total: this.slots.length, seconds: missing.length ? null : this.shutAt - OPENS };
   }
 
   /** The empty cut-out this part would go into, if it is near one. */

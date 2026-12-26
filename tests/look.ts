@@ -9,10 +9,10 @@ import { GatlingRun } from '../src/game/gatling';
 import { RhythmRun } from '../src/game/rhythm';
 import { SalvoRun } from '../src/game/salvo';
 import type { StrikeKind } from '../src/game/skirmish';
-import type { DifficultyId } from '../src/game/config';
+import { CARGO, type CargoId, type DifficultyId } from '../src/game/config';
 import { Stage } from '../src/scene/stage';
 
-interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | 'load'; level: DifficultyId; seed: number; steer: 'auto' | 'none'; times: number[]; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId; level: DifficultyId; seed: number; steer: 'auto' | 'none'; times: number[]; leave?: boolean }
 
 let stage: Stage | null = null;
 
@@ -52,8 +52,8 @@ async function shoot(s: Shot): Promise<string[]> {
   stage = await Stage.open(canvas, () => console.log('graphics lost'));
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
-  const run: Strike | LoadRun = s.strike === 'load' ? new LoadRun(s.level, s.seed, 'Axeboy', land) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun }[s.strike](s.level, s.seed, 'Axeboy', land), out: string[] = [];
-  stage.warmUp(s.strike === 'load' ? 'bay' : s.strike === 'eagle' ? 'daylight' : 'heat');
+  const run: Strike | LoadRun = s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
+  stage.warmUp(run instanceof LoadRun ? 'bay' : s.strike === 'eagle' ? 'daylight' : 'heat');
   for (let i = 0; i < 6; i++) { stage.draw(1 / 30, false, false, null); await new Promise((f) => setTimeout(f, 60)); } // let shaders build
   const last = Math.max(...s.times);
   let since = 0;
