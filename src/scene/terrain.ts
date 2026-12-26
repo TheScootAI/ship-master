@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu';
-import { Fn, float, positionWorld, mix, normalWorld, smoothstep, texture, uniform, uv, vec3 } from 'three/tsl';
+import { Fn, float, positionWorld, mix, normalWorld, smoothstep, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
 import { bodyMaterial, sunward } from './bots3d';
-import { Outlands, SIDE, SUN, roadX } from './outlands';
+import { ground, rock, scrub, wall, woods } from './daylight';
+import { Outlands, SIDE, SUN, bush, roadX, spruce } from './outlands';
 import { noiseTexture, smooth } from './planet';
 
 const CELLS = 200;
@@ -17,7 +18,7 @@ interface Prop { mesh: T.InstancedMesh; index: number; matrix: T.Matrix4; x: num
 export interface Track { x: number; z: number; radius: number; /** Trees may stay. */ solidOnly?: boolean }
 type Surface = (x: number, z: number) => number;
 
-/** The ground as the thermal camera sees it: cold and dark, with a road, craters, rocks and ruins. */
+/** The ground: a road, craters, rocks and ruins. Cold and dark to the heat camera, or in daylight for Eagle-1. */
 export class Terrain {
   readonly group = new T.Group();
   /** Everything past the edge of the map, for when you fly over it. */
@@ -31,6 +32,7 @@ export class Terrain {
   private scorchMap: T.CanvasTexture;
   private dab = document.createElement('canvas');
   private props: Prop[] = [];
+  private looks: { mesh: T.Mesh; heat: T.Material; day: T.Material; shape: T.BufferGeometry; dayShape: T.BufferGeometry }[] = [];
   private shade = document.createElement('canvas'); // shadows the props throw
   private shadeMap: T.CanvasTexture;
   private cooling = 0; // seconds of cooling not painted yet
@@ -108,8 +110,20 @@ export class Terrain {
       const burn = mix(vec3(0.75, 0.1, 0.03), mix(vec3(1.7, 0.5, 0.1), vec3(2.6, 1.9, 1.2), smoothstep(0.55, 0.95, hot)), smoothstep(0.08, 0.5, hot)).mul(hot).mul(rough.mul(0.6).add(0.45));
       return vec3(cold, cold, cold.mul(0.97)).mul(char).mul(this.gain).add(vec3(1, 0.36, 0.13).mul(lit).mul(cold.mul(2.6).add(0.05)).mul(char)).add(burn);
     })();
-    this.group.add(new T.Mesh(land, m));
+    const day = new T.MeshBasicNodeMaterial();
+    day.fragmentNode = Fn(() => {
+      const shadow = texture(this.shadeMap, uv()).a, burnt = texture(this.scorchMap, uv()).a, rough = texture(gravel, uv().mul(SIDE / 11)).r;
+      const away = positionWorld.xz.sub(this.laserAt).length(), lit = this.laserOn.mul(float(1).div(away.mul(away).mul(0.05).add(1)));
+      const embers = burnt.pow(5).mul(smoothstep(0.42, 0.7, rough)).mul(vec3(2.2, 0.5, 0.08));
+      return vec4(ground(gravel, shadow.mul(1.25).oneMinus().max(0), shadow.mul(0.35).add(smoothstep(0.1, 0.6, burnt).mul(0.45)).oneMinus()).mul(vec3(1, 0.5, 0.2).mul(lit).add(1)).add(embers), 1);
+    })();
+    const mesh = new T.Mesh(land, m);
+    this.looks.push({ mesh, heat: m, day, shape: land, dayShape: land });
+    this.group.add(mesh);
   }
+
+  /** Daylight for Eagle-1, or the heat camera for everything fired from orbit. */
+  daylight(on: boolean): void { for (const l of this.looks) { l.mesh.material = on ? l.day : l.heat; l.mesh.geometry = on ? l.dayShape : l.shape; } }
 
   /** New run: turn the ground, clear the burns, and clear the way for the bots. */
   reset(seed: number, tracks: Track[]): void {
@@ -173,7 +187,7 @@ export class Terrain {
   }
 
   /** A shell came down: embers now, and a black star of thrown dirt that stays for the whole run. */
-  blast(wx: number, wz: number, radius: number): void {
+  blast(wx: number, wz: number, radius: number, close = false): void {
     const [x, z] = this.toLocal(wx, wz), r = new Rng(Math.round(wx * 31 + wz * 977));
     const s = this.scorch.getContext('2d')!, q = radius * 0.95 * (SCORCH / SIDE);
     s.globalAlpha = 0.9;
@@ -187,7 +201,12 @@ export class Terrain {
     hole.addColorStop(0, 'rgba(0,0,0,.9)'); hole.addColorStop(0.45, 'rgba(0,0,0,.75)'); hole.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = hole;
     g.fillRect(-radius * k, -radius * k, radius * 2 * k, radius * 2 * k);
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; close && i < 46; i++) { // clods of thrown dirt, thick by the hole and thin further out
+      const a = r.next() * 6.283, d = radius * (0.3 + r.next() ** 1.6 * 0.95) * k, q = radius * (0.05 + r.next() * 0.13) * k;
+      g.fillStyle = `rgba(0,0,0,${0.18 + r.next() * 0.3})`;
+      g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d, q * (1.4 + r.next()), q * 0.7, a, 0, 6.283); g.fill();
+    }
+    for (let i = 0; !close && i < 26; i++) {
       const long = radius * (0.7 + r.next() * 0.8) * k, wide = (0.12 + r.next() * 0.3) * k;
       g.rotate(0.14 + r.next() * 0.2);
       g.fillStyle = `rgba(0,0,0,${0.2 + r.next() * 0.35})`;
@@ -249,7 +268,7 @@ export class Terrain {
         return { x, z, y: height(x, z) };
       }
     };
-    const place = (geometry: T.BufferGeometry, count: number, shade: () => number, pose: (o: T.Object3D) => { wide: number; tall: number; solid: boolean } | void, temp = new Float32Array(geometry.attributes.position.count).fill(1)) => {
+    const place = ([day, dayShape]: [T.Material, T.BufferGeometry?], geometry: T.BufferGeometry, count: number, shade: () => number, pose: (o: T.Object3D) => { wide: number; tall: number; solid: boolean } | void, temp = new Float32Array(geometry.attributes.position.count).fill(1)) => {
       geometry.setAttribute('temp', new T.BufferAttribute(temp, 1));
       const mesh = new T.InstancedMesh(geometry, bodyMaterial(), count), o = new T.Object3D(), c = new T.Color();
       for (let i = 0; i < count; i++) {
@@ -260,6 +279,7 @@ export class Terrain {
         if (prop) this.props.push({ mesh, index: i, matrix: o.matrix.clone(), x: o.position.x, z: o.position.z, ...prop });
       }
       mesh.frustumCulled = false;
+      this.looks.push({ mesh, heat: mesh.material as T.Material, day, shape: geometry, dayShape: dayShape ?? geometry });
       this.group.add(mesh);
     };
     // Ruined buildings: walls with gaps, a little warm from the day.
@@ -275,13 +295,13 @@ export class Terrain {
           const t = ((k + 0.5) / bits - 0.5) * len, lx = ox + Math.cos(turn) * t, lz = oz - Math.sin(turn) * t;
           const x = s.x + lx * Math.cos(a) + lz * Math.sin(a), z = s.z - lx * Math.sin(a) + lz * Math.cos(a);
           const h = tall;
-          walls.push({ x, z, y: height(x, z), w: len / bits + 0.06, h, a: a + turn + (r.next() - 0.5) * 0.12 });
+          walls.push({ x, z, y: height(x, z), w: len / bits + 0.14, h, a: a + turn + (r.next() - 0.5) * 0.12 });
           if (r.next() < 0.5) walls.push({ x: x + (r.next() - 0.5) * 2.6, z: z + (r.next() - 0.5) * 2.6, y: height(x, z), w: 0.3 + r.next() * 0.5, h: 0.1 + r.next() * 0.3, a: r.next() * 3 });
         }
       }
     }
     let next = 0;
-    place(new T.BoxGeometry(1, 1, 1), walls.length, () => 0.075 + r.next() * 0.045, (o) => {
+    place([wall()], new T.BoxGeometry(1, 1, 1), walls.length, () => 0.075 + r.next() * 0.045, (o) => {
       const q = walls[next++]; o.position.set(q.x, q.y + q.h / 2 - 0.4, q.z); o.scale.set(q.w, q.h + 0.8, 0.55); o.rotation.y = q.a;
       return { wide: q.w / 2, tall: q.h, solid: true };
     });
@@ -290,7 +310,7 @@ export class Terrain {
       const cuts = Array.from({ length: 11 }, () => ({ n: new T.Vector3(r.next() - 0.5, r.next() * 0.9 - 0.3, r.next() - 0.5).normalize(), at: 0.55 + r.next() * 0.3 }));
       const ball = new T.IcosahedronGeometry(1, 5);
       ball.deleteAttribute('normal'); ball.deleteAttribute('uv');
-      const rock = mergeVertices(ball), p = rock.attributes.position, v = new T.Vector3();
+      const boulder = mergeVertices(ball), p = boulder.attributes.position, v = new T.Vector3();
       const temp = new Float32Array(p.count);
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i);
@@ -300,15 +320,17 @@ export class Terrain {
         p.setXYZ(i, v.x, v.y * 0.85, v.z);
         temp[i] = 0.85 + bump * 1.3 + v.y * 0.15;
       }
-      rock.computeVertexNormals();
-      place(rock, 48, () => 0.05 + r.next() * 0.04, (o) => {
+      boulder.computeVertexNormals();
+      place([rock()], boulder, 48, () => 0.05 + r.next() * 0.04, (o) => {
         const q = 0.4 + r.next() ** 3 * 1.9, s = spot(q * 1.3);
         o.position.set(s.x, s.y + q * 0.1, s.z); o.scale.set(q * (0.8 + r.next() * 0.8), q, q); o.rotation.y = r.next() * 6.3;
         return { wide: q, tall: q * 0.8, solid: true };
       }, temp);
     }
     // Scrub: small dark tufts.
-    place(new T.ConeGeometry(0.45, 0.9, 5), 260, () => 0.09 + r.next() * 0.1, (o) => {
+    const small = bush().scale(0.7, 0.7, 0.7);
+    small.setAttribute('temp', new T.BufferAttribute(new Float32Array(small.attributes.position.count).fill(1), 1));
+    place([scrub(), small], new T.ConeGeometry(0.45, 0.9, 5), 260, () => 0.09 + r.next() * 0.1, (o) => {
       const s = spot(); o.position.set(s.x, s.y + 0.25, s.z); o.scale.setScalar(0.4 + r.next()); o.rotation.set(r.next() * 0.5, r.next() * 6, r.next() * 0.5);
     });
     // Conifers: drooping branches that read as round, ragged crowns from above.
@@ -318,7 +340,7 @@ export class Terrain {
       limbs.push(new T.ConeGeometry(0.27 - k * 0.025, long, 3).translate(0, long / 2, 0).rotateZ(-1.85 - r.next() * 0.25).rotateY((i / 9) * 6.283 + k * 0.37 + r.next() * 0.3).translate(0, 0.9 + k * 0.42, 0));
     }
     const tree = mergeGeometries(limbs)!;
-    place(tree, 110, () => 0.04 + r.next() * 0.035, (o) => {
+    place([woods(0.055), spruce(new Rng(9)).scale(0.8, 0.52, 0.8)], tree, 110, () => 0.04 + r.next() * 0.035, (o) => {
       const q = 0.6 + r.next() * 0.75, s = spot(q);
       o.position.set(s.x, s.y - 0.1, s.z); o.scale.set(q, q * (0.9 + r.next() * 0.5), q); o.rotation.set((r.next() - 0.5) * 0.2, r.next() * 6.3, (r.next() - 0.5) * 0.2);
       return { wide: 1.2 * q, tall: 3 * q, solid: false };

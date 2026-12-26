@@ -53,7 +53,7 @@ async function shoot(s: Shot): Promise<string[]> {
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
   const run: Strike | LoadRun = s.strike === 'load' ? new LoadRun(s.level, s.seed, 'Axeboy', land) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun }[s.strike](s.level, s.seed, 'Axeboy', land), out: string[] = [];
-  stage.warmUp();
+  stage.warmUp(s.strike === 'load' ? 'bay' : s.strike === 'eagle' ? 'daylight' : 'heat');
   for (let i = 0; i < 6; i++) { stage.draw(1 / 30, false, false, null); await new Promise((f) => setTimeout(f, 60)); } // let shaders build
   const last = Math.max(...s.times);
   let since = 0;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Game } from '../game/game';
 import { byId } from '../game/stratagems';
-import { Stage } from '../scene/stage';
+import { Stage, type Place } from '../scene/stage';
 
 const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at 30 frames a second
 
@@ -35,6 +35,7 @@ export function Bridge({ game, paused, view, pulse, onStage }: Props) {
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       let raf = 0, last = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', warmAt = Infinity;
+      const cold: Place[] = ['heat', 'daylight', 'bay']; // what still needs its shaders, one a frame
       const layout = () => {
         const v = view.current!.getBoundingClientRect();
         s.resize(innerWidth, innerHeight, { x: v.left, y: v.top, w: v.width, h: v.height }, ratio);
@@ -43,7 +44,7 @@ export function Bridge({ game, paused, view, pulse, onStage }: Props) {
       const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
         const { game: g, paused: p } = live.current;
-        if (now > warmAt && !g.away && !s.room.zooming) { warmAt = Infinity; s.warmUp(); seen = ''; last = 0; }
+        if (now > warmAt && !g.away && !s.room.zooming) { s.warmUp(cold.shift()!); warmAt = cold.length ? now + 120 : Infinity; seen = ''; last = 0; }
         const busy = g.away || s.room.zooming; // full speed whenever you are steering or the camera flies
         const gap = now - last;
         if (gap < (busy ? 0 : ROOM_FRAME - 4)) return;
