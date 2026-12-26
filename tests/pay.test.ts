@@ -44,6 +44,9 @@ describe('requisition slips', () => {
     expect(payFor('recruit', null, 1)).toMatchObject({ practice: true, total: PAY.job / 2, lines: [{ for: 'job' }] });
     expect(payFor('recruit', null, 0)).toMatchObject({ total: 0, grade: 'tolerated' });
   });
+  it('pays an extraction in a shift in full, with no pick behind it', () => {
+    expect(payFor('recruit', null, 1, false)).toMatchObject({ practice: false, total: PAY.job, lines: [{ for: 'job' }] });
+  });
   it('values a pod by what is in it, then by the time to spare', () => {
     expect(packed(3, 3, 5, 20, 0.35)).toBe(1);
     expect(packed(3, 3, 18, 20, 0.35)).toBeLessThan(1);

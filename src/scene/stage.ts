@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, float, mix, pass, rand, renderOutput, screenCoordinate, screenUV, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, float, mix, pass, rand, renderOutput, screenCoordinate, screenUV, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Strike } from '../game/game';
 import { EagleRun } from '../game/eagle';
@@ -11,21 +11,24 @@ import { COMES, RearmRun } from '../game/rearm';
 import { WireRun } from '../game/wire';
 import { MinesRun } from '../game/mines';
 import { PackRun } from '../game/pack';
+import { FrankRun } from '../game/frank';
 import { Bay } from './bay';
 import { Battlefield } from './battlefield';
 import { BridgeScene, LEDGE, type ViewRect } from './bridge';
+import { Cutaway } from './cutaway';
 import { Hall } from './hall';
 import { Hangar } from './hangar';
 import { Range } from './range';
 import { Workshop } from './workshop';
 import { Silo } from './silo';
 import { Packing } from './packing';
+import { Drop, SHOTS } from './drop';
 
-export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'packing';
+export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'packing' | 'frank' | 'drop';
 
 /**
  * Draws the places in the game with one renderer: the bridge, the ground as
- * the gunship monitor sees it, the pod bay, the hall that leads to it, the firing range, the workshop, the Eagle's hangar, the room where mine pods are filled, and the packing line. Uses WebGPU, or WebGL 2 where a
+ * the gunship monitor sees it, the pod bay, the hall that leads to it, the firing range, the workshop, the Eagle's hangar, the room where mine pods are filled, the packing line, and Frank's Pelican. Uses WebGPU, or WebGL 2 where a
  * browser does not have it.
  */
 export class Stage {
@@ -38,6 +41,7 @@ export class Stage {
   readonly workshop = new Workshop();
   readonly silo = new Silo();
   readonly packing = new Packing();
+  readonly frank = new Cutaway();
   private roomView: T.RenderPipeline;
   private fieldView: T.RenderPipeline;
   private bayView: T.RenderPipeline;
@@ -47,11 +51,14 @@ export class Stage {
   private workshopView: T.RenderPipeline;
   private siloView: T.RenderPipeline;
   private packingView: T.RenderPipeline;
+  /** The squad's way down, there only until it has been seen. */
+  private squad: { drop: Drop; view: T.RenderPipeline } | null = null;
+  private frankView: T.RenderPipeline;
   /** Which one the crew monitor shows while the camera is on its way. */
-  private place: 'field' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'packing' = 'field';
+  private place: 'field' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'packing' | 'frank' = 'field';
   /** What the crew monitor shows while the camera flies up to it. */
   private feed = new T.RenderTarget(738, 504, { type: T.HalfFloatType, samples: 4 });
-  private size = { w: 1, h: 1 };
+  private size = { w: 1, h: 1, ratio: 1 };
   /** The monitor's own look (glow, grain, dark corners) comes up after the camera lands on it. */
   private settled = uniform(0);
 
@@ -102,10 +109,12 @@ export class Stage {
     this.workshopView = new T.RenderPipeline(renderer, vec4(indoors(this.workshop.scene, this.workshop.camera, 0.42), 1));
     this.siloView = new T.RenderPipeline(renderer, vec4(indoors(this.silo.scene, this.silo.camera, 0.3), 1));
     this.packingView = new T.RenderPipeline(renderer, vec4(indoors(this.packing.scene, this.packing.camera, 0.3), 1));
+    const both = texture(this.frank.picture.texture);
+    this.frankView = new T.RenderPipeline(renderer, vec4(both.rgb.add(bloom(both, 0.3, 0.45, 1.15).rgb), 1));
   }
 
   resize(w: number, h: number, view: ViewRect, pixelRatio: number): void {
-    this.size = { w, h };
+    this.size = { w, h, ratio: pixelRatio };
     this.room.resize(w, h, view);
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(w, h, false);
@@ -118,6 +127,7 @@ export class Stage {
    * Draws over the page, so draw the bridge again right after.
    */
   warmUp(place: Place): void {
+    if (place === 'drop') { const { drop, view } = this.openDrop(); drop.resize(this.size.w, this.size.h); drop.showEverything(); view.render(); return; }
     this.place = place === 'heat' || place === 'daylight' ? 'field' : place;
     if (place === 'hall') {
       const trip = new CartRun('veteran', 1, '');
@@ -154,6 +164,12 @@ export class Stage {
       this.packing.resize(this.size.w, this.size.h);
       this.packing.update(boxes, 0, true);
       this.packing.showEverything();
+    } else if (place === 'frank') {
+      const flight = new FrankRun('veteran', 1, '');
+      this.frank.resize(this.size.w, this.size.h, this.size.ratio);
+      this.frank.update(flight, true);
+      this.frank.showEverything();
+      this.frank.draw(this.renderer);
     } else if (place === 'bay') {
       const pod = new LoadRun('veteran', 1, '');
       this.bay.resize(this.size.w, this.size.h, pod);
@@ -170,18 +186,18 @@ export class Stage {
     this.range.hide();
     this.workshop.hide();
   }
-  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, hangar: this.hangarView, workshop: this.workshopView, silo: this.siloView, packing: this.packingView }[this.place]; }
+  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, hangar: this.hangarView, workshop: this.workshopView, silo: this.siloView, packing: this.packingView, frank: this.frankView }[this.place]; }
 
   /**
    * Draws one frame: the ground, the hall, the pod bay, the range or the hangar while a run fills the screen, and the bridge otherwise.
    * `still` is for people who asked for less motion.
    */
-  draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | PackRun | null): void {
-    const { room, field, bay, hall, range, hangar, workshop, silo, packing, renderer } = this;
+  draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | PackRun | FrankRun | null): void {
+    const { room, field, bay, hall, range, hangar, workshop, silo, packing, frank, renderer } = this;
     room.zoom(!!run, dt, still, this.feedMap, run instanceof RearmRun);
     if (run) {
       const pod = run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
-      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof PackRun ? 'packing' : 'field';
+      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof PackRun ? 'packing' : run instanceof FrankRun ? 'frank' : 'field';
       if (pod) { bay.resize(this.size.w, this.size.h, pod); bay.update(pod, dt, still); }
       else if (run instanceof CartRun) { hall.resize(this.size.w, this.size.h); hall.update(run, dt, still); }
       else if (run instanceof DrillRun) { range.resize(this.size.w, this.size.h, run); range.update(run, dt, still); }
@@ -189,9 +205,11 @@ export class Stage {
       else if (run instanceof WireRun) { workshop.resize(this.size.w, this.size.h, run); workshop.update(run, dt, still); }
       else if (run instanceof MinesRun) { silo.resize(this.size.w, this.size.h, run); silo.update(run, dt, still); }
       else if (run instanceof PackRun) { packing.resize(this.size.w, this.size.h); packing.update(run, dt, still); }
+      else if (run instanceof FrankRun) { frank.resize(this.size.w, this.size.h, this.size.ratio); frank.update(run, still); }
       else if (!(run instanceof LoadRun)) { field.resize(this.size.w, this.size.h, run); field.update(run, still); }
       if (room.zoomedIn) {
         this.settled.value = still ? 1 : Math.min(1, this.settled.value + dt * 3);
+        if (this.place === 'frank') frank.draw(renderer);
         this.view.render();
         return;
       }
@@ -206,7 +224,42 @@ export class Stage {
   }
 
 
-  close(): void { this.feed.dispose(); this.room.beyond.dispose(); this.renderer.dispose(); }
+  private openDrop() {
+    if (this.squad) return this.squad;
+    const drop = new Drop(), shot = pass(drop.scene, drop.camera).getTextureNode('output');
+    drop.look(this.room.biome);
+    const view = new T.RenderPipeline(this.renderer, Fn(() => {
+      const lit = shot.rgb.add(bloom(shot, 0.42, 0.6, 0.85).rgb), edge = float(1).sub(screenUV.sub(0.5).length().pow(2.8).mul(1.5)).clamp(0.3, 1), grain = rand(uv().add(vec2(time.mul(0.37).fract(), time.mul(0.73).fract()))).sub(0.5).mul(0.012);
+      return vec4(mix(lit.mul(edge).add(grain), vec3(1.6, 1.5, 1.4), drop.white).max(0).mul(drop.black.oneMinus()), 1);
+    })());
+    return this.squad = { drop, view };
+  }
+
+  /** One frame of the squad going down, `t` seconds after the launch button. It starts on the bridge, on the way to the windows. */
+  drawDrop(t: number, dt: number): void {
+    if (t < SHOTS.ship) {
+      this.settled.value = 0;
+      this.room.rush = t / SHOTS.ship;
+      this.room.update(dt, false);
+      this.renderer.setRenderTarget(null);
+      this.roomView.render();
+      return;
+    }
+    const { drop, view } = this.openDrop();
+    drop.resize(this.size.w, this.size.h);
+    drop.update(t);
+    this.renderer.setRenderTarget(null);
+    view.render();
+  }
+
+  /** Back in your seat. The drop is not needed again. */
+  endDrop(): void {
+    this.room.rush = 0;
+    this.squad?.drop.dispose(); this.squad?.view.dispose();
+    this.squad = null;
+  }
+
+  close(): void { this.endDrop(); this.feed.dispose(); this.room.beyond.dispose(); this.frank.close(); this.renderer.dispose(); }
 
   /** The bay as seen through the door, from wherever the bridge camera is on its way there. */
   private drawBeyond(): void {
@@ -219,6 +272,7 @@ export class Stage {
   private drawFeed(): void {
     this.renderer.setRenderTarget(this.feed);
     const place = this[this.place];
+    if (this.place === 'frank') this.frank.skies.resize(738 / 504);
     this.renderer.render(place.scene, place.monitorCamera);
     this.renderer.setRenderTarget(null);
   }

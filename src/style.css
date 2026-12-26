@@ -154,6 +154,32 @@ header button:hover, header button:active { color: var(--lit); }
 .decoded strong { display: block; font-size: 21px; line-height: 1.1; }
 .decoded span { font-size: 15px; color: var(--mid); }
 
+/* Before the squad is down there are no codes. Their pods are, with the switch that lets them go. */
+.boarding > :is(.requests, .readout), .boarding > header button:not([aria-pressed]) { visibility: hidden; }
+.boarding > :is(.rack, .pad, .tally) { pointer-events: none; } .boarding > :is(.rack, .pad) { filter: brightness(.36) saturate(.3); } .boarding .tally > * { opacity: .25; }
+.launch { grid-area: reqs / reqs / read / read; z-index: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 15px; margin: 0 6px 3px; }
+.launch ul { list-style: none; padding: 0 0 2px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; border-radius: 5px; background: #0b0d0e; box-shadow: 0 0 0 5px #15191a, 0 0 0 6px var(--steel-hi), 0 7px 14px 4px #000b; }
+.launch li { --c: 255 74 84; display: grid; justify-items: center; padding: 5px 2px 6px; font-size: 13px; line-height: 1.15; color: var(--bone); background: linear-gradient(rgb(var(--c) / .3), rgb(var(--c) / .1)); border-top: 4px solid rgb(var(--c)); } .launch li b { font-size: 18px; } .launch li span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.p2:is(li) { --c: 82 160 255; } .p3:is(li) { --c: 92 214 92; } .p4:is(li) { --c: 190 104 255; }
+.launch button {
+  border-radius: 12px; font-size: 40px; line-height: 1; font-weight: 700; color: #fff4ea; text-shadow: 0 2px 0 #5b1206; border: 9px solid #0000; touch-action: manipulation;
+  background: radial-gradient(80% 90% at 50% 18%, #ff8a5f, #0000 70%) padding-box, linear-gradient(#e2432a, #a01f0d) padding-box, repeating-linear-gradient(-45deg, #e8bd22 0 13px, #14140f 13px 26px) border-box;
+  box-shadow: 0 0 0 5px #15191a, 0 0 0 6px var(--steel-hi), 0 8px 18px #000c, 0 0 46px 4px #ff5a3466; animation: armed-pods 1.1s ease-in-out infinite alternate;
+}
+.launch button:active, .launch button:disabled { filter: brightness(1.35); transform: translateY(3px); animation: none; }
+@keyframes armed-pods { to { box-shadow: 0 0 0 5px #15191a, 0 0 0 6px var(--steel-hi), 0 8px 18px #000c, 0 0 74px 12px #ff5a34b0; } }
+.console > .launch { transition: opacity .3s, transform .45s; } .away > .launch { opacity: 0; transform: translateY(40px); }
+/* The squad on its way down. */
+.console > .plunge { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 14px; text-align: left; touch-action: manipulation; color: #f3f1e6; animation: appear .5s .25s backwards;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: linear-gradient(#0000 62%, #0009); }
+.plunge:focus-visible { outline: 0; }
+.plunge .skip { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); font-size: 15px; font-weight: 700; padding: 5px 10px; background: #0a0d0dab; }
+.plunge .pods { display: grid; gap: 6px; } .plunge .tag { position: static; display: grid; gap: 2px; min-width: 176px; padding: 4px 12px 5px 9px; letter-spacing: 0; border-width: 0 0 0 4px; background: linear-gradient(90deg, #0a0d0dd9 60%, #0a0d0d00); color: #fff; } .plunge .tag b { font-size: 16px; } .plunge .tag small { font-size: 13px; font-weight: 500; color: #d5d2c2; }
+.plunge .tip { align-self: stretch; max-width: 460px; display: grid; justify-items: start; animation: appear .4s; } .plunge .tip b { padding: 3px 10px; font-size: 14px; color: #15150d; background: var(--lit); } .plunge .tip span { width: 100%; padding: 8px 10px 9px; font-size: 16px; line-height: 1.25; background: #0a0d0dc4; text-wrap: pretty; }
+@media (max-height: 640px) { .plunge .pods { gap: 4px; } .plunge .tag { display: flex; align-items: baseline; gap: 8px; } .plunge .tip span { font-size: 15px; } }
+@keyframes appear { from { opacity: 0; } }
+.touchdown { inset: 0; z-index: 4; background: #000; pointer-events: none; opacity: 0; animation: touchdown .9s ease-out; } .console > .touchdown { position: fixed; } @keyframes touchdown { from { opacity: 1; } }
+
 /* The rack: a recessed rail of backlit keys. Only this scrolls, and only sideways. */
 .rack { grid-area: rack; display: flex; margin: 3px -12px 0; background: #0a0c0d; box-shadow: inset 0 6px 10px #000, inset 0 -1px 0 #30383a; }
 .strip {
@@ -447,3 +473,28 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
   .cross { --k: min(60px, 16vh); } .result { font-size: 14px; padding: 3px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .lit .face { box-shadow: 0 0 0 5px var(--lit); } .lit-left::before, .lit-right::after { opacity: .8; } }
+
+/* Frank's flight. The sky is on top and the cabin camera below, with one strip of news between them. */
+.frank .top strong { font-size: 19px; } .frank .clock b { font-size: 30px; line-height: 1; }
+.frank .news { position: absolute; left: 0; right: 0; min-height: 40px; display: grid; place-items: center; padding: 6px 14px; font-size: 17px; font-weight: 700; line-height: 1.15; text-align: center; text-wrap: balance; background: #0c0f10; border-block: 2px solid #000; box-shadow: 0 3px 10px #000a; visibility: hidden; }
+.frank.open .news { visibility: visible; }
+.frank .news[data-tone=call] { background: #1c4a34; color: #d9ffe9; animation: ring .5s steps(2) infinite; }
+.frank .news[data-tone=air] { background: #a52617; color: #fff; } .frank .news[data-tone=peak] { background: #c98d10; color: #17130a; text-shadow: none; } .frank .news[data-tone=fine] { color: var(--lit); }
+@keyframes ring { to { background: #2c8a5b; } }
+.frank .peak { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; display: grid; place-items: center; color: #17130a; background: var(--lit); border: 3px solid #17130a; border-radius: 50%; visibility: hidden; }
+.frank .peak svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; animation: nudge2 .35s ease-in-out infinite alternate; } .frank .peak[data-way=left] svg { rotate: 180deg; }
+@keyframes nudge2 { to { transform: translateX(3px); } }
+.frank .video { position: absolute; visibility: hidden; outline: 3px solid #43d08a; box-shadow: 0 4px 14px #000a; pointer-events: none; } .frank .video[data-state=ringing] { animation: buzz .16s linear infinite; } .frank .video[data-state=caught] { outline-color: #ff4a35; }
+.frank .video b { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; font-size: 14px; line-height: 1.2; text-align: center; background: #0a0d0dcc; } .frank .video i { position: absolute; right: 7px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: #43d08a; } .frank .video[data-state=caught] i, .frank .video[data-state=fine] i { background: #ff3b28; }
+@keyframes buzz { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+.frank .list { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 7px; list-style: none; margin: 0; padding: 0; pointer-events: none; }
+.frank .list li { --done: 0; position: relative; flex: 1 1 0; max-width: 104px; min-width: 0; display: grid; justify-items: center; gap: 1px; padding: 7px 2px 6px; color: #2c2610; text-shadow: none; background: linear-gradient(#b7d76a, #b7d76a) no-repeat 0 100% / 100% calc(var(--done) * 100%), #e9dd9c; box-shadow: 0 3px 7px #000b; opacity: .72; transition: translate .2s; }
+.frank .list li:nth-child(odd) { rotate: -1.5deg; } .frank .list li:nth-child(even) { rotate: 1.2deg; }
+.frank .list li.now { opacity: 1; translate: 0 -5px; outline: 3px solid #fff6cf; } .frank .list li.busy { animation: jot .4s ease-in-out infinite alternate; } .frank .list li.done { opacity: 1; background: #9cc455; } .frank .list li.lost { background: #e0503c; color: #fff; animation: shake .4s ease-in-out 2; }
+@keyframes jot { to { translate: 0 -8px; } }
+.frank .list svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.frank .list span { font-size: 15px; font-weight: 700; line-height: 1.1; white-space: nowrap; } .frank .list .done span { text-decoration: line-through; text-decoration-thickness: 2px; }
+.bench.frank .verdict { inset: auto 0 calc(max(12px, env(safe-area-inset-bottom)) + 84px); border-color: var(--lit); max-width: calc(100% - 32px); padding: 10px 18px; } .bench.frank .verdict h2 { font-size: 27px; } /* below his face: he is waving */
+.franking.console > .caption { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 78px); }
+@media (max-width: 350px) { .frank .list { gap: 4px; } .frank .list span { font-size: 13px; } .frank .news { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .frank .news, .frank .video, .frank .peak svg, .frank .list li { animation: none !important; } }

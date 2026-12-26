@@ -175,8 +175,8 @@ export function sign(kind: AmmoId): T.Mesh | null {
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
   const flat = kind === 'strafing' || kind === 'rockets', out = flat ? (kind === 'strafing' ? 0.192 : 0.31 * Math.cos(Math.PI / 6) + 0.004) : r + 0.007, angle = size / Math.max(0.1, r);
-  // Read with the nose up, the way it hangs. The patch is drawn standing, then laid along x.
-  const patch = flat ? new T.PlaneGeometry(size, size).rotateZ(-Math.PI / 2) : new T.CylinderGeometry(out, out, size, 10, 1, true, -angle / 2, angle).rotateZ(-Math.PI / 2);
+  // Read with the nose down, the way you see it under a wing. The patch is drawn standing, then laid along x.
+  const patch = flat ? new T.PlaneGeometry(size, size).rotateZ(Math.PI / 2) : new T.CylinderGeometry(out, out, size, 10, 1, true, -angle / 2, angle).rotateZ(Math.PI / 2);
   if (flat) patch.translate(0, 0, out);
   const m = new T.Mesh(patch.translate(x, 0, 0), new T.MeshStandardMaterial({ map, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   m.receiveShadow = true;

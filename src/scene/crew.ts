@@ -93,6 +93,11 @@ export class Person {
       if (carrying) { a.top.rotation.set(0.35, 0, (i ? 1 : -1) * 0.02); a.low.rotation.x = 1.25; } else { a.top.rotation.set(-Math.sin(phase + i * Math.PI) * 0.5, 0, (i ? 1 : -1) * 0.07); a.low.rotation.x = 0.35; }
     });
   }
+  /** Flat out, arms pumping. With `phase` 0, ready to go. */
+  sprint(phase: number): void {
+    this.walk(phase, phase ? 1 : 0.2, phase ? 0.36 : 0.2);
+    this.arms.forEach((a, i) => { a.top.rotation.set(-Math.sin(phase + i * Math.PI) * 0.9 + 0.1, 0, (i ? 1 : -1) * 0.12); a.low.rotation.x = 1.5; });
+  }
   /** Out of the way, arms in the air. */
   leap(k: number): void {
     const up = Math.sin(Math.min(1, k * 1.6) * Math.PI);

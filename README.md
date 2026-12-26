@@ -4,7 +4,7 @@ You run the bridge console of a destroyer in orbit. Divers call from the surface
 
 So far: codes, the launch rack, supply pods, and mini-games for the red strikes. The orbital ones are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Practice them from the start screen.
 
-The page is one big file, so a loading screen comes up first (`src/boot/early.js`, pasted into the page by `vite.config.ts`) and the game follows in pieces that move its bar. When the 3D is built and the music unpacked, the button says "FTL to" one of the Automaton planets in `src/data/planets.json`, and the jump ends on the bridge. The names, sectors and biomes are from the Helldivers Wiki's planet list. Each biome has its own colors outside the windows (`LOOKS` in `src/scene/planet.ts`). Add `?planet=Mox` to the address to choose one. The march (`src/music`) plays on the menu only.
+The page is one big file, so a loading screen comes up first (`src/boot/early.js`, pasted into the page by `vite.config.ts`) and the game follows in pieces that move its bar. When the 3D is built and the music unpacked, the button says "FTL to" one of the Automaton planets in `src/data/planets.json`, and the jump ends on the bridge. There the squad waits in its pods, and the launch button sits where the codes will be. It plays the drop (`src/scene/drop.ts`: your ship, the way through the sky, the landing, in the colors of the planet, with `src/ui/DropView.tsx` over it), and then the menu comes up. A tap skips the drop, and people who asked for less motion do not get it. The names, sectors and biomes are from the Helldivers Wiki's planet list. Each biome has its own colors outside the windows (`LOOKS` in `src/scene/planet.ts`). Add `?planet=Mox` to the address to choose one. The march (`src/music`) plays on the menu only.
 
 Blue stratagems send a pod, and it has to be loaded first: turn each part and drop it into the cut-out of its own shape before the hatch closes. The Machine Gun goes with its ammo boxes and belt, and the EAT-17 is two launchers and spare rockets. Harder levels pack more and give less time. Whatever is not in stays behind.
 
@@ -18,6 +18,8 @@ The Patriot Exosuit and the Gunner FRV come by Pelican, and you fly it. Steer to
 
 The Resupply is four small boxes with far too much in each, and a crew member who has had eight weeks of training. Hold to crouch and let go in the green to jump on the lid. Too much, and they hit the bar and things pop out: tap those to throw them back. When the lid is down, tap both latches before it opens again. The pod needs one more jump, but not too hard, or the packer goes with it.
 
+After every eight calls the squad wants to go home, and Frank flies the Pelican down with nothing in it. The clock says three minutes; you find out why. Hold a thumb anywhere to make Frank take the stick, and drag to steer around the mountains. Let go, and he returns to his to-do list: tea, the goldfish, knitting, the anthem, a nap. He does not land until the list is done, so give him every second you can, but be at the stick when a mountain is near or when a diver calls on video. A hit, or being seen, starts that chore over. On Recruit nobody counts down, and the clock only shows how long the squad has been standing there. "Extraction" on the start sheet flies it on its own. The rules are in `src/game/frank.ts`, the two views in `src/scene/skies.ts` and `src/scene/cabin.ts`.
+
 The other green and yellow pods launch by themselves.
 
 The Machine Gun Sentry (green) has to learn who to shoot first. Steel plates of bots and divers come up on the ship's firing range: tap the bots, leave the divers. Then the whole line-up comes up at once and the sentry shoots by itself, by what you taught it. Shoot a diver and it holds a grudge; let a kind of bot go and it does not know it.
@@ -28,7 +30,7 @@ The Anti-Personnel Minefield (green) stands open on a turntable in the mine room
 
 Every call pays requisition slips: for the right stratagem, for being quick, for a streak, and for how well its mini-game went (the `score` in its result, 0 to 1). The wrong stratagem pays nothing, and practice pays half. The total is kept on the phone. The rates are `PAY` in the config, and a new mini-game only has to end with `settle(score)` in `src/game/game.ts`.
 
-The bonus round is reloading an Eagle. It comes home empty and asks for one to three kinds of ammunition, as many loads of each as an Eagle carries in Helldivers 2 (one more on Veteran, for the bigger weapons bay). All eight kinds lie mixed up on the deck: drag the right ones onto the wings before it has to leave. Nothing in a shift starts it yet, so play it from the start screen. The bay follows a picture Scott sent (`src/scene/eaglebay.ts`) and lies behind your seat: the camera turns around and goes back to it through a blast door (`buildRear` in `src/scene/bridge.ts`). The plane, the ammunition and its signs are Ship Master's own designs.
+The bonus round is reloading an Eagle. The crane carries it in empty, and it asks for one to three kinds of ammunition, as many loads of each as an Eagle carries in Helldivers 2 (one more on Veteran, for the bigger weapons bay). All eight kinds lie mixed up on the deck: drag the right ones up under the wings before it has to leave. Nothing in a shift starts it yet, so play it from the start screen. The bay follows a picture Scott sent (`src/scene/eaglebay.ts`) and lies behind your seat: the camera turns around and goes back to it through a blast door (`buildRear` in `src/scene/bridge.ts`). The plane is the shared Eagle-1 (`src/scene/eagle1.ts`), hanging from a crane on the roof rail; where it hangs is `HOVER` in `src/game/rearm.ts`. The ammunition and its signs are Ship Master's own designs.
 
 - `src/game` is the game itself: plain TypeScript, seeded, fixed time step, no browser code.
 - `src/game/config.ts` holds every tuning number.
@@ -44,7 +46,7 @@ npm run dev            # play it locally
 npm test               # game rules and every code
 npm run build          # one self-contained dist/index.html
 npm run test:browser   # plays the build in Chrome with real touches
-node tests/loading.mjs # saves pictures of the loading screen and the jump
+node tests/loading.mjs # saves pictures of the loading screen, the jump, the bridge and the drop
 node tests/look.mjs    # saves pictures of chosen moments of a strike (see the top of the file)
 node tests/jet.mjs     # saves pictures of Eagle-1 on its own (see the top of the file)
 ```

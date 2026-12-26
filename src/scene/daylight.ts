@@ -55,13 +55,13 @@ const blades = (() => {
   t.anisotropy = 4;
   return t;
 })();
-const noise = (at: Vec2, meters: number) => texture(mottle, at.div(meters));
+export const noise = (at: Vec2, meters: number) => texture(mottle, at.div(meters));
 
-const toEye = () => cameraPosition.sub(positionWorld).normalize();
+export const toEye = () => cameraPosition.sub(positionWorld).normalize();
 /** How much a look this way is into the sun. */
 const intoSun = (dir: Vec3): Float => dir.xz.normalize().dot(sunward.xz.normalize()).mul(0.5).add(0.5);
 /** The color of far-off air. */
-const air = (dir: Vec3): Vec3 => mix(vec3(0.27, 0.36, 0.46), vec3(0.92, 0.62, 0.37), intoSun(dir).pow(4).mul(0.72));
+export const air = (dir: Vec3): Vec3 => mix(vec3(0.27, 0.36, 0.46), vec3(0.92, 0.62, 0.37), intoSun(dir).pow(4).mul(0.72));
 
 /** Haze over distance, thicker down in the valleys. */
 export const hazeOver = Fn(() => {
@@ -89,7 +89,7 @@ const glareOn = (normal: Vec3): Vec3 => {
 };
 
 /** What light does to a surface. `open` is 0 where something keeps the sun off it. */
-const light = (open: Float | number = 1, wrap = 0): Vec3 => {
+export const light = (open: Float | number = 1, wrap = 0): Vec3 => {
   const cloud = smoothstep(0.47, 0.62, noise(positionWorld.xz.add(time.mul(5)), 1500).g).mul(0.62).oneMinus();
   const sun = normalWorld.dot(sunward).add(wrap).div(1 + wrap).max(0).mul(open).mul(cloud);
   return SUNLIGHT.mul(sun).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
