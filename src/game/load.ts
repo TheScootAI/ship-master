@@ -18,7 +18,13 @@ export interface Part extends Spot {
   /** When it went in. */
   inAt: number | null;
 }
-export interface LoadResult { cargo: CargoId; diver: string; missing: PartKind[]; total: number; /** Null if the hatch had to close by itself. */ seconds: number | null; /** It ran out of time with everything in, so it left by itself. */ late?: boolean }
+export interface LoadResult { cargo: CargoId; diver: string; missing: PartKind[]; total: number; /** Null if the hatch had to close by itself. */ seconds: number | null; /** It ran out of time with everything in, so it left by itself. */ late?: boolean; /** 0 to 1. */ score: number }
+
+/** What a pod is worth, 0 to 1: mostly what is in it, and the rest for getting it all in with time to spare. `best` is the share of the time a quick hand needs. */
+export function packed(inside: number, total: number, seconds: number | null, limit: number, best: number): number {
+  const spare = seconds === null ? 0 : Math.max(0, Math.min(1, (1 - seconds / limit) / (1 - best)));
+  return (inside / total) * 0.7 + spare * 0.3;
+}
 
 /** The inside of the pod, and the tray beside it. The pod stands up on a tall screen and lies down on a wide one. */
 export const BAY = { x: 1.42, y: 2.5 };
@@ -130,7 +136,8 @@ export class LoadRun {
 
   get result(): LoadResult {
     const missing = this.slots.filter((s) => !s.part).map((s) => s.kind);
-    return { cargo: this.cargo, diver: this.diver, missing, total: this.slots.length, seconds: missing.length ? null : this.shutAt - OPENS };
+    const total = this.slots.length, seconds = missing.length ? null : this.shutAt - OPENS;
+    return { cargo: this.cargo, diver: this.diver, missing, total, seconds, score: packed(total - missing.length, total, seconds, this.seconds, 0.35) };
   }
 
   /** Somebody else has already put these in. The rest never got here. */
