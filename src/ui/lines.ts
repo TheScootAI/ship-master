@@ -66,6 +66,10 @@ export const LINES = {
   crew: {
     hey: ['Hey! Watch the cart!', 'My toes! They were my best ones!', 'I was walking here, Ship Master!'],
     crash: ['Mind the furniture!', 'That was only slightly expensive!'],
+    home: ['Bird\'s home, and she\'s hungry!', 'Clear the deck! Coming in empty!'],
+    notthat: ['Not that one! Read the paint!', 'That is not on the list.'],
+    full: ['Wings are full! Get her out of here!', 'Fully loaded! Stand clear of the hot end!'],
+    unready: ['She\'s leaving half dressed!', 'Out of time! Somebody tell her to bluff!'],
     lost: ['We lost one! Keep going!', 'Something fell off! Something important!'],
     dropped: ['Nobody move! Nobody breathe!', 'It\'s beeping! Why is it beeping?', 'That was a live one, Ship Master!'],
   },
@@ -84,6 +88,10 @@ export const LINES = {
     bigclean: ['Not even a scratch on the paint!', 'I felt that freedom from here!', 'Heroes never look back. I looked. It was beautiful!'],
     bigsinged: ['I\'m slightly on fire! Patriotically on fire!', 'Ooh, warm! Liberty is very warm!'],
     bigcaught: ['Everything is beeping! Why is everything beeping?', 'Next time, punch it sooner! Please!', 'I flew through democracy. It hurts!'],
+    nest: ['The Eagle has returned to the nest!', 'Eagle One, back on the perch. Feed me!', 'Home sweet destroyer. My wings are empty!', 'The Eagle has landed. The Eagle is hungry!'],
+    nestno: ['Not that one! I\'m an Eagle, not a pigeon!', 'Wrong one! That tickles!'],
+    nestfull: ['The Eagle has left the nest!', 'Talons sharp! Back to the hunt!', 'Fed, fueled, and full of freedom!'],
+    nesthalf: ['Fine! I\'ll just glare at them!', 'Half a wing of freedom is still freedom!'],
     late: ['Never got the call. Heading home.', 'No drop? Democracy waits for no one!', 'Fine. Taking my freedom back to the ship.'],
   },
 };

@@ -12,6 +12,7 @@ import { payFor, type Answer, type Pay } from './pay';
 import { FrvRun, MechRun, type PelicanRun } from './pelican';
 import { PrecisionRun } from './precision';
 import { RailRun } from './rail';
+import { RearmRun, type RearmEvent, type RearmResult } from './rearm';
 import { Rng } from './rng';
 import { RhythmRun } from './rhythm';
 import { SalvoRun } from './salvo';
@@ -65,7 +66,7 @@ export interface Drop {
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | WireEvent | MinesEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -86,6 +87,9 @@ export class Game {
   /** The sentry being taught, if any. Its pod launches when that is done. */
   drill: DrillRun | null = null;
   lastDrill: (DrillResult & { requestId: number }) | null = null;
+  /** The Eagle being reloaded, if any. A bonus round: nothing in a shift starts it yet. */
+  rearm: RearmRun | null = null;
+  lastRearm: RearmResult | null = null;
   /** The Tesla Tower being wired, if any. Its pod launches when that is done. */
   wire: WireRun | null = null;
   lastWire: (WireResult & { requestId: number }) | null = null;
@@ -131,7 +135,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.wire ?? this.mines); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines); }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
@@ -143,6 +147,7 @@ export class Game {
       else if (this.load) this.stepLoad(this.load);
       else if (this.cart) this.stepLoad(this.cart);
       else if (this.drill) this.stepDrill(this.drill);
+      else if (this.rearm) this.stepRearm(this.rearm);
       else if (this.wire) this.stepWire(this.wire);
       else if (this.mines) this.stepMines(this.mines);
       else {
@@ -231,6 +236,22 @@ export class Game {
   practiceDrill(): void {
     this.startDrill(this.active.diver, 0);
     this.changed('switch');
+  }
+
+  /** The bonus round: an Eagle comes home and has to be loaded again. */
+  practiceRearm(): void {
+    this.lastRearm = null;
+    this.rearm = new RearmRun(this.difficulty, this.rng.int(2 ** 31), this.wide);
+    this.changed('switch');
+  }
+
+  private stepRearm(rearm: RearmRun): void {
+    for (const e of rearm.step()) this.changed(e);
+    if (!rearm.over) return;
+    this.lastRearm = rearm.result;
+    this.rearm = null;
+    this.changed('run-done');
+    this.settle(this.lastRearm.score);
   }
 
   /** Wire a tower that stays on the ship. */

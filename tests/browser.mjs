@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, wire, mines, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, pelican, load, cart, drill, wire or mines a screen width (390, 844, 1440) to run only that one.
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire or mines a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -21,7 +21,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function open(w, h, touch = true) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
   const page = await ctx.newPage();
-  page.setDefaultTimeout(run3d ? 20000 : 4000); // drawing in 3D without a graphics chip can hold the page up
+  page.setDefaultTimeout(run3d ? 60000 : 4000); // drawing in 3D without a graphics chip can hold the page up
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
@@ -528,6 +528,53 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
   assert.match(said, /\d of 6 in|\d of \d in/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  cart ${w}x${h}: ${said.replace(/\n/g, ' ')}`);
+  await page.context().close();
+}
+
+// The bonus round: an Eagle to reload. One wrong load first, and then all the right ones, dragged by hand.
+for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('rearm') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}rearm-${w}x${h}`;
+  await page.locator('[data-rearm]').click();
+  await page.waitForFunction(() => window.deck?.rearm?.open && getComputedStyle(document.querySelector('.bench.rearm')).opacity === '1', null, { timeout: 60000 });
+  await page.screenshot({ path: `${name}-start.png` });
+  /** Something to drag, and where to. The clock is held, because a page without a graphics chip draws too slowly for it. */
+  const next = (right) => page.evaluate((right) => {
+    const { rearm, hangar } = window.deck;
+    if (!rearm?.open) return null;
+    rearm.time = 3;
+    const spot = rearm.pylons.find((p) => !p.ammo), to = hangar.toPage({ x: spot.x, y: spot.y, z: 0.78 }), all = [...rearm.ammo].sort((a, b) => b.layer - a.layer);
+    for (const wanted of [true, false]) for (const a of all) { // the right one if it can be reached, or else whatever lies on top
+      if (a.pylon || (wanted && rearm.wants(a.kind) !== right)) continue;
+      const at = hangar.toPage(a), hit = rearm.grab(hangar.ray(at.x, at.y));
+      rearm.held = null;
+      if (hit === a) return { from: [at.x, at.y], to: wanted ? [to.x, to.y + 44] : [a.x > 0 ? 60 : innerWidth - 60, innerHeight - 90], id: a.id, wanted, low: at.y > document.querySelector('.bench.rearm .bottom').getBoundingClientRect().top };
+    }
+  }, right);
+  const drag = async ({ from, to, low }) => { assert.ok(!low, 'a load lies under the readouts'); await page.touch('touchStart', [from]); for (let i = 1; i <= 8; i++) { await page.touch('touchMove', [[from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]]); await wait(30); } await wait(120); };
+  // The verdict is up for two seconds, which can pass between two looks from out here.
+  await page.evaluate(() => { const look = () => { const v = document.querySelector('.rearm .verdict'); if (v?.checkVisibility({ visibilityProperty: true })) window.heard = v.innerText; else requestAnimationFrame(look); }; look(); });
+  await page.evaluate(() => setInterval(() => { const r = window.deck.rearm; if (r?.open && r.time > 8) r.time = 3; }, 100)); // also in the middle of a slow drag
+  const bad = await next(false);
+  await drag(bad);
+  await page.screenshot({ path: `${name}-wrong.png` });
+  await page.touch('touchEnd', []);
+  assert.equal(await page.evaluate(() => window.deck.rearm.wrong), 1, 'the wrong load was not turned down');
+  for (let n = 0; n < 40; n++) {
+    const go = await next(true);
+    if (!go) break;
+    await drag(go);
+    if (n === 1) await page.screenshot({ path: `${name}-carry.png` });
+    await page.touch('touchEnd', []);
+    await wait(350);
+  }
+  await page.waitForFunction(() => window.heard, null, { timeout: 30000 });
+  const said = await page.evaluate(() => window.heard);
+  assert.match(said, /All \d on/);
+  await page.screenshot({ path: `${name}-end.png` });
+  await page.waitForSelector('.card', { timeout: 60000 });
+  assert.match(await page.locator('.last-run').innerText(), /Last Eagle/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  rearm ${w}x${h}: ${said.replace(/\n+/g, '. ')}`);
   await page.context().close();
 }
 

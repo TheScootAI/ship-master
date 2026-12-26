@@ -125,6 +125,13 @@ export function comment(e: GameEvent, game: Game): void {
     case 'cart-bump': return say('crew', 'crash');
     case 'cargo-off': return say('crew', 'lost', Rank.Chatter);
     case 'ask-no': return say('ship', 'cancelled', Rank.Alert);
+    case 'ammo-no': return game.rearm!.wrong % 2 ? say('crew', 'notthat', Rank.Alert) : say('eagle', 'nestno', Rank.Alert);
+    case 'eagle-full': return say('crew', 'full', Rank.Alert);
+    case 'eagle-off': { // the crew first if they did not finish, then she has the last word
+      const whole = game.rearm!.result.seconds !== null;
+      if (!whole) say('crew', 'unready', Rank.Alert);
+      return say('eagle', whole ? 'nestfull' : 'nesthalf');
+    }
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': stopHorn(); return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'diver-burned': if (run instanceof HeavyRun) return; // not in the middle of getting away: Eagle-1 owns up afterwards
@@ -172,6 +179,7 @@ export function comment(e: GameEvent, game: Game): void {
 export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
   if (game.load) return say('ship', game.load.cargo, rank);
+  if (game.rearm) { say('eagle', 'nest', rank); return say('crew', 'home'); }
   if (game.drill) return say('ship', 'sentry', rank);
   if (game.mines) return say('ship', 'mines', rank);
   if (game.cart) return say('ship', 'supplypack', rank);
