@@ -6,26 +6,31 @@ const DIVERS = {
     call: ['Ship Master! We need that stratagem, now!', 'They\'re everywhere! Send it down!', 'Code\'s in! Hurry it up!'],
     thanks: ['That\'s the one! Thank you, Ship Master!', 'Delivery received. Let\'s move!'],
     wrong: ['That is not what I ordered!'], hit: ['Agh! That was me! You hit me!'], short: ['This pod is half empty! What am I supposed to do, throw it?!'], turret: ['Why is your sentry aiming at me? Ship Master? Ship Master!'], cheer: ['Ha! Look at them burn!'],
+    ride: ['I\'m in! Everybody get out of my way!'],
   },
   almo: {
     call: ['Ship Master, bit of a situation down here!', 'Sending the code! Please be quick!', 'Whenever you\'re ready! Preferably now!'],
     thanks: ['Oh, brilliant! You\'re a star!', 'Got it! Much obliged!'],
     wrong: ['Um, I don\'t think that\'s mine.'], hit: ['Ow! Wrong side! Wrong side!'], short: ['Um, I think some of it fell out on the way down.'], turret: ['Um, your sentry seems to have it in for me!'], cheer: ['Did you see that? Lovely!'],
+    ride: ['Oh, splendid! It has buttons!'],
   },
   unclebob: {
     call: ['Ship Master, it\'s Bob. I could use a hand.', 'More robots. Always more robots. Send it down!', 'My knees can\'t outrun these things. Hurry!'],
     thanks: ['There she is. Good work.', 'Well now, that\'ll do nicely.'],
     wrong: ['What in the world am I supposed to do with this?'], hit: ['Dang it! I just cleaned this armor!'], short: ['Back in my day, a pod came with everything in it.'], turret: ['I\'ve been shot by bots, bugs, and now the furniture!'], cheer: ['Woo! That\'ll warm your bones!'],
+    ride: ['Finally! Something with a seat.'],
   },
   ballgame: {
     call: ['Bottom of the ninth, Ship Master! I need that call!', 'Code coming in! Swing for the fences!', 'Bases are loaded with bots! Send it!'],
     thanks: ['Home run! Thank you!', 'Great throw! I\'ve got it!'],
     wrong: ['Foul ball! That\'s not the one!'], hit: ['I\'m out! You got me!'], short: ['You left runners on base! Where\'s the rest of it?'], turret: ['Our own pitcher\'s throwing at my head!'], cheer: ['It\'s outta the park!'],
+    ride: ['Batter up! And I brought a bigger bat!'],
   },
   firo: {
     call: ['Agent Firo, requesting assistance. Urgently.', 'Code sent. Clock\'s ticking.', 'I\'m surrounded. It\'s fine. Send it anyway.'],
     thanks: ['Package secured. Nice work.', 'Right on time, for once.'],
     wrong: ['Interesting choice. Wrong, but interesting.'], hit: ['Agent down. Thanks for that.'], short: ['Half a delivery. Then I\'ll need half a miracle.'], turret: ['Your sentry and I are going to need some distance.'], cheer: ['Clean. Very clean.'],
+    ride: ['Mine now. Nobody touch the radio.'],
   },
 };
 type Intro = Record<StrikeKind, string[]>;
@@ -36,6 +41,19 @@ const intros: Intro = {
 export const LINES = {
   ...DIVERS,
   ship: { ...intros, wrong: ['Incorrect stratagem. Computer error.', 'That is not what they asked for. Restarting.'], back: ['Computer restored.'], machinegun: ['Pod open. Load the machine gun.'], eat: ['Pod open. Load both launchers.'], supplypack: ['Backpack requested. Fetch the hand cart.'], confirm: ['Please confirm intent to launch.'], cancelled: ['Launch cancelled. Please start again.'], sentry: ['Sentry on the range. Teach it who to shoot.'], solo: ['Weapons free. Let us see what it learned.'], trained: ['Sentry trained. Launching.'], dunce: ['The sentry is confused. Sending it anyway.'], grudge: ['Warning. The sentry has formed an opinion about a diver.'], packed: ['Pod packed. Launching.'], unpacked: ['Hatch closed. Pod incomplete.'], clear: ['Area clear. Well done, Ship Master.'] },
+  frank: { // the pilot of Pelican-1
+    dropmech: ['Pelican One, inbound with one walking argument for democracy.', 'One exosuit, coming down. I only scratched it a little.'],
+    dropfrv: ['Pelican One, inbound. One vehicle, full tank, no seat belts.', 'Somebody order a ride? Frank delivers.'],
+    dropguns: ['Bots below! The nose gun\'s all yours.', 'Tyranny, straight ahead! Use the cannon!'],
+    droplight: ['That\'s the light. Keep her steady for me.', 'Right above it. Down she goes, nice and gentle.', 'Hovering. My coffee hasn\'t moved an inch.'],
+    dropdown: ['It\'s down! Let go!', 'Touchdown! Open the clamps!'],
+    dropaway: ['Delivered in under a minute! Ask me about extraction. Actually, don\'t.', 'Special delivery, courtesy of Super Earth!', 'Liberty has landed. Frank, out.', 'Signed for by freedom. I\'ll see myself out.'],
+    dropperfect: ['Right on the light! Somebody tell my mother!', 'You could park democracy on a dinner plate!'],
+    drophurt: ['That was my good wing! Shoot back, would you?', 'They\'re putting holes in my Pelican!'],
+    dropcut: ['Can\'t hold it! Letting go!', 'Sorry! Heads up down there!'],
+    dropsmashed: ['It\'s, uh, some assembly required.', 'In my defense, gravity was very undemocratic.'],
+    dropflat: ['Did I just land that on somebody?'],
+  },
   crew: {
     hey: ['Hey! Watch the cart!', 'My toes! They were my best ones!', 'I was walking here, Ship Master!'],
     crash: ['Mind the furniture!', 'That was only slightly expensive!'],
@@ -57,4 +75,4 @@ export const LINES = {
 export type Cast = keyof typeof LINES;
 /** Which recordings belong to which diver. */
 export const CAST: Record<string, keyof typeof DIVERS> = { Axeboy: 'axeboy', Almo: 'almo', UncleBob: 'unclebob', Ballgame68: 'ballgame', 'Firo-Agent': 'firo' };
-export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Agent', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1' };
+export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Agent', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1', frank: 'Pelican-1' };

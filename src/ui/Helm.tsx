@@ -20,6 +20,7 @@ export function Helm({ ref, game, field, paused }: Props) {
   const winch = useRef<number | null>(null);
   const live = useRef(paused);
   live.current = paused;
+  Object.assign(window, { lift: { run: game.run, field } }); // for tests/browser.mjs, which has to see the bots and the light
   const flight = () => (game.run instanceof PelicanRun ? game.run : null);
 
   const letGo = () => {

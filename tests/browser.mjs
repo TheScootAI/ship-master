@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, cart, drill, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, load, cart or drill a screen width (390, 844, 1440) to run only that one.
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, pelican, load, cart, drill, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, pelican, load, cart or drill a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -15,7 +15,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'machinegun', 'eat', 'supplypack', 'sentry']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -527,6 +527,77 @@ for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 
   await page.screenshot({ path: `${shots}size-${w}x${h}.png` });
   console.log(`${r.bad.length ? 'BAD' : 'ok '} ${w}x${h} key ${r.key}px, window ${r.view}px ${r.bad.join('; ')}`);
   if (r.bad.length) process.exitCode = 1;
+  await page.context().close();
+}
+
+// 3i. The Pelican, with two real thumbs: the left one flies to the light, the right one shoots bots and holds the winch.
+for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv']].filter(([w]) => run('pelican') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h);
+  await page.evaluate(() => {
+    window.said = new Set(); window.tasks = new Set(); window.tells = new Set(); window.bad = new Set();
+    const box = (q) => document.querySelector(`.console.away ${q}`)?.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    setInterval(() => {
+      const helm = document.querySelector('.console.away .helm'), v = document.querySelector('.console.away .verdict'), caption = document.querySelector('.caption');
+      if (caption) window.said.add(caption.textContent);
+      if (v) window.verdict = v.innerText.replace(/\s+/g, ' ');
+      if (!helm?.dataset.task || v) return;
+      window.tasks.add(helm.dataset.task);
+      const parts = Object.entries({ stick: box('.stick'), winch: box('.winch'), hull: box('.hull'), count: box('.bottom strong'), tell: box('.tell'), top: box('.top'), caption: caption?.getBoundingClientRect() }).filter(([, r]) => r?.width);
+      if (helm.querySelector('.tell').textContent) window.tells.add(helm.querySelector('.tell').textContent); else parts.splice(parts.findIndex(([n]) => n === 'tell'), 1);
+      parts.forEach(([n, a], i) => { if (a.left < 0 || a.right > innerWidth || a.bottom > innerHeight) window.bad.add(`${n} off the screen`); parts.slice(i + 1).forEach(([m, b]) => hit(a, b) && window.bad.add(`${n} over ${m}`)); });
+    }, 60);
+  });
+  await page.locator(`[data-strike=${kind}]`).tap();
+  await page.waitForSelector('.console.away .helm[data-task]', { timeout: 90000 });
+  const [sx, sy] = await page.mid('.stick'), [bx, by] = await page.mid('.winch'), shot = {};
+  let left = null, right = null, paused = false, was = '';
+  const fingers = () => [left && [...left, 1], right && [...right, 2]].filter(Boolean);
+  /** Puts a thumb down, moves it or lifts it, leaving the other one where it is. */
+  const thumb = async (which, to) => {
+    const had = which === 'left' ? left : right;
+    if (!had && !to) return;
+    if (which === 'left') left = to; else right = to;
+    await page.touch(!had ? 'touchStart' : to ? 'touchMove' : 'touchEnd', fingers());
+  };
+  for (;;) {
+    const s = await page.evaluate(() => {
+      const { run, field } = window.lift ?? {};
+      if (!run || window.verdict) return null;
+      const { craft: c, mark: m } = run, clamp = (v) => Math.max(-1, Math.min(1, v));
+      const near = run.bots.filter((b) => b.diedAt === null && run.inReach(b)).map((b) => ({ ...field.labelAt(run, b.x, b.y, 1), far: Math.hypot(b.x - m.x, b.y - m.y) })).filter((p) => p.x > 20 && p.x < innerWidth - 20 && p.y > 120 && p.y < innerHeight - 230).sort((a, b) => a.far - b.far)[0];
+      return { t: run.time, task: run.task, grounded: run.grounded, shells: run.fired.length, x: clamp((m.x - c.x - c.vx * 0.7) * (run.hovering ? 0.4 : 0.2)), y: run.hovering ? clamp((m.y - c.y - c.vy * 0.7) * 0.4) : 0, bot: near };
+    });
+    if (!s || s.task === 'away' || s.task === 'cut') break;
+    if (s.task !== was || (s.t > 2.5 && !shot.shoot && right && right[0] !== bx)) { shot[right && right[0] !== bx ? 'shoot' : 'x'] = 1; await page.screenshot({ path: `${shots}pelican-${kind}-${s.task}${right && right[0] !== bx ? '-shoot' : ''}-${w}.png` }); was = s.task; }
+    if (s.t > 3 && !paused) { // a pause holds everything, and lets go of the stick
+      paused = true;
+      await thumb('left', null); await thumb('right', null);
+      await page.locator('.strike .top button').tap();
+      const at = await page.evaluate(() => window.lift.run.time);
+      await wait(500);
+      assert.equal(await page.evaluate(() => window.lift.run.time), at, 'the pause did not hold');
+      await page.locator('.card button', { hasText: 'Resume' }).tap();
+      continue;
+    }
+    await thumb('left', left ? [sx + s.x * 52, sy + s.y * 52] : [sx, sy]);
+    const shooting = s.bot && Math.floor(s.t / 1.2) % 2 === 0 && !s.grounded;
+    if (right && (shooting ? right[0] === bx : right[0] !== bx || s.grounded)) await thumb('right', null);
+    await thumb('right', shooting ? [s.bot.x, s.bot.y] : s.t > 1.5 ? [bx, by] : null);
+  }
+  await thumb('left', null); await thumb('right', null);
+  await page.waitForFunction(() => window.lift.run.aboardAt && window.lift.run.time > window.lift.run.aboardAt + 1.2 || window.verdict, null, { timeout: 60000 });
+  await page.screenshot({ path: `${shots}pelican-${kind}-end-${w}.png` });
+  await page.waitForFunction(() => window.verdict, null, { timeout: 60000 });
+  await page.screenshot({ path: `${shots}pelican-${kind}-verdict-${w}.png` });
+  const r = await page.evaluate(() => ({ tasks: [...window.tasks], tells: [...window.tells], bad: [...window.bad], said: [...window.said], verdict: window.verdict, shells: window.lift.run.fired.length, hits: window.lift.run.fired.filter((s) => s.hit).length, cut: window.lift.run.cutAt, off: window.lift.run.off }));
+  console.log(`    ${JSON.stringify(r)}`);
+  assert.deepEqual(r.bad, []);
+  for (const t of ['in', 'lower', 'release']) assert.ok(r.tasks.includes(t), `never got to ${t}`);
+  assert.ok(r.shells > 5 && r.hits > 1, 'the cannon hit nothing');
+  assert.equal(r.cut, null, 'the cargo was cut loose');
+  await page.locator('.last-run').waitFor({ timeout: 30000 });
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  pelican ${kind} ${w}x${h}: ${r.verdict}`);
   await page.context().close();
 }
 
