@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, cart, drill, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, load, cart, drill or rearm a screen width (390, 844, 1440) to run only that one.
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, load, cart, drill, rearm, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, heavy, load, cart, drill or rearm a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -15,7 +15,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran', 'slips'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'machinegun', 'eat', 'supplypack', 'sentry']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'bomb500', 'machinegun', 'eat', 'supplypack', 'sentry']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -321,6 +321,43 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
   await page.screenshot({ path: `${shots}practice-${w}x${h}.png` });
   assert.deepEqual(page.errors, []);
   console.log(`ok  gatling ${w}x${h}: ${await page.evaluate(() => window.verdict)} ${await page.locator('.last-run').innerText()}`);
+  await page.context().close();
+}
+
+// 3e2. The 500kg: one thumb flies, the other drops, then a swipe up and a second press get her out. Slow hands do not.
+for (const [pace, ...say] of [['quick', 'Clean getaway'], ['slow', 'A bit crispy', 'Extra crispy']].filter(([p]) => run('heavy') && (!process.argv[3] || process.argv[3] === p))) {
+  const page = await open(390, 763);
+  await page.evaluate((quick) => {
+    const send = (el, type, x, y, id = 7) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, button: 0, pointerType: 'touch', clientX: x, clientY: y }));
+    window.legs = new Set(); window.said = new Set();
+    let down = false, pulled = false;
+    const hands = () => { // once a frame: a timer can starve while the picture is drawn without a graphics chip
+      requestAnimationFrame(hands);
+      const c = document.querySelector('.console.away .cockpit'), v = document.querySelector('.console.away .verdict'), caption = document.querySelector('.caption');
+      if (caption) window.said.add(caption.textContent);
+      if (v) window.verdict = v.querySelector('h2').textContent;
+      if (!c || !c.dataset.leg) return;
+      const { leg } = c.dataset, view = document.querySelector('.strike'), way = c.querySelector('.way'), range = c.querySelector('.range'), drop = c.querySelector('.drop');
+      window.legs.add(leg);
+      if (leg === 'drop' || (leg === 'punch' && quick)) { send(drop, 'pointerdown', 330, 640, 8); return send(drop, 'pointerup', 330, 640, 8); }
+      if (leg === 'pull') { if (quick && !pulled) { pulled = true; send(view, 'pointermove', 200, 330); } return; }
+      view.setPointerCapture = () => {};
+      const at = +(/translate\((-?[\d.]+)px/.exec(range.style.transform)?.[1] ?? 0) - 16 - innerWidth / 2;
+      if (!down) { send(view, 'pointerdown', 200, 400); down = true; }
+      if (leg !== 'away') send(view, 'pointermove', 200 + (way.style.display !== 'none' ? (way.classList.contains('left') ? -64 : 64) : Math.max(-64, Math.min(64, at / 2))), 400);
+    };
+    hands();
+  }, pace === 'quick');
+  await page.locator('[data-strike=heavy]').click();
+  for (const leg of ['in', 'pull']) { await page.waitForFunction((l) => window.legs.has(l), leg, { timeout: 90000 }); await page.screenshot({ path: `${shots}heavy-${pace}-${leg}.png` }); }
+  await page.waitForFunction(() => window.verdict, null, { timeout: 90000 });
+  await page.screenshot({ path: `${shots}heavy-${pace}-end.png` });
+  await page.locator('.last-run').waitFor({ timeout: 30000 });
+  const verdict = await page.evaluate(() => window.verdict);
+  assert.ok(say.includes(verdict), `${pace}: ${verdict}`);
+  assert.equal(await page.evaluate(() => window.legs.has('punch')), pace === 'quick');
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  500kg, ${pace} hands: ${verdict} ${(await page.evaluate(() => [...window.said])).join(' | ')}`);
   await page.context().close();
 }
 

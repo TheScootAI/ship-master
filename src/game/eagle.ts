@@ -1,5 +1,5 @@
 import { EAGLE, type DifficultyId } from './config';
-import { BOTS, INTRO, Skirmish, type RunResult } from './skirmish';
+import { BOTS, INTRO, Skirmish, type BotKind, type RunResult, type StrikeKind } from './skirmish';
 
 /** Seconds a bomb falls. */
 export const FALL = 1.2;
@@ -16,16 +16,18 @@ const FULL_CARPET = 0.75; // share of the bots a perfect run can expect to catch
 
 export interface Bomb { x: number; y: number; at: number }
 /** Where the player is in the run, for what the screen tells them to do. */
-export type Leg = 'turn' | 'in' | 'drop' | 'past' | 'away' | 'home';
+export type Leg = 'turn' | 'in' | 'drop' | 'past' | 'pull' | 'punch' | 'away' | 'home';
+/** What it flies with. `bombs` is how many, `after` the quiet time from the drop to the verdict. */
+export interface Sortie { seconds: number; speed: number; turn: number; from: number; radius: number; gap: number; bots: Partial<Record<BotKind, number>>; bombs?: number; after?: number }
 
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
  * Eagle Airstrike: the player flies it. Turn onto the beacon, fly at it, and
  * let six bombs go early enough that the middle of the line lands on it.
  */
 export class EagleRun extends Skirmish {
-  readonly kind = 'eagle';
+  readonly kind: StrikeKind = 'eagle';
   /** The beacon the diver threw. */
   readonly mark: { x: number; y: number };
   /** Heading as for everyone else: 0 is up the map, turning right is positive. `bank` is -1 to 1. */
@@ -41,13 +43,14 @@ export class EagleRun extends Skirmish {
   landed = 0;
   private lined = false;
   private near = false;
+  readonly count: number;
   private readonly gap: number;
   private readonly turn: number;
 
-  constructor(level: DifficultyId, seed: number, diver: string, wide = false) {
-    const { seconds, bots, speed, radius, gap, turn, from } = EAGLE[level];
-    super(level, seed, diver, wide, { seconds, bots, groups: 1, after: FALL + RIPPLE * BOMBS + SETTLE });
-    this.speed = speed; this.radius = radius; this.gap = gap; this.turn = turn;
+  constructor(level: DifficultyId, seed: number, diver: string, wide = false, sortie: Sortie = EAGLE[level]) {
+    const { seconds, bots, speed, radius, gap, turn, from, bombs = BOMBS, after = FALL + RIPPLE * BOMBS + SETTLE } = sortie;
+    super(level, seed, diver, wide, { seconds, bots, groups: 1, after });
+    this.speed = speed; this.count = bombs; this.radius = radius; this.gap = gap; this.turn = turn;
     const { rng } = this;
     this.mark = { ...this.groups[0] };
     this.aim = { ...this.mark };
@@ -61,6 +64,8 @@ export class EagleRun extends Skirmish {
   /** The clock stops at the drop. */
   override get secondsLeft(): number { return this.droppedAt === null ? super.secondsLeft : Math.max(0, this.seconds + INTRO - this.droppedAt); }
 
+  /** Meters it covers over the ground in a second. */
+  protected get pace(): number { return this.speed; }
   /** How far ahead of the plane the middle of the line lands. */
   get lead(): number { return this.speed * FALL; }
   /** Where the middle of the line would land if it were let go now. */
@@ -73,7 +78,7 @@ export class EagleRun extends Skirmish {
   /** How far to turn to point at the beacon, in radians. Right is positive. */
   get bearing(): number { return wrap(Math.atan2(this.mark.x - this.plane.x, this.plane.y - this.mark.y) - this.plane.heading); }
   /** Half the length of the line of bombs, from its middle to the last one. */
-  get half(): number { return (this.gap * (BOMBS - 1)) / 2; }
+  get half(): number { return (this.gap * (this.count - 1)) / 2; }
   /** Meters the middle of the line is from the beacon: where it fell, or where it would fall now. */
   get miss(): number {
     const c = this.release ? { x: this.release.x + Math.sin(this.release.heading) * this.lead, y: this.release.y - Math.cos(this.release.heading) * this.lead } : this.pip;
@@ -92,12 +97,16 @@ export class EagleRun extends Skirmish {
     const { x, y, heading } = this.plane, c = this.pip;
     this.release = { x, y, heading };
     this.droppedAt = this.offAt = this.time;
-    this.bombs = Array.from({ length: BOMBS }, (_, i) => {
-      const along = (i - (BOMBS - 1) / 2) * this.gap;
-      return { x: c.x + Math.sin(heading) * along, y: c.y - Math.cos(heading) * along, at: this.time + FALL + (i - (BOMBS - 1) / 2) * RIPPLE };
+    const middle = (this.count - 1) / 2;
+    this.bombs = Array.from({ length: this.count }, (_, i) => {
+      const along = (i - middle) * this.gap;
+      return { x: c.x + Math.sin(heading) * along, y: c.y - Math.cos(heading) * along, at: this.time + FALL + (i - middle) * RIPPLE };
     });
     this.events.push('bombs-away');
   }
+
+  /** The one button. */
+  press(): void { this.drop(); }
 
   protected override waits(): boolean { return !this.release; }
 
@@ -105,8 +114,8 @@ export class EagleRun extends Skirmish {
     const p = this.plane, stick = this.release || this.time >= this.offAt ? 0 : Math.max(-1, Math.min(1, this.stick + this.push.x));
     p.bank += (stick - p.bank) * Math.min(1, dt * AILERON);
     p.heading = wrap(p.heading + p.bank * this.turn * dt);
-    p.x += Math.sin(p.heading) * this.speed * dt;
-    p.y -= Math.cos(p.heading) * this.speed * dt;
+    p.x += Math.sin(p.heading) * this.pace * dt;
+    p.y -= Math.cos(p.heading) * this.pace * dt;
     if (!this.release && this.time >= INTRO) {
       if (!this.lined && Math.abs(this.bearing) < ON_NOSE && this.range > this.lead) { this.lined = true; this.events.push('lined-up'); }
       const near = this.miss < CLOSE;
@@ -117,16 +126,24 @@ export class EagleRun extends Skirmish {
     for (; this.landed < this.bombs.length && this.bombs[this.landed].at <= this.time; this.landed++) this.land(this.bombs[this.landed]);
   }
 
-  private land(s: Bomb): void {
+  protected land(s: Bomb): void {
     this.events.push('bomb-hit');
+    this.blow(s);
+  }
+
+  /** Everyone standing too close. */
+  protected blow(s: Bomb): void {
     for (const b of this.bots) if (b.diedAt === null && Math.hypot(b.x - s.x, b.y - s.y) - BOTS[b.kind].size * 0.5 < this.radius) this.kill(b);
     for (const d of this.divers) if (d.burnedAt === null && Math.hypot(d.x - s.x, d.y - s.y) < this.radius * 0.85) this.burnDiver(d);
   }
 
+  /** 1 on the beacon, down to 0 well off it. */
+  protected get aimed(): number { return this.miss <= DEAD_ON ? 1 : Math.max(0, 1 - (this.miss - DEAD_ON) / (WILD - DEAD_ON)); }
+
   override get result(): RunResult {
     const base = super.result;
     if (!this.release) return { ...base, score: 0, eagle: { off: null } };
-    const off = this.miss, aim = off <= DEAD_ON ? 1 : Math.max(0, 1 - (off - DEAD_ON) / (WILD - DEAD_ON));
+    const off = this.miss, aim = this.aimed;
     const caught = Math.min(1, base.destroyed / base.total / FULL_CARPET);
     return { ...base, score: Math.max(0, aim * 0.5 + caught * 0.5 - base.burned.length * 0.2), eagle: { off } };
   }
