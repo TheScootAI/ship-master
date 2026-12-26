@@ -132,17 +132,21 @@ const needles = (): Float => { const p = positionLocal; return smoothstep(0.34, 
 export const metal = () => made('metal', () => {
   const warm = temp(), alive = instanceColor.r, whole = smoothstep(0.05, 0.9, alive), worn = patches(14);
   const plate = mix(vec3(0.03, 0.031, 0.035), vec3(0.17, 0.16, 0.15), warm.clamp(0, 1).pow(1.6)), rust = vec3(0.23, 0.085, 0.035);
-  const paint = mix(plate, rust, smoothstep(0.5, 0.62, worn.r).mul(0.75)).mul(whole.mul(0.86).add(0.14));
+  const bone = smoothstep(1.07, 1.1, warm).mul(smoothstep(1.2, 1.25, warm).oneMinus()); // a bare steel skull
+  const paint = mix(mix(plate, rust, smoothstep(0.5, 0.62, worn.r).mul(0.75)), vec3(0.4, 0.375, 0.34), bone).mul(whole.mul(0.86).add(0.14));
   const vent = smoothstep(1.25, 1.45, warm).mul(whole), eyes = vent.mul(smoothstep(-0.16, -0.05, positionLocal.z).oneMinus().mul(0.94).add(0.06));
-  return paint.mul(light()).add(shine(28, 0.5).mul(whole)).mul(eyes.mul(0.9).oneMinus()).add(vec3(2.1, 0.07, 0.025).mul(eyes)).add(vec3(0.75, 0.12, 0.012).mul(alive.sub(1.1).max(0)).mul(patches(4).g.mul(1.6)));
+  const rim = normalWorld.dot(toEye()).abs().oneMinus().pow(3);
+  return paint.mul(light()).add(shine(28, 0.5).mul(whole)).add(vec3(0.3, 0.36, 0.44).mul(rim).mul(whole.mul(0.3))).mul(eyes.mul(0.9).oneMinus()).add(vec3(2.1, 0.07, 0.025).mul(eyes)).add(vec3(0.75, 0.12, 0.012).mul(alive.sub(1.1).max(0)).mul(smoothstep(0.46, 0.66, patches(3).g).mul(1.5).add(0.12)));
 });
 /** Black armor with yellow on it, and a cape in the player's own color. */
 export const armor = () => made('armor', () => {
   const warm = temp(), own = instanceColor.sub(0.5).max(0), alive = smoothstep(0.1, 0.5, instanceColor.g);
   const cape = float(1).sub(smoothstep(0.46, 0.5, warm)), helmet = smoothstep(1.4, 1.5, warm);
-  const stripe = smoothstep(0.03, 0.05, positionLocal.x.abs().sub(0.24).abs()).oneMinus().mul(smoothstep(0.94, 0.98, warm));
-  const kit = mix(mix(vec3(0.045, 0.045, 0.05), vec3(0.7, 0.45, 0.04), stripe), vec3(0.09, 0.09, 0.1), helmet);
-  return mix(kit, own.mul(0.75).add(0.04), cape).mul(alive.mul(0.85).add(0.15)).mul(light(1, 0.3));
+  const plate = smoothstep(0.68, 0.72, warm), trim = smoothstep(0.84, 0.87, warm).mul(smoothstep(1.2, 1.3, warm).oneMinus()), visor = smoothstep(1.58, 1.62, warm);
+  const kit = mix(mix(mix(vec3(0.035, 0.036, 0.04), vec3(0.1, 0.1, 0.105), plate), vec3(0.62, 0.4, 0.035), trim), vec3(0.12, 0.12, 0.125), helmet);
+  const eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().pow(3);
+  const lit = mix(kit, own.mul(0.75).add(0.04), cape).mul(light(1, 0.3)).add(shine(24, 0.3).mul(cape.oneMinus())).add(vec3(0.3, 0.36, 0.44).mul(rim).mul(0.35));
+  return mix(lit, vec3(0.9, 0.5, 0.06).mul(rim.add(0.25)), visor).mul(alive.mul(0.85).add(0.15));
 });
 /** Things that stand around. `usual` is the heat a normal one was given, so the odd ones come out a little lighter or darker. */
 const still = (key: string, usual: number, color: (odd: Float) => Vec3, wrap = 0, side: T.Side = T.FrontSide) => () => made(key, () => color(instanceColor.r.div(usual)).mul(light(1, wrap)), side);
@@ -173,7 +177,8 @@ export const paint = Fn(() => {
  * from 0 to 1, or over 1 how brightly it glows. `power` turns the lamps on.
  */
 export const enamel = (power: Float | number = 1) => {
-  const m = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
+  // Solid, but drawn along with the see-through things, so it can go on top of the marks and shadows on the ground.
+  const m = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, transparent: true, forceSinglePass: true });
   m.fragmentNode = Fn(() => {
     const skin = attribute<'vec4'>('skin', 'vec4'), p = positionLocal, n = normalLocal.abs();
     // The same grime on every side, whichever way the plate faces.

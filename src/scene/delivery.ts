@@ -13,6 +13,18 @@ const CABLES = 4;
 const ROUNDS = 40; // in the air at once
 const OURS = new T.Color(4, 2.7, 0.9), THEIRS = new T.Color(4, 0.35, 0.12);
 
+/** A soft shadow in the shape of some boxes, each as x, z, width and length. The picture is `across` meters wide. */
+function shadowOf(across: number, soft: number, boxes: [number, number, number, number][]): T.Texture {
+  const N = 256, c = document.createElement('canvas'), g = c.getContext('2d')!, k = N / across;
+  c.width = c.height = N;
+  // Drawn far outside the picture, so only its blurred shadow falls inside. That works on phones that lack canvas filters.
+  g.shadowColor = '#000'; g.shadowBlur = soft * k; g.shadowOffsetX = N * 2; g.fillStyle = '#000';
+  g.beginPath();
+  for (const [x, z, w, l] of boxes) g.rect((x - w / 2) * k + N / 2 - N * 2, (z - l / 2) * k + N / 2, w * k, l * k);
+  g.fill();
+  return new T.CanvasTexture(c);
+}
+
 type Place = (x: number, y: number, up: number) => T.Vector3;
 
 /** Everything only a delivery needs: the Pelican, what hangs under it, the light it was called to, and the camera behind it. */
@@ -40,7 +52,8 @@ export class Delivery {
   private footMat: T.MeshBasicMaterial;
   private plumb: T.Mesh;
   private plumbMat: T.MeshBasicMaterial;
-  private shadows: { craft: T.Mesh; cargo: T.Mesh };
+  private shadows: { craft: T.Mesh; mech: T.Mesh; frv: T.Mesh };
+  private under: Record<VehicleKind, T.Mesh>; // the dark right below it, once it is near the ground
   private rounds: T.InstancedMesh;
   private run: PelicanRun | null = null;
   private at = new T.Vector3();
@@ -112,18 +125,24 @@ export class Delivery {
     this.plumbMat.depthTest = true;
     this.plumb = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 1, 5).translate(0, 0.5, 0), this.plumbMat);
     // Shadows far off in the direction of a low sun. The cargo's one runs in to meet it as it comes down.
-    const dark = (opacity: number, w: number, l: number) => {
-      const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, color: 0x04060a });
-      m.opacityNode = texture(glow, uv()).a.pow(0.55).mul(opacity).min(opacity);
-      return new T.Mesh(new T.PlaneGeometry(w, l).rotateX(-Math.PI / 2), m);
+    const dark = (opacity: number, across: number, soft: number, ...boxes: [number, number, number, number][]) => {
+      const mesh = new T.Mesh(new T.PlaneGeometry(across, across).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity, depthWrite: false, depthTest: false, color: 0x04060a, map: shadowOf(across, soft, boxes) }));
+      mesh.renderOrder = 3;
+      return mesh;
     };
-    this.shadows = { craft: dark(0.55, 15, 19), cargo: dark(0.7, 6, 6) };
+    this.shadows = {
+      craft: dark(0.5, 20, 1.5, [0, 0, 2.7, 10.5], [0, 0, 10, 1.7], [4.8, 0.2, 2, 3.6], [-4.8, 0.2, 2, 3.6], [0, 5, 6, 1.4]),
+      mech: dark(0.6, 9, 0.9, [0, 0, 3.4, 2.2]), frv: dark(0.6, 11, 0.9, [0, 0, 2.6, 5.2]),
+    };
+    this.under = { mech: dark(0.8, 7, 0.9, [0.75, -0.1, 1, 1.7], [-0.75, -0.1, 1, 1.7]), frv: dark(0.85, 9, 0.7, [0, 0, 2.7, 5]) };
     this.rounds = new T.InstancedMesh(new T.BoxGeometry(0.13, 0.13, 1), new T.MeshBasicMaterial({ fog: false }), ROUNDS);
     for (let i = 0; i < ROUNDS; i++) this.rounds.setColorAt(i, OURS);
-    this.group.add(this.rounds, this.shadows.craft, this.shadows.cargo, this.pelican.group, this.mech, this.car, this.frames.mech.group, this.frames.frv.group, ...this.cables, this.beam, this.light, this.ring, this.pulse, this.foot, this.plumb);
-    this.light.renderOrder = 3; this.shadows.craft.renderOrder = this.shadows.cargo.renderOrder = 3;
+    this.group.add(this.rounds, ...Object.values(this.shadows), ...Object.values(this.under), this.pelican.group, this.mech, this.car, this.frames.mech.group, this.frames.frv.group, ...this.cables, this.beam, this.light, this.ring, this.pulse, this.foot, this.plumb);
+    this.light.renderOrder = 3;
     for (const o of [this.ring, this.pulse, ...this.foot.children]) o.renderOrder = 4;
     this.beam.renderOrder = 5; this.plumb.renderOrder = 5;
+    for (const o of [this.mech, this.car, this.frames.mech.group, this.frames.frv.group]) o.traverse((q) => { q.renderOrder = 8; });
+    this.pelican.group.traverse((q) => { q.renderOrder = 9; });
     this.group.traverse((o) => { o.frustumCulled = false; });
     this.group.visible = false;
   }
@@ -218,7 +237,14 @@ export class Delivery {
     const world = place(0, 0, 0), onGround = (o: T.Mesh) => { o.position.y = place(o.position.x - world.x, o.position.z - world.z, 0.5).y; };
     cast(this.shadows.craft, at.x, at.z, at.y - this.base, 0); onGround(this.shadows.craft);
     this.shadows.craft.rotation.y = -c.face;
-    cast(this.shadows.cargo, thing.position.x, thing.position.z, g.low + 0.8, 0); onGround(this.shadows.cargo);
+    for (const k of ['mech', 'frv'] as const) {
+      const long = this.shadows[k], below = this.under[k];
+      long.visible = below.visible = k === kind;
+      cast(long, thing.position.x, thing.position.z, g.low + (k === 'mech' ? 1.9 : 1), 0); onGround(long);
+      below.position.set(thing.position.x, 0, thing.position.z); onGround(below);
+      long.rotation.y = below.rotation.y = -g.face;
+      (below.material as T.MeshBasicMaterial).opacity = 0.85 * smooth(5, 0, g.low);
+    }
   }
 
   /** Every shot in the air, as a line of light. */
