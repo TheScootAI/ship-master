@@ -1,5 +1,7 @@
 /** What goes into a pod. The outlines are what the player matches, and what the pod's panel is cut to. */
-export type PartKind = 'gun' | 'box' | 'belt';
+export type PartKind = 'gun' | 'box' | 'belt' | 'tube' | 'rocket' | 'pack' | 'crate' | 'grenade' | 'stim';
+/** The parts a pod is really about. The rest goes in beside them. */
+export const MAIN: ReadonlySet<PartKind> = new Set<PartKind>(['gun', 'tube', 'pack']);
 export interface Point { x: number; y: number }
 
 /** Traced side on: 310 to one unit along, 258 to one unit up, from the middle of the gun. */
@@ -8,6 +10,14 @@ const GUN: Point[] = ([
   [67, 300], [108, 298], [148, 298], [156, 311], [318, 299], [484, 296], [498, 282], [524, 280], [524, 226], [664, 226], [664, 284], [712, 296], [752, 308],
   [1312, 310], [1372, 316], [1372, 408], [700, 408], [690, 440], [470, 456], [447, 546], [380, 534], [408, 408], [325, 402], [172, 404], [176, 430], [164, 444], [125, 430], [108, 450], [67, 450],
 ] as const).map(([x, y]) => gunPoint(x, y)).reverse();
+
+/** The EAT-17, traced side on, from the middle of its outline. What stands out above the tube is drawn a third taller than it is, so it tells which way around the tube goes. */
+export const TUBE_UNIT = 320;
+export const tubePoint = (px: number, py: number): Point => ({ x: (px - 504) / TUBE_UNIT, y: (129 - (py < 73 ? 73 - (73 - py) * 1.35 : py)) / TUBE_UNIT });
+const TUBE: Point[] = ([
+  [3, 95], [24, 73], [30, 47], [47, 47], [47, 8], [205, 8], [257, 30], [257, 47], [296, 47], [508, 47], [537, 22], [780, 22], [826, 47], [826, 73],
+  [1004, 73], [1004, 262], [424, 262], [416, 272], [192, 272], [184, 262], [24, 262], [3, 240],
+] as const).map(([x, y]) => tubePoint(x, y)).reverse();
 
 /** The belt lies in a curve: this many rounds, fanned around a point below it. */
 export const BELT = { rounds: 7, step: 0.112, inner: 1.15, outer: 1.83, down: 1.5, half: 0.075 };
@@ -23,11 +33,21 @@ function beltOutline(): Point[] {
   return out;
 }
 
+/** How big the rocket is, next to the numbers it is drawn with. */
+export const ROCKET = 0.9;
+const at = (...list: [number, number][]): Point[] => list.map(([x, y]) => ({ x, y }));
+
 /** Outlines run counterclockwise, y up, around the point the part turns on. */
 export const OUTLINES: Record<PartKind, Point[]> = {
   gun: GUN,
   box: [[-0.4, -0.5], [0.6, -0.5], [0.6, 0.24], [0.52, 0.24], [0.52, 0.5], [0.08, 0.5], [0.08, 0.24], [-0.6, 0.24], [-0.6, -0.3]].map(([x, y]) => ({ x, y })),
   belt: beltOutline(),
+  tube: TUBE,
+  rocket: at([-0.58, -0.21], [-0.36, -0.21], [-0.27, -0.08], [-0.1, -0.08], [0, -0.18], [0.24, -0.18], [0.46, -0.07], [0.58, -0.07], [0.58, 0.07], [0.46, 0.07], [0.24, 0.18], [0, 0.18], [-0.1, 0.08], [-0.27, 0.08], [-0.36, 0.21], [-0.58, 0.21]).map((p) => ({ x: p.x * ROCKET, y: p.y * ROCKET })),
+  pack: at([-0.82, -1.06], [0.82, -1.06], [0.96, -0.92], [0.96, 0.3], [1.06, 0.38], [1.06, 0.72], [0.96, 0.8], [0.82, 0.94], [0.36, 0.94], [0.28, 1.12], [-0.28, 1.12], [-0.36, 0.94], [-0.82, 0.94], [-0.96, 0.8], [-1.06, 0.72], [-1.06, 0.38], [-0.96, 0.3], [-0.96, -0.92]),
+  crate: at([-0.27, -0.56], [0.27, -0.56], [0.27, -0.22], [0.46, -0.22], [0.46, -0.08], [0.58, -0.08], [0.58, 0.28], [0.46, 0.28], [0.46, 0.44], [-0.56, 0.44], [-0.56, -0.22], [-0.27, -0.22]),
+  grenade: at([-0.18, -0.56], [0.18, -0.56], [0.27, -0.47], [0.27, -0.1], [0.38, -0.1], [0.38, 0.28], [0.24, 0.5], [0.12, 0.56], [-0.22, 0.56], [-0.22, 0.42], [-0.27, 0.34], [-0.27, -0.47]),
+  stim: at([-0.65, -0.17], [-0.55, -0.17], [-0.49, -0.13], [0.24, -0.13], [0.36, -0.06], [0.65, -0.06], [0.65, 0.06], [0.36, 0.06], [0.24, 0.13], [-0.49, 0.13], [-0.55, 0.17], [-0.65, 0.17]),
 };
 
 /** The same outline, this much bigger all around. */

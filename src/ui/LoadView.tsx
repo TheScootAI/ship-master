@@ -1,6 +1,7 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import type { Game } from '../game/game';
 import type { LoadRun, Part } from '../game/load';
+import { MAIN } from '../game/parts';
 import type { Bay } from '../scene/bay';
 import { verdictOf } from './loading';
 
@@ -71,7 +72,7 @@ export function LoadView({ game, bay, paused, onPause }: Props) {
     d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.px.x, e.clientY - d.px.y));
     if (d.moved < TAP_PX || run.held !== d.part) return;
     // Rides a little above a finger, so the finger does not hide it.
-    const at = bay.toBoard(e.clientX, e.clientY), above = d.touch ? Math.min(1, (d.moved - TAP_PX) / 70) * (d.part.kind === 'gun' ? 0.35 : 0.75) : 0;
+    const at = bay.toBoard(e.clientX, e.clientY), above = d.touch ? Math.min(1, (d.moved - TAP_PX) / 70) * (MAIN.has(d.part.kind) ? 0.35 : 0.75) : 0;
     run.moveTo(d.start.x + at.x - d.from.x, d.start.y + at.y - d.from.y + above);
   };
   const end = (e: PointerEvent) => {

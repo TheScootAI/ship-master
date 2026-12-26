@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { Fn, color, float, mix, mx_noise_float, positionGeometry, positionWorld, smoothstep, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BAY, type LoadRun, type Part, type Slot } from '../game/load';
-import { OUTLINES, REACH, gunPoint, grow, type PartKind, type Point } from '../game/parts';
+import { MAIN, OUTLINES, REACH, gunPoint, grow, tubePoint, type PartKind, type Point } from '../game/parts';
 import { HALF, block, finish, kit, model, patches, plate, stencil } from './gear';
 import { smooth } from './planet';
 
@@ -14,14 +14,44 @@ const ROUND = 1.9, FLAT = 0.9; // the pod's radius, and how far above its middle
 const MOUTH = Math.sqrt(ROUND ** 2 - FLAT ** 2), LONG = BAY.y + 0.12;
 const PIT = { x: 2.12, low: -4.1, high: 4.6 };
 const OPEN = 2.3; // radians each door swings
-const YELLOW = new T.Color(1.7, 1.15, 0.1), WHITE = new T.Color(2.4, 2.2, 1.5), RED = new T.Color(2.1, 0.24, 0.08), OFF = new T.Color(0.62, 0.43, 0.05), DONE = new T.Color(0.01, 0.42, 1.35);
+const YELLOW = new T.Color(1.7, 1.15, 0.1), WHITE = new T.Color(2.4, 2.2, 1.5), RED = new T.Color(0.95, 0.03, 0.01), OFF = new T.Color(0.62, 0.43, 0.05), DONE = new T.Color(0.01, 0.42, 1.35);
 
 /** Places on each part where the pod's clips take hold: a spot on its edge, and the way out from there. */
 const CLIPS: Record<PartKind, [Point, Point][]> = {
   gun: [[gunPoint(236, 306), { x: 0, y: 1 }], [gunPoint(236, 402), { x: 0, y: -1 }], [gunPoint(1010, 310), { x: 0, y: 1 }], [gunPoint(1010, 408), { x: 0, y: -1 }]],
   box: [[{ x: -0.6, y: 0 }, { x: -1, y: 0 }], [{ x: 0.6, y: -0.12 }, { x: 1, y: 0 }]],
   belt: [[{ x: -0.62, y: 0 }, { x: -1, y: 0 }], [{ x: 0.62, y: 0 }, { x: 1, y: 0 }]],
+  tube: [[tubePoint(420, 47), { x: 0, y: 1 }], [tubePoint(480, 262), { x: 0, y: -1 }], [tubePoint(900, 73), { x: 0, y: 1 }], [tubePoint(900, 262), { x: 0, y: -1 }]],
+  rocket: [[{ x: 0.13, y: 0.18 }, { x: 0, y: 1 }], [{ x: 0.13, y: -0.18 }, { x: 0, y: -1 }]],
+  pack: [[{ x: -0.96, y: -0.3 }, { x: -1, y: 0 }], [{ x: 0.96, y: -0.3 }, { x: 1, y: 0 }]],
+  crate: [[{ x: -0.56, y: 0.05 }, { x: -1, y: 0 }], [{ x: 0.58, y: 0.05 }, { x: 1, y: 0 }]],
+  grenade: [[{ x: -0.27, y: -0.2 }, { x: -1, y: 0 }], [{ x: 0.27, y: -0.28 }, { x: 1, y: 0 }]],
+  stim: [[{ x: -0.29, y: 0.13 }, { x: 0, y: 1 }], [{ x: -0.29, y: -0.13 }, { x: 0, y: -1 }]],
 };
+const T0 = (px: number, py: number): [number, number] => { const p = tubePoint(px, py); return [p.x, p.y]; };
+const loop = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+/** Lines drawn on the floor of each cut-out: the part's own marks, to show which way around it goes. */
+const MARKS: Record<PartKind, [number, number][][]> = {
+  gun: [], box: [], belt: [],
+  tube: [[T0(98, 80), T0(98, 255)], [T0(977, 80), T0(977, 255)], [T0(40, 86), T0(290, 86)], [T0(515, 86), T0(630, 86), T0(630, 112), T0(655, 134), T0(690, 134), T0(690, 78), T0(818, 86)]],
+  rocket: [[[0.02, -0.12], [0.02, 0.12]], [[0.2, -0.12], [0.2, 0.12]], [[-0.48, 0], [-0.32, 0]]],
+  pack: [...[[-0.43, 0.42], [0.43, 0.42], [-0.43, -0.49], [0.43, -0.49]].map(([x, y]) => loop(x - 0.35, y - 0.38, x + 0.35, y + 0.38)), [[-0.2, 1.02], [0.2, 1.02]]],
+  crate: [loop(-0.47, -0.13, 0.32, 0.35), [[-0.17, -0.45], [0.17, -0.45]], [[0.48, 0], [0.48, 0.2]]],
+  grenade: [[[-0.18, -0.38], [0.18, -0.38]], [[-0.18, 0.24], [0.18, 0.24]], [[0.29, 0], [0.29, 0.22]]],
+  stim: [],
+};
+/** Whether a spot is inside an outline. */
+const within = (p: Point, o: Point[]) => o.reduce((hit, a, i) => { const b = o[(i + 1) % o.length]; return (a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x ? !hit : hit; }, false);
+/** Thin strips along some lines. */
+function strips(lines: Point[][], thick: number): T.BufferGeometry {
+  const out: number[] = [];
+  for (const l of lines) for (let i = 1; i < l.length; i++) {
+    const a = l[i - 1], b = l[i], far = Math.hypot(b.x - a.x, b.y - a.y), x = (((b.x - a.x) / far) * thick) / 2, y = (((b.y - a.y) / far) * thick) / 2;
+    const c = [[a.x - x + y, a.y - y - x], [b.x + x + y, b.y + y - x], [b.x + x - y, b.y + y + x], [a.x - x - y, a.y - y + x]];
+    for (const k of [0, 1, 2, 0, 2, 3]) out.push(c[k][0], c[k][1], 0);
+  }
+  return new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(out), 3));
+}
 const smoothly = (a: number, b: number, v: number) => smooth(a, b, v);
 
 /** The pod's cross-section up to height `cut`, as points around it. */
@@ -73,6 +103,7 @@ export class Bay {
   private pod = new T.Group(); // tips and falls
   private inside = new T.Group(); // the panel, new for each layout
   private lids: T.Group[] = [];
+  private names: T.Mesh[] = []; // what it says on the pod
   private hatches: T.Mesh[] = [];
   private tray = new T.Group();
   private models = new Map<Part, T.Group>();
@@ -89,6 +120,7 @@ export class Bay {
   private glow = uniform(1);
   private white: T.MeshStandardNodeMaterial;
   private recess: T.MeshStandardNodeMaterial;
+  private chalk = new T.MeshBasicNodeMaterial({ color: new T.Color(0.085, 0.13, 0.15) });
   private ledge: T.MeshStandardNodeMaterial;
   private run: LoadRun | null = null;
   private last = 0;
@@ -114,7 +146,7 @@ export class Bay {
     const ribs = positionGeometry.x.div(0.118).fract().sub(0.5).abs().mul(2), groove = smoothstep(0.72, 0.98, ribs);
     const fade = positionGeometry.y.abs().div(BAY.y).pow(4).mul(0.45).oneMinus();
     white.colorNode = vec3(0.36, 0.4, 0.42).mul(groove.mul(0.6).oneMinus());
-    white.emissiveNode = vec3(0.42, 0.56, 0.62).mul(groove.mul(0.62).oneMinus()).mul(fade).mul(this.glow).mul(0.62);
+    white.emissiveNode = vec3(0.42, 0.56, 0.62).mul(groove.mul(0.62).oneMinus()).mul(fade).mul(this.glow).mul(0.54);
     const recess = this.recess = new T.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 }); // black foam
     recess.colorNode = vec3(0.022, 0.028, 0.032).mul(patches(positionGeometry.xy.mul(7)).mul(0.3).add(0.85));
     this.ledge = new T.MeshStandardNodeMaterial({ color: 0x31515f, roughness: 0.6, emissive: 0x2a5668, emissiveIntensity: 0.35, side: T.DoubleSide }); // the cut edge of the panel glows a little
@@ -140,7 +172,7 @@ export class Bay {
     const curl = patches(spread.mul(age.mul(-0.12).add(0.34)).add(vec2(age.mul(0.05), 0.3))).mul(0.65).add(patches(spread.mul(age.mul(-0.2).add(0.95)).sub(vec2(0.2, age.mul(0.09)))).mul(0.35));
     const ring = smoothstep(front.add(0.5), front.sub(0.7), out.add(curl.mul(0.8))).mul(smoothstep(front.sub(3.4), front.sub(0.6), out).mul(0.85).add(0.15));
     puff.colorNode = vec3(0.17, 0.165, 0.16).mul(curl.mul(0.8).add(0.5)).add(vec3(1.3, 0.46, 0.12).mul(age.mul(-4.5).exp()));
-    puff.opacityNode = ring.mul(smoothstep(0.12, 0.7, curl)).mul(smoothstep(0, 0.12, age)).mul(age.mul(-1.5).exp()).mul(0.9);
+    puff.opacityNode = ring.mul(smoothstep(0.7, 1.9, out).mul(0.75).add(0.25)).mul(smoothstep(0.12, 0.7, curl)).mul(smoothstep(0, 0.12, age)).mul(age.mul(-1.5).exp()).mul(0.9);
     this.smoke = new T.Mesh(new T.PlaneGeometry(PIT.x * 2, PIT.high - PIT.low), puff);
     this.smoke.position.set(0, (PIT.low + PIT.high) / 2, -1.6);
     this.smoke.renderOrder = 8;
@@ -150,7 +182,7 @@ export class Bay {
 
     const spark = new T.MeshBasicMaterial({ color: new T.Color(3, 1.9, 0.7), transparent: true, blending: T.AdditiveBlending, depthWrite: false }), bit = new T.BoxGeometry(0.11, 0.016, 0.016);
     for (let i = 0; i < 42; i++) { const mesh = new T.Mesh(bit, spark); mesh.visible = false; scene.add(mesh); this.sparks.push({ mesh, vx: 0, vy: 0, vz: 0, life: 0 }); }
-    for (const kind of ['gun', 'box', 'box', 'belt'] as const) this.spares.set(kind, [...(this.spares.get(kind) ?? []), model(kind, k)]);
+    for (const kind of ['gun', 'box', 'box', 'belt', 'tube', 'tube', 'rocket', 'rocket', 'pack', 'crate', 'grenade', 'stim'] as const) this.spares.set(kind, [...(this.spares.get(kind) ?? []), model(kind, k)]);
   }
 
   resize(w: number, h: number, run: LoadRun): void {
@@ -202,14 +234,15 @@ export class Bay {
     const deep = fall ** 2 * 90, away = this.below(deep);
     // Swings back a little on the way, so the nose clears the tray.
     this.pod.position.set(away.x, away.y - tip * 0.2 + 2.6 * tip * (1 - tip), AXIS - tip * 1.1 - deep);
-    const lit = smoothly(0.24, 0.34, gone) * smoothly(1.4, 1.2, leaving); // out of sight before the pit shuts
+    const lit = smoothly(0.3, 0.4, gone) * smoothly(1.4, 1.2, leaving); // out of sight before the pit shuts
     this.flame.visible = this.fire.visible = lit > 0;
-    this.blown.value = Math.max(0, gone - 0.26);
+    this.blown.value = Math.max(0, gone - 0.32);
     this.smoke.visible = this.blown.value > 0;
-    this.flame.position.set(away.x, away.y - 0.2, this.pod.position.z + 4.6);
+    const turned = this.pod.rotation.x, nozzle = LONG + 1.4; // it burns in the mouth of the engine, also while the pod is still tipping
+    this.flame.position.set(away.x, this.pod.position.y + Math.cos(turned) * nozzle, this.pod.position.z + Math.sin(turned) * nozzle);
     this.flame.scale.setScalar((3 + 2.4 * Math.min(1, fall * 5)) * lit * (still ? 1 : 1 + 0.05 * Math.sin(t * 90)));
-    this.fire.position.copy(this.flame.position).setZ(Math.max(this.flame.position.z, -1.5));
-    this.fire.intensity = 95 * lit * Math.exp(-fall * 3);
+    this.fire.position.copy(this.flame.position).setZ(Math.max(this.flame.position.z, 2.4)); // stays above the deck, so its light fades away and is not cut off
+    this.fire.intensity = 80 * lit * Math.exp(-fall * 5);
     const doors = smoothly(-0.25, 0.2, leaving) * smoothly(1.45, 1.12, leaving);
     this.hatches.forEach((d, i) => { d.position.x = (i ? 1 : -1) * (PIT.x / 2 + doors * (PIT.x + 0.1)); });
 
@@ -244,6 +277,7 @@ export class Bay {
     this.flame.visible = this.fire.visible = this.smoke.visible = true;
     this.flame.scale.setScalar(1);
     for (const s of this.sparks) s.mesh.visible = true;
+    for (const list of this.spares.values()) for (const g of list) if (!g.parent) this.scene.add(g); // the next run takes them off again
   }
 
   private pose(run: LoadRun, p: Part, dt: number): void {
@@ -287,9 +321,9 @@ export class Bay {
   }
 
   private burst(p: Part): void {
-    this.bump(p.kind === 'gun' ? 1 : 0.6);
+    this.bump(MAIN.has(p.kind) ? 1 : 0.6);
     this.seat.position.set(p.x, p.y, 1.3); this.seat.intensity = 11;
-    const r = REACH[p.kind], free = this.sparks.filter((s) => s.life <= 0).slice(0, p.kind === 'gun' ? 22 : 14);
+    const r = REACH[p.kind], free = this.sparks.filter((s) => s.life <= 0).slice(0, MAIN.has(p.kind) ? 22 : 14);
     free.forEach((s, i) => {
       const a = (i / free.length) * Math.PI * 2 + Math.sin(i * 7) * 0.4, x = Math.cos(a) * r.x, y = Math.sin(a) * r.y, c = Math.cos(p.angle), q = Math.sin(p.angle), pace = 1.6 + 1.6 * Math.abs(Math.sin(i * 5.3));
       const way = Math.atan2(x * q + y * c, x * c - y * q);
@@ -309,6 +343,7 @@ export class Bay {
     this.pod.position.set(0, 0, AXIS); this.pod.rotation.set(0, 0, 0);
     this.place.updateMatrixWorld(true);
     this.tray.position.set(tray.x, tray.y, 0);
+    this.names.forEach((m, i) => { m.visible = (run.cargo === 'supplypack') === !!i; });
     for (const s of this.sparks) s.life = 0;
     this.seat.intensity = 0;
 
@@ -341,6 +376,14 @@ export class Bay {
     panel.receiveShadow = floor.receiveShadow = panel.castShadow = true;
     this.inside.add(panel, floor);
     for (const slot of run.slots) {
+      const { c: mid, turn: way } = cut(slot, 0), marks = MARKS[slot.kind].map((l) => l.map(([x, y]) => { const q = way({ x, y }); return { x: q.x + mid.x, y: q.y + mid.y }; }));
+      if (!marks.length) continue;
+      const drawn = new T.Mesh(strips(marks, 0.022), this.chalk);
+      drawn.position.z = floor.position.z + 0.006;
+      this.inside.add(drawn);
+    }
+    const kept: Point[] = [], taken = run.slots.map((s) => cut(s, 0.13).points);
+    for (const slot of run.slots) {
       const ring = shape(cut(slot, 0.115).points);
       ring.holes.push(path(cut(slot, 0.052).points));
       const rim = OFF.clone(), mat = new T.MeshBasicNodeMaterial();
@@ -349,7 +392,13 @@ export class Bay {
       line.position.z = PANEL - AXIS + 0.012;
       line.userData.own = true;
       this.inside.add(line);
-      const { turn, c } = cut(slot, 0), clips = CLIPS[slot.kind].map(([at, out]) => {
+      const { turn, c } = cut(slot, 0), room = CLIPS[slot.kind].filter(([at, out]) => { // no clip where it would sit on another cut-out, or on another clip
+        const o = turn(out), q = turn(at), spot = (along: number, side: number) => ({ x: c.x + q.x + o.x * along - o.y * side, y: c.y + q.y + o.y * along + o.x * side });
+        const hit = [0.14, 0.24, 0.34].some((l) => [-0.1, 0, 0.1].some((w) => { const p = spot(l, w); return taken.some((t, i) => run.slots[i] !== slot && within(p, t)); }));
+        const mid = spot(0.18, 0), free = !hit && kept.every((k) => Math.abs(k.x - mid.x) > 0.33 || Math.abs(k.y - mid.y) > 0.27);
+        if (free) kept.push(mid);
+        return free;
+      }), clips = room.map(([at, out]) => {
         const o = turn(out), q = turn(at), mesh = new T.Mesh(this.clip, this.kit.yellow);
         mesh.userData.keep = true;
         mesh.rotation.z = Math.atan2(o.y, o.x);
@@ -360,7 +409,7 @@ export class Bay {
       this.sockets.push({ slot, rim, clips });
     }
   }
-  private clip = mergeGeometries([block(0, 0, 0, 0.13, 0.2, 0.09, 0.02), block(-0.07, 0, 0.02, 0.06, 0.13, 0.05, 0.01), block(0.1, 0, -0.01, 0.12, 0.1, 0.05, 0.012), block(0.17, 0, -0.14, 0.07, 0.17, 0.32, 0.02)])!;
+  private clip = mergeGeometries([block(0, 0, 0, 0.13, 0.2, 0.09, 0.02), block(-0.07, 0, 0.02, 0.06, 0.13, 0.05, 0.01), block(0.1, 0, -0.01, 0.12, 0.1, 0.05, 0.012), block(0.17, 0, -0.2, 0.07, 0.17, 0.44, 0.02)])!;
 
   private buildPod(k: ReturnType<typeof kit>): void {
     const { pod } = this, add = (g: T.BufferGeometry, m: T.Material, to: T.Object3D = pod) => { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
@@ -383,7 +432,7 @@ export class Bay {
     add(new T.CylinderGeometry(0.8, 1.1, 0.5, 24, 1, true).translate(0, LONG + 1, 0), k.dark);
     add(new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2).translate(0, LONG + 0.81, 0), k.black);
     for (let i = 0; i < 4; i++) { const f = add(block(ROUND + 0.1, LONG + 0.6, 0, 0.55, 0.9, 0.09), blue); f.rotation.y = Math.PI / 4 + (i * Math.PI) / 2; }
-    for (const [s, words] of [[-1, 'SUPPORT WEAPON']] as const) { const m = stencil(words, words.length * 0.105, 0.13, '#e8eef0'); m.position.set(0, s * (BAY.y + 0.15), FLAT + 0.078); pod.add(m); }
+    for (const words of ['SUPPORT WEAPON', 'BACKPACK']) { const m = stencil(words, words.length * 0.105, 0.13, '#e8eef0'); m.position.set(0, -BAY.y - 0.15, FLAT + 0.078); pod.add(m); this.names.push(m); }
 
     // Two curved doors, hinged along the edges of the opening.
     const top = Math.asin(FLAT / ROUND), arc = (r: number, a: number, b: number) => Array.from({ length: 13 }, (_, i) => { const q = a + ((b - a) * i) / 12; return new T.Vector2(Math.cos(q) * r - MOUTH, Math.sin(q) * r - FLAT); });
@@ -470,7 +519,7 @@ export class Bay {
     add(plate(r(w / 2 + 0.03, h / 2, 0.16), 0.2, 0.32, 0.035, [r(w / 2 - 0.1, h / 2 - 0.12, 0.1)]), k.mid);
     const mat = new T.MeshStandardNodeMaterial({ roughness: 0.93, metalness: 0 });
     const g = positionGeometry, rib = smoothstep(0.7, 1, g.y.div(0.11).fract().sub(0.5).abs().mul(2));
-    mat.colorNode = vec3(0.034, 0.037, 0.038).mul(rib.mul(0.6).oneMinus()).mul(patches(g.xy.mul(5)).mul(0.16).add(0.92));
+    mat.colorNode = vec3(0.075, 0.084, 0.088).mul(rib.mul(0.6).oneMinus()).mul(patches(g.xy.mul(5)).mul(0.16).add(0.92));
     const pad = add(new T.PlaneGeometry(w - 0.18, h - 0.22), mat);
     pad.position.z = TRAY; pad.castShadow = false;
     for (const x of [-1, 1]) for (const y of [-1, 1]) add(block(x * (w / 2 - 0.3), y * (h / 2 - 0.06), 0.43, 0.36, 0.07, 0.02, 0.006), k.yellow);

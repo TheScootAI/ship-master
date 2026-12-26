@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DIFFICULTIES, SHARED, type DifficultyId } from '../game/config';
+import { CARGO, DIFFICULTIES, SHARED, type CargoId, type DifficultyId } from '../game/config';
 import { Game, type GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { LaserRun } from '../game/laser';
@@ -154,10 +154,10 @@ export function App() {
     setGame(newGame(level));
     setSheet(null);
   };
-  const rehearse = (what: StrikeKind | 'load') => {
+  const rehearse = (what: StrikeKind | CargoId) => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    if (what === 'load') { g.practiceLoad(); } else g.practice(what);
+    if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
     practice.current = true;
     setGame(g);
     setSheet(null);
@@ -294,7 +294,11 @@ export function App() {
                   ))}
                 </div>
                 <h3>Or practice loading a pod</h3>
-                <div className="practice"><button type="button" className="level" data-load onClick={() => rehearse('load')}><b>Machine Gun</b></button></div>
+                <div className="practice">
+                  {([['machinegun', 'Machine Gun'], ['eat', 'EAT-17'], ['supplypack', 'Supply Pack']] as const).map(([id, label]) => (
+                    <button key={id} type="button" className="level" data-load={id} onClick={() => rehearse(id)}><b>{label}</b></button>
+                  ))}
+                </div>
                 {practice.current && game.lastLoad && <p className="last-run">Last pod: <b>{game.lastLoad.total - game.lastLoad.missing.length} of {game.lastLoad.total}</b> in, {packing(game.lastLoad)}.</p>}
                 {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
               </>}

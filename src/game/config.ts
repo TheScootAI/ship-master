@@ -118,12 +118,16 @@ export const RAIL: Record<DifficultyId, { closest: number; line: (seed: number) 
 };
 
 /**
- * Loading the machine gun pod: seconds before the hatch shuts, how close a part
- * must be to lock in (the inside of a pod is 2.8 wide), what goes in beside the gun, and the
- * most turns any of it needs.
+ * Loading a pod: seconds before the hatch shuts, how close a part must be to lock in
+ * (the inside of a pod is 2.8 wide), and the most turns any small part needs.
  */
-export const LOAD: Record<DifficultyId, { seconds: number; snap: number; small: PartKind[]; taps: number }> = {
-  recruit: { seconds: 16, snap: 0.75, small: ['box'], taps: 2 },
-  standard: { seconds: 14, snap: 0.6, small: ['box', 'belt'], taps: 3 },
-  veteran: { seconds: 13, snap: 0.48, small: ['box', 'box', 'belt'], taps: 3 },
+export const LOAD: Record<DifficultyId, { seconds: number; snap: number; taps: number }> = {
+  recruit: { seconds: 16, snap: 0.75, taps: 2 }, standard: { seconds: 14, snap: 0.6, taps: 3 }, veteran: { seconds: 13, snap: 0.48, taps: 3 },
+};
+/** The stratagems whose pods are loaded by hand, and what goes in beside the gun, the two launchers or the backpack. */
+export type CargoId = 'machinegun' | 'eat' | 'supplypack';
+export const CARGO: Record<CargoId, Record<DifficultyId, PartKind[]>> = {
+  machinegun: { recruit: ['box'], standard: ['box', 'belt'], veteran: ['box', 'box', 'belt'] },
+  eat: { recruit: [], standard: ['rocket'], veteran: ['rocket', 'rocket'] },
+  supplypack: { recruit: ['crate'], standard: ['crate', 'grenade'], veteran: ['crate', 'grenade', 'stim'] },
 };
