@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire or mines a screen width (390, 844, 1440) to run only that one.
+// Add one of loading, Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines or clone a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -16,7 +16,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran', 'slips'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'reinforce']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -776,7 +776,57 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
   await page.context().close();
 }
 
-// 3k. Requisition slips: printed, added to the total, and still there after the page is opened again.
+// 3k. Waking a clone: the plug and every ring are turned with a real finger, and bad memories go with the button. On the small phone they all go in.
+for (const [w, h, touch, all] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 0], [1440, 900, 0, 0]].filter(([w]) => run('clone') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, !!touch), name = `${shots}clone-${w}x${h}`;
+  await page.locator('[data-clone]').click();
+  await page.waitForFunction(() => window.cloneroom?.clone?.twisting && getComputedStyle(document.querySelector('.bench.clone')).opacity === '1', null, { timeout: 60000 });
+  await page.evaluate(() => Object.assign(window.cloneroom.clone, { seconds: 600, slips: [0, 0, 0, 0] })); // a page without a graphics chip is too slow for the real clock
+  await page.screenshot({ path: `${name}-plug.png` });
+  const off = await page.evaluate(() => {
+    const { vat } = window.cloneroom, c = vat.toPage(), top = document.querySelector('.clone .top').getBoundingClientRect().bottom, low = document.querySelector('.clone .bottom').getBoundingClientRect();
+    return [c.x - c.r < 0 && 'cut off left', c.x + c.r > innerWidth && 'cut off right', c.y - c.r < top && 'under the top bar', c.y + c.r > low.top && 'under the button', low.bottom > innerHeight && 'button off the screen', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
+  });
+  assert.deepEqual(off, [], `${w}x${h}`);
+  /** Turns whatever is `share` of the way out, by `by` radians, starting from the side where the finger does not cover the rest. */
+  const turn = async (share, by) => {
+    const c = await page.evaluate(() => window.cloneroom.vat.toPage()), at = (a) => [c.x + Math.cos(a) * c.r * share, c.y + Math.sin(a) * c.r * share], from = Math.PI / 2 - by / 2, n = 10;
+    if (touch) { await page.touch('touchStart', [at(from)]); for (let i = 1; i <= n; i++) await page.touch('touchMove', [at(from + (by * i) / n)]); return page.touch('touchEnd', []); }
+    await page.mouse.move(...at(from)); await page.mouse.down(); for (let i = 1; i <= n; i++) await page.mouse.move(...at(from + (by * i) / n)); await page.mouse.up();
+  };
+  const now = () => page.evaluate(() => {
+    const { clone, vat } = window.cloneroom, m = clone?.memory;
+    if (!clone || clone.ended) return 'over';
+    if (clone.twisting) return { twist: clone.latch };
+    if (!clone.open) return null;
+    const i = m.in.lastIndexOf(false), [a, b] = vat.constructor.edges(m.in.length, i);
+    return { ring: i, share: (a + b) / 2, by: -m.rings[i], good: !['death', 'tanks', 'flower', 'beach'].includes(m.id), seen: m.in.filter(Boolean).length, wide: (b - a) * vat.toPage().r };
+  });
+  let shot = 0, thin = 999, turns = 0;
+  for (let q = await now(); q !== 'over' && turns < 60; q = await now()) {
+    if (!q) { await wait(60); continue; }
+    if (q.twist) { await turn(0.8, q.twist + 0.1); await wait(200); continue; }
+    thin = Math.min(thin, q.wide);
+    if (q.seen === 1 && shot < 2) await page.screenshot({ path: `${name}-${shot++}.png` });
+    if (!q.good && q.seen && !all) { await page.screenshot({ path: `${name}-bad.png` }); await page.locator('.clone .forget')[touch ? 'tap' : 'click'](); continue; }
+    await turn(q.share, q.by + 0.05);
+    turns++;
+  }
+  await page.waitForSelector('.clone .verdict', { timeout: 60000 });
+  await wait(1200);
+  const verdict = await page.locator('.clone .verdict').innerText();
+  await page.screenshot({ path: `${name}-end.png` });
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(verdict, all ? /knows too much/i : /good as new/i);
+  if (!all) assert.match(said, /good as new/);
+  assert.deepEqual(page.errors, []);
+  await page.screenshot({ path: `${name}-sheet.png` });
+  console.log(`ok  clone ${w}x${h}: ${verdict.replace(/\n+/g, ' ')} ${said} ${turns} turns, rings from ${Math.round(thin)} pixels wide`);
+  await page.context().close();
+}
+
+// 3l. Requisition slips: printed, added to the total, and still there after the page is opened again.
 for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   const page = await open(w, h);
   await page.locator('.level', { hasText: 'Standard' }).tap();

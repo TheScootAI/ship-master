@@ -32,10 +32,10 @@ export const fateOf = (m: Memory): { word: string; bad: boolean } =>
 /** One short line of help. */
 export function helpFor(run: CloneRun): string {
   if (run.time < 1.9 || run.ended) return '';
-  if (run.twisting) return 'Turn it like the arrows to lock it.';
+  if (run.twisting) return 'Turn it to lock it.';
   if (!run.memory) return '';
-  if (run.at === 0) return 'Turn the rings until the picture fits.';
-  return 'Line up the good ones. Forget what is bad for morale.';
+  if (run.at === 0) return 'Turn the rings until it fits.';
+  return 'Fit the good ones. Forget the bad.';
 }
 
 const join = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);

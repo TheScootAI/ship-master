@@ -131,7 +131,7 @@ async function shoot(s: Shot): Promise<string[]> {
   let since = 0;
   for (let tick = 0; tick <= Math.round(last * 60); tick++) {
     if (tick) { if (run instanceof CloneRun) { if (s.steer !== 'none') remember(run, s.steer === 'rough'); } else if (run instanceof WireRun && s.steer === 'rough') blunder(run); else if (run instanceof CartRun) wheel(run, s.steer === 'rough'); else if (run instanceof MinesRun) { if (s.steer !== 'none') fill(run, s.steer === 'rough'); } else if (s.steer === 'auto' || run instanceof HeavyRun) { if (run instanceof RearmRun) stock(run); else if (run instanceof WireRun) hand!.step(); else if (run instanceof DrillRun) teach(run); else if (run instanceof LoadRun) pack(run); else steer(run); } run.step(); since += 1 / 60; }
-    const zero = !s.after ? 0 : run instanceof EagleRun && run.droppedAt !== null ? Math.round(run.droppedAt * 60) : Infinity; // times can count from the drop
+    const zero = !s.after ? 0 : run instanceof EagleRun && run.droppedAt !== null ? Math.round(run.droppedAt * 60) : run instanceof CloneRun && run.ended ? Math.round(run.doneAt * 60) : Infinity; // times can count from the drop
     if (tick - zero > Math.round(Math.max(...s.times) * 60)) break;
     const wanted = s.times.some((t) => Math.round(t * 60) === tick - zero);
     const inside = s.leave ? !run.over : true;

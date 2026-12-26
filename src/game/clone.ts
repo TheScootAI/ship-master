@@ -42,7 +42,7 @@ const LATCH = 1.9; // radians from where the plug starts to where it locks
 const COMES = 0.4; // seconds for a memory to come up
 const SHOWS = { loaded: 1.1, forgotten: 1.1 }; // and to go again, with its name on the screen
 const NOTCH = 0.17; // radians from one click of a ring to the next
-const HOSE = 0.5, DOORS = 2.1, AWAY = 2.75, OVER = 4; // seconds after the last memory
+const HOSE = 0.5, DOORS = 2.1, AWAY = 3.5, OVER = 4.7; // seconds after the last memory
 /** Share of the points for speed that you get where there is no clock. */
 const CALM = 0.75;
 
