@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, color, float, mix, positionGeometry, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, attribute, color, float, mix, normalView, positionGeometry, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../game/parts';
 import type { Mark } from '../game/wire';
@@ -34,7 +34,7 @@ export const SHAPES: Record<Mark, Point[][]> = {
 export const INKS: Record<Mark, number> = { ring: 0xe9e4d2, bolt: 0xf4b90c, square: 0xd8301c, triangle: 0x2fae3f, cross: 0x2c6fe0, bars: 0xd64ba4 };
 
 /** Heights: the top of the hull, the capsule on it, and the first ring of the folded mast. */
-export const TOWER = { hull: 7.95, cap: 8.5, ring: 8.72, folded: 0.24, out: 2.35, floor: -1.75, face: 0.72 };
+export const TOWER = { hull: 7.95, cap: 8.5, ring: 8.72, folded: 0.24, out: 1.62, lift: 1.7, floor: -1.75, face: 0.72 };
 const HATCH = { x: 3.1, low: -0.12, high: 7.42 };
 
 export class Tower {
@@ -45,6 +45,7 @@ export class Tower {
   /** Where each cable comes out of the duct. */
   readonly grommets: T.Group[] = [];
   private head = new T.Group();
+  private drum = new T.Group();
   private door = new T.Group();
   private crown = uniform(0);
 
@@ -55,8 +56,9 @@ export class Tower {
   /** `out` is 0 for a folded mast and 1 for one that stands. `shut` closes the hatch. `coils` is how many rings there are. */
   pose(out: number, shut: number, coils: number, crown: number): void {
     const step = TOWER.folded + (TOWER.out - TOWER.folded) * out;
-    this.rings.forEach((r, i) => { r.group.visible = i < coils; r.group.position.y = TOWER.ring + i * step; });
-    this.head.position.y = TOWER.ring + (coils - 1) * step + 0.2 + 0.25 * out;
+    this.rings.forEach((r, i) => { r.group.visible = i < coils; r.group.position.y = TOWER.ring + TOWER.lift * out + i * step; });
+    this.drum.position.y = TOWER.cap - TOWER.lift * (1 - out);
+    this.head.position.y = TOWER.ring + TOWER.lift * out + (coils - 1) * step + 0.2 + 0.25 * out;
     this.door.rotation.y = -2.15 * (1 - shut);
     this.crown.value = crown;
     this.group.updateMatrixWorld(true);
@@ -157,9 +159,18 @@ export class Tower {
     mesh(plate(back, 0.12, 0, 0.02).scale(1.05, 1.022, 1), k.yellow, rear);
     group.add(rear);
 
+    // The drum that lifts the mast out of the hull, in two stages.
+    const { drum } = this;
+    drum.position.z = -0.9;
+    mesh(post([[0.86, -0.2], [0.86, 0.8], [0.8, 0.88], [0, 0.88]]), dark, drum);
+    mesh(Array.from({ length: 10 }, (_, i) => flat(block(0, 0.42, 0.86, 0.16, 0.6, 0.06, 0.02).rotateY((i / 10) * Math.PI * 2))), grey, drum);
+    mesh(post([[0.88, 0.76], [0.88, 0.85]]), k.yellow, drum);
+    mesh(post([[0.62, 0.8], [0.62, 1.5], [0.68, 1.52], [0.68, 1.64], [0.55, 1.72], [0, 1.72]]), pale, drum);
+    group.add(drum);
+
     // The mast: rings that stack up, each on a rod full of thorns.
-    const thorns = Array.from({ length: 9 }, (_, i) => [0, 1, 2, 3].map((a) => flat(new T.ConeGeometry(0.035, 0.42, 5).translate(0, 0.21, 0).rotateZ(-0.95).translate(0.07, 0, 0).rotateY((a * Math.PI) / 2 + (i % 2) * 0.78).translate(0, -0.25 - i * 0.23, 0)))).flat();
-    const rod = mergeGeometries([post([[0.075, 0], [0.075, -TOWER.out]], 10), ...thorns])!, collar = post([[0.12, -0.09], [0.4, -0.07], [0.4, 0.07], [0.12, 0.09]], 28), wound = mergeGeometries([-0.05, 0, 0.05].map((y) => flat(new T.TorusGeometry(0.44, 0.032, 8, 36).rotateX(Math.PI / 2).translate(0, y, 0))))!;
+    const thorns = Array.from({ length: 5 }, (_, i) => [0, 1, 2, 3].map((a) => flat(new T.ConeGeometry(0.055, 0.6, 5).translate(0, 0.3, 0).rotateZ(-0.95).translate(0.07, 0, 0).rotateY((a * Math.PI) / 2 + (i % 2) * 0.78).translate(0, -0.3 - i * 0.27, 0)))).flat();
+    const rod = mergeGeometries([post([[0.13, 0], [0.13, -TOWER.out]], 12), ...thorns])!, collar = post([[0.15, -0.09], [0.54, -0.07], [0.54, 0.07], [0.15, 0.09]], 28), wound = mergeGeometries([-0.05, 0, 0.05].map((y) => flat(new T.TorusGeometry(0.58, 0.036, 8, 40).rotateX(Math.PI / 2).translate(0, y, 0))))!;
     for (let i = 0; i < 6; i++) {
       const g = new T.Group(), glow = uniform(0), coil = finish(0xc8693a, { rough: 0.3, metal: 1, worn: 0.2, bare: 0xffc09a });
       coil.emissiveNode = vec3(0.3, 1.5, 3.6).mul(glow).mul(time.mul(31).add(i * 2).sin().mul(0.08).add(1));
@@ -194,10 +205,10 @@ export class Cable {
     g.setAttribute('far', this.far = new T.BufferAttribute(new Float32Array(n), 1));
     for (let i = 1; i < rings; i++) for (let k = 0; k < AROUND; k++) { const a = (i - 1) * (AROUND + 1) + k, b = a + AROUND + 1; index.push(a, a + 1, b, a + 1, b + 1, b); }
     g.setIndex(index);
-    const m = new T.MeshStandardNodeMaterial({ roughness: 0.42, metalness: 0, side: T.DoubleSide }), far = attribute('far', 'float') as unknown as T.Node<'float'>;
+    const m = new T.MeshStandardNodeMaterial({ roughness: 0.3, metalness: 0, side: T.DoubleSide }), round = normalView.z.max(0).pow(1.4).mul(0.8).add(0.2), far = attribute('far', 'float') as unknown as T.Node<'float'>;
     const band = smoothstep(0.05, 0.04, far.div(0.62).fract().sub(0.5).abs()), rush = far.mul(2.3).sub(time.mul(9)).sin().mul(0.5).add(0.5).pow(5);
     m.colorNode = Fn(() => mix(this.ink, this.ink.mul(0.12), band.mul(0.85)))();
-    m.emissiveNode = Fn(() => mix(this.ink.mul(0.1), mix(this.ink.mul(0.5), vec3(0.1, 0.55, 1.2), rush.mul(0.8).add(0.16)).add(vec3(0.45, 1.5, 2.6).mul(rush)), this.live))();
+    m.emissiveNode = Fn(() => mix(this.ink.mul(0.06), mix(this.ink.mul(0.62), vec3(0.1, 0.55, 1.2), rush.mul(0.85).add(0.08)).mul(round).add(vec3(0.5, 1.6, 2.8).mul(rush).mul(round.pow(2.2))), this.live))();
     this.mesh = new T.Mesh(g, m);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
@@ -246,22 +257,22 @@ export function socket(mark: Mark, order: number, k: Kit): { group: T.Group; tag
   mesh(shape.map((o) => plate(o.map((p) => ({ x: p.x * s, y: p.y * s })), 0.03, 0.09, 0)), ink, group);
   mesh(shape.map((o) => plate(o.map((p) => ({ x: p.x * s * 0.62, y: p.y * s * 0.62 })), 0.03, 0.1, 0)), k.black, group);
   const face = new T.MeshStandardMaterial({ color: 0xf0b90d, roughness: 0.5, emissive: 0xf0b90d, emissiveIntensity: 0.32 });
-  mesh([plate(rect(0, 0.79, 0.25, 0.22, 0.05), 0.08, 0.1, 0.015)], face, group);
-  mesh([block(0, 0.56, 0.05, 0.12, 0.12, 0.06, 0.01)], k.steel, group);
+  mesh([plate(rect(0, 0.79, 0.25, 0.22, 0.05), 0.08, 0.26, 0.015)], face, group);
+  mesh([block(0, 0.6, 0.13, 0.12, 0.16, 0.24, 0.01)], k.steel, group);
   const n = stencil(String(order + 1), 0.4, 0.42, '#14110a', 800);
-  n.position.set(0, 0.79, 0.15);
+  n.position.set(0, 0.79, 0.31);
   group.add(n);
   return { group, tag: face };
 }
 
 /** One post of a spark gap: a brass ball on a porcelain foot. */
-export function electrode(k: Kit): { group: T.Group; charge: ReturnType<typeof uniform<'float', number>> } {
-  const group = new T.Group(), charge = uniform(0), ball = finish(0xd9a03c, { rough: 0.24, metal: 1, worn: 0.2, bare: 0xffe2a0 });
-  ball.emissiveNode = vec3(0.35, 1.3, 2.6).mul(charge);
+export function electrode(k: Kit): { group: T.Group; charge: ReturnType<typeof uniform<'float', number>>; warn: ReturnType<typeof uniform<'float', number>> } {
+  const group = new T.Group(), charge = uniform(0), warn = uniform(0), ball = finish(0xd9a03c, { rough: 0.24, metal: 1, worn: 0.2, bare: 0xffe2a0 });
+  ball.emissiveNode = vec3(0.35, 1.3, 2.6).mul(charge).add(vec3(3.2, 0.85, 0.05).mul(warn));
   mesh(knob([[0.12, 0.3], [0.17, 0.27], [0.13, 0.24], [0.2, 0.2], [0.15, 0.17], [0.23, 0.12], [0.18, 0.09], [0.25, 0.04], [0.25, 0]], 0, 0, 26), finish(0xd9d6c8, { rough: 0.22, metal: 0, worn: 0 }), group);
   mesh(flat(new T.SphereGeometry(0.145, 22, 16).translate(0, 0, 0.36)), ball, group);
   mesh(plate(disc(0.33), 0.03, 0.015, 0.008), k.steel, group);
-  return { group, charge };
+  return { group, charge, warn };
 }
 
 export const HOME_Z = 0.3, SEAT_Z = 0.34, HELD_Z = 1.05;

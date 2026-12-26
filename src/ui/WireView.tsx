@@ -16,7 +16,7 @@ function burn(g: CanvasRenderingContext2D, x: number, y: number, size: number, s
     for (let i = 0; i < 5; i++) {
       a += (r.next() - 0.5) * 0.8;
       const nx = x + Math.cos(a) * l, ny = y + Math.sin(a) * l;
-      for (const [ink, thick] of [['rgba(4,6,8,.6)', w * 2.6], ['rgba(190,228,255,.75)', w]] as const) { g.strokeStyle = ink; g.lineWidth = thick; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); }
+      for (const [ink, thick] of [['rgba(70,150,255,.16)', w * 4], ['rgba(200,232,255,.7)', w * 0.8]] as const) { g.strokeStyle = ink; g.lineWidth = thick; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); }
       x = nx; y = ny; w *= 0.86;
       if (deep < 3) for (const s of [-1, 1]) if (r.next() < 0.62) grow(x, y, a + s * (0.45 + r.next() * 0.5), l * 0.62, w * 0.66, deep + 1);
     }
@@ -73,7 +73,7 @@ export function WireView({ game, workshop, paused, onPause }: Props) {
       const age = z ? run.time - z.at : 9, k = Math.max(0, 1 - age / 0.8);
       flash.current!.style.opacity = String((still ? 0.25 : 0.6) * k ** 3);
       el.classList.toggle('jolted', age < 0.5 && !still);
-      burns.style.opacity = String(run.doneAt < Infinity ? Math.max(0, 0.55 - (run.time - run.doneAt)) : 0.55 + 0.45 * k);
+      burns.style.opacity = String(run.doneAt < Infinity ? Math.max(0, 0.3 - (run.time - run.doneAt)) : 0.24 + 0.76 * Math.max(0, 1 - age / 1.6));
     };
     raf = requestAnimationFrame(frame);
     // The hatch is framed to fit between the readouts, wherever this phone puts them.

@@ -55,7 +55,7 @@ const FAST = 26; // units a second, for a plug that follows a finger
 const PUSH = 4.2; // by keyboard
 const REACH = 0.85; // a finger this close to a plug picks it up
 const APART = { wire: 0.5, socket: 0.8, live: 0.56, home: 0.6, post: 0.34 }; // how far a loose cable keeps from things
-const MAST = 1.05, FIRST = 2.1; // seconds from the end until the mast is up, and until the first bolt
+const MAST = 1.5, FIRST = 2.6; // seconds from the end until the mast is up, and until the first bolt
 const SPOTS = { bot: [0, 1, 2], diver: 3 };
 
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -179,7 +179,7 @@ export class WireRun {
   grab(x: number, y: number): Wire | null {
     if (!this.open || this.held || this.stunned) return null;
     const at = { x, y }, w = this.wires.filter((q) => q.state !== 'in').sort((a, b) => far(a.plug, at) - far(b.plug, at))[0];
-    if (w && far(w.plug, at) <= REACH) return this.take(w);
+    if (w && far(w.plug, at) <= REACH) { this.take(w); this.eye = null; return w; } // a finger needs no ring to show which one it is on
     const { last } = this;
     if (last && this.live(last) && far(last.plug, at) < 0.45) this.pullOut(last);
     return null;
