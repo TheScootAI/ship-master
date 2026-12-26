@@ -7,17 +7,19 @@ import { LaserRun } from '../game/laser';
 import { DrillRun } from '../game/drill';
 import { CartRun } from '../game/cart';
 import { LoadRun } from '../game/load';
+import { COMES, RearmRun } from '../game/rearm';
 import { Bay } from './bay';
 import { Battlefield } from './battlefield';
 import { BridgeScene, type ViewRect } from './bridge';
 import { Hall } from './hall';
+import { Hangar } from './hangar';
 import { Range } from './range';
 
-export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range';
+export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar';
 
 /**
  * Draws the places in the game with one renderer: the bridge, the ground as
- * the gunship monitor sees it, the pod bay, the hall that leads to it, and the firing range. Uses WebGPU, or WebGL 2 where a
+ * the gunship monitor sees it, the pod bay, the hall that leads to it, the firing range, and the Eagle's hangar. Uses WebGPU, or WebGL 2 where a
  * browser does not have it.
  */
 export class Stage {
@@ -26,13 +28,15 @@ export class Stage {
   readonly bay = new Bay();
   readonly hall = new Hall();
   readonly range = new Range();
+  readonly hangar = new Hangar();
   private roomView: T.RenderPipeline;
   private fieldView: T.RenderPipeline;
   private bayView: T.RenderPipeline;
   private hallView: T.RenderPipeline;
   private rangeView: T.RenderPipeline;
+  private hangarView: T.RenderPipeline;
   /** Which one the crew monitor shows while the camera is on its way. */
-  private place: 'field' | 'bay' | 'hall' | 'range' = 'field';
+  private place: 'field' | 'bay' | 'hall' | 'range' | 'hangar' = 'field';
   /** What the crew monitor shows while the camera flies up to it. */
   private feed = new T.RenderTarget(738, 504, { type: T.HalfFloatType, samples: 4 });
   private size = { w: 1, h: 1 };
@@ -82,6 +86,7 @@ export class Stage {
     this.bayView = new T.RenderPipeline(renderer, vec4(indoors(this.bay.scene, this.bay.camera), 1));
     this.hallView = new T.RenderPipeline(renderer, vec4(indoors(this.hall.scene, this.hall.camera), 1));
     this.rangeView = new T.RenderPipeline(renderer, vec4(indoors(this.range.scene, this.range.camera, 0.34), 1));
+    this.hangarView = new T.RenderPipeline(renderer, vec4(indoors(this.hangar.scene, this.hangar.camera), 1));
   }
 
   resize(w: number, h: number, view: ViewRect, pixelRatio: number): void {
@@ -97,7 +102,7 @@ export class Stage {
    * Draws over the page, so draw the bridge again right after.
    */
   warmUp(place: Place): void {
-    this.place = place === 'bay' || place === 'hall' || place === 'range' ? place : 'field';
+    this.place = place === 'bay' || place === 'hall' || place === 'range' || place === 'hangar' ? place : 'field';
     if (place === 'hall') {
       const trip = new CartRun('veteran', 1, '');
       this.hall.resize(this.size.w, this.size.h);
@@ -108,6 +113,12 @@ export class Stage {
       this.range.resize(this.size.w, this.size.h, drill);
       this.range.update(drill, 0, true);
       this.range.showEverything(drill);
+    } else if (place === 'hangar') {
+      const visit = new RearmRun('veteran', 1);
+      visit.time = COMES;
+      this.hangar.resize(this.size.w, this.size.h);
+      this.hangar.update(visit, 0, true);
+      this.hangar.showEverything();
     } else if (place === 'bay') {
       const pod = new LoadRun('veteran', 1, '');
       this.bay.resize(this.size.w, this.size.h, pod);
@@ -123,21 +134,22 @@ export class Stage {
     this.view.render();
     this.range.hide();
   }
-  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView }[this.place]; }
+  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, hangar: this.hangarView }[this.place]; }
 
   /**
-   * Draws one frame: the ground, the hall, the pod bay or the range while a run fills the screen, and the bridge otherwise.
+   * Draws one frame: the ground, the hall, the pod bay, the range or the hangar while a run fills the screen, and the bridge otherwise.
    * `still` is for people who asked for less motion.
    */
-  draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | null): void {
-    const { room, field, bay, hall, range, renderer } = this;
+  draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | RearmRun | null): void {
+    const { room, field, bay, hall, range, hangar, renderer } = this;
     room.zoom(!!run, dt, still, this.feedMap);
     if (run) {
       const pod = run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
-      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : 'field';
+      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : 'field';
       if (pod) { bay.resize(this.size.w, this.size.h, pod); bay.update(pod, dt, still); }
       else if (run instanceof CartRun) { hall.resize(this.size.w, this.size.h); hall.update(run, dt, still); }
       else if (run instanceof DrillRun) { range.resize(this.size.w, this.size.h, run); range.update(run, dt, still); }
+      else if (run instanceof RearmRun) { hangar.resize(this.size.w, this.size.h); hangar.update(run, dt, still); }
       else if (!(run instanceof LoadRun)) { field.resize(this.size.w, this.size.h, run); field.update(run, still); }
       if (room.zoomedIn) {
         this.settled.value = still ? 1 : Math.min(1, this.settled.value + dt * 3);

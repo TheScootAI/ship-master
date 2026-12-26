@@ -14,6 +14,8 @@ The Machine Gun Sentry (green) has to learn who to shoot first. Steel plates of 
 
 Every call pays requisition slips: for the right stratagem, for being quick, for a streak, and for how well its mini-game went (the `score` in its result, 0 to 1). The wrong stratagem pays nothing, and practice pays half. The total is kept on the phone. The rates are `PAY` in the config, and a new mini-game only has to end with `settle(score)` in `src/game/game.ts`.
 
+The bonus round is reloading an Eagle. It comes home empty and asks for one to three kinds of ammunition, as many loads of each as an Eagle carries in Helldivers 2 (one more on Veteran, for the bigger weapons bay). All eight kinds lie mixed up on the deck: drag the right ones onto the wings before it has to leave. Nothing in a shift starts it yet, so play it from the start screen. The plane, the ammunition and its signs are Ship Master's own designs.
+
 - `src/game` is the game itself: plain TypeScript, seeded, fixed time step, no browser code.
 - `src/game/config.ts` holds every tuning number.
 - `src/data/stratagems.json` holds the stratagems. Adding one needs no code.

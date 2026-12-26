@@ -18,6 +18,8 @@ import { PaySlip, Purse } from './PaySlip';
 import { Rack, type RackHandle } from './Rack';
 import { CartView } from './CartView';
 import { DrillView } from './DrillView';
+import { RearmView } from './RearmView';
+import { stocked } from './rearm';
 import { schooling } from './drill';
 import { LoadView } from './LoadView';
 import { packing } from './loading';
@@ -149,6 +151,7 @@ export function App() {
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
+      if (game.rearm) { if (e.key === 'Escape') setSheet('paused'); return; } // loads are dragged
       if (game.drill) { // from plate to plate, and shoot
         if (dir) { e.preventDefault(); game.drill.look(+(dir === 'right') - +(dir === 'left'), +(dir === 'up') - +(dir === 'down')); }
         else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { if (game.drill.eye) game.drill.shoot(game.drill.eye); else game.drill.look(0, 0); } }
@@ -186,10 +189,10 @@ export function App() {
     setSlip(null);
     setSheet(null);
   };
-  const rehearse = (what: StrikeKind | CargoId | 'drill') => {
+  const rehearse = (what: StrikeKind | CargoId | 'drill' | 'rearm') => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    if (what === 'drill') g.practiceDrill(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
+    if (what === 'rearm') g.practiceRearm(); else if (what === 'drill') g.practiceDrill(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
     practice.current = true;
     setGame(g);
     setSlip(null);
@@ -212,7 +215,7 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill ? ' drilling' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running} view={view} pulse={pulse} onStage={setStage} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -295,6 +298,8 @@ export function App() {
       {stage && <CartView game={game} hall={stage.hall} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <DrillView game={game} range={stage.range} paused={!running} onPause={() => setSheet('paused')} />}
 
+      {stage && <RearmView game={game} hangar={stage.hangar} paused={!running} onPause={() => setSheet('paused')} />}
+
       <Captions />
       {slip?.practice && paper}
       {sheet && (
@@ -343,8 +348,11 @@ export function App() {
                   ))}
                   <button type="button" className="level" data-drill onClick={() => rehearse('drill')}><b>Sentry</b></button>
                 </div>
+                <h3>Or play the bonus round</h3>
+                <div className="practice"><button type="button" className="level" data-rearm onClick={() => rehearse('rearm')}><b>Reload the Eagle</b></button></div>
                 {practice.current && game.lastLoad && <p className="last-run">Last pod: <b>{game.lastLoad.total - game.lastLoad.missing.length} of {game.lastLoad.total}</b> in, {packing(game.lastLoad)}.</p>}
                 {practice.current && game.lastDrill && <p className="last-run">Last sentry: <b>{game.lastDrill.taught} of {game.lastDrill.total} bots</b>{game.lastDrill.grudges.length ? `, ${schooling(game.lastDrill)}` : ', no divers'}.</p>}
+                {practice.current && game.lastRearm && <p className="last-run">Last Eagle: <b>{game.lastRearm.loaded} of {game.lastRearm.total}</b> loads, {stocked(game.lastRearm)}.</p>}
                 {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
               </>}
             </div>

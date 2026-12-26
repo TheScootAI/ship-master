@@ -8,6 +8,7 @@ import { LoadRun, type LoadEvent, type LoadResult } from './load';
 import type { PartKind } from './parts';
 import { payFor, type Answer, type Pay } from './pay';
 import { RailRun } from './rail';
+import { RearmRun, type RearmEvent, type RearmResult } from './rearm';
 import { Rng } from './rng';
 import { RhythmRun } from './rhythm';
 import { SalvoRun } from './salvo';
@@ -56,7 +57,7 @@ export interface Drop {
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -77,6 +78,9 @@ export class Game {
   /** The sentry being taught, if any. Its pod launches when that is done. */
   drill: DrillRun | null = null;
   lastDrill: (DrillResult & { requestId: number }) | null = null;
+  /** The Eagle being reloaded, if any. A bonus round: nothing in a shift starts it yet. */
+  rearm: RearmRun | null = null;
+  lastRearm: RearmResult | null = null;
   /** The pod that has just landed. */
   landed: Drop | null = null;
   /** Off where there is nothing to show them on. */
@@ -116,7 +120,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm); }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
@@ -128,6 +132,7 @@ export class Game {
       else if (this.load) this.stepLoad(this.load);
       else if (this.cart) this.stepLoad(this.cart);
       else if (this.drill) this.stepDrill(this.drill);
+      else if (this.rearm) this.stepRearm(this.rearm);
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
@@ -212,6 +217,22 @@ export class Game {
   practiceDrill(): void {
     this.startDrill(this.active.diver, 0);
     this.changed('switch');
+  }
+
+  /** The bonus round: an Eagle comes home and has to be loaded again. */
+  practiceRearm(): void {
+    this.lastRearm = null;
+    this.rearm = new RearmRun(this.difficulty, this.rng.int(2 ** 31), this.wide);
+    this.changed('switch');
+  }
+
+  private stepRearm(rearm: RearmRun): void {
+    for (const e of rearm.step()) this.changed(e);
+    if (!rearm.over) return;
+    this.lastRearm = rearm.result;
+    this.rearm = null;
+    this.changed('run-done');
+    this.settle(this.lastRearm.score);
   }
 
   private startDrill(diver: string, requestId: number): void {

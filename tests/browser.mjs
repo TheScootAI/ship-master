@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
 // Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, cart, drill, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, load, cart or drill a screen width (390, 844, 1440) to run only that one.
+// and after strikes, airburst, gatling, eagle, load, cart, drill or rearm a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -461,6 +461,50 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
   assert.match(said, /\d of 6 in|\d of \d in/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  cart ${w}x${h}: ${said.replace(/\n/g, ' ')}`);
+  await page.context().close();
+}
+
+// The bonus round: an Eagle to reload. One wrong load first, and then all the right ones, dragged by hand.
+for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('rearm') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}rearm-${w}x${h}`;
+  await page.locator('[data-rearm]').click();
+  await page.waitForFunction(() => window.deck?.rearm?.open && getComputedStyle(document.querySelector('.bench.rearm')).opacity === '1', null, { timeout: 60000 });
+  await page.screenshot({ path: `${name}-start.png` });
+  /** Something to drag, and where to. The clock is held, because a page without a graphics chip draws too slowly for it. */
+  const next = (right) => page.evaluate((right) => {
+    const { rearm, hangar } = window.deck;
+    if (!rearm?.open) return null;
+    rearm.time = 3;
+    const spot = rearm.pylons.find((p) => !p.ammo), to = hangar.toPage({ x: spot.x, y: spot.y, z: 0.78 }), all = [...rearm.ammo].sort((a, b) => b.layer - a.layer);
+    for (const wanted of [true, false]) for (const a of all) { // the right one if it can be reached, or else whatever lies on top
+      if (a.pylon || (wanted && rearm.wants(a.kind) !== right)) continue;
+      const at = hangar.toPage(a), hit = rearm.grab(hangar.ray(at.x, at.y));
+      rearm.held = null;
+      if (hit === a) return { from: [at.x, at.y], to: wanted ? [to.x, to.y + 44] : [a.x > 0 ? 60 : innerWidth - 60, innerHeight - 90], id: a.id, wanted, low: at.y > document.querySelector('.bench.rearm .bottom').getBoundingClientRect().top };
+    }
+  }, right);
+  const drag = async ({ from, to, low }) => { assert.ok(!low, 'a load lies under the readouts'); await page.touch('touchStart', [from]); for (let i = 1; i <= 8; i++) { await page.touch('touchMove', [[from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]]); await wait(30); } await wait(120); };
+  const bad = await next(false);
+  await drag(bad);
+  await page.screenshot({ path: `${name}-wrong.png` });
+  await page.touch('touchEnd', []);
+  assert.equal(await page.evaluate(() => window.deck.rearm.wrong), 1, 'the wrong load was not turned down');
+  for (let n = 0; n < 40; n++) {
+    const go = await next(true);
+    if (!go) break;
+    await drag(go);
+    if (n === 1) await page.screenshot({ path: `${name}-carry.png` });
+    await page.touch('touchEnd', []);
+    await wait(350);
+  }
+  await page.waitForSelector('.rearm .verdict', { timeout: 30000 });
+  const said = await page.locator('.rearm .verdict').innerText();
+  assert.match(said, /All \d on/);
+  await page.screenshot({ path: `${name}-end.png` });
+  await page.waitForSelector('.card', { timeout: 60000 });
+  assert.match(await page.locator('.last-run').innerText(), /Last Eagle/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  rearm ${w}x${h}: ${said.replace(/\n+/g, '. ')}`);
   await page.context().close();
 }
 

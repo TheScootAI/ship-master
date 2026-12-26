@@ -28,7 +28,7 @@ describe('the order', () => {
       expect(run.ammo.length).toBe(lying);
       for (const a of run.ammo) {
         expect(Math.abs(a.x)).toBeLessThan(deckHalf(a.z)); expect(a.z).toBeGreaterThan(DECK.back - 0.01); expect(a.z).toBeLessThan(DECK.front + 0.01);
-        expect(a.y).toBeGreaterThanOrEqual(AMMO[a.kind].round - 1e-6); expect(a.y).toBeLessThan(3); expect(Math.abs(a.pitch)).toBeLessThan(0.6);
+        expect(a.y).toBeGreaterThanOrEqual(AMMO[a.kind].round - 1e-6); expect(a.y).toBeLessThan(2.5); expect(Math.abs(a.pitch)).toBeLessThan(0.6);
       }
     }
   });

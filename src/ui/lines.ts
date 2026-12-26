@@ -44,6 +44,10 @@ export const LINES = {
   crew: {
     hey: ['Hey! Watch the cart!', 'My toes! They were my best ones!', 'I was walking here, Ship Master!'],
     crash: ['Mind the furniture!', 'That was only slightly expensive!'],
+    home: ['Bird\'s home, and she\'s hungry!', 'Clear the deck! Coming in empty!'],
+    notthat: ['Not that one! Read the paint!', 'That is not on the list.'],
+    full: ['Wings are full! Get her out of here!', 'Fully loaded! Stand clear of the hot end!'],
+    unready: ['She\'s leaving half dressed!', 'Out of time! Somebody tell her to bluff!'],
     lost: ['We lost one! Keep going!', 'Something fell off! Something important!'],
   },
   eagle: {

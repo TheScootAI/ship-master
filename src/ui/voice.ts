@@ -82,6 +82,9 @@ export function comment(e: GameEvent, game: Game): void {
     case 'cart-bump': return say('crew', 'crash');
     case 'cargo-off': return say('crew', 'lost', Rank.Chatter);
     case 'ask-no': return say('ship', 'cancelled', Rank.Alert);
+    case 'ammo-no': return say('crew', 'notthat', Rank.Alert);
+    case 'eagle-full': return say('crew', 'full', Rank.Alert);
+    case 'eagle-off': if (game.rearm!.result.seconds === null) say('crew', 'unready', Rank.Alert); return;
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'diver-burned': return say(by(run!.divers.find((d) => d.burnedAt === run!.time)!.name), 'hit', Rank.Alert);
@@ -103,6 +106,7 @@ export function comment(e: GameEvent, game: Game): void {
 export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
   if (game.load) return say('ship', game.load.cargo, rank);
+  if (game.rearm) return say('crew', 'home', rank);
   if (game.drill) return say('ship', 'sentry', rank);
   if (game.cart) return say('ship', 'supplypack', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);

@@ -210,6 +210,15 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .eye { position: absolute; left: 0; top: 0; border: 3px solid var(--lit); border-radius: 6px; box-shadow: 0 0 10px #000; opacity: 0; pointer-events: none; }
 .bench.drill .verdict { border-color: #6fd65a; inset: 34% 0 auto; margin-inline: auto; translate: none; max-width: calc(100% - 40px); animation: rise .25s .4s ease-out backwards; } .bench.drill .verdict.bad { border-color: #ff6a4d; }
 .drilling.console > .caption { top: auto; right: 0; max-width: min(calc(100% - 28px), 560px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 48px); }
+/* The hangar: the order is on a card under the clock, and the loads are dragged onto the wings. */
+.rearm .oops { color: #ff8468; font-weight: 700; }
+.wants { flex-basis: 100%; display: flex; gap: 6px; margin: 7px 0 0; padding: 0; list-style: none; text-shadow: none; }
+.wants li { flex: 1 1 0; min-width: 0; max-width: 60%; margin-inline: auto; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 5px 4px 6px; border-radius: 5px; background: #12171ae6; box-shadow: inset 0 0 0 1.5px var(--mid); transition: background .2s, box-shadow .2s; }
+.wants svg { height: 24px; max-width: 100%; } .wants b { font-size: 15px; line-height: 1; white-space: nowrap; }
+.wants .pips { display: flex; gap: 4px; font-size: 0; } .wants .pips i { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--mid); } .wants .pips .on { background: #6fd65a; box-shadow: none; animation: rise .2s ease-out; }
+.wants .done { background: #17331be6; box-shadow: inset 0 0 0 2px #6fd65a; }
+.bench.rearm .verdict { border-color: #6fd65a; inset: 43% 0 auto; margin-inline: auto; translate: none; max-width: calc(100% - 40px); animation: rise .25s ease-out backwards; } .bench.rearm .verdict.bad { border-color: #ff6a4d; }
+@media (max-width: 350px) { .rearm .top strong { font-size: 17px; } .wants b { font-size: 13px; } .wants svg { height: 19px; } }
 @keyframes call { from { opacity: 0; margin-top: 12px; } 12%, 65% { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -8px; } }
 /* The backpack: a cart to steer through the hall, and a computer that wants to be sure. */
 .console > .cart { cursor: ew-resize; } .cart .dark { position: absolute; inset: 0; background: #050708; opacity: 0; }

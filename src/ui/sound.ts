@@ -278,6 +278,13 @@ export function play(e: GameEvent, step = 0): void {
     case 'ask': [784, 587].forEach((f, i) => tone(f, f, i * 0.09, 0.12, 'triangle', 0.18)); return;
     case 'ask-yes': return tone(880, 1175, 0, 0.09, 'triangle', 0.18);
     case 'ask-no': tone(220, 110, 0, 0.4, 'sawtooth', 0.12); return tone(165, 82, 0.05, 0.4, 'square', 0.08);
+    case 'eagle-in': rush(900, 120, 0, 0.7, 0.5); [0.02, 0.11].forEach((t) => { tone(120, 52, t, 0.2, 'square', 0.24); rush(4200, 900, t, 0.06, 0.3); }); return; // two clamps
+    case 'ammo-up': tone(240, 360, 0, 0.08, 'triangle', 0.16); return rush(2200, 700, 0, 0.1, 0.18);
+    case 'ammo-down': tone(210, 96, 0, 0.16, 'triangle', 0.26); return rush(1900, 240, 0, 0.12, 0.34); // a hollow clonk, and it had better not be more
+    case 'ammo-in': rush(2600, 150, 0, 0.2, 0.55); tone(140, 50, 0, 0.2, 'square', 0.26); [0.09, 0.15].forEach((t) => tone(1650, 950, t, 0.03, 'square', 0.09)); return tone(784, 784, 0.14, 0.2, 'triangle', 0.13);
+    case 'ammo-no': [0, 0.13].forEach((t) => tone(165, 150, t, 0.11, 'sawtooth', 0.16)); return rush(1500, 200, 0, 0.12, 0.35);
+    case 'eagle-full': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.12 + i * 0.08, 0.2, 'triangle', 0.16)); return;
+    case 'eagle-off': rush(260, 3400, 0, 0.55, 0.5); rush(3200, 70, 0.4, 2, 0.85); return tone(70, 34, 0.1, 1.4, 'sawtooth', 0.18);
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
     case 'paid': case 'unpaid': // the printer feeds it out a line at a time, then the stamp comes down
       for (let i = 0; i < 6; i++) { rush(5200, 2600, i * 0.065, 0.05, 0.13); tone(390 + (i % 2) * 60, 380, i * 0.065, 0.045, 'square', 0.035); }

@@ -29,16 +29,16 @@ export interface Want { kind: AmmoId; loads: number; in: number }
 export interface RearmResult { order: Want[]; loaded: number; total: number; wrong: number; /** Null if it had to leave without some. */ seconds: number | null; score: number }
 
 export const COMES = 1.7; // seconds until the Eagle hangs in its clamps
-const CLAMPS = 0.7, LEAVES = 2.6; // from the last load to the engines, and on to the end
+const CLAMPS = 0.7, LEAVES = 3.2; // from the last load to the engines, and on to the end
 const HANG = 0.62; // how far in front of the wings the loads hang
 const CATCH = 0.5, REACH = 0.95; // meters from a free spot: goes on by itself, and still counts when you let go
 const FALL = 16;
-export const DECK = { back: 1.75, front: 7.6 };
+export const DECK = { back: 1.9, front: 8.6 };
 /** Half the width of the deck you can see, `z` meters in front of the Eagle. */
 export const deckHalf = (z: number): number => 3.75 - 0.2 * z;
 /** Where the loads hang on each side, for that many on a side. */
 const SIDES: Record<number, number[]> = { 1: [2.2], 2: [1.5, 2.9], 3: [1.25, 2.2, 3.15], 4: [1.14, 1.93, 2.72, 3.51] };
-const HEAPS = [{ x: -1.85, z: 2.75 }, { x: 1.8, z: 2.9 }, { x: -1.2, z: 5.35 }, { x: 1.25, z: 5.7 }];
+const HEAPS = [{ x: -1.8, z: 3.1 }, { x: 1.75, z: 3.3 }, { x: -1.25, z: 6.1 }, { x: 1.2, z: 6.6 }];
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** Its middle line, along the deck: forward is the way its nose points. */
@@ -99,16 +99,21 @@ export class RearmRun {
       if (kind !== 'heavy' || kinds.filter((k) => k === 'heavy').length < 2) kinds.push(kind);
     }
     rng.shuffle(kinds).forEach((kind, i) => {
-      const heap = HEAPS[i % HEAPS.length], a = rng.next() * Math.PI * 2, far = 0.95 * Math.sqrt(rng.next());
-      const one: Ammo = {
-        id: i, kind, x: heap.x + Math.cos(a) * far * 1.05, y: 0, z: heap.z + Math.sin(a) * far * 1.1, yaw: (rng.next() - 0.5) * 2 + rng.int(2) * Math.PI, pitch: 0, roll: (rng.next() - 0.5) * 0.9,
-        layer: this.layers++, rest: { y: 0, pitch: 0 }, speed: 0, up: 0, pylon: null, inAt: 0,
-      };
-      this.keepIn(one);
-      this.ammo.push(one);
+      const heap = HEAPS[i % HEAPS.length];
+      let best: Ammo | null = null;
+      for (let tries = 0; tries < 3; tries++) { // a heap, not a tower: it rolls to the lowest of a few places
+        const a = rng.next() * Math.PI * 2, far = 1.15 * Math.sqrt(rng.next());
+        const one: Ammo = {
+          id: i, kind, x: heap.x + Math.cos(a) * far, y: 0, z: heap.z + Math.sin(a) * far * 1.1, yaw: (rng.next() - 0.5) * 2 + rng.int(2) * Math.PI, pitch: 0, roll: (rng.next() - 0.5) * 0.9,
+          layer: i, rest: { y: 0, pitch: 0 }, speed: 0, up: 0, pylon: null, inAt: 0,
+        };
+        this.keepIn(one);
+        one.rest = this.restOf(one, this.ammo);
+        if (!best || one.rest.y < best.rest.y) best = one;
+      }
+      this.ammo.push({ ...best!, y: best!.rest.y, pitch: best!.rest.pitch });
     });
-    this.settle();
-    for (const a of this.ammo) { a.y = a.rest.y; a.pitch = a.rest.pitch; }
+    this.layers = kinds.length;
   }
 
   /** Keeps all of it on the part of the deck you can see. */
@@ -119,37 +124,40 @@ export class RearmRun {
     a.x = clamp(a.x, -room, room);
   }
 
-  /** Works out how everything on the deck lies, from the bottom up. Each one rests on whatever is highest on both sides of its middle. */
+  /** Works out how everything on the deck lies, from the bottom up. */
   private settle(): void {
     const lying = this.ammo.filter((a) => !a.pylon && a !== this.held).sort((a, b) => a.layer - b.layer);
-    lying.forEach((a, i) => {
-      const r = AMMO[a.kind].round, h = half(a), way = along(a), STEPS = 8, props: { s: number; y: number }[] = [];
-      for (let k = 0; k <= STEPS; k++) {
-        const s = -h + (2 * h * k) / STEPS, x = a.x + way.x * s, z = a.z + way.z * s;
-        let y = r;
-        for (let j = 0; j < i; j++) {
-          const b = lying[j], q = along(b), hb = half(b), t = clamp((x - b.x) * q.x + (z - b.z) * q.z, -hb, hb), reach = r + AMMO[b.kind].round;
-          const gap = Math.hypot(x - b.x - q.x * t, z - b.z - q.z * t);
-          if (gap < reach) y = Math.max(y, b.rest.y + Math.tan(b.rest.pitch) * t + Math.sqrt(reach ** 2 - gap ** 2));
-        }
-        props.push({ s, y });
+    lying.forEach((a, i) => { a.rest = this.restOf(a, lying.slice(0, i)); });
+  }
+
+  /** How one lies on the others: on whatever is highest on both sides of its middle. */
+  private restOf(a: Ammo, below: Ammo[]): Ammo['rest'] {
+    const r = AMMO[a.kind].round, h = half(a), way = along(a), STEPS = 8, props: { s: number; y: number }[] = [];
+    for (let k = 0; k <= STEPS; k++) {
+      const s = -h + (2 * h * k) / STEPS, x = a.x + way.x * s, z = a.z + way.z * s;
+      let y = r;
+      for (const b of below) {
+        const q = along(b), hb = half(b), t = clamp((x - b.x) * q.x + (z - b.z) * q.z, -hb, hb), reach = r + AMMO[b.kind].round;
+        const gap = Math.hypot(x - b.x - q.x * t, z - b.z - q.z * t);
+        if (gap < reach) y = Math.max(y, b.rest.y + Math.tan(b.rest.pitch) * t + Math.sqrt(reach ** 2 - gap ** 2));
       }
-      // The line that lies on top of all of them and is lowest in the middle.
-      let best = { y: Infinity, slope: 0 };
-      for (const p of props) for (const q of props) {
-        if (p.s > 0 || q.s < 0 || p.s === q.s) continue;
-        const slope = (q.y - p.y) / (q.s - p.s), y = p.y - slope * p.s;
-        if (y < best.y && props.every((o) => o.y <= y + slope * o.s + 1e-6)) best = { y, slope };
-      }
-      // Steeper than this it would slide off, so it lies a little higher and flatter.
-      const slope = clamp(best.slope, -0.55, 0.55);
-      if (slope !== best.slope) best = { slope, y: Math.max(...props.map((o) => o.y - slope * o.s)) };
-      a.rest = { y: best.y, pitch: Math.atan(best.slope) };
-    });
+      props.push({ s, y });
+    }
+    // The line that lies on top of all of them and is lowest in the middle.
+    let best = { y: Infinity, slope: 0 };
+    for (const p of props) for (const q of props) {
+      if (p.s > 0 || q.s < 0 || p.s === q.s) continue;
+      const slope = (q.y - p.y) / (q.s - p.s), y = p.y - slope * p.s;
+      if (y < best.y && props.every((o) => o.y <= y + slope * o.s + 1e-6)) best = { y, slope };
+    }
+    // Steeper than this it would slide off, so it lies a little higher and flatter.
+    const slope = clamp(best.slope, -0.5, 0.5);
+    if (slope !== best.slope) best = { slope, y: Math.max(...props.map((o) => o.y - slope * o.s)) };
+    return { y: best.y, pitch: Math.atan(best.slope) };
   }
 
   get open(): boolean { return this.time >= COMES && this.doneAt === Infinity; }
-  get ended(): boolean { return this.time >= this.doneAt + 0.35; }
+  get ended(): boolean { return this.time >= this.doneAt + CLAMPS + 0.95; } // once it is out of the picture
   get over(): boolean { return this.time >= this.doneAt + CLAMPS + LEAVES; }
   get secondsLeft(): number { return clamp(COMES + this.seconds - Math.min(this.time, this.doneAt), 0, this.seconds); }
   /** Seconds since the engines lit. Below zero: not yet. */
