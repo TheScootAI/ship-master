@@ -404,13 +404,13 @@ export class Battlefield {
   /** A naval shell going off: fire in the middle, a ring racing out, and dirt thrown everywhere. */
   private bang(run: Strike, x: number, y: number, radius: number, t: number): void {
     const at = this.place(run, x, y, 0), d = this.dice;
-    this.explode(at, radius * 0.75);
+    this.explode(at, radius * 0.5); // the fire fills the dashed circle and no more
     this.shake = 0.95;
     this.flash.value = 0.55;
     this.terrain.laserAt.value.set(at.x, at.z);
     this.terrain.laserOn.value = 4;
     this.terrain.blast(at.x, at.z, radius);
-    this.ring(at, radius * 2.6, t);
+    this.ring(at, radius * 2.1, t);
     for (let i = 0; i < 30; i++) { // dust rolling out along the ground
       const a = (i / 30) * 6.283 + d.next() * 0.2, out = radius * (3.4 + d.next() * 2.2), v = 0.1 + d.next() * 0.07;
       this.smoke.add({ x: at.x + Math.cos(a) * radius * 0.4, y: at.y + 0.6, z: at.z + Math.sin(a) * radius * 0.4, vx: Math.cos(a) * out, vy: 1 + d.next() * 2, vz: Math.sin(a) * out, life: 0.9 + d.next() * 1.1, size: 1.6, grow: 5, drag: 3.4, r: v * 1.2, g: v * 0.95, b: v * 0.8 });
@@ -472,8 +472,8 @@ export class Battlefield {
       if (tick % 20) continue;
       for (const b of ahead.bots) out.push({ x: b.x - run.width / 2, z: b.y - run.height / 2, radius: BOTS[b.kind].size * b.scale });
     }
-    // The squad runs all over its camp, so nothing solid stands there. They can pass under trees.
-    out.push({ x: run.camp.x - run.width / 2, z: run.camp.y - run.height / 2, radius: 13, solidOnly: true });
+    // Each diver runs all over their own corner, so nothing solid stands there. They can pass under trees.
+    for (const d of run.divers) out.push({ x: d.home.x - run.width / 2, z: d.home.y - run.height / 2, radius: 9.5, solidOnly: true });
     return out;
   }
 

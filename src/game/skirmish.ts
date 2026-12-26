@@ -36,6 +36,8 @@ export interface Diver {
   x: number; y: number; face: number; walked: number;
   heat: number;
   burnedAt: number | null;
+  /** Their corner of the map. They fight around it. */
+  home: { x: number; y: number };
   /** Where they are running to, and when they think again. */
   goal: { x: number; y: number }; thinkAt: number;
 }
@@ -58,9 +60,9 @@ export interface Setup { seconds: number; bots: Partial<Record<BotKind, number>>
 export const INTRO = 1.5;
 const OUTRO = 2.2;
 const AIM_SPEED = 19;
-const HOLD_RANGE = 10;
+const HOLD_RANGE = 6.5; // meters bots stop short of a diver
 const DIVER_SPEED = 5;
-const DIVER_ROAM = 11; // meters they stray from where they landed
+const DIVER_ROAM = 8; // meters they stray from where they landed
 const DIVER_GAP = 4.6; // meters they keep from each other
 const BURNED_COST = 0.2;
 
@@ -78,8 +80,6 @@ export abstract class Skirmish {
   readonly height: number;
   readonly bots: Bot[] = [];
   readonly divers: Diver[] = [];
-  /** Where the squad landed. They fight around it. */
-  readonly camp: { x: number; y: number };
   aim: { x: number; y: number };
   /** Keyboard steering, -1 to 1 each way. */
   push = { x: 0, y: 0 };
@@ -99,23 +99,21 @@ export abstract class Skirmish {
     [this.width, this.height] = wide ? [66, 38] : [40, 62];
     const { width: w, height: h } = this;
     const rng = this.rng = new Rng(seed);
-    this.camp = wide
-      ? { x: w * (0.14 + rng.next() * 0.06), y: h * (0.35 + rng.next() * 0.3) }
-      : { x: w * (0.4 + rng.next() * 0.2), y: h * (0.84 + rng.next() * 0.04) };
     // Four to a squad. When someone else calls, they have taken the last place.
     const squad = SQUAD.slice(0, 4);
     if (diver && !squad.includes(diver)) squad[3] = diver;
-    const turn = rng.next() * 6.28;
+    // One in each quarter of the map, so there is nowhere safe to shoot without looking.
+    const quarters = rng.shuffle([[0, 0], [1, 0], [0, 1], [1, 1]]);
     squad.forEach((name, i) => {
-      const at = this.inside(this.camp.x + Math.cos(turn + i * 1.571) * 4, this.camp.y + Math.sin(turn + i * 1.571) * 4, 3);
-      this.divers.push({ name, tag: `${name[0]}${i + 1}`, ...at, face: rng.next() * 6.28, walked: rng.next() * 3, heat: 0, burnedAt: null, goal: at, thinkAt: 0 });
+      const [qx, qy] = quarters[i], home = { x: w * (0.13 + qx * 0.52 + rng.next() * 0.22), y: h * (0.1 + qy * 0.6 + rng.next() * 0.2) };
+      this.divers.push({ name, tag: `${name[0]}${i + 1}`, ...home, face: rng.next() * 6.28, walked: rng.next() * 3, heat: 0, burnedAt: null, home, goal: home, thinkAt: 0 });
     });
-    // The bots come in groups, kept apart, all well away from the squad.
+    // The bots come in groups, kept apart, and never on top of a diver.
     const groups: { x: number; y: number }[] = [];
     for (let tries = 0; groups.length < setup.groups; tries++) {
-      const p = { x: w * (0.14 + rng.next() * 0.72), y: h * (0.12 + rng.next() * 0.7) };
-      const apart = tries < 200 ? 17 : tries < 400 ? 12 : 8;
-      if (Math.hypot(p.x - this.camp.x, p.y - this.camp.y) > Math.max(apart, 13) && groups.every((g) => Math.hypot(p.x - g.x, p.y - g.y) > apart)) groups.push(p);
+      const p = { x: w * (0.14 + rng.next() * 0.72), y: h * (0.12 + rng.next() * 0.76) };
+      const apart = tries < 200 ? 17 : tries < 400 ? 12 : 8, clear = tries < 600 ? 11 : 9;
+      if (this.divers.every((d) => Math.hypot(p.x - d.x, p.y - d.y) > clear) && groups.every((g) => Math.hypot(p.x - g.x, p.y - g.y) > apart)) groups.push(p);
     }
     let n = 0;
     for (const kind of ['factory', 'fabricator', 'tank', 'hulk', 'devastator', 'strider', 'berserker', 'trooper'] as const) {
@@ -189,7 +187,7 @@ export abstract class Skirmish {
     for (const b of this.bots) {
       const { speed, scatters } = BOTS[b.kind];
       if (b.diedAt !== null || !speed) continue;
-      const target = nearest(targets, b) ?? this.camp;
+      const target = nearest(targets, b) ?? { x: this.width / 2, y: this.height / 2 };
       let dx = target.x - b.x, dy = target.y - b.y, pace = speed;
       const range = Math.hypot(dx, dy);
       if (range < HOLD_RANGE) pace = 0;
@@ -237,14 +235,14 @@ export abstract class Skirmish {
 
   /** Looks at a few places it could run to and takes the best one. */
   private nextSpot(d: Diver, scared: boolean): { x: number; y: number } {
-    const { camp } = this, bots = this.bots.filter((b) => b.diedAt === null);
+    const { home } = d, bots = this.bots.filter((b) => b.diedAt === null);
     let best = { x: d.x, y: d.y }, bestCost = Infinity;
     for (let i = 0; i < 12; i++) {
       const a = this.rng.next() * 6.283, far = 3.5 + this.rng.next() * 6.5;
       const p = this.inside(d.x + Math.cos(a) * far, d.y + Math.sin(a) * far, 2.5);
       const threat = nearest(bots, p);
-      let cost = this.rng.next() * 2 + Math.max(0, Math.hypot(p.x - camp.x, p.y - camp.y) - DIVER_ROAM) * 1.5;
-      if (threat) cost += Math.max(0, 8 - Math.hypot(p.x - threat.x, p.y - threat.y)) * 1.2;
+      let cost = this.rng.next() * 2 + Math.max(0, Math.hypot(p.x - home.x, p.y - home.y) - DIVER_ROAM) * 3;
+      if (threat) cost += Math.max(0, 5.5 - Math.hypot(p.x - threat.x, p.y - threat.y)) * 1.2;
       for (const q of this.dangers) cost += Math.max(0, q.reach + 3 - Math.hypot(p.x - q.x, p.y - q.y)) * (scared ? 5 : 2);
       for (const o of this.divers) if (o !== d && o.burnedAt === null) cost += Math.max(0, DIVER_GAP - Math.min(Math.hypot(p.x - o.x, p.y - o.y), Math.hypot(p.x - o.goal.x, p.y - o.goal.y))) * 2;
       if (cost < bestCost) { best = p; bestCost = cost; }

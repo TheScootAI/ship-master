@@ -10,9 +10,9 @@ function play(run: LaserRun, hand: (r: LaserRun) => void = () => {}): LaserRun {
   for (let i = 0; !run.over; i++) { if (i > 60 * 60) throw new Error('never ended'); hand(run); run.step(); }
   return run;
 }
-/** Goes for the nearest bot, like a decent player. */
+/** Goes for the nearest bot that is not right beside a diver, like a decent player. */
 const hunt = (r: LaserRun) => {
-  const next = r.bots.filter((b) => b.diedAt === null).sort((a, b) => Math.hypot(a.x - r.laser.x, a.y - r.laser.y) - Math.hypot(b.x - r.laser.x, b.y - r.laser.y))[0];
+  const next = r.bots.filter((b) => b.diedAt === null && r.divers.every((d) => d.burnedAt !== null || Math.hypot(b.x - d.x, b.y - d.y) > r.radius + 2)).sort((a, b) => Math.hypot(a.x - r.laser.x, a.y - r.laser.y) - Math.hypot(b.x - r.laser.x, b.y - r.laser.y))[0];
   if (next) r.aimAt(next.x, next.y);
 };
 

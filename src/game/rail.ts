@@ -1,4 +1,4 @@
-import { RAIL, type DifficultyId } from './config';
+import { RAIL, RAIL_SECONDS, type DifficultyId } from './config';
 import { BOTS, INTRO, Skirmish, type Bot, type RunResult } from './skirmish';
 
 /** The fastest shot on the ship: it lands this long after the tap. */
@@ -9,7 +9,7 @@ const HALF_PACE = 0.5; // how much of the score is for being quick
 
 export const sizeOf = (b: Bot): number => BOTS[b.kind].size * b.scale;
 
-/** Orbital Railcannon Strike: one shot, a few seconds, and only the largest target counts. */
+/** Orbital Railcannon Strike: one shot, two seconds, and only the largest target counts. */
 export class RailRun extends Skirmish {
   readonly kind = 'rail';
   readonly largest: Bot;
@@ -22,8 +22,8 @@ export class RailRun extends Skirmish {
   private early = false;
 
   constructor(level: DifficultyId, seed: number, diver: string, wide = false) {
-    const { seconds, closest, line } = RAIL[level];
-    super(level, seed, diver, wide, { seconds, bots: line(seed), groups: 5, after: FLIGHT + 0.9 });
+    const { closest, line } = RAIL[level];
+    super(level, seed, diver, wide, { seconds: RAIL_SECONDS, bots: line(seed), groups: 5, after: FLIGHT + 0.9 });
     // Every body is a little bigger or smaller than its kind, and the second largest is held to a fair difference.
     for (const b of this.bots) b.scale = 0.88 + this.rng.next() * 0.2;
     const [first, ...rest] = [...this.bots].sort((a, b) => sizeOf(b) - sizeOf(a));

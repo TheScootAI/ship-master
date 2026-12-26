@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
+import { LaserRun } from '../src/game/laser';
 import { RailRun, sizeOf } from '../src/game/rail';
 import { SalvoRun } from '../src/game/salvo';
 import { INTRO, type Bot, type RunEvent, type Skirmish } from '../src/game/skirmish';
@@ -22,13 +23,13 @@ const shell = (r: SalvoRun) => {
 };
 
 describe('the 380', () => {
-  it('sends one shell a second, however fast you tap', () => {
+  it('waits 1.5 seconds between shells, however fast you tap', () => {
     const run = new SalvoRun('veteran', 3, 'Almo');
     const events = play(run, (r) => { r.aimAt(1, 1); r.fire(); }); // tapping every tick, into an empty corner
-    expect(run.landed).toHaveLength(15);
-    for (let i = 1; i < run.landed.length; i++) expect(run.landed[i].firedAt - run.landed[i - 1].firedAt).toBeGreaterThan(0.99);
+    expect(run.landed).toHaveLength(10);
+    for (let i = 1; i < run.landed.length; i++) expect(run.landed[i].firedAt - run.landed[i - 1].firedAt).toBeGreaterThan(1.49);
     expect(events).toContain('not-ready');
-    expect(events.filter((e) => e === 'shell-hit')).toHaveLength(15);
+    expect(events.filter((e) => e === 'shell-hit')).toHaveLength(10);
     expect(events.slice(-1)).toEqual(['verdict']); // the screen only redraws on events
   });
   it('lands each shell where it was tapped, even if the next tap comes first', () => {
@@ -73,13 +74,15 @@ describe('the railcannon', () => {
   it('pays more for being quick, and little for the wrong one', () => {
     const score = (choose: (r: RailRun) => Bot, wait: number) => { const run = new RailRun('standard', 9, 'Almo'); pick(run, choose, wait); return run.result.score; };
     const small = (r: RailRun) => [...r.bots].sort((a, b) => sizeOf(a) - sizeOf(b))[0];
-    expect(score((r) => r.largest, 0.4)).toBeGreaterThan(score((r) => r.largest, 3));
+    expect(score((r) => r.largest, 0.4)).toBeGreaterThan(score((r) => r.largest, 1.7));
     expect(score(small, 0.4)).toBeLessThan(0.2);
   });
-  it('fires by itself at something small when time runs out, and a tap on bare ground does not waste the shot', () => {
+  it('fires by itself at the smallest target after two seconds, and a tap on bare ground does not waste the shot', () => {
     const run = new RailRun('veteran', 2, 'Almo');
     play(run, (r) => { r.aimAt(-9, -9); if (Math.min(...r.bots.map((b) => Math.hypot(b.x, b.y))) > 9) r.fire(); });
     expect(run.result.rail).toMatchObject({ right: false, seconds: null });
+    expect(run.firedAt - INTRO).toBeCloseTo(2, 1);
+    expect(sizeOf(run.picked!)).toBe(Math.min(...run.bots.map(sizeOf)));
     expect(run.result.destroyed).toBe(1);
     expect(run.result.score).toBeLessThan(0.1);
   });
@@ -93,5 +96,18 @@ describe('strikes inside a shift', () => {
     expect(g.run?.kind).toBe(kind);
     while (g.run) g.advance(0.25);
     expect(g.lastRun).toMatchObject({ strike: kind, diver });
+  });
+});
+
+describe('the squad', () => {
+  it('is spread over the whole map in every strike, one diver to a quarter, and they keep to their corners', () => {
+    for (const Run of [LaserRun, SalvoRun, RailRun]) for (let seed = 1; seed <= 20; seed++) {
+      const run = new Run('standard', seed, 'Almo', seed % 2 === 0);
+      const quarters = () => new Set(run.divers.map((d) => `${d.x > run.width / 2}${d.y > run.height / 2}`)).size;
+      expect(quarters()).toBe(4);
+      for (const b of run.bots) for (const d of run.divers) expect(Math.hypot(b.x - d.x, b.y - d.y)).toBeGreaterThan(2);
+      while (!run.over) run.step();
+      for (const d of run.divers) expect(Math.hypot(d.x - d.home.x, d.y - d.home.y)).toBeLessThan(13);
+    }
   });
 });

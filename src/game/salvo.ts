@@ -1,15 +1,14 @@
-import { SALVO, type DifficultyId } from './config';
+import { SALVO, SALVO_RELOAD, type DifficultyId } from './config';
 import { BOTS, INTRO, Skirmish } from './skirmish';
 
-export const RELOAD = 1;
 /** Seconds from the tap to the bang. */
 export const FLIGHT = 1.1;
 const EAGER = 0.3; // a tap this close to being loaded still counts
-const NOTICED = 0.35; // seconds before anyone looks up
+const NOTICED = 0.65; // seconds before anyone looks up
 
 export interface Shell { x: number; y: number; firedAt: number; landsAt: number }
 
-/** Orbital 380mm HE Barrage: tap where each shell goes. One a second, and they take a moment to arrive. */
+/** Orbital 380mm HE Barrage: tap where each shell goes. One at a time, and they take a moment to arrive. */
 export class SalvoRun extends Skirmish {
   readonly kind = 'salvo';
   readonly radius: number;
@@ -28,7 +27,7 @@ export class SalvoRun extends Skirmish {
   }
 
   /** 0 just fired, 1 loaded. */
-  get loaded(): number { return Math.max(0, Math.min(1, 1 - (this.readyAt - this.time) / RELOAD)); }
+  get loaded(): number { return Math.max(0, Math.min(1, 1 - (this.readyAt - this.time) / SALVO_RELOAD)); }
 
   fire(): void {
     if (this.time >= this.offAt || this.time < INTRO - EAGER) return;
@@ -39,7 +38,7 @@ export class SalvoRun extends Skirmish {
 
   private send(at: { x: number; y: number }): void {
     this.shells.push({ x: at.x, y: at.y, firedAt: this.time, landsAt: this.time + FLIGHT });
-    this.readyAt = this.time + RELOAD;
+    this.readyAt = this.time + SALVO_RELOAD;
     this.waiting = null;
     this.empty = true;
     this.events.push('shell-away');
