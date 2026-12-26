@@ -74,6 +74,9 @@ export interface Drop {
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun | EmsRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun, ems: EmsRun };
 
+/** Enough of a shift to go on with it after the page has had to start over. */
+export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; call: { diver: string; stratagemId: string } }
+
 export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | FrankEvent | RunEvent;
 
 /**
@@ -170,6 +173,18 @@ export class Game {
 
   get active(): Request {
     return this.requests.find((r) => r.id === this.activeId)!;
+  }
+
+  /** What to keep of this shift. During a mini-game it is too late: keep what there was before that call. */
+  keep(): KeptShift { const { diver, stratagemId } = this.active; return { level: this.difficulty, stats: { ...this.stats }, leaving: this.leaving, call: { diver, stratagemId } }; }
+
+  /** The shift goes on where it was kept, with the same diver still waiting. */
+  static resume(kept: KeptShift, seed: number): Game {
+    const game = new Game(kept.level, seed);
+    Object.assign(game.stats, kept.stats);
+    game.leaving = kept.leaving;
+    Object.assign(game.active, kept.call);
+    return game;
   }
 
   /** Busy on a monitor, so the console waits. */

@@ -207,3 +207,20 @@ describe('sessions', () => {
     expect(play()).toBe(play());
   });
 });
+
+describe('a page that starts over', () => {
+  it('goes on with the shift: same tally, same diver waiting', () => {
+    const g = new Game('veteran', 11);
+    g.miniGames = false;
+    for (let i = 0; i < 4; i++) { g.advance(0.25); g.advance(0.25); g.lock(g.active.stratagemId); for (let t = 0; t < 12; t++) g.advance(0.25); }
+    const kept = JSON.parse(JSON.stringify(g.keep())), back = Game.resume(kept, 999);
+    expect(back.difficulty).toBe('veteran');
+    expect(back.stats).toEqual(g.stats);
+    expect(back.stats.calls).toBe(4);
+    expect([back.active.diver, back.active.stratagemId]).toEqual([g.active.diver, g.active.stratagemId]);
+    g.arrow('up'); g.lock(g.active.stratagemId); // what happens later does not reach into what was kept
+    expect(kept.stats.calls).toBe(4);
+    back.lock(back.active.stratagemId);
+    expect(back.stats.correct).toBe(5);
+  });
+});

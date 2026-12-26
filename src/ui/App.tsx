@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from '../game/config';
-import { Game, type GameEvent } from '../game/game';
+import { Game, type GameEvent, type KeptShift } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { LaserRun } from '../game/laser';
 import { PelicanRun } from '../game/pelican';
@@ -12,7 +12,7 @@ import type { Pay } from '../game/pay';
 import { byId, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
 import { Bridge } from './Bridge';
-import { Codes, nameOf, playOne } from './Codes';
+import { Codes, artOf, nameOf, playOne } from './Codes';
 import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
@@ -56,6 +56,19 @@ function load(): Saved {
   } catch { return fresh; }
 }
 
+/** The shift that was on, in case the page has to start over. Phones do that to a page that uses too much memory. */
+const SHIFT = 'ship-master-shift', FRESH = 30 * 60_000; // after half an hour it is a new visit, with a new drop
+function keepShift(g: Game): void {
+  try { localStorage.setItem(SHIFT, JSON.stringify({ at: Date.now(), shift: g.keep() })); } catch { /* private mode */ }
+}
+function lostShift(): Game | null {
+  try {
+    const { at, shift } = JSON.parse(localStorage.getItem(SHIFT) ?? '{}') as { at?: number; shift?: KeptShift };
+    if (!shift || !(Date.now() - at! < FRESH) || !(shift.level in DIFFICULTIES) || !byId.has(shift.call.stratagemId) || !Number.isFinite(shift.stats.earned)) return null;
+    return Game.resume(shift, Math.floor(Math.random() * 2 ** 32));
+  } catch { return null; }
+}
+
 /** A shift that has begun, so it is worth coming back to. */
 const underway = (g: Game) => g.stats.calls > 0 || g.active.workSeconds > 0;
 const newGame = (level: DifficultyId) => new Game(level, Math.floor(Math.random() * 2 ** 32));
@@ -63,8 +76,13 @@ const newGame = (level: DifficultyId) => new Game(level, Math.floor(Math.random(
 export function App() {
   const [saved, setSaved] = useState(load);
   useEffect(listenForTaps, []);
-  const [game, setGame] = useState(() => newGame(saved.level));
-  const [sheet, setSheet] = useState<'start' | 'paused' | 'codes' | null>('start');
+  const [lost] = useState(lostShift);
+  /** Back in the shift that was on when the page started over, and not gone on with yet. */
+  const [recovered, setRecovered] = useState(!!lost);
+  const [game, setGame] = useState(() => lost ?? newGame(saved.level));
+  const [sheet, setSheet] = useState<'start' | 'paused' | 'codes' | null>(lost ? 'paused' : 'start');
+  /** The mini-game on its way is waiting for its room to be built. */
+  const [opening, setOpening] = useState(false);
   const [, redraw] = useState(0);
   const [flash, setFlash] = useState<{ kind: GameEvent; n: number }>({ kind: 'switch', n: 0 });
   const rack = useRef<RackHandle>(null);
@@ -99,10 +117,10 @@ export function App() {
     if (!ftl) return;
     const late = setTimeout(() => ftl!.load(1), 20000);
     const jump = () => { playJump(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2.7); setTrip('jumping'); };
-    const arrive = () => { setTrip('ready'); ftl!.clear(); };
+    const arrive = () => { setTrip(lost ? 'done' : 'ready'); ftl!.clear(); };
     addEventListener('ftl-jump', jump); addEventListener('ftl-arrive', arrive);
     return () => { clearTimeout(late); removeEventListener('ftl-jump', jump); removeEventListener('ftl-arrive', arrive); };
-  }, [progress]);
+  }, [progress, lost]);
   const launch = () => {
     if (!stage || matchMedia('(prefers-reduced-motion: reduce)').matches) { playLaunch(); return setTrip('done'); }
     clip.current = { time: 0 };
@@ -123,6 +141,7 @@ export function App() {
     game.onEvent = (e) => {
       play(e, e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
       comment(e, game);
+      if (!practice.current && !game.away && underway(game)) keepShift(game);
       if (e === 'beat' || e === 'ring-tick') return; // nothing on the screen waits for it
       if (e === 'paid' || e === 'unpaid') { // its own slip, so the console does not blink for it
         const pay = game.lastPay!;
@@ -162,10 +181,10 @@ export function App() {
   useEffect(() => {
     if (!running) { hush(sheet === 'paused'); return; }
     let raf = 0, last = performance.now();
-    const loop = (now: number) => { game.advance((now - last) / 1000); last = now; raf = requestAnimationFrame(loop); };
+    const loop = (now: number) => { if (!stage?.opening) game.advance((now - last) / 1000); last = now; raf = requestAnimationFrame(loop); };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [game, running, sheet]);
+  }, [game, running, sheet, stage]);
 
   useEffect(() => {
     const pause = () => setSheet((s) => s ?? 'paused');
@@ -285,7 +304,9 @@ export function App() {
   const begin = (level: DifficultyId) => {
     setSaved((s) => ({ ...s, level }));
     practice.current = false; waiting.current = null;
-    setGame(newGame(level));
+    const g = newGame(level);
+    keepShift(g); setRecovered(false);
+    setGame(g);
     setSlip(null);
     setSheet(null);
   };
@@ -308,7 +329,7 @@ export function App() {
     practice.current = false; played.current = waiting.current = null;
     setSheet(shift ? null : 'start');
   };
-  const resume = () => setSheet(null);
+  const resume = () => { setRecovered(false); setSheet(null); };
   const sound = () => { setMuted(!saved.mute); play('decoded'); setSaved((s) => ({ ...s, mute: !s.mute })); };
 
   const pick = game.lastPick;
@@ -327,7 +348,7 @@ export function App() {
 
   return (
     <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
-      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'home'} early={trip !== 'done'} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onBuilt={built} />
+      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'home'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
@@ -427,6 +448,9 @@ export function App() {
       {trip === 'dropping' && clip.current && <DropView clip={clip.current} onDone={down} />}
       {trip === 'home' && <button type="button" className="home" autoFocus aria-label="Open the menu" onClick={() => setTrip('done')} />}
       {landed && (trip === 'home' || trip === 'done') && <div className="touchdown" aria-hidden="true" />}
+      <div className={`opening${opening && game.away ? ' on' : ''}`} role="status">
+        {opening && game.away && <OpeningCard id={practice.current ? played.current! : game.frank ? 'frank' : pick!.pickedId} />}
+      </div>
       <Captions />
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
@@ -436,11 +460,11 @@ export function App() {
               back={shift ? 'Back to the bridge' : 'Back to the menu'} onBack={leaveCodes} onPlay={rehearse} onLevel={(level) => setSaved((s) => ({ ...s, level }))} />
           ) : (
             <div className="card">
-              <div className="title"><h2>{sheet === 'start' ? 'Ship Master' : 'Paused'}</h2>
+              <div className="title"><h2>{sheet === 'start' ? 'Ship Master' : recovered ? 'Welcome back' : 'Paused'}</h2>
                 <Purse total={purse} /></div>
               {sheet === 'start'
                 ? <p>Divers {ftl ? `on ${ftl.planet.name} call` : 'call from the surface'} in arrows. If you know the code, tap its tile in the rack. If not, enter it and the computer reveals the answer. Red explodes. Blue delivers. Good work pays in requisition slips.</p>
-                : <><p>{practice.current ? `You are playing ${nameOf(played.current!)} from the Codes screen.` : `This shift has earned ${stats.earned.toLocaleString('en-US')} requisition slips.`}</p><button type="button" className="go" onClick={resume}>Resume</button></>}
+                : <><p>{practice.current ? `You are playing ${nameOf(played.current!)} from the Codes screen.` : `${recovered ? 'The game had to start over, but your shift is still here. It' : 'This shift'} has earned ${stats.earned.toLocaleString('en-US')} requisition slips.`}</p><button type="button" className="go" onClick={resume}>Resume</button></>}
               {practice.current && sheet === 'paused' ? <button type="button" className="level quit" onClick={quit}><b>Back to the codes</b></button> : <>
                 <h3>{sheet === 'start' ? 'Choose a shift' : 'Or start again'}</h3>
                 {LEVELS.map((id) => (
@@ -458,5 +482,20 @@ export function App() {
         </div>
       )}
     </main>
+  );
+}
+
+/** Shown while the room of a mini-game is being built. Its parts only turn and fade, which phones keep doing while the page itself is busy. */
+function OpeningCard({ id }: { id: string }) {
+  return (
+    <>
+      <div className="dial" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" pathLength="60" /></svg>
+        <svg viewBox="0 0 120 120"><path d="M60 14a46 46 0 0 1 46 46" /><path d="M60 106a46 46 0 0 1-46-46" /></svg>
+        <img src={artOf(id)} alt="" />
+      </div>
+      <b>{nameOf(id)}</b>
+      <span>Warming up the monitor</span>
+    </>
   );
 }
