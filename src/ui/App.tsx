@@ -310,7 +310,7 @@ export function App() {
               ))}
               {stage && <>
                 <h3>Or practice a red strike</h3>
-                <div className="practice">
+                <div className="practice thirds">
                   {(Object.keys(STRIKES) as StrikeKind[]).map((id) => (
                     <button key={id} type="button" className="level" data-strike={id} onClick={() => rehearse(id)}><b>{STRIKES[id].short}</b></button>
                   ))}
