@@ -39,7 +39,7 @@ export function plate(points: Point[], thick: number, z = 0, bevel = 0.02, holes
 export const block = (x: number, y: number, z: number, w: number, h: number, d: number, bevel = 0.015) =>
   plate([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: x + (a * w) / 2, y: y + (b * h) / 2 })), d, z, bevel);
 /** Round, lying along x, through [x, radius] steps. */
-const turned = (steps: [number, number][], y: number, z: number, sides = 20) =>
+export const turned = (steps: [number, number][], y: number, z: number, sides = 20) =>
   flat(new T.LatheGeometry(steps.map(([x, r]) => new T.Vector2(r, x)), sides).rotateZ(-Math.PI / 2).translate(0, y, z));
 
 /** Lettering sprayed on through a stencil. */
@@ -67,7 +67,7 @@ export const kit = (): Kit => ({
   yellow: finish(0xe0b21c, { rough: 0.6, metal: 0.1, worn: 0.6 }), blued: finish(0x565e64, { rough: 0.6, metal: 0.35, worn: 0.5 }), mustard: finish(0xb07a10, { rough: 0.6, metal: 0.1, worn: 0.4 }), olive: finish(0x555b3f, { rough: 0.55, metal: 0.3, worn: 0.6 }), orange: finish(0xb04a1c, { rough: 0.55, metal: 0.2, worn: 0.5 }), black: finish(0x101213, { rough: 0.7, metal: 0.2, worn: 0.15 }),
 });
 
-function assemble(k: Kit, list: Partial<Record<keyof Kit, T.BufferGeometry[]>>): T.Group {
+export function assemble(k: Kit, list: Partial<Record<keyof Kit, T.BufferGeometry[]>>): T.Group {
   const g = new T.Group();
   for (const [name, parts] of Object.entries(list)) {
     const m = new T.Mesh(mergeGeometries(parts!)!, k[name as keyof Kit]);
@@ -212,7 +212,7 @@ function rocket(k: Kit): T.Group {
 
 /** Three rounds side by side, the mark on every ammunition box. */
 const mark = (x: number, y: number, z: number, h: number) => [-1, 0, 1].map((i) => plate([[-0.09, -0.5], [0.09, -0.5], [0.09, 0.12], [0.045, 0.34], [0, 0.5], [-0.045, 0.34], [-0.09, 0.12]].map(([a, b]) => ({ x: x + i * h * 0.27 + a * h, y: y + b * h })), 0.012, z, 0));
-const rect = (x: number, y: number, w: number, h: number, c: number): Point[] => [[-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c]].map(([a, b]) => ({ x: x + a, y: y + b }));
+export const rect = (x: number, y: number, w: number, h: number, c: number): Point[] => [[-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c]].map(([a, b]) => ({ x: x + a, y: y + b }));
 
 /** The B-1: a hard backpack with four boxes of supplies in it. */
 function pack(k: Kit): T.Group {

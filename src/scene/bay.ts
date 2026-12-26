@@ -73,7 +73,7 @@ function hull(rows: [number, number, number][]): T.BufferGeometry {
 }
 
 /** What shows in shiny metal: a dark hangar with lamps along the ceiling. */
-function reflections(): T.Texture {
+export function reflections(): T.Texture {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 128;
   const g = c.getContext('2d')!, sky = g.createLinearGradient(0, 0, 0, 128);

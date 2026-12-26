@@ -14,6 +14,7 @@ import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
 import { Rack, type RackHandle } from './Rack';
+import { CartView } from './CartView';
 import { LoadView } from './LoadView';
 import { packing } from './loading';
 import { Captions } from './Captions';
@@ -62,7 +63,7 @@ export function App() {
       play(e, game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.active.entered.length);
       comment(e, game);
       if (e === 'beat') return; // nothing on the screen waits for it
-      if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.load) playLaunch(); }
+      if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.away) playLaunch(); }
       if (e === 'pod-away') playLaunch();
       if (e === 'run-done' && practice.current) setSheet('start');
       if (e !== 'landed' && e !== 'dead-key') setFlash((f) => ({ kind: e, n: f.n + 1 }));
@@ -112,12 +113,21 @@ export function App() {
     if (!running) return;
     // During a mini-game the same keys steer for as long as they are held.
     const held = new Set<Arrow>();
-    const steer = () => { if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
+    const steer = () => { if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
     const lift = (e: KeyboardEvent) => { const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
     window.addEventListener('keyup', lift);
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (game.cart) {
+        const boxes = document.querySelectorAll<HTMLButtonElement>('.ask button');
+        if (e.key === 'Escape') setSheet('paused');
+        else if (boxes.length) { // arrows choose an answer, and Enter gives it
+          if (dir === 'left' || dir === 'right') { e.preventDefault(); if (!e.repeat) boxes[dir === 'left' ? 0 : 1].focus(); }
+          else if ((e.key === 'Enter' || e.key === ' ') && (e.repeat || !document.activeElement?.closest('.ask'))) e.preventDefault();
+        } else if (dir) { e.preventDefault(); held.add(dir); steer(); }
+        return;
+      }
       if (game.load) {
         if (dir) { e.preventDefault(); held.add(dir); steer(); }
         else if (e.key === 'Enter' || e.key === ' ' || /^[eq]$/i.test(e.key)) { e.preventDefault(); if (!e.repeat) game.load.turn(); }
@@ -252,6 +262,8 @@ export function App() {
 
       {stage && <StrikeView game={game} field={stage.field} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <LoadView game={game} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
+
+      {stage && <CartView game={game} hall={stage.hall} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
 
       <Captions />
       {sheet && (
