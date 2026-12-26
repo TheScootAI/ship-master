@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, cameraViewMatrix, float, fog, max, mix, mx_noise_float, normalView, normalWorldGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraViewMatrix, float, fog, instanceColor, max, mx_noise_float, normalView, normalWorldGeometry, positionViewDirection, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Strike } from '../game/game';
 import { LaserRun } from '../game/laser';
@@ -12,6 +12,7 @@ import { FLIGHT, SalvoRun } from '../game/salvo';
 import { BOTS, type Bot, type BotKind } from '../game/skirmish';
 import { Rng } from '../game/rng';
 import { DIVER, MODELS, bodyMaterial, sunward, type BotModel } from './bots3d';
+import { armor, haze, hazeOver, metal, ragged, scraps, sky, smokeLight } from './daylight';
 import { paintGlow } from './displays';
 import { Flight } from './flight';
 import { Terrain, type Track } from './terrain';
@@ -21,6 +22,7 @@ const CHASE = { tall: 72, wide: 62 }; // the same behind Eagle-1, on a tall page
 const TILT = 0.36; // how far the gunship looks off straight-down, in radians
 const MAX_PER_KIND = 28;
 const CHUNKS = 300, SPARKS = 760, SMOKE = 340, TRACERS = 26, TRACER = 0.07, SHADES = 64, FALLING = 3;
+const TRACE = new T.Color(3, 2.6, 2.2), TRACE_DAY = new T.Color(4, 1.1, 0.25);
 const RED = new T.Color(1.5, 0.3, 0.1), GONE = new T.Color(0.09, 0.09, 0.09);
 /** Squad colors by place: 1 red, 2 blue, 3 green, 4 purple. The tags use the same ones, in style.css. */
 const PLAYER = [new T.Color(1.5, 0.05, 0.09), new T.Color(0.1, 0.5, 1.9), new T.Color(0.1, 1.2, 0.12), new T.Color(0.85, 0.14, 1.8)];
@@ -31,12 +33,18 @@ interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: num
 class Swarm {
   readonly mesh: T.InstancedMesh;
   private bits: Bit[] = [];
+  /** How much of each is left, apart from its color. Smoke in daylight needs the two separately. */
+  private left: T.InstancedBufferAttribute;
   private next = 0;
+  /** How far each is moved toward the camera, in its own sizes. It is shrunk to match, so it looks the same but does not slice into the ground. */
+  closer = 0;
   private o = new T.Object3D();
   private c = new T.Color();
   private v = new T.Vector3();
   private turn = new T.Quaternion();
   constructor(geometry: T.BufferGeometry, material: T.Material, private count: number, private facing: boolean) {
+    this.left = new T.InstancedBufferAttribute(new Float32Array(count), 1);
+    geometry.setAttribute('left', this.left);
     this.mesh = new T.InstancedMesh(geometry, material, count);
     this.mesh.frustumCulled = false;
     this.o.scale.setScalar(0);
@@ -70,7 +78,9 @@ class Swarm {
       o.position.set(b.x, b.y, b.z);
       const q = b.size + b.grow * Math.sqrt(t);
       if (this.facing && camera) {
-        o.scale.setScalar(q);
+        const far = o.position.distanceTo(camera.position), near = 1 - Math.min(0.5, (q * this.closer) / Math.max(far, 1));
+        o.position.lerpVectors(camera.position, o.position, near);
+        o.scale.setScalar(q * near);
         o.quaternion.copy(camera.quaternion);
         if (b.streak) { // drawn out along the way it flies
           const v = this.v.set(b.vx, b.vy, b.vz).applyQuaternion(this.turn.copy(camera.quaternion).invert());
@@ -81,9 +91,10 @@ class Swarm {
       o.updateMatrix();
       mesh.setMatrixAt(i, o.matrix);
       mesh.setColorAt(i, c.setRGB(b.r * s, b.g * s, b.b * s));
+      this.left.setX(i, s);
     }
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor!.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = this.left.needsUpdate = true;
   }
 }
 
@@ -97,6 +108,10 @@ export class Battlefield {
   readonly monitorCamera = new T.PerspectiveCamera(FOV, 1, 10, 400);
   /** Brief white-out from an explosion. */
   readonly flash = uniform(0);
+  /** 1 when this is a view with your own eyes and not the heat camera. */
+  readonly natural = uniform(0);
+  private looks: { mesh: T.Mesh; heat: T.Material; day: T.Material }[] = [];
+  private shadeDepth = uniform(0.85);
   private glow = paintGlow();
   private flight: Flight;
   private terrain = new Terrain();
@@ -145,31 +160,45 @@ export class Battlefield {
   constructor() {
     const { scene } = this;
     scene.add(this.terrain.group);
-    const crowd = (model: BotModel, count: number): Crowd => {
+    const crowd = (model: BotModel, count: number, day: T.Material): Crowd => {
       const many = (g: T.BufferGeometry | undefined, n: number) => {
         if (!g) return null;
         const m = new T.InstancedMesh(g, bodyMaterial(), n);
         m.frustumCulled = false;
         for (let i = 0; i < n; i++) m.setColorAt(i, new T.Color(1, 1, 1));
+        this.looks.push({ mesh: m, heat: bodyMaterial(), day });
         scene.add(m);
         return m;
       };
       return { model, body: many(model.body, count)!, legs: many(model.leg, count * 2 * (model.legZ?.length ?? 1)), saws: many(model.saw, count * 2), top: many(model.top, count) };
     };
-    for (const kind of Object.keys(MODELS) as BotKind[]) this.crowds.set(kind, crowd(MODELS[kind](), MAX_PER_KIND));
-    this.diver = crowd(DIVER(), PLAYER.length);
+    for (const kind of Object.keys(MODELS) as BotKind[]) this.crowds.set(kind, crowd(MODELS[kind](), MAX_PER_KIND, metal()));
+    this.diver = crowd(DIVER(), PLAYER.length, armor());
 
     const glowMap = new T.CanvasTexture(this.glow);
     this.flight = new Flight(glowMap);
     scene.add(this.flight.group);
-    // Haze, and a last band of evening light where the ground ends. Only Eagle-1 flies low enough to see either.
-    const air = vec3(0.1, 0.09, 0.083), up = normalWorldGeometry.y.max(0);
-    scene.fogNode = fog(air, float(1).sub(positionView.z.mul(this.flight.haze).pow(2).negate().exp()));
-    scene.backgroundNode = mix(vec3(0.012, 0.013, 0.016), air, up.mul(-5).exp()).add(vec3(0.5, 0.2, 0.07).mul(up.mul(-13).exp()).mul(normalWorldGeometry.dot(sunward).max(0).pow(3)));
+    // Haze and sky. Only Eagle-1 flies low enough to see either.
+    const air = hazeOver();
+    scene.fogNode = fog(air.rgb, air.a);
+    scene.backgroundNode = sky(normalWorldGeometry);
     const adding = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false } as const;
     const puff = new T.MeshBasicNodeMaterial(adding);
     // Torn by noise fixed to the place, so no two puffs are the same round blob.
     puff.opacityNode = texture(glowMap, uv()).a.pow(1.35).mul(smoothstep(-0.55, 0.5, mx_noise_float(positionWorld.mul(1.15)).add(mx_noise_float(positionWorld.mul(3)).mul(0.5)))).mul(1.15);
+    // By day smoke hides what is behind it. The orbital camera only sees its heat.
+    const cloud = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    cloud.fragmentNode = Fn(() => {
+      const left = attribute<'float'>('left', 'float'), torn = ragged(26);
+      const body = texture(glowMap, uv()).a.pow(0.8).mul(smoothstep(-0.7, 0.35, torn)).mul(1.5).min(1);
+      return vec4(instanceColor.div(left.max(0.004)).mul(vec3(0.66, 0.6, 0.55)).mul(smokeLight(uv().y.mul(0.8).add(torn.mul(0.35)).clamp(0, 1))), body.mul(left.mul(2.3).min(1)));
+    })();
+    const fire = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }); // keeps its orange against a bright field
+    fire.fragmentNode = Fn(() => {
+      const left = attribute<'float'>('left', 'float'), torn = ragged(17);
+      const body = texture(glowMap, uv()).a.mul(smoothstep(-0.6, 0.4, torn)).mul(1.5).min(1);
+      return vec4(instanceColor.div(left.max(0.004)).mul(vec3(1.25, 0.8, 0.55)).mul(body.mul(0.7).add(0.45)), body.mul(left.mul(1.6).min(1)));
+    })();
     // Torn plate: a slab with its corners knocked about.
     const shard = new T.BoxGeometry(1, 0.4, 1.3).toNonIndexed(), sp = shard.attributes.position;
     const bend = (v: number, k: number) => 0.38 * Math.sin(v * 7.3 + k * 2.1);
@@ -178,13 +207,14 @@ export class Battlefield {
     shard.setAttribute('temp', new T.BufferAttribute(new Float32Array(sp.count).fill(1), 1));
     this.chunks = new Swarm(shard, bodyMaterial(), CHUNKS, false);
     const dark = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x000000 });
-    dark.opacityNode = texture(glowMap, uv()).a.pow(0.6).mul(0.85);
+    dark.opacityNode = texture(glowMap, uv()).a.pow(0.6).mul(this.shadeDepth);
     this.shade = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dark, SHADES);
     this.shade.frustumCulled = false;
     scene.add(this.shade);
     this.sparks = new Swarm(new T.PlaneGeometry(1, 1), puff, SPARKS, true);
     this.smoke = new Swarm(new T.PlaneGeometry(1, 1), puff, SMOKE, true);
-    this.tracers = new T.InstancedMesh(new T.BoxGeometry(0.16, 0.16, 1.8), new T.MeshBasicMaterial({ color: new T.Color(3, 2.6, 2.2) }), TRACERS);
+    this.looks.push({ mesh: this.chunks.mesh, heat: bodyMaterial(), day: scraps() }, { mesh: this.smoke.mesh, heat: puff, day: cloud }, { mesh: this.sparks.mesh, heat: puff, day: fire });
+    this.tracers = new T.InstancedMesh(new T.BoxGeometry(0.16, 0.16, 1.8), new T.MeshBasicMaterial({ color: TRACE.clone() }), TRACERS);
     this.tracers.frustumCulled = false;
     scene.add(this.chunks.mesh, this.smoke.mesh, this.sparks.mesh, this.tracers);
 
@@ -266,7 +296,7 @@ export class Battlefield {
         const at = uv().sub(0.5).mul(2), d = at.length(), front = age.oneMinus().pow(2).oneMinus().mul(0.9);
         const torn = mx_noise_float(vec3(at.mul(7), float(i * 5))).mul(0.05);
         const edge = float(1).sub(smoothstep(0, age.mul(0.1).add(0.035), d.add(torn).sub(front).abs()));
-        return vec3(0.95, 0.62, 0.4).mul(edge).mul(age.oneMinus().pow(1.8)).mul(0.75);
+        return vec3(0.95, 0.62, 0.4).mul(edge).mul(age.oneMinus().pow(1.8)).mul(this.natural.mul(-0.5).add(0.75));
       })();
       const mesh = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), wave);
       mesh.renderOrder = 4;
@@ -302,7 +332,7 @@ export class Battlefield {
     this.slide = ((bottom - top) / 2 / h) * 2 * half * this.distance;
     this.camera.aspect = w / h;
     this.camera.fov = fov;
-    for (const c of [this.camera, this.monitorCamera]) { c.near = chase ? 2 : 10; c.far = chase ? 2200 : 400; }
+    for (const c of [this.camera, this.monitorCamera]) { c.near = chase ? 2 : 10; c.far = chase ? 3000 : 400; }
     this.camera.updateProjectionMatrix();
     // The monitor shows exactly this view in its middle.
     this.monitorCamera.aspect = 0.82 / 0.56;
@@ -389,6 +419,7 @@ export class Battlefield {
     const floor = (x: number, z: number) => this.terrain.heightAt(x, z);
     this.chunks.update(dt, this.camera, floor, (b) => 0.035 + b.heat * Math.exp(-b.age * 1.5));
     this.sparks.update(dt, this.camera, null, (_b, q) => (1 - q) ** 1.6);
+    this.smoke.closer = this.flying ? 0.6 : 0;
     this.smoke.update(dt, this.camera, null, (_b, q) => Math.min(1, q * 8) * (1 - q) ** 1.5);
   }
 
@@ -452,8 +483,8 @@ export class Battlefield {
     this.flash.value = 0.55;
     this.terrain.laserAt.value.set(at.x, at.z);
     this.terrain.laserOn.value = 4;
-    this.terrain.blast(at.x, at.z, radius);
-    this.ring(at, radius * 2.1, t);
+    this.terrain.blast(at.x, at.z, radius, this.flying);
+    if (!this.flying) this.ring(at, radius * 2.1, t);
     for (let i = 0; i < 30; i++) { // dust rolling out along the ground
       const a = (i / 30) * 6.283 + d.next() * 0.2, out = radius * (3.4 + d.next() * 2.2), v = 0.1 + d.next() * 0.07;
       this.smoke.add({ x: at.x + Math.cos(a) * radius * 0.4, y: at.y + 0.6, z: at.z + Math.sin(a) * radius * 0.4, vx: Math.cos(a) * out, vy: 1 + d.next() * 2, vz: Math.sin(a) * out, life: 0.9 + d.next() * 1.1, size: 1.6, grow: 5, drag: 3.4, r: v * 1.2, g: v * 0.95, b: v * 0.8 });
@@ -546,7 +577,12 @@ export class Battlefield {
     this.chunks.clear(); this.sparks.clear(); this.smoke.clear();
     const flying = this.flying = run instanceof EagleRun;
     this.flight.group.visible = this.terrain.outlands.group.visible = flying;
-    this.flight.haze.value = flying ? 0.00125 : 0;
+    haze.value = flying ? 0.00145 : 0;
+    this.natural.value = flying ? 1 : 0;
+    this.shadeDepth.value = flying ? 0.78 : 0.85;
+    (this.tracers.material as T.MeshBasicMaterial).color.copy(flying ? TRACE_DAY : TRACE);
+    this.terrain.daylight(flying);
+    for (const l of this.looks) l.mesh.material = flying ? l.day : l.heat;
     this.camera.zoom = this.monitorCamera.zoom = 1;
     if (flying) this.flight.begin(run);
   }
@@ -585,7 +621,7 @@ export class Battlefield {
     let shades = 0;
     const shadow = (x: number, y: number, size: number, tall: number) => {
       if (shades >= SHADES) return;
-      flat.position.copy(this.place(run, x, y, 0.7)).add(new T.Vector3(-sunward.value.x, 0, -sunward.value.z).multiplyScalar(tall * 1.1));
+      flat.position.copy(this.place(run, x, y, 0.7)).add(new T.Vector3(-sunward.value.x, 0, -sunward.value.z).multiplyScalar(tall * (this.flying ? 0.7 : 1.1)));
       flat.scale.setScalar(size); flat.updateMatrix();
       this.shade.setMatrixAt(shades++, flat.matrix);
     };
@@ -761,13 +797,13 @@ export class Battlefield {
         for (let k = 0; k < 2; k++) this.smoke.add({ x: tip.x + sin * k * 0.5, y: tip.y, z: tip.z - cos * k * 0.5, life: 0.6, size: 0.35, grow: 0.9, r: v, g: v, b: v });
       }
     }
-    if (this.lit < 0.09) return;
+    if (this.lit < 0.05) return;
     this.lit = 0;
     for (const b of run.bombs) { // each crater keeps burning
       const since = t - b.at;
       if (since < 0.25) continue;
       const p = this.place(run, b.x + (d.next() - 0.5) * 2.4, b.y + (d.next() - 0.5) * 2.4, 0.4), hot = d.next();
-      this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: d.next() - 0.5, vy: 3 + d.next() * 3, vz: d.next() - 0.5, life: 0.45 + d.next() * 0.35, size: 1.5 + d.next(), grow: -0.9, r: 1.3 + hot * 0.7, g: 0.36 + hot * 0.4, b: 0.07 });
+      this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: d.next() - 0.5, vy: 3 + d.next() * 3, vz: d.next() - 0.5, life: 0.45 + d.next() * 0.35, size: 0.8 + d.next() * 1.1, grow: -0.5, r: 1.3 + hot * 0.7, g: 0.36 + hot * 0.4, b: 0.07 });
       if (hot < 0.6) this.smoke.add({ x: p.x, y: p.y + 2, z: p.z, vx: 1.4, vy: 5 + d.next() * 3, vz: -0.8, life: 2 + d.next(), size: 1.4, grow: 5.5, drag: 0.25, r: 0.1, g: 0.088, b: 0.08 });
     }
   }
@@ -792,7 +828,7 @@ export class Battlefield {
       this.chunks.add({ x: at.x, y: at.y + size * 0.8, z: at.z, vx: Math.cos(a) * s, vy: 5 + d.next() * 8, vz: Math.sin(a) * s, life: 60, size: size ** 0.7 * (0.08 + d.next() ** 2 * 0.22) * (this.flying ? 0.55 : 1), heat: 1 + d.next() * 1.6, ...this.ember(), spin: 5 + d.next() * 9, fall: 22 });
     }
     for (let i = 0; i < 5 + size * 4; i++) { // smoke: warm at first, then thin and grey, drifting off
-      const v = 0.1 + d.next() * 0.08;
+      const v = (0.1 + d.next() * 0.08) * (this.flying ? 0.45 + d.next() * 0.55 : 1); // by day, black smoke among the dust
       this.smoke.add({ x: at.x + (d.next() - 0.5) * size * 2, y: at.y + size, z: at.z + (d.next() - 0.5) * size * 2, vx: 1.2 + d.next() * 1.6, vy: 1.5 + d.next() * 3, vz: -1.4 + d.next(), life: 1.4 + d.next() * 2.2, size: size * 1.1, grow: size * 4, drag: 0.4, r: v * 1.15, g: v * 0.95, b: v * 0.85 });
     }
   }

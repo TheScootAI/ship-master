@@ -1,11 +1,12 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, mx_noise_float, normalWorld, positionLocal, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, float, mx_noise_float, smoothstep, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOMBS, FALL, type EagleRun } from '../game/eagle';
-import { bodyMaterial, sunward } from './bots3d';
+import { paint } from './daylight';
 import { smooth } from './planet';
 
 const HIGH = 40; // meters up
+const CLEAR = 30; // kept over any ground higher than the valley floor
 const SCALE = 0.62;
 const BANK = 0.95; // radians over at full stick
 const PITCH = [-0.36, -0.52]; // the camera looks down more as the beacon gets close
@@ -68,6 +69,9 @@ function jet(): T.BufferGeometry {
   return mergeGeometries(parts)!;
 }
 
+/** Its outline from above, right half, nose to tail. */
+const SHADOW: Outline = [[0, -7.2], [0.42, -5.8], [0.8, -3.6], [1.1, -2.4], [2.5, -0.5], [6.2, 2], [6.5, 3.1], [5.2, 3.3], [2.6, 2.9], [2.1, 3.8], [3.7, 5.2], [3.8, 6], [1.9, 5.8], [0, 5.2]];
+
 const bomb = () => mergeGeometries([
   heat(new T.CapsuleGeometry(0.3, 1.7, 3, 8).rotateX(Math.PI / 2), 0.4),
   heat(new T.SphereGeometry(0.24, 8, 6).translate(0, 0, -0.98), 1.5), // the fuse
@@ -77,8 +81,6 @@ const bomb = () => mergeGeometries([
 /** Everything only the Eagle run needs: the jet, its bombs, the beacon, the sight on the ground, and the camera behind it all. */
 export class Flight {
   readonly group = new T.Group();
-  /** How thick the haze is. None for the other strikes, which look straight down. */
-  readonly haze = uniform(0);
   private jet = new T.Group();
   private shadow: T.Mesh;
   private flames: T.Mesh[] = [];
@@ -92,6 +94,8 @@ export class Flight {
   private ticks: T.Mesh[];
   private run: EagleRun | null = null;
   private yaw = 0;
+  private lift = 0; // extra height to get over hills and mountains
+  private released = HIGH;
   private at = new T.Vector3();
   private look = new T.Euler(0, 0, 0, 'YXZ');
   private from = new T.Vector3(); // the camera when the bombs went
@@ -99,23 +103,16 @@ export class Flight {
   constructor(glow: T.Texture) {
     const adding = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false } as const;
     const shape = jet();
-    // Painted metal: seams between the panels, streaks along the airflow, and the evening sun on top.
     const skin = new T.MeshBasicNodeMaterial({ transparent: true, side: T.DoubleSide }); // drawn after the marks on the ground, so it covers them
-    skin.colorNode = Fn(() => {
-      const p = positionLocal, seam = (v: T.Node<'float'>, every: number) => float(1).sub(smoothstep(0.012, 0.04, v.div(every).fract().sub(0.5).abs().mul(every)));
-      const seams = seam(p.z.add(p.x.abs().mul(0.45)), 1.35).max(seam(p.x.abs(), 0.92)).mul(0.42).oneMinus();
-      const worn = mx_noise_float(vec2(p.x.mul(3.2), p.z.mul(0.5))).mul(0.16).add(mx_noise_float(p.mul(1.1)).mul(0.14)).add(1);
-      const sun = normalWorld.dot(sunward).mul(0.5).add(0.72), sky = normalWorld.y.mul(0.2).add(0.8);
-      const rim = normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().oneMinus().pow(3).mul(0.5);
-      const temp = attribute<'float'>('temp', 'float').pow(2);
-      return vec3(temp.mul(sun).mul(sky).mul(seams).mul(worn).mul(0.8).add(rim.mul(0.16)));
-    })();
+    skin.fragmentNode = vec4(paint(), 1);
+    const casing = new T.MeshBasicNodeMaterial();
+    casing.fragmentNode = vec4(paint(), 1);
     const hull = new T.Mesh(shape, skin);
     this.jet.add(hull);
     const flame = new T.MeshBasicNodeMaterial({ ...adding, side: T.DoubleSide });
     flame.colorNode = Fn(() => { // hot at the nozzle, thinning out behind, with the bright knots of a jet exhaust
       const back = uv().y.oneMinus(), off = uv().x.sub(0.5).abs().mul(2), wide = back.mul(0.5).add(0.32);
-      const body = float(1).sub(smoothstep(0, 1, off.div(wide))).mul(back.oneMinus().pow(1.6)), knots = back.mul(34).sub(time.mul(3)).sin().mul(0.22).add(0.9);
+      const body = float(1).sub(smoothstep(0, 1, off.div(wide))).mul(back.oneMinus().pow(2.6)), knots = back.mul(34).sub(time.mul(3)).sin().mul(0.22).add(0.9);
       return vec3(2.6, 0.95, 0.28).mul(body).mul(knots).add(vec3(2, 1.8, 1.5).mul(body.pow(5))).mul(mx_noise_float(vec2(time.mul(22), back.mul(3))).mul(0.25).add(1));
     })();
     const plume = new T.PlaneGeometry(1.5, 7).translate(0, -3.5, 0).rotateX(-Math.PI / 2); // uv.y 1 at the nozzle
@@ -126,19 +123,27 @@ export class Flight {
       this.jet.add(f);
     }
     this.jet.scale.setScalar(SCALE);
-    const dark = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false });
-    this.shadow = new T.Mesh(shape.clone().scale(SCALE, 0.001, SCALE), dark);
+    // Its shadow, with the soft edge a shadow has from this high up.
+    const c = document.createElement('canvas'), g = c.getContext('2d')!, N = 128, k = N / 18;
+    c.width = c.height = N;
+    g.shadowColor = '#000'; g.shadowBlur = 7; g.shadowOffsetX = 1000; // drawn off to the side, so only the blur lands on the picture
+    g.beginPath();
+    [...SHADOW, ...mirror(SHADOW).reverse()].forEach(([x, z], i) => { if (i) g.lineTo(x * k + N / 2 - 1000, z * k + N / 2); else g.moveTo(x * k + N / 2 - 1000, z * k + N / 2); });
+    g.fill();
+    const dark = new T.MeshBasicMaterial({ color: 0x04060a, map: new T.CanvasTexture(c), transparent: true, opacity: 0.62, depthTest: false, depthWrite: false });
+    this.shadow = new T.Mesh(new T.PlaneGeometry(18 * SCALE, 18 * SCALE).rotateX(-Math.PI / 2), dark);
     const one = bomb();
-    this.bombs = Array.from({ length: BOMBS }, () => { const m = new T.Mesh(one, bodyMaterial()); m.scale.setScalar(0.85); return m; });
+    this.bombs = Array.from({ length: BOMBS }, () => { const m = new T.Mesh(one, casing); m.scale.setScalar(0.85); return m; });
 
-    const pillar = new T.MeshBasicNodeMaterial({ ...adding, side: T.DoubleSide });
-    pillar.colorNode = Fn(() => {
+    const pillar = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: T.DoubleSide });
+    pillar.fragmentNode = Fn(() => {
       const off = uv().x.sub(0.5).abs().mul(2), up = uv().y, pulse = up.mul(26).sub(time.mul(5)).sin().mul(0.16).add(0.9);
-      return vec3(2.6, 0.2, 0.1).mul(off.oneMinus().max(0).pow(2)).add(vec3(1.6, 1.1, 0.9).mul(off.oneMinus().max(0).pow(10))).mul(up.oneMinus().pow(1.2)).mul(pulse);
+      const body = off.oneMinus().max(0); // hides the bright sky behind it, or it would wash out to pink
+      return vec4(vec3(2.4, 0.07, 0.03).add(vec3(2.4, 1.1, 0.7).mul(body.pow(6))).mul(pulse), smoothstep(0, 0.55, body).mul(up.oneMinus().pow(1.1)).mul(0.95));
     })();
     this.beam = new T.Mesh(new T.PlaneGeometry(1, 190).translate(0, 95, 0), pillar);
     const pool = new T.MeshBasicNodeMaterial({ ...adding, depthTest: false });
-    pool.colorNode = vec3(1.7, 0.16, 0.07).mul(texture(glow, uv()).a.pow(1.5));
+    pool.colorNode = vec3(1, 0.05, 0.02).mul(texture(glow, uv()).a.pow(1.5));
     this.light = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pool);
     const mark = (c: T.Color, opacity = 1) => new T.MeshBasicMaterial({ color: c, transparent: true, opacity, depthTest: false, depthWrite: false, fog: false });
     const flat = (g: T.BufferGeometry, m: T.Material) => new T.Mesh(g.rotateX(-Math.PI / 2), m);
@@ -163,6 +168,7 @@ export class Flight {
   begin(run: EagleRun): void {
     this.run = run;
     this.yaw = run.plane.heading;
+    this.lift = -1;
     // The sight is the shape of what will be hit: six circles run together.
     const outline = (r: number) => { const s = new T.Shape(); s.absarc(0, run.half, r, 0, Math.PI, false); s.absarc(0, -run.half, r, Math.PI, 2 * Math.PI, false); return s; };
     const s = outline(run.radius);
@@ -175,10 +181,14 @@ export class Flight {
   /** How high the plane is, and how far its nose is up. It climbs away when the job is done. */
   private climb(run: EagleRun, t: number): { up: number; nose: number } {
     const since = Math.max(0, t - (run.droppedAt ?? (run.leg === 'home' ? run.seconds + 1.5 : t)) - 0.25);
-    return { up: HIGH + since ** 2 * 9, nose: Math.min(0.5, since * 0.45) };
+    return { up: HIGH + this.lift + since ** 2 * 9, nose: Math.min(0.5, since * 0.45) };
   }
 
   update(run: EagleRun, t: number, dt: number, place: Place): void {
+    // It follows the ground: over the valley that changes nothing, but nobody flies through a mountain.
+    let over = 0;
+    for (const ahead of [-15, 0, 25, 50, 80, 120, 170]) over = Math.max(over, place(run.plane.x + Math.sin(run.plane.heading) * ahead, run.plane.y - Math.cos(run.plane.heading) * ahead, 0).y + CLEAR - HIGH);
+    this.lift = this.lift < 0 ? over : this.lift + (over - this.lift) * Math.min(1, dt * (over > this.lift ? 2.4 : 0.7));
     const { plane, mark } = run, { up, nose } = this.climb(run, t), at = place(plane.x, plane.y, 0), since = run.droppedAt === null ? -1 : t - run.droppedAt;
     at.y = up;
     this.jet.position.copy(at);
@@ -195,10 +205,11 @@ export class Flight {
       const b = run.bombs[i];
       o.visible = !b || t < b.at;
       const side = (i % 2 ? 1 : -1) * (2.3 + Math.floor(i / 2) * 1.05) * SCALE, hung = new T.Vector3(side, -0.42, 0.7);
+      if (!run.release) this.released = up;
       if (!b) { o.position.copy(hung).applyEuler(this.jet.rotation).add(at); o.rotation.copy(this.jet.rotation); return; }
       const r = run.release!, q = Math.min(1, Math.max(0, since / (b.at - run.droppedAt!))), land = place(b.x, b.y, 0), start = place(r.x, r.y, 0);
       hung.applyEuler(new T.Euler(0, -r.heading, 0)).multiplyScalar(1 - q);
-      o.position.set(start.x + (land.x - start.x) * q + hung.x, land.y + (HIGH - land.y) * (1 - q * q) + hung.y, start.z + (land.z - start.z) * q + hung.z);
+      o.position.set(start.x + (land.x - start.x) * q + hung.x, land.y + (this.released - land.y) * (1 - q * q) + hung.y, start.z + (land.z - start.z) * q + hung.z);
       o.rotation.set(-0.95 * q, -r.heading, 0, 'YXZ');
     });
 

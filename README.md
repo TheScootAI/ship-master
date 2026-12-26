@@ -2,7 +2,7 @@
 
 You run the bridge console of a destroyer in orbit. Divers call from the surface in arrow codes. Pick the matching payload from the rack (entering the code reveals which one it is), and (in later steps) ready it, aim it and launch it.
 
-So far: codes, the launch rack, supply pods, and the first mini-game. Picking the Orbital Laser zooms into a crew monitor, where you steer the beam over a thermal view of the ground. Practice it from the start screen.
+So far: codes, the launch rack, supply pods, and mini-games for the red strikes. The orbital ones are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Practice them from the start screen.
 
 - `src/game` is the game itself: plain TypeScript, seeded, fixed time step, no browser code.
 - `src/game/config.ts` holds every tuning number.
