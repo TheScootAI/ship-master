@@ -7,7 +7,7 @@ import { paintBanner, paintBeam, paintCabinet, paintDisplay, paintGlow, paintStr
 import { still as frozen } from './eaglebay';
 import { stencil } from './gear';
 import { Pods, type PodMark } from './pods';
-import { PlanetPainter, horizonAt } from './planet';
+import { LOOKS, PlanetPainter, horizonAt } from './planet';
 
 export interface BeamMark { id: number; beam: Beam; x: number; active: boolean }
 export interface ViewRect { x: number; y: number; w: number; h: number }
@@ -50,6 +50,8 @@ export class BridgeScene {
   private alarm = new T.PointLight(0xff3a1c, 0, 14, 1.4);
   private hatch = new T.PointLight(0xffa25a, 0, 16, 1.3);
   private work = new T.PointLight(0xffd94a, 0, 9, 1.6);
+  private dusk = new T.DirectionalLight(0x7fd0c6, 1.5);
+  private haze = new T.MeshBasicMaterial({ map: this.glow, color: 0x2f7a74, transparent: true, opacity: 0.4, blending: T.AdditiveBlending, depthWrite: false, fog: false });
   private view: ViewRect = { x: 0, y: 0, w: 1, h: 1 };
   private size = { w: 1, h: 1 };
   private time = 0;
@@ -112,6 +114,17 @@ export class BridgeScene {
     if (kind === 'good') this.work.intensity = 26;
     if (kind === 'bad') { this.alarm.intensity = 60; this.jolt = 1; }
     if (kind === 'slip') this.alarm.intensity = Math.max(this.alarm.intensity, 9);
+  }
+
+  /** Puts another planet outside, by its biome. Its air colors the light that comes in. */
+  visit(biome: string): void {
+    const look = LOOKS[biome];
+    if (!look) return;
+    this.planet.look = look;
+    this.lastSky = -1;
+    const air = new T.Color().setRGB(look.air[0] / 255, look.air[1] / 255, look.air[2] / 255, T.SRGBColorSpace).getHSL({ h: 0, s: 0, l: 0 });
+    this.dusk.color.setHSL(air.h, air.s * 0.8, 0.66);
+    this.haze.color.setHSL(air.h, air.s, 0.17);
   }
 
   /** Moves everything on by `dt` seconds. `still` leaves the room without any motion. */
@@ -232,9 +245,8 @@ export class BridgeScene {
 
     // Light: cold from the windows, warm from the screens.
     scene.add(new T.HemisphereLight(0x3c6a6c, 0x0a0a08, 0.55));
-    const dusk = new T.DirectionalLight(0x7fd0c6, 1.5);
-    dusk.position.set(4, 5, -14);
-    scene.add(dusk);
+    this.dusk.position.set(4, 5, -14);
+    scene.add(this.dusk);
     this.alarm.position.set(0, 4.4, -5);
     this.work.position.set(0, 1.4, -1.4);
     this.hatch.position.set(0, 5, -13.5);
@@ -265,7 +277,7 @@ export class BridgeScene {
     wallMesh.position.z = WINDOW_Z;
     scene.add(wallMesh);
     // Haze lying along the sill, where the outside light spills in.
-    const haze = new T.Mesh(new T.PlaneGeometry(22, 5), new T.MeshBasicMaterial({ map: this.glow, color: 0x2f7a74, transparent: true, opacity: 0.4, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+    const haze = new T.Mesh(new T.PlaneGeometry(22, 5), this.haze);
     haze.position.set(0.5, 1.6, WINDOW_Z + 1.6);
     scene.add(haze);
 
