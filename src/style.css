@@ -34,7 +34,7 @@ button:focus-visible { outline: 3px solid var(--lit); outline-offset: 2px; }
 .ftl-title p { font-size: clamp(46px, 16.5vw, 76px); line-height: .86; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 0 34px #f4de5540; }
 #ftl-map { width: min(100%, 420px); height: 100%; }
 .plain #ftl-map { width: 210px; height: 210px; align-self: center; border-radius: 50%; border: 3px solid var(--low); background: radial-gradient(circle at 35% 30%, #6d6120, #1c1905 72%); }
-.ftl-target { text-align: center; text-shadow: 0 1px 8px #000; }
+.ftl-target { padding-bottom: 8px; text-align: center; text-shadow: 0 1px 8px #000; }
 .ftl-target h2 { font-size: 35px; line-height: 1; font-weight: 700; color: var(--bone); }
 #ftl-sector { font-size: 16px; color: #ff8a68; margin-top: 5px; }
 #ftl-line { font-size: 17px; line-height: 1.25; min-height: 2.5em; margin-top: 7px; text-wrap: balance; max-width: 330px; margin-inline: auto; }
