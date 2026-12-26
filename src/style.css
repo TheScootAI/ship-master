@@ -216,8 +216,9 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 :is(.strike, .bench) .top, :is(.strike, .bench) .bottom { position: absolute; left: max(18px, env(safe-area-inset-left)); right: max(18px, env(safe-area-inset-right)); }
 :is(.strike, .bench) .top { top: max(10px, env(safe-area-inset-top)); display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
 :is(.strike, .bench) .top strong { font-size: 19px; margin-right: auto; }
-:is(.strike, .bench) .clock { font-size: 15px; } :is(.strike, .bench) .clock b { font-size: 24px; font-variant-numeric: tabular-nums; }
+:is(.strike, .bench) :is(.clock, .count) { font-size: 15px; } :is(.strike, .bench) :is(.clock, .count) b { font-size: 24px; font-variant-numeric: tabular-nums; }
 :is(.strike, .bench) .top button { min-height: 44px; padding: 0 8px; font-weight: 700; font-size: 16px; text-shadow: inherit; }
+.untimed .clock { display: none; } .untimed .time { visibility: hidden; }
 :is(.strike, .bench) .time { flex-basis: 100%; height: 5px; background: #000a; } :is(.strike, .bench) .time span { display: block; height: 100%; background: var(--red); transform-origin: 0 50%; }
 :is(.strike, .bench) .bottom { bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 14px; }
 :is(.strike, .bench) .bottom strong { font-size: 26px; line-height: 1.1; } :is(.strike, .bench) small { font-size: 16px; font-weight: 500; } :is(.strike, .bench) .bottom span { font-size: 15px; }
@@ -233,7 +234,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .bench .verdict { border-color: var(--lit); inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 15%); }
 @media (orientation: landscape) { .bench .verdict { inset: 0 24.5% 0 auto; translate: 50%; max-width: 44%; } }
 /* The firing range: tap a plate and the sentry learns to shoot it. */
-.console > .drill, .drill:active { cursor: crosshair; } .drill .time { visibility: visible; } .solo .time { visibility: hidden; }
+.console > .drill, .drill:active { cursor: crosshair; } .drill .time { visibility: visible; } :is(.solo, .open).drill .time { visibility: hidden; }
 .drill .clock b { font-size: 21px; } .drill .oops { color: #ff8468; font-weight: 700; }
 .drill .call { width: max-content; bottom: auto; transform: translateX(-50%); font-size: 20px; animation: call 1.1s ease-out forwards; }
 .drill .tag { transform: translateX(-50%); }

@@ -73,6 +73,7 @@ export class MinesRun {
   private eyeRow = 1;
   private way: 1 | -1;
   private backs: number[];
+  private fickle = false; // about to turn back, as soon as there is something in front of you
   private busy = 0;
   private yours: number;
   private events: MinesEvent[] = [];
@@ -155,7 +156,8 @@ export class MinesRun {
     const dt = SHARED.tickSeconds, was = this.time;
     this.time += dt;
     const passed = (t: number) => was < t && this.time >= t;
-    if (this.backs.some(passed) && this.shutAt === Infinity) { this.way = this.way > 0 ? -1 : 1; this.events.push('spin-back'); }
+    if (this.backs.some(passed)) this.fickle = true;
+    if (this.fickle && this.reachable.length) { this.fickle = false; this.way = this.way > 0 ? -1 : 1; this.events.push('spin-back'); }
     this.turn(dt);
 
     for (const h of this.holes) if (h.sentAt !== null && h.inAt === null && this.time >= h.sentAt + FLIGHT) {

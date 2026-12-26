@@ -126,7 +126,7 @@ export class Game {
   constructor(readonly difficulty: DifficultyId, readonly seed: number) {
     this.rules = DIFFICULTIES[difficulty];
     this.rng = new Rng(seed);
-    for (let i = 0; i < this.rules.beamsMin; i++) this.requests.push(this.spawn());
+    for (let i = 0; i < SHARED.calls; i++) this.requests.push(this.spawn());
     this.activeId = this.requests[0].id;
   }
 

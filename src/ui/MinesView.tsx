@@ -4,6 +4,7 @@ import type { MinesRun } from '../game/mines';
 import type { Silo } from '../scene/silo';
 import { tallyOf } from './mines';
 import { whir } from './sound';
+import { showClock } from './clock';
 
 const SHOWN = 1.1; // seconds a word stays where a mine hit the steel
 
@@ -35,10 +36,7 @@ export function MinesView({ game, silo, paused, onPause }: Props) {
       el.style.opacity = String(shown);
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!mines || shown === 0) return;
-      const left = mines.secondsLeft;
-      bar.current!.style.transform = `scaleX(${left / mines.seconds})`;
-      clock.current!.textContent = left.toFixed(1);
-      el.classList.toggle('hurry', left < 3 && mines.shutAt === Infinity);
+      showClock(el, bar.current!, clock.current!, mines.secondsLeft, mines.seconds, mines.shutAt === Infinity ? 3 : 0);
     };
     raf = requestAnimationFrame(frame);
     // The room is framed to fit between the readouts, wherever this phone puts them.

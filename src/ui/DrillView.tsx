@@ -33,6 +33,7 @@ export function DrillView({ game, range, paused, onPause }: Props) {
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!drill || shown === 0) return;
       bar.current!.style.transform = `scaleX(${drill.left})`;
+      el.classList.toggle('open', drill.waits); // nothing to count down
       el.classList.toggle('hurry', drill.left > 0 && drill.left < 0.35);
       const at = drill.eye && range.box(drill, drill.eye);
       eye.current!.style.opacity = at ? '1' : '0';

@@ -10,6 +10,7 @@ const AILERON = 5; // how quickly the wings follow the stick
 const DEAD_ON = 5; // meters off the beacon that still count as perfect
 const WILD = 30; // meters off the beacon that are worth nothing
 const ON_NOSE = 0.12; // radians
+const LOST = 12; // seconds of flying from the beacon at which she turns around by herself, when nothing else would end it
 const CLOSE = 13; // meters from the beacon at which to call for the drop
 const PACKED = 0.4; // how much closer together they stand than on the other maps
 const FULL_CARPET = 0.75; // share of the bots a perfect run can expect to catch
@@ -111,7 +112,8 @@ export class EagleRun extends Skirmish {
   protected override waits(): boolean { return !this.release; }
 
   protected strike(dt: number): void {
-    const p = this.plane, stick = this.release || this.time >= this.offAt ? 0 : Math.max(-1, Math.min(1, this.stick + this.push.x));
+    const p = this.plane, lost = this.seconds === Infinity && this.range > this.speed * LOST && Math.abs(this.bearing) > 0.4;
+    const stick = this.release || this.time >= this.offAt ? 0 : lost ? Math.sign(this.bearing) : Math.max(-1, Math.min(1, this.stick + this.push.x));
     p.bank += (stick - p.bank) * Math.min(1, dt * AILERON);
     p.heading = wrap(p.heading + p.bank * this.turn * dt);
     p.x += Math.sin(p.heading) * this.pace * dt;

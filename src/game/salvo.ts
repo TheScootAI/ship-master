@@ -18,12 +18,15 @@ export class SalvoRun extends Skirmish {
   readonly landed: Shell[] = [];
   /** When the gun can fire again. */
   readyAt = INTRO;
+  /** Shells still in the gun. Only counted where the time is not. */
+  left: number;
   private waiting: { x: number; y: number } | null = null;
   private empty = true;
 
   constructor(level: DifficultyId, seed: number, diver: string, wide = false) {
     super(level, seed, diver, wide, { ...SALVO[level], groups: 5, after: FLIGHT + 0.5 });
     this.radius = SALVO[level].radius;
+    this.left = SALVO[level].shells;
   }
 
   /** 0 just fired, 1 loaded. */
@@ -41,6 +44,7 @@ export class SalvoRun extends Skirmish {
     this.readyAt = this.time + SALVO_RELOAD;
     this.waiting = null;
     this.empty = true;
+    if (--this.left === 0) this.offAt = this.time;
     this.events.push('shell-away');
   }
 

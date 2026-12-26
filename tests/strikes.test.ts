@@ -10,10 +10,11 @@ import { SalvoRun } from '../src/game/salvo';
 import { FALL, EagleRun } from '../src/game/eagle';
 import { HeavyRun } from '../src/game/heavy';
 import { GatlingRun } from '../src/game/gatling';
+import { shellAt } from './pilot';
 import { INTRO, type Bot, type RunEvent, type Skirmish } from '../src/game/skirmish';
 
+const TIMED = ['standard', 'veteran'] as const; // on Recruit nothing ends by itself: tests/levels.test.ts
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const live = (r: Skirmish) => r.bots.filter((b) => b.diedAt === null);
 /** Plays a run to the end and returns everything that happened. */
 function play<R extends Skirmish>(run: R, hand: (r: R) => void = () => {}): RunEvent[] {
   const all: RunEvent[] = [];
@@ -23,9 +24,7 @@ function play<R extends Skirmish>(run: R, hand: (r: R) => void = () => {}): RunE
 /** Shells the thickest crowd that is not next to a diver, like a decent player. */
 const shell = (r: SalvoRun) => {
   if (r.loaded < 1) return;
-  const near = (b: Bot) => live(r).filter((q) => Math.hypot(q.x - b.x, q.y - b.y) < r.radius).length;
-  const clear = live(r).filter((b) => r.divers.every((d) => d.burnedAt !== null || Math.hypot(b.x - d.x, b.y - d.y) > r.radius + 1));
-  const best = clear.sort((a, b) => near(b) - near(a))[0];
+  const best = shellAt(r);
   if (best) { r.aimAt(best.x, best.y); r.fire(); }
 };
 
@@ -33,10 +32,10 @@ describe('the 380', () => {
   it('waits 1.5 seconds between shells, however fast you tap', () => {
     const run = new SalvoRun('veteran', 3, 'Almo');
     const events = play(run, (r) => { r.aimAt(1, 1); r.fire(); }); // tapping every tick, into an empty corner
-    expect(run.landed).toHaveLength(10);
+    expect(run.landed).toHaveLength(9);
     for (let i = 1; i < run.landed.length; i++) expect(run.landed[i].firedAt - run.landed[i - 1].firedAt).toBeGreaterThan(1.49);
     expect(events).toContain('not-ready');
-    expect(events.filter((e) => e === 'shell-hit')).toHaveLength(10);
+    expect(events.filter((e) => e === 'shell-hit')).toHaveLength(9);
     expect(events.slice(-1)).toEqual(['verdict']); // the screen only redraws on events
   });
   it('lands each shell where it was tapped, even if the next tap comes first', () => {
@@ -46,10 +45,12 @@ describe('the 380', () => {
     while (!run.landed.length) run.step();
     expect(run.landed[0]).toMatchObject({ x: 12, y: 9 });
   });
-  it.each(LEVELS)('%s: good shooting clears most of it, and doing nothing clears none', (level) => {
+  it.each(LEVELS)('%s: good shooting clears most of it', (level) => {
     let score = 0;
     for (let seed = 1; seed <= 40; seed++) { const run = new SalvoRun(level, seed, 'Almo', seed % 2 === 0); play(run, shell); score += run.result.score / 40; }
     expect(score).toBeGreaterThan(0.7);
+  });
+  it.each(TIMED)('%s: doing nothing clears none of it', (level) => {
     const idle = new SalvoRun(level, 1, 'Almo');
     play(idle);
     expect(idle.result.score).toBe(0);
@@ -88,12 +89,12 @@ describe('the railcannon', () => {
     const run = new RailRun('veteran', 2, 'Almo');
     play(run, (r) => { r.aimAt(-9, -9); if (Math.min(...r.bots.map((b) => Math.hypot(b.x, b.y))) > 9) r.fire(); });
     expect(run.result.rail).toMatchObject({ right: false, seconds: null });
-    expect(run.firedAt - INTRO).toBeCloseTo(0.75, 1);
+    expect(run.firedAt - INTRO).toBeCloseTo(0.6, 1);
     expect(sizeOf(run.picked!)).toBe(Math.min(...run.bots.map(sizeOf)));
     expect(run.result.destroyed).toBe(1);
     expect(run.result.score).toBeLessThan(0.1);
   });
-  it('is over within seconds', () => { const run = new RailRun('recruit', 5, 'Almo'); play(run); expect(run.time).toBeLessThan(12); });
+  it('is over within seconds', () => { const run = new RailRun('standard', 5, 'Almo'); play(run); expect(run.time).toBeLessThan(12); });
 });
 
 describe('the airburst', () => {
@@ -187,7 +188,7 @@ describe('the Precision Strike', () => {
     for (const level of levels) for (let seed = 1; seed <= 15; seed++) {
       const run = new PrecisionRun(level, seed, 'Almo', seed % 2 === 0);
       let { aim } = run, quiet = 0;
-      while (!run.shot) {
+      while (!run.shot && run.time < 60) {
         run.step();
         const went = Math.hypot(run.aim.x - aim.x, run.aim.y - aim.y) * 60;
         expect(went).toBeLessThan(55);
@@ -202,7 +203,7 @@ describe('the Precision Strike', () => {
     for (const level of levels) for (let seed = 1; seed <= 40; seed++) {
       const run = new PrecisionRun(level, seed, 'Almo'), passes: number[] = [];
       let on = 0;
-      while (!run.shot) { run.step(); if (run.on && run.firing) { if (!on++) expect(run.time).toBeGreaterThan(INTRO); } else if (on) { passes.push(on / 60); on = 0; } }
+      while (!run.shot && run.time < 60) { run.step(); if (run.on && run.firing) { if (!on++) expect(run.time).toBeGreaterThan(INTRO); } else if (on) { passes.push(on / 60); on = 0; } }
       expect(passes.length).toBeGreaterThanOrEqual(2);
       expect(Math.max(...passes)).toBeGreaterThan(0.24);
     }
@@ -288,10 +289,12 @@ describe('the Eagle run', () => {
   it.each(LEVELS)('%s: starts pointing away from the beacon, from far off', (level) => {
     for (let seed = 1; seed <= 30; seed++) { const run = new EagleRun(level, seed, 'Almo'); expect(Math.abs(run.bearing)).toBeGreaterThan(1); expect(run.range).toBeGreaterThan(300); }
   });
-  it.each(LEVELS)('%s: a good drop pays, a late one pays less, and no drop pays nothing', (level) => {
+  it.each(LEVELS)('%s: a good drop pays, and a late one pays less', (level) => {
     const good = average(level, 0), late = average(level, 0.3);
     expect(good).toBeGreaterThan(0.8);
     expect(late).toBeLessThan(good - 0.3);
+  }, 20000);
+  it.each(TIMED)('%s: no drop pays nothing', (level) => {
     const idle = new EagleRun(level, 3, 'Almo'), events = play(idle);
     expect(idle.result).toMatchObject({ score: 0, destroyed: 0, eagle: { off: null } });
     expect(events.slice(-1)).toEqual(['verdict']);

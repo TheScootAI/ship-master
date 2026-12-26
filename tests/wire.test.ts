@@ -126,7 +126,7 @@ describe('wiring a Tesla Tower', () => {
   });
 
   it('launches its pod when it is done', () => {
-    const game = new Game('recruit', 3);
+    const game = new Game('standard', 3);
     let left = 40;
     while (game.active.stratagemId !== 'tesla' && left--) { game.lock(game.active.stratagemId); game.run = game.load = game.cart = game.drill = null; game.advance(0.25); game.advance(0.25); }
     expect(game.active.stratagemId).toBe('tesla');

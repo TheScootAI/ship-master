@@ -5,6 +5,7 @@ import type { Bay } from '../scene/bay';
 import type { Hall } from '../scene/hall';
 import { verdictOf } from './loading';
 import { rumble } from './sound';
+import { showClock } from './clock';
 
 const GAIN = 1.3; // the cart moves further than the thumb, so you never run out of screen
 
@@ -38,12 +39,9 @@ export function CartView({ game, hall, bay, paused, onPause }: Props) {
       el.style.opacity = String(shown);
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;
-      const left = run.secondsLeft;
-      bar.current!.style.transform = `scaleX(${left / run.seconds})`;
-      clock.current!.textContent = left.toFixed(1);
+      showClock(el, bar.current!, clock.current!, run.secondsLeft, run.seconds, run.phase !== 'pod' ? 3 : 0);
       dark.current!.style.opacity = String(run.dark);
       el.classList.toggle('sent', run.phase === 'pod');
-      el.classList.toggle('hurry', left < 3 && run.phase !== 'pod');
       const text = run.phase === 'pod' ? '' : run.atPod ? 'Support weapons get to skip this part.' : run.y < 9 ? 'Slide to steer. Swerve too hard and the pile tips.' : `${Math.max(0, Math.ceil(run.length - run.y))} m to the pod`;
       if (hint.current!.textContent !== text) hint.current!.textContent = text;
     };

@@ -103,6 +103,8 @@ export class DrillRun {
     this.total = rules.bots.length;
   }
 
+  /** Plates with bots on them stay until they are shot, so there is no clock to watch. */
+  get waits(): boolean { return DRILL[this.level].waits; }
   get up(): Target[] { return this.targets.filter((t) => t.shotAt === null && this.time >= t.upAt && this.time < t.downAt + GRACE); }
   /** You are teaching. After this it is on its own. */
   get teaching(): boolean { return this.soloAt === Infinity; }
@@ -197,7 +199,7 @@ export class DrillRun {
     });
     // The first bot in a cape stays a little longer, so you get to read its sign.
     const trick = added.some((t) => t.figure === 'spy') && !this.targets.some((t) => t.figure === 'spy');
-    const down = Math.max(...added.map((t) => t.upAt)) + this.shows(added) + (trick ? 0.4 : 0);
+    const down = this.waits && added.some((t) => !t.diver) ? Infinity : Math.max(...added.map((t) => t.upAt)) + this.shows(added) + (trick ? 0.4 : 0);
     for (const t of added) t.downAt = down;
     this.targets.push(...added);
     this.events.push('plates-up');

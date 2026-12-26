@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SHARED } from '../src/game/config';
 import { Game } from '../src/game/game';
 import { STRATAGEMS, byId, decode, type Arrow } from '../src/game/stratagems';
 
@@ -29,7 +30,7 @@ const PLAN: [string, string, string, number][] = [
 
 /** Plays until the wanted stratagem is the active request. */
 function gameAsking(id: string): Game {
-  const g = new Game('recruit', 7);
+  const g = new Game('standard', 7);
   for (let i = 0; i < 24 && g.active.stratagemId !== id; i++) finish(g);
   expect(g.active.stratagemId).toBe(id);
   return g;
@@ -73,8 +74,10 @@ describe('entering codes', () => {
     s.code.forEach((a) => g.arrow(a));
     expect(g.active.decodedId).toBe(s.id);
   });
-  it('keeps the progress of a request you leave and come back to', () => {
+  it('keeps the progress of a request you leave and come back to, if there is ever more than one', () => {
+    SHARED.calls = 2;
     const g = new Game('standard', 3);
+    SHARED.calls = 1;
     const [a, b] = g.requests;
     g.arrow(byId.get(a.stratagemId)!.code[0]);
     g.work(b.id);
@@ -106,13 +109,13 @@ describe('locking a tile', () => {
     expect(g.stats.calls).toBe(2);
   });
   it('crashes the computer for two seconds after a wrong tile, and only then', () => {
-    const g = new Game('standard', 1), [first] = g.requests;
+    const g = new Game('standard', 1), { active: first } = g;
     const wrong = first.stratagemId === 'shield' ? 'resupply' : 'shield';
     g.lock(wrong);
     expect(g.drops).toHaveLength(1); // the wrong pod still goes
     const code = byId.get(g.active.stratagemId)!.code, right = g.active.stratagemId, on = g.activeId;
     for (let i = 0; i < 7; i++) g.advance(0.25); // 1.75 s
-    g.arrow(code[0]); g.lock(right); g.work(g.requests.find((r) => r.id !== on)!.id);
+    g.arrow(code[0]); g.lock(right);
     expect(g.active.entered).toEqual([]);
     expect(g.stats).toMatchObject({ calls: 1, typos: 0 });
     expect(g.activeId).toBe(on);
@@ -155,13 +158,13 @@ describe('pods', () => {
     expect(g.drops).toEqual([]);
   });
   it('sends what you picked: a pod to a red beam, none for a strike', () => {
-    const g = new Game('recruit', 7);
+    const g = new Game('standard', 7);
     while (byId.get(g.active.stratagemId)!.beam !== 'red') finish(g);
     const before = g.drops.length;
     g.lock('shield');
     expect(g.drops.at(-1)).toMatchObject({ stratagemId: 'shield', beam: 'red' });
     expect(g.drops.length).toBe(before + 1);
-    const strike = new Game('recruit', 7);
+    const strike = new Game('standard', 7);
     strike.miniGames = false;
     strike.lock('precision');
     expect(strike.stats.calls).toBe(1);
@@ -173,18 +176,18 @@ describe('pods', () => {
 });
 
 describe('sessions', () => {
-  it.each(['recruit', 'standard', 'veteran'] as const)('%s never shows two of the same request', (d) => {
+  it.each(['recruit', 'standard', 'veteran'] as const)('%s shows one call at a time', (d) => {
     for (let seed = 0; seed < 50; seed++) {
       const g = new Game(d, seed);
       g.miniGames = false;
       for (let i = 0; i < 60; i++) {
-        expect(new Set(g.requests.map((r) => r.stratagemId)).size).toBe(g.rules.beamsMin);
+        expect(g.requests).toHaveLength(1);
         finish(g);
       }
     }
   });
   it('deals every one before any repeats', () => {
-    const g = new Game('recruit', 99);
+    const g = new Game('standard', 99);
     const seen = new Set<string>();
     for (let i = 0; i < STRATAGEMS.length; i++) { seen.add(g.active.stratagemId); finish(g); }
     expect(seen.size).toBe(STRATAGEMS.length);
