@@ -116,6 +116,17 @@ export const EAGLE: Record<DifficultyId, { seconds: number; speed: number; turn:
 };
 
 /**
+ * Pelican delivery: seconds for all of it, how far from the light still counts as over it
+ * (meters), how hard the wind pushes, how much the flight computer pulls it back over the
+ * light, how fast the winch runs (meters per second), and how much a hit from a bot hurts.
+ */
+export const PELICAN: Record<DifficultyId, { seconds: number; ring: number; wind: number; help: number; winch: number; sting: number; bots: Partial<Record<BotKind, number>> }> = {
+  recruit: { seconds: 38, ring: 3.6, wind: 0.7, help: 0.7, winch: 2.9, sting: 0.5, bots: { trooper: 11, berserker: 1, devastator: 2 } },
+  standard: { seconds: 32, ring: 3.3, wind: 1.5, help: 0.45, winch: 2.5, sting: 0.75, bots: { trooper: 14, berserker: 3, devastator: 3, strider: 1 } },
+  veteran: { seconds: 28, ring: 2.4, wind: 2.4, help: 0, winch: 2.3, sting: 0.65, bots: { trooper: 16, berserker: 4, devastator: 4, strider: 2, hulk: 2 } },
+};
+
+/**
  * Eagle 500kg: flown like the Airstrike, with one bomb that sits in the ground for `fuse` seconds
  * before it goes off. Its shock wave runs out to `reach` meters, and Eagle-1 has to be past it.
  */
@@ -139,6 +150,17 @@ export const RAIL: Record<DifficultyId, { closest: number; line: (seed: number) 
   veteran: { closest: 0.86, line: (seed) => [
     { trooper: 9, berserker: 3, devastator: 3, hulk: 6 }, { trooper: 8, devastator: 3, strider: 2, hulk: 3, tank: 4 }, { trooper: 7, berserker: 2, hulk: 2, tank: 3, factory: 2 },
   ][new Rng(seed ^ 77).int(3)] },
+};
+
+/**
+ * Orbital Precision Strike: seconds before it fires by itself, how long the sight
+ * takes from one stop to the next, how many of its passes only come close, how wide
+ * the blast is (meters), and what it is for. One of `prey` is down there, among the rest.
+ */
+export const PRECISION: Record<DifficultyId, { seconds: number; leg: number; feints: number; radius: number; prey: BotKind[]; bots: Partial<Record<BotKind, number>> }> = {
+  recruit: { seconds: 15, leg: 1.7, feints: 0, radius: 5.5, prey: ['fabricator', 'tank'], bots: { trooper: 9, berserker: 1, devastator: 1 } },
+  standard: { seconds: 12, leg: 1.2, feints: 0.3, radius: 5.5, prey: ['tank', 'fabricator', 'hulk'], bots: { trooper: 10, berserker: 2, devastator: 2 } },
+  veteran: { seconds: 10, leg: 1, feints: 0.4, radius: 5.5, prey: ['hulk', 'tank'], bots: { trooper: 11, berserker: 3, devastator: 3 } },
 };
 
 /**

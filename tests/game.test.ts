@@ -19,6 +19,8 @@ const PLAN: [string, string, string, number][] = [
   ['EAT-17 Expendable Anti-Tank', 'blue', '↓↓←↑→', 70],
   ['MG-43 Machine Gun', 'blue', '↓←↓↑→', 480],
   ['B-1 Supply Pack', 'blue', '↓←↓↑↑↓', 480],
+  ['EXO-45 Patriot Exosuit', 'blue', '←↓→↑←↓↓', 420], // these two are not in the plan: from the Helldivers Wiki
+  ['M-102 Gunner FRV', 'blue', '←↓→↓→↓↑', 480],
   ['FX-12 Shield Generator Relay', 'blue', '↓↓←→←→', 90],
   ['A/MG-43 Machine Gun Sentry', 'blue', '↓↑→→↑', 90], // not in the plan: from the Helldivers Wiki
 ];
@@ -41,7 +43,7 @@ describe('stratagem data', () => {
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply',
     'gatling', 'airburst', 'barrage380', 'laser', 'railcannon', 'precision', 'airstrike', 'bomb500',
-    'machinegun', 'eat', 'supplypack',
+    'machinegun', 'eat', 'supplypack', 'mech', 'frv',
     'shield', 'sentry',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
@@ -150,7 +152,7 @@ describe('pods', () => {
     expect(events).toContain('landed');
     expect(g.drops).toEqual([]);
   });
-  it('sends what you picked: a pod to a red beam, nothing yet for a strike', () => {
+  it('sends what you picked: a pod to a red beam, none for a strike', () => {
     const g = new Game('recruit', 7);
     while (byId.get(g.active.stratagemId)!.beam !== 'red') finish(g);
     const before = g.drops.length;
@@ -158,12 +160,13 @@ describe('pods', () => {
     expect(g.drops.at(-1)).toMatchObject({ stratagemId: 'shield', beam: 'red' });
     expect(g.drops.length).toBe(before + 1);
     const strike = new Game('recruit', 7);
+    strike.miniGames = false;
     strike.lock('precision');
     expect(strike.stats.calls).toBe(1);
     expect(strike.drops).toEqual([]);
   });
-  it('gives every supply a pod and no strike one', () => {
-    for (const s of STRATAGEMS) expect(!!s.pod).toBe(s.beam === 'blue');
+  it('gives every supply a pod, and no strike and nothing a Pelican carries', () => {
+    for (const s of STRATAGEMS) expect(!!s.pod).toBe(s.beam === 'blue' && s.id !== 'mech' && s.id !== 'frv');
   });
 });
 

@@ -4,10 +4,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AMMO, type AmmoId } from '../game/config';
 import type { Point } from '../game/parts';
 import { COMES, RearmRun, type Ammo, type Pylon, type Ray, type Spot3 } from '../game/rearm';
-import { Rng } from '../game/rng';
 import { casing, depth, shape, sign } from './ammo';
 import { reflections } from './bay';
 import { assemble, block, finish, kit, patches, plate, stencil, turned, type Kit } from './gear';
+import { EagleBay, LIP } from './eaglebay';
 import { smooth } from './planet';
 
 const EYE = { y: 9.4, z: 17.2 };
@@ -15,6 +15,7 @@ const EYE = { y: 9.4, z: 17.2 };
 const FRAME = { top: 7.95, front: 8.7, wing: 4.12, at: 4 };
 const WING = 0.3; // how far the belly side of the wings stands in front of the middle of the plane
 const HOLD = 0.78, CARRY = 1.5; // where a held one hangs: this far in front of the plane, or this high over the deck
+const LOOK = -0.02; // how far down you look when you look up at the bay
 const HIGH = 13; // meters above its clamps when it is out of the picture
 const FREE = new T.Color(0.5, 0.34, 0.04), CALL = new T.Color(2, 1.35, 0.12), YES = new T.Color(2.6, 2.4, 1.7), NO = new T.Color(2.2, 0.06, 0.02), FULL = new T.Color(0.06, 0.95, 0.28);
 
@@ -68,16 +69,17 @@ function outline(wide: number, tall: number, thick: number): T.BufferGeometry {
 interface Mark { group: T.Group; frame: T.Mesh; ink: T.Color; pylon: Pylon | null }
 interface Spark { mesh: T.Mesh; vx: number; vy: number; vz: number; life: number }
 
-/** The hangar: the plane in its clamps against the back wall, and the deck in front of it, covered in ammunition. */
+/** The hangar: the plane in its clamps at the edge of the bay, and the deck in front of it, covered in ammunition. */
 export class Hangar {
   readonly scene = new T.Scene();
-  readonly camera = new T.PerspectiveCamera(50, 1, 3, 60);
-  readonly monitorCamera = new T.PerspectiveCamera(50, 1, 3, 60);
+  readonly camera = new T.PerspectiveCamera(50, 1, 3, 70);
+  readonly monitorCamera = new T.PerspectiveCamera(50, 1, 3, 70);
   /** Page pixels taken by the readouts. */
   clear = { top: 110, bottom: 56 };
   private size = { w: 1, h: 1 };
   private kit = kit();
   private plane: T.Group;
+  private bay: EagleBay;
   private marks: Mark[] = [];
   private arms: T.Group[] = [];
   private models = new Map<Ammo, T.Group>();
@@ -97,11 +99,11 @@ export class Hangar {
 
   constructor() {
     const { scene, kit: k } = this;
-    scene.background = new T.Color(0x030405);
+    scene.background = new T.Color(0x050609);
     scene.environment = reflections();
-    scene.environmentIntensity = 0.85;
-    scene.add(new T.HemisphereLight(0xb4cad6, 0x2a2118, 1.05));
-    const sun = new T.DirectionalLight(0xfff0d6, 3.2);
+    scene.environmentIntensity = 0.7;
+    scene.add(new T.HemisphereLight(0xa9bcd6, 0x2a2118, 0.85));
+    const sun = new T.DirectionalLight(0xffe8c4, 3.1);
     sun.position.set(-6, 15, 12);
     sun.target.position.set(0, 2, 2.5);
     sun.castShadow = true;
@@ -112,10 +114,11 @@ export class Hangar {
     back.position.set(7, 6, 3);
     scene.add(sun, sun.target, back, this.fire, this.pop);
     this.buildRoom();
+    this.bay = new EagleBay(k, scene);
     this.plane = plane(k);
     scene.add(this.plane);
 
-    const burn = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    const burn = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
     burn.colorNode = Fn(() => { // white at the nozzle, orange below, never still
       const down = uv().y.oneMinus(), off = uv().x.sub(0.5).abs().mul(2), rush = mx_noise_float(vec2(uv().x.mul(5), down.mul(4).sub(time.mul(11)))).mul(0.35);
       const body = smoothstep(down.mul(0.45).add(0.36), 0, off.add(rush.mul(down))).mul(down.oneMinus().max(0).pow(1.5));
@@ -129,7 +132,7 @@ export class Hangar {
       this.plane.add(f);
     }
     // What the engines blow across the deck.
-    const puff = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), age = this.blown, p = positionGeometry.xy, out = vec2(p.x.mul(0.8), p.y.add(4)).length(), front = age.mul(7).add(0.6);
+    const puff = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), age = this.blown, p = positionGeometry.xy, out = vec2(p.x.mul(0.8), p.y.add(4)).length(), front = age.mul(7).add(0.6);
     const curl = patches(vec2(p.x, p.y).mul(0.16).sub(vec2(0, age.mul(-0.22)))).mul(0.6).add(patches(vec2(p.x, p.y).mul(0.5).add(vec2(age.mul(0.2), age.mul(0.5)))).mul(0.4));
     puff.colorNode = mix(vec3(0.28, 0.27, 0.26), vec3(0.62, 0.58, 0.53), curl).add(vec3(1.4, 0.55, 0.14).mul(smoothstep(4, 0, out)).mul(age.mul(-1.6).exp()));
     puff.opacityNode = smoothstep(front, front.sub(2.4), out.add(curl.mul(1.6))).mul(smoothstep(0.1, 0.62, curl)).mul(smoothstep(0, 0.12, age)).mul(age.mul(-1.05).exp()).mul(0.92).mul(smoothstep(5.4, 3.6, p.x.abs())).mul(smoothstep(5.4, 2.4, p.y.abs()));
@@ -175,32 +178,18 @@ export class Hangar {
     deck.colorNode = Fn(() => {
       const cell = vec2(at.x.div(2.4).add(0.5), at.y.div(1.9)), edge = vec2(cell.x.fract().sub(0.5).abs().mul(2.4), cell.y.fract().sub(0.5).abs().mul(1.9));
       const seam = smoothstep(1.17, 1.19, edge.x).max(smoothstep(0.92, 0.94, edge.y)), wear = patches(at.mul(0.21)), fine = patches(at.mul(1.3)), scratch = patches(vec2(at.x.mul(0.25).add(at.y.mul(0.1)), at.y.mul(2.6))).pow(4);
-      const steel = mix(vec3(0.1, 0.112, 0.118), vec3(0.19, 0.2, 0.2), wear.mul(0.65).add(fine.mul(0.35))).add(scratch.mul(0.045));
+      const steel = mix(vec3(0.052, 0.054, 0.054), vec3(0.118, 0.118, 0.112), wear.mul(0.65).add(fine.mul(0.35))).add(scratch.mul(0.045));
       const line = smoothstep(0.07, 0.055, at.y.sub(1.25).abs()).max(smoothstep(0.05, 0.035, at.x.abs().sub(3.72).abs()).mul(smoothstep(1.2, 1.3, at.y))).mul(smoothstep(0.12, 0.5, fine.add(wear.mul(0.4))));
       const burnt = smoothstep(2.6, 0.2, vec2(at.x.abs().sub(1.02), at.y.sub(0.2)).length().add(wear.mul(0.7)));
       return mix(mix(steel, vec3(0.62, 0.42, 0.05), line.mul(0.85)), vec3(0.02, 0.02, 0.022), burnt.mul(0.8)).mul(seam.mul(0.75).oneMinus());
     })();
     deck.roughnessNode = patches(at.mul(0.33)).mul(0.3).add(0.42);
-    const floor = new T.Mesh(new T.PlaneGeometry(30, 26).rotateX(-Math.PI / 2).translate(0, 0, 6), deck);
+    const floor = new T.Mesh(new T.PlaneGeometry(30, 19 - LIP).rotateX(-Math.PI / 2).translate(0, 0, (19 + LIP) / 2), deck);
     floor.receiveShadow = true;
     scene.add(floor);
-    // The back wall: ribs, panels, and light coming up behind the wings.
-    const panel = finish(0x3a4448, { rough: 0.66, metal: 0.4, worn: 0.5 }), rib = finish(0x262c2f, { rough: 0.55, metal: 0.55, worn: 0.6 }), r = new Rng(19), panels: T.BufferGeometry[] = [], ribs: T.BufferGeometry[] = [];
-    for (let i = -3; i <= 3; i++) for (let j = 0; j < 6; j++) panels.push(block(i * 1.9, 0.95 + j * 1.9, -2.6 - r.next() * 0.06, 1.8, 1.8, 0.2, 0.05));
-    for (let i = -3; i <= 4; i++) ribs.push(block((i - 0.5) * 1.9, 5.5, -2.42, 0.2, 11.4, 0.34, 0.04));
-    for (const y of [3.8, 7.6]) ribs.push(block(0, y, -2.36, 14, 0.16, 0.3, 0.04));
-    add(panels, panel); add(ribs, rib);
-    add([0.55, 0.25].map((y, i) => block(0, y, -2.2 + i * 0.25, 14, 0.3, 0.3, 0.04)), k.dark);
-    const lit = new T.MeshBasicMaterial({ color: new T.Color(1.9, 1.75, 1.35) }), cold = new T.MeshBasicMaterial({ color: new T.Color(0.5, 1.05, 1.5) });
-    for (const s of [-1, 1]) {
-      const tube = new T.Mesh(new T.BoxGeometry(0.1, 3.1, 0.08), cold); tube.position.set(s * 2.85, 1.9, -2.2); scene.add(tube);
-      const high = new T.Mesh(new T.BoxGeometry(0.1, 3, 0.08), lit); high.position.set(s * 2.85, 6.6, -2.2); scene.add(high);
-      const wash = new T.PointLight(s < 0 ? 0x86c4ff : 0xffcf8a, 11, 7, 1.5); wash.position.set(s * 2.7, 4.8, -1.4); scene.add(wash);
-    }
-    const bay = stencil('BAY 3', 1.5, 0.5, '#c9c2a4'); bay.position.set(-1.75, 6.9, -2.3); scene.add(bay);
-    // Two rails that the plane rides down on, and a trough that turns the fire away.
-    add([-0.62, 0.62].map((x) => block(x, 6, -1.05, 0.24, 13, 0.3, 0.03)), k.steel);
-    add(Array.from({ length: 9 }, (_, i) => block(0, 0.7 + i * 1.3, -1.12, 1.5, 0.16, 0.2, 0.03)), k.dark);
+    // Warm light from the floods on the gantries, and the cold end of the bay.
+    for (const [hex, x, y, z, power] of [[0xffd27a, -4.6, 7.6, -5.2, 26], [0xffd27a, 4.6, 7.6, -5.2, 26], [0x8fa8ff, 0, 3, -9, 40]]) { const wash = new T.PointLight(hex, power, 13, 1.4); wash.position.set(x, y, z); scene.add(wash); }
+    // A trough that turns the fire away.
     add([plate(pts([-2.1, -0.2], [2.1, -0.2], [2.1, 0.2], [-2.1, 0.2]), 0.12, 0, 0.02).rotateX(-0.8).translate(0, 0.2, 0.15), ...[-2.1, 2.1].map((x) => block(x, 0.18, 0.1, 0.14, 0.4, 0.9, 0.03))], k.dark);
     add(Array.from({ length: 9 }, (_, i) => plate(pts([-0.13, -0.1], [0.05, -0.1], [0.13, 0.1], [-0.05, 0.1]), 0.02, 0.07, 0).rotateX(-0.8).translate(-1.76 + i * 0.44, 0.2, 0.15)), k.yellow);
     // Arms that hold on to it, over the wings and at the shoulders.
@@ -238,7 +227,9 @@ export class Hangar {
     this.monitorCamera.fov = w / h < 0.82 / 0.56 ? fov : (2 * Math.atan((Math.tan((fov * Math.PI) / 360) * (w / h)) / (0.82 / 0.56)) * 180) / Math.PI;
     this.base.set(0, EYE.y, EYE.z);
     for (const c of [this.camera, this.monitorCamera]) { c.updateProjectionMatrix(); c.position.copy(this.base); c.rotation.set(-tilt, 0, 0); c.updateMatrixWorld(); }
+    this.tilt = tilt;
   }
+  private tilt = 0;
   private fitted = '';
 
   /** The line of sight through a spot on the page. */
@@ -268,6 +259,7 @@ export class Hangar {
     this.plane.position.y = down + up - (still ? 0 : settle);
     const lit = gone > -0.25 ? smooth(-0.25, 0.1, gone) : 0.55 * smooth(COMES - 0.05, COMES - 0.4, t);
     for (const f of this.flames) { f.visible = lit > 0; f.scale.set(0.75 + 0.5 * lit, lit * (still ? 1 : 1 + 0.07 * Math.sin(t * 83)), 1); }
+    this.bay.update(t);
     this.fire.position.set(0, Math.max(0.7, this.plane.position.y - 0.4), 1.5);
     this.fire.intensity = 60 * lit * Math.exp(-this.plane.position.y * 0.16);
     this.blown.value = gone > -0.2 ? gone + 0.2 : t < COMES + 2 ? Math.max(0, t - 0.75) : 0;
@@ -296,8 +288,10 @@ export class Hangar {
       s.mesh.position.x += s.vx * step; s.mesh.position.y += s.vy * step; s.mesh.position.z += s.vz * step;
       s.mesh.scale.x = Math.max(0.05, s.life * 2.4);
     }
+    // You look up as she comes in, down to the deck to work, and after her when she leaves.
+    const look = still ? 0 : Math.max(smooth(COMES - 0.1, 0.55, t), 0.8 * smooth(0.35, 1.5, gone)), tilt = this.tilt + (LOOK - this.tilt) * look;
     const shake = still ? 0 : this.jolt * 0.045 + 0.07 * lit * Math.exp(-this.plane.position.y * 0.3);
-    for (const c of [this.camera, this.monitorCamera]) { c.position.set(this.base.x + shake * Math.sin(t * 91), this.base.y + shake * Math.sin(t * 77), this.base.z); c.updateMatrixWorld(); }
+    for (const c of [this.camera, this.monitorCamera]) { c.position.set(this.base.x + shake * Math.sin(t * 91), this.base.y + shake * Math.sin(t * 77), this.base.z); c.rotation.x = -tilt; c.updateMatrixWorld(); }
   }
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */

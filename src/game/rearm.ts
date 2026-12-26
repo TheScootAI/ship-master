@@ -28,7 +28,7 @@ export interface Pylon { x: number; y: number; ammo: Ammo | null }
 export interface Want { kind: AmmoId; loads: number; in: number }
 export interface RearmResult { order: Want[]; loaded: number; total: number; wrong: number; /** Null if it had to leave without some. */ seconds: number | null; score: number }
 
-export const COMES = 1.7; // seconds until the Eagle hangs in its clamps
+export const COMES = 2.6; // seconds until the Eagle hangs in its clamps
 const CLAMPS = 0.7, LEAVES = 3.2; // from the last load to the engines, and on to the end
 const HANG = 0.62; // how far in front of the wings the loads hang
 const CATCH = 0.5, REACH = 0.95; // meters from a free spot: goes on by itself, and still counts when you let go

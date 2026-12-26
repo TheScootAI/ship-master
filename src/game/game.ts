@@ -8,6 +8,8 @@ import { LaserRun } from './laser';
 import { LoadRun, type LoadEvent, type LoadResult } from './load';
 import type { PartKind } from './parts';
 import { payFor, type Answer, type Pay } from './pay';
+import { FrvRun, MechRun, type PelicanRun } from './pelican';
+import { PrecisionRun } from './precision';
 import { RailRun } from './rail';
 import { RearmRun, type RearmEvent, type RearmResult } from './rearm';
 import { Rng } from './rng';
@@ -54,9 +56,9 @@ export interface Drop {
   grudges: string[];
 }
 
-/** The mini-game for a red strike. */
-export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | HeavyRun;
-const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, heavy: HeavyRun };
+/** The mini-game for a red strike, or for a vehicle that a Pelican brings. */
+export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun;
+const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun };
 
 export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | RunEvent;
 
