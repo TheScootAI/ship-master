@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { CartRun } from '../src/game/cart';
+import * as config from '../src/game/config';
+import { DrillRun, type Target } from '../src/game/drill';
+import { EagleRun } from '../src/game/eagle';
+import { Game } from '../src/game/game';
+import { HeavyRun } from '../src/game/heavy';
+import { LaserRun } from '../src/game/laser';
+import { LoadRun } from '../src/game/load';
+import { MinesRun } from '../src/game/mines';
+import { FrvRun, MechRun } from '../src/game/pelican';
+import { PrecisionRun } from '../src/game/precision';
+import { RailRun } from '../src/game/rail';
+import { COMES, fromPlane, RearmRun } from '../src/game/rearm';
+import { SalvoRun } from '../src/game/salvo';
+import { WireRun } from '../src/game/wire';
+import { drive } from './drive';
+import { deliver, shellAt } from './pilot';
+import { Hand } from './wire';
+
+const LEVELS = ['recruit', 'standard', 'veteran'] as const;
+const { FLIGHT, PACK, LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, RAIL_SECONDS } = config;
+
+interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
+const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
+/** The closest bot that no diver stands next to. */
+const clearOf = (r: LaserRun, room: number) => r.bots.filter((b) => b.diedAt === null && r.divers.every((d) => d.burnedAt !== null || Math.hypot(b.x - d.x, b.y - d.y) > r.radius + room))
+  .sort((a, b) => Math.hypot(a.x - r.aim.x, a.y - r.aim.y) - Math.hypot(b.x - r.aim.x, b.y - r.aim.y))[0];
+
+describe('the three levels', () => {
+  it.each(LEVELS)('%s: one call at a time', (level) => {
+    const g = new Game(level, 4);
+    g.miniGames = false;
+    for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
+  });
+  it.each(Object.entries({ LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, FLIGHT, PACK }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+    expect(rules.recruit.seconds).toBe(Infinity);
+    expect(rules.standard.seconds).toBeLessThan(60);
+    expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
+  });
+  it('the railcannon too, with what Scott chose in the middle', () => expect(RAIL_SECONDS).toEqual({ recruit: Infinity, standard: 0.75, veteran: 0.6 }));
+});
+
+/** One hand for each mini-game that would otherwise run out of time. */
+const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
+  laser: (seed) => { const r = new LaserRun('recruit', seed, 'Almo'); return [r, () => { const b = clearOf(r, 1.5); if (b) r.aimAt(b.x, b.y); }]; },
+  salvo: (seed) => { const r = new SalvoRun('recruit', seed, 'Almo'); return [r, () => { const b = r.loaded === 1 && shellAt(r); if (b) { r.aimAt(b.x, b.y); r.fire(); } }]; },
+  rail: (seed) => { const r = new RailRun('recruit', seed, 'Almo'); return [r, () => { r.aimAt(r.largest.x, r.largest.y); r.fire(); }]; },
+  precision: (seed) => { const r = new PrecisionRun('recruit', seed, 'Almo'); return [r, () => { if (r.on) r.fire(); }]; },
+  eagle: (seed) => { const r = new EagleRun('recruit', seed, 'Almo'); return [r, () => { r.stick = Math.max(-1, Math.min(1, r.bearing * 2.5)); if (r.miss < 3) r.drop(); }]; },
+  heavy: (seed) => { const r = new HeavyRun('recruit', seed, 'Almo'); return [r, () => { r.stick = Math.max(-1, Math.min(1, r.bearing * 2.5)); if (!r.release) { if (r.miss < 3) r.press(); } else { r.pull(); r.punch(); } }]; },
+  mech: (seed) => { const r = new MechRun('recruit', seed, 'Almo'); return [r, () => deliver(r)]; },
+  frv: (seed) => { const r = new FrvRun('recruit', seed, 'Almo'); return [r, () => deliver(r)]; },
+  drill: (seed) => { const r = new DrillRun('recruit', seed, 'Almo'); return [r, () => { const t = r.up.find((q) => !q.diver); if (t) r.shoot(t); }]; },
+  mines: (seed) => { const r = new MinesRun('recruit', seed, 'Almo'); return [r, () => { const [h] = r.reachable; if (h) r.place(h); }]; },
+  wire: (seed) => { const r = new WireRun('recruit', seed, 'Almo'); let hand: Hand | null = null; return [r, () => (hand ??= new Hand(r, 5, 0.5)).step()]; },
+  machinegun: (seed) => { const r = new LoadRun('recruit', seed, 'Almo'); return [r, () => { const p = r.next; if (!p) return; const s = r.slots.find((q) => q.kind === p.kind && !q.part)!; if ((((s.turn - p.turn) % 4) + 4) % 4) r.turn(p); r.push = { x: Math.sign(Math.round((s.x - p.x) * 8)), y: Math.sign(Math.round((s.y - p.y) * 8)) }; }]; },
+  rearm: (seed) => {
+    const r = new RearmRun('recruit', seed);
+    let last = r.hand;
+    return [r, () => {
+      if (!r.open) return;
+      const { held } = r, spot = r.pylons.find((p) => !p.ammo)!;
+      if (held && !r.wants(held.kind)) { if (Math.hypot(r.hand.x - held.x, r.hand.z - held.z) < 0.1 && r.hand !== last) r.release(); return; }
+      if (held) return r.moveTo(fromPlane({ x: spot.x, y: spot.y, z: 0.75 }));
+      const a = r.ammo.filter((q) => !q.pylon && r.wants(q.kind)).sort((p, q) => q.layer - p.layer)[0];
+      if (a) r.grab({ from: { x: a.x, y: 20, z: a.z }, way: { x: 0, y: -1, z: 0 } });
+      last = r.hand;
+      if (r.held && r.held !== a) r.moveTo({ x: a.x > 0 ? -2.5 : 2.5, y: 1.5, z: a.z > 2.5 ? 0.5 : 4.5 }); // lay it aside
+    }];
+  },
+};
+
+describe('no time limits on Recruit', () => {
+  it.each(Object.entries(GAMES))('%s: waits for as long as you like, and can still be finished well', (_, start) => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const [idle, hand] = start(seed), waited = run(idle, 150);
+      expect(idle.over).toBe(false);
+      for (const e of ['last-seconds', 'wire-hurry', 'verdict', 'cargo-cut', 'hatch', 'drill-missed'] as const) expect(waited).not.toContain(e);
+      run(idle, 120, hand);
+      expect(idle.over, `seed ${seed} never ended`).toBe(true);
+      expect(Number.isFinite(idle.result.score)).toBe(true);
+    }
+    let score = 0, longest = 0;
+    for (let seed = 1; seed <= 12; seed++) { const [r, hand] = start(seed); run(r, 180, hand); expect(r.over, `seed ${seed} never ended`).toBe(true); score += r.result.score / 12; longest = Math.max(longest, r.time); }
+    expect(score).toBeGreaterThan(0.7);
+    expect(longest).toBeLessThan(120);
+  });
+  it('the cart rolls by itself, but its boxes wait for an answer', () => {
+    const r = new CartRun('recruit', 8, 'Almo');
+    run(r, 100, () => { if (r.phase === 'roll') drive(r); });
+    expect(r.phase).toBe('ask');
+    run(r, 30, () => r.answer(true));
+    expect(r.over).toBe(true);
+    expect(r.result).toMatchObject({ missing: [], late: false, score: 0.7 + 0.3 * config.UNTIMED });
+  });
+  it('plates with bots wait to be shot, and plates with only divers go away by themselves', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = new DrillRun('recruit', seed, 'Almo'), stood: Target[] = [];
+      run(r, 200, () => { const [t] = r.up.filter((q) => !q.diver); if (t && r.time > t.upAt + 5) { r.shoot(t); if (t.shotAt !== null) stood.push(t); } });
+      expect(stood).toHaveLength(r.total);
+      expect(r.over).toBe(true);
+      expect(r.result).toMatchObject({ score: 1, grudges: [] });
+    }
+  });
+  it('Eagle-1 finds her own way back when nobody steers', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = new EagleRun('recruit', seed, 'Almo');
+      let far = 0;
+      run(r, 300, () => { far = Math.max(far, r.range); });
+      expect(far).toBeLessThan(900);
+      expect(r.release).toBeNull();
+    }
+  });
+  it('the sight keeps coming back over the target', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = new PrecisionRun('recruit', seed, 'Almo');
+      let last = 1.5, longest = 0;
+      run(r, 180, () => { if (r.on) { longest = Math.max(longest, r.time - last); last = r.time; } });
+      expect(r.shot).toBeNull();
+      expect(longest).toBeLessThan(9);
+    }
+  });
+  it('the bots cannot shoot the Pelican down, because that would be a time limit too', () => {
+    const r = new MechRun('recruit', 2, 'Almo');
+    run(r, 150, () => { deliver(r, false); r.lowering = false; });
+    expect(r.hull).toBeGreaterThan(0);
+    expect(r.cutAt).toBeNull();
+  });
+  it('the 380 has ten shells, for as long as you want to think about them', () => {
+    const r = new SalvoRun('recruit', 3, 'Almo');
+    run(r, 100, () => { if (r.time > 40) { r.aimAt(1, 1); r.fire(); } }); // into an empty corner
+    expect(r.landed).toHaveLength(10);
+    expect(r.over).toBe(true);
+  });
+  it('a Reload says how long it took', () => {
+    const [r, hand] = GAMES.rearm(3) as [RearmRun, () => void];
+    run(r, 180, hand);
+    expect(r.result.seconds).toBeCloseTo(r.doneAt - COMES);
+  });
+});

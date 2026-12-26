@@ -5,6 +5,7 @@ import type { RearmRun } from '../game/rearm';
 import { TURN_SECONDS } from '../scene/bridge';
 import type { Hangar } from '../scene/hangar';
 import { LOOKS, verdictOn } from './rearm';
+import { showClock } from './clock';
 
 const ABOVE = 44; // pixels a held one rides above the finger, so the finger does not hide it
 
@@ -36,10 +37,7 @@ export function RearmView({ game, hangar, paused, onPause }: Props) {
       el.style.opacity = String(shown);
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!rearm || shown === 0) return;
-      const left = rearm.secondsLeft;
-      bar.current!.style.transform = `scaleX(${left / rearm.seconds})`;
-      clock.current!.textContent = left.toFixed(1);
-      el.classList.toggle('hurry', left < 5 && rearm.doneAt === Infinity);
+      showClock(el, bar.current!, clock.current!, rearm.secondsLeft, rearm.seconds, rearm.doneAt === Infinity ? 5 : 0);
     };
     raf = requestAnimationFrame(frame);
     // The hangar is framed to fit between the readouts, wherever this phone puts them.

@@ -64,7 +64,7 @@ describe('loading', () => {
       bring(run, run.ammo.filter((a) => a.kind === w.kind && !a.pylon).sort((a, b) => b.layer - a.layer)[0]);
     }
     expect(run.result).toMatchObject({ loaded: run.pylons.length, wrong: 0 });
-    expect(run.result.score).toBe(1);
+    expect(run.result.score).toBe(level === 'recruit' ? 0.875 : 1);
     expect(wait(run, 1)).toContain('eagle-off');
     wait(run, 4);
     expect(run.over).toBe(true);
@@ -101,7 +101,7 @@ describe('loading', () => {
     }
   });
   it('leaves without the rest when the time is up', () => {
-    const run = new RearmRun('recruit', 2);
+    const run = new RearmRun('standard', 2);
     const events = wait(run, COMES + run.seconds + 5);
     expect(events).toContain('last-seconds'); expect(events).toContain('eagle-off');
     expect(run.over).toBe(true);

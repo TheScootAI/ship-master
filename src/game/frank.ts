@@ -1,4 +1,4 @@
-import { EXTRACT_CLOCK, FLIGHT, SHARED, SQUAD, type DifficultyId } from './config';
+import { EXTRACT_CLOCK, FLIGHT, SHARED, SQUAD, UNTIMED, type DifficultyId } from './config';
 import { Rng } from './rng';
 
 export type FrankEvent = 'frank-off' | 'frank-list' | 'frank-grab' | 'frank-back' | 'chore' | 'chore-done' | 'ring' | 'call-on' | 'call-ok' | 'call-caught' | 'peak-near' | 'peak-past' | 'peak-hit' | 'list-done' | 'time-up' | 'touchdown' | 'ramp' | 'frank-verdict';
@@ -13,8 +13,6 @@ export interface Peak { at: number; x: number; half: number; seenAt: number; hit
 export interface Call { ringAt: number; onAt: number; offAt: number; diver: string; caught: Chore | null; answered: boolean }
 export interface FlightResult { diver: string; level: DifficultyId; done: Chore[]; list: Chore[]; dents: number; caught: Chore[]; /** What the clock said when he landed. Infinity where nobody was counting down. */ left: number; /** How long the squad stood there, in the same seconds as the clock. */ waited: number; /** 0 to 1, where 1 is about as good as it gets. */ score: number }
 
-/** The share of the points for time that Recruit gets, where there is no clock to beat. */
-const UNTIMED = 0.75;
 /** The three minutes go by a good deal faster than real ones. */
 const FAST = EXTRACT_CLOCK / FLIGHT.standard.seconds;
 /** What a skilled player has left on the clock. */

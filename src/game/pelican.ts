@@ -18,6 +18,7 @@ const BOT_REACH = 34; // and the bots' guns
 const DRAGGED = 4.5; // meters it may drift with the cargo down before it pulls it up again
 const FALLS = 2.6; // meters of drop a vehicle walks away from
 const SHOW = 3.9; // seconds to enjoy what was delivered
+const HOLDS = 0.05; // hull that is always left where there is no time limit: the bots would be one
 const BOARDING = 1.15; // the longest anyone takes to climb in
 /** Cannon shells it takes, and what a hit from one of them does to the hull. */
 const TOUGH: Record<BotKind, number> = { trooper: 1, berserker: 2, devastator: 3, strider: 3, hulk: 6, tank: 9, fabricator: 20, factory: 40 };
@@ -299,7 +300,7 @@ export abstract class PelicanRun extends Skirmish {
     for (; this.stung < this.stings.length && this.stings[this.stung].at <= this.time; this.stung++) {
       if (this.flown) continue;
       const { much, side } = this.stings[this.stung];
-      this.hull = Math.max(0, this.hull - much);
+      this.hull = Math.max(this.seconds < Infinity ? 0 : HOLDS, this.hull - much);
       c.vx += side * Math.min(1.2, much * 14);
       this.events.push('hull-hit');
       if (this.hull === 0) this.cut();

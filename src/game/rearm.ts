@@ -1,4 +1,4 @@
-import { AMMO, REARM, SHARED, type AmmoId, type DifficultyId } from './config';
+import { AMMO, REARM, SHARED, UNTIMED, type AmmoId, type DifficultyId } from './config';
 import { Rng } from './rng';
 
 export type RearmEvent = 'bay-door' | 'eagle-in' | 'ammo-up' | 'ammo-down' | 'ammo-in' | 'ammo-no' | 'last-seconds' | 'eagle-full' | 'eagle-off';
@@ -182,9 +182,9 @@ export class RearmRun {
   private offBy(q: Pylon): number { const at = toPlane(this.hand); return Math.hypot(q.x - at.x, (q.y - at.y) * ALONG); }
 
   get result(): RearmResult {
-    const total = this.pylons.length, loaded = this.pylons.filter((p) => p.ammo).length, left = this.secondsLeft / this.seconds;
-    const score = clamp((loaded / total) * (0.5 + 0.5 * Math.min(1, left / 0.45)) - 0.06 * this.wrong, 0, 1);
-    return { order: this.order, loaded, total, wrong: this.wrong, seconds: loaded === total ? this.seconds - this.secondsLeft : null, score };
+    const total = this.pylons.length, loaded = this.pylons.filter((p) => p.ammo).length, spare = this.seconds < Infinity ? Math.min(1, this.secondsLeft / this.seconds / 0.45) : UNTIMED;
+    const score = clamp((loaded / total) * (0.5 + 0.5 * spare) - 0.06 * this.wrong, 0, 1);
+    return { order: this.order, loaded, total, wrong: this.wrong, seconds: loaded === total ? this.doneAt - COMES : null, score };
   }
 
   /** Picks up what the finger points at: the first thing in its way, or else the closest one. */

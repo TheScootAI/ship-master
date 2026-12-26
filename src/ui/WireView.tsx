@@ -4,6 +4,7 @@ import { Rng } from '../game/rng';
 import type { Wire, WireRun, Zap } from '../game/wire';
 import type { Workshop } from '../scene/workshop';
 import { gradeOf, helpFor } from './wire';
+import { showClock } from './clock';
 
 interface Props { game: Game; workshop: Workshop; paused: boolean; onPause: () => void }
 interface Drag { id: number; wire: Wire; from: { x: number; y: number }; start: { x: number; y: number }; px: { x: number; y: number }; moved: number; touch: boolean }
@@ -55,10 +56,7 @@ export function WireView({ game, workshop, paused, onPause }: Props) {
       el.style.opacity = String(shown);
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;
-      const left = run.secondsLeft;
-      bar.current!.style.transform = `scaleX(${left / run.seconds})`;
-      clock.current!.textContent = left.toFixed(1);
-      el.classList.toggle('hurry', left < 4 && run.doneAt === Infinity);
+      showClock(el, bar.current!, clock.current!, run.secondsLeft, run.seconds, run.doneAt === Infinity ? 4 : 0);
       el.classList.toggle('testing', run.doneAt < Infinity);
       const text = helpFor(run), z = run.zaps.at(-1) ?? null;
       if (hint.current!.textContent !== text) hint.current!.textContent = text;

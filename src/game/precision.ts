@@ -4,6 +4,7 @@ import { Rng } from './rng';
 
 /** Seconds from Fire to the bang: an instant. Nobody down there has time to look up. */
 export const FALL = 0.08;
+const AHEAD = 6; // stops it knows in advance when there is no end to them
 const EAGER = 0.25; // Fire this long before the gun is live still counts
 
 export interface Shot { x: number; y: number; firedAt: number; landsAt: number }
@@ -29,7 +30,10 @@ export class PrecisionRun extends Skirmish {
   /** Nobody said when, so the gun did. */
   byItself = false;
   private readonly leg: number;
+  private readonly feints: number;
   private readonly stops: Stop[] = [];
+  /** How far the plan has got: the way out of the last pass, whether that one pretended, and whether there was a real one yet. */
+  private readonly course = { from: 0, feinted: false, real: false };
   private early = false;
   private wasOn = false;
 
@@ -39,42 +43,45 @@ export class PrecisionRun extends Skirmish {
     this.radius = rules.radius;
     this.leg = rules.leg;
     this.target = this.bots.find((b) => b.kind === prey)!;
-    this.plan(rules.feints);
+    this.feints = rules.feints;
+    this.course.from = this.rng.next() * 6.283;
+    this.plan(this.seconds < Infinity ? Math.ceil((INTRO + this.seconds) / this.leg) + 3 : AHEAD);
     this.float();
   }
 
-  /** Out, across the target, out the other side, and round again. Some of the passes only pretend, but never the first, nor two in a row. */
-  private plan(feints: number): void {
-    const { rng, target } = this, legs = Math.ceil((INTRO + this.seconds) / this.leg) + 3;
-    let from = rng.next() * 6.283, feinted = false, real = 0;
+  /** Out, across the target, out the other side, and round again, for at least this many stops. Some of the passes only pretend, but never the first, nor two in a row. */
+  private plan(legs: number): void {
+    const { rng, target, course: c } = this;
     const out = (): Stop => { // somewhere well away from the target, about opposite to where it came from
-      let best = { x: 0, y: 0, follows: false }, cost = Infinity, went = from;
+      let best = { x: 0, y: 0, follows: false }, cost = Infinity, went = c.from;
       const last = this.stops.at(-1);
       for (let i = 0; i < 16; i++) {
-        const a = from + (i ? (rng.next() - 0.5) * 2.6 : 0), far = 12 + rng.next() * 8;
+        const a = c.from + (i ? (rng.next() - 0.5) * 2.6 : 0), far = 12 + rng.next() * 8;
         const p = this.inside(target.x + Math.sin(a) * far, target.y - Math.cos(a) * far, 2.5), got = Math.hypot(p.x - target.x, p.y - target.y);
-        const c = Math.abs(got - 16) + Math.abs(a - from) * 2 + (last && !last.follows ? Math.max(0, Math.hypot(p.x - last.x, p.y - last.y) - 15) * 2 : 0); // no dashing across the map
-        if (c < cost) { cost = c; best = { ...p, follows: false }; went = a; }
+        const k = Math.abs(got - 16) + Math.abs(a - c.from) * 2 + (last && !last.follows ? Math.max(0, Math.hypot(p.x - last.x, p.y - last.y) - 15) * 2 : 0); // no dashing across the map
+        if (k < cost) { cost = k; best = { ...p, follows: false }; went = a; }
       }
-      from = went;
+      c.from = went;
       return best;
     };
     while (this.stops.length < legs) {
       this.stops.push(out());
-      while (this.stops.length * this.leg < INTRO + 1.3) { from += (rng.next() < 0.5 ? -1 : 1) * (0.7 + rng.next() * 0.7); this.stops.push(out()); } // a moment to find it first
-      if (real && !feinted && rng.next() < 0.3) { from += (rng.next() < 0.5 ? -1 : 1) * (0.6 + rng.next() * 0.7); this.stops.push(out()); }
-      const side = from + Math.PI / 2, feint: boolean = real > 0 && !feinted && rng.next() < feints;
+      while (this.stops.length * this.leg < INTRO + 1.3) { c.from += (rng.next() < 0.5 ? -1 : 1) * (0.7 + rng.next() * 0.7); this.stops.push(out()); } // a moment to find it first
+      if (c.real && !c.feinted && rng.next() < 0.3) { c.from += (rng.next() < 0.5 ? -1 : 1) * (0.6 + rng.next() * 0.7); this.stops.push(out()); }
+      const side = c.from + Math.PI / 2, feint = c.real && !c.feinted && rng.next() < this.feints;
       const by = feint ? (rng.next() < 0.5 ? -1 : 1) * (hitReach(target) + 1.6 + rng.next() * 2) : (rng.next() - 0.5) * 1.4;
       this.stops.push({ x: Math.sin(side) * by, y: -Math.cos(side) * by, follows: true });
-      feinted = feint;
-      if (!feint) real++;
-      from += Math.PI;
+      c.feinted = feint;
+      if (!feint) c.real = true;
+      c.from += Math.PI;
     }
   }
 
   /** The sight's place right now, on a smooth line through its stops, never quite still or quite on time. */
   private float(): void {
-    const { stops, target, time: t } = this, at = Math.max(0, t + 0.24 * Math.sin(t * 0.9 + this.seed)) / this.leg, i = Math.min(stops.length - 3, Math.floor(at)), u = at - i;
+    const { stops, target, time: t } = this, at = Math.max(0, t + 0.24 * Math.sin(t * 0.9 + this.seed)) / this.leg;
+    if (this.seconds === Infinity && stops.length < at + AHEAD) this.plan(at + AHEAD); // it floats for as long as you like
+    const i = Math.min(stops.length - 3, Math.floor(at)), u = at - i;
     const stop = (k: number) => { const s = stops[Math.max(0, k)]; return s.follows ? { x: target.x + s.x, y: target.y + s.y } : s; };
     const [a, b, c, d] = [stop(i - 1), stop(i), stop(i + 1), stop(i + 2)];
     const curve = (p: number, q: number, r: number, s: number) => q + 0.5 * u * (r - p + u * (2 * p - 5 * q + 4 * r - s + u * (3 * (q - r) + s - p)));

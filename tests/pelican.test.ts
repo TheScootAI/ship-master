@@ -5,6 +5,7 @@ import { FrvRun, HOVER, MechRun, type PelicanRun } from '../src/game/pelican';
 import type { RunEvent } from '../src/game/skirmish';
 import { deliver } from './pilot';
 
+const TIMED = ['standard', 'veteran'] as const; // on Recruit nothing ends by itself: tests/levels.test.ts
 const LEVELS = ['recruit', 'standard', 'veteran'] as const, BOTH = [MechRun, FrvRun];
 function play(run: PelicanRun, hand: (r: PelicanRun) => void = () => {}): RunEvent[] {
   const all: RunEvent[] = [];
@@ -17,7 +18,7 @@ function until(run: PelicanRun, done: (r: PelicanRun) => boolean, hand: (r: Peli
 }
 
 describe('the Pelican delivery', () => {
-  it.each(LEVELS)('%s: a decent pilot gets both there, and doing nothing smashes them', (level) => {
+  it.each(LEVELS)('%s: a decent pilot gets both there', (level) => {
     for (const Run of BOTH) {
       let score = 0;
       for (let seed = 1; seed <= 12; seed++) {
@@ -27,6 +28,10 @@ describe('the Pelican delivery', () => {
         score += run.result.score / 12;
       }
       expect(score).toBeGreaterThan(0.6);
+    }
+  });
+  it.each(TIMED)('%s: doing nothing smashes them', (level) => {
+    for (const Run of BOTH) {
       const idle = new Run(level, 1, 'Almo'), events = play(idle);
       expect(events).toContain('cargo-crash');
       expect(idle.result.delivery!.smashed).toBe(true);

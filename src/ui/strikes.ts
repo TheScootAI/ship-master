@@ -7,6 +7,8 @@ const secs = (s: number) => `${s.toFixed(1)} s`;
 interface Words {
   title: string;
   hint: string;
+  /** The same where there is no time limit. */
+  calm?: string;
   burned: string;
   verdict: (r: RunResult) => { title: string; line: string };
 }
@@ -77,7 +79,7 @@ export const STRIKES: Record<StrikeKind, Words> = {
   mech: { title: 'Patriot Exosuit', hint: '', burned: 'You flattened', verdict: dropped('mech') },
   frv: { title: 'Gunner FRV', hint: '', burned: 'You flattened', verdict: dropped('frv') },
   rail: {
-    title: 'Orbital Railcannon', hint: 'Quick, tap the largest one.', burned: 'You hit',
+    title: 'Orbital Railcannon', hint: 'Quick, tap the largest one.', calm: 'Tap the largest one. Take your time.', burned: 'You hit',
     verdict: ({ rail }) => {
       if (!rail) return { title: '', line: '' };
       if (rail.seconds === null) return { title: 'Too slow', line: `It got bored and shot a ${rail.hit}.` };

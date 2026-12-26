@@ -4,6 +4,7 @@ import type { LoadRun, Part } from '../game/load';
 import { MAIN } from '../game/parts';
 import type { Bay } from '../scene/bay';
 import { verdictOf } from './loading';
+import { showClock } from './clock';
 
 const TAP_PX = 10;
 
@@ -37,10 +38,7 @@ export function LoadView({ game, bay, paused, onPause }: Props) {
       el.style.opacity = String(shown);
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;
-      const left = run.secondsLeft;
-      bar.current!.style.transform = `scaleX(${left / run.seconds})`;
-      clock.current!.textContent = left.toFixed(1);
-      el.classList.toggle('hurry', left < 3 && run.shutAt === Infinity);
+      showClock(el, bar.current!, clock.current!, run.secondsLeft, run.seconds, run.shutAt === Infinity ? 3 : 0);
       // Say what is wrong with the part being worked on, and show the way it needs to go.
       const p = run.held ?? run.parts.find((q) => q.inAt === null && q.out), slot = p ? run.near(p) : null, wrong = !!p && !!slot && !run.fits(p);
       const text = run.shutAt < Infinity ? '' : wrong ? (run.held && drag.current?.touch ? 'Wrong way around. Let go and tap it.' : 'Wrong way around. Tap to turn it.') : 'Drag each part into its shape. Tap a part to turn it.';

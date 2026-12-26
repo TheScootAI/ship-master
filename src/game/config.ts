@@ -13,8 +13,6 @@ export type DecodeHelp = 'light-tile' | 'name';
 export interface Difficulty {
   label: string;
   blurb: string;
-  beamsMin: number;
-  beamsMax: number;
   beamSeconds: number;
   drift: 'slow' | 'medium' | 'fast';
   margins: 'wide' | 'normal' | 'tight';
@@ -22,25 +20,32 @@ export interface Difficulty {
   replacements: number;
 }
 
+/**
+ * What the levels do (Scott, 2026-12-26): one call at a time on all of them. Recruit has no time limits
+ * in the mini-games, Standard has them, and Veteran has shorter ones. Below, `seconds: Infinity` means
+ * no limit: nothing ends because of the time, and no clock is shown. What is timing by its nature stays.
+ */
 export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
   recruit: {
-    label: 'Recruit', blurb: 'One call at a time. Entering a code lights its tile.',
-    beamsMin: 1, beamsMax: 1, beamSeconds: 45, drift: 'slow', margins: 'wide', help: 'light-tile', replacements: 8,
+    label: 'Recruit', blurb: 'No time limits. Entering a code lights its tile.',
+    beamSeconds: 45, drift: 'slow', margins: 'wide', help: 'light-tile', replacements: 8,
   },
   standard: {
-    label: 'Standard', blurb: 'Two calls at a time. Entering a code names it.',
-    beamsMin: 2, beamsMax: 2, beamSeconds: 30, drift: 'medium', margins: 'normal', help: 'name', replacements: 5,
+    label: 'Standard', blurb: 'Time limits. Entering a code names its tile.',
+    beamSeconds: 30, drift: 'medium', margins: 'normal', help: 'name', replacements: 5,
   },
   veteran: {
-    label: 'Veteran', blurb: 'Three calls at a time. Best if you know the codes.',
-    beamsMin: 3, beamsMax: 4, beamSeconds: 25, drift: 'fast', margins: 'tight', help: 'name', replacements: 3,
+    label: 'Veteran', blurb: 'Shorter time limits. Best if you know the codes.',
+    beamSeconds: 25, drift: 'fast', margins: 'tight', help: 'name', replacements: 3,
   },
 };
 
-/** The divers on the surface. Squad size is however many names are here (keep it above beamsMax). */
+/** The divers on the surface. Squad size is however many names are here (keep it above SHARED.calls). */
 export const SQUAD = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Agent', 'Fibi'];
 
 export const SHARED = {
+  /** How many divers call at once, on every level. */
+  calls: 1,
   tickSeconds: 1 / 60,
   /** A second tap on the same tile this soon is a double tap, not an answer to the next call. */
   doubleTapSeconds: 0.4,
@@ -65,24 +70,30 @@ export const PAY = {
   quickSeconds: { recruit: { fast: 4, slow: 15 }, standard: { fast: 3, slow: 12 }, veteran: { fast: 2.5, slow: 10 } } satisfies Record<DifficultyId, { fast: number; slow: number }>,
 };
 
+/**
+ * Part of the score of some mini-games is for time to spare. Without a time limit there is none to have,
+ * so finishing gets this share of that part: enough for a top grade, and less than a quick hand gets on Standard.
+ */
+export const UNTIMED = 0.75;
+
 /** Orbital Laser: how long it burns, how wide it is (meters), and what is waiting below. */
 export const LASER: Record<DifficultyId, { seconds: number; radius: number; bots: Partial<Record<BotKind, number>> }> = {
-  recruit: { seconds: 18, radius: 2.7, bots: { trooper: 8, berserker: 1, devastator: 1, strider: 1, hulk: 1 } },
+  recruit: { seconds: Infinity, radius: 2.7, bots: { trooper: 8, berserker: 1, devastator: 1, strider: 1, hulk: 1 } },
   standard: { seconds: 16, radius: 2.3, bots: { trooper: 9, berserker: 2, devastator: 2, strider: 1, hulk: 1, tank: 1 } },
-  veteran: { seconds: 16, radius: 2, bots: { trooper: 10, berserker: 3, devastator: 2, strider: 2, hulk: 1, tank: 1, fabricator: 1 } },
+  veteran: { seconds: 14, radius: 2, bots: { trooper: 10, berserker: 3, devastator: 2, strider: 2, hulk: 1, tank: 1, fabricator: 1 } },
 };
 
 /** Orbital 380mm: seconds from one shell to the next. */
 export const SALVO_RELOAD = 1.5;
-/** Orbital 380mm: seconds of firing, how wide each blast is (meters), and what is waiting below. */
-export const SALVO: Record<DifficultyId, { seconds: number; radius: number; bots: Partial<Record<BotKind, number>> }> = {
-  recruit: { seconds: 15, radius: 7.5, bots: { trooper: 12, berserker: 3, devastator: 3, strider: 1, hulk: 1 } },
-  standard: { seconds: 15, radius: 7, bots: { trooper: 14, berserker: 4, devastator: 3, strider: 2, hulk: 2, tank: 1 } },
-  veteran: { seconds: 15, radius: 6.5, bots: { trooper: 16, berserker: 5, devastator: 4, strider: 2, hulk: 2, tank: 2, fabricator: 1 } },
+/** Orbital 380mm: seconds of firing, or how many shells where there is no time limit (as many as fit in the 15 seconds), how wide each blast is (meters), and what is waiting below. */
+export const SALVO: Record<DifficultyId, { seconds: number; shells: number; radius: number; bots: Partial<Record<BotKind, number>> }> = {
+  recruit: { seconds: Infinity, shells: 10, radius: 7.5, bots: { trooper: 12, berserker: 3, devastator: 3, strider: 1, hulk: 1 } },
+  standard: { seconds: 15, shells: Infinity, radius: 7, bots: { trooper: 14, berserker: 4, devastator: 3, strider: 2, hulk: 2, tank: 1 } },
+  veteran: { seconds: 13, shells: Infinity, radius: 6.5, bots: { trooper: 16, berserker: 5, devastator: 4, strider: 2, hulk: 2, tank: 2, fabricator: 1 } },
 };
 
-/** Orbital Railcannon: seconds to choose. After that it takes the smallest target by itself. */
-export const RAIL_SECONDS = 0.75;
+/** Orbital Railcannon: seconds to choose. After that it takes the smallest target by itself. Scott chose the 0.75. */
+export const RAIL_SECONDS: Record<DifficultyId, number> = { recruit: Infinity, standard: 0.75, veteran: 0.6 };
 /**
  * Orbital Airburst as a rhythm game: how fast the beat is, how long the tune
  * runs, how long an arrow takes to fall, how close a tap must be (seconds),
@@ -110,7 +121,7 @@ export const GATLING: Record<DifficultyId, Tempo & { bars: number[][] }> = {
  * bomb hits and how far apart they land (meters).
  */
 export const EAGLE: Record<DifficultyId, { seconds: number; speed: number; turn: number; from: number; radius: number; gap: number; bots: Partial<Record<BotKind, number>> }> = {
-  recruit: { seconds: 22, speed: 50, turn: 0.85, from: 1.1, radius: 6.8, gap: 4.2, bots: { trooper: 10, berserker: 2, devastator: 2, tank: 1 } },
+  recruit: { seconds: Infinity, speed: 50, turn: 0.85, from: 1.1, radius: 6.8, gap: 4.2, bots: { trooper: 10, berserker: 2, devastator: 2, tank: 1 } },
   standard: { seconds: 19, speed: 58, turn: 0.85, from: 1.4, radius: 6.4, gap: 4.2, bots: { trooper: 11, berserker: 3, devastator: 3, hulk: 1, tank: 1 } },
   veteran: { seconds: 16, speed: 68, turn: 0.9, from: 1.7, radius: 6, gap: 4.2, bots: { trooper: 12, berserker: 4, devastator: 3, hulk: 2, tank: 1, fabricator: 1 } },
 };
@@ -121,7 +132,7 @@ export const EAGLE: Record<DifficultyId, { seconds: number; speed: number; turn:
  * light, how fast the winch runs (meters per second), and how much a hit from a bot hurts.
  */
 export const PELICAN: Record<DifficultyId, { seconds: number; ring: number; wind: number; help: number; winch: number; sting: number; bots: Partial<Record<BotKind, number>> }> = {
-  recruit: { seconds: 38, ring: 3.6, wind: 0.7, help: 0.7, winch: 2.9, sting: 0.5, bots: { trooper: 11, berserker: 1, devastator: 2 } },
+  recruit: { seconds: Infinity, ring: 3.6, wind: 0.7, help: 0.7, winch: 2.9, sting: 0.5, bots: { trooper: 11, berserker: 1, devastator: 2 } },
   standard: { seconds: 32, ring: 3.3, wind: 1.5, help: 0.45, winch: 2.5, sting: 0.75, bots: { trooper: 14, berserker: 3, devastator: 3, strider: 1 } },
   veteran: { seconds: 28, ring: 2.4, wind: 2.4, help: 0, winch: 2.3, sting: 0.65, bots: { trooper: 16, berserker: 4, devastator: 4, strider: 2, hulk: 2 } },
 };
@@ -131,7 +142,7 @@ export const PELICAN: Record<DifficultyId, { seconds: number; ring: number; wind
  * before it goes off. Its shock wave runs out to `reach` meters, and Eagle-1 has to be past it.
  */
 export const HEAVY: Record<DifficultyId, (typeof EAGLE)[DifficultyId] & { fuse: number; reach: number }> = {
-  recruit: { seconds: 22, speed: 50, turn: 0.85, from: 1.1, radius: 14, gap: 0, fuse: 1.4, reach: 205, bots: { trooper: 8, devastator: 3, hulk: 1, tank: 1 } },
+  recruit: { seconds: Infinity, speed: 50, turn: 0.85, from: 1.1, radius: 14, gap: 0, fuse: 1.4, reach: 205, bots: { trooper: 8, devastator: 3, hulk: 1, tank: 1 } },
   standard: { seconds: 19, speed: 58, turn: 0.85, from: 1.4, radius: 13, gap: 0, fuse: 1.1, reach: 225, bots: { trooper: 9, berserker: 2, devastator: 2, hulk: 2, tank: 1, fabricator: 1 } },
   veteran: { seconds: 16, speed: 68, turn: 0.9, from: 1.7, radius: 12, gap: 0, fuse: 0.85, reach: 250, bots: { trooper: 10, berserker: 3, devastator: 2, hulk: 2, tank: 1, factory: 1 } },
 };
@@ -158,7 +169,7 @@ export const RAIL: Record<DifficultyId, { closest: number; line: (seed: number) 
  * the blast is (meters), and what it is for. One of `prey` is down there, among the rest.
  */
 export const PRECISION: Record<DifficultyId, { seconds: number; leg: number; feints: number; radius: number; prey: BotKind[]; bots: Partial<Record<BotKind, number>> }> = {
-  recruit: { seconds: 15, leg: 1.7, feints: 0, radius: 6.5, prey: ['fabricator', 'tank'], bots: { trooper: 9, berserker: 1, devastator: 1 } },
+  recruit: { seconds: Infinity, leg: 1.7, feints: 0, radius: 6.5, prey: ['fabricator', 'tank'], bots: { trooper: 9, berserker: 1, devastator: 1 } },
   standard: { seconds: 12, leg: 1.2, feints: 0.3, radius: 6.5, prey: ['tank', 'fabricator', 'hulk'], bots: { trooper: 10, berserker: 2, devastator: 2 } },
   veteran: { seconds: 10, leg: 1, feints: 0.4, radius: 6.5, prey: ['hulk', 'tank'], bots: { trooper: 11, berserker: 3, devastator: 3 } },
 };
@@ -168,7 +179,7 @@ export const PRECISION: Record<DifficultyId, { seconds: number; leg: number; fei
  * (the inside of a pod is 2.8 wide), and the most turns any small part needs.
  */
 export const LOAD: Record<DifficultyId, { seconds: number; snap: number; taps: number }> = {
-  recruit: { seconds: 16, snap: 0.75, taps: 2 }, standard: { seconds: 14, snap: 0.6, taps: 3 }, veteran: { seconds: 13, snap: 0.48, taps: 3 },
+  recruit: { seconds: Infinity, snap: 0.75, taps: 2 }, standard: { seconds: 14, snap: 0.6, taps: 3 }, veteran: { seconds: 12, snap: 0.48, taps: 3 },
 };
 /** The stratagems whose pods are loaded by hand, and what goes in beside the gun, the two launchers or the backpack. */
 export type CargoId = 'machinegun' | 'eat' | 'supplypack';
@@ -182,18 +193,19 @@ export const CARGO: Record<CargoId, Record<DifficultyId, PartKind[]>> = {
  * Teaching a sentry: seconds the first and the last lot of plates stay up, how much each bot
  * past the first adds, how much later a plate may come up than the one beside it, and what
  * comes up. A lot is [bots, divers]; the first one always opens. A spy is a Trooper in a cape.
+ * With `waits`, a lot with bots in it stays up until you have shot them all; one of only divers goes by itself.
  */
-export const DRILL: Record<DifficultyId, { show: [number, number]; extra: number; late: number; lots: [bots: number, divers: number][]; bots: Foe[] }> = {
+export const DRILL: Record<DifficultyId, { show: [number, number]; waits: boolean; extra: number; late: number; lots: [bots: number, divers: number][]; bots: Foe[] }> = {
   recruit: {
-    show: [2, 1.5], extra: 0.4, late: 0.1, lots: [[1, 0], [1, 0], [1, 1], [1, 1], [1, 1], [1, 1], [0, 1], [2, 0], [2, 1], [0, 2]],
+    show: [2, 1.5], waits: true, extra: 0.4, late: 0.1, lots: [[1, 0], [1, 0], [1, 1], [1, 1], [1, 1], [1, 1], [0, 1], [2, 0], [2, 1], [0, 2]],
     bots: ['trooper', 'trooper', 'trooper', 'trooper', 'devastator', 'devastator', 'devastator', 'berserker', 'berserker', 'berserker'],
   },
   standard: {
-    show: [1.6, 1.1], extra: 0.3, late: 0.18, lots: [[1, 0], [1, 1], [1, 1], [1, 1], [2, 1], [2, 1], [2, 1], [1, 2], [1, 2], [0, 2], [0, 1], [2, 2]],
+    show: [1.6, 1.1], waits: false, extra: 0.3, late: 0.18, lots: [[1, 0], [1, 1], [1, 1], [1, 1], [2, 1], [2, 1], [2, 1], [1, 2], [1, 2], [0, 2], [0, 1], [2, 2]],
     bots: ['trooper', 'trooper', 'trooper', 'trooper', 'devastator', 'devastator', 'devastator', 'berserker', 'berserker', 'berserker', 'hulk', 'hulk', 'spy', 'spy'],
   },
   veteran: {
-    show: [1.3, 0.85], extra: 0.26, late: 0.26, lots: [[1, 0], [1, 1], [1, 1], [2, 1], [2, 1], [2, 1], [1, 2], [1, 2], [1, 3], [2, 2], [2, 2], [3, 1], [0, 2], [0, 3]],
+    show: [1.3, 0.85], waits: false, extra: 0.26, late: 0.26, lots: [[1, 0], [1, 1], [1, 1], [2, 1], [2, 1], [2, 1], [1, 2], [1, 2], [1, 3], [2, 2], [2, 2], [3, 1], [0, 2], [0, 3]],
     bots: ['trooper', 'trooper', 'trooper', 'trooper', 'trooper', 'devastator', 'devastator', 'devastator', 'devastator', 'berserker', 'berserker', 'berserker', 'hulk', 'hulk', 'spy', 'spy', 'spy', 'spy', 'spy'],
   },
 };
@@ -204,9 +216,9 @@ export const DRILL: Record<DifficultyId, { show: [number, number]; extra: number
  * boxes the computer wants answered. With `trick`, the last one is worded the other way around.
  */
 export const CART: Record<DifficultyId, { seconds: number; length: number; speed: number; sway: number; room: number; apart: number; boxes: number; trick: boolean }> = {
-  recruit: { seconds: 27, length: 80, speed: 5, sway: 0.5, room: 0.95, apart: 8.5, boxes: 2, trick: false },
+  recruit: { seconds: Infinity, length: 80, speed: 5, sway: 0.5, room: 0.95, apart: 8.5, boxes: 2, trick: false },
   standard: { seconds: 25, length: 90, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
-  veteran: { seconds: 24, length: 104, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
+  veteran: { seconds: 22, length: 104, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
 };
 
 /**
@@ -233,9 +245,9 @@ export const AMMO: Record<AmmoId, { name: string; loads: number; drops: string; 
  * more of the right ones there are than it needs, and whether the order has pictures.
  */
 export const REARM: Record<DifficultyId, { seconds: number; kinds: [number, number]; loads: [number, number]; extra: number; lying: number; spare: number; pictures: boolean }> = {
-  recruit: { seconds: 26, kinds: [1, 2], loads: [3, 4], extra: 0, lying: 18, spare: 2, pictures: true },
+  recruit: { seconds: Infinity, kinds: [1, 2], loads: [3, 4], extra: 0, lying: 18, spare: 2, pictures: true },
   standard: { seconds: 28, kinds: [2, 3], loads: [5, 6], extra: 0, lying: 25, spare: 1, pictures: true },
-  veteran: { seconds: 30, kinds: [2, 3], loads: [7, 8], extra: 1, lying: 32, spare: 0, pictures: false },
+  veteran: { seconds: 26, kinds: [2, 3], loads: [7, 8], extra: 1, lying: 32, spare: 0, pictures: false },
 };
 
 /**
@@ -245,9 +257,9 @@ export const REARM: Record<DifficultyId, { seconds: number; kinds: [number, numb
  * would have to cross an earlier one if you went straight.
  */
 export const WIRE: Record<DifficultyId, { wires: number; seconds: number; touch: number; snap: number; gaps: number; every: number; burns: number; knots: [number, number]; lit: boolean }> = {
-  recruit: { wires: 4, seconds: 28, touch: 0.19, snap: 0.5, gaps: 1, every: 3, burns: 0.8, knots: [1, 2], lit: true },
+  recruit: { wires: 4, seconds: Infinity, touch: 0.19, snap: 0.5, gaps: 1, every: 3, burns: 0.8, knots: [1, 2], lit: true },
   standard: { wires: 5, seconds: 28, touch: 0.22, snap: 0.42, gaps: 2, every: 2.7, burns: 0.9, knots: [2, 3], lit: false },
-  veteran: { wires: 6, seconds: 30, touch: 0.25, snap: 0.36, gaps: 3, every: 2.4, burns: 0.9, knots: [3, 5], lit: false },
+  veteran: { wires: 6, seconds: 26, touch: 0.25, snap: 0.36, gaps: 3, every: 2.4, burns: 0.9, knots: [3, 5], lit: false },
 };
 
 /**
@@ -255,9 +267,9 @@ export const WIRE: Record<DifficultyId, { wires: number; seconds: number; touch:
  * eight holes in each panel are still empty, and how often the turntable changes its mind.
  */
 export const MINES: Record<DifficultyId, { seconds: number; turn: number; empty: number; backs: number }> = {
-  recruit: { seconds: 22, turn: 9, empty: 4, backs: 0 },
+  recruit: { seconds: Infinity, turn: 9, empty: 4, backs: 0 },
   standard: { seconds: 24, turn: 7.5, empty: 6, backs: 0 },
-  veteran: { seconds: 26, turn: 6.2, empty: 8, backs: 2 },
+  veteran: { seconds: 22, turn: 6.2, empty: 7, backs: 2 },
 };
 
 /**

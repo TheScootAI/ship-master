@@ -10,7 +10,7 @@ const LEVELS = ['recruit', 'standard', 'veteran'] as const;
 const right = { requestId: 1, correct: true, seconds: 1, streak: 1 };
 /** Plays until this is asked for, without the mini-games. */
 function asking(id: string): Game {
-  const g = new Game('recruit', 7);
+  const g = new Game('standard', 7);
   g.miniGames = false;
   while (g.active.stratagemId !== id) { g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   g.miniGames = true;
@@ -52,6 +52,8 @@ describe('requisition slips', () => {
     expect(packed(3, 3, 18, 20, 0.35)).toBeLessThan(1);
     expect(packed(3, 3, 20, 20, 0.35)).toBeGreaterThan(packed(2, 3, null, 20, 0.35));
     expect(packed(0, 3, null, 20, 0.35)).toBe(0);
+    const untimed = packed(3, 3, 500, Infinity, 0.35); // no limit, so it does not matter how long it took
+    expect(untimed).toBeGreaterThan(0.85); expect(untimed).toBeLessThan(1);
   });
   it('counts keeping time in the Airburst, not only what it hits', () => {
     const play = (every: number) => { const run = new RhythmRun('standard', 5, 'Almo'); let i = 0; const seen = new Set(); while (!run.over) { for (const n of run.notes) if (!seen.has(n) && run.time >= n.at) { seen.add(n); if (i++ % every) run.tap(n.lane); } run.step(); } return run.result; };
@@ -90,7 +92,7 @@ describe('getting paid', () => {
     expect(g.stats.earned).toBe(before);
   });
   it('practice does not carry over the pick before it', () => {
-    const g = new Game('recruit', 3);
+    const g = new Game('standard', 3);
     g.practice('railcannon');
     while (g.away) g.advance(0.1);
     expect(g.lastPay!.practice).toBe(true);

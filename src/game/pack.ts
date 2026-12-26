@@ -118,7 +118,7 @@ export class PackRun {
   get result(): PackResult {
     const seconds = this.shutAt < Infinity && !this.late ? this.shutAt - RAMMED - OPENS : null;
     // Without a clock there is no time left over to be paid for, only the packing itself.
-    return { diver: this.diver, boxes: this.done, things: this.things, total: THINGS, seconds, stowaway: this.stowaway, score: this.timed ? packed(this.things, THINGS, seconds, this.seconds, QUICK) : (this.things / THINGS) * 0.925 };
+    return { diver: this.diver, boxes: this.done, things: this.things, total: THINGS, seconds, stowaway: this.stowaway, score: packed(this.things, THINGS, seconds, this.seconds, QUICK) };
   }
 
   /** A finger goes down: start to crouch, or be ready to as soon as the feet are on something. */

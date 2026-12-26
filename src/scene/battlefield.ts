@@ -24,6 +24,7 @@ import { Delivery } from './delivery';
 import { Flight } from './flight';
 import { Terrain, type Track } from './terrain';
 
+const FORESEEN = 45; // seconds
 const FOV = 26;
 const CHASE = { tall: 72, wide: 62 }; // the same behind Eagle-1, on a tall page and a wide one
 const ESCORT = { tall: 62, wide: 50 }; // and behind the Pelican
@@ -701,10 +702,10 @@ export class Battlefield {
     if (run instanceof PelicanRun) { this.delivery.begin(run); this.shots = this.hits = this.stung = 0; this.touched = false; this.tooted = -1; }
   }
 
-  /** Where everyone will walk if nobody stops them, found by playing the run through ahead of time. */
+  /** Where everyone will walk if nobody stops them, found by playing the run through ahead of time. Without a time limit nothing would end it, and by then they have all arrived. */
   private tracks(run: Strike): Track[] {
     const Same = run.constructor as typeof LaserRun, ahead = new Same(run.level, run.seed, '', run.wide), out: Track[] = [];
-    for (let tick = 0; !ahead.over; ahead.step(), tick++) {
+    for (let tick = 0; !ahead.over && ahead.time < FORESEEN; ahead.step(), tick++) {
       if (tick % 20) continue;
       for (const b of ahead.bots) out.push({ x: b.x - run.width / 2, z: b.y - run.height / 2, radius: BOTS[b.kind].size * b.scale });
     }
