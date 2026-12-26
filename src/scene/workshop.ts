@@ -9,7 +9,7 @@ import { block, finish, kit, patches } from './gear';
 import { smooth } from './planet';
 import { Bits, type Bit } from './range';
 import { SCALE, SIZE, Targets, type Plate } from './targets';
-import { Cable, HELD_Z, HOME_Z, INKS, SEAT_Z, TOWER, Tower, electrode, mesh, plug, socket } from './tower';
+import { Cable, HELD_Z, HOME_Z, INKS, SEAT_Z, TAG, TOWER, Tower, electrode, mesh, plug, socket } from './tower';
 
 const FOV = 27;
 /** What has to fit in the picture: the board while you work, and the whole tower when it is switched on. */
@@ -21,7 +21,7 @@ const RINGS = 64;
 /** 0 to 1 between two moments after the wiring is over. The end is at Infinity until it comes, and that must never reach a light. */
 const after = (run: WireRun, a: number, b: number) => (run.doneAt === Infinity ? 0 : smooth(run.doneAt + a, run.doneAt + b, run.time));
 
-interface Place { wire: Wire; cable: Cable; haze: Ribbon; glow: ReturnType<typeof uniform<'float', number>>; plug: ReturnType<typeof plug>; tag: T.MeshStandardMaterial; z: number; crawl: Bolt; next: number; lit: number }
+interface Place { wire: Wire; cable: Cable; haze: Ribbon; plug: ReturnType<typeof plug>; tag: T.Mesh; z: number; crawl: Bolt; next: number; lit: number }
 interface Look { at: T.Vector3; to: T.Vector3 }
 
 /** The workshop where a Tesla Tower is wired: its open hatch up close, and then all of it, switched on. */
@@ -39,7 +39,7 @@ export class Workshop {
   private line: { plate: Plate; name: string; x: number }[] = [];
   private plugs = new Map<Mark, ReturnType<typeof plug>>();
   private sockets = new Map<string, ReturnType<typeof socket>>();
-  private cables: { cable: Cable; haze: Ribbon; glow: ReturnType<typeof uniform<'float', number>>; crawl: Bolt }[] = [];
+  private cables: { cable: Cable; haze: Ribbon; crawl: Bolt }[] = [];
   private posts: ReturnType<typeof electrode>[] = [];
   private lanes: T.Mesh[] = [];
   private arcs: Bolt[] = [];
@@ -78,9 +78,9 @@ export class Workshop {
 
     for (const m of MARKS) { const p = plug(m, this.kit); p.group.visible = false; this.plugs.set(m, p); scene.add(p.group); }
     for (let i = 0; i < 6; i++) {
-      const cable = new Cable(RINGS), glow = uniform(0), h = new Ribbon(RINGS, haze(glow)), crawl = new Bolt(rng);
+      const cable = new Cable(RINGS), h = new Ribbon(RINGS, haze), crawl = new Bolt(rng);
       h.mesh.renderOrder = 6;
-      this.cables.push({ cable, haze: h, glow, crawl });
+      this.cables.push({ cable, haze: h, crawl });
       scene.add(cable.mesh, h.mesh, crawl.group);
     }
     for (let i = 0; i < 4; i++) { const e = electrode(this.kit); this.posts.push(e); scene.add(e.group); }
@@ -215,10 +215,10 @@ export class Workshop {
     const live = run.live(w) && run.time < run.doneAt + 0.95 ? 1 : 0;
     p.lit += (live - p.lit) * Math.min(1, dt * 12);
     p.cable.live.value = p.lit;
-    p.glow.value = p.lit * (still ? 0.62 : 0.6 + 0.1 * Math.sin(t * 7 + w.order * 2));
+    p.haze.level.value = p.lit * (still ? 0.62 : 0.6 + 0.1 * Math.sin(t * 7 + w.order * 2));
     p.haze.mesh.visible = p.lit > 0.01;
     if (p.haze.mesh.visible) p.haze.lay(points.map((q) => new T.Vector3(q.x, q.y, q.z + 0.02)), 0.5);
-    p.tag.emissive.set(live ? 0x2f9dff : 0xf0b90d); p.tag.emissiveIntensity = live ? 1.1 : 0.32; p.tag.color.set(live ? 0x9fd6ff : 0xf0b90d);
+    p.tag.material = live ? TAG.live : TAG.wait;
     // Every now and then something runs along it.
     if (live && !done && t > p.next) {
       p.next = t + 0.5 + this.rng.next() * 1.3;
@@ -343,14 +343,14 @@ export class Workshop {
     this.sparks.clear(); this.smoke.clear();
     this.hide();
     this.places = run.wires.map((wire, i) => {
-      const { cable, haze: h, glow, crawl } = this.cables[i], p = this.plugs.get(wire.mark)!, key = `${wire.mark}${wire.order}`;
+      const { cable, haze: h, crawl } = this.cables[i], p = this.plugs.get(wire.mark)!, key = `${wire.mark}${wire.order}`;
       let s = this.sockets.get(key);
       if (!s) { s = socket(wire.mark, wire.order, this.kit); this.sockets.set(key, s); this.scene.add(s.group); }
       s.group.visible = p.group.visible = cable.mesh.visible = true;
       s.group.position.set(wire.socket.x, wire.socket.y, 0);
-      cable.ink.value.set(INKS[wire.mark]);
+      cable.ink = INKS[wire.mark];
       this.tower.grommets[i].visible = true; this.tower.grommets[i].position.set(wire.home.x, PANEL.duct + 0.04, 0);
-      return { wire, cable, haze: h, glow, crawl, plug: p, tag: s.tag, z: HOME_Z, next: 0, lit: 0 };
+      return { wire, cable, haze: h, crawl, plug: p, tag: s.tag, z: HOME_Z, next: 0, lit: 0 };
     });
     [run.gaps[0]?.a, ...run.gaps.map((g) => g.b)].forEach((q, i) => { if (q) { this.posts[i].group.visible = true; this.posts[i].group.position.set(q.x, q.y, 0); } });
     this.lanes.forEach((m, i) => { const g = run.gaps[i]; m.visible = !!g; if (g) { m.position.set((g.a.x + g.b.x) / 2, (g.a.y + g.b.y) / 2, 0.012); m.rotation.z = Math.atan2(g.b.y - g.a.y, g.b.x - g.a.x); m.scale.x = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y); } });

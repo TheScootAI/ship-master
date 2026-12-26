@@ -44,7 +44,13 @@ export function Bridge({ game, paused, view, pulse, onStage }: Props) {
       const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
         const { game: g, paused: p } = live.current;
-        if (now > warmAt && !g.away && !s.room.zooming) { s.warmUp(cold.shift()!); warmAt = cold.length ? now + 120 : Infinity; seen = ''; last = 0; }
+        if (now > warmAt && !g.away && !s.room.zooming) {
+          const from = performance.now();
+          s.warmUp(cold.shift()!);
+          const to = performance.now();
+          warmAt = cold.length ? to + Math.max(120, (to - from) / 2) : Infinity; // a slow phone needs a pause in between, or it cannot answer a tap
+          seen = ''; last = 0;
+        }
         const busy = g.away || s.room.zooming; // full speed whenever you are steering or the camera flies
         const gap = now - last;
         if (gap < (busy ? 0 : ROOM_FRAME - 4)) return;

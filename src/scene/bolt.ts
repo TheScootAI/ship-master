@@ -1,13 +1,30 @@
 import * as T from 'three/webgpu';
-import { attribute, smoothstep, uniform, vec3 } from 'three/tsl';
+import { attribute, smoothstep, vec3 } from 'three/tsl';
 import type { Rng } from '../game/rng';
 
 // Lightning, and the glow around things that are live. Everything here faces +z, where the camera is.
 
 type Node = T.Node<'float'>;
+/**
+ * A number for one mesh, kept in its geometry. Meshes that differ only in this can share a material,
+ * and every material of its own costs time to build.
+ */
+export class Dial {
+  private last = 0;
+  private at: T.BufferAttribute;
+  constructor(geometry: T.BufferGeometry, name: string) {
+    this.at = new T.BufferAttribute(new Float32Array(geometry.getAttribute('position').count), 1);
+    geometry.setAttribute(name, this.at);
+  }
+  get value(): number { return this.last; }
+  set value(v: number) { if (v === this.last) return; this.last = v; (this.at.array as Float32Array).fill(v); this.at.needsUpdate = true; }
+}
+export const dial = (name: string) => attribute(name, 'float') as unknown as Node;
+
 /** A flat strip along a line of points, for light that has no thickness of its own. */
 export class Ribbon {
   readonly mesh: T.Mesh<T.BufferGeometry, T.Material>;
+  readonly level: Dial;
   private at: T.BufferAttribute;
   constructor(readonly points: number, material: T.Material) {
     const g = new T.BufferGeometry(), index: number[] = [], strip = new Float32Array(points * 4);
@@ -15,6 +32,7 @@ export class Ribbon {
     g.setAttribute('position', this.at = new T.BufferAttribute(new Float32Array(points * 6), 3));
     g.setAttribute('strip', new T.BufferAttribute(strip, 2)); // across, and along
     g.setIndex(index);
+    this.level = new Dial(g, 'level');
     this.at.setUsage(T.DynamicDrawUsage);
     this.mesh = new T.Mesh(g, material);
     this.mesh.frustumCulled = false;
@@ -39,18 +57,17 @@ const along = () => (attribute('strip', 'vec2') as unknown as T.Node<'vec2'>).y 
 const additive = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide } as const;
 
 /** The soft blue around a live cable. */
-export function haze(level: T.Node<'float'>): T.MeshBasicNodeMaterial {
-  const m = new T.MeshBasicNodeMaterial(additive), d = across();
-  m.colorNode = vec3(0.1, 0.42, 1).mul(d.oneMinus().max(0).pow(2.2)).mul(smoothstep(0, 0.06, along())).mul(level);
-  return m;
-}
+export const haze = new T.MeshBasicNodeMaterial(additive);
+haze.colorNode = vec3(0.1, 0.42, 1).mul(across().oneMinus().max(0).pow(2.2)).mul(smoothstep(0, 0.06, along())).mul(dial('level'));
+const core = new T.MeshBasicNodeMaterial(additive), halo = new T.MeshBasicNodeMaterial(additive);
+core.colorNode = vec3(3.2, 6, 8.5).mul(smoothstep(1, 0.25, across())).mul(dial('level'));
+halo.colorNode = vec3(0.14, 0.5, 1.15).mul(across().oneMinus().max(0).pow(3)).mul(smoothstep(0, 0.12, along())).mul(smoothstep(1, 0.88, along())).mul(dial('level'));
 
 const FINE = 40, BRANCHES = 3, TWIG = 14;
 
 /** One stroke of lightning that keeps finding a new way for as long as it lives. */
 export class Bolt {
   readonly group = new T.Group();
-  private level = uniform(0);
   private core: Ribbon;
   private halo: Ribbon;
   private twigs: Ribbon[];
@@ -58,9 +75,6 @@ export class Bolt {
   private to = new T.Vector3();
   private born = -1; private life = 0; private thick = 1; private wild = 1; private power = 1; private jumpAt = 0; private twigsOut = 0;
   constructor(private rng: Rng) {
-    const core = new T.MeshBasicNodeMaterial(additive), halo = new T.MeshBasicNodeMaterial(additive), d = across(), h = across();
-    core.colorNode = vec3(3.2, 6, 8.5).mul(smoothstep(1, 0.25, d)).mul(this.level);
-    halo.colorNode = vec3(0.14, 0.5, 1.15).mul(h.oneMinus().max(0).pow(3)).mul(smoothstep(0, 0.12, along())).mul(smoothstep(1, 0.88, along())).mul(this.level);
     this.core = new Ribbon(FINE + 1, core); this.halo = new Ribbon(FINE + 1, halo);
     this.twigs = Array.from({ length: BRANCHES }, () => new Ribbon(TWIG + 1, core));
     this.group.add(this.halo.mesh, this.core.mesh, ...this.twigs.map((t) => t.mesh));
@@ -84,7 +98,8 @@ export class Bolt {
     if (!this.busy) return;
     const age = (t - this.born) / this.life;
     if (age >= 1 || age < 0) { this.group.visible = false; return; }
-    this.level.value = this.power * (1 - age ** 3) * (0.82 + 0.18 * Math.sin(t * 90));
+    const level = this.power * (1 - age ** 3) * (0.82 + 0.18 * Math.sin(t * 90));
+    for (const r of [this.core, this.halo, ...this.twigs]) r.level.value = level;
     if (t < this.jumpAt) return;
     this.jumpAt = t + 0.05 + this.rng.next() * 0.03;
     const { from, to, thick } = this, far = from.distanceTo(to), path = this.wander(from, to, FINE, far * 0.13 * this.wild);

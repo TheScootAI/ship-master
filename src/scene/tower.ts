@@ -3,6 +3,7 @@ import { Fn, attribute, color, float, mix, normalView, positionGeometry, smooths
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../game/parts';
 import type { Mark } from '../game/wire';
+import { Dial, dial } from './bolt';
 import { block, finish, patches, plate, rect, stencil, type Kit } from './gear';
 
 // The Tesla Tower, standing up with its service hatch toward you. The board behind the hatch is at
@@ -41,7 +42,7 @@ export class Tower {
   readonly group = new T.Group();
   readonly tip = new T.Object3D();
   /** How brightly each ring of the mast glows, 0 to 1. */
-  readonly rings: { glow: ReturnType<typeof uniform<'float', number>>; group: T.Group }[] = [];
+  readonly rings: { glow: Dial; group: T.Group }[] = [];
   /** Where each cable comes out of the duct. */
   readonly grommets: T.Group[] = [];
   private head = new T.Group();
@@ -171,11 +172,12 @@ export class Tower {
     // The mast: rings that stack up, each on a rod full of thorns.
     const thorns = Array.from({ length: 5 }, (_, i) => [0, 1, 2, 3].map((a) => flat(new T.ConeGeometry(0.055, 0.6, 5).translate(0, 0.3, 0).rotateZ(-0.95).translate(0.07, 0, 0).rotateY((a * Math.PI) / 2 + (i % 2) * 0.78).translate(0, -0.3 - i * 0.27, 0)))).flat();
     const rod = mergeGeometries([post([[0.13, 0], [0.13, -TOWER.out]], 12), ...thorns])!, collar = post([[0.15, -0.09], [0.54, -0.07], [0.54, 0.07], [0.15, 0.09]], 28), wound = mergeGeometries([-0.05, 0, 0.05].map((y) => flat(new T.TorusGeometry(0.58, 0.036, 8, 40).rotateX(Math.PI / 2).translate(0, y, 0))))!;
+    const coil = finish(0xc8693a, { rough: 0.3, metal: 1, worn: 0.2, bare: 0xffc09a });
+    coil.emissiveNode = vec3(0.3, 1.5, 3.6).mul(dial('glow')).mul(time.mul(31).sin().mul(0.08).add(1));
     for (let i = 0; i < 6; i++) {
-      const g = new T.Group(), glow = uniform(0), coil = finish(0xc8693a, { rough: 0.3, metal: 1, worn: 0.2, bare: 0xffc09a });
-      coil.emissiveNode = vec3(0.3, 1.5, 3.6).mul(glow).mul(time.mul(31).add(i * 2).sin().mul(0.08).add(1));
+      const g = new T.Group(), own = wound.clone(), glow = new Dial(own, 'glow');
       g.position.z = -0.9;
-      mesh(rod, k.steel, g); mesh(collar, dark, g); mesh(wound, coil, g);
+      mesh(rod, k.steel, g); mesh(collar, dark, g); mesh(own, coil, g);
       this.rings.push({ glow, group: g });
       group.add(g);
     }
@@ -191,28 +193,42 @@ export class Tower {
   }
 }
 
+/** Made once and shared: every material of its own costs time to build. */
+const shared = new Map<string, ReturnType<typeof finish>>();
+const once = (key: string, make: () => ReturnType<typeof finish>) => { let m = shared.get(key); if (!m) { m = make(); shared.set(key, m); } return m; };
+const china = () => once('china', () => finish(0xd9d6c8, { rough: 0.22, metal: 0, worn: 0 })), cream = () => once('cream', () => finish(0xf3efe2, { rough: 0.5, metal: 0, worn: 0.1 }));
+const enamel = (mark: Mark) => once(mark, () => { const m = finish(INKS[mark], { rough: 0.4, metal: 0.05, worn: 0.22 }); m.emissiveNode = color(INKS[mark]).mul(0.1); return m; });
+
+/** What a cable is made of: rubber in the color of its plug, and light that runs along it once it is live. */
+function jacket(): T.MeshStandardNodeMaterial {
+  const m = new T.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0, side: T.DoubleSide }), far = dial('far'), ink = attribute('tint', 'vec3') as unknown as T.Node<'vec3'>;
+  const round = normalView.z.max(0).pow(1.4).mul(0.8).add(0.2), band = smoothstep(0.05, 0.04, far.div(0.62).fract().sub(0.5).abs()), rush = far.mul(2.3).sub(time.mul(9)).sin().mul(0.5).add(0.5).pow(5);
+  m.colorNode = Fn(() => mix(ink, ink.mul(0.12), band.mul(0.85)))();
+  m.emissiveNode = Fn(() => mix(ink.mul(0.06), mix(ink.mul(0.62), vec3(0.1, 0.55, 1.2), rush.mul(0.85).add(0.08)).mul(round).add(vec3(0.5, 1.6, 2.8).mul(rush).mul(round.pow(2.2))), dial('live')))();
+  return m;
+}
+
 const AROUND = 8;
 /** A cable: a tube that is laid anew whenever its plug moves. */
 export class Cable {
   readonly mesh: T.Mesh;
-  readonly ink = uniform(new T.Color());
-  readonly live = uniform(0);
+  readonly live: Dial;
+  private tint: T.BufferAttribute;
   private at: T.BufferAttribute; private out: T.BufferAttribute; private far: T.BufferAttribute;
   constructor(readonly rings = 64, private r = 0.088) {
     const g = new T.BufferGeometry(), n = rings * (AROUND + 1), index: number[] = [];
     g.setAttribute('position', this.at = new T.BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute('normal', this.out = new T.BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute('far', this.far = new T.BufferAttribute(new Float32Array(n), 1));
+    g.setAttribute('tint', this.tint = new T.BufferAttribute(new Float32Array(n * 3), 3));
+    this.live = new Dial(g, 'live');
     for (let i = 1; i < rings; i++) for (let k = 0; k < AROUND; k++) { const a = (i - 1) * (AROUND + 1) + k, b = a + AROUND + 1; index.push(a, a + 1, b, a + 1, b + 1, b); }
     g.setIndex(index);
-    const m = new T.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0, side: T.DoubleSide }), round = normalView.z.max(0).pow(1.4).mul(0.8).add(0.2), far = attribute('far', 'float') as unknown as T.Node<'float'>;
-    const band = smoothstep(0.05, 0.04, far.div(0.62).fract().sub(0.5).abs()), rush = far.mul(2.3).sub(time.mul(9)).sin().mul(0.5).add(0.5).pow(5);
-    m.colorNode = Fn(() => mix(this.ink, this.ink.mul(0.12), band.mul(0.85)))();
-    m.emissiveNode = Fn(() => mix(this.ink.mul(0.06), mix(this.ink.mul(0.62), vec3(0.1, 0.55, 1.2), rush.mul(0.85).add(0.08)).mul(round).add(vec3(0.5, 1.6, 2.8).mul(rush).mul(round.pow(2.2))), this.live))();
-    this.mesh = new T.Mesh(g, m);
+    this.mesh = new T.Mesh(g, once('cable', jacket));
     this.mesh.castShadow = true; // but it takes none: its own would fall on it
     this.mesh.frustumCulled = false;
   }
+  set ink(hex: number) { const c = new T.Color(hex); for (let i = 0; i < this.tint.count; i++) this.tint.setXYZ(i, c.r, c.g, c.b); this.tint.needsUpdate = true; }
   lay(p: T.Vector3[]): void {
     const { at, out, far, rings, r } = this, along = new T.Vector3(), side = new T.Vector3(), up = new T.Vector3(), Z = new T.Vector3(0, 0, 1);
     let l = 0;
@@ -234,12 +250,12 @@ export class Cable {
 
 /** A plug seen from behind: a round cap with its mark, and the cable leaving at the side. */
 export function plug(mark: Mark, k: Kit): { group: T.Group; sleeve: T.Group } {
-  const group = new T.Group(), sleeve = new T.Group(), ink = finish(INKS[mark], { rough: 0.42, metal: 0.05, worn: 0.25 });
+  const group = new T.Group(), sleeve = new T.Group(), ink = enamel(mark);
   mesh(knob([[0, 0.2], [0.27, 0.2], [0.34, 0.15], [0.35, 0.02], [0.33, -0.04], [0, -0.04]]), ink, group);
   mesh([...Array.from({ length: 14 }, (_, i) => block(0.345, 0, 0.06, 0.05, 0.055, 0.15, 0.012).rotateZ((i / 14) * Math.PI * 2))], ink, group);
   mesh(knob([[0.28, -0.03], [0.28, -0.14], [0.2, -0.17], [0, -0.17]]), k.black, group);
   mesh(knob([[0.13, -0.15], [0.13, -0.42], [0.09, -0.48], [0, -0.48]], 0, 0, 14), k.brass, group);
-  mesh(SHAPES[mark].map((o) => plate(o.map((p) => ({ x: p.x * 0.43, y: p.y * 0.43 })), 0.05, 0.205, 0.012)), mark === 'ring' || mark === 'bolt' ? k.black : finish(0xf3efe2, { rough: 0.5, metal: 0, worn: 0.1 }), group);
+  mesh(SHAPES[mark].map((o) => plate(o.map((p) => ({ x: p.x * 0.43, y: p.y * 0.43 })), 0.05, 0.205, 0.012)), mark === 'ring' || mark === 'bolt' ? k.black : cream(), group);
   if (mark === 'ring') mesh(knob([[0, 0.24], [0.11, 0.24], [0.11, 0.2]]), ink, group);
   mesh([knobAlong([[0.13, 0.28], [0.13, 0.42], [0.115, 0.44], [0.125, 0.47], [0.11, 0.5], [0.118, 0.53], [0.1, 0.57], [0.09, 0.62]])], k.rubber, sleeve);
   group.add(sleeve);
@@ -247,30 +263,38 @@ export function plug(mark: Mark, k: Kit): { group: T.Group; sleeve: T.Group } {
 }
 const knobAlong = (steps: [number, number][]) => flat(new T.LatheGeometry(steps.map(([r, x]) => new T.Vector2(r, x)), 14).rotateZ(-Math.PI / 2));
 
+/** The number tags: yellow until the wire is in, and pale blue once it is live. */
+export const TAG = {
+  wait: new T.MeshStandardMaterial({ color: 0xf0b90d, roughness: 0.5, emissive: 0xf0b90d, emissiveIntensity: 0.32 }),
+  live: new T.MeshStandardMaterial({ color: 0x9fd6ff, roughness: 0.5, emissive: 0x2f9dff, emissiveIntensity: 1.1 }),
+};
+
 /** A socket: porcelain, a ring of its color, and a hole in the shape of its mark. Its number is on a tag above it. */
-export function socket(mark: Mark, order: number, k: Kit): { group: T.Group; tag: T.MeshStandardMaterial } {
-  const group = new T.Group(), china = finish(0xd9d6c8, { rough: 0.22, metal: 0, worn: 0 }), ink = finish(INKS[mark], { rough: 0.35, metal: 0.05, worn: 0.2 }), shape = SHAPES[mark], s = 0.44;
-  ink.emissiveNode = color(INKS[mark]).mul(0.16);
-  mesh(knob([[0.31, 0.16], [0.35, 0.18], [0.45, 0.16], [0.46, 0.1], [0.5, 0.09], [0.54, 0.05], [0.55, 0]], 0, 0, 40), china, group);
+export function socket(mark: Mark, order: number, k: Kit): { group: T.Group; tag: T.Mesh } {
+  const group = new T.Group(), ink = enamel(mark), shape = SHAPES[mark], s = 0.44;
+  mesh(knob([[0.31, 0.16], [0.35, 0.18], [0.45, 0.16], [0.46, 0.1], [0.5, 0.09], [0.54, 0.05], [0.55, 0]], 0, 0, 40), china(), group);
   mesh(knob([[0.325, 0.183], [0.33, 0.2], [0.43, 0.185], [0.44, 0.165]], 0, 0, 40), ink, group);
   mesh(knob([[0.32, 0.17], [0.32, 0.08], [0, 0.08]], 0, 0, 40), k.black, group);
   mesh(shape.map((o) => plate(o.map((p) => ({ x: p.x * s, y: p.y * s })), 0.03, 0.09, 0)), ink, group);
   mesh(shape.map((o) => plate(o.map((p) => ({ x: p.x * s * 0.62, y: p.y * s * 0.62 })), 0.03, 0.1, 0)), k.black, group);
-  const face = new T.MeshStandardMaterial({ color: 0xf0b90d, roughness: 0.5, emissive: 0xf0b90d, emissiveIntensity: 0.32 });
-  mesh([plate(rect(0, 0.79, 0.25, 0.22, 0.05), 0.08, 0.26, 0.015)], face, group);
+  const tag = mesh([plate(rect(0, 0.79, 0.25, 0.22, 0.05), 0.08, 0.26, 0.015)], TAG.wait, group);
   mesh([block(0, 0.6, 0.13, 0.12, 0.16, 0.24, 0.01)], k.steel, group);
   const n = stencil(String(order + 1), 0.4, 0.42, '#14110a', 800);
   n.position.set(0, 0.79, 0.31);
   group.add(n);
-  return { group, tag: face };
+  return { group, tag };
 }
 
 /** One post of a spark gap: a brass ball on a porcelain foot. */
-export function electrode(k: Kit): { group: T.Group; charge: ReturnType<typeof uniform<'float', number>>; warn: ReturnType<typeof uniform<'float', number>> } {
-  const group = new T.Group(), charge = uniform(0), warn = uniform(0), ball = finish(0xd9a03c, { rough: 0.24, metal: 1, worn: 0.2, bare: 0xffe2a0 });
-  ball.emissiveNode = vec3(0.35, 1.3, 2.6).mul(charge).add(vec3(3.2, 0.85, 0.05).mul(warn));
-  mesh(knob([[0.12, 0.3], [0.17, 0.27], [0.13, 0.24], [0.2, 0.2], [0.15, 0.17], [0.23, 0.12], [0.18, 0.09], [0.25, 0.04], [0.25, 0]], 0, 0, 26), finish(0xd9d6c8, { rough: 0.22, metal: 0, worn: 0 }), group);
-  mesh(flat(new T.SphereGeometry(0.145, 22, 16).translate(0, 0, 0.36)), ball, group);
+export function electrode(k: Kit): { group: T.Group; charge: Dial; warn: Dial } {
+  const group = new T.Group(), g = flat(new T.SphereGeometry(0.145, 22, 16).translate(0, 0, 0.36)), charge = new Dial(g, 'charge'), warn = new Dial(g, 'warn');
+  const ball = once('ball', () => {
+    const m = finish(0xd9a03c, { rough: 0.24, metal: 1, worn: 0.2, bare: 0xffe2a0 });
+    m.emissiveNode = vec3(0.35, 1.3, 2.6).mul(dial('charge')).add(vec3(3.2, 0.85, 0.05).mul(dial('warn')));
+    return m;
+  });
+  mesh(knob([[0.12, 0.3], [0.17, 0.27], [0.13, 0.24], [0.2, 0.2], [0.15, 0.17], [0.23, 0.12], [0.18, 0.09], [0.25, 0.04], [0.25, 0]], 0, 0, 26), china(), group);
+  mesh(g, ball, group);
   mesh(plate(disc(0.33), 0.03, 0.015, 0.008), k.steel, group);
   return { group, charge, warn };
 }
