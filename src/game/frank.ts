@@ -11,8 +11,10 @@ export const CRUISE = 46;
 
 export interface Peak { at: number; x: number; half: number; seenAt: number; hit: boolean; /** Which of the shapes it has. */ shape: number }
 export interface Call { ringAt: number; onAt: number; offAt: number; diver: string; caught: Chore | null; answered: boolean }
-export interface FlightResult { diver: string; level: DifficultyId; done: Chore[]; list: Chore[]; dents: number; caught: Chore[]; /** What the clock said when he landed. */ left: number }
+export interface FlightResult { diver: string; level: DifficultyId; done: Chore[]; list: Chore[]; dents: number; caught: Chore[]; /** What the clock said when he landed. */ left: number; /** 0 to 1, where 1 is about as good as it gets. */ score: number }
 
+/** What a skilled player has left on the clock. */
+const PAR: Record<DifficultyId, number> = { recruit: 70, standard: 60, veteran: 50 };
 const LEAVES = 3.2; // he looks like he means it for this long
 const GRAB = 0.16; // from whatever he is holding to the stick
 const SWAP = 0.55; // from one thing on the list to the next
@@ -95,7 +97,9 @@ export class FrankRun {
   get over(): boolean { return this.phase === 'land' && this.time >= this.since + LANDING; }
   get rampOpen(): number { return this.phase === 'land' ? Math.max(0, Math.min(1, (this.time - this.since - RAMP) / 0.9)) : 0; }
   get result(): FlightResult {
-    return { diver: this.diver, level: this.level, list: this.list, done: this.list.filter((_, i) => this.progress[i] >= 1), dents: this.dents, caught: this.caught, left: this.phase === 'fly' || this.phase === 'leave' ? this.clock : this.left };
+    const done = this.list.filter((_, i) => this.progress[i] >= 1), left = this.phase === 'fly' || this.phase === 'leave' ? this.clock : this.left;
+    const score = left > 0 ? 0.4 + 0.6 * Math.min(1, left / PAR[this.level]) - 0.05 * (this.dents + this.caught.length) : (0.35 * done.length) / this.list.length;
+    return { diver: this.diver, level: this.level, list: this.list, done, dents: this.dents, caught: this.caught, left, score: Math.max(0, Math.min(1, score)) };
   }
 
   /** A thumb is down: Frank flies. Lifted: he goes back to his list. */
