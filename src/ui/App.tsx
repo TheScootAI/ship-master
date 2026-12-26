@@ -339,15 +339,11 @@ export function App() {
                 </button>
               ))}
               {stage && <>
-                <h3>Or practice a red strike</h3>
-                <div className="practice snug">
-                  {(Object.keys(STRIKES) as StrikeKind[]).filter((id) => id !== 'mech' && id !== 'frv').map((id) => (
+                <h3>Or practice one job</h3>
+                <div className="practice">
+                  {(Object.keys(STRIKES) as StrikeKind[]).map((id) => (
                     <button key={id} type="button" className="level" data-strike={id} onClick={() => rehearse(id)}><b>{STRIKES[id].short}</b></button>
                   ))}
-                </div>
-                <h3>Or practice a delivery</h3>
-                <div className="practice snug">
-                  {(['mech', 'frv'] as const).map((id) => <button key={id} type="button" className="level" data-strike={id} onClick={() => rehearse(id)}><b>{STRIKES[id].short}</b></button>)}
                   {([['machinegun', 'Machine Gun'], ['eat', 'EAT-17'], ['supplypack', 'Supply Pack']] as const).map(([id, label]) => (
                     <button key={id} type="button" className="level" data-load={id} onClick={() => rehearse(id)}><b>{label}</b></button>
                   ))}

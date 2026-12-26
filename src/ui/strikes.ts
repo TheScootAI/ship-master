@@ -58,6 +58,15 @@ export const STRIKES: Record<StrikeKind, Words> = {
       return { ...swept(r, '', '', off < 6 ? `${r.destroyed} of ${r.total}, dead center.` : off < 30 ? `${r.destroyed} of ${r.total}, ${m}.` : `${m}. The hill lost.`), title: off < 6 ? 'On the mark' : off < 16 ? 'Close enough' : off < 30 ? 'Bit wide' : 'Landscaping' };
     },
   },
+  precision: {
+    title: 'Orbital Precision Strike', short: 'Precision', hint: 'Fire when the sight is on it.', burned: 'You shelled',
+    verdict: (r) => {
+      if (!r.precision) return { title: '', line: '' };
+      const { target, off, hit, byItself } = r.precision, m = off < 0.95 ? 'less than a meter' : `${Math.round(off)} m`;
+      const line = r.burned.length ? swept(r, '', '', '').line : hit ? (byItself ? 'It fired itself. Say nothing.' : `${target}, ${m} off center.`) : byItself ? `Nobody said when. The ${target} is fine.` : `The ${target} is ${m} away, and annoyed.`;
+      return { title: hit ? (byItself ? 'Pure luck' : r.score >= 0.9 ? 'Dead center' : 'Direct hit') : byItself ? 'Too late' : off < 8 ? 'Just missed' : 'New crater', line };
+    },
+  },
   heavy: {
     title: 'Eagle 500kg', short: '500kg', hint: '', burned: 'You bombed',
     verdict: (r) => {
@@ -85,6 +94,7 @@ export const burnedLine = (r: RunResult) => `${STRIKES[r.strike].burned} ${r.bur
 /** One line for the bridge once a strike is over: a bold part, then the rest. */
 export function report(r: RunResult): [string, string] {
   if (r.rail) return [`${r.rail.hit} destroyed`, r.rail.right ? ` for ${r.diver}, ${secs(r.rail.seconds!)}` : `, but the largest got away`];
+  if (r.precision) return r.precision.hit ? [`${r.precision.target} destroyed`, r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}, one shell`] : [`${r.precision.target} missed`, ` by ${Math.round(r.precision.off)} m`];
   if (r.delivery) return r.delivery.smashed ? ['Dropped it', ` on ${r.diver}'s position`] : [r.strike === 'mech' ? 'Exosuit delivered' : 'FRV delivered', ` to ${r.diver}, ${r.destroyed} bots shot down`];
   return [`${r.destroyed} of ${r.total}`, ` destroyed${r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}`}`];
 }

@@ -152,7 +152,7 @@ describe('pods', () => {
     expect(events).toContain('landed');
     expect(g.drops).toEqual([]);
   });
-  it('sends what you picked: a pod to a red beam, nothing yet for a strike', () => {
+  it('sends what you picked: a pod to a red beam, none for a strike', () => {
     const g = new Game('recruit', 7);
     while (byId.get(g.active.stratagemId)!.beam !== 'red') finish(g);
     const before = g.drops.length;
@@ -160,6 +160,7 @@ describe('pods', () => {
     expect(g.drops.at(-1)).toMatchObject({ stratagemId: 'shield', beam: 'red' });
     expect(g.drops.length).toBe(before + 1);
     const strike = new Game('recruit', 7);
+    strike.miniGames = false;
     strike.lock('precision');
     expect(strike.stats.calls).toBe(1);
     expect(strike.drops).toEqual([]);

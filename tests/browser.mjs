@@ -15,7 +15,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran', 'slips'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -256,6 +256,36 @@ for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filte
   assert.match(await page.locator('.last-run').innerText(), /destroyed/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  strikes ${w}x${h}: 380 destroyed ${killed}; railcannon said "${verdict.replace(/\s+/g, ' ')}"`);
+  await page.context().close();
+}
+
+// 3b2. The Precision Strike: the sight floats by itself, a tap does not move it, and Fire sends the one shell.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('precision') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true);
+  await page.evaluate(() => new MutationObserver(() => { const v = document.querySelector('.console.away .verdict'); if (v) window.verdict = v.textContent; }).observe(document.body, { childList: true, subtree: true, attributes: true }));
+  await page.locator('[data-strike=precision]').click();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 20000 });
+  const box = await page.locator('.drop.fire').boundingBox(), hint = await page.locator('.strike .order').boundingBox();
+  assert.ok(box.width >= 88 && box.x >= 0 && box.x + box.width <= w && box.y + box.height <= h, 'the Fire button is off the screen');
+  assert.ok(hint.y + hint.height <= box.y + 1, 'the hint is under the Fire button');
+  await page.screenshot({ path: `${shots}precision-${w}x${h}.png` });
+  // The page's own clock presses Fire the moment it lights up; by the time a tap gets here from outside, the sight has gone by.
+  await page.evaluate(() => { const b = document.querySelector('.drop.fire'), look = () => (b.classList.contains('now') ? b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })) : requestAnimationFrame(look)); look(); });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.drop.fire')).visibility === 'hidden', null, { timeout: 40000 });
+  await page.waitForFunction(() => window.verdict, null, { timeout: 20000 });
+  await page.screenshot({ path: `${shots}precision-${w}x${h}-end.png` });
+  const verdict = await page.evaluate(() => window.verdict);
+  assert.match(verdict, /Direct hit|Dead center/);
+  await page.locator('.practice').first().waitFor({ timeout: 20000 });
+  assert.match(await page.locator('.last-run').innerText(), /destroyed.*one shell/);
+  // Tapping anywhere else fires it too.
+  await page.evaluate(() => { window.verdict = ''; });
+  await page.locator('[data-strike=precision]').click();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1' && +document.querySelector('.strike .clock b').innerText > 0, null, { timeout: 20000 });
+  while (!(await page.evaluate(() => getComputedStyle(document.querySelector('.drop.fire')).visibility === 'hidden'))) { await page.touch('touchStart', [[w * 0.5, h * 0.3]]); await page.touch('touchEnd', []); await wait(150); }
+  await page.waitForFunction(() => window.verdict, null, { timeout: 20000 });
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  precision ${w}x${h}: Fire said "${verdict}", a tap anywhere said "${await page.evaluate(() => window.verdict)}"`);
   await page.context().close();
 }
 
