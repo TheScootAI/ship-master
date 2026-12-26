@@ -24,7 +24,7 @@ import { WireRun } from '../src/game/wire';
 import { drive } from './drive';
 import { Hand } from './wire';
 
-interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'rearm' | 'wire' | 'mines'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; after?: boolean; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'drop' | 'cart' | 'drill' | 'rearm' | 'wire' | 'mines'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; after?: boolean; leave?: boolean }
 
 let stage: Stage | null = null;
 let mood: Shot['steer'] = 'auto';
@@ -112,6 +112,12 @@ async function shoot(s: Shot): Promise<string[]> {
   stage = await Stage.open(canvas, () => console.log('graphics lost'));
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
+  if (s.strike === 'drop') { // the level is the biome here
+    const shots: string[] = [];
+    stage.room.visit(s.level); stage.warmUp('drop');
+    for (const t of s.times) { for (let i = 0; i < 3; i++) { await new Promise(requestAnimationFrame); stage.drawDrop(t, 1 / 60); } shots.push(canvas.toDataURL('image/png')); }
+    return shots;
+  }
   const run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun = s.strike === 'rearm' ? new RearmRun(s.level, s.seed, land) : s.strike === 'wire' ? new WireRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'mines' ? new MinesRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
   if (run instanceof CartRun) stage.warmUp('hall');
   const hand = run instanceof WireRun ? new Hand(run, 5.5, 0.6) : null;

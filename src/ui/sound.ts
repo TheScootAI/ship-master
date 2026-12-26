@@ -48,6 +48,10 @@ export function listenForTaps(): () => void {
   };
 }
 
+/** The drop's sounds go through a fader of their own, so skipping it cuts them off. */
+let fader: { ctx: AudioContext; level: GainNode } | null = null, dropping = false;
+const into = (): GainNode => (dropping && fader?.ctx === ctx ? fader.level : out);
+
 function tone(freq: number, to: number, at: number, len: number, type: OscillatorType, level: number) {
   if (!ctx || muted) return;
   const t = ctx.currentTime + at;
@@ -59,7 +63,7 @@ function tone(freq: number, to: number, at: number, len: number, type: Oscillato
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(level, t + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  o.connect(g).connect(out);
+  o.connect(g).connect(into());
   o.start(t);
   o.stop(t + len + 0.02);
 }
@@ -121,7 +125,7 @@ function rush(from: number, to: number, at: number, len: number, level: number) 
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(level, t + 0.03);
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  src.connect(f).connect(g).connect(out);
+  src.connect(f).connect(g).connect(into());
   src.start(t);
 }
 
@@ -361,6 +365,32 @@ function buzz(at: number, len: number, level: number, f: number): void {
 export function playLaunch(): void {
   tone(95, 38, 0.05, 0.3, 'square', 0.2);
   rush(2600, 260, 0.1, 1.5, 0.3);
+}
+
+/** The moments of the squad's drop. See SHOTS in scene/drop.ts for when they come. */
+export type DropCue = 'press' | 'pod' | 'burn' | 'cloud' | 'fall' | 'brake' | 'near' | 'hit';
+export function playDrop(cue: DropCue): void {
+  if (!ctx || muted) return;
+  if (cue === 'press' || fader?.ctx !== ctx) { const level = ctx.createGain(); level.connect(out); fader = { ctx, level }; }
+  dropping = true;
+  switch (cue) {
+    case 'press': // a heavy switch, two blasts of the horn, and the drive for the hatches
+      tone(140, 46, 0, 0.16, 'square', 0.3); rush(3200, 300, 0, 0.18, 0.3);
+      for (const at of [0.22, 0.78]) { tone(311, 305, at, 0.36, 'sawtooth', 0.09); tone(233, 229, at, 0.36, 'sawtooth', 0.09); }
+      rush(140, 900, 0.1, 1.8, 0.22); break;
+    case 'pod': tone(120, 30, 0, 0.38, 'square', 0.26); rush(3600, 180, 0.02, 1.1, 0.42); break;
+    case 'burn': rush(500, 1300, 0, 4.7, 0.5); rush(160, 260, 0, 4.7, 0.7); tone(52, 40, 0, 4.4, 'sawtooth', 0.09); break;
+    case 'cloud': rush(2600, 5200, 0, 1.7, 0.13); break;
+    case 'fall': rush(900, 3400, 0, 1.6, 0.42); tone(1500, 620, 0, 3.3, 'sine', 0.035); break;
+    case 'brake': tone(88, 28, 0, 0.6, 'square', 0.34); rush(5200, 700, 0, 2.05, 0.6); rush(240, 120, 0, 2.05, 0.6); break;
+    case 'near': tone(90, 34, 0, 0.4, 'square', 0.14); rush(700, 90, 0, 0.7, 0.4); break;
+    case 'hit': tone(70, 21, 0, 1.3, 'square', 0.5); tone(150, 32, 0, 0.3, 'sawtooth', 0.35); rush(4200, 50, 0, 2.4, 1); rush(1600, 400, 0.3, 1.4, 0.16);
+  }
+  dropping = false;
+}
+export function hushDrop(): void {
+  if (fader && fader.ctx.state !== 'closed') fader.level.gain.setTargetAtTime(0, fader.ctx.currentTime, 0.08);
+  fader = null;
 }
 
 /** The slip is filed: `coins` ticks as the total runs up, and a bell. */

@@ -13,7 +13,7 @@ const HULL: Skin = [0.118, 0.106, 0.093, 0.4], DARK: Skin = [0.046, 0.044, 0.043
 const BLUE: Skin = [0.03, 0.115, 0.34, 0.45], AMBER: Skin = [0.62, 0.37, 0.03, 0.3], GLASS: Skin = [0.02, 0.032, 0.045, 1], PALE: Skin = [0.165, 0.152, 0.137, 0.4], RUST: Skin = [0.2, 0.11, 0.07, 0.15], RED: Skin = [0.4, 0.03, 0.02, 0.4];
 const LAMP: Skin = [1, 0.93, 0.75, 6], TAIL: Skin = [1, 0.05, 0.02, 3.5], FIRE: Skin = [1, 0.42, 0.12, 5], TIRE: Skin = [0.028, 0.027, 0.026, 0.05], KHAKI: Skin = [0.17, 0.16, 0.125, 0.25], WARN: Skin = [1, 0.5, 0.05, 4];
 
-type P3 = [number, number, number];
+export type P3 = [number, number, number];
 const flat = (g: T.BufferGeometry, skin: Skin): T.BufferGeometry => {
   const f = g.index ? g.toNonIndexed() : g;
   f.deleteAttribute('uv');
@@ -24,7 +24,7 @@ const flat = (g: T.BufferGeometry, skin: Skin): T.BufferGeometry => {
   return f;
 };
 /** A box with its long edges cut off. `top` and `front` are how much of its size is left at the top and at the nose end. */
-function block(skin: Skin, [w, h, d]: P3, [x, y, z]: P3, { top = [1, 1], front = [1, 1], cut = 0.12, turn = [0, 0, 0] }: { top?: [number, number]; front?: [number, number]; cut?: number; turn?: P3 } = {}): T.BufferGeometry {
+export function block(skin: Skin, [w, h, d]: P3, [x, y, z]: P3, { top = [1, 1], front = [1, 1], cut = 0.12, turn = [0, 0, 0] }: { top?: [number, number]; front?: [number, number]; cut?: number; turn?: P3 } = {}): T.BufferGeometry {
   const c = Math.min(cut, w * 0.45, h * 0.45), a = w / 2, b = h / 2;
   const s = new T.Shape(([[a - c, -b], [a, -b + c], [a, b - c], [a - c, b], [-a + c, b], [-a, b - c], [-a, -b + c], [-a + c, -b]] as const).map(([px, py]) => new T.Vector2(px, py)));
   const g = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2), p = g.attributes.position;
@@ -35,19 +35,19 @@ function block(skin: Skin, [w, h, d]: P3, [x, y, z]: P3, { top = [1, 1], front =
   return flat(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(...turn)), new T.Vector3(1, 1, 1))), skin);
 }
 /** A round thing along x, y or z. */
-const tube = (skin: Skin, r: number, long: number, [x, y, z]: P3, along: 'x' | 'y' | 'z' = 'z', r2 = r, sides = 12) => {
+export const tube = (skin: Skin, r: number, long: number, [x, y, z]: P3, along: 'x' | 'y' | 'z' = 'z', r2 = r, sides = 12) => {
   const g = new T.CylinderGeometry(r2, r, long, sides);
   if (along === 'z') g.rotateX(-Math.PI / 2); else if (along === 'x') g.rotateZ(-Math.PI / 2);
   return flat(g.translate(x, y, z), skin);
 };
 /** A bar from one place to another. */
-const bar = (skin: Skin, from: P3, to: P3, thick: number) => {
+export const bar = (skin: Skin, from: P3, to: P3, thick: number) => {
   const a = new T.Vector3(...from), b = new T.Vector3(...to), g = new T.CylinderGeometry(thick / 2, thick / 2, a.distanceTo(b), 7);
   g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
   return flat(g, skin);
 };
 /** A plate with these corners, seen from the outside, in order. Both sides show. */
-const plate = (skin: Skin, ...c: P3[]) => {
+export const plate = (skin: Skin, ...c: P3[]) => {
   const out: number[] = [];
   for (let i = 1; i < c.length - 1; i++) out.push(...c[0], ...c[i], ...c[i + 1]);
   const g = new T.BufferGeometry();
@@ -57,7 +57,7 @@ const plate = (skin: Skin, ...c: P3[]) => {
 };
 /** A hull through six-sided slices: [along, half width at the waist, half width of the roof, floor half width, top, waist, bottom]. */
 type Slice = [z: number, waist: number, roof: number, floor: number, top: number, mid: number, low: number];
-function hull(skin: Skin, slices: Slice[]): T.BufferGeometry {
+export function hull(skin: Skin, slices: Slice[]): T.BufferGeometry {
   const ring = ([z, w, r, f, top, mid, low]: Slice): P3[] => [[r, top, z], [w, mid, z], [f, low, z], [-f, low, z], [-w, mid, z], [-r, top, z]];
   const parts: T.BufferGeometry[] = [], rings = slices.map(ring);
   for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < 6; k++) parts.push(plate(skin, rings[i][k], rings[i][(k + 1) % 6], rings[i + 1][(k + 1) % 6], rings[i + 1][k]));
@@ -77,8 +77,8 @@ function outward(g: T.BufferGeometry, middle: (v: T.Vector3) => T.Vector3): T.Bu
   }
   return g;
 }
-const join = (parts: T.BufferGeometry[]) => mergeGeometries(parts)!;
-const both = (make: (s: 1 | -1) => T.BufferGeometry[]) => [...make(1), ...make(-1)];
+export const join = (parts: T.BufferGeometry[]) => mergeGeometries(parts)!;
+export const both = (make: (s: 1 | -1) => T.BufferGeometry[]) => [...make(1), ...make(-1)];
 /** Hazard stripes on a face that looks along x (`side`) or along z. */
 const stripes = (at: P3, w: number, h: number, axis: 'x' | 'z', n = 4) => Array.from({ length: n }, (_, i) => {
   const t = (i + 0.5) / n - 0.5;
