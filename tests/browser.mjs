@@ -60,7 +60,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   await page.locator('.level', { hasText: level }).tap();
   const seen = new Set();
   const start = await page.scrolled();
-  const calls = level === 'Recruit' ? 14 : 26; // Recruit also draws the 3D bridge, slow without a graphics chip
+  const calls = level === 'Recruit' ? data.length : data.length + 12; // Recruit also draws the 3D bridge, slow without a graphics chip
   for (let n = 0; n < calls; n++) {
     const code = await page.code();
     const want = same(code);
