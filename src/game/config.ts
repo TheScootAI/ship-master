@@ -163,3 +163,15 @@ export const CART: Record<DifficultyId, { seconds: number; length: number; speed
   standard: { seconds: 18, length: 58, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
   veteran: { seconds: 17, length: 68, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
 };
+
+/**
+ * Wiring a Tesla Tower: how many wires, seconds for all of them, how close the bare tip of a plug
+ * may come to something live, how near a plug must be to its socket to go in (units; the board
+ * is 6 across), how many pairs of posts spark, how often and for how long, and how many wires
+ * would have to cross an earlier one if you went straight.
+ */
+export const WIRE: Record<DifficultyId, { wires: number; seconds: number; touch: number; snap: number; gaps: number; every: number; burns: number; knots: [number, number]; lit: boolean }> = {
+  recruit: { wires: 4, seconds: 28, touch: 0.19, snap: 0.5, gaps: 1, every: 3, burns: 0.8, knots: [1, 2], lit: true },
+  standard: { wires: 5, seconds: 28, touch: 0.22, snap: 0.42, gaps: 2, every: 2.7, burns: 0.9, knots: [2, 3], lit: false },
+  veteran: { wires: 6, seconds: 30, touch: 0.25, snap: 0.36, gaps: 3, every: 2.4, burns: 0.9, knots: [3, 5], lit: false },
+};

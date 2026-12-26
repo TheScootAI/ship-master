@@ -41,7 +41,7 @@ describe('stratagem data', () => {
     'reinforce', 'resupply',
     'gatling', 'airburst', 'barrage380', 'laser', 'railcannon', 'precision', 'airstrike',
     'machinegun', 'eat', 'supplypack',
-    'shield', 'sentry',
+    'shield', 'sentry', 'tesla',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
     const s = decode([...code].map((c) => A[c]))!;
