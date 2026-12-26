@@ -60,7 +60,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   await page.locator('.level', { hasText: level }).tap();
   const seen = new Set();
   const start = await page.scrolled();
-  const calls = level === 'Recruit' ? 14 : 26; // Recruit also draws the 3D bridge, slow without a graphics chip
+  const calls = level === 'Recruit' ? data.length : 26; // Recruit also draws the 3D bridge, slow without a graphics chip
   for (let n = 0; n < calls; n++) {
     const code = await page.code();
     const want = same(code);
@@ -92,7 +92,14 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
       await page.waitForSelector('.console:not(.crashed) .arrows', { timeout: 20000 });
       assert.equal(await page.entered(), 0, 'the pad worked while the computer was down');
     }
-    if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); if (pick === 'supplypack') await confirm(page); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
+    if (n === 7 && level === 'Recruit') { // after eight calls the squad wants to go home. Left alone, he is late.
+      if (pick === 'supplypack') await confirm(page);
+      await page.waitForFunction(() => window.flight && document.querySelector('.bench.frank'), null, { timeout: 120000 });
+      await page.evaluate(() => { while (window.flight.phase !== 'land') window.flight.step(); });
+      await page.waitForFunction(() => /^Extraction for /.test(document.querySelector('.slip h2')?.textContent ?? ''), null, { timeout: 60000 });
+      await page.screenshot({ path: `${shots}phone-${level}-extraction.png` });
+      await page.waitForSelector('.console:not(.away)'); await wait(500);
+    } else if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); if (pick === 'supplypack') await confirm(page); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
     await page.waitForFunction((k) => document.querySelector('.picks dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
