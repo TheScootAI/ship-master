@@ -68,7 +68,7 @@ export const SALVO: Record<DifficultyId, { seconds: number; radius: number; bots
 };
 
 /** Orbital Railcannon: seconds to choose. After that it takes the smallest target by itself. */
-export const RAIL_SECONDS = 1;
+export const RAIL_SECONDS = 0.75;
 /**
  * Orbital Airburst as a rhythm game: how fast the beat is, how long the tune
  * runs, how long an arrow takes to fall, how close a tap must be (seconds),
