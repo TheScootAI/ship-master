@@ -1,4 +1,5 @@
 import type { GameEvent } from '../game/game';
+import march from '../music/menu-march.mp3';
 
 // Plain synthesized clicks and tones. Real sound design is step 6.
 let ctx: AudioContext | null = null;
@@ -14,6 +15,7 @@ function claimSpeaker(): void {
 export function setMuted(m: boolean): void {
   muted = m;
   claimSpeaker();
+  tune();
 }
 
 /** Phone browsers only allow sound that starts from a tap. */
@@ -27,6 +29,7 @@ function wake(): void {
       out.connect(ctx.createDynamicsCompressor()).connect(ctx.destination); // ten bots going up at once must not crackle
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    tune();
   } catch { /* no sound on this device */ }
 }
 
@@ -114,6 +117,46 @@ export function playVoice(file: string): () => void {
   const b = ready.get(file);
   if (b) start(b); else here.decodeAudioData(unpack(file).bytes.slice(0)).then(start, () => { /* the caption still shows */ });
   return () => { stopped = true; if (src) { level.gain.setTargetAtTime(0, here.currentTime, 0.02); src.stop(here.currentTime + 0.1); } };
+}
+
+// The march on the menu. It plays from the top once, and from then on goes around between two marks in the file.
+const MARCH = { from: 7.4667, to: 63.0844, level: 0.3 };
+let song: AudioBuffer | null = null, wanted = false, playing: { ctx: AudioContext; src: AudioBufferSourceNode; level: GainNode; began: number } | null = null, reached = 0;
+
+/** Unpacks the march, which takes a phone a moment. Do it while the loading screen is up. */
+export async function readyMarch(): Promise<void> {
+  try { song = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(unpack(march).bytes.slice(0)); packed.delete(march); tune(); } catch { /* no music on this device */ }
+}
+/** Music on or off. It comes back where it left off. */
+export function playMarch(on: boolean): void { wanted = on; tune(); }
+
+function tune(): void {
+  if (playing && playing.ctx !== ctx) { reached = 0; playing = null; } // the sound was started afresh
+  const on = wanted && !muted;
+  if (!on && playing) {
+    const { ctx: c, src, level, began } = playing, at = c.currentTime - began;
+    reached = at < MARCH.to ? at : MARCH.from + ((at - MARCH.from) % (MARCH.to - MARCH.from));
+    level.gain.setTargetAtTime(0, c.currentTime, 0.35);
+    src.stop(c.currentTime + 2);
+    playing = null;
+  }
+  if (!on || playing || !ctx || !song) return;
+  const src = ctx.createBufferSource(), level = ctx.createGain();
+  src.buffer = song; src.loop = true; src.loopStart = MARCH.from; src.loopEnd = MARCH.to;
+  level.gain.value = reached ? 0 : MARCH.level;
+  level.gain.setTargetAtTime(MARCH.level, ctx.currentTime, 0.25);
+  src.connect(level).connect(out);
+  src.start(0, reached);
+  playing = { ctx, src, level, began: ctx.currentTime - reached };
+}
+
+/** The FTL jump: the drive winds up, the stars let go, and a thump as you arrive `at` seconds from now. */
+export function playJump(at: number): void {
+  tone(520, 780, 0, 0.1, 'triangle', 0.16);
+  if (at < 1) return;
+  tone(48, 210, 0.05, at - 0.1, 'sawtooth', 0.07); tone(96, 1250, 0.3, at - 0.35, 'sine', 0.08); tone(97.5, 1290, 0.3, at - 0.35, 'sine', 0.06);
+  rush(120, 6500, 0.4, at - 0.4, 0.3);
+  rush(5200, 60, at - 0.06, 1.9, 0.6); tone(74, 26, at - 0.05, 1, 'square', 0.24);
 }
 
 let jetting: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode; whine: OscillatorNode } | null = null;
