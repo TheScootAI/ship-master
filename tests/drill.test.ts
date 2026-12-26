@@ -31,12 +31,12 @@ describe('teaching the sentry', () => {
   it.each(EACH)('%s, wide %s: every plate gets a slot of its own and is up long enough to tap', (level, wide) => {
     for (let seed = 0; seed < 60; seed++) {
       const run = new DrillRun(level, seed, 'Almo', wide);
-      play(run, () => false);
+      play(run, run.waits ? bots : () => false);
       const plates = taught(run);
       expect(plates.filter(bots)).toHaveLength(run.total);
       expect(plates[0]).toMatchObject({ figure: 'trooper', upAt: expect.any(Number) });
       for (const t of plates) {
-        expect(t.downAt - t.upAt).toBeGreaterThanOrEqual(DRILL[level].show[1] - 1e-9);
+        expect(t.downAt - t.upAt).toBeGreaterThanOrEqual((run.waits ? 0 : DRILL[level].show[1]) - 1e-9);
         for (const q of plates) if (q !== t && q.upAt < t.downAt && t.upAt < q.downAt) {
           expect(q.spot).not.toBe(t.spot);
           if (q.diver) expect(q.diver, 'nobody is in two places').not.toBe(t.diver);
@@ -97,7 +97,7 @@ describe('teaching the sentry', () => {
   });
 
   it('learns nothing when nobody teaches it', () => {
-    const run = new DrillRun('recruit', 8, 'Almo');
+    const run = new DrillRun('standard', 8, 'Almo');
     play(run, () => false);
     expect(run.result).toMatchObject({ taught: 0, grudges: [], unknown: expect.arrayContaining(['trooper', 'devastator', 'berserker']) });
     expect(lineUp(run).every((t) => t.shotAt === null)).toBe(true);
@@ -122,7 +122,7 @@ describe('teaching the sentry', () => {
   });
 
   it('goes on at once when the last bot of a lot is down', () => {
-    const quick = new DrillRun('recruit', 4, 'Almo'), slow = new DrillRun('recruit', 4, 'Almo');
+    const quick = new DrillRun('standard', 4, 'Almo'), slow = new DrillRun('standard', 4, 'Almo');
     play(quick, bots, 0.2); play(slow, bots, 1.2);
     expect(quick.endAt).toBeLessThan(slow.endAt - 4);
   });
@@ -163,7 +163,7 @@ describe('a sentry in the game', () => {
     expect(g.landed).toMatchObject({ stratagemId: 'sentry', grudges: ['Almo'] });
   });
   it('is practiced without a pod, and launches at once where there is nothing to show it on', () => {
-    const g = new Game('recruit', 2);
+    const g = new Game('standard', 2);
     g.practice('sentry');
     while (g.drill) g.advance(0.25);
     expect(g.drops).toEqual([]);

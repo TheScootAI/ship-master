@@ -1,4 +1,4 @@
-import { RAIL, RAIL_SECONDS, type DifficultyId } from './config';
+import { RAIL, RAIL_SECONDS, UNTIMED, type DifficultyId } from './config';
 import { BOTS, INTRO, Skirmish, type Bot, type RunResult } from './skirmish';
 
 /** The fastest shot on the ship: it lands this long after the tap. */
@@ -23,7 +23,7 @@ export class RailRun extends Skirmish {
 
   constructor(level: DifficultyId, seed: number, diver: string, wide = false) {
     const { closest, line } = RAIL[level];
-    super(level, seed, diver, wide, { seconds: RAIL_SECONDS, bots: line(seed), groups: 5, after: FLIGHT + 0.9 });
+    super(level, seed, diver, wide, { seconds: RAIL_SECONDS[level], bots: line(seed), groups: 5, after: FLIGHT + 0.9 });
     // Every body is a little bigger or smaller than its kind, and the second largest is held to a fair difference.
     for (const b of this.bots) b.scale = 0.88 + this.rng.next() * 0.2;
     const [first, ...rest] = [...this.bots].sort((a, b) => sizeOf(b) - sizeOf(a));
@@ -66,9 +66,9 @@ export class RailRun extends Skirmish {
   override get result(): RunResult {
     const base = super.result, { picked, largest, pickedIn } = this;
     if (!picked) return { ...base, score: 0 };
-    const right = picked === largest;
+    const right = picked === largest, took = this.seconds < Infinity ? pickedIn ?? this.seconds : (1 - UNTIMED) * RAIL_SECONDS.standard;
     return {
-      ...base, score: right ? 1 - SLOW * (pickedIn ?? this.seconds) : 0.4 * (sizeOf(picked) / sizeOf(largest)) ** 2 * (pickedIn === null ? 0.5 : 1),
+      ...base, score: right ? 1 - SLOW * took : 0.4 * (sizeOf(picked) / sizeOf(largest)) ** 2 * (pickedIn === null ? 0.5 : 1),
       rail: { hit: BOTS[picked.kind].name, largest: BOTS[largest.kind].name, right, seconds: pickedIn },
     };
   }

@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, codes, Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, frank, slips, sizes, keyboard to run only that part,
+// Add one of loading, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, frank, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
@@ -13,14 +13,16 @@ const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 // Drawing in 3D without a graphics chip is slow, and starves the real flicks the touch part times.
 // These parts run on the plain background, which also checks the game plays without 3D. The rest draw it all.
-const run3d = !['touch', 'Standard', 'Veteran', 'slips'].includes(process.argv[2]);
+const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
+const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'resupply', 'reinforce']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function open(w, h, touch = true) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
+async function open(w, h, touch = true, chrome = browser, level = null) {
+  const ctx = await chrome.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
+  if (level) await ctx.addInitScript((l) => localStorage.setItem('ship-master', JSON.stringify({ level: l })), level); // the last one played, which practice goes by
   const page = await ctx.newPage();
   page.setDefaultTimeout(run3d ? 60000 : 4000); // drawing in 3D without a graphics chip can hold the page up
   page.errors = [];
@@ -147,20 +149,22 @@ if (run('loading')) {
   console.log('ok  loading: up on a slow line, opens when ready, the squad drops from the launch button, and the march plays on the menu only');
 }
 
-// 1. Phone: every code, tapped and swiped in turn, on every level.
+// 1. Phone: every code, tapped and swiped in turn, on every level. Standard draws in 3D, so it opens the mini-games as well
+// and lets each one run out of time. On Recruit they would wait forever.
 for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
-  const page = await open(390, 763);
+  const page = await open(390, 763, true, level === 'Standard' ? browser : plain);
   if (level === 'Standard') await page.screenshot({ path: `${shots}phone-start.png` });
   await page.locator('.level', { hasText: level }).tap();
   const seen = new Set();
   const start = await page.scrolled();
-  const calls = level === 'Recruit' ? data.length : data.length + 12; // Recruit also draws the 3D bridge, slow without a graphics chip
+  const calls = level === 'Standard' ? data.length : data.length + 12; // Standard also draws the 3D bridge, slow without a graphics chip
   let crashed = false;
   for (let n = 0; n < calls; n++) {
     const code = await page.code();
     const want = same(code);
     seen.add(want.id);
     const rackBefore = await page.scrolled();
+    assert.equal(await page.locator('.chip').count(), 1, 'more than one call at a time');
     const known = n % 4 === 0; // every fourth call: recognize it and tap, no arrows
     for (const [i, dir] of known ? [] : code.entries()) {
       if ((n + i) % 2) await page.locator(`.key.${dir}`).tap();
@@ -189,14 +193,14 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
       await page.waitForSelector('.console:not(.crashed) .arrows', { timeout: 20000 });
       assert.equal(await page.entered(), 0, 'the pad worked while the computer was down');
     }
-    if (n % 8 === 7 && level === 'Recruit') { // after every eight calls the squad wants to go home. Left alone, he is late.
+    if (n % 8 === 7 && level === 'Standard') { // after every eight calls the squad wants to go home. Left alone, he is late.
       await finish(page, pick);
       await page.waitForFunction(() => window.flight && document.querySelector('.bench.frank'), null, { timeout: 120000 });
       await page.evaluate(() => { while (window.flight.phase !== 'land') window.flight.step(); });
       await page.waitForFunction(() => document.querySelector('.slip h2')?.textContent === 'Extraction', null, { timeout: 60000 });
       await page.screenshot({ path: `${shots}phone-${level}-extraction.png` });
       await page.waitForSelector('.console:not(.away)'); await wait(500);
-    } else if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); await finish(page, pick); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
+    } else if (STRIKES.includes(pick) && level === 'Standard') { await page.waitForSelector('.console.away'); await finish(page, pick); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
     await page.waitForFunction((k) => document.querySelector('.picks dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
@@ -266,10 +270,6 @@ if (run('touch')) {
   assert.equal(await page.entered(), 0);
   assert.match(await page.locator('.picks dd').innerText(), /1\s*of 1/);
   assert.equal(await page.evaluate(() => scrollY + document.scrollingElement.scrollTop), 0);
-  const [ , second] = await page.locator('.chip').all();
-  const first = (await page.code()).join();
-  await second.tap();
-  assert.notEqual((await page.code()).join(), first);
   // Two thumbs: second key goes down before the first comes up.
   const code = await page.code();
   const a = await page.mid(`.key.${code[0]}`), b = await page.mid(`.key.${code[1]}`);
@@ -284,10 +284,33 @@ if (run('touch')) {
   await wait(100);
   await page.screenshot({ path: `${shots}phone-codes.png` });
   assert.deepEqual(page.errors, []);
-  console.log('ok  rack drags scroll only the rack; request switching, two thumbs, pause and codes work');
+  console.log('ok  rack drags scroll only the rack; two thumbs, pause and codes work');
 }
 
-// 2b. The Codes screen: it scrolls by touch without starting anything, a tap plays a mini-game, and afterwards the shift goes on.
+// 2b. No job on Recruit has a clock, and every one on Standard and Veteran does. Each is opened from the Codes screen.
+// After limits, add a level, and then a piece of a job's id, to look at only those.
+for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('limits')).filter((l) => !process.argv[3] || l === process.argv[3])) {
+  const page = await open(390, 763, true, browser, level.toLowerCase());
+  await page.locator('[data-codes]').tap();
+  const jobs = await page.evaluate((job) => [...document.querySelectorAll('[data-play]')].map((b) => b.dataset.play).filter((b) => new RegExp(job).test(b)), process.argv[4] ?? '.'), odd = [];
+  for (const job of jobs) {
+    await page.play(job);
+    const on = await page.waitForFunction(() => [...document.querySelectorAll('.strike, .bench')].find((e) => getComputedStyle(e).opacity === '1'), null, { timeout: 90000 });
+    await wait(1200);
+    const now = await on.evaluate((e) => { const seen = (s) => { const q = e.querySelector(s); return !!q && getComputedStyle(q).visibility === 'visible' && q.getBoundingClientRect().width > 0; }; return { bar: seen('.time'), clock: seen('.clock') && / s$/.test(e.querySelector('.clock').innerText.trim()), text: e.innerText.replace(/\s+/g, ' ') }; });
+    await page.screenshot({ path: `${shots}limits-${level}-${job}.png` });
+    const want = level !== 'Recruit';
+    console.log(`    ${level}, ${job}: ${now.text}`);
+    if (now.bar !== want || (!['sentry', 'frank'].includes(job) && now.clock !== want) || /NaN|Infinity/.test(now.text)) odd.push(`${job}: ${JSON.stringify(now)}`);
+    await page.goto(page_url); await page.jump(); // a job on Recruit would never leave by itself
+  }
+  assert.deepEqual(odd, []);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  limits: ${jobs.length} jobs on ${level}, ${level === 'Recruit' ? 'none with a clock' : 'all with one'}`);
+  await page.context().close();
+}
+
+// 2c. The Codes screen: it scrolls by touch without starting anything, a tap plays a mini-game, and afterwards the shift goes on.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), top = () => page.evaluate(() => document.querySelector('.shelf').scrollTop), flick = async (dy) => { await page.drag(w / 2, h / 2, 0, dy, 8); await wait(900); };
   const start = page.locator('.sheet.start');
@@ -329,7 +352,8 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   await page.waitForSelector('.sheet.codes');
   assert.ok(Math.abs((await top()) - at) < 3, 'the list lost its place');
   assert.equal(await page.locator('.last-run').count(), 0, 'a result for a game that was left');
-  await page.play('railcannon'); // over by itself in a few seconds
+  await page.locator('.levels button', { hasText: 'Standard' }).tap();
+  await page.play('railcannon'); // over by itself in a few seconds, which it never is on Recruit
   await page.locator('.last-run').waitFor({ timeout: 60000 });
   assert.match(await page.locator('li:has([data-play=railcannon]) .last-run').innerText(), /destroyed/);
   await page.screenshot({ path: `${shots}codes-${w}x${h}-played.png` });
@@ -1211,4 +1235,4 @@ if (run('keyboard')) {
   assert.match(await page.locator('.picks dd').innerText(), /6\s*of 6/);
   console.log('ok  keyboard only: 6 of 6');
 }
-await browser.close();
+await browser.close(); await plain.close();

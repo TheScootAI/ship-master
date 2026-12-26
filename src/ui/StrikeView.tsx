@@ -11,6 +11,7 @@ import { SalvoRun } from '../game/salvo';
 import { BOTS, type Diver, type StrikeKind } from '../game/skirmish';
 import type { Battlefield } from '../scene/battlefield';
 import { Belt, Lanes, drawBelt, drawLanes, laneAt } from './beats';
+import { showClock } from './clock';
 import { Cockpit, TUG, drawCockpit, stickFrom } from './cockpit';
 import { Helm, drawHelm } from './Helm';
 import { hum, jet, pelican, winch } from './sound';
@@ -69,9 +70,8 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       el.style.opacity = String(shown);
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;
-      bar.current!.style.transform = `scaleX(${run.secondsLeft / run.seconds})`;
-      clock.current!.textContent = run.secondsLeft.toFixed(1);
-      clock.current!.parentElement!.style.visibility = run instanceof PelicanRun && run.flown ? 'hidden' : 'inherit'; // the hurry is over
+      showClock(el, bar.current!, clock.current!, run.secondsLeft, run.timed ? run.seconds : Infinity);
+      clock.current!.parentElement!.style.visibility = run instanceof PelicanRun && run.flown ? 'hidden' : ''; // the hurry is over
       if (load.current && run instanceof SalvoRun) {
         load.current.style.transform = `scaleX(${run.loaded})`;
         load.current.classList.toggle('ready', run.loaded === 1);
@@ -184,13 +184,14 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       <div className="top" ref={top}>
         <strong>{words.title}</strong>
         <span className="clock"><b ref={clock}>0.0</b> s</span>
+        {run instanceof SalvoRun && run.left < Infinity && <span className="count"><b>{run.left}</b> {run.left === 1 ? 'shell' : 'shells'} left</span>}
         <button type="button" onClick={onPause}>Pause</button>
         <span className="time"><span ref={bar} /></span>
       </div>
       <div className="bottom" ref={bottom}>
         {flown && <strong>{r?.destroyed ?? 0}<small> shot down</small></strong>}
         {!single && !flown && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
-        {r && !done && <span className={single ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : words.hint}</span>}
+        {r && !done && <span className={single ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : (run && !run.timed && words.calm) || words.hint}</span>}
         {kind === 'salvo' && <span className="load"><span ref={load} /></span>}
       </div>
       {verdict && (

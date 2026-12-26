@@ -2,6 +2,7 @@ import { useEffect, useRef, type PointerEvent } from 'react';
 import type { CloneRun } from '../game/clone';
 import type { Game } from '../game/game';
 import type { Vat } from '../scene/vat';
+import { showClock } from './clock';
 import { HIDDEN, fateOf, helpFor, nameOf, wakingOf } from './clone';
 
 interface Props { game: Game; vat: Vat; paused: boolean; onPause: () => void }
@@ -34,10 +35,7 @@ export function CloneView({ game, vat, paused, onPause }: Props) {
       el.style.opacity = String(shown);
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;
-      const left = run.secondsLeft, timed = run.seconds < Infinity;
-      if (timed) { bar.current!.style.transform = `scaleX(${left / run.seconds})`; clock.current!.textContent = left.toFixed(1); }
-      el.classList.toggle('untimed', !timed);
-      el.classList.toggle('hurry', timed && left < 5 && !run.ended);
+      showClock(el, bar.current!, clock.current!, run.secondsLeft, run.seconds, run.ended ? 0 : 5);
       el.classList.toggle('open', run.open);
       const text = helpFor(run);
       if (hint.current!.textContent !== text) hint.current!.textContent = text;

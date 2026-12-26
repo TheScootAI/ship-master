@@ -1,4 +1,4 @@
-import { CARGO, LOAD, SHARED, type CargoId, type DifficultyId } from './config';
+import { CARGO, LOAD, SHARED, UNTIMED, type CargoId, type DifficultyId } from './config';
 import { REACH, quarter, type PartKind, type Point } from './parts';
 import { Rng } from './rng';
 
@@ -22,7 +22,7 @@ export interface LoadResult { cargo: CargoId; diver: string; missing: PartKind[]
 
 /** What a pod is worth, 0 to 1: mostly what is in it, and the rest for getting it all in with time to spare. `best` is the share of the time a quick hand needs. */
 export function packed(inside: number, total: number, seconds: number | null, limit: number, best: number): number {
-  const spare = seconds === null ? 0 : Math.max(0, Math.min(1, (1 - seconds / limit) / (1 - best)));
+  const spare = seconds === null ? 0 : limit === Infinity ? UNTIMED : Math.max(0, Math.min(1, (1 - seconds / limit) / (1 - best)));
   return (inside / total) * 0.7 + spare * 0.3;
 }
 

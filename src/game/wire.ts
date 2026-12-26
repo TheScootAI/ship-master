@@ -1,5 +1,5 @@
 import { BOARDS } from './boards';
-import { SHARED, WIRE, type DifficultyId } from './config';
+import { SHARED, UNTIMED, WIRE, type DifficultyId } from './config';
 import type { Point } from './parts';
 import { Rng } from './rng';
 
@@ -35,7 +35,7 @@ export interface WireResult {
   wired: number; total: number;
   /** How often you got shocked. */
   zaps: number;
-  /** Seconds to spare. Null if the time ran out first. */
+  /** Seconds to spare. Infinity if there was no limit, null if the time ran out first. */
   left: number | null;
   /** 0 to 1, for the slips. */
   score: number;
@@ -171,7 +171,8 @@ export class WireRun {
   get result(): WireResult {
     const { wired, zaps } = this, total = this.wires.length, left = wired === total ? Math.max(0, OPENS + this.seconds - Math.max(...this.wires.map((w) => w.inAt))) : null;
     // As good as it gets leaves nearly half of the time.
-    const score = Math.max(0, Math.min(1, (0.7 * wired) / total + 0.3 * Math.min(1, (left ?? 0) / (this.seconds * 0.45)) - 0.1 * zaps.length));
+    const spare = left === null ? 0 : left < Infinity ? Math.min(1, left / (this.seconds * 0.45)) : UNTIMED;
+    const score = Math.max(0, Math.min(1, (0.7 * wired) / total + 0.3 * spare - 0.1 * zaps.length));
     return { diver: this.diver, wired, total, zaps: zaps.length, left, score };
   }
 

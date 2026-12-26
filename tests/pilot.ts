@@ -1,4 +1,5 @@
 import type { PelicanRun } from '../src/game/pelican';
+import type { SalvoRun } from '../src/game/salvo';
 import { nearest } from '../src/game/skirmish';
 
 /**
@@ -15,4 +16,13 @@ export function deliver(run: PelicanRun, guns = true, skill = 0.55): void {
   run.trigger = shooting;
   run.lowering = !shooting && run.steady;
   if (run.grounded && Math.floor(run.time * 60) % 30 === 0) run.release();
+}
+
+/** Where to put the next shell: on the thickest crowd that no diver is close to, or past the bots that are, on their far side. */
+export function shellAt(run: SalvoRun): { x: number; y: number } | undefined {
+  const bots = run.bots.filter((b) => b.diedAt === null), squad = run.divers.filter((d) => d.burnedAt === null), room = run.radius + 1;
+  const near = (p: { x: number; y: number }) => bots.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < run.radius).length;
+  const clear = (p: { x: number; y: number }) => squad.every((d) => Math.hypot(p.x - d.x, p.y - d.y) > room - 0.01);
+  const best = (spots: { x: number; y: number }[]) => spots.filter(clear).sort((a, b) => near(b) - near(a))[0];
+  return best(bots) ?? best(bots.flatMap((b) => squad.map((d) => { const far = Math.hypot(b.x - d.x, b.y - d.y) || 1; return { x: d.x + ((b.x - d.x) / far) * room, y: d.y + ((b.y - d.y) / far) * room }; })));
 }

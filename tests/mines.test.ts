@@ -4,6 +4,7 @@ import { Game } from '../src/game/game';
 import { COLUMNS, MinesRun, PANELS, REACH, ROWS } from '../src/game/mines';
 import { Rng } from '../src/game/rng';
 
+const TIMED = ['standard', 'veteran'] as const; // on Recruit nothing ends by itself: tests/levels.test.ts
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
 const ALL = PANELS * COLUMNS * ROWS;
 
@@ -34,7 +35,7 @@ describe('filling a mine pod', () => {
     }
   });
 
-  it.each(LEVELS)('%s: a quick pair of thumbs fills it in time, and a slow one does not', (level) => {
+  it.each(TIMED)('%s: a quick pair of thumbs fills it in time, and a slow one does not', (level) => {
     let quick = 0, slow = 0;
     for (let seed = 0; seed < 60; seed++) {
       const good = new MinesRun(level, seed, 'Almo'), bad = new MinesRun(level, seed, 'Almo');
@@ -57,7 +58,7 @@ describe('filling a mine pod', () => {
     }
   });
 
-  it.each(LEVELS)('%s: left alone it closes on time, with what was in it', (level) => {
+  it.each(TIMED)('%s: left alone it closes on time, with what was in it', (level) => {
     const run = new MinesRun(level, 3, 'Axeboy'), seen = play(run, Infinity);
     expect(run.result).toMatchObject({ placed: ALL - run.toFill, seconds: null });
     expect(run.secondsLeft).toBe(0);

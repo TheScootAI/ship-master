@@ -1,4 +1,4 @@
-import { CLONE, SHARED, SQUAD, type DifficultyId } from './config';
+import { CLONE, SHARED, SQUAD, UNTIMED, type DifficultyId } from './config';
 import { Rng } from './rng';
 
 export type CloneEvent = 'plug-near' | 'plug-in' | 'ring-tick' | 'ring-in' | 'ring-loose' | 'memory-up' | 'memory-in' | 'memory-bad' | 'forgot-bad' | 'forgot-good' | 'clone-hurry' | 'clone-done' | 'hose-off' | 'doors-shut' | 'pod-away';
@@ -43,8 +43,6 @@ const COMES = 0.4; // seconds for a memory to come up
 const SHOWS = { loaded: 1.1, forgotten: 1.1 }; // and to go again, with its name on the screen
 const NOTCH = 0.17; // radians from one click of a ring to the next
 const HOSE = 0.5, DOORS = 2.1, AWAY = 3.5, OVER = 4.7; // seconds after the last memory
-/** Share of the points for speed that you get where there is no clock. */
-const CALM = 0.75;
 
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
@@ -117,7 +115,7 @@ export class CloneRun {
   get result(): CloneResult {
     const { memories } = this, missing = memories.filter((m) => isGood(m.id) && m.fate !== 'loaded').map((m) => m.id), knows = memories.filter((m) => !isGood(m.id) && m.fate === 'loaded').map((m) => m.id);
     const right = memories.filter((m) => m.fate === (isGood(m.id) ? 'loaded' : 'forgotten')).length, share = right / memories.length;
-    const pace = this.seconds === Infinity ? CALM : Math.min(1, this.secondsLeft / (this.seconds * 0.7));
+    const pace = this.seconds === Infinity ? UNTIMED : Math.min(1, this.secondsLeft / (this.seconds * 0.7));
     return {
       diver: this.diver, fallen: this.fallen, copy: this.copy, right, total: memories.length, missing, knows, mind: knows.length ? 'knows' : missing.length ? 'blank' : 'fine',
       seconds: this.ranOut ? null : this.used, score: share ** 1.5 * (0.5 + 0.5 * pace),

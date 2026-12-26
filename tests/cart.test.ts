@@ -55,12 +55,12 @@ describe('wheeling a backpack to its pod', () => {
     expect(run.result.seconds).toBeLessThan(CART.standard.seconds);
   });
   it('sends an empty pod if the cart never gets there', () => {
-    const run = new CartRun('recruit', 8, 'Almo');
+    const run = new CartRun('standard', 8, 'Almo');
     until(run, () => run.over, () => { run.speed = 0; });
-    expect(run.result.missing.sort()).toEqual(['crate', 'pack']);
+    expect(run.result.missing.sort()).toEqual(['crate', 'grenade', 'pack']);
   });
   it('sends what is in when nobody answers', () => {
-    const run = new CartRun('recruit', 8, 'Almo');
+    const run = new CartRun('standard', 8, 'Almo');
     until(run, () => run.over, () => drive(run));
     expect(run.result).toMatchObject({ missing: [], late: true, seconds: null });
   });
