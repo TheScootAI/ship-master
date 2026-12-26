@@ -3,6 +3,7 @@ import { Fn, float, mix, pass, rand, renderOutput, screenCoordinate, screenUV, t
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Strike } from '../game/game';
 import { EagleRun } from '../game/eagle';
+import { PelicanRun } from '../game/pelican';
 import { LaserRun } from '../game/laser';
 import { DrillRun } from '../game/drill';
 import { CartRun } from '../game/cart';
@@ -26,6 +27,8 @@ import { Vat } from './vat';
 import { Packing } from './packing';
 import { Drop, SHOTS } from './drop';
 
+/** Whichever mini-game is being played. */
+type Job = Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | FrankRun | null;
 export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'frank' | 'drop';
 
 /**
@@ -71,6 +74,18 @@ export class Stage {
   private making: { setSize(w: number, h: number): void }[] = [];
   private shown: T.RenderPipeline | null = null;
 
+  /** Places whose shaders are built. The rest are built when someone first goes there, behind the loading animation. */
+  private built = new Set<Place>();
+  /** A mini-game waits for its place, so its clock must not run. */
+  opening = false;
+
+  /** The next place to build before this mini-game can be shown, or null when it can. */
+  missing(run: NonNullable<Job>): Place | null {
+    const needs: Place[] = run instanceof CartRun ? ['hall', 'bay'] : run instanceof LoadRun ? ['bay'] : run instanceof DrillRun ? ['range'] : run instanceof RearmRun ? ['hangar'] : run instanceof WireRun ? ['workshop'] : run instanceof MinesRun ? ['silo']
+      : run instanceof CloneRun ? ['vat'] : run instanceof PackRun ? ['packing'] : run instanceof FrankRun ? ['frank'] : [run instanceof EagleRun || run instanceof PelicanRun ? 'daylight' : 'heat'];
+    return needs.find((p) => !this.built.has(p)) ?? null;
+  }
+
   get feedMap(): T.Texture { return this.feed.texture; }
 
   private shoot(scene: T.Scene, camera: T.Camera) { const p = pass(scene, camera); this.making.push(p); return p.getTextureNode('output'); }
@@ -81,10 +96,8 @@ export class Stage {
    * Draws one view on the page. Only the view on the page keeps its pictures: with a dozen places that is the
    * difference between 100 MB and more than 1000, and an iPhone starts a page over that takes that much.
    */
-  private show(view: T.RenderPipeline): void {
-    if (this.shown !== view) { if (this.shown) this.shrink(this.shown); this.shown = view; }
-    view.render();
-  }
+  private show(view: T.RenderPipeline): void { this.turnTo(view); view.render(); }
+  private turnTo(view: T.RenderPipeline): void { if (this.shown !== view) { if (this.shown) this.shrink(this.shown); this.shown = view; } }
   private shrink(view: T.RenderPipeline): void { for (const p of this.pictures.get(view) ?? []) p.setSize(32, 32); } // each goes back to full size by itself when it is drawn
 
   /** Fails if the device has no 3D graphics at all. */
@@ -151,6 +164,7 @@ export class Stage {
    * Draws over the page, so draw the bridge again right after.
    */
   warmUp(place: Place): void {
+    this.built.add(place);
     if (place === 'drop') { const { drop, view } = this.openDrop(); drop.resize(this.size.w, this.size.h); drop.showEverything(); this.show(view); return; }
     this.place = place === 'heat' || place === 'daylight' ? 'field' : place;
     if (place === 'hall') {
@@ -198,7 +212,7 @@ export class Stage {
       this.frank.resize(this.size.w, this.size.h, this.size.ratio);
       this.frank.update(flight, true);
       this.frank.showEverything();
-      this.frank.draw(this.renderer);
+      this.turnTo(this.frankView); this.frank.resize(this.size.w, this.size.h, this.size.ratio); this.frank.draw(this.renderer);
     } else if (place === 'bay') {
       const pod = new LoadRun('veteran', 1, '');
       this.bay.resize(this.size.w, this.size.h, pod);
@@ -221,7 +235,7 @@ export class Stage {
    * Draws one frame: the ground, the hall, the pod bay, the range or the hangar while a run fills the screen, and the bridge otherwise.
    * `still` is for people who asked for less motion.
    */
-  draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | FrankRun | null): void {
+  draw(dt: number, still: boolean, paused: boolean, run: Job): void {
     const { room, field, bay, hall, range, hangar, workshop, silo, vat, packing, frank, renderer } = this;
     room.zoom(!!run, dt, still, this.feedMap, run instanceof RearmRun);
     if (run) {
@@ -239,7 +253,7 @@ export class Stage {
       else if (!(run instanceof LoadRun)) { field.resize(this.size.w, this.size.h, run); field.update(run, still); }
       if (room.zoomedIn) {
         this.settled.value = still ? 1 : Math.min(1, this.settled.value + dt * 3);
-        if (this.place === 'frank') frank.draw(renderer);
+        if (this.place === 'frank') { this.turnTo(this.frankView); frank.draw(renderer); }
         this.show(this.view);
         return;
       }

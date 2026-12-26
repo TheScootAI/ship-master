@@ -5,6 +5,8 @@ import { Stage, type Place } from '../scene/stage';
 
 const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at 30 frames a second
 
+const OPEN_AFTER = 450; // ms that the loading animation gets to come up
+
 interface Props {
   game: Game;
   paused: boolean;
@@ -17,11 +19,13 @@ interface Props {
   pulse: { kind: 'good' | 'bad' | 'slip' | null; n: number };
   /** Called with null when there are no 3D graphics here. The rest of the game still plays. */
   onStage: (stage: Stage | null) => void;
+  /** Called with true when a mini-game has to wait for its place to be built, and with false when it can start. */
+  onOpening: (waiting: boolean) => void;
   /** How much of the 3D there is to build has been built, 0 to 1. */
   onBuilt: (part: number) => void;
 }
 
-export function Bridge({ game, paused, early, clip, view, pulse, onStage, onBuilt }: Props) {
+export function Bridge({ game, paused, early, clip, view, pulse, onStage, onOpening, onBuilt }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
   const [life, setLife] = useState(0); // goes up when the graphics chip drops us and we start over
@@ -41,7 +45,7 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onBuil
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, warmAt = Infinity, warming: { from: number; frames: number } | null = null;
+      let raf = 0, last = 0, openAt = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, warmAt = Infinity, warming: { from: number; frames: number } | null = null;
       const cold: Place[] = [...(live.current.early ? ['drop' as const] : [])], rooms = cold.length + 1; // built before it is needed. The other places wait until you go there: all of them together are more than a phone can hold
       const layout = () => {
         const v = view.current!.getBoundingClientRect();
@@ -69,6 +73,19 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onBuil
           if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
           return s.drawDrop(film.time, Math.min(0.1, gap / 1000));
         }
+        const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.frank;
+        const next = run && s.missing(run);
+        if (next || s.opening) {
+          // The desk drops away and the animation comes up first, because the page can do nothing else while it builds.
+          if (!s.opening) { s.opening = true; openAt = now + (still ? 100 : OPEN_AFTER); onOpening(true); }
+          else if (now >= openAt) {
+            openAt = now + 80; // a few frames for the graphics chip between two places
+            if (next) s.warmUp(next); else { s.opening = false; onOpening(false); }
+          }
+          seen = '';
+          s.draw(Math.min(0.1, gap / 1000), still, p, null);
+          return;
+        }
         const state = `${g.seed}.${g.version}.${g.activeId}.${up}`;
         const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p);
         if (resting && seen === state) return;
@@ -84,7 +101,7 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onBuil
         // Struggling phones get a softer picture instead of a slower one. A new size wipes the canvas, so draw right after.
         slow = gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);
         if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
-        s.draw(Math.min(0.1, gap / 1000), still, p, g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.frank);
+        s.draw(Math.min(0.1, gap / 1000), still, p, run);
       };
       const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.room.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
       layout();
@@ -95,7 +112,7 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onBuil
       raf = requestAnimationFrame(frame);
       return () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', layout); removeEventListener('pointermove', lean); };
     }
-  }, [view, onStage, onBuilt, life]);
+  }, [view, onStage, onOpening, onBuilt, life]);
 
   useEffect(() => { if (pulse.kind) stage.current?.room.pulse(pulse.kind); }, [pulse]);
 
