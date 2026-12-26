@@ -6,6 +6,7 @@ import { RailRun } from '../src/game/rail';
 import { CartRun } from '../src/game/cart';
 import { LoadRun } from '../src/game/load';
 import { DrillRun } from '../src/game/drill';
+import { MinesRun } from '../src/game/mines';
 import { EagleRun } from '../src/game/eagle';
 import { GatlingRun } from '../src/game/gatling';
 import { RhythmRun } from '../src/game/rhythm';
@@ -15,7 +16,7 @@ import { CARGO, type CargoId, type DifficultyId } from '../src/game/config';
 import { Stage } from '../src/scene/stage';
 import { drive } from './drive';
 
-interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'mines'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; leave?: boolean }
 
 let stage: Stage | null = null;
 
@@ -35,6 +36,14 @@ function pack(run: LoadRun): void {
 function teach(run: DrillRun): void {
   const slip = (id: number) => id % 8 === 6, t = run.up.find((q) => run.time > q.upAt + 0.45 && !!q.diver === slip(q.id));
   if (t && Math.floor(run.time * 60) % 18 === 0) run.shoot(t);
+}
+/** Fills the holes like someone with two quick thumbs. Now and then one hits the steel, more often with rough hands. */
+function fill(run: MinesRun, rough: boolean): void {
+  const tick = Math.round(run.time * 60);
+  if (tick % 26) return;
+  if (rough ? tick % 78 === 0 : tick % 338 === 0) { const a = Math.sin(tick) * 0.6; run.fumble({ x: a, y: 2.6 + a, z: 2.4 }); return; }
+  const h = run.reachable.sort((a, b) => Math.abs(run.faces(a.panel)) - Math.abs(run.faces(b.panel)) || a.id - b.id)[0];
+  if (h) run.place(h);
 }
 /** Wheels the cart to the pod and answers its boxes, one and a half seconds each. Rough hands bump into everything. */
 function wheel(run: CartRun, rough: boolean): void {
@@ -66,14 +75,14 @@ async function shoot(s: Shot): Promise<string[]> {
   stage = await Stage.open(canvas, () => console.log('graphics lost'));
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
-  const run: Strike | LoadRun | CartRun | DrillRun = s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
+  const run: Strike | LoadRun | CartRun | DrillRun | MinesRun = s.strike === 'mines' ? new MinesRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
   if (run instanceof CartRun) stage.warmUp('hall');
-  stage.warmUp(run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : s.strike === 'eagle' ? 'daylight' : 'heat');
+  stage.warmUp(run instanceof MinesRun ? 'silo' : run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : s.strike === 'eagle' ? 'daylight' : 'heat');
   for (let i = 0; i < 6; i++) { stage.draw(1 / 30, false, false, null); await new Promise((f) => setTimeout(f, 60)); } // let shaders build
   const last = Math.max(...s.times);
   let since = 0;
   for (let tick = 0; tick <= Math.round(last * 60); tick++) {
-    if (tick) { if (run instanceof CartRun) wheel(run, s.steer === 'rough'); else if (s.steer === 'auto') { if (run instanceof DrillRun) teach(run); else if (run instanceof LoadRun) pack(run); else steer(run); } run.step(); since += 1 / 60; }
+    if (tick) { if (run instanceof CartRun) wheel(run, s.steer === 'rough'); else if (run instanceof MinesRun) { if (s.steer !== 'none') fill(run, s.steer === 'rough'); } else if (s.steer === 'auto') { if (run instanceof DrillRun) teach(run); else if (run instanceof LoadRun) pack(run); else steer(run); } run.step(); since += 1 / 60; }
     const wanted = s.times.some((t) => Math.round(t * 60) === tick);
     const inside = s.leave ? !run.over : true;
     if (!wanted && since < 0.05) continue;
@@ -83,7 +92,7 @@ async function shoot(s: Shot): Promise<string[]> {
       out.push(canvas.toDataURL('image/png'));
     } else { // keep things moving between shots without drawing them
       stage.room.zoom(inside, since, false, stage.feedMap);
-      if (inside) { if (run instanceof CartRun) { if (run.atPod) { stage.bay.resize(s.w, s.h, run.pod); stage.bay.update(run.pod, since, false); } else { stage.hall.resize(s.w, s.h); stage.hall.update(run, since, false); } } else if (run instanceof DrillRun) { stage.range.resize(s.w, s.h, run); stage.range.update(run, since, false); } else if (run instanceof LoadRun) { stage.bay.resize(s.w, s.h, run); stage.bay.update(run, since, false); } else stage.field.update(run, false); }
+      if (inside) { if (run instanceof CartRun) { if (run.atPod) { stage.bay.resize(s.w, s.h, run.pod); stage.bay.update(run.pod, since, false); } else { stage.hall.resize(s.w, s.h); stage.hall.update(run, since, false); } } else if (run instanceof MinesRun) { stage.silo.resize(s.w, s.h, run); stage.silo.update(run, since, false); } else if (run instanceof DrillRun) { stage.range.resize(s.w, s.h, run); stage.range.update(run, since, false); } else if (run instanceof LoadRun) { stage.bay.resize(s.w, s.h, run); stage.bay.update(run, since, false); } else stage.field.update(run, false); }
     }
     since = 0;
   }
