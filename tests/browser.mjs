@@ -21,7 +21,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function open(w, h, touch = true) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
   const page = await ctx.newPage();
-  page.setDefaultTimeout(run3d ? 20000 : 4000); // drawing in 3D without a graphics chip can hold the page up
+  page.setDefaultTimeout(run3d ? 60000 : 4000); // without a graphics chip, getting all the places ready holds the page up for half a minute
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
