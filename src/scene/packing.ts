@@ -12,13 +12,14 @@ import { BOX, SUPPLIES, THICK, clasp, lid, supplyPaint, tub } from './supplies';
 const FOV = 25, PITCH = 0.115; // radians the camera looks down
 const BENCH = 0.36, RIM = BENCH + BOX.h, BAR = 3.98; // how high the rollers are, the edge of a box on them, and the bar overhead
 const HEAPS = [0.6, 0.74, 0.88, 1.02]; // how high each box is piled over its rim
-const FRAME = { w: 2.62, low: -0.1, high: 4.1 };
+const BURST = 14; // things that fly out and fall back in
+const FRAME = { w: 2.62, low: -0.3, high: 4.1 };
 const PODX = -3.1, TOP = 1.92, TUBE = 1.12; // where the pod stands, how high its cap is, and how wide the hole is
-const CHUTE = new T.Vector3(1.0, 2.62, -0.12);
+const CHUTE = new T.Vector3(0.9, 2.62, -0.12);
 const WALL = -2.7;
 const TOSS = 0.38, BIG = 1.15; // seconds, and how much larger than life the supplies are
 /** Where things land that come out of a box. */
-const SPOTS: [x: number, z: number][] = [[-0.98, 0.72], [0.98, 0.72], [-0.62, 1.02], [0.62, 1.02], [-1.02, 1.32], [1.02, 1.32]];
+const SPOTS: [x: number, y: number, z: number][] = [[-0.5, 0, 0.8], [0.55, 0, 0.78], [-0.8, BENCH, 0.12], [0.8, BENCH, 0.14], [0.03, 0, 0.84], [-1.06, BENCH, -0.1]]; // on the deck and on the rollers, clear of the box and of the words below
 const KINDS = Object.keys(SUPPLIES) as Stuff[];
 
 const upright = (g: T.BufferGeometry) => g.rotateX(-Math.PI / 2);
@@ -65,6 +66,11 @@ export class Packing {
   private run: PackRun | null = null;
   private pan = 0;
   private jolt = 0;
+  private bar!: T.Mesh;
+  private straight!: Float32Array; // the bar as it was made
+  private bent = false;
+  private rung = { at: -9, x: 0 }; // when and where somebody last hit it
+  private felt = { landed: 0, bonks: 0 }; // what the camera has already shaken for
   private aims: { c: T.PerspectiveCamera; y: number; far: number }[] = [];
 
   constructor() {
@@ -84,8 +90,8 @@ export class Packing {
     this.buildRoom();
     this.buildLine();
     this.buildPod();
-    this.lamp = new T.Mesh(block(0, 0, 0, 0.34, 0.09, 0.06, 0.02), new T.MeshBasicMaterial({ color: this.lampOn }));
-    this.lamp.position.set(CHUTE.x + 0.16, CHUTE.y + 0.66, 0.24);
+    this.lamp = new T.Mesh(new T.CapsuleGeometry(0.058, 0.07, 6, 18), new T.MeshBasicMaterial({ color: this.lampOn }));
+    this.lamp.position.set(CHUTE.x + 0.14, CHUTE.y + 0.72, CHUTE.z);
     scene.add(this.lamp);
 
     const parts = { tub: tub(), lid: lid(), clasp: clasp() };
@@ -104,7 +110,7 @@ export class Packing {
     this.core = this.add(lump, new T.MeshStandardMaterial({ color: 0x17191a, roughness: 0.9 }), scene);
     this.piles = ORDERS.map((o, i) => this.heapUp(o.stuff, i));
     for (const kind of KINDS) {
-      const most = Math.max(...ORDERS.map((o) => o.stuff[kind] ?? 0)), m = new T.InstancedMesh(SUPPLIES[kind](), this.paint, most + SPOTS.length);
+      const most = Math.max(...ORDERS.map((o) => o.stuff[kind] ?? 0)), m = new T.InstancedMesh(SUPPLIES[kind](), this.paint, most + SPOTS.length + BURST);
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
       this.stuff.set(kind, m); scene.add(m);
     }
@@ -185,7 +191,10 @@ export class Packing {
   }
 
   update(run: PackRun, dt: number, still: boolean): void {
-    if (run !== this.run) { this.run = run; this.pan = 0; this.jolt = 0; }
+    if (run !== this.run) { this.run = run; this.pan = 0; this.jolt = 0; this.felt = { landed: run.landed.at, bonks: run.bonks }; this.rung.at = -9; }
+    if (run.landed.at !== this.felt.landed) { this.felt.landed = run.landed.at; this.jolt = Math.max(this.jolt, 0.25 + 1.1 * run.landed.power); }
+    if (run.bonks !== this.felt.bonks) { this.felt.bonks = run.bonks; this.jolt = Math.max(this.jolt, 0.9); this.rung = { at: run.time, x: this.packer.body.position.x }; }
+    this.ring(run.time - this.rung.at, still);
     const t = run.time, { phase } = run, pouring = phase === 'pour', since = t - run.phaseAt, swap = phase === 'swap' ? Math.min(1, since / 0.7) : 0;
     const atPod = phase === 'pod' || (phase === 'done' && run.done === BOXES);
     const go = atPod || phase === 'done' ? 1 : 0;
@@ -230,6 +239,14 @@ export class Packing {
     this.look(shake * Math.sin(t * 91), shake * Math.sin(t * 77));
   }
 
+  /** The bar gives where a head hits it, and hums for a while. */
+  private ring(since: number, still: boolean): void {
+    const p = this.bar.geometry.attributes.position as T.BufferAttribute, a = p.array as Float32Array, give = still || since > 1.2 ? 0 : 0.13 * Math.exp(-since * 5) * Math.cos(since * 46);
+    if (!give && !this.bent) return;
+    for (let i = 0; i < a.length; i += 3) a[i + 1] = this.straight[i + 1] + give * Math.exp(-((a[i] - this.rung.x) ** 2) * 1.6);
+    p.needsUpdate = true; this.bent = !!give;
+  }
+
   private poseStuff(run: PackRun, high: number, fill: number, t: number, still: boolean): void {
     const m = new T.Matrix4(), at = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(), none = new T.Matrix4().makeScale(0, 0, 0), spin = new T.Quaternion(), axis = new T.Vector3();
     const used = new Map(KINDS.map((k) => [k, 0])), next = (k: Stuff) => { const n = used.get(k)!; used.set(k, n + 1); return n; };
@@ -262,12 +279,20 @@ export class Packing {
       this.stuff.get(it.kind)!.setMatrixAt(next(it.kind), m.compose(at, q, s.setScalar(size)));
     });
     for (const x of run.strays) this.stuff.get(x.kind)!.setMatrixAt(next(x.kind), this.strayAt(run, x, high, m));
+    const flew = t - run.burst; // most of what flies out falls back in
+    if (flew < 0.75 && !still) for (let i = 0; i < BURST; i++) {
+      const r = (n: number) => chance(run.burst * 7 + i * 3.7 + n * 11.3), kind = KINDS[i % 4], k = Math.max(0, Math.min(1, (flew - 0.08 * r(1)) / (0.42 + 0.25 * r(2)))), side = i % 2 ? 1 : -1, far = 4 * k * (1 - k);
+      if (k <= 0 || k >= 1) continue;
+      at.set(side * (0.34 + far * (0.25 + 0.4 * r(3))), RIM + high * 0.6 + far * (0.35 + 0.95 * r(4)), 0.3 + far * 0.3 * r(5));
+      q.setFromAxisAngle(axis.set(r(6) - 0.5, r(7) - 0.5, 0.5).normalize(), k * 14 + i);
+      this.stuff.get(kind)!.setMatrixAt(next(kind), m.compose(at, q, s.setScalar(1.1 * Math.min(1, 6 * k, 6 * (1 - k)))));
+    }
     for (const [k, o] of this.stuff) { for (let i = used.get(k)!; i < o.count; i++) o.setMatrixAt(i, none); o.instanceMatrix.needsUpdate = true; }
   }
 
   /** Something that is out: up and over onto the deck, two bounces, and the same way back when it is thrown. */
   private strayAt(run: PackRun, x: Stray, high: number, m: T.Matrix4): T.Matrix4 {
-    const [sx, sz] = SPOTS[x.spot], side = Math.sign(sx), seam = new T.Vector3(side * 0.42, RIM + high * 0.6, 0.3), rest = new T.Vector3(sx, THICK[x.kind] + (x.kind === 'mug' ? 0.02 : 0), sz), at = new T.Vector3(), age = run.time - x.outAt, FLY = 0.42;
+    const [sx, sy, sz] = SPOTS[x.spot], side = Math.sign(sx), seam = new T.Vector3(side * 0.42, RIM + high * 0.6, 0.3), rest = new T.Vector3(sx, sy + THICK[x.kind] + (x.kind === 'mug' ? 0.02 : 0), sz), at = new T.Vector3(), age = run.time - x.outAt, FLY = 0.42;
     const lying = new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2, 0, chance(x.id * 3.1) * 6));
     let roll = 0, size = 1.25; // a little larger than life, so you can hit it
     if (x.backAt !== null) {
@@ -310,7 +335,7 @@ export class Packing {
       if (pod) { x = PODX; y = TOP; if (run.phase === 'done') y -= 0.3 * smooth(0, 0.07, hit); }
       if (run.pose === 'air' && run.hop) {
         const k = (t - run.hop.at) / (run.hop.lands - run.hop.at);
-        y = Math.min(y + run.up, BAR - 1.795);
+        y = Math.min(y + run.up, BAR - 1.72);
         p.fly(k, run.hop.over);
         face.set(run.hop.over && k > 0.42 ? 0.9 : 0.35, run.hop.over && k > 0.42 ? 1 : -0.6, run.hop.over && k > 0.42 && k < 0.7 ? 1 : 0);
       } else if (run.pose === 'crouch') {
@@ -341,14 +366,12 @@ export class Packing {
     void dt;
   }
 
-  /** Something landed. */
-  bump(size: number): void { this.jolt = Math.max(this.jolt, size); }
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void { this.smoke.visible = this.core.visible = true; }
 
   private toPage(v: T.Vector3): Point { v.project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
   /** Page positions, for what the readouts point at. */
-  strayPage(s: Stray): Point { const [x, z] = SPOTS[s.spot]; return this.toPage(new T.Vector3(x, 0.08, z)); }
+  strayPage(s: Stray): Point { const [x, y, z] = SPOTS[s.spot]; return this.toPage(new T.Vector3(x, y + 0.06, z)); }
   latchPage(side: 0 | 1): Point { return this.toPage(new T.Vector3(side ? 0.3 : -0.3, RIM - 0.04, BOX.d / 2)); }
   /** Beside the packer. */
   packerPage(): Point { const { x, y } = this.packer.body.position; return this.toPage(new T.Vector3(x, y + 0.85, 0)); }
@@ -367,7 +390,7 @@ export class Packing {
     const floor = add(new T.ShapeGeometry(s), deck, scene);
     floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
     const wall = new T.MeshBasicNodeMaterial({ side: T.DoubleSide }), y = positionWorld.y, rung = smoothstep(0.035, 0.02, y.div(0.6).fract().sub(0.5).abs().mul(0.6));
-    wall.colorNode = vec3(0.03, 0.034, 0.036).add(vec3(1.5, 0.95, 0.25).mul(rung).mul(0.7)).add(vec3(5, 1.7, 0.4).mul(this.blast)).mul(smoothstep(-7, 0, y));
+    wall.colorNode = vec3(0.03, 0.034, 0.036).add(vec3(1.5, 0.95, 0.25).mul(rung).mul(0.7)).mul(smoothstep(-7, 0, y)).add(vec3(5, 1.5, 0.3).mul(this.blast).mul(smoothstep(-0.2, -3.4, y).add(0.05)));
     add(new T.CylinderGeometry(TUBE, TUBE, 8, 48, 1, true).translate(PODX, -4, 0), wall, scene, false);
     add(lathe([[TUBE - 0.01, -0.08], [TUBE - 0.01, 0.03], [TUBE + 0.07, 0.03], [TUBE + 0.08, 0]], 56).translate(PODX, 0, 0), k.steel, scene);
 
@@ -442,7 +465,8 @@ export class Packing {
     // The stamping ground: a thick plate under the box, on springs.
     dark.push(block(0, 0.05, 0, 1.36, 0.1, 0.86, 0.02)); for (const x of [-0.5, 0.5]) for (const z of [-0.26, 0.26]) for (let i = 0; i < 4; i++) steel.push(bare(new T.TorusGeometry(0.06, 0.014, 6, 14).rotateX(Math.PI / 2).translate(x, 0.13 + i * 0.036, z)));
     // The bar, along the whole line.
-    steel.push(bare(new T.CylinderGeometry(0.026, 0.026, long + 6, 12).rotateZ(Math.PI / 2).translate(cx - 2, BAR + 0.02, 0)));
+    this.bar = this.add(new T.CylinderGeometry(0.026, 0.026, long + 6, 12, 90, true).rotateZ(Math.PI / 2).translate(cx - 2, BAR + 0.02, 0), k.steel, scene);
+    this.straight = this.bar.geometry.attributes.position.array.slice() as Float32Array;
     for (let x = PODX - 1.4; x < to; x += 1.55) if (Math.abs(x) > 0.3 && Math.abs(x - PODX) > 0.3) dark.push(block(x, BAR + 0.42, 0, 0.07, 0.8, 0.07, 0.01), block(x, BAR + 0.02, 0, 0.1, 0.1, 0.1, 0.015));
     // The chute.
     const mouth = new T.Group(), sides = [-1, 1].map((s) => plate([{ x: -0.36, y: -0.1 }, { x: 0.9, y: 0.62 }, { x: 0.9, y: 1.1 }, { x: -0.3, y: 0.42 }], 0.03, s * 0.3, 0.006));
@@ -450,7 +474,7 @@ export class Packing {
     const tray = (y0: number, y1: number) => { const a = Math.atan2(0.72, 1.26); return block(0, 0, 0, 1.45, 0.03, 0.6, 0.006).rotateZ(a).translate(CHUTE.x + 0.53, CHUTE.y + (y0 + y1) / 2, CHUTE.z); };
     dark.push(tray(0.2, 0.28), tray(0.72, 0.84));
     yellow.push(...[-1, 1].map((s) => block(0, 0, 0, 0.05, 0.54, 0.035, 0.008).rotateZ(-0.12).translate(CHUTE.x - 0.09, CHUTE.y + 0.14, CHUTE.z + s * 0.31)));
-    const words = stencil('MISC.', 0.34, 0.15, '#e8e2cf'); words.position.set(CHUTE.x + 0.34, CHUTE.y + 0.47, CHUTE.z + 0.32); words.rotation.z = 0.52; mouth.add(words);
+    const words = stencil('MISC.', 0.3, 0.13, '#e8e2cf'); words.position.set(CHUTE.x + 0.19, CHUTE.y + 0.36, CHUTE.z + 0.32); words.rotation.z = 0.52; mouth.add(words);
     scene.add(assemble(k, { dark, steel, yellow, mid }), mouth);
   }
 

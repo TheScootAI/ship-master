@@ -14,6 +14,8 @@ The Eagle 500kg Bomb is one very large bomb that goes off a moment after it land
 
 The Patriot Exosuit and the Gunner FRV come by Pelican, and you fly it. Steer to the blue light with your left thumb, hold it over the ring in the wind, hold Lower until the vehicle stands, and then Release. Your right thumb shoots the bots with the cannon under the nose, but it cannot shoot and lower at once. Then the diver climbs in and uses what you brought.
 
+The Resupply is four small boxes with far too much in each, and a crew member who has had eight weeks of training. Hold to crouch and let go in the green to jump on the lid. Too much, and they hit the bar and things pop out: tap those to throw them back. When the lid is down, tap both latches before it opens again. The pod needs one more jump, but not too hard, or the packer goes with it.
+
 The other green and yellow pods launch by themselves.
 
 The Machine Gun Sentry (green) has to learn who to shoot first. Steel plates of bots and divers come up on the ship's firing range: tap the bots, leave the divers. Then the whole line-up comes up at once and the sentry shoots by itself, by what you taught it. Shoot a diver and it holds a grudge; let a kind of bot go and it does not know it.

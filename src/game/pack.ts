@@ -85,6 +85,8 @@ export class PackRun {
   /** The clock ran out. */
   late = false;
   stowaway = false;
+  /** The last time things flew out. Most of them fall back in. */
+  burst = -9;
   private held = false;
   private nextId = 0;
   private rng: Rng;
@@ -241,6 +243,7 @@ export class PackRun {
   private spill(n: number): void {
     const kinds = Object.keys(ORDERS[this.box].stuff) as Stuff[], taken = new Set(this.strays.map((s) => s.spot)), free = this.rng.shuffle(Array.from({ length: SPOTS }, (_, i) => i).filter((i) => !taken.has(i)));
     for (const spot of free.slice(0, n)) this.strays.push({ id: this.nextId++, kind: kinds[this.rng.int(Math.min(4, kinds.length))], spot, outAt: this.time, backAt: null });
+    this.burst = this.time;
     this.events.push('pop-out');
   }
 }

@@ -126,12 +126,12 @@ export class Person {
     this.chest.rotation.set(-0.06 - 0.12 * fear - sink * 1.4, sway * 0.05, sway * 0.1 * fear);
     this.reach(0.15, 0.2 + 0.85 * fear + sink * 1.6, 0.35);
     this.arms.forEach((a, i) => { a.top.rotation.z += sway * 0.3 * fear * (i ? 1 : -1) * (i ? 1 : -1); });
-    this.head.rotation.set(-0.1 - 0.2 * fear, -sway * 0.12, 0);
+    this.head.rotation.set(0.2 + 0.16 * fear + sink * 1.2, -sway * 0.12, 0); // chin up, or the peak of the cap hides the eyes
   }
   /** Winding up for it. `k` is how far down, `shake` how much the legs have had enough. */
   windUp(k: number, shake: number, t: number): void {
     const r = shake * 0.02 * Math.sin(t * 83);
-    this.squat(0.02 + 0.4 * k, 0.12 + 0.24 * k);
+    this.squat(0.02 + 0.52 * k, 0.12 + 0.26 * k);
     this.hips.position.x = r;
     this.chest.rotation.set(-0.08 - 0.75 * k, 0, r * 2);
     this.reach(-0.15 - 1.05 * k, 0.2 + 0.12 * k, 0.15);
@@ -143,7 +143,9 @@ export class Person {
     this.squat(0.02, 0.12);
     this.legs.forEach((l, i) => { l.top.rotation.set(1.15 * tuck, 0, (i ? 1 : -1) * (0.12 + 0.25 * tuck)); l.low.rotation.set(-1.7 * tuck, 0, 0); });
     this.chest.rotation.set(-0.1 - 0.2 * tuck, 0, 0);
-    this.reach(0.2, 0.6 + 1.9 * Math.min(1, k * 4) * (1 - 0.45 * drop), 0.25);
+    const ouch = much ? Math.max(0, Math.min(1, (k - 0.44) / 0.07)) : 0, up = 0.6 + 1.9 * Math.min(1, k * 4) * (1 - 0.45 * drop);
+    this.reach(0.2, up + (0.3 + 1.5 * drop - up) * ouch, 0.25 + 0.5 * ouch * (1 - drop)); // a knock on the head, and the arms drop
+    this.head.scale.y = 1 - 0.3 * ouch * Math.max(0, 1 - drop * 2.5);
     this.head.rotation.set(much && k > 0.45 ? 0.55 * (1 - drop * 0.6) : -0.12, 0, much && k > 0.45 ? 0.3 : 0);
   }
   /** From a bar, by both hands, which are at `HANG` over the feet. */
@@ -159,7 +161,7 @@ export class Person {
     this.squat(0.12, 0.3);
     this.chest.rotation.set(0, Math.sin(t * 9) * 0.2, 0);
     this.arms.forEach((a, i) => { a.top.rotation.set(0.2, 0, (i ? 1 : -1) * (2.3 + 0.5 * Math.sin(t * 21 + i * 2))); a.low.rotation.set(0.5, 0, 0); });
-    this.head.rotation.set(-0.45, 0, 0);
+    this.head.rotation.set(0.42, Math.sin(t * 9) * 0.25, 0);
   }
 }
 /** How far over a hanging person's soles the bar is. */

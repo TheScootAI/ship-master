@@ -56,7 +56,7 @@ export function PackView({ game, packing, paused, onPause }: Props) {
       const { hop } = pack, b = bonk.current!;
       if (hop?.over && pack.time > (hop.at + hop.lands) / 2 && hit !== hop.at) { hit = hop.at; at(b, packing.headPage()); b.firstElementChild!.getAnimations().forEach((a) => { a.cancel(); a.play(); }); b.style.visibility = 'visible'; }
       if (hit < pack.time - 1.6 || hit > pack.time) b.style.visibility = 'hidden';
-      hooks.current.forEach((h, i) => { if (!h) return; const on = pack.phase === 'latch' && pack.latches[i] === null; h.style.visibility = on ? 'visible' : 'hidden'; if (on) at(h, packing.latchPage(i as 0 | 1)); });
+      hooks.current.forEach((h, i) => { if (!h) return; const on = pack.phase === 'latch' && pack.latches[i] === null; h.style.visibility = on ? 'visible' : 'hidden'; h.classList.toggle('wait', pack.loose.length > 0); if (on) at(h, packing.latchPage(i as 0 | 1)); });
       rings.current.forEach((r, i) => { if (!r) return; const s = pack.strays.find((q) => q.spot === i && q.backAt === null && pack.time > q.outAt + 0.4); r.style.visibility = s ? 'visible' : 'hidden'; if (s) at(r, packing.strayPage(s)); });
     };
     raf = requestAnimationFrame(frame);
@@ -96,7 +96,7 @@ export function PackView({ game, packing, paused, onPause }: Props) {
       <div className="squat" ref={meter} aria-hidden="true"><i style={{ bottom: `${low * 100}%`, height: `${(high - low) * 100}%` }} /><b ref={needle} /></div>
       <span className="bonk" ref={bonk} aria-hidden="true"><b>Bonk!</b></span>
       <div className="top" ref={top}>
-        <strong>{pod ? 'Now shut the pod' : `Pack box ${(run?.box ?? 0) + 1} of ${BOXES}`}</strong>
+        <strong>{said ? 'Resupply away' : pod ? 'Now shut the pod' : `Pack box ${(run?.box ?? 0) + 1} of ${BOXES}`}</strong>
         <span className="clock" hidden={!run?.timed}><b ref={clock}>0.0</b> s</span>
         <button type="button" onClick={onPause}>Pause</button>
         <span className="time" style={run?.timed ? undefined : { visibility: 'hidden' }}><span ref={bar} /></span>

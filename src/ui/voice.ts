@@ -2,6 +2,7 @@ import type { Game, GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
 import { HORNS, hornSeconds } from '../game/horns';
+import { BOXES } from '../game/pack';
 import { PelicanRun } from '../game/pelican';
 import { CAST, LINES, NAMES, type Cast } from './lines';
 import { honk, playVoice, voiceSeconds } from './sound';
@@ -103,6 +104,7 @@ export function comment(e: GameEvent, game: Game): void {
       const hated = game.landed!.grudges;
       if (hated.length) return say(by(hated.includes(pick!.diver) ? pick!.diver : hated[0]), 'turret');
       if (pick?.correct && game.landed?.requestId === pick.requestId) {
+        if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
@@ -120,6 +122,16 @@ export function comment(e: GameEvent, game: Game): void {
     case 'hatch': return say('ship', (game.load ?? game.cart)!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
     case 'mine-dropped': return say('crew', 'dropped', Rank.Chatter);
     case 'mines-shut': return say('ship', game.mines!.result.seconds === null ? 'unpacked' : 'packed', Rank.Alert);
+    case 'lid-on': return game.pack!.box ? undefined : say('crew', 'fits', Rank.Talk, 0); // after the ship has said what it is
+    case 'pour': { const { box } = game.pack!; return box ? say('crew', 'fits', Rank.Talk, box) : undefined; }
+    case 'bonk': return say('crew', 'bonk', Rank.Alert);
+    case 'lid-pop': return say('crew', 'lidpop', Rank.Alert);
+    case 'box-shut': return game.pack!.done % 2 ? undefined : say('crew', 'shut'); // the next box has a line too
+    case 'supplies-away': {
+      const { stowaway, boxes } = game.pack!.result;
+      if (stowaway) { say('crew', 'aboard', Rank.Alert); return say('ship', 'stowaway'); }
+      return say('ship', boxes < BOXES ? 'unpacked' : 'podded', Rank.Alert);
+    }
     case 'cart-in': return say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return say('crew', 'crash');
@@ -183,6 +195,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.drill) return say('ship', 'sentry', rank);
   if (game.mines) return say('ship', 'mines', rank);
   if (game.cart) return say('ship', 'supplypack', rank);
+  if (game.pack) return say('ship', 'resupply', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
