@@ -4,6 +4,8 @@ You run the bridge console of a destroyer in orbit. Divers call from the surface
 
 So far: codes, the launch rack, supply pods, and the first mini-game. Picking the Orbital Laser zooms into a crew monitor, where you steer the beam over a thermal view of the ground. Practice it from the start screen.
 
+Blue stratagems send a pod. The machine gun's pod has to be loaded first: turn the gun, the ammo box and the ammo belt, and drop each into the cut-out of its own shape before the hatch closes. Whatever is not in stays behind. The other pods launch by themselves for now.
+
 - `src/game` is the game itself: plain TypeScript, seeded, fixed time step, no browser code.
 - `src/game/config.ts` holds every tuning number.
 - `src/data/stratagems.json` holds the stratagems. Adding one needs no code.

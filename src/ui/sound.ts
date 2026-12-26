@@ -214,6 +214,12 @@ export function play(e: GameEvent, step = 0): void {
     case 'rail-ready': [990, 990].forEach((f, i) => tone(f, f, i * 0.12, 0.08, 'square', 0.1)); return;
     case 'rail-fire': return tone(240, 3200, 0, 0.4, 'sawtooth', 0.1); // charging
     case 'rail-hit': rush(9000, 90, 0, 1.1, 0.8); tone(2400, 60, 0, 0.35, 'sawtooth', 0.2); return tone(70, 24, 0, 0.9, 'square', 0.3);
+    case 'part-up': tone(320, 520, 0, 0.09, 'triangle', 0.14); return rush(3000, 900, 0, 0.06, 0.1);
+    case 'part-turn': tone(180, 240, 0, 0.08, 'sawtooth', 0.06); tone(900, 700, 0.07, 0.03, 'square', 0.07); return rush(4200, 1500, 0.06, 0.05, 0.16); // a servo, then its stop
+    case 'part-in': rush(2400, 140, 0, 0.22, 0.6); tone(128, 46, 0, 0.24, 'square', 0.28); [0.1, 0.15].forEach((t) => { tone(1500, 900, t, 0.03, 'square', 0.08); rush(6000, 2500, t, 0.04, 0.2); }); return tone(1046, 1046, 0.13, 0.22, 'triangle', 0.12); // the thud, two clips, and a chime
+    case 'part-no': rush(1200, 200, 0, 0.12, 0.35); return tone(150, 110, 0, 0.14, 'square', 0.12);
+    case 'last-seconds': [0, 0.5, 1, 1.5, 2, 2.25, 2.5, 2.75].forEach((t) => tone(740, 740, t, 0.09, 'square', 0.07)); return;
+    case 'hatch': rush(1700, 60, 0, 0.75, 0.8); tone(92, 30, 0, 0.5, 'square', 0.32); [0.2, 0.27].forEach((t) => rush(5000, 1200, t, 0.05, 0.25)); return rush(6500, 3500, 0.34, 0.5, 0.12); // shut, bolted, and the pressure seals
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);
   }
