@@ -265,7 +265,7 @@ export function App() {
   const { stats } = game;
   const paper = slip && !game.away && (
     <PaySlip key={`${game.seed}.${slip.requestId}`} pay={slip} onFiled={() => setSlip(null)}
-      title={slip.practice ? 'Practice, at half pay' : !slip.requestId || !pick ? `Extraction for ${game.lastFlight?.diver}` : `${byId.get(pick.pickedId)!.name} for ${pick.diver}`} excuse={slip.grade === 'rejected' ? `${pick?.diver} ordered something else.` : 'Nothing to pay for.'} />
+      title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : 'Extraction'} excuse={slip.grade === 'rejected' ? 'Wrong order.' : 'Nothing to pay for.'} />
   );
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
@@ -307,7 +307,6 @@ export function App() {
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}
-        {!slip?.practice && paper}
       </div>
 
       <section key={`r${active.id}`} className={`readout ${byId.get(active.stratagemId)!.beam}`} aria-label="Computer">
@@ -347,6 +346,7 @@ export function App() {
         <div className="pace"><dt>Average call</dt><dd>{stats.calls ? (stats.totalSeconds / stats.calls).toFixed(1) : '0.0'}<small> s</small></dd></div>
         <div><dt>Streak</dt><dd>{stats.streak}<small> best {saved.best[game.difficulty] ?? 0}</small></dd></div>
       </dl>
+      {!slip?.practice && paper}
 
       {stage && <StrikeView game={game} field={stage.field} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <LoadView game={game} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
