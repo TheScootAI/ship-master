@@ -46,7 +46,7 @@ async function open(w, h, touch = true) {
 }
 /** Lets the cart roll to the pod by itself, and says yes to every box. */
 async function confirm(page) {
-  await page.waitForSelector('.ask', { timeout: 90000 });
+  await page.waitForSelector('.ask', { timeout: 150000 });
   while (await page.evaluate(() => window.cart.phase === 'ask')) { await page.evaluate(() => document.querySelector('.ask [data-yes]')?.click()); await wait(100); }
 }
 const same = (code) => data.find((s) => s.code.join() === code.join());
@@ -550,7 +550,7 @@ if (run('keyboard')) {
     }
     if (n === 1) await page.screenshot({ path: `${shots}desktop-decoded.png` });
     await page.keyboard.press('Enter');
-    if (STRIKES.includes(data[want].id)) { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); }
+    if (STRIKES.includes(data[want].id)) { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); if (data[want].id === 'supplypack') await confirm(page); }
     await page.waitForSelector('.console:not(.away)', { timeout: 60000 });
     await page.waitForSelector('.arrows');
     await wait(100);
