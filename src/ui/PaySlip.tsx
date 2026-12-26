@@ -37,19 +37,20 @@ export function Purse({ total }: { total: number }) {
 
 const wording = (pay: Pay): Record<Pay['lines'][number]['for'], string> => ({
   pick: 'Right pick', quick: 'Quick call', streak: `${pay.streak} in a row`,
-  job: `Performance ${Math.round((pay.score ?? 0) * 100)}%`,
+  job: `${pay.practice ? 'Performance' : 'Score'} ${Math.round((pay.score ?? 0) * 100)}%`, // the console's slip is narrow
 });
 
 interface Props {
   pay: Pay;
-  /** What it is for, and why nothing was paid if nothing was. */
-  title: string;
+  /** Over the menu it says what it is for. On the console, the line under the windows does. */
+  title?: string;
+  /** Why nothing was paid, if nothing was. */
   excuse: string;
   /** Filed: the total may go up. */
   onFiled: () => void;
 }
 
-/** The slip for one call: printed behind the console, stamped, and filed with the others. */
+/** The slip for one call: printed up out of the tally panel, clear of the windows, then stamped and filed with the others. */
 export function PaySlip({ pay, title, excuse, onFiled }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const filed = useRef(onFiled);
@@ -62,7 +63,7 @@ export function PaySlip({ pay, title, excuse, onFiled }: Props) {
       const purse = [...document.querySelectorAll('[data-purse]')].map((p) => p.getBoundingClientRect()).filter((b) => b.width).at(-1); // a sheet's own comes last, and is on top
       if (!pay.total || !purse || still()) { done(); return; }
       const dx = purse.left + purse.width / 2 - from.left - from.width / 2, dy = purse.top + purse.height / 2 - from.top - from.height / 2;
-      flight = el.animate([{ transform: 'none' }, { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - 46}px) scale(.62) rotate(5deg)`, opacity: 1, offset: 0.45 }, { transform: `translate(${dx}px, ${dy}px) scale(.12) rotate(12deg)`, opacity: 0.5 }], { duration: FLIGHT, easing: 'ease-in', fill: 'forwards' });
+      flight = el.animate([{ transform: 'none' }, { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - (pay.practice ? 46 : 0)}px) scale(.62) rotate(5deg)`, opacity: 1, offset: 0.45 }, { transform: `translate(${dx}px, ${dy}px) scale(.12) rotate(12deg)`, opacity: 0.5 }], { duration: FLIGHT, easing: 'ease-in', fill: 'forwards' });
       flight.onfinish = done;
     }, HOLD);
     return () => { clearTimeout(timer); if (flight) flight.onfinish = null; };
@@ -72,7 +73,7 @@ export function PaySlip({ pay, title, excuse, onFiled }: Props) {
   return (
     <div ref={root} className={`printer${pay.practice ? ' over' : ''}`} role="status">
       <div className={`slip ${pay.grade}`}>
-        <h2>{title}</h2>
+        {title && <h2>{title}</h2>}
         <ul>
           {pay.lines.map((l, i) => <li key={l.for} style={{ '--i': i } as CSSProperties}><span>{words[l.for]}</span><b>{l.amount}</b></li>)}
           {!pay.total && <li>{excuse}</li>}
