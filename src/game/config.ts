@@ -127,6 +127,16 @@ export const PELICAN: Record<DifficultyId, { seconds: number; ring: number; wind
 };
 
 /**
+ * Eagle 500kg: flown like the Airstrike, with one bomb that sits in the ground for `fuse` seconds
+ * before it goes off. Its shock wave runs out to `reach` meters, and Eagle-1 has to be past it.
+ */
+export const HEAVY: Record<DifficultyId, (typeof EAGLE)[DifficultyId] & { fuse: number; reach: number }> = {
+  recruit: { seconds: 22, speed: 50, turn: 0.85, from: 1.1, radius: 14, gap: 0, fuse: 1.4, reach: 205, bots: { trooper: 8, devastator: 3, hulk: 1, tank: 1 } },
+  standard: { seconds: 19, speed: 58, turn: 0.85, from: 1.4, radius: 13, gap: 0, fuse: 1.1, reach: 225, bots: { trooper: 9, berserker: 2, devastator: 2, hulk: 2, tank: 1, fabricator: 1 } },
+  veteran: { seconds: 16, speed: 68, turn: 0.9, from: 1.7, radius: 12, gap: 0, fuse: 0.85, reach: 250, bots: { trooper: 10, berserker: 3, devastator: 2, hulk: 2, tank: 1, factory: 1 } },
+};
+
+/**
  * Orbital Railcannon: who is down there, on each level. `closest` is
  * how near in size the runner-up may come to the largest (1 would be the same).
  */
