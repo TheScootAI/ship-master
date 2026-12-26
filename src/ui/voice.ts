@@ -1,5 +1,6 @@
 import type { Game, GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
+import { HeavyRun } from '../game/heavy';
 import { CAST, LINES, NAMES, type Cast } from './lines';
 import { playVoice, voiceSeconds } from './sound';
 
@@ -93,13 +94,17 @@ export function comment(e: GameEvent, game: Game): void {
     case 'ask-no': return say('ship', 'cancelled', Rank.Alert);
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': return say(by(game.active.diver), 'call', Rank.Chatter);
-    case 'diver-burned': return say(by(run!.divers.find((d) => d.burnedAt === run!.time)!.name), 'hit', Rank.Alert);
-    case 'bombs-away': return say('eagle', 'away', Rank.Alert);
+    case 'diver-burned': if (run instanceof HeavyRun) return; // not in the middle of getting away: Eagle-1 owns up afterwards
+      return say(by(run!.divers.find((d) => d.burnedAt === run!.time)!.name), 'hit', Rank.Alert);
+    case 'bombs-away': return say('eagle', run instanceof HeavyRun ? 'bigaway' : 'away', Rank.Alert);
+    case 'wave-past': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigclean', Rank.Alert);
+    case 'wave-hit': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigcaught', Rank.Alert);
     case 'lined-up': turned = run!.seed; return say('eagle', 'lined', Rank.Alert);
     case 'verdict': {
       const r = run!.result, all = r.destroyed === r.total;
       if (r.eagle) {
         const { off } = r.eagle;
+        if (r.escape && !r.burned.length && off! < 16) return; // she has already said how it went
         return say('eagle', off === null ? 'late' : r.burned.length ? 'burned' : off < 6 ? 'perfect' : off < 16 ? 'near' : 'miss', off === null || off < 16 ? Rank.Alert : Rank.Talk);
       }
       if (all) return say('ship', 'clear');
@@ -118,7 +123,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (!(run instanceof EagleRun)) return;
-  say('eagle', flown === game ? 'again' : 'order');
+  say('eagle', run instanceof HeavyRun ? 'bigorder' : flown === game ? 'again' : 'order');
   flown = game;
   const { seed } = run;
   setTimeout(() => { if (game.run === run && turned !== seed && !run.release) say('eagle', 'turn', Rank.Chatter); }, 6500);

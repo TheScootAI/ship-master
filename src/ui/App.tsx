@@ -170,7 +170,7 @@ export function App() {
         if (game.run instanceof GatlingRun && (dir || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) game.run.tap(0); }
         else if (dir && game.run instanceof RhythmRun) { e.preventDefault(); if (!e.repeat) game.run.tap(LANES.indexOf(dir)); }
         else if (dir) { e.preventDefault(); held.add(dir); steer(); }
-        else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (game.run instanceof EagleRun) game.run.drop(); else if (!(game.run instanceof LaserRun || game.run instanceof BeatRun)) game.run.fire(); }
+        else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (game.run instanceof EagleRun) game.run.press(); else if (!(game.run instanceof LaserRun || game.run instanceof BeatRun)) game.run.fire(); }
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
@@ -343,13 +343,13 @@ export function App() {
               ))}
               {stage && <>
                 <h3>Or practice a red strike</h3>
-                <div className="practice thirds">
+                <div className="practice snug">
                   {(Object.keys(STRIKES) as StrikeKind[]).map((id) => (
                     <button key={id} type="button" className="level" data-strike={id} onClick={() => rehearse(id)}><b>{STRIKES[id].short}</b></button>
                   ))}
                 </div>
                 <h3>Or practice getting a pod ready</h3>
-                <div className="practice thirds">
+                <div className="practice snug">
                   {([['machinegun', 'Machine Gun'], ['eat', 'EAT-17'], ['supplypack', 'Supply Pack']] as const).map(([id, label]) => (
                     <button key={id} type="button" className="level" data-load={id} onClick={() => rehearse(id)}><b>{label}</b></button>
                   ))}

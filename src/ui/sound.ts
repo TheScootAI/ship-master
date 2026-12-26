@@ -247,6 +247,14 @@ export function play(e: GameEvent, step = 0): void {
     case 'over-mark': [0, 0.09, 0.18].forEach((t) => tone(1480, 1480, t, 0.07, 'square', 0.07)); return;
     case 'bombs-away': tone(150, 60, 0, 0.16, 'square', 0.22); return tone(1300, 330, 0.12, 1, 'sine', 0.07); // the clamps, then the whistle
     case 'bomb-hit': rush(2400, 45, 0, 1.2, 0.5); return tone(84, 26, 0, 0.6, 'square', 0.2);
+    case 'bomb-stuck': rush(900, 60, 0, 0.35, 0.6); return tone(110, 38, 0, 0.3, 'square', 0.24);
+    case 'warn': return tone(520, 1040, 0, 0.24, 'square', 0.07); // whoop
+    case 'pulled': rush(500, 2600, 0, 0.5, 0.3); return tone(140, 210, 0, 0.4, 'sawtooth', 0.09);
+    case 'punched': rush(5200, 420, 0, 0.9, 0.7); tone(70, 34, 0, 0.5, 'square', 0.3); return tone(180, 640, 0.02, 0.8, 'sawtooth', 0.1); // the burners catch
+    case 'scraped': [0, 0.05, 0.12, 0.2].forEach((t) => rush(5200, 700, t, 0.09, 0.5)); return tone(200, 90, 0, 0.3, 'sawtooth', 0.14);
+    case 'big-blast': rush(9000, 30, 0, 3.4, 1.1); rush(500, 28, 0.05, 4.2, 1.2); tone(62, 20, 0, 2.2, 'square', 0.4); return tone(120, 24, 0, 0.9, 'sawtooth', 0.3);
+    case 'wave-hit': rush(6000, 120, 0, 1, 0.9); return [0, 0.16, 0.34].forEach((t) => tone(210, 96, t, 0.16, 'square', 0.2)); // everything on the panel at once
+    case 'wave-past': return rush(1600, 200, 0, 1.2, 0.3);
     case 'beat': { // a march: drum on every beat, snare on two and four, and a bass line that turns every eight
       tone(170, 48, 0, 0.16, 'triangle', 0.4);
       if (step % 2) rush(6000, 1800, 0, 0.11, 0.13);
