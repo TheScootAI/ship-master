@@ -36,7 +36,7 @@ const OPENS = 1.1; // the camera has arrived and the panels are out
 const FLIGHT = 0.17; // seconds from the belt to a hole
 const JAM = 0.35; // and before the belt has another one, after a drop
 const FOLDS = 0.42, SINKS = 0.75, LEAVES = 1.5; // the panels shut, the column goes down and the lid lands, and the pod is gone
-const HURRY = 2.6; // how much faster it turns while there is nothing to fill in front of you
+const HURRY = 3.6; // how much faster it turns while there is nothing to fill in front of you
 /** How far from the front a panel can still be reached, in radians. */
 export const REACH = 1.12;
 const wrap = (a: number) => a - TURN * Math.round(a / TURN);
@@ -62,6 +62,8 @@ export class MinesRun {
   readonly folded: number[] = Array<number>(PANELS).fill(Infinity);
   /** Mines taken off the belt so far. */
   used = 0;
+  /** How many the panel that got the last one has now. */
+  fresh = 0;
   /** The hole the keyboard is on. */
   eye: Hole | null = null;
   private eyeRow = 1;
@@ -153,6 +155,7 @@ export class MinesRun {
 
     for (const h of this.holes) if (h.sentAt !== null && h.inAt === null && this.time >= h.sentAt + FLIGHT) {
       h.inAt = this.time;
+      this.fresh = this.holes.filter((q) => q.panel === h.panel && q.inAt !== null).length;
       this.events.push('mine-in');
       if (this.folded[h.panel] === Infinity && this.holes.every((q) => q.panel !== h.panel || q.inAt !== null)) { this.folded[h.panel] = this.time + 0.12; this.events.push('panel-full'); }
     }

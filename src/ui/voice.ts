@@ -70,13 +70,15 @@ export function comment(e: GameEvent, game: Game): void {
     case 'landed': {
       const hated = game.landed!.grudges;
       if (hated.length) return say(by(hated.includes(pick!.diver) ? pick!.diver : hated[0]), 'turret');
-      if (pick?.correct && game.landed?.requestId === pick.requestId && game.landed.missing.length) return say(by(pick.diver), 'short');
-      if (pick?.correct) say(by(pick.diver), 'thanks', Rank.Chatter);
+      if (pick?.correct && game.landed?.requestId === pick.requestId && (game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
+      if (pick?.correct) say(by(pick.diver), game.landed?.stratagemId === 'mines' ? 'mines' : 'thanks', Rank.Chatter);
       return;
     }
     case 'solo': return say('ship', 'solo', Rank.Alert);
     case 'trained': { const r = game.drill!.result; return say('ship', r.grudges.length ? 'grudge' : r.unknown.length || !r.taught ? 'dunce' : 'trained', Rank.Alert); }
     case 'hatch': return say('ship', (game.load ?? game.cart)!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
+    case 'mine-dropped': return say('crew', 'dropped', Rank.Chatter);
+    case 'mines-shut': return say('ship', game.mines!.result.seconds === null ? 'unpacked' : 'packed', Rank.Alert);
     case 'cart-in': return say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return say('crew', 'crash');
@@ -104,6 +106,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
   if (game.load) return say('ship', game.load.cargo, rank);
   if (game.drill) return say('ship', 'sentry', rank);
+  if (game.mines) return say('ship', 'mines', rank);
   if (game.cart) return say('ship', 'supplypack', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);

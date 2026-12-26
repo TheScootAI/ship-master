@@ -66,8 +66,8 @@ export class Silo {
   private blast = uniform(0);
   private smoke: T.Mesh;
   private age = uniform(0);
-  private fire = new T.PointLight(0xff8a3c, 0, 16, 1.2);
-  private spot = new T.PointLight(0xffc48a, 0, 5, 1.6);
+  private spark = 0;
+  private fire = new T.PointLight(0xff8a3c, 0, 16, 1.2); // the launch, and before that a flash where a mine clicks in
   private core = new T.PointLight(0xffe2b0, 5, 6, 1.4);
   private lamps: T.Mesh[] = [];
   private lampOn = new T.Color(3, 0.5, 0.1);
@@ -80,7 +80,7 @@ export class Silo {
   constructor() {
     const { scene } = this;
     scene.background = new T.Color(0x07090a);
-    scene.fog = new T.Fog(0x090c0e, 19, 34);
+    scene.fog = new T.Fog(0x090c0e, 21, 40);
     scene.environment = reflections();
     scene.environmentIntensity = 0.85;
     scene.add(new T.HemisphereLight(0xb4c6cc, 0x2a2118, 0.9));
@@ -91,7 +91,7 @@ export class Silo {
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; sun.shadow.radius = 2;
     const back = new T.DirectionalLight(0x8fd0ff, 1.5);
     back.position.set(6, 6, -6);
-    scene.add(sun, sun.target, back, this.fire, this.spot);
+    scene.add(sun, sun.target, back, this.fire);
     this.core.position.set(0, 3.2, 0);
     scene.add(this.pod);
 
@@ -158,7 +158,6 @@ export class Silo {
     this.inner.value = (0.35 + 0.65 * smooth(0.3, 1, run.time)) * (1 - run.sunk) + (still ? 0 : 0.012 * Math.sin(t * 43));
     this.core.intensity = 7 * this.inner.value;
     this.blast.value = smooth(0, 0.08, gone) * Math.exp(-gone * 2.6);
-    this.fire.position.set(0, -0.4, 0.4); this.fire.intensity = 110 * this.blast.value;
     this.age.value = gone; this.smoke.visible = gone > 0;
     this.smoke.position.set(0, 0.9 + gone * 1.6, 1.2); this.smoke.scale.set(4.4 + gone * 3.4, 3.4 + gone * 3.4, 1);
     const alarm = run.shutAt < Infinity || run.secondsLeft < 3;
@@ -169,7 +168,9 @@ export class Silo {
     this.boards[0].visible = !accident; this.boards[1].visible = accident;
 
     this.jolt *= Math.exp(-dt * 9);
-    this.spot.intensity *= Math.exp(-dt * 9);
+    if (gone > 0) this.fire.position.set(0, -0.4, 0.4);
+    this.fire.intensity = gone > 0 ? 110 * this.blast.value : this.spark;
+    this.spark *= Math.exp(-dt * 9);
     this.kick *= Math.exp(-dt * 16);
     const shake = still ? 0 : this.jolt * 0.045 + 0.06 * this.blast.value;
     for (const c of [this.camera, this.monitorCamera]) { c.position.x = shake * Math.sin(t * 91); c.position.y += shake * Math.sin(t * 77); c.updateMatrixWorld(); }
@@ -208,7 +209,7 @@ export class Silo {
         q.slerpQuaternions(lying, q.clone(), Math.min(1, k * 1.3)).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), (1 - k) * 4));
         m.compose(at, q, s.setScalar(1));
       }
-      if (h.inAt !== null && h.inAt >= 0 && h.inAt > t - 0.02 - dt) { this.jolt = Math.max(this.jolt, 0.35); at.setFromMatrixPosition(m); this.spot.position.copy(at).multiplyScalar(1.12); this.spot.intensity = 5; }
+      if (h.inAt !== null && h.inAt >= 0 && h.inAt > t - 0.02 - dt) { this.jolt = Math.max(this.jolt, 0.35); at.setFromMatrixPosition(m); this.fire.position.copy(at).multiplyScalar(1.12); this.spark = 5; }
       set(h.id, m, c.copy(EMBER).lerp(HOT, Math.min(1, flash + (k < 1 ? 0.6 : 0))));
     }
     // The belt: mines come in from both sides, and the one in the middle goes next.
@@ -221,9 +222,9 @@ export class Silo {
       set(48 + i, m, c.copy(EMBER).lerp(HOT, head * (0.35 + 0.25 * wave)));
     }
     for (let i = 0; i < LOOSE; i++) {
-      const d = run.dropped[run.dropped.length > LOOSE ? run.dropped.length - LOOSE + i : i];
+      const nth = Math.max(0, run.dropped.length - LOOSE) + i, d = run.dropped[nth];
       if (!d) { set(48 + SHOWN + i, none, EMBER); this.whiskers.setMatrixAt(i, none); continue; }
-      const armed = this.tumble(d, i, t - d.time, cradle, m);
+      const armed = this.tumble(d, nth, t - d.time, cradle, m);
       set(48 + SHOWN + i, m, c.copy(EMBER).multiplyScalar(0.5).lerp(HOT, armed && (still || Math.sin((t - d.time) * 15 + i) > 0.2) ? 1 : 0));
       this.whiskers.setMatrixAt(i, armed ? m : none);
       if (t - d.time < 0.13 + dt && t - d.time > 0.1) this.jolt = Math.max(this.jolt, 0.9);
@@ -235,9 +236,9 @@ export class Silo {
   private tumble(d: Dropped, i: number, age: number, from: T.Vector3, m: T.Matrix4): boolean {
     const hit = d.at as Partial<T.Vector3> | null, x0 = hit?.x ?? 0, y0 = hit?.y ?? 2.4, z0 = hit?.z ?? 2.6, at = new T.Vector3(), HITS = 0.12;
     // It ends up on the deck in front, where you can see it.
-    const side = Math.abs(x0) > 0.5 ? Math.sign(x0) : i % 2 ? 1 : -1, spin = (n: number) => { const v = Math.sin((i + 1) * n) * 43758.5; return v - Math.floor(v); };
+    const side = i % 2 ? 1 : -1, spin = (n: number) => { const v = Math.sin((i + 1) * n) * 43758.5; return v - Math.floor(v); };
     // The plates it lies on fold up in the end, and kick it out onto the deck.
-    const way = side * (0.12 + 1.05 * spin(12.9)), off = smooth(0.6, 0.85, this.run?.sunk ?? 0), far = 2.3 + 0.45 * spin(78.2) + off * 1.1, x1 = Math.sin(way) * far, z1 = Math.cos(way) * far, floor = 0.42 - 0.28 * off + Math.sin(off * Math.PI) * 0.8;
+    const row = Math.floor(i / 2), way = side * (0.16 + 1.02 * ((row * 0.618 + 0.3) % 1)), off = smooth(0.6, 0.85, this.run?.sunk ?? 0), far = (row % 2 ? 2.85 : 2.2) + 0.12 * spin(78.2) + off * 1.1, x1 = Math.sin(way) * far, z1 = Math.cos(way) * far, floor = 0.42 - 0.28 * off + Math.sin(off * Math.PI) * 0.8;
     let turn = 1;
     if (age < HITS) at.lerpVectors(from, new T.Vector3(x0, y0, z0), age / HITS);
     else {
@@ -262,7 +263,7 @@ export class Silo {
     run.dropped.push({ at: null, time: -5 });
     this.pose(run, run.time, 0, true);
   }
-  private begin(run: MinesRun): void { this.run = run; this.jolt = 0; this.slid = run.used; this.spot.intensity = 0; }
+  private begin(run: MinesRun): void { this.run = run; this.jolt = 0; this.slid = run.used; this.spark = 0; }
 
   /** Page position of a hole, where it was `ago` seconds back. */
   toPage(run: MinesRun, h: Hole, ago = 0): Point & { size: number } {
@@ -387,10 +388,11 @@ export class Silo {
     for (let c = -5; c <= 5; c++) shelves.push(block(c * GAP * 3 + GAP * 1.5, 4.6, WALL - 0.05, 0.14, 9.6, 0.3, 0.02));
     add(mergeGeometries(shelves)!, k.mid, scene, false);
     const far = mineParts(false);
-    for (const [g, m] of [[far.dark, k.dark], [far.copper, this.copper], [far.light, new T.MeshBasicMaterial({ color: new T.Color(0.3, 0.025, 0.01) })]] as const) { const o = new T.InstancedMesh(g, m, spots.length); spots.forEach((p, i) => o.setMatrixAt(i, p)); o.frustumCulled = false; scene.add(o); }
+    for (const [g, m] of [[far.dark, new T.MeshStandardMaterial({ color: 0x1b1f21, roughness: 0.6, metalness: 0.5 })], [far.copper, new T.MeshStandardMaterial({ color: 0xa9532f, roughness: 0.45, metalness: 0.7 })], [far.light, new T.MeshBasicMaterial({ color: new T.Color(0.3, 0.025, 0.01) })]] as const) { const o = new T.InstancedMesh(g, m, spots.length); spots.forEach((p, i) => o.setMatrixAt(i, p)); o.frustumCulled = false; scene.add(o); }
     const glow = new T.MeshBasicMaterial({ color: new T.Color(2.2, 1.7, 0.9) });
     for (const x of [-10.08, -3.36, 3.36, 10.08]) add(block(x, 9.6, WALL + 0.4, 5.4, 0.1, 0.1, 0.01), glow, scene, false);
-    for (const x of [-7, 0, 7]) { const l = new T.PointLight(0xffd9a0, 11, 13, 1.5); l.position.set(x, 8.2, WALL + 2.4); scene.add(l); }
+    // One light for all of it: every light costs a phone time on every pixel.
+    const lamp = new T.PointLight(0xffd9a0, 42, 20, 1.3); lamp.position.set(0, 7.6, WALL + 3.4); scene.add(lamp);
     // How well it has been going.
     for (const days of ['12', '0']) { const b = this.sign(days); b.position.set(-1.98, 6.3, -2.4); b.rotation.set(-0.12, 0.12, days === '0' ? -0.09 : 0.015); this.boards.push(b); scene.add(b); }
     add(mergeGeometries([-0.62, 0.62].map((x) => new T.CylinderGeometry(0.014, 0.014, 8, 6).translate(-1.98 + x, 10.9, -2.42)))!, k.steel, scene, false);
