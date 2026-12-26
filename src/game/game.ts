@@ -1,8 +1,9 @@
-import { CARGO, COPIES, DIFFICULTIES, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
+import { CARGO, COPIES, DIFFICULTIES, EXTRACT_AFTER, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
 import { CartRun, type CartEvent } from './cart';
 import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
+import { FrankRun, type FlightResult, type FrankEvent } from './frank';
 import { GatlingRun } from './gatling';
 import { HeavyRun } from './heavy';
 import { LaserRun } from './laser';
@@ -69,7 +70,7 @@ export interface Drop {
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -103,6 +104,12 @@ export class Game {
   clone: CloneRun | null = null;
   lastClone: (CloneResult & { requestId: number }) | null = null;
   copies: Record<string, number> = { ...COPIES };
+  /** The Pelican on its way to pick the squad up, if any. */
+  frank: FrankRun | null = null;
+  lastFlight: FlightResult | null = null;
+  /** The squad has done what it came for, and wants to go home. */
+  leaving = false;
+  private flightPractice = false;
   /** The pod that has just landed. */
   landed: Drop | null = null;
   /** Off where there is nothing to show them on. */
@@ -142,7 +149,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.frank); }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
@@ -158,6 +165,8 @@ export class Game {
       else if (this.wire) this.stepWire(this.wire);
       else if (this.mines) this.stepMines(this.mines);
       else if (this.clone) this.stepClone(this.clone);
+      else if (this.frank) this.stepFrank(this.frank);
+      else if (this.leaving && !this.errorLeft && !this.drops.length && this.miniGames) { this.leaving = false; this.sendFrank(false); }
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
@@ -208,6 +217,7 @@ export class Game {
       correct, seconds: r.workSeconds, at: this.seconds,
     };
     this.stats.calls++;
+    if (this.miniGames && this.stats.calls % EXTRACT_AFTER === 0) this.leaving = true;
     this.stats.totalSeconds += r.workSeconds;
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
@@ -284,6 +294,28 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastWire.score);
+  }
+
+  /** Fly a Pelican down to nobody. Frank likes these best. */
+  practiceFrank(): void {
+    this.sendFrank(true);
+  }
+
+  /** Fly a Pelican down to a squad that has had enough. */
+  private sendFrank(practice: boolean): void {
+    this.lastFlight = null;
+    this.flightPractice = practice;
+    this.frank = new FrankRun(this.difficulty, this.rng.int(2 ** 31), this.active.diver, this.wide);
+    this.changed('switch');
+  }
+
+  private stepFrank(frank: FrankRun): void {
+    for (const e of frank.step()) this.changed(e);
+    if (!frank.over) return;
+    this.lastFlight = frank.result;
+    this.frank = null;
+    this.changed('run-done');
+    this.settle(this.lastFlight.score, this.flightPractice);
   }
 
   private startDrill(diver: string, requestId: number): void {
@@ -398,8 +430,8 @@ export class Game {
    * Pays for the call. Every mini-game ends with this, right after 'run-done',
    * and hands in how well it went: 0 to 1, where 1 is as good as anyone could do.
    */
-  private settle(score: number | null): void {
-    this.lastPay = payFor(this.difficulty, this.unpaid, score);
+  private settle(score: number | null, practice = !this.unpaid): void {
+    this.lastPay = payFor(this.difficulty, this.unpaid, score, practice);
     this.unpaid = null;
     this.stats.earned += this.lastPay.total;
     this.changed(this.lastPay.total ? 'paid' : 'unpaid');

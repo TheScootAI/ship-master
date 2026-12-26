@@ -40,7 +40,7 @@ function panel(high: number, low: number, edge: (y: number) => [number, number],
     return [l, l + B, ...steps(l + B, r - B, 8).slice(1, -1), r - B, r].map((x, i, all) => { const up = rim || i === 0 || i === all.length - 1 ? -0.03 : lift, R = base(y); return at(toward(x, R), y, R + up); });
   }), 0.5);
 }
-const flank = (y: number) => 1.045 - 0.1 * Math.max(0, -y - 0.12) - 0.3 * Math.max(0, -y - 0.55); // the skirt
+const flank = (y: number) => 1.045 - 0.1 * Math.max(0, -y - 0.12) - 0.4 * Math.max(0, -y - 0.5); // the skirt
 
 const arc = (r0: number, r1: number, from: number, to: number, n = 20) => [...steps(from, to, n).map((a) => ({ x: Math.cos(a) * r1, y: Math.sin(a) * r1 })), ...steps(to, from, n).map((a) => ({ x: Math.cos(a) * r0, y: Math.sin(a) * r0 }))];
 
@@ -49,11 +49,12 @@ export function helmet(): Record<'dome' | 'spine' | 'skirt' | 'dark' | 'steel' |
   const dome = around([...steps(0, 1, 26).map((k): [number, number] => { const y = 1.03 * Math.sin((1 - k) * Math.PI / 2); return [y, Math.max(0.001, wide(y))]; }), [-0.05, 1]], 72, 1.2);
   const spineEdge = (y: number): [number, number] => { const w = 0.2 + 0.13 * Math.max(0, 0.9 - y); return [-w, w]; };
   const spine = [
-    panel(0.93, 0.27, spineEdge, 0.05, wide), panel(0.86, 0.34, (y) => { const w = spineEdge(y)[1] - 0.085; return [-w, w]; }, 0.075, wide),
+    panel(0.93, 0.27, spineEdge, 0.05, wide), panel(0.86, 0.34, (y) => { const w = spineEdge(y)[1] - 0.085; return [-w, w]; }, 0.075, wide), panel(0.8, 0.5, (y) => { const w = spineEdge(y)[1] - 0.17; return [-w, w]; }, 0.1, wide, 8), // steps, like a ridge
+    ...[-1, 1].flatMap((s) => [0.62, 0.72].map((y) => panel(y + 0.022, y - 0.022, () => (s < 0 ? [-0.2, -0.13] : [0.13, 0.2]), 0.092, wide, 2))),
   ];
   const skirt = [
     around([[0.31, 0.93], [0.315, 1.02], [0.28, 1.05], [0.02, 1.062], [-0.1, 1.055], [-0.125, 1.03], [-0.128, 1.0]], 64),
-    around([[-0.13, 1.0], [-0.135, 1.035], [-0.16, 1.052], [-0.36, 1.03], [-0.6, 0.975], [-0.86, 0.85], [-0.96, 0.78], [-0.99, 0.72], [-0.97, 0.6]], 44),
+    around([[-0.13, 1.0], [-0.135, 1.035], [-0.16, 1.052], [-0.36, 1.03], [-0.55, 0.965], [-0.86, 0.81], [-0.96, 0.74], [-0.99, 0.68], [-0.97, 0.58]], 44),
   ];
   const plates = [-1, 1].flatMap((s) => {
     const e = (a: number, b: number) => (): [number, number] => (s < 0 ? [-b, -a] : [a, b]);
@@ -62,16 +63,18 @@ export function helmet(): Record<'dome' | 'spine' | 'skirt' | 'dark' | 'steel' |
   const put = (g: T.BufferGeometry) => g.translate(0, PORT.y, PORT.z);
   const dark = [
     ...plates, panel(0.29, -0.06, () => [-0.36, 0.36], 0.045, () => 1.056, 6),
-    put(plate(arc(0.4, 0.52, -0.62, Math.PI + 0.62, 30), 0.16, -0.12, 0.03)), // the arch over the port
-    ...[0.3, Math.PI - 0.3].map((a) => put(block(0, 0, 0, 0.16, 0.2, 0.2, 0.03).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * 0.5, Math.sin(a) * 0.5, -0.13))),
+    put(plate(arc(0.4, 0.6, -0.7, Math.PI + 0.7, 40), 0.48, -0.41, 0.05)), put(plate(arc(0.41, 0.47, -0.7, Math.PI + 0.7, 40), 0.05, -0.08, 0.02)), // the arch over the port
+    ...[-1, 1].map((s) => plate([{ x: -0.21, y: -0.03 }, { x: 0.21, y: -0.03 }, { x: 0.21, y: 0.03 }, { x: -0.21, y: 0.03 }], 0.1, 0, 0.014).rotateZ(s * 0.5).translate(0, 0.17, 1.17)), // the cross above it
     put(knob([[0.44, -0.3], [0.44, -0.16], [0.41, -0.12], [0.385, -0.12], [0.37, -0.02], [0.33, 0.01], [0.3, 0.01], [0.27, -0.04], [0.255, -0.04]], 0, 0, 48)),
   ];
+  const beside = (g: T.BufferGeometry, s: number) => g.rotateY((s * Math.PI) / 2).translate(s * 1.035, -0.26, 0.05);
+  dark.push(...[-1, 1].map((s) => beside(plate(Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + (i / 10) * Math.PI * 2, r = i % 2 ? 0.066 : 0.165; return { x: Math.cos(a) * r, y: Math.sin(a) * r }; }), 0.03, 0.02, 0.006), s)));
   const teeth = Array.from({ length: 18 }, (_, i) => put(block(0, 0, 0, 0.022, 0.05, 0.03, 0.006).translate(0, 0.205, -0.055).rotateZ((i / 18) * Math.PI * 2)));
   const steel = [
     put(knob([[0.255, -0.1], [0.255, -0.03], [0.24, -0.015], [0.232, -0.03], [0.232, -0.09], [0.17, -0.09], [0.17, -0.02], [0.155, -0.005], [0.14, -0.02], [0.135, -0.09], [0.085, -0.09], [0.085, -0.045], [0.065, -0.035], [0.05, -0.05], [0, -0.055]], 0, 0, 48)), ...teeth,
     ...[-1, 1].map((s) => knob([[0, 0.05], [0.03, 0.05], [0.034, 0.03], [0.034, -0.03]], s * 0.62, 0.17, 12).translate(0, 0, 1.05)),
   ];
-  const ear = (s: number) => [knob([[0.3, -0.08], [0.3, 0.02], [0.27, 0.05], [0.22, 0.05], [0.2, 0.02], [0, 0.02]], 0, 0, 28), ...[-0.09, 0, 0.09].map((y) => block(0, y, 0.03, 0.22 - Math.abs(y), 0.045, 0.03, 0.008))].map((g) => g.rotateY((s * Math.PI) / 2).translate(s * 1.035, -0.26, 0.05));
+  const ear = (s: number) => [knob([[0.3, -0.08], [0.3, 0.02], [0.27, 0.05], [0.22, 0.05], [0.2, 0.02], [0, 0.02]], 0, 0, 28)].map((g) => beside(g, s));
   const all = (l: T.BufferGeometry[]) => mergeGeometries(l.map((g) => { g.deleteAttribute('uv'); return g; }))!;
   return { dome, spine: all(spine), skirt: all(skirt), dark: all(dark), steel: all(steel), pale: all([...ear(-1), ...ear(1)]) };
 }
@@ -96,7 +99,7 @@ export function cape(): T.BufferGeometry {
     const out = smooth(0, 0.42, v), side = Math.abs(s);
     // Folds start at the collar and at the shoulders, and get deeper on the way down.
     const crest = (x: number) => 1 - Math.abs(Math.sin(x)) ** 0.8 * 1.5, sag = v * (4 + 3 * side);
-    const fold = smooth(0, 0.05, v) * (0.5 + 0.5 * v) * (0.06 * crest(a * 5.3 + 0.9 * Math.sin(v * 4) + 0.4) + 0.045 * crest(a * 9.1 - 1.1 * Math.sin(v * 3 + 1) + 2) + 0.03 * Math.sin(a * 23 + 3 * Math.sin(v * 6))) + 0.05 * smooth(0.01, 0.06, v) * smooth(0.3, 0.12, v) * Math.sin(sag * 4.4 - Math.cos(a * 1.6) * 3);
+    const fold = smooth(0, 0.05, v) * (0.5 + 0.5 * v) * (0.06 * 1.55 * crest(a * 4.6 + 0.9 * Math.sin(v * 4) + 0.4) + 0.06 * crest(a * 8.3 - 1.1 * Math.sin(v * 3 + 1) + 2) + 0.03 * Math.sin(a * 23 + 3 * Math.sin(v * 6))) + 0.05 * smooth(0.01, 0.06, v) * smooth(0.3, 0.12, v) * Math.sin(sag * 4.4 - Math.cos(a * 1.6) * 3);
     const w = 0.9 + 1.42 * out + fold * 1.6, d = 1 + 0.32 * out + fold * 2.2 * smooth(0, 0.1, v);
     const y = -1.2 + 0.09 * smooth(0.05, 0, v) - 0.42 * v - 0.3 * out * side ** 3 - 4.6 * smooth(0.24, 1, v) ** 1.15 - 0.07 * Math.cos(a * 2) * out;
     pos.push(pow(s) * w, y, pow(c) * d); uv.push(i / AROUND, v);

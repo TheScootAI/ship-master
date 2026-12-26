@@ -61,9 +61,10 @@ export function hush(now: boolean): void { hushes++; queue = []; if (now) { cut(
 
 let turned = 0; // the Eagle run in which she has already lined up on the beacon
 let hurt = 0; // the delivery in which Frank has already complained about the holes
-let told: Game | null = null; // the game in which the ship has already said what the port is for
+let explained: Game | null = null; // the game in which the ship has already said what the port is for
 let flown: Game | null = null; // the game in which she has already flown
 
+let told = ''; // what Frank last said he was up to, and on which flight
 let stopHorn: () => void = () => {};
 let hushes = 0; // so that nothing planned before a pause goes off after it
 let horn = Math.floor(Math.random() * HORNS.length);
@@ -123,8 +124,8 @@ export function comment(e: GameEvent, game: Game): void {
     case 'hatch': return say('ship', (game.load ?? game.cart)!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
     case 'mine-dropped': return say('crew', 'dropped', Rank.Chatter);
     case 'mines-shut': return say('ship', game.mines!.result.seconds === null ? 'unpacked' : 'packed', Rank.Alert);
-    case 'memory-up': if (told === game || game.clone!.at) return;
-      told = game;
+    case 'memory-up': if (explained === game || game.clone!.at) return;
+      explained = game;
       return say('ship', 'oxygen');
     case 'memory-bad': return say('ship', 'secret', Rank.Alert);
     case 'forgot-good': return say('ship', 'useful', Rank.Alert);
@@ -163,6 +164,20 @@ export function comment(e: GameEvent, game: Game): void {
       if (hurt === run!.seed || (run as PelicanRun).hull > 0.5) return;
       hurt = run!.seed;
       return say('frank', 'drophurt');
+    case 'frank-off': return say('frank', 'off', Rank.Alert);
+    case 'chore': case 'frank-back': { // only what is new, and not with both hands on the stick
+      const { chore, flying, seed } = game.frank!, news = `${seed} ${chore}`;
+      if (!chore || flying || told === news) return;
+      told = news;
+      return say('frank', chore);
+    }
+    case 'ring': return say(by(game.frank!.call!.diver), 'wait', Rank.Alert);
+    case 'call-ok': return say('frank', 'ok');
+    case 'call-caught': say(by(game.frank!.call!.diver), 'caught', Rank.Alert); return say('frank', `seen${game.frank!.caught.at(-1)!}`);
+    case 'peak-hit': return say('frank', 'hit', Rank.Alert);
+    case 'list-done': return say('frank', 'done', Rank.Alert);
+    case 'time-up': return say('frank', 'late', Rank.Alert);
+    case 'touchdown': return say('frank', 'landed', Rank.Alert);
     case 'aboard': if (run!.kind === 'frv') return; // after the horn
       return say(by(run!.divers.find((d) => d.aboard)!.name), 'ride');
     case 'verdict': {
@@ -187,6 +202,7 @@ export function comment(e: GameEvent, game: Game): void {
 /** The start of a shift, or of a strike. */
 export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
+  if (game.frank) return; // he calls in by himself
   if (game.load) return say('ship', game.load.cargo, rank);
   if (game.rearm) { say('eagle', 'nest', rank); return say('crew', 'home'); }
   if (game.drill) return say('ship', 'sentry', rank);

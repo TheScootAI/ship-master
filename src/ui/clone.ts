@@ -17,11 +17,14 @@ const ABOUT: Record<MemoryId, { name: string; odd: string }> = {
   beach: { name: 'The vacation they promised', odd: 'has packed for the beach' },
 };
 
+/** A letter that nobody has remembered yet. */
+export const HIDDEN = '_';
+
 /** The name of the memory in the port. It gets clearer with every ring that is in. */
 export function nameOf(m: Memory): string {
   const { name } = ABOUT[m.id], known = m.in.filter(Boolean).length / m.in.length;
   if (m.fate !== 'waiting' || known === 1) return name;
-  return [...name].map((c, i) => (c === ' ' || ((i * 7 + 3) % 10) / 10 < known * 0.9 ? c : '_')).join('');
+  return [...name].map((c, i) => (c === ' ' || ((i * 7 + 3) % 10) / 10 < known * 0.9 ? c : HIDDEN)).join('');
 }
 
 /** What the computer makes of what you did with it. */
@@ -35,7 +38,7 @@ export function helpFor(run: CloneRun): string {
   if (run.twisting) return 'Turn it to lock it.';
   if (!run.memory) return '';
   if (run.at === 0) return 'Turn the rings until it fits.';
-  return 'Fit the good ones. Forget the bad.';
+  return 'Bad for morale? Forget it.';
 }
 
 const join = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);

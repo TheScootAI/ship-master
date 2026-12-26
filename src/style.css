@@ -440,12 +440,38 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .bench.clone .bottom { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; align-items: center; max-width: 520px; margin-inline: auto; }
 .recall { grid-column: 1 / -1; min-height: 52px; margin: 0; display: grid; align-content: end; justify-items: center; gap: 1px; line-height: 1.08; text-align: center; }
 .recall b { font-size: 25px; white-space: pre; animation: rise .25s ease-out; } .recall i { min-height: 20px; font-style: normal; font-weight: 700; font-size: 18px; color: #7fe06a; } .recall i.oops { color: #ff8468; }
-.bench .forget { grid-column: 1 / -1; min-height: 58px; font-size: 23px; font-weight: 700; color: #ffd9cf; background: linear-gradient(#5a1c12f2, #35100af2); border: 2px solid #ff6a4d; border-radius: 9px; box-shadow: 0 3px 0 #1a0704, 0 6px 16px #000a; text-shadow: 0 1px 2px #000; transition: opacity .2s; cursor: pointer; }
-.bench .forget:active { translate: 0 2px; background: #a32a16; } .bench .forget:disabled { opacity: .3; }
-.clone .bottom > span:last-child { min-height: 1.25em; white-space: nowrap; text-align: right; }
+.recall b { width: fit-content; padding: 3px 12px 4px; background: #0a0d0dd6; } .recall s { display: inline-block; width: .47em; height: .74em; margin-right: -1px; background: #cfcab4; }
+.bench .forget { grid-column: 1 / -1; min-height: 52px; font-size: 22px; font-weight: 700; color: #ffd9cf; background: linear-gradient(#5a1c12, #35100a); border: 2px solid #ff6a4d; border-radius: 9px; box-shadow: 0 3px 0 #1a0704, 0 6px 16px #000a; text-shadow: 0 1px 2px #000; transition: opacity .2s; cursor: pointer; }
+.bench .forget:active { translate: 0 2px; background: #a32a16; } .bench .forget:disabled { color: #ffd9cf55; background: #1b1412; border-color: #ff6a4d44; }
+.bench.clone .bottom > span { min-height: 1.25em; font-size: 19px; white-space: nowrap; text-align: right; }
 .mind { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; } .mind li { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #f3f1e688; background: #0009; }
 .mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } .mind .loaded { background: #6fd65a; border-color: #6fd65a; } .mind .forgotten { border-color: #6fd65a; background: linear-gradient(45deg, #0000 41%, #6fd65a 0 59%, #0000 0), #0009; } .mind .bad { border-color: #ff6a4d; background-color: #ff6a4d; } .mind .lost { opacity: .4; }
 .woken .forget, .woken .recall { visibility: hidden; }
 .bench.clone .verdict { border-color: #6fd65a; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 40px); margin-inline: auto; translate: none; max-width: calc(100% - 40px); animation: rise .25s .7s ease-out backwards; } .bench.clone .verdict.bad { border-color: #ff6a4d; }
 .waking.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
-@media (max-height: 620px) { .bench.clone .bottom { row-gap: 5px; } .recall { min-height: 42px; } .recall b { font-size: 21px; } .bench .forget { min-height: 48px; font-size: 20px; } }
+@media (max-height: 620px) { .bench.clone .bottom { row-gap: 5px; } .bench.clone .bottom > span { font-size: 17px; } .recall { min-height: 42px; } .recall b { font-size: 21px; } .bench .forget { min-height: 48px; font-size: 20px; } }
+
+/* Frank's flight. The sky is on top and the cabin camera below, with one strip of news between them. */
+.frank .top strong { font-size: 19px; } .frank .clock b { font-size: 30px; line-height: 1; }
+.frank .news { position: absolute; left: 0; right: 0; min-height: 40px; display: grid; place-items: center; padding: 6px 14px; font-size: 17px; font-weight: 700; line-height: 1.15; text-align: center; text-wrap: balance; background: #0c0f10; border-block: 2px solid #000; box-shadow: 0 3px 10px #000a; visibility: hidden; }
+.frank.open .news { visibility: visible; }
+.frank .news[data-tone=call] { background: #1c4a34; color: #d9ffe9; animation: ring .5s steps(2) infinite; }
+.frank .news[data-tone=air] { background: #a52617; color: #fff; } .frank .news[data-tone=peak] { background: #c98d10; color: #17130a; text-shadow: none; } .frank .news[data-tone=fine] { color: var(--lit); }
+@keyframes ring { to { background: #2c8a5b; } }
+.frank .peak { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; display: grid; place-items: center; color: #17130a; background: var(--lit); border: 3px solid #17130a; border-radius: 50%; visibility: hidden; }
+.frank .peak svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; animation: nudge2 .35s ease-in-out infinite alternate; } .frank .peak[data-way=left] svg { rotate: 180deg; }
+@keyframes nudge2 { to { transform: translateX(3px); } }
+.frank .video { position: absolute; visibility: hidden; outline: 3px solid #43d08a; box-shadow: 0 4px 14px #000a; pointer-events: none; } .frank .video[data-state=ringing] { animation: buzz .16s linear infinite; } .frank .video[data-state=caught] { outline-color: #ff4a35; }
+.frank .video b { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; font-size: 14px; line-height: 1.2; text-align: center; background: #0a0d0dcc; } .frank .video i { position: absolute; right: 7px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: #43d08a; } .frank .video[data-state=caught] i, .frank .video[data-state=fine] i { background: #ff3b28; }
+@keyframes buzz { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+.frank .list { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 7px; list-style: none; margin: 0; padding: 0; pointer-events: none; }
+.frank .list li { --done: 0; position: relative; flex: 1 1 0; max-width: 104px; min-width: 0; display: grid; justify-items: center; gap: 1px; padding: 7px 2px 6px; color: #2c2610; text-shadow: none; background: linear-gradient(#b7d76a, #b7d76a) no-repeat 0 100% / 100% calc(var(--done) * 100%), #e9dd9c; box-shadow: 0 3px 7px #000b; opacity: .72; transition: translate .2s; }
+.frank .list li:nth-child(odd) { rotate: -1.5deg; } .frank .list li:nth-child(even) { rotate: 1.2deg; }
+.frank .list li.now { opacity: 1; translate: 0 -5px; outline: 3px solid #fff6cf; } .frank .list li.busy { animation: jot .4s ease-in-out infinite alternate; } .frank .list li.done { opacity: 1; background: #9cc455; } .frank .list li.lost { background: #e0503c; color: #fff; animation: shake .4s ease-in-out 2; }
+@keyframes jot { to { translate: 0 -8px; } }
+.frank .list svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.frank .list span { font-size: 15px; font-weight: 700; line-height: 1.1; white-space: nowrap; } .frank .list .done span { text-decoration: line-through; text-decoration-thickness: 2px; }
+.bench.frank .verdict { inset: auto 0 calc(max(12px, env(safe-area-inset-bottom)) + 84px); border-color: var(--lit); max-width: calc(100% - 32px); padding: 10px 18px; } .bench.frank .verdict h2 { font-size: 27px; } /* below his face: he is waving */
+.franking.console > .caption { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 78px); }
+@media (max-width: 350px) { .frank .list { gap: 4px; } .frank .list span { font-size: 13px; } .frank .news { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .frank .news, .frank .video, .frank .peak svg, .frank .list li { animation: none !important; } }

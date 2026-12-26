@@ -2,7 +2,7 @@ import { useEffect, useRef, type PointerEvent } from 'react';
 import type { CloneRun } from '../game/clone';
 import type { Game } from '../game/game';
 import type { Vat } from '../scene/vat';
-import { fateOf, helpFor, nameOf, wakingOf } from './clone';
+import { HIDDEN, fateOf, helpFor, nameOf, wakingOf } from './clone';
 
 interface Props { game: Game; vat: Vat; paused: boolean; onPause: () => void }
 
@@ -88,11 +88,11 @@ export function CloneView({ game, vat, paused, onPause }: Props) {
       </div>
       <div className="bottom" ref={bottom}>
         <p className="recall" role="status">
-          {m && !run!.ended && <><b key={run!.at}>{nameOf(m)}</b><i className={fate?.bad ? 'oops' : ''}>{fate?.word ?? ''}</i></>}
+          {m && !run!.ended && <><b key={run!.at} className={fate ? '' : 'classified'}>{[...nameOf(m)].map((c, i) => (c === HIDDEN ? <s key={i} /> : c))}</b><i className={fate?.bad ? 'oops' : ''}>{fate?.word ?? ''}</i></>}
         </p>
-        <button type="button" className="forget" disabled={!m || !!fate || run!.ended} onClick={() => { if (!paused) game.clone?.forget(); }}>Forget it</button>
         <ol className="mind" aria-label="Memories">{run?.memories.map((q, i) => <li key={i} className={q.fate === 'waiting' || q.fate === 'lost' ? (i === run.at && !run.ended ? 'now' : q.fate) : `${q.fate}${fateOf(q).bad ? ' bad' : ''}`} />)}</ol>
         <span ref={hint} />
+        <button type="button" className="forget" disabled={!m || !!fate || run!.ended} onClick={() => { if (!paused) game.clone?.forget(); }}>Forget it</button>
       </div>
       {said && <div className={`verdict${said.bad ? ' bad' : ''}`} role="status"><h2>{said.title}</h2><p>{said.line}</p></div>}
     </div>

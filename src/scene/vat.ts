@@ -13,7 +13,7 @@ import { knob, post } from './tower';
 
 const FOV = 27, HALF = Math.tan((FOV * Math.PI) / 360);
 /** What the camera frames: how wide, what height has to fit, and where its middle is. The whole diver, the plug, and the picture. */
-const FRAME = { far: { w: 3.9, h: 4.3, y: -0.5, z: 1 }, plug: { w: 1.95, h: 1.9, y: PORT.y, z: 1.7 }, near: { w: 1.4, h: 1.5, y: PORT.y, z: 1.72 } };
+const FRAME = { far: { w: 3.9, h: 4.3, y: -0.5, z: 1 }, plug: { w: 1.95, h: 1.9, y: PORT.y, z: 1.7 }, near: { w: 1.4, h: 1.5, y: PORT.y, z: 1.72 }, end: { w: 3.3, h: 3.6, y: -0.35, z: 1 } };
 type Frame = (typeof FRAME)['far'];
 /** The plug: how big the picture in it is, how big its middle is, and how far out the glass sits. */
 const LENS = { r: 0.57, core: 0.15, z: 0.43 }, COLLAR = 0.685;
@@ -55,6 +55,10 @@ export class Vat {
   private pulseInk = uniform(new T.Color(1, 1, 1));
   private lamp = new T.MeshBasicMaterial();
   private arrows: T.Mesh;
+  /** The same for the first ring you ever turn. */
+  private nudge: T.Mesh;
+  private sheet: T.Mesh; // the name on the doors
+  private ministry = this.board(640, 250);
   private shine = new T.PointLight(0xffffff, 0, 5, 1.5);
   private fire = new T.PointLight(0xff8a3c, 0, 18, 1.2);
   private puff: T.Mesh;
@@ -76,7 +80,7 @@ export class Vat {
     const sun = new T.DirectionalLight(0xfff2dc, 3.3);
     sun.position.set(-4.5, 6.5, 8); sun.target.position.set(0, -0.8, 0);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3.4, near: 3, far: 18 });
+    Object.assign(sun.shadow.camera, { left: -3.6, right: 3.6, top: 2.6, bottom: -6, near: 3, far: 20 });
     sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.015; sun.shadow.radius = 3;
     const green = new T.DirectionalLight(0x59ffb0, 2.3);
     green.position.set(5, 2.4, -5);
@@ -84,10 +88,10 @@ export class Vat {
     this.fire.position.set(0, -4.5, 2);
     scene.add(this.diver);
     this.name = this.board(512, 400);
-    this.arrows = this.buildPlug();
+    [this.arrows, this.nudge] = this.buildPlug();
     this.buildDiver();
     this.buildRoom();
-    this.buildDoors();
+    this.sheet = this.buildDoors();
     const steam = (age: T.Node<'float'>, ink: T.Node<'vec3'>, rate: number) => {
       const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
       const p = uv().sub(0.5).mul(2), curl = patches(p.mul(vec2(0.5, 0.42)).add(vec2(0.2, age.mul(-0.22)))).mul(0.6).add(patches(p.mul(1.3).add(vec2(0, age.mul(-0.4)))).mul(0.4));
@@ -116,7 +120,7 @@ export class Vat {
     if (run !== this.run) this.begin(run);
     const t = run.time, m = run.memory, end = t - run.doneAt, off = run.unplugged;
     // In from the whole diver to the plug, on to the picture once that is in, and all the way back at the end.
-    const want = run.ended ? FRAME.far : run.pluggedAt < t ? FRAME.near : t > 1.25 ? FRAME.plug : FRAME.far, k = still ? 1 : 1 - Math.exp(-dt * (run.ended ? 3.4 : 4.2)), { look } = this;
+    const want = run.ended ? FRAME.end : run.pluggedAt < t ? FRAME.near : t > 1.25 ? FRAME.plug : FRAME.far, k = still ? 1 : 1 - Math.exp(-dt * (run.ended ? 3.4 : 4.2)), { look } = this;
     for (const q of ['w', 'h', 'y', 'z'] as const) look[q] += (want[q] - look[q]) * k;
 
     // The head hangs until the plug is there. How it wakes up depends on what you put in.
@@ -144,6 +148,10 @@ export class Vat {
     this.lamp.color.setRGB(...(run.pluggedAt < t ? [0.25, 2.3, 0.5] : [2.6, 0.5, 0.08]) as [number, number, number]).multiplyScalar(run.pluggedAt < t || still || Math.sin(t * 9) > 0 ? 1 : 0.15);
     const mat = this.arrows.material as T.MeshBasicMaterial;
     this.arrows.visible = run.twisting; this.arrows.rotation.z = run.latch - (still ? 0 : 0.18 * (1 + Math.sin(t * 4))) * (run.held === -1 ? 0 : 1); mat.opacity = 0.95;
+    // Which way to go, for the first ring: the short way around.
+    const fresh = run.at === 0 && run.open && run.held === null && run.eye === null && !m!.in.some(Boolean), n = m ? m.rings.length : 2, turn = m ? m.rings[n - 1] : 1;
+    this.nudge.visible = fresh;
+    if (fresh) { const [a, b] = Vat.edges(n, n - 1), size = ((a + b) / 2) * LENS.r / 0.8; this.nudge.scale.set(turn > 0 ? -size : size, size, 1); this.nudge.rotation.z = Math.sign(turn) * (still ? 0 : 0.3 * ((t * 0.8) % 1)); (this.nudge.material as T.MeshBasicMaterial).opacity = still ? 0.95 : 0.95 * Math.sin(Math.PI * ((t * 0.8) % 1)) ** 0.5; }
     this.puffAge.value = gone > 0 ? gone : 9; this.puff.visible = gone > 0 && gone < 2;
     this.puff.position.set(gone * 0.3, PORT.y + gone * 0.5, PORT.z + 0.3); this.puff.scale.setScalar(1.3 + gone * 2.6);
 
@@ -153,6 +161,8 @@ export class Vat {
     const shut = run.closing, left = Math.max(0, run.leaving);
     this.doors.forEach((d, i) => { d.position.x = (i ? 1 : -1) * 3.2 * (1 - shut ** 2); d.visible = shut > 0; });
     if (shut === 1 && end - dt < 2.12 && end >= 2.1) this.jolt = 1;
+    const stamp = smooth(2.1, 2.22, end); // the name comes down on the seam
+    this.sheet.visible = stamp > 0; this.sheet.scale.setScalar(1.5 - 0.5 * stamp);
     this.fire.intensity = 160 * smooth(0, 0.08, left) * Math.exp(-left * 2.6);
     this.age.value = left; this.smoke.visible = left > 0;
     this.smoke.position.set(0, -2.6 + left * 2.4, 2.8); this.smoke.scale.set(5.5 + left * 4, 5 + left * 4, 1);
@@ -188,7 +198,7 @@ export class Vat {
       to = was + (held || up < 1 ? d : d * (1 - Math.exp(-dt * 26)));
       r.mesh.rotation.z = this.spun[i] = to;
       const inn = m?.in[i - 1];
-      r.lit.value = held ? 1 : inn ? 0.42 + (gone >= 0 ? Math.exp(-gone * 3) : 0) : 0;
+      r.lit.value = held ? 1 : inn ? -0.62 - (gone >= 0 ? Math.exp(-gone * 3) : 0) : 0; // below zero is green
     });
     // Light runs up the hose with every memory that goes in, and down again with one that does not.
     const run1 = gone >= 0 ? (m!.fate === 'loaded' ? 1 - gone * 1.4 : gone * 1.4) : m && t - m.from < 0.6 ? 1 - (t - m.from) * 1.9 : -1;
@@ -203,7 +213,7 @@ export class Vat {
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
     for (const n of [2, 3]) if (!this.sets.has(n)) this.lens(n);
-    for (const o of [this.puff, this.smoke, this.arrows, this.plug, this.diver, ...this.doors]) o.visible = true;
+    for (const o of [this.puff, this.smoke, this.arrows, this.nudge, this.sheet, this.plug, this.diver, ...this.doors]) o.visible = true;
     this.doors.forEach((d, i) => { d.position.x = i ? 2.6 : -2.6; });
   }
 
@@ -215,7 +225,12 @@ export class Vat {
       g.fillStyle = '#e0b21c'; g.fillRect(0, 0, 512, 400); g.fillStyle = '#14140f'; g.fillRect(14, 14, 484, 372);
       this.write(g, run.fallen.toUpperCase(), 256, 120, 118, '#e9c02c', 440); this.write(g, `No. ${run.copy + 1}`, 256, 250, 104, '#e8e6da', 440); this.write(g, 'THE ONE AND ONLY', 256, 345, 46, '#e9c02c', 440);
     });
-    this.plates.forEach((p, i) => this.letter(p, (g) => { g.fillStyle = '#d9d5c4'; g.fillRect(0, 0, 256, 128); this.write(g, `No. ${run.copy + 2 + i}`, 128, 70, 92, '#16160f', 230); }));
+    // The Ministry of Truth would like a word.
+    this.letter(this.ministry, (g) => {
+      g.fillStyle = '#d9d5c4'; g.fillRect(0, 0, 640, 250); g.fillStyle = '#14140f'; g.fillRect(12, 12, 616, 66);
+      this.write(g, 'MINISTRY OF TRUTH', 320, 48, 50, '#e9c02c', 590); this.write(g, 'THERE ARE NO CLONES', 320, 137, 82, '#14140f', 600); this.write(g, 'If you see one, say hello and forget it', 320, 211, 40, '#14140f', 590);
+    });
+    this.plates.forEach((p, i) => this.letter(p, (g) => { g.fillStyle = '#d9d5c4'; g.fillRect(0, 0, 256, 128); this.write(g, `No. ${run.copy + 1 + i}`, 128, 70, 92, '#16160f', 230); }));
   }
   private board(w: number, h: number): { canvas: HTMLCanvasElement; map: T.CanvasTexture } {
     const canvas = document.createElement('canvas'), map = new T.CanvasTexture(canvas);
@@ -277,12 +292,12 @@ export class Vat {
       const inch = span.mul(wide), rim = smoothstep(0.004, 0.02, inch).mul(smoothstep(0.004, 0.02, wide.sub(inch))); // the glass of each ring is ground at its edges
       const angle = p.y.atan(p.x).div(Math.PI * 2).mul(48).fract().sub(0.5).abs(), tick = smoothstep(0.1, 0.05, angle).mul(smoothstep(0.03, 0.024, wide.sub(inch))).mul(smoothstep(0, 0.001, r.sub(LENS.core / LENS.r))); // so you can see it turn
       const edge = float(1).sub(r.pow(6).mul(0.5));
-      return picture.mul(rim.mul(0.6).add(0.4)).mul(edge).mul(lit.mul(0.16).add(1)).add(vec3(0.5, 0.46, 0.34).mul(tick).mul(0.5)).add(vec3(1.5, 1.05, 0.2).mul(rim.oneMinus()).mul(lit).mul(0.8));
+      return picture.mul(rim.mul(0.6).add(0.4)).mul(edge).mul(lit.abs().mul(0.16).add(1)).add(vec3(0.5, 0.46, 0.34).mul(tick).mul(0.5)).add(mix(vec3(1.5, 1.05, 0.2), vec3(0.25, 1.5, 0.45), lit.lessThan(0).toFloat()).mul(rim.oneMinus()).mul(lit.abs()).mul(0.9));
     })();
     return m;
   }
 
-  private buildPlug(): T.Mesh {
+  private buildPlug(): [T.Mesh, T.Mesh] {
     const { plug, grip, kit: k } = this, add = this.add.bind(this), shell = finish(0x2b3032, { rough: 0.42, metal: 0.65, worn: 0.7 });
     add(knob([[0.1, -0.1], [0.22, -0.1], [0.24, -0.06], [0.24, 0.02], [0.5, 0.06], [0.6, 0.12], [0.62, 0.17]], 0, 0, 60), k.steel, plug);
     add(knob([[0.6, 0.12], [0.63, 0.14], [0.63, 0.39], [0.645, 0.4], [0.645, 0.45], [0.63, 0.475], [0.6, 0.48], [0.582, 0.462], [0.574, 0.42], [0, 0.42]], 0, 0, 90), shell, plug);
@@ -312,7 +327,7 @@ export class Vat {
     const tag = new T.Group();
     add(plate([{ x: -0.36, y: -0.15 }, { x: 0.36, y: -0.15 }, { x: 0.36, y: 0.15 }, { x: -0.36, y: 0.15 }], 0.02, 0, 0.006), k.yellow, tag);
     const words = stencil('OXYGEN ONLY', 0.66, 0.19, '#14140f'); words.position.z = 0.014; tag.add(words);
-    tag.position.set(0.64, -1.3, 0.98); tag.rotation.z = -0.32; plug.add(tag);
+    tag.position.set(0.5, -1.24, 0.96); tag.rotation.z = -0.26; tag.scale.setScalar(0.85); plug.add(tag);
 
     // Turn it this way.
     const S = 26, r = 0.8, sweep = 1.5, strip: Point[] = [], back: Point[] = [];
@@ -321,7 +336,9 @@ export class Vat {
     const g = plate([...strip, tip(0, r + 0.1), tip(-0.19, r), tip(0, r - 0.1), ...back].reverse(), 0.01, 0, 0);
     const arrows = this.add(mergeGeometries([0, 1].map((i) => g.clone().rotateZ(i * Math.PI)))!, new T.MeshBasicMaterial({ color: new T.Color(1.6, 1.15, 0.1), transparent: true, side: T.DoubleSide, depthTest: false }), plug, false);
     arrows.position.z = 0.42; arrows.renderOrder = 6;
-    return arrows;
+    const nudge = this.add(arrows.geometry, (arrows.material as T.Material).clone(), plug, false);
+    nudge.position.z = LENS.z + 0.03; nudge.renderOrder = 6;
+    return [arrows, nudge];
   }
 
   private buildDiver(): void {
@@ -335,11 +352,11 @@ export class Vat {
     inner.add(this.plug); // nods along
     add(h.dome, paint, inner); add(h.spine, finish(0x3a322c, { rough: 0.5, metal: 0.35, worn: 0.6, bare: 0x8a7c6c }), inner);
     add(h.skirt, finish(0x16191b, { rough: 0.33, metal: 0.55, worn: 0.45 }), inner); add(h.dark, finish(0x24272a, { rough: 0.45, metal: 0.5, worn: 0.7 }), inner);
-    add(h.steel, finish(0x6d7377, { rough: 0.3, metal: 0.9, worn: 0.4 }), inner); add(h.pale, finish(0x7b8285, { rough: 0.42, metal: 0.6, worn: 0.6 }), inner);
+    add(h.steel, finish(0x3d4347, { rough: 0.27, metal: 0.9, worn: 0.5 }), inner); add(h.pale, finish(0x7b8285, { rough: 0.42, metal: 0.6, worn: 0.6 }), inner);
     diver.add(head);
-    add(c.steel, k.steel, diver); add(c.pale, finish(0xc8c9bf, { rough: 0.5, metal: 0.2, worn: 0.5 }), diver); add(c.dark, k.rubber, diver);
-    const cloth = new T.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0, side: T.DoubleSide }), u = uv().mul(vec2(1500, 1000)), weave = u.x.sin().mul(u.y.sin()).mul(0.5).add(0.5), worn = patches(uv().mul(vec2(2.1, 1.7)));
-    cloth.colorNode = Fn(() => mix(color(0x15130f), color(0x4a3f37), worn.mul(0.7).add(weave.mul(0.45))).mul(smoothstep(0, 0.05, uv().y).mul(0.6).add(0.4)))();
+    add(c.steel, k.steel, diver); add(c.pale, finish(0x777c7e, { rough: 0.24, metal: 0.85, worn: 0.4 }), diver); add(c.dark, k.rubber, diver);
+    const cloth = new T.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0, side: T.DoubleSide }), u = uv().mul(vec2(1300, 900)), weave = u.x.sin().mul(u.y.sin()).mul(0.5).add(0.5), worn = patches(uv().mul(vec2(2.1, 1.7)));
+    cloth.colorNode = Fn(() => mix(color(0x15130f), color(0x4a3f37), worn.mul(0.7).add(weave.mul(0.32))).mul(smoothstep(0, 0.05, uv().y).mul(0.6).add(0.4)))();
     add(cape(), cloth, diver);
   }
 
@@ -348,42 +365,38 @@ export class Vat {
     const spots: [number, number][] = [[-2.15, -4.6], [2.15, -4.6], [-2.5, -8.8], [2.5, -8.8], [-2.8, -13.4], [2.8, -13.4], [-3, -18.4], [3, -18.4], [-0.95, -23], [0.95, -23], [-4.9, -11], [4.9, -11], [-5.6, -16.5], [5.6, -16.5], [-7.6, -21], [7.6, -21]];
     const EMPTY = 1; // the one that this diver has just come out of
     const many = (g: T.BufferGeometry, m: T.Material, at: [number, number][]) => { const o = new T.InstancedMesh(g, m, at.length); at.forEach(([x, z], i) => o.setMatrixAt(i, new T.Matrix4().makeRotationY(-x * 0.06).setPosition(x, LOW, z))); o.frustumCulled = false; scene.add(o); return o; };
-    const dim = smoothstep(34, 12, positionView.z.negate()).mul(0.8).add(0.2), y = positionGeometry.y.div(TALL), side = normalView.z.abs();
+    const dim = smoothstep(34, 12, positionView.z.negate()).mul(0.8).add(0.2), y = positionGeometry.y.div(TALL), side = normalView.z.abs(), full = float(instanceIndex).sub(EMPTY).abs().min(1);
     // Lit from the top and the bottom, brighter toward the middle.
     const back = new T.MeshBasicNodeMaterial({ side: T.BackSide, fog: false });
-    back.colorNode = mix(vec3(0.008, 0.09, 0.05), vec3(0.075, 0.55, 0.27), side.pow(1.4)).mul(y.sub(0.5).abs().mul(1.5).add(0.35)).mul(dim).mul(0.85);
+    back.colorNode = mix(vec3(0.008, 0.09, 0.05), vec3(0.075, 0.55, 0.27), side.pow(1.4)).mul(y.sub(0.5).abs().mul(1.5).add(0.35)).mul(dim).mul(full.mul(0.55).add(0.3));
     many(new T.CylinderGeometry(R, R, TALL, 28, 1, true).translate(0, TALL / 2, 0), back, spots);
     const body = new T.MeshBasicNodeMaterial({ fog: false }), b = positionGeometry, edge = normalView.z.max(0).oneMinus().pow(2.2);
     const visor = smoothstep(0.03, 0, b.y.sub(5.18).abs().sub(0.075)).mul(smoothstep(0.03, 0, b.x.abs().sub(0.27))).mul(smoothstep(0.1, 0.16, b.z)), stripe = smoothstep(0.02, 0, b.x.abs().sub(0.2).abs().sub(0.045)).mul(smoothstep(5.29, 5.31, b.y));
     // Everything in the tank is seen through a lot of green: lit from above, and darker toward the feet.
     const lit = normalView.y.mul(0.5).add(0.5).pow(1.6), sides = normalView.x.abs().pow(3).mul(0.5);
-    body.colorNode = Fn(() => mix(mix(vec3(0.006, 0.03, 0.02), vec3(0.2, 0.24, 0.04), stripe), vec3(0.002, 0.012, 0.016), visor).add(vec3(0.02, 0.15, 0.075).mul(lit.mul(0.5).add(sides).add(edge.mul(0.5)))).add(vec3(0.1, 0.5, 0.45).mul(visor).mul(smoothstep(0.03, 0.06, b.y.sub(5.14)).mul(0.4))).mul(dim))();
+    body.colorNode = Fn(() => mix(mix(mix(vec3(0.006, 0.03, 0.02), vec3(0.2, 0.24, 0.04), stripe), vec3(0.002, 0.012, 0.016), visor).add(vec3(0.02, 0.15, 0.075).mul(lit.mul(0.5).add(sides).add(edge.mul(0.5)))).add(vec3(0.1, 0.5, 0.45).mul(visor).mul(smoothstep(0.03, 0.06, b.y.sub(5.14)).mul(0.4))), vec3(0.03, 0.27, 0.135), smoothstep(4.1, 1.7, b.y).mul(0.9)).mul(dim))(); // the water is murky further down
     many(sleeper().scale(1, 1.02, 1).translate(0, 0.62, 0), body, spots.filter((_, i) => i !== EMPTY));
     const front = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false });
-    const a = positionGeometry.x.atan(positionGeometry.z).mul(3.4), rise = vec2(a.add(float(instanceIndex).mul(3.7)), positionGeometry.y.mul(1.6).sub(time.mul(1.3))), cellAt = rise.floor(), odd = rand(cellAt.mul(0.137)), dot = rise.fract().sub(vec2(odd.mul(0.5).add(0.25), 0.5)).length();
-    const bubble = smoothstep(0.03, 0, dot.sub(odd.mul(0.09).add(0.03)).abs().sub(0.012)).mul(smoothstep(0.55, 0.6, odd));
+    const a = positionGeometry.x.atan(positionGeometry.z).mul(3.4), rise = vec2(a.add(float(instanceIndex).mul(3.7)), positionGeometry.y.mul(1.6).sub(time.mul(1.3))), cellAt = rise.floor(), odd = rand(cellAt.mul(0.137)), other = rand(cellAt.mul(0.731).add(4)), off = rise.fract().sub(vec2(odd.mul(0.6).add(0.2), other.mul(0.4).add(0.3))).mul(vec2(1, 1.9)), big = other.pow(2).mul(0.13).add(0.03), dot = off.length();
+    const bubble = smoothstep(big, big.mul(0.75), dot).mul(smoothstep(0, big, dot).mul(0.7).add(0.25)).add(smoothstep(big.mul(0.3), 0, off.sub(vec2(big.mul(-0.35), big.mul(0.4))).length()).mul(1.4)).mul(smoothstep(0.62, 0.66, odd)).mul(full);
     front.colorNode = vec3(0.3, 1, 0.62).mul(side.oneMinus().pow(3).mul(0.5).add(bubble.mul(0.32)).add(smoothstep(0.88, 0.9, normalView.x.negate().mul(0.8).add(side.mul(0.6))).mul(smoothstep(0.98, 0.94, normalView.x.negate().mul(0.8).add(side.mul(0.6)))).mul(0.2)).add(0.025)).mul(dim);
     const glass = many(new T.CylinderGeometry(R, R, TALL, 28, 1, true).translate(0, TALL / 2, 0), front, spots); glass.renderOrder = 3;
     const cap = [post([[0, -1], [R + 0.3, -1], [R + 0.3, 0.1], [R + 0.18, 0.24], [R + 0.18, 0.34], [R - 0.04, 0.34]], 28), post([[R - 0.04, TALL - 0.3], [R + 0.16, TALL - 0.3], [R + 0.16, TALL - 0.1], [R + 0.3, TALL], [R + 0.3, TALL + 0.9], [R - 0.1, TALL + 1.4], [0.4, TALL + 1.6], [0.4, TALL + 5], [0, TALL + 5]], 28), ...[-1, 1].map((s) => block(s * (R + 0.14), TALL / 2, 0, 0.14, TALL, 0.26, 0.03))];
     many(mergeGeometries(cap)!, k.dark, spots);
     many(mergeGeometries([post([[R + 0.19, 0.27], [R + 0.2, 0.32]], 28), post([[R + 0.17, TALL - 0.24], [R + 0.17, TALL - 0.17]], 28)])!, new T.MeshBasicMaterial({ color: new T.Color(0.35, 1.6, 0.8), side: T.DoubleSide }), spots);
     // Numbers, so that nobody mixes them up.
-    [0, 2, 3, 4].forEach((s) => { const p = this.board(256, 128); this.plates.push(p); const [x, z] = spots[s], o = new T.Mesh(new T.PlaneGeometry(1.05, 0.52), new T.MeshStandardMaterial({ map: p.map, roughness: 0.6, emissive: 0xffffff, emissiveMap: p.map, emissiveIntensity: 0.25 })); o.position.set(x, LOW + TALL + 0.5, z + R + 0.33); scene.add(o); });
+    [1, 0, 2, 3, 4].forEach((s) => { const p = this.board(256, 128); this.plates.push(p); const [x, z] = spots[s], o = new T.Mesh(new T.PlaneGeometry(1.05, 0.52), new T.MeshStandardMaterial({ map: p.map, roughness: 0.6, emissive: 0xffffff, emissiveMap: p.map, emissiveIntensity: 0.25 })); o.scale.setScalar(s < 2 ? 0.76 : 1); o.position.set(x * (s < 2 ? 0.82 : 1), LOW + TALL + 0.5, z + R + 0.33); scene.add(o); });
 
     add(new T.PlaneGeometry(50, 40).rotateX(-Math.PI / 2).translate(0, LOW - 0.95, -14), finish(0x1b2422, { rough: 0.25, metal: 0.6, worn: 0.2 }), scene, false);
     add(new T.PlaneGeometry(60, 26).translate(0, 4, -27), new T.MeshBasicMaterial({ color: 0x030b09 }), scene, false);
     const beams = mergeGeometries([-8, -15, -22].flatMap((z) => [block(0, 5.4, z, 24, 0.5, 0.5, 0.05), ...[-1, 1].map((s) => block(s * 0.7, 5, z, 0.12, 0.5, 6, 0.02))]))!;
     add(beams, k.mid, scene, false);
-    // The Ministry of Truth would like a word.
-    const { canvas, map } = this.board(640, 250), g = canvas.getContext('2d')!;
-    g.fillStyle = '#d9d5c4'; g.fillRect(0, 0, 640, 250); g.fillStyle = '#14140f'; g.fillRect(12, 12, 616, 66);
-    this.write(g, 'MINISTRY OF TRUTH', 320, 48, 50, '#e9c02c', 590); this.write(g, 'THERE ARE NO CLONES', 320, 137, 82, '#14140f', 600); this.write(g, 'If you see one, say hello and forget it', 320, 211, 40, '#14140f', 590);
-    const sign = add(new T.BoxGeometry(2.5, 0.98, 0.05), new T.MeshStandardMaterial({ map, roughness: 0.65 }), scene); sign.position.set(0, 2.5, -1.9); sign.rotation.set(0.05, 0, 0.018);
+    const sign = add(new T.BoxGeometry(2.2, 0.86, 0.05), new T.MeshStandardMaterial({ map: this.ministry.map, roughness: 0.65 }), scene); sign.position.set(0, 2.42, -1.9); sign.rotation.set(0.05, 0, 0.018);
     add(mergeGeometries([-1, 1].map((s) => new T.CylinderGeometry(0.014, 0.014, 5, 6).translate(s, 5.4, -1.92)))!, k.steel, scene, false);
   }
 
   /** The front of the pod, which shuts behind them. */
-  private buildDoors(): void {
+  private buildDoors(): T.Mesh {
     const k = this.kit, hull = finish(0x3b4144, { rough: 0.42, metal: 0.6, worn: 0.7 }), Z = 3.1;
     for (const s of [-1, 1]) {
       const g = new T.Group(), x = (v: number) => s * v;
@@ -392,9 +405,11 @@ export class Vat {
       const stripes: T.BufferGeometry[] = [];
       for (let y = -5; y < 3.6; y += 0.52) stripes.push(plate([{ x: x(0.17), y }, { x: x(0.44), y: y + 0.27 }, { x: x(0.44), y: y + 0.53 }, { x: x(0.17), y: y + 0.26 }], 0.03, Z + 0.16, 0));
       this.add(mergeGeometries(stripes)!, k.yellow, g, false);
+      g.traverse((q) => { q.castShadow = false; }); // it would lie across the cape like a plank
       this.doors.push(g); this.diver.add(g);
     }
-    const o = this.add(new T.PlaneGeometry(1.4, 1.09), new T.MeshStandardMaterial({ map: this.name.map, roughness: 0.55 }), this.doors[0], false);
-    o.position.set(0, 0.12, Z + 0.24);
+    const o = this.add(new T.PlaneGeometry(1.4, 1.09), new T.MeshStandardMaterial({ map: this.name.map, roughness: 0.55 }), this.diver, false);
+    o.position.set(0, 0.12, Z + 0.3);
+    return o;
   }
 }
