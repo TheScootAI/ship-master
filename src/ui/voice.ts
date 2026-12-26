@@ -64,10 +64,13 @@ export function comment(e: GameEvent, game: Game): void {
   switch (e) {
     case 'locked-right': case 'locked-wrong':
       if (e === 'locked-wrong') say('ship', 'wrong', Rank.Alert);
-      if (run) return begin(game, e === 'locked-wrong' ? Rank.Talk : Rank.Alert);
+      if (game.away) return begin(game, e === 'locked-wrong' ? Rank.Talk : Rank.Alert);
       if (e === 'locked-wrong') return say(by(pick!.diver), 'wrong');
       return say(by(game.active.diver), 'call', Rank.Chatter);
-    case 'landed': if (pick?.correct) say(by(pick.diver), 'thanks', Rank.Chatter); return;
+    case 'landed':
+      if (pick?.correct && game.landed?.requestId === pick.requestId && game.landed.missing.length) return say(by(pick.diver), 'short');
+      if (pick?.correct) say(by(pick.diver), 'thanks', Rank.Chatter); return;
+    case 'hatch': return say('ship', game.load!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'diver-burned': return say(by(run!.divers.find((d) => d.burnedAt === run!.time)!.name), 'hit', Rank.Alert);
@@ -88,6 +91,7 @@ export function comment(e: GameEvent, game: Game): void {
 /** The start of a shift, or of a strike. */
 export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
+  if (game.load) return say('ship', 'load', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (!(run instanceof EagleRun)) return;

@@ -2,6 +2,8 @@ import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from './config';
 import { EagleRun } from './eagle';
 import { GatlingRun } from './gatling';
 import { LaserRun } from './laser';
+import { LoadRun, type LoadEvent, type LoadResult } from './load';
+import type { PartKind } from './parts';
 import { RailRun } from './rail';
 import { Rng } from './rng';
 import { RhythmRun } from './rhythm';
@@ -41,13 +43,15 @@ export interface Drop {
   x: number;
   launchedAt: number;
   landsAt: number;
+  /** What should have been in it and is not. */
+  missing: PartKind[];
 }
 
 /** The mini-game for a red strike. */
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | LoadEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -60,6 +64,11 @@ export class Game {
   /** The mini-game being played, if any. Calls wait while it runs. */
   run: Strike | null = null;
   lastRun: (RunResult & { requestId: number }) | null = null;
+  /** The pod being loaded, if any. Everything waits for that too, and the pod launches when it is done. */
+  load: LoadRun | null = null;
+  lastLoad: (LoadResult & { requestId: number }) | null = null;
+  /** The pod that has just landed. */
+  landed: Drop | null = null;
   /** Off where there is nothing to show them on. */
   miniGames = true;
   /** The screen is wider than it is tall, so mini-games lay their map out that way. */
@@ -79,6 +88,7 @@ export class Game {
   private nextId = 1;
   private carry = 0;
   private runFor = 0;
+  private waiting: Omit<Drop, 'launchedAt' | 'landsAt'> | null = null;
 
   constructor(readonly difficulty: DifficultyId, readonly seed: number) {
     this.rules = DIFFICULTIES[difficulty];
@@ -91,6 +101,9 @@ export class Game {
     return this.requests.find((r) => r.id === this.activeId)!;
   }
 
+  /** Busy on a monitor, so the console waits. */
+  get away(): boolean { return !!(this.run ?? this.load); }
+
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
     this.carry += Math.min(elapsed, 0.25);
@@ -98,12 +111,15 @@ export class Game {
       this.carry -= SHARED.tickSeconds;
       this.seconds += SHARED.tickSeconds;
       if (this.run) this.stepRun(this.run);
+      else if (this.load) this.stepLoad(this.load);
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
       }
-      if (this.drops.some((d) => d.landsAt <= this.seconds)) {
-        this.drops = this.drops.filter((d) => d.landsAt > this.seconds);
+      const down = this.drops.find((d) => d.landsAt <= this.seconds);
+      if (down) {
+        this.landed = down;
+        this.drops = this.drops.filter((d) => d !== down);
         this.changed('landed');
       }
     }
@@ -111,7 +127,7 @@ export class Game {
 
   arrow(dir: Arrow): void {
     const r = this.active;
-    if (r.decodedId || this.run) return;
+    if (r.decodedId || this.away) return;
     if (this.errorLeft) return this.changed('dead-key');
     const code = byId.get(r.stratagemId)!.code;
     if (code[r.entered.length] !== dir) {
@@ -126,7 +142,7 @@ export class Game {
   }
 
   work(requestId: number): void {
-    if (this.run || requestId === this.activeId || !this.requests.some((r) => r.id === requestId)) return;
+    if (this.away || requestId === this.activeId || !this.requests.some((r) => r.id === requestId)) return;
     if (this.errorLeft) return this.changed('dead-key');
     this.activeId = requestId;
     this.changed('switch');
@@ -134,7 +150,7 @@ export class Game {
 
   /** Lock in a rack tile, with or without entering the code. A wrong tile is accepted on purpose. */
   lock(stratagemId: string): void {
-    if (this.run) return;
+    if (this.away) return;
     const r = this.active;
     const last = this.lastPick;
     if (last?.pickedId === stratagemId && this.seconds - last.at < SHARED.doubleTapSeconds) return;
@@ -151,10 +167,9 @@ export class Game {
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
     if (sent.pod) {
-      this.drops = [...this.drops, {
-        requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x,
-        launchedAt: this.seconds, landsAt: this.seconds + sent.fallTime,
-      }];
+      this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [] };
+      if (this.miniGames && sent.minigame === 'load') this.startLoad(r.diver, r.id);
+      else this.launch();
     }
     if (this.miniGames && sent.minigame in STRIKES) this.start(sent.minigame as StrikeKind, r.diver, r.id);
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
@@ -166,6 +181,36 @@ export class Game {
   practice(strike: StrikeKind): void {
     this.start(strike, this.active.diver, 0);
     this.changed('switch');
+  }
+
+  /** Load a pod for nobody in particular. */
+  practiceLoad(): void {
+    this.startLoad(this.active.diver, 0);
+    this.changed('switch');
+  }
+
+  private startLoad(diver: string, requestId: number): void {
+    this.lastLoad = null;
+    this.runFor = requestId;
+    this.load = new LoadRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+  }
+
+  /** Lets go of the pod that was called for. */
+  private launch(): void {
+    const { waiting } = this;
+    if (!waiting) return;
+    this.waiting = null;
+    this.drops = [...this.drops, { ...waiting, launchedAt: this.seconds, landsAt: this.seconds + byId.get(waiting.stratagemId)!.fallTime }];
+  }
+
+  private stepLoad(load: LoadRun): void {
+    for (const e of load.step()) this.changed(e);
+    if (!load.over) return;
+    this.lastLoad = { ...load.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.missing = this.lastLoad.missing;
+    this.load = null;
+    this.launch();
+    this.changed('run-done');
   }
 
   private start(strike: StrikeKind, diver: string, requestId: number): void {

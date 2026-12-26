@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, sizes, keyboard to run only that part,
-// and after strikes a screen width (390, 844, 1440) to run only that one.
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle or load a screen width (390, 844, 1440) to run only that one.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'machinegun']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -183,7 +183,7 @@ for (const [w, h, touch] of laser) {
   const page = await open(w, h, !!touch);
   await page.locator('[data-strike=laser]').click({ timeout: 20000 });
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 20000 });
-  const left = async () => +(await page.locator('.clock b').innerText());
+  const left = async () => +(await page.locator('.strike .clock b').innerText());
   // Sweep the field from side to side, the way a player hunting for bots would.
   const began = Date.now();
   let paused = false, x = w / 2, y = h / 2;
@@ -212,7 +212,7 @@ for (const [w, h, touch] of laser) {
   const [, killed, of] = (await page.locator('.strike .bottom strong').innerText()).match(/(\d+)\s*of (\d+)/);
   assert.ok(+killed > 0, 'sweeping the whole field burned nothing');
   await page.screenshot({ path: `${shots}laser-${w}x${h}-end.png` });
-  await page.locator('.practice').waitFor({ timeout: 20000 });
+  await page.locator('.practice').first().waitFor({ timeout: 20000 });
   assert.match(await page.locator('.last-run').innerText(), new RegExp(`${killed} of ${of}`));
   assert.deepEqual(page.errors, []);
   console.log(`ok  laser ${w}x${h}: ${killed} of ${of} burned, paused and came back`);
@@ -241,12 +241,12 @@ for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filte
   await page.evaluate(() => new MutationObserver(() => { const v = document.querySelector('.console.away .verdict'); if (v) window.verdict = v.textContent; }).observe(document.body, { childList: true, subtree: true, attributes: true }));
   await page.locator('[data-strike=rail]').click();
   await shown();
-  await page.waitForFunction(() => +document.querySelector('.clock b').innerText > 0);
+  await page.waitForFunction(() => +document.querySelector('.strike .clock b').innerText > 0);
   for (let y = 0.15; y < 0.8 && !(await page.evaluate(() => window.verdict)); y += 0.12) for (const x of [0.2, 0.4, 0.6, 0.8]) await tap(x * w, y * h);
   await page.waitForFunction(() => window.verdict, null, { timeout: 20000 });
   const verdict = await page.evaluate(() => window.verdict);
   await page.screenshot({ path: `${shots}rail-${w}x${h}.png` });
-  await page.locator('.practice').waitFor({ timeout: 20000 });
+  await page.locator('.practice').first().waitFor({ timeout: 20000 });
   assert.match(await page.locator('.last-run').innerText(), /destroyed/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  strikes ${w}x${h}: 380 destroyed ${killed}; railcannon said "${verdict.replace(/\s+/g, ' ')}"`);
@@ -272,7 +272,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
     }, 8);
   });
   await page.locator('[data-strike=rhythm]').click();
-  await page.waitForFunction(() => +document.querySelector('.clock b')?.innerText < 9 && +document.querySelector('.strike .bottom strong').textContent.match(/\d+/)[0] > 0, null, { timeout: 60000 });
+  await page.waitForFunction(() => +document.querySelector('.strike .clock b')?.innerText < 9 && +document.querySelector('.strike .bottom strong').textContent.match(/\d+/)[0] > 0, null, { timeout: 60000 });
   await page.screenshot({ path: `${shots}airburst-${w}x${h}.png` });
   const bad = await page.evaluate(() => {
     const box = (s) => document.querySelector(s).getBoundingClientRect(), pads = box('.pads'), low = box('.strike .bottom strong'), wide = document.querySelector('.pads span').getBoundingClientRect();
@@ -303,7 +303,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
     }, 8);
   });
   await page.locator('[data-strike=gatling]').click();
-  await page.waitForFunction(() => +document.querySelector('.clock b')?.innerText < 7 && +document.querySelector('.strike .bottom strong').textContent.match(/\d+/)[0] > 0, null, { timeout: 60000 });
+  await page.waitForFunction(() => +document.querySelector('.strike .clock b')?.innerText < 7 && +document.querySelector('.strike .bottom strong').textContent.match(/\d+/)[0] > 0, null, { timeout: 60000 });
   await page.screenshot({ path: `${shots}gatling-${w}x${h}.png` });
   const bad = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect(), belt = box('.chamber'), low = box('.strike .bottom strong');
@@ -355,6 +355,46 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
   assert.ok(said.some((s) => s.startsWith('Eagle-1')), 'Eagle-1 never spoke');
   assert.deepEqual(page.errors, []);
   console.log(`ok  eagle ${w}x${h}: ${await page.evaluate(() => window.verdict)} ${said.join(' | ')}`);
+  await page.context().close();
+}
+
+// 3f. Loading the machine gun: parts are tapped to turn and dragged into the pod with real touches.
+for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('load') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, !!touch);
+  await page.locator('[data-load]').click();
+  await page.waitForFunction(() => window.pod?.load?.open && getComputedStyle(document.querySelector('.bench')).opacity === '1', null, { timeout: 60000 });
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(q).getBoundingClientRect(), top = box('.bench .top'), low = box('.bench .bottom'), { bay, load } = window.pod, { fit } = load.board;
+    const spots = [bay.toPage(fit.x[0], fit.y[0]), bay.toPage(fit.x[1], fit.y[1])];
+    return [low.bottom > innerHeight && 'count off the screen', low.height > 60 && 'hint too tall', spots[1].y < top.bottom - 2 && 'pod under the clock', spots[0].y > low.top + 2 && 'tray under the count', (spots[0].x < 0 || spots[1].x > innerWidth) && 'off the sides', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  await page.screenshot({ path: `${shots}load-${w}x${h}.png` });
+  // Without a graphics chip a page draws a frame or two a second, too slow for the real clock. tests/load.test.ts covers the clock.
+  await page.evaluate(() => { window.pod.load.seconds = 90; });
+  /** Where a part is on the page, where it goes, and how many turns it needs. */
+  const next = () => page.evaluate(() => {
+    const { bay, load } = window.pod, p = load?.open && load.parts.find((q) => q.inAt === null);
+    if (!p) return null;
+    const s = load.slots.find((q) => q.kind === p.kind && !q.part), at = bay.toPage(p.x, p.y), to = bay.toPage(s.x, s.y);
+    return { at: [at.x, at.y], to: [to.x, to.y], turns: (((s.turn - p.turn) % 4) + 4) % 4, small: p.kind !== 'gun' };
+  });
+  for (let n = await next(), i = 0; n && i < 40; n = await next(), i++) {
+    if (n.turns) { if (touch) { await page.touch('touchStart', [n.at]); await page.touch('touchEnd', []); } else await page.mouse.click(...n.at); continue; }
+    // A finger ends up under the part, which rides above it.
+    const [dx, dy] = [n.to[0] - n.at[0], n.to[1] - n.at[1] + (touch ? (n.small ? h * 0.05 : h * 0.03) : 0)];
+    if (touch) await page.drag(...n.at, dx, dy, 8);
+    else { await page.mouse.move(...n.at); await page.mouse.down(); await page.mouse.move(n.at[0] + dx, n.at[1] + dy, { steps: 8 }); await page.mouse.up(); }
+    if (i === 1) await page.screenshot({ path: `${shots}load-${w}x${h}-part.png` });
+    await wait(250);
+  }
+  await page.waitForSelector('.bench .verdict', { timeout: 60000 });
+  await page.screenshot({ path: `${shots}load-${w}x${h}-end.png` });
+  await page.locator('.last-run').waitFor({ timeout: 30000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /3 of 3 in, packed in/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  load ${w}x${h}: ${said}`);
   await page.context().close();
 }
 

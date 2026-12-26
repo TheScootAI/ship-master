@@ -1,6 +1,7 @@
 // Every tuning number from the plan's Difficulty table lives here.
 import { Rng } from './rng';
 import type { Tempo } from './beat';
+import type { PartKind } from './parts';
 import type { BotKind } from './skirmish';
 
 export type DifficultyId = 'recruit' | 'standard' | 'veteran';
@@ -114,4 +115,15 @@ export const RAIL: Record<DifficultyId, { closest: number; line: (seed: number) 
   veteran: { closest: 0.86, line: (seed) => [
     { trooper: 9, berserker: 3, devastator: 3, hulk: 6 }, { trooper: 8, devastator: 3, strider: 2, hulk: 3, tank: 4 }, { trooper: 7, berserker: 2, hulk: 2, tank: 3, factory: 2 },
   ][new Rng(seed ^ 77).int(3)] },
+};
+
+/**
+ * Loading the machine gun pod: seconds before the hatch shuts, how close a part
+ * must be to lock in (the inside of a pod is 2.8 wide), what goes in beside the gun, and the
+ * most turns any of it needs.
+ */
+export const LOAD: Record<DifficultyId, { seconds: number; snap: number; small: PartKind[]; taps: number }> = {
+  recruit: { seconds: 16, snap: 0.75, small: ['box'], taps: 2 },
+  standard: { seconds: 14, snap: 0.6, small: ['box', 'belt'], taps: 3 },
+  veteran: { seconds: 13, snap: 0.48, small: ['box', 'box', 'belt'], taps: 3 },
 };

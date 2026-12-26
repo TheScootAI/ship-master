@@ -14,6 +14,8 @@ import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
 import { Rack, type RackHandle } from './Rack';
+import { LoadView } from './LoadView';
+import { packing } from './loading';
 import { Captions } from './Captions';
 import { StrikeView } from './StrikeView';
 import { STRIKES, report } from './strikes';
@@ -60,7 +62,8 @@ export function App() {
       play(e, game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.active.entered.length);
       comment(e, game);
       if (e === 'beat') return; // nothing on the screen waits for it
-      if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod) playLaunch(); }
+      if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.load) playLaunch(); }
+      if (e === 'pod-away') playLaunch();
       if (e === 'run-done' && practice.current) setSheet('start');
       if (e !== 'landed' && e !== 'dead-key') setFlash((f) => ({ kind: e, n: f.n + 1 }));
       redraw((n) => n + 1);
@@ -109,12 +112,18 @@ export function App() {
     if (!running) return;
     // During a mini-game the same keys steer for as long as they are held.
     const held = new Set<Arrow>();
-    const steer = () => { if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
+    const steer = () => { if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
     const lift = (e: KeyboardEvent) => { const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
     window.addEventListener('keyup', lift);
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (game.load) {
+        if (dir) { e.preventDefault(); held.add(dir); steer(); }
+        else if (e.key === 'Enter' || e.key === ' ' || /^[eq]$/i.test(e.key)) { e.preventDefault(); if (!e.repeat) game.load.turn(); }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
       if (game.run) {
         if (game.run instanceof GatlingRun && (dir || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) game.run.tap(0); }
         else if (dir && game.run instanceof RhythmRun) { e.preventDefault(); if (!e.repeat) game.run.tap(LANES.indexOf(dir)); }
@@ -145,10 +154,10 @@ export function App() {
     setGame(newGame(level));
     setSheet(null);
   };
-  const rehearse = (strike: StrikeKind) => {
+  const rehearse = (what: StrikeKind | 'load') => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    g.practice(strike);
+    if (what === 'load') { g.practiceLoad(); } else g.practice(what);
     practice.current = true;
     setGame(g);
     setSheet(null);
@@ -166,7 +175,7 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${game.run ? ' away' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running} view={view} pulse={pulse} onStage={setStage} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -193,12 +202,12 @@ export function App() {
       </nav>
 
       <div className="window" ref={view}>
-        {pick && !game.run && !practice.current && (
+        {pick && !game.away && !practice.current && (
           <p key={pick.requestId} className={pick.correct ? 'result good' : 'result bad'} role="status">
             {game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
               : pick.correct
-              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {pick.seconds.toFixed(1)} s</>
+              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : `${pick.seconds.toFixed(1)} s`}</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}
@@ -242,6 +251,7 @@ export function App() {
       </dl>
 
       {stage && <StrikeView game={game} field={stage.field} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <LoadView game={game} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
 
       <Captions />
       {sheet && (
@@ -283,6 +293,9 @@ export function App() {
                     <button key={id} type="button" className="level" data-strike={id} onClick={() => rehearse(id)}><b>{STRIKES[id].short}</b></button>
                   ))}
                 </div>
+                <h3>Or practice loading a pod</h3>
+                <div className="practice"><button type="button" className="level" data-load onClick={() => rehearse('load')}><b>Machine Gun</b></button></div>
+                {practice.current && game.lastLoad && <p className="last-run">Last pod: <b>{game.lastLoad.total - game.lastLoad.missing.length} of {game.lastLoad.total}</b> in, {packing(game.lastLoad)}.</p>}
                 {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
               </>}
             </div>

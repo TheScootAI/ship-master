@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Game } from '../game/game';
 import { byId } from '../game/stratagems';
-import { Stage } from '../scene/stage';
+import { Stage, type Place } from '../scene/stage';
 
 const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at 30 frames a second
 
@@ -34,7 +34,8 @@ export function Bridge({ game, paused, view, pulse, onStage }: Props) {
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, warmed = false, warmedOnce = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', warmAt = Infinity;
+      let raf = 0, last = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', warmAt = Infinity;
+      const cold: Place[] = ['heat', 'daylight', 'bay']; // what still needs its shaders, one a frame
       const layout = () => {
         const v = view.current!.getBoundingClientRect();
         s.resize(innerWidth, innerHeight, { x: v.left, y: v.top, w: v.width, h: v.height }, ratio);
@@ -43,13 +44,13 @@ export function Bridge({ game, paused, view, pulse, onStage }: Props) {
       const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
         const { game: g, paused: p } = live.current;
-        if (now > warmAt && !g.run && !s.room.zooming) { s.warmUp(warmedOnce); warmAt = warmedOnce ? Infinity : now + 120; warmedOnce = true; seen = ''; last = 0; }
-        const busy = !!g.run || s.room.zooming; // full speed whenever you are steering or the camera flies
+        if (now > warmAt && !g.away && !s.room.zooming) { s.warmUp(cold.shift()!); warmAt = cold.length ? now + 120 : Infinity; seen = ''; last = 0; }
+        const busy = g.away || s.room.zooming; // full speed whenever you are steering or the camera flies
         const gap = now - last;
         if (gap < (busy ? 0 : ROOM_FRAME - 4)) return;
         last = now;
         const state = `${g.seed}.${g.version}.${g.activeId}`;
-        const resting = (p || still) && !s.room.zooming && !(g.run && !p) && !(g.drops.length > 0 && !p);
+        const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p);
         if (resting && seen === state) return;
         seen = resting ? state : '';
         s.room.setBeams([
@@ -60,10 +61,10 @@ export function Bridge({ game, paused, view, pulse, onStage }: Props) {
           id: d.requestId + g.seed, color: byId.get(d.stratagemId)!.pod!, x: d.x, fall: (g.seconds - d.launchedAt) / (d.landsAt - d.launchedAt),
         })), still);
         if (warmAt === Infinity && !warmed) { warmed = true; warmAt = now + 250; } // the bridge first, then the shaders it will need
-        s.draw(Math.min(0.1, gap / 1000), still, p, g.run);
-        // Struggling phones get a softer picture instead of a slower one.
+        // Struggling phones get a softer picture instead of a slower one. A new size wipes the canvas, so draw right after.
         slow = gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);
         if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
+        s.draw(Math.min(0.1, gap / 1000), still, p, g.run ?? g.load);
       };
       const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.room.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
       layout();
