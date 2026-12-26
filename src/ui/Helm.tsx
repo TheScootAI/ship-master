@@ -20,6 +20,7 @@ export function Helm({ ref, game, field, paused }: Props) {
   const winch = useRef<number | null>(null);
   const live = useRef(paused);
   live.current = paused;
+  if (game.run) Object.assign(window, { lift: { run: game.run, field } }); // for tests/browser.mjs, which has to see the bots and the light
   const flight = () => (game.run instanceof PelicanRun ? game.run : null);
 
   const letGo = () => {
@@ -75,6 +76,7 @@ export function Helm({ ref, game, field, paused }: Props) {
   return (
     <div className="helm" ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <span className="lock" aria-hidden="true"><i /><i /><i /><i /></span>
+      <span className="find" aria-hidden="true"><svg viewBox="0 0 60 60"><path d="M6 14 L54 30 L6 46 L16 30 Z" /></svg></span>
       <span className="tell" aria-live="off" />
       <span className="stick" aria-hidden="true"><i /><b /></span>
       <button type="button" className="drop winch"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="1" /></svg><span>Lower</span></button>
@@ -85,11 +87,16 @@ export function Helm({ ref, game, field, paused }: Props) {
 
 /** Once a frame. */
 export function drawHelm(run: PelicanRun, el: HTMLElement, field: Battlefield): void {
-  const [lock, tell, stick, winch, hull] = el.children as unknown as HTMLElement[], { task, target } = run, done = run.flown;
+  const [lock, find, tell, stick, winch, hull] = el.children as unknown as HTMLElement[], { task, target } = run, done = run.flown;
   el.dataset.task = task;
   const at = target && run.trigger ? field.labelAt(run, target.x, target.y, 1.1) : null;
   lock.style.visibility = at ? 'visible' : 'hidden';
   if (at) lock.style.transform = `translate(${at.x}px, ${at.y}px)`;
+  // An arrow at the edge of the page while the light is out of sight.
+  const to = field.labelAt(run, run.mark.x, run.mark.y, 0), low = stick.offsetTop, lost = !done && to.x > -900 && (to.x < 8 || to.x > innerWidth - 8 || to.y > low + 24);
+  const x = Math.max(44, Math.min(innerWidth - 44, to.x)), y = Math.max(190, Math.min(low - 44, to.y));
+  find.style.visibility = lost ? 'visible' : 'hidden';
+  if (lost) find.style.transform = `translate(${x}px, ${y}px) rotate(${Math.atan2(to.y - y, to.x - x)}rad)`;
   const words = task === 'in' && run.time > 4 && !run.fired.length ? 'Touch the bots to shoot.' : task === 'over' && run.cable > 1 ? 'Back over the light!' : run.lowering && task === 'lower' ? '' : TELLS[task];
   if (tell.textContent !== words) tell.textContent = words;
   (stick.lastElementChild as HTMLElement).style.transform = `translate(${(run.helm.x + run.push.x) * 30}px, ${(run.helm.y + run.push.y) * 30}px)`;

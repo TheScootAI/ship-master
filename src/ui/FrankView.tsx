@@ -29,7 +29,7 @@ function news(run: FrankRun, helped: boolean): { text: string; tone: '' | 'call'
   const { call, danger } = run;
   if (run.phase === 'leave') return { text: 'Pelican-1 is on its way. Any minute now.', tone: '' };
   if (run.phase === 'rush') return { text: run.left > 0 ? 'List done. Now he is in a hurry.' : 'Out of time. Now he is in a hurry.', tone: 'fine' };
-  if (run.phase === 'land') return { text: '"Came as fast as I could!"', tone: 'fine' };
+  if (run.phase === 'land') return { text: 'Landed. He even manages to look out of breath.', tone: 'fine' };
   if (run.time < run.caughtAt + 1.4 && run.caught.length) return { text: `${call?.diver ?? 'The squad'} saw everything.`, tone: 'air' };
   if (run.time < run.hitAt + 1.2) return { text: 'That was a mountain.', tone: 'peak' };
   if (call) return run.onAir ? { text: `${call.diver} is watching. ${run.onStick ? 'Very professional.' : ''}`, tone: 'air' } : { text: run.flying ? `${call.diver} is calling. Keep holding.` : `${call.diver} is calling. Hold to look busy!`, tone: 'call' };

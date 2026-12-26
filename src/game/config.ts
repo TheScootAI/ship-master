@@ -109,7 +109,7 @@ export const EAGLE: Record<DifficultyId, { seconds: number; speed: number; turn:
  */
 export const PELICAN: Record<DifficultyId, { seconds: number; ring: number; wind: number; help: number; winch: number; sting: number; bots: Partial<Record<BotKind, number>> }> = {
   recruit: { seconds: 38, ring: 3.6, wind: 0.7, help: 0.7, winch: 2.9, sting: 0.5, bots: { trooper: 11, berserker: 1, devastator: 2 } },
-  standard: { seconds: 32, ring: 3, wind: 1.5, help: 0.3, winch: 2.5, sting: 0.75, bots: { trooper: 14, berserker: 3, devastator: 3, strider: 1 } },
+  standard: { seconds: 32, ring: 3.3, wind: 1.5, help: 0.45, winch: 2.5, sting: 0.75, bots: { trooper: 14, berserker: 3, devastator: 3, strider: 1 } },
   veteran: { seconds: 28, ring: 2.4, wind: 2.4, help: 0, winch: 2.3, sting: 0.65, bots: { trooper: 16, berserker: 4, devastator: 4, strider: 2, hulk: 2 } },
 };
 

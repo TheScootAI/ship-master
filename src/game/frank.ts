@@ -15,7 +15,7 @@ export interface FlightResult { diver: string; level: DifficultyId; done: Chore[
 
 /** What a skilled player has left on the clock. */
 const PAR: Record<DifficultyId, number> = { recruit: 70, standard: 60, veteran: 50 };
-const LEAVES = 3.2; // he looks like he means it for this long
+const LEAVES = 4.2; // he looks like he means it for this long, which is one call on the radio
 const GRAB = 0.16; // from whatever he is holding to the stick
 const SWAP = 0.55; // from one thing on the list to the next
 const TALK = 1.7; // how long a diver looks at him
@@ -118,7 +118,7 @@ export class FrankRun {
     const dt = SHARED.tickSeconds, was = this.time;
     this.time += dt;
     const passed = (t: number) => was < t && this.time >= t;
-    if (passed(0.4)) this.events.push('frank-off');
+    if (passed(0.7)) this.events.push('frank-off');
     if (this.phase === 'leave' && this.time >= LEAVES) { this.enter('fly'); this.turnedAt = this.time; this.hand = this.x; this.events.push('frank-list', 'chore'); }
     if (this.phase === 'fly') this.fly(dt, passed);
     else if (this.phase === 'rush' && this.time >= this.since + RUSH) { this.enter('land'); this.events.push('touchdown'); }

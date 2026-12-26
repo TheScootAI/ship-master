@@ -13,6 +13,7 @@ import { FLIGHT, SalvoRun } from '../game/salvo';
 import { BOTS, type Bot, type BotKind } from '../game/skirmish';
 import { Rng } from '../game/rng';
 import { DIVER, MODELS, bodyMaterial, sunward, type BotModel } from './bots3d';
+import { DIVER_CLOSE, modelNear } from './closeup';
 import { armor, haze, hazeOver, metal, ragged, scraps, sky, smokeLight } from './daylight';
 import { paintGlow } from './displays';
 import { Delivery } from './delivery';
@@ -101,7 +102,7 @@ class Swarm {
   }
 }
 
-interface Crowd { model: BotModel; body: T.InstancedMesh; legs: T.InstancedMesh | null; saws: T.InstancedMesh | null; top: T.InstancedMesh | null }
+interface Crowd { far: BotModel; near: BotModel; model: BotModel; body: T.InstancedMesh; legs: T.InstancedMesh | null; saws: T.InstancedMesh | null; top: T.InstancedMesh | null }
 
 /** The ground under the ship, seen by the gunship camera, while a strike is on. */
 export class Battlefield {
@@ -113,7 +114,7 @@ export class Battlefield {
   readonly flash = uniform(0);
   /** 1 when this is a view with your own eyes and not the heat camera. */
   readonly natural = uniform(0);
-  private looks: { mesh: T.Mesh; heat: T.Material; day: T.Material }[] = [];
+  private looks: { mesh: T.Mesh; heat: T.Material; day: T.Material; shapes?: { far: T.BufferGeometry; near: T.BufferGeometry } }[] = [];
   private shadeDepth = uniform(0.85);
   private glow = paintGlow();
   private flight: Flight;
@@ -165,20 +166,21 @@ export class Battlefield {
   constructor() {
     const { scene } = this;
     scene.add(this.terrain.group);
-    const crowd = (model: BotModel, count: number, day: T.Material): Crowd => {
-      const many = (g: T.BufferGeometry | undefined, n: number) => {
+    const crowd = (far: BotModel, near: BotModel, count: number, day: T.Material): Crowd => {
+      const many = (part: 'body' | 'leg' | 'saw' | 'top', n: number) => {
+        const g = far[part];
         if (!g) return null;
         const m = new T.InstancedMesh(g, bodyMaterial(), n);
         m.frustumCulled = false;
         for (let i = 0; i < n; i++) m.setColorAt(i, new T.Color(1, 1, 1));
-        this.looks.push({ mesh: m, heat: bodyMaterial(), day });
+        this.looks.push({ mesh: m, heat: bodyMaterial(), day, shapes: { far: g, near: near[part]! } });
         scene.add(m);
         return m;
       };
-      return { model, body: many(model.body, count)!, legs: many(model.leg, count * 2 * (model.legZ?.length ?? 1)), saws: many(model.saw, count * 2), top: many(model.top, count) };
+      return { far, near, model: far, body: many('body', count)!, legs: many('leg', count * 2 * (far.legZ?.length ?? 1)), saws: many('saw', count * 2), top: many('top', count) };
     };
-    for (const kind of Object.keys(MODELS) as BotKind[]) this.crowds.set(kind, crowd(MODELS[kind](), MAX_PER_KIND, metal()));
-    this.diver = crowd(DIVER(), PLAYER.length, armor());
+    for (const kind of Object.keys(MODELS) as BotKind[]) this.crowds.set(kind, crowd(MODELS[kind](), modelNear(kind), MAX_PER_KIND, metal()));
+    this.diver = crowd(DIVER(), DIVER_CLOSE(), PLAYER.length, armor());
 
     const glowMap = new T.CanvasTexture(this.glow);
     this.flight = new Flight(glowMap);
@@ -442,7 +444,8 @@ export class Battlefield {
     this.chunks.update(dt, this.camera, floor, (b) => 0.035 + b.heat * Math.exp(-b.age * 1.5));
     this.sparks.update(dt, this.camera, null, (_b, q) => (1 - q) ** 1.6);
     this.smoke.closer = this.flying ? 0.6 : 0;
-    this.smoke.update(dt, this.camera, null, (_b, q) => Math.min(1, q * 8) * (1 - q) ** 1.5);
+    const eye = this.camera.position, close = run instanceof PelicanRun; // no puff may drift into the lens
+    this.smoke.update(dt, this.camera, null, (b, q) => Math.min(1, q * 8) * (1 - q) ** 1.5 * b.heat * (close ? Math.min(1, Math.max(0, (Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z) - 9) / 11)) : 1));
   }
 
   private burnGround(run: LaserRun, t: number, dt: number): void {
@@ -606,7 +609,9 @@ export class Battlefield {
     this.shadeDepth.value = flying ? 0.78 : 0.85;
     (this.tracers.material as T.MeshBasicMaterial).color.copy(flying ? TRACE_DAY : TRACE);
     this.terrain.daylight(flying);
-    for (const l of this.looks) l.mesh.material = flying ? l.day : l.heat;
+    for (const l of this.looks) { l.mesh.material = flying ? l.day : l.heat; if (l.shapes) l.mesh.geometry = flying ? l.shapes.near : l.shapes.far; }
+    for (const c of [...this.crowds.values(), this.diver]) c.model = flying ? c.near : c.far;
+    this.smoke.mesh.renderOrder = run instanceof PelicanRun ? 10 : 0; this.sparks.mesh.renderOrder = run instanceof PelicanRun ? 11 : 0; // over the aircraft
     this.camera.zoom = this.monitorCamera.zoom = 1;
     if (run instanceof EagleRun) this.flight.begin(run);
     if (run instanceof PelicanRun) { this.delivery.begin(run); this.shots = this.hits = this.stung = 0; this.touched = false; }
@@ -867,14 +872,13 @@ export class Battlefield {
     const under = place(c.x, c.y, 0), high = v.craftAt.y - under.y, blow = run.tilt * Math.max(0, 1 - Math.max(0, high - 16) / 14);
     for (let n = 34 * blow * dt + d.next(); n > 1; n--) {
       const a = d.next() * 6.283, s = 9 + d.next() * 7, q = 0.13 + d.next() * 0.08, x = c.x + Math.cos(a) * 5.5, y = c.y + Math.sin(a) * 5.5, p = place(x, y, 0.4);
-      this.smoke.add({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * s, vy: 0.7 + d.next() * 1.2, vz: Math.sin(a) * s, life: 0.8 + d.next() * 0.8, size: 0.7, grow: 3.4, drag: 1.7, r: q * 1.2 * blow, g: q * blow, b: q * 0.82 * blow });
-      if (d.next() < 0.5) this.chunks.add({ x: p.x, y: p.y + 0.2, z: p.z, vx: Math.cos(a) * s * 0.8, vy: 2 + d.next() * 3, vz: Math.sin(a) * s * 0.8, life: 0.8, size: 0.05 + d.next() * 0.06, heat: 0.1, spin: 9, fall: 12, r: 0.2, g: 0.2, b: 0.2 });
+      this.smoke.add({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * s, vy: 0.4 + d.next() * 0.7, vz: Math.sin(a) * s, life: 0.7 + d.next() * 0.8, size: 0.6, grow: 2.8, drag: 1.5, heat: 0.34 * blow, r: q, g: q, b: q * 0.86 });
     }
     const down = run.grounded || run.crashedAt !== null;
     if (down && !this.touched) { // five tons touch the ground, gently or not
       const hard = run.crashedAt !== null && g.fallen > 2.6, p = place(g.x, g.y, 0);
       this.shake = Math.max(this.shake, hard ? 1 : 0.4);
-      for (let i = 0; i < (hard ? 34 : 22); i++) { const a = (i / 22) * 6.283 + d.next() * 0.3, s = (hard ? 9 : 5.5) + d.next() * 4, q = 0.13 + d.next() * 0.07; this.smoke.add({ x: p.x + Math.cos(a) * 1.4, y: p.y + 0.4, z: p.z + Math.sin(a) * 1.4, vx: Math.cos(a) * s, vy: 0.8 + d.next() * (hard ? 4 : 1.4), vz: Math.sin(a) * s, life: 0.8 + d.next() * 0.9, size: 0.9, grow: 3.6, drag: 2.6, r: q * 1.2, g: q, b: q * 0.8 }); }
+      for (let i = 0; i < (hard ? 34 : 22); i++) { const a = (i / 22) * 6.283 + d.next() * 0.3, s = (hard ? 9 : 5.5) + d.next() * 4, q = 0.13 + d.next() * 0.07; this.smoke.add({ x: p.x + Math.cos(a) * 1.4, y: p.y + 0.4, z: p.z + Math.sin(a) * 1.4, vx: Math.cos(a) * s, vy: 0.8 + d.next() * (hard ? 4 : 1.4), vz: Math.sin(a) * s, life: 0.8 + d.next() * 0.9, size: 0.8, grow: 3.2, drag: 2.6, heat: hard ? 0.8 : 0.55, r: q, g: q, b: q * 0.86 }); }
       if (hard) { this.explode(p, 1.3); this.terrain.blast(p.x, p.z, 3.2, true); }
     }
     this.touched = down;

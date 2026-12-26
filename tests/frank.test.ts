@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXTRACT_AFTER, EXTRACT_CLOCK, FLIGHT } from '../src/game/config';
 import { FrankRun, SKY_LANE } from '../src/game/frank';
+import { LINES } from '../src/ui/lines';
 import { Game } from '../src/game/game';
 import { mind } from './drive';
 
@@ -87,5 +88,12 @@ describe('an empty Pelican, and why it takes three minutes', () => {
     expect(g.frank).toBeNull();
     expect(g.lastFlight).not.toBeNull();
     expect(g.away).toBe(false);
+  });
+});
+
+describe('what is said on the way', () => {
+  it('Frank has a line for everything on his list, and an excuse for being seen at it', () => {
+    const said: Record<string, string[]> = LINES.frank;
+    for (const chore of new FrankRun('veteran', 1, 'Almo').list) { expect(said[chore]?.length, chore).toBeGreaterThan(0); expect(said[`seen${chore}`]?.length, chore).toBeGreaterThan(0); }
   });
 });

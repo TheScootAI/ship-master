@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, cart, drill, frank, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, load, cart, drill or frank a screen width (390, 844, 1440) to run only that one.
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, pelican, load, cart, drill, frank, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, pelican, load, cart, drill or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -15,7 +15,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'machinegun', 'eat', 'supplypack', 'sentry']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -573,6 +573,76 @@ for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 
   await page.screenshot({ path: `${shots}size-${w}x${h}.png` });
   console.log(`${r.bad.length ? 'BAD' : 'ok '} ${w}x${h} key ${r.key}px, window ${r.view}px ${r.bad.join('; ')}`);
   if (r.bad.length) process.exitCode = 1;
+  await page.context().close();
+}
+
+// 3i. The Pelican, with two real thumbs: the left one flies to the light, the right one shoots bots and holds the winch.
+for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv']].filter(([w]) => run('pelican') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h);
+  await page.evaluate(() => {
+    window.said = new Set(); window.tasks = new Set(); window.tells = new Set(); window.bad = new Set();
+    const box = (q) => document.querySelector(`.console.away ${q}`)?.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    setInterval(() => {
+      const helm = document.querySelector('.console.away .helm'), v = document.querySelector('.console.away .verdict'), caption = document.querySelector('.caption');
+      if (caption) window.said.add(caption.textContent);
+      if (v) window.verdict = v.innerText.replace(/\s+/g, ' ');
+      if (!helm?.dataset.task || v) return;
+      window.tasks.add(helm.dataset.task);
+      const parts = Object.entries({ stick: box('.stick'), winch: box('.winch'), hull: box('.hull'), count: box('.bottom strong'), tell: box('.tell'), top: box('.top'), caption: caption?.getBoundingClientRect() }).filter(([, r]) => r?.width);
+      if (helm.querySelector('.tell').textContent) window.tells.add(helm.querySelector('.tell').textContent); else parts.splice(parts.findIndex(([n]) => n === 'tell'), 1);
+      parts.forEach(([n, a], i) => { if (a.left < 0 || a.right > innerWidth || a.bottom > innerHeight) window.bad.add(`${n} off the screen`); parts.slice(i + 1).forEach(([m, b]) => hit(a, b) && window.bad.add(`${n} over ${m}`)); });
+    }, 60);
+  });
+  await page.locator(`[data-strike=${kind}]`).tap();
+  await page.waitForSelector('.console.away .helm[data-task]', { timeout: 90000 });
+  // Two real thumbs at once: the left one steers while the right one shoots, and a pause lets go of both.
+  await page.waitForFunction(() => window.lift?.run.time > 2.2);
+  const [sx, sy] = await page.mid('.stick'), at = await page.evaluate(() => {
+    const { run, field } = window.lift, seen = run.bots.filter((b) => run.inReach(b)).map((b) => field.labelAt(run, b.x, b.y, 1)).filter((p) => p.x > 20 && p.x < innerWidth - 20 && p.y > 120);
+    return seen[0] ?? { x: innerWidth / 2, y: innerHeight * 0.4 };
+  });
+  await page.touch('touchStart', [[sx, sy, 1]]);
+  await page.touch('touchMove', [[sx + 30, sy, 1], [at.x, at.y, 2]]);
+  await page.waitForFunction(() => window.lift.run.helm.x > 0.2 && window.lift.run.trigger);
+  await page.touch('touchMove', [[sx + 30, sy, 1]]);
+  await page.waitForFunction(() => window.lift.run.helm.x > 0.2 && !window.lift.run.trigger);
+  await page.locator('.strike .top button').tap();
+  assert.equal(await page.evaluate(() => window.lift.run.helm.x), 0, 'the pause did not let go of the stick');
+  const held = await page.evaluate(() => window.lift.run.time);
+  await wait(400);
+  assert.equal(await page.evaluate(() => window.lift.run.time), held, 'the pause did not hold');
+  await page.touch('touchEnd', []);
+  // From here a page script moves the thumbs: real touches cannot keep up with drawing this slow.
+  await page.evaluate(() => {
+    const el = document.querySelector('.helm'), pad = document.querySelector('.stick').getBoundingClientRect(), hold = {}, clamp = (v) => Math.max(-1, Math.min(1, v));
+    el.setPointerCapture = () => {};
+    const send = (type, id, x, y, to = el) => to.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, button: 0, pointerType: 'touch', clientX: x, clientY: y }));
+    const thumb = (id, x, y, to) => { if (hold[id] === to) return send('pointermove', id, x, y); lift(id); hold[id] = to; send('pointerdown', id, x, y, to); }, lift = (id) => { if (hold[id]) send('pointerup', id, 0, 0); hold[id] = null; };
+    setInterval(() => {
+      const { run, field } = window.lift, { craft: c, mark: m } = run, cx = pad.left + pad.width / 2, cy = pad.top + pad.height / 2, winch = document.querySelector('.winch');
+      if (document.querySelector('.sheet') || run.time < 1.6 || run.over) return;
+      if (run.flown) { lift(11); lift(12); return; }
+      if (!hold[11]) thumb(11, cx, cy, el);
+      thumb(11, cx + 52 * clamp((m.x - c.x - c.vx * 0.5) * (run.hovering ? 0.35 : 0.18)), cy + (run.hovering ? 52 * clamp((m.y - c.y - c.vy * 0.5) * 0.35) : 0), el);
+      const bot = run.bots.filter((b) => b.diedAt === null && run.inReach(b)).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y)).map((b) => field.labelAt(run, b.x, b.y, 1)).find((p) => p.x > 20 && p.x < innerWidth - 20 && p.y > 120 && p.y < pad.top - 40);
+      if (run.grounded) { lift(12); thumb(12, 0, 0, winch); } else if (bot && Math.floor(run.time / 1.3) % 2) thumb(12, bot.x, bot.y, el); else if (run.steady) thumb(12, 0, 0, winch); else lift(12);
+    }, 8);
+  });
+  await page.locator('.card button', { hasText: 'Resume' }).tap();
+  for (const task of ['lower', 'release']) { await page.waitForFunction((t) => window.lift.run.task === t || window.lift.run.flown, task, { timeout: 90000 }); await page.screenshot({ path: `${shots}pelican-${kind}-${task}-${w}.png` }); }
+  await page.waitForFunction(() => window.lift.run.aboardAt && window.lift.run.time > window.lift.run.aboardAt + 1.2 || window.verdict, null, { timeout: 60000 });
+  await page.screenshot({ path: `${shots}pelican-${kind}-end-${w}.png` });
+  await page.waitForFunction(() => window.verdict, null, { timeout: 60000 });
+  await page.screenshot({ path: `${shots}pelican-${kind}-verdict-${w}.png` });
+  const r = await page.evaluate(() => ({ tasks: [...window.tasks], tells: [...window.tells], bad: [...window.bad], said: [...window.said], verdict: window.verdict, shells: window.lift.run.fired.length, hits: window.lift.run.fired.filter((s) => s.hit).length, cut: window.lift.run.cutAt, off: window.lift.run.off }));
+  console.log(`    ${JSON.stringify(r)}`);
+  assert.deepEqual(r.bad, []);
+  for (const t of ['in', 'lower']) assert.ok(r.tasks.includes(t), `never got to ${t}`);
+  assert.ok(r.shells > 5 && r.hits > 1, 'the cannon hit nothing');
+  assert.equal(r.cut, null, 'the cargo was cut loose');
+  await page.locator('.last-run').waitFor({ timeout: 30000 });
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  pelican ${kind} ${w}x${h}: ${r.verdict}`);
   await page.context().close();
 }
 
