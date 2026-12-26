@@ -38,7 +38,7 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
 };
 
 /** The divers on the surface. Squad size is however many names are here (keep it above beamsMax). */
-export const SQUAD = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Agent'];
+export const SQUAD = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Agent', 'Fibi'];
 
 export const SHARED = {
   tickSeconds: 1 / 60,
