@@ -38,7 +38,7 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
 };
 
 /** The divers on the surface. Squad size is however many names are here (keep it above beamsMax). */
-export const SQUAD = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Agent'];
+export const SQUAD = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Agent', 'Fibi'];
 
 export const SHARED = {
   tickSeconds: 1 / 60,
@@ -159,9 +159,9 @@ export const DRILL: Record<DifficultyId, { show: [number, number]; extra: number
  * boxes the computer wants answered. With `trick`, the last one is worded the other way around.
  */
 export const CART: Record<DifficultyId, { seconds: number; length: number; speed: number; sway: number; room: number; apart: number; boxes: number; trick: boolean }> = {
-  recruit: { seconds: 20, length: 52, speed: 5, sway: 0.5, room: 0.95, apart: 8.5, boxes: 2, trick: false },
-  standard: { seconds: 18, length: 58, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
-  veteran: { seconds: 17, length: 68, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
+  recruit: { seconds: 27, length: 80, speed: 5, sway: 0.5, room: 0.95, apart: 8.5, boxes: 2, trick: false },
+  standard: { seconds: 25, length: 90, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
+  veteran: { seconds: 24, length: 104, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
 };
 
 /**
