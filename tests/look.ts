@@ -6,7 +6,7 @@ import { PrecisionRun } from '../src/game/precision';
 import { RailRun } from '../src/game/rail';
 import { CartRun } from '../src/game/cart';
 import { LoadRun } from '../src/game/load';
-import { COMES, RearmRun } from '../src/game/rearm';
+import { COMES, fromPlane, RearmRun } from '../src/game/rearm';
 import { DrillRun } from '../src/game/drill';
 import { MinesRun } from '../src/game/mines';
 import { EagleRun } from '../src/game/eagle';
@@ -79,8 +79,8 @@ function stock(run: RearmRun): void {
   const a = run.held, spot = run.pylons.find((p) => !p.ammo);
   if (!a || !spot) return;
   if (beat > 1.3) return run.release();
-  const k = Math.min(1, Math.max(0, (beat - 0.1) / 0.9)), e = k * k * (3 - 2 * k), z = a.z + (0.78 - a.z) * e;
-  run.moveTo({ x: a.x + (spot.x - a.x) * e, y: Math.max(1.5, a.y + (spot.y - a.y) * e), z });
+  const k = Math.min(1, Math.max(0, (beat - 0.1) / 0.9)), e = k * k * (3 - 2 * k), to = fromPlane({ ...spot, z: 0.78 });
+  run.moveTo({ x: a.x + (to.x - a.x) * e, y: Math.max(1, a.y + (to.y - a.y) * e), z: a.z + (to.z - a.z) * e });
 }
 const FIRE_AT = 4; // the Precision Strike lets a pass or two go by, to be looked at
 

@@ -595,7 +595,7 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
     const { rearm, hangar } = window.deck;
     if (!rearm?.open) return null;
     rearm.time = Math.min(rearm.time, 6);
-    const spot = rearm.pylons.find((p) => !p.ammo), to = hangar.toPage({ x: spot.x, y: spot.y, z: 0.78 }), all = [...rearm.ammo].sort((a, b) => b.layer - a.layer);
+    const spot = rearm.pylons.find((p) => !p.ammo), to = hangar.toPage(hangar.under(spot)), all = [...rearm.ammo].sort((a, b) => b.layer - a.layer);
     for (const wanted of [true, false]) for (const a of all) { // the right one if it can be reached, or else whatever lies on top
       if (a.pylon || (wanted && rearm.wants(a.kind) !== right)) continue;
       const at = hangar.toPage(a), hit = rearm.grab(hangar.ray(at.x, at.y));

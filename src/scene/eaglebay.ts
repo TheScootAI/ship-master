@@ -9,7 +9,9 @@ import { block, finish, patches, plate, turned, type Kit } from './gear';
 
 /** Where the deck you stand on ends. Behind it the bay drops away to the racks. */
 export const LIP = -2.15;
-const PIT = -7.2, BACK = -31, RAIL = 11.3;
+/** The far end, and the middle of the way out there. */
+export const BACK = -31, DOOR_Y = 4;
+const PIT = -7.2, RAIL = 11.3;
 /** The ribs lean in like the rafters of a church: from the wall, up to the rail. */
 const RIB = { foot: { x: 9.6, y: 1.2 }, knee: { x: 3.3, y: 12.6 } };
 const RIBS = [-5, -11, -17, -23, -29];
@@ -58,7 +60,7 @@ export class EagleBay {
     const deep = positionView.z.negate(), low = smoothstep(9, -6, positionWorld.y), near = smoothstep(13, 1, positionWorld.x.abs());
     scene.fogNode = fog(mix(vec3(0.018, 0.02, 0.028), vec3(0.05, 0.058, 0.098), low.mul(0.75).add(0.25).mul(near.mul(0.65).add(0.35))), smoothstep(19, 50, deep).mul(low.mul(0.5).add(0.5)).mul(0.96));
 
-    const hull = finish(0x1f1f1d, { rough: 0.68, metal: 0.3, worn: 0.1 }), dim = finish(0x141414, { rough: 0.66, metal: 0.35, worn: 0.1 }), red = finish(0x4a0d09, { rough: 0.6, metal: 0.1, worn: 0.1 }), tan = finish(0x38372f, { rough: 0.56, metal: 0.4, worn: 0.35 }), pale = finish(0x4c4e4c, { rough: 0.5, metal: 0.5, worn: 0.25 }), ocher = finish(0x5e430f, { rough: 0.6, metal: 0.2, worn: 0.3 }), brass = finish(0x5a4426, { rough: 0.5, metal: 0.4, worn: 0.15 }), chest = finish(0x24271c, { rough: 0.65, metal: 0.2, worn: 0.4 });
+    const hull = finish(0x161616, { rough: 0.68, metal: 0.3, worn: 0.1 }), dim = finish(0x0f0f10, { rough: 0.66, metal: 0.35, worn: 0.1 }), red = finish(0x340906, { rough: 0.6, metal: 0.1, worn: 0.1 }), tan = finish(0x38372f, { rough: 0.56, metal: 0.4, worn: 0.35 }), pale = finish(0x4c4e4c, { rough: 0.5, metal: 0.5, worn: 0.25 }), ocher = finish(0x5e430f, { rough: 0.6, metal: 0.2, worn: 0.3 }), brass = finish(0x5a4426, { rough: 0.5, metal: 0.4, worn: 0.15 }), chest = finish(0x24271c, { rough: 0.65, metal: 0.2, worn: 0.4 });
     const add = (parts: T.BufferGeometry[], m: T.Material) => { const o = new T.Mesh(mergeGeometries(parts)!, m); group.add(o); return o; };
 
     // Rafters, and between them the lining: red behind gray slats.
@@ -83,11 +85,15 @@ export class EagleBay {
       lining.push(out(leaning(block(s * 0.75, 0, 0, 0.1, RAFTER, 9.4, 0.01), s, 0.5, -0.3)));
       for (let j = 3; j < 10; j++) slats.push(out(leaning(block(s * 0.66, 0, 0, 0.08, 0.5, 9.4, 0.02), s, 0.06 + j * 0.11, -0.3)));
     }
+    // A dark ceiling, with a beam across it here and there.
+    slats.push(block(0, 13.6, (17 + BACK) / 2, 30, 0.2, 17 - BACK, 0.02));
+    for (const z of [11, 7.6, 4.2, 0.9]) ribs.push(block(0, 13.1, z, 14, 0.8, 0.9, 0.1));
+    for (const s of SIDES) for (const x of [2.9, 4.4]) ribs.push(beam(s * x, 13.2, 0.35, 0.5, 17, -4.4, 0.06));
     add(ribs, hull); add(slats, dim); add(lining, red);
 
-    // The rail. It is open above the plane: that is where she comes and goes.
+    // The rail the crane runs on, all the way from the far end to over your head.
     const slab: T.BufferGeometry[] = [], tubes: T.BufferGeometry[] = [], cheeks: T.BufferGeometry[] = [], rungs: T.BufferGeometry[] = [];
-    for (const [a, b] of [[17, 2.6], [-1.75, BACK]]) {
+    for (const [a, b] of [[17, BACK]]) {
       slab.push(beam(0, RAIL + 0.35, 0.95, 0.5, a, b, 0.05), beam(0, RAIL + 0.75, 3.6, 0.3, a, b, 0.05));
       for (const s of SIDES) {
         tubes.push(bar([s * 1.85, RAIL, a], [s * 1.85, RAIL, b], 0.2, 14));
@@ -96,23 +102,6 @@ export class EagleBay {
       }
     }
     add(slab, hull); add(tubes, pale); add(cheeks, brass); add(rungs, dim);
-
-    // The claw: a head behind the nose, two drums on its shoulders, and long legs down past the wings.
-    const claw = { dark: [] as T.BufferGeometry[], hull: [] as T.BufferGeometry[], steel: [] as T.BufferGeometry[], yellow: [] as T.BufferGeometry[] }, cz = -1.65, cy = 7.35;
-    const cut = (w: number, h: number, c: number): Point[] => [[-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c]].map(([x, y]) => ({ x, y: y + cy }));
-    claw.hull.push(plate(cut(1.35, 0.52, 0.28), 1, cz, 0.08), block(0, cy + 2.2, cz - 0.1, 0.9, 3.4, 0.7, 0.08));
-    claw.dark.push(plate(cut(1.05, 0.34, 0.2), 0.14, cz + 0.52, 0.04), turned([[-0.8, 0.1], [-0.6, 0.5], [0.6, 0.5], [0.8, 0.1]], cy + 0.65, cz, 18));
-    for (const s of SIDES) {
-      const drum = (steps: [number, number][]) => turned(steps, 0, 0, 26).rotateY(-Math.PI / 2).translate(s * 1.12, cy + 0.98, cz + 0.1);
-      claw.hull.push(drum([[-0.6, 0], [-0.6, 0.5], [0.42, 0.5], [0.5, 0.46], [0.5, 0.36], [0.38, 0.34], [0.38, 0]]));
-      claw.steel.push(drum([[0.38, 0], [0.46, 0], [0.46, 0.13], [0.38, 0.15]]), drum([[0.4, 0.22], [0.44, 0.22], [0.44, 0.27], [0.4, 0.27]]));
-      claw.dark.push(block(s * 1.75, cy - 0.12, cz, 0.9, 0.42, 0.6, 0.08));
-      claw.yellow.push(turned([[-0.12, 0], [-0.12, 0.17], [0.12, 0.17], [0.12, 0]], 0, 0, 16).rotateY(-Math.PI / 2).translate(s * 2.2, cy - 0.15, cz + 0.36));
-      claw.steel.push(bar([s * 2.2, cy - 0.1, cz], [s * 1.05, -0.4, cz], 0.13), bar([s * 1.75, cy - 0.3, cz - 0.15], [s * 0.95, 0.4, cz - 0.15], 0.07));
-      claw.dark.push(block(s * 1.62, 3.55, cz, 0.42, 0.7, 0.34, 0.05));
-    }
-    claw.steel.push(bar([0, cy, cz - 0.3], [0, -0.5, cz - 0.3], 0.1));
-    add(claw.hull, tan); add(claw.dark, k.dark); add(claw.steel, pale); add(claw.yellow, k.yellow);
 
     // A gantry on each side, with a railing, crates and people, and banners hanging under it.
     const floor: T.BufferGeometry[] = [], rails: T.BufferGeometry[] = [], crates: T.BufferGeometry[] = [], chains: T.BufferGeometry[] = [], hazard: T.BufferGeometry[] = [], gy = 4.35;
@@ -130,7 +119,7 @@ export class EagleBay {
       hazard.push(block(s * 4.6, gy - 0.2, -4.63, 1.1, 0.16, 0.05, 0.01), block(s * 7.2, gy - 0.2, -4.63, 1.1, 0.16, 0.05, 0.01));
       crates.push(block(s * 6.5, gy + 0.75, -7.6, 1.9, 1.5, 1.4, 0.06), block(s * 4.9, gy + 0.45, -8.2, 1, 0.9, 1, 0.05));
       for (const [x, l] of [[2.95, 3.4], [3.12, 2.7]]) for (let i = 0; i < l / 0.17; i++) { const g = new T.TorusGeometry(0.075, 0.026, 5, 9).toNonIndexed(); g.deleteAttribute('uv'); chains.push(g.scale(0.75, 1.3, 1).rotateY((i % 2) * Math.PI / 2).translate(s * x, gy - 0.2 - i * 0.17, -4.7)); }
-      for (const [x, z, w, l] of [[3.95, -4.5, 1.15, 4.4], [6.15, -4.5, 1.15, 4.4], [3.0, -12, 1.5, 7]]) {
+      for (const [x, z, w, l] of [[3.95, -4.5, 1.15, 4.4], [6.15, -4.5, 1.15, 4.4], [5.4, -12, 1.5, 7]]) {
         const b = new T.Mesh(new T.PlaneGeometry(w, l), cloth); b.position.set(s * x, (z < -10 ? 6 : gy - 0.35) - l / 2, z); group.add(b);
         crates.push(block(s * x, b.position.y + l / 2, z, w + 0.2, 0.14, 0.16, 0.03), block(s * x, b.position.y - l / 2, z, w + 0.06, 0.1, 0.1, 0.02));
       }
@@ -140,7 +129,7 @@ export class EagleBay {
     // Down below: a floor, racks of bombs in rows, and one big bright door at the far end.
     const ground = new T.Mesh(new T.PlaneGeometry(26, 32).rotateX(-Math.PI / 2).translate(0, PIT, LIP - 16), dim); group.add(ground);
     const casings: T.BufferGeometry[] = [], bands: T.BufferGeometry[] = [], racks: T.BufferGeometry[] = [];
-    for (const [z, y] of [[-7.6, PIT + 0.5], [-10.4, PIT + 1], [-13.4, PIT + 1.5], [-16.6, PIT + 2]]) {
+    for (const [z, y] of [[-7.6, -2.9], [-10.4, -2.4], [-13.4, -1.8], [-16.6, -1.2]]) {
       for (let i = -5; i <= 5; i++) {
         const put = (g: T.BufferGeometry) => g.rotateZ(Math.PI / 2).rotateX(-0.42).translate(i * 0.86 + (z % 2 ? 0.2 : 0), y, z);
         casings.push(put(turned([[0, 0], [0, 0.2], [0.5, 0.33], [1.6, 0.34], [2.2, 0.22], [2.5, 0]], 0, 0, 12)));
@@ -153,7 +142,7 @@ export class EagleBay {
 
     const end = new T.MeshBasicNodeMaterial({ fog: false });
     end.colorNode = Fn(() => {
-      const p = positionWorld, d = vec2(p.x, p.y.sub(3.2)).length(), ring = smoothstep(0.16, 0.03, d.sub(3.5).abs()).add(smoothstep(0.1, 0.02, d.sub(2.5).abs()).mul(0.6));
+      const p = positionWorld, d = vec2(p.x, p.y.sub(DOOR_Y)).length(), ring = smoothstep(0.16, 0.03, d.sub(5).abs()).add(smoothstep(0.1, 0.02, d.sub(3.6).abs()).mul(0.6));
       const haze = patches(vec2(p.x.mul(0.03).add(time.mul(0.004)), p.y.mul(0.04))).mul(0.35).add(0.75);
       return mix(vec3(0.02, 0.023, 0.035), vec3(0.052, 0.062, 0.108), smoothstep(16, 1, d)).mul(haze).add(vec3(0.75, 0.85, 1.25).mul(d.mul(-0.52).exp().mul(1.5).add(ring.mul(0.3))));
     })();
@@ -208,7 +197,7 @@ export class EagleBay {
     group.add(this.dust);
 
     // People: two at the rails looking on, one walking his rounds.
-    for (const [who, x, z, turn] of [[0, -3.75, -5.35, Math.PI - 0.5], [3, 5.05, -5.3, Math.PI + 0.6], [1, 7, -5.6, Math.PI + 0.2]]) {
+    for (const [who, x, z, turn] of [[0, -4.6, -5.35, Math.PI - 0.5], [3, 5.05, -5.3, Math.PI + 0.6], [1, 7, -5.6, Math.PI + 0.2]]) {
       const p = new Person(who); p.stroll(Math.PI / 2 + 0.4 * who, who === 3);
       p.body.position.set(x, gy, z); p.body.rotation.y = turn;
       group.add(...still(p.body));
@@ -229,3 +218,55 @@ export class EagleBay {
     this.walker.stroll(t * pace * 4.2, false);
   }
 }
+
+/**
+ * The crane that holds the Eagle: a carriage on the roof rail, a mast down to
+ * a head with two drums on its shoulders, a beam back over the plane, and two
+ * long legs that reach down and in under its nose. z 0 is straight over the
+ * middle of the plane.
+ */
+export class Crane {
+  readonly group = new T.Group();
+  private head = new T.Group();
+  private mast: T.Mesh;
+  private legs: T.Group[] = [];
+
+  constructor(k: Kit) {
+    const tan = finish(0x4a493f, { rough: 0.56, metal: 0.4, worn: 0.35 }), pale = finish(0x6a6d6b, { rough: 0.45, metal: 0.55, worn: 0.25 }), ocher = finish(0x9a6d12, { rough: 0.55, metal: 0.2, worn: 0.5 });
+    const put = (to: T.Object3D, parts: T.BufferGeometry[], m: T.Material) => { const o = new T.Mesh(mergeGeometries(parts)!, m); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
+    const wheels = SIDES.flatMap((s) => [-0.9, 0.9].map((z) => turned([[-0.12, 0], [-0.12, 0.3], [0.12, 0.3], [0.12, 0]], 0, 0, 18).translate(s * 1.85, RAIL - 0.42, CLAW.z + z)));
+    put(this.group, [block(0, RAIL - 0.55, CLAW.z, 4.3, 0.42, 2.5, 0.08), block(0, RAIL - 0.95, CLAW.z, 1.5, 0.5, 1.5, 0.08)], tan);
+    put(this.group, wheels, k.dark);
+    put(this.group, SIDES.map((s) => block(s * 1.6, RAIL - 0.55, CLAW.z + 1.27, 0.7, 0.2, 0.04, 0.01)), k.yellow);
+    this.mast = put(this.group, [block(0, -0.5, CLAW.z, 0.62, 1, 0.62, 0.06), ...SIDES.map((s) => block(s * 0.42, -0.5, CLAW.z, 0.1, 1, 0.16, 0.02))], pale);
+    this.mast.position.y = RAIL - 1;
+
+    const { head } = this, y = CLAW.y, z = CLAW.z;
+    const cutOff = (w: number, h: number, c: number): Point[] => [[-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c]].map(([x, q]) => ({ x, y: q + y }));
+    const drum = (s: number, steps: [number, number][]) => turned(steps, 0, 0, 26).rotateY(-Math.PI / 2).translate(s * 1.62, y + 0.42, z + 0.25);
+    put(head, [plate(cutOff(1.5, 0.5, 0.26), 1, z, 0.08), block(0, y + 0.75, z, 1, 0.7, 0.9, 0.08), block(0, y + 1.05, z + 2.6, 0.5, 0.4, 5.4, 0.06), ...SIDES.map((s) => drum(s, [[-0.6, 0], [-0.6, 0.5], [0.42, 0.5], [0.5, 0.46], [0.5, 0.36], [0.38, 0.34], [0.38, 0]]))], tan);
+    put(head, [plate(cutOff(1.1, 0.3, 0.18), 0.14, z + 0.52, 0.04), ...SIDES.map((s) => block(s * 1.95, y - 0.12, z, 0.7, 0.42, 0.6, 0.08))], k.dark);
+    put(head, SIDES.flatMap((s) => [drum(s, [[0.38, 0], [0.46, 0], [0.46, 0.13], [0.38, 0.15]]), drum(s, [[0.4, 0.22], [0.44, 0.22], [0.44, 0.27], [0.4, 0.27]])]), pale);
+    put(head, SIDES.map((s) => turned([[-0.12, 0], [-0.12, 0.17], [0.12, 0.17], [0.12, 0]], 0, 0, 16).rotateY(-Math.PI / 2).translate(s * CLAW.wide, y - 0.12, z + 0.4)), k.yellow);
+    for (const s of SIDES) {
+      const leg = new T.Group(), foot: [number, number, number] = [-s * (CLAW.wide - 0.3), CLAW.grip.y - y, CLAW.grip.z - z];
+      const part = (u: number, out = 0): [number, number, number] => [foot[0] * u + s * out, foot[1] * u - out * 0.6, foot[2] * u];
+      leg.position.set(s * CLAW.wide, y, z);
+      put(leg, [bar([0, 0, 0], part(0.96), 0.12, 12), bar(part(0.12, 0.2), part(0.6, 0.16), 0.055)], pale);
+      put(leg, [block(...part(0.55), 0.36, 0.5, 0.36, 0.05), block(...part(0.98), 0.34, 0.26, 0.9, 0.05)], k.dark);
+      put(leg, [block(...part(1), 0.36, 0.1, 0.96, 0.03), bar(part(0.24), part(0.36), 0.135, 12)], ocher);
+      head.add(leg); this.legs.push(leg);
+    }
+    this.group.add(head);
+  }
+
+  /** `along` is how far down the rail it is, `open` lets go, and `up` is how far the head is hoisted. */
+  set(along: number, open: number, up: number): void {
+    this.group.position.z = along;
+    this.head.position.y = up;
+    this.mast.scale.y = RAIL - 1 - (CLAW.y + 0.9 + up);
+    this.legs.forEach((leg, i) => { leg.rotation.z = SIDES[i] * open * 1.9; });
+  }
+}
+/** Where the head of the crane is, how far apart its shoulders are, and where the legs meet under the nose. */
+const CLAW = { y: 7.1, z: -4.5, wide: 2.2, grip: { y: 5.72, z: -2.5 } };
