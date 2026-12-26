@@ -42,7 +42,7 @@ const wording = (pay: Pay): Record<Pay['lines'][number]['for'], string> => ({
 
 interface Props {
   pay: Pay;
-  /** Over the menu it says what it is for. On the console, the line under the windows does. */
+  /** Over the menu it says what it is for. On the console, the line under the windows does, except for an extraction. */
   title?: string;
   /** Why nothing was paid, if nothing was. */
   excuse: string;

@@ -16,6 +16,8 @@ Eagle-1 herself is one shared model (`src/scene/eagle1.ts`), shaped after the pi
 
 The Patriot Exosuit and the Gunner FRV come by Pelican, and you fly it. Steer to the blue light with your left thumb, hold it over the ring in the wind, hold Lower until the vehicle stands, and then Release. Your right thumb shoots the bots with the cannon under the nose, but it cannot shoot and lower at once. Then the diver climbs in and uses what you brought.
 
+After every eight calls the squad wants to go home, and Frank flies the Pelican down with nothing in it. The clock says three minutes; you find out why. Hold a thumb anywhere to make Frank take the stick, and drag to steer around the mountains. Let go, and he returns to his to-do list: tea, the goldfish, knitting, the anthem, a nap. He does not land until the list is done, so give him every second you can, but be at the stick when a mountain is near or when a diver calls on video. A hit, or being seen, starts that chore over. On Recruit nobody counts down, and the clock only shows how long the squad has been standing there. "Extraction" on the start sheet flies it on its own. The rules are in `src/game/frank.ts`, the two views in `src/scene/skies.ts` and `src/scene/cabin.ts`.
+
 The other green and yellow pods launch by themselves.
 
 The Machine Gun Sentry (green) has to learn who to shoot first. Steel plates of bots and divers come up on the ship's firing range: tap the bots, leave the divers. Then the whole line-up comes up at once and the sentry shoots by itself, by what you taught it. Shoot a diver and it holds a grudge; let a kind of bot go and it does not know it.

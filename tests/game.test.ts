@@ -140,7 +140,7 @@ describe('locking a tile', () => {
 describe('pods', () => {
   it('launches for supplies and lands after the fall time', () => {
     const g = gameAsking('resupply');
-    while (g.drops.length) g.advance(0.1); // from the calls before this one
+    while (g.drops.length || g.leaving || g.away) g.advance(0.1); // from the calls before this one, and an extraction if it is time for that
     const { x, id } = g.active;
     finish(g);
     const drop = g.drops.find((d) => d.requestId === id)!;
