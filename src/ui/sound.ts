@@ -48,6 +48,10 @@ export function listenForTaps(): () => void {
   };
 }
 
+/** The drop's sounds go through a fader of their own, so skipping it cuts them off. */
+let fader: { ctx: AudioContext; level: GainNode } | null = null, dropping = false;
+const into = (): GainNode => (dropping && fader?.ctx === ctx ? fader.level : out);
+
 function tone(freq: number, to: number, at: number, len: number, type: OscillatorType, level: number) {
   if (!ctx || muted) return;
   const t = ctx.currentTime + at;
@@ -59,7 +63,7 @@ function tone(freq: number, to: number, at: number, len: number, type: Oscillato
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(level, t + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  o.connect(g).connect(out);
+  o.connect(g).connect(into());
   o.start(t);
   o.stop(t + len + 0.02);
 }
@@ -121,7 +125,7 @@ function rush(from: number, to: number, at: number, len: number, level: number) 
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(level, t + 0.03);
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  src.connect(f).connect(g).connect(out);
+  src.connect(f).connect(g).connect(into());
   src.start(t);
 }
 
@@ -363,6 +367,32 @@ export function playLaunch(): void {
   rush(2600, 260, 0.1, 1.5, 0.3);
 }
 
+/** The moments of the squad's drop. See SHOTS in scene/drop.ts for when they come. */
+export type DropCue = 'press' | 'pod' | 'burn' | 'cloud' | 'fall' | 'brake' | 'near' | 'hit';
+export function playDrop(cue: DropCue): void {
+  if (!ctx || muted) return;
+  if (cue === 'press' || fader?.ctx !== ctx) { const level = ctx.createGain(); level.connect(out); fader = { ctx, level }; }
+  dropping = true;
+  switch (cue) {
+    case 'press': // a heavy switch, two blasts of the horn, and the drive for the hatches
+      tone(140, 46, 0, 0.16, 'square', 0.3); rush(3200, 300, 0, 0.18, 0.3);
+      for (const at of [0.22, 0.78]) { tone(311, 305, at, 0.36, 'sawtooth', 0.09); tone(233, 229, at, 0.36, 'sawtooth', 0.09); }
+      rush(140, 900, 0.1, 1.8, 0.22); break;
+    case 'pod': tone(120, 30, 0, 0.38, 'square', 0.26); rush(3600, 180, 0.02, 1.1, 0.42); break;
+    case 'burn': rush(500, 1300, 0, 4.7, 0.5); rush(160, 260, 0, 4.7, 0.7); tone(52, 40, 0, 4.4, 'sawtooth', 0.09); break;
+    case 'cloud': rush(2600, 5200, 0, 1.7, 0.13); break;
+    case 'fall': rush(900, 3400, 0, 1.6, 0.42); tone(1500, 620, 0, 3.3, 'sine', 0.035); break;
+    case 'brake': tone(88, 28, 0, 0.6, 'square', 0.34); rush(5200, 700, 0, 2.05, 0.6); rush(240, 120, 0, 2.05, 0.6); break;
+    case 'near': tone(90, 34, 0, 0.4, 'square', 0.14); rush(700, 90, 0, 0.7, 0.4); break;
+    case 'hit': tone(70, 21, 0, 1.3, 'square', 0.5); tone(150, 32, 0, 0.3, 'sawtooth', 0.35); rush(4200, 50, 0, 2.4, 1); rush(1600, 400, 0.3, 1.4, 0.16);
+  }
+  dropping = false;
+}
+export function hushDrop(): void {
+  if (fader && fader.ctx.state !== 'closed') fader.level.gain.setTargetAtTime(0, fader.ctx.currentTime, 0.08);
+  fader = null;
+}
+
 /** The slip is filed: `coins` ticks as the total runs up, and a bell. */
 export function playBanked(coins: number): void {
   for (let i = 0; i < coins; i++) tone(1300 + i * 70, 1250 + i * 70, i * 0.055, 0.035, 'square', 0.05);
@@ -486,6 +516,21 @@ export function play(e: GameEvent, step = 0): void {
     case 'ammo-no': [0, 0.13].forEach((t) => tone(165, 150, t, 0.11, 'sawtooth', 0.16)); return rush(1500, 200, 0, 0.12, 0.35);
     case 'eagle-full': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.12 + i * 0.08, 0.2, 'triangle', 0.16)); return;
     case 'eagle-off': rush(260, 3400, 0, 0.55, 0.5); rush(3200, 70, 0.4, 2, 0.85); return tone(70, 34, 0.1, 1.4, 'sawtooth', 0.18);
+    case 'frank-off': tone(120, 95, 0, 0.09, 'square', 0.16); return rush(400, 1800, 0, 0.9, 0.2);
+    case 'frank-list': case 'frank-back': tone(620, 420, 0, 0.09, 'triangle', 0.1); return rush(900, 300, 0, 0.12, 0.12); // a sigh of leather
+    case 'frank-grab': tone(210, 120, 0, 0.07, 'square', 0.14); return rush(2600, 500, 0, 0.08, 0.26); // both hands on the stick
+    case 'chore-done': [784, 988, 1318].forEach((f, i) => tone(f, f, i * 0.07, 0.16, 'triangle', 0.16)); return;
+    case 'list-done': [523, 659, 784, 1047, 1318].forEach((f, i) => tone(f, f, i * 0.08, 0.2, 'triangle', 0.17)); return rush(400, 6000, 0.35, 1.4, 0.4); // and there it goes
+    case 'time-up': [0, 0.22].forEach((t) => tone(330, 300, t, 0.16, 'square', 0.12)); return rush(400, 6000, 0.35, 1.4, 0.4);
+    case 'ring': [0, 0.12, 0.45, 0.57].forEach((t, i) => tone(i % 2 ? 1175 : 940, i % 2 ? 1175 : 940, t, 0.1, 'triangle', 0.2)); return;
+    case 'call-on': rush(5200, 2600, 0, 0.12, 0.2); return tone(1400, 1400, 0, 0.05, 'square', 0.07);
+    case 'call-ok': return tone(880, 1175, 0, 0.12, 'triangle', 0.14);
+    case 'call-caught': [392, 370, 349, 294].forEach((f, i) => tone(f, i === 3 ? f * 0.93 : f, i * 0.2, i === 3 ? 0.7 : 0.18, 'sawtooth', 0.09)); return; // the sad trombone
+    case 'peak-near': [0, 0.16, 0.32, 0.48].forEach((t) => tone(t % 0.32 ? 660 : 880, t % 0.32 ? 660 : 880, t, 0.12, 'square', 0.09)); return;
+    case 'peak-past': return rush(300, 2600, 0, 0.35, 0.3);
+    case 'peak-hit': rush(2200, 50, 0, 1.1, 0.85); tone(95, 28, 0, 0.7, 'square', 0.32); [0.12, 0.3, 0.41, 0.56].forEach((t, i) => tone(640 - i * 90, 400, t, 0.06, 'square', 0.08)); return; // rock, then crockery
+    case 'touchdown': rush(1400, 60, 0.9, 0.9, 0.6); return tone(88, 30, 0.95, 0.4, 'square', 0.3);
+    case 'ramp': tone(90, 140, 0, 0.8, 'sawtooth', 0.07); rush(700, 300, 0, 0.8, 0.2); return tone(80, 40, 0.85, 0.2, 'square', 0.24);
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
     case 'paid': case 'unpaid': // the printer feeds it out a line at a time, then the stamp comes down
       for (let i = 0; i < 6; i++) { rush(5200, 2600, i * 0.065, 0.05, 0.13); tone(390 + (i % 2) * 60, 380, i * 0.065, 0.045, 'square', 0.035); }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DIFFICULTIES, SHARED, type DifficultyId } from '../game/config';
+import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from '../game/config';
 import { Game, type GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { LaserRun } from '../game/laser';
@@ -21,6 +21,7 @@ import { Rack, type RackHandle } from './Rack';
 import { CartView } from './CartView';
 import { DrillView } from './DrillView';
 import { RearmView } from './RearmView';
+import { FrankView } from './FrankView';
 import { schooling } from './drill';
 import { WireView } from './WireView';
 import { charged } from './wire';
@@ -31,9 +32,10 @@ import { packing } from './loading';
 import { Captions } from './Captions';
 import { StrikeView } from './StrikeView';
 import { report } from './strikes';
+import { DropView, IDS } from './DropView';
 import { FETCHED, ftl } from '../boot/ftl';
 import { listenForTaps, play, playJump, playLaunch, playMarch, readyMarch, setMuted } from './sound';
-import { begin as speak, comment, hush } from './voice';
+import { announce, begin as speak, comment, hush } from './voice';
 
 const LEVELS = Object.keys(DIFFICULTIES) as DifficultyId[];
 const KEYBOARD: Record<string, Arrow> = {
@@ -69,8 +71,10 @@ export function App() {
   /** Which one, and the shift that waits meanwhile, if there is one. */
   const played = useRef<string | null>(null), waiting = useRef<Game | null>(null);
   const opened = useRef(false);
-  /** On the way here: behind the loading screen, in the jump, then looking out for a moment, and then the menu. */
-  const [trip, setTrip] = useState<'away' | 'jumping' | 'landing' | 'done'>(ftl ? 'away' : 'done');
+  /** On the way here: behind the loading screen, in the jump, on the bridge with the squad still in its pods, watching them go down, and then the menu. */
+  const [trip, setTrip] = useState<'away' | 'jumping' | 'ready' | 'dropping' | 'done'>(ftl ? 'away' : 'done');
+  const clip = useRef<{ time: number } | null>(null);
+  const [landed, setLanded] = useState(false);
   const running = sheet === null;
   /** The slip on its way to the others. The total on the screen waits for it. */
   const [slip, setSlip] = useState<Pay | null>(null);
@@ -91,10 +95,16 @@ export function App() {
     if (!ftl) return;
     const late = setTimeout(() => ftl!.load(1), 20000);
     const jump = () => { playJump(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2.7); setTrip('jumping'); };
-    const arrive = () => { setTrip('landing'); ftl!.clear(); setTimeout(() => setTrip('done'), 1500); };
+    const arrive = () => { setTrip('ready'); ftl!.clear(); announce('squad'); };
     addEventListener('ftl-jump', jump); addEventListener('ftl-arrive', arrive);
     return () => { clearTimeout(late); removeEventListener('ftl-jump', jump); removeEventListener('ftl-arrive', arrive); };
   }, [progress]);
+  const launch = () => {
+    if (!stage || matchMedia('(prefers-reduced-motion: reduce)').matches) { playLaunch(); return setTrip('done'); }
+    clip.current = { time: 0 };
+    setTrip('dropping');
+  };
+  const down = () => { clip.current = null; setLanded(true); setTrip('done'); announce('landed'); };
   const shift = practice.current ? waiting.current : underway(game) ? game : null;
   const menu = sheet === 'start' || (sheet === 'codes' && !shift);
   useEffect(() => { playMarch(menu && trip !== 'away'); }, [menu, trip]);
@@ -163,12 +173,19 @@ export function App() {
     if (!running) return;
     // During a mini-game the same keys steer for as long as they are held.
     const held = new Set<Arrow>();
-    const steer = () => { if (game.wire) game.wire.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
-    const lift = (e: KeyboardEvent) => { if (game.run instanceof PelicanRun) { if (e.key === 'Enter' || e.key === ' ') game.run.lowering = false; if (/^f$/i.test(e.key)) { game.run.trigger = false; game.run.target = null; } } const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
+    let space = false; // makes Frank fly without steering
+    const steer = () => { if (game.frank) { game.frank.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (held.size) game.frank.hold(true); else if (!space) game.frank.hold(false); } if (game.wire) game.wire.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
+    const lift = (e: KeyboardEvent) => { if (space && (e.key === ' ' || e.key === 'Enter')) { space = false; steer(); } if (game.run instanceof PelicanRun) { if (e.key === 'Enter' || e.key === ' ') game.run.lowering = false; if (/^f$/i.test(e.key)) { game.run.trigger = false; game.run.target = null; } } const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
     window.addEventListener('keyup', lift);
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (game.frank) { // held down, he flies
+        if (dir === 'left' || dir === 'right') { e.preventDefault(); held.add(dir); steer(); }
+        else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); space = true; game.frank.hold(true); }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
       if (game.cart) {
         const boxes = document.querySelectorAll<HTMLButtonElement>('.ask button');
         if (e.key === 'Escape') setSheet('paused');
@@ -275,14 +292,14 @@ export function App() {
   const { stats } = game;
   const paper = slip && !game.away && (
     <PaySlip key={`${game.seed}.${slip.requestId}`} pay={slip} onFiled={() => setSlip(null)}
-      title={slip.practice ? 'Practice, at half pay' : undefined} excuse={slip.grade === 'rejected' ? 'Wrong order.' : 'Nothing to pay for.'} />
+      title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : 'Extraction'} excuse={slip.grade === 'rejected' ? 'Wrong order.' : 'Nothing to pay for.'} />
   );
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.errorLeft ? ' crashed' : ''}`}>
-      <Bridge game={game} paused={!running && trip !== 'landing'} view={view} pulse={pulse} onStage={setStage} onBuilt={built} />
+    <main className={`console${running ? '' : ' covered'}${trip === 'ready' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.frank ? ' franking' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+      <Bridge game={game} paused={!running && trip !== 'ready'} early={trip !== 'done'} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
@@ -293,6 +310,12 @@ export function App() {
         <button type="button" onClick={() => setSheet('paused')}>Pause</button>
       </header>
 
+      {(trip === 'ready' || trip === 'dropping') && (
+        <section className="launch" aria-label="Launch">
+          <ul>{SQUAD.slice(0, 4).map((name, i) => <li key={name} className={`p${i + 1}`}><b>{IDS[i]}</b><span>{name}</span></li>)}</ul>
+          <button type="button" autoFocus onClick={launch} disabled={trip !== 'ready'}>Launch</button>
+        </section>
+      )}
       <nav className="requests" aria-label="Requests">
         {game.requests.map((r) => {
           const s = byId.get(r.stratagemId)!;
@@ -368,6 +391,9 @@ export function App() {
 
       {stage && <RearmView game={game} hangar={stage.hangar} paused={!running} onPause={() => setSheet('paused')} />}
 
+      {stage && <FrankView game={game} cutaway={stage.frank} paused={!running} onPause={() => setSheet('paused')} />}
+      {trip === 'dropping' && clip.current && <DropView clip={clip.current} onDone={down} />}
+      {landed && trip === 'done' && <div className="touchdown" aria-hidden="true" />}
       <Captions />
       {slip?.practice && paper}
       {sheet && trip === 'done' && (

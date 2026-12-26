@@ -4,6 +4,7 @@ import { Game } from '../game/game';
 import { STRATAGEMS } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
 import { schooling } from './drill';
+import { landing } from './FrankView';
 import { iconFor } from './icons';
 import { packing } from './loading';
 import { Purse } from './PaySlip';
@@ -13,6 +14,7 @@ import { report } from './strikes';
 /** Games that no code calls for. They have their own group at the end of the list. */
 export const BONUS: { id: string; name: string; icon: string; start: (g: Game) => void }[] = [
   { id: 'rearm', name: 'Eagle reload', icon: 'eagle-rearm.svg', start: (g) => g.practiceRearm() },
+  { id: 'frank', name: 'Extraction, with Frank', icon: 'extraction.svg', start: (g) => g.practiceFrank() },
 ];
 
 /** Starts whatever a row of the list stands for. */
@@ -30,6 +32,7 @@ function outcome(g: Game): [string, string] | null {
   if (g.lastWire) return [`${g.lastWire.wired} of ${g.lastWire.total} coils`, `, ${g.lastWire.zaps === 1 ? '1 shock' : `${g.lastWire.zaps} shocks`}`];
   if (g.lastMines) return [`${g.lastMines.placed} of ${g.lastMines.total} mines`, g.lastMines.dropped ? `, ${g.lastMines.dropped} dropped` : ', none dropped'];
   if (g.lastRearm) return [`${g.lastRearm.loaded} of ${g.lastRearm.total} loads`, `, ${stocked(g.lastRearm)}`];
+  if (g.lastFlight) return [landing(g.lastFlight).title.replace(/\.$/, ''), ''];
   return null;
 }
 
@@ -89,7 +92,7 @@ export function Codes({ game, played, level, purse, canPlay, back, onLevel, onPl
           </div>
         </>}
       </div>
-      <div className="list" ref={list} onScroll={(e) => { scrolled = e.currentTarget.scrollTop; }}>
+      <div className="shelf" ref={list} onScroll={(e) => { scrolled = e.currentTarget.scrollTop; }}>
         <ul>
           {STRATAGEMS.map((s) => row(s.id, s.name, s.icon, s.beam, canPlay && Game.playable(s),
             <span className="code">{s.code.map((a, i) => <ArrowGlyph key={i} dir={a} />)}</span>))}

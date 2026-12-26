@@ -23,6 +23,10 @@ if (process.env.JUMP) for (const w of process.env.JUMP.split(',').map(Number)) {
 await page.click('#ftl-go');
 await page.waitForSelector('#ftl', { state: 'detached', timeout: 40000 });
 await page.screenshot({ path: `shots/${name}-landing.png` });
-await page.waitForSelector('.card'); await new Promise((r) => setTimeout(r, 900));
+await page.waitForSelector('.launch button'); await new Promise((r) => setTimeout(r, 900));
+await page.screenshot({ path: `shots/${name}-bridge.png` });
+await page.click('.launch button');
+for (const shot of ['away', 'burn', 'fall']) { await page.waitForSelector(`.plunge.${shot}`, { timeout: 120000 }); await page.screenshot({ path: `shots/${name}-${shot}.png` }); }
+await page.waitForSelector('.card', { timeout: 120000 }); await new Promise((r) => setTimeout(r, 900));
 await page.screenshot({ path: `shots/${name}-menu.png` });
 await browser.close();

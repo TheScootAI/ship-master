@@ -55,13 +55,13 @@ const blades = (() => {
   t.anisotropy = 4;
   return t;
 })();
-const noise = (at: Vec2, meters: number) => texture(mottle, at.div(meters));
+export const noise = (at: Vec2, meters: number) => texture(mottle, at.div(meters));
 
-const toEye = () => cameraPosition.sub(positionWorld).normalize();
+export const toEye = () => cameraPosition.sub(positionWorld).normalize();
 /** How much a look this way is into the sun. */
 const intoSun = (dir: Vec3): Float => dir.xz.normalize().dot(sunward.xz.normalize()).mul(0.5).add(0.5);
 /** The color of far-off air. */
-const air = (dir: Vec3): Vec3 => mix(vec3(0.27, 0.36, 0.46), vec3(0.92, 0.62, 0.37), intoSun(dir).pow(4).mul(0.72));
+export const air = (dir: Vec3): Vec3 => mix(vec3(0.27, 0.36, 0.46), vec3(0.92, 0.62, 0.37), intoSun(dir).pow(4).mul(0.72));
 
 /** Haze over distance, thicker down in the valleys. */
 export const hazeOver = Fn(() => {
@@ -89,7 +89,7 @@ const glareOn = (normal: Vec3): Vec3 => {
 };
 
 /** What light does to a surface. `open` is 0 where something keeps the sun off it. */
-const light = (open: Float | number = 1, wrap = 0): Vec3 => {
+export const light = (open: Float | number = 1, wrap = 0): Vec3 => {
   const cloud = smoothstep(0.47, 0.62, noise(positionWorld.xz.add(time.mul(5)), 1500).g).mul(0.62).oneMinus();
   const sun = normalWorld.dot(sunward).add(wrap).div(1 + wrap).max(0).mul(open).mul(cloud);
   return SUNLIGHT.mul(sun).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
@@ -184,6 +184,15 @@ export const paint = Fn(() => {
   const fire = vec3(1, 0.4, 0.09).mul(blaze.mul(3).div(away.mul(0.006).add(1))).mul(normalWorld.dot(to.div(away.max(1))).add(0.12).max(0));
   return mix(mix(coat.mul(light().sub(glareOn(normalWorld))).mul(soot), glass, canopy).mul(blaze.mul(0.6).oneMinus()).add(fire).add(shine(36, 0.16)).add(vec3(0.4, 0.5, 0.62).mul(rim).mul(0.3)), vec3(4, 1.5, 0.4), hot);
 });
+/** Eagle-1's jet: `coat` is her paint, chips and all, and `skin` how glossy it is or how it glows. */
+export const jetPaint = (coat: T.Node<'vec4'>, skin: T.Node<'vec4'>) => Fn(() => {
+  const p = positionLocal, eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().pow(4), gloss = skin.a.min(1), glow = smoothstep(1.2, 1.6, skin.a), blaze = glare.power.div(26).min(1);
+  const soot = smoothstep(0.62, 0.3, texture(mottle, p.xz.mul(0.09)).r.add(p.z.mul(-0.022))).mul(0.85).mul(burnt).oneMinus();
+  const to = glare.at.sub(positionWorld), away = to.length(), fire = vec3(1, 0.4, 0.09).mul(blaze.mul(3).div(away.mul(0.006).add(1))).mul(normalWorld.dot(to.div(away.max(1))).add(0.12).max(0));
+  const sky = mix(vec3(0.17, 0.14, 0.1), vec3(0.62, 0.7, 0.8), smoothstep(-0.25, 0.45, eye.negate().reflect(normalWorld).y));
+  const lit = coat.rgb.mul(light().sub(glareOn(normalWorld))).mul(soot).add(sky.mul(rim.mul(0.55).add(coat.a.mul(0.16)).add(smoothstep(0.92, 1, gloss).mul(0.4)).add(0.035)).mul(gloss));
+  return vec4(mix(lit.mul(blaze.mul(0.6).oneMinus()).add(fire).add(shine(36, 0.2).mul(gloss)), skin.rgb.mul(skin.a), glow), 1);
+})();
 /**
  * The Pelican and what it brings: worn paint in the colors of its plates, dirt in long
  * streaks, bright metal on the edges, and lamps. `skin` holds the color, then the gloss

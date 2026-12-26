@@ -259,3 +259,18 @@ export const MINES: Record<DifficultyId, { seconds: number; turn: number; empty:
   standard: { seconds: 24, turn: 7.5, empty: 6, backs: 0 },
   veteran: { seconds: 26, turn: 6.2, empty: 8, backs: 2 },
 };
+
+/** A squad has done its job, and wants to go home, after this many calls. */
+export const EXTRACT_AFTER = 8;
+/** What the clock says when a Pelican is called for an extraction. */
+export const EXTRACT_CLOCK = 180;
+/**
+ * Frank's flight to an extraction: real seconds until the clock runs out (Recruit has none), what is on his list
+ * (`chores` long, `each` seconds apiece), how far ahead a peak shows, how long a call rings,
+ * and how long he is left in peace between two interruptions.
+ */
+export const FLIGHT: Record<DifficultyId, { seconds: number; chores: number; each: number; ahead: number; ring: number; peace: [number, number]; wide: number }> = {
+  recruit: { seconds: Infinity, chores: 3, each: 4.6, ahead: 4.2, ring: 2.4, peace: [2.3, 3.1], wide: 1.7 },
+  standard: { seconds: 38, chores: 4, each: 3.8, ahead: 3, ring: 1.25, peace: [1.8, 2.6], wide: 2 },
+  veteran: { seconds: 34, chores: 5, each: 2.8, ahead: 2.5, ring: 0.9, peace: [1.5, 2.4], wide: 2.3 },
+};

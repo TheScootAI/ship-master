@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu';
-import { Fn, float, mx_noise_float, smoothstep, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, float, mx_noise_float, smoothstep, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOMBS, FALL, type EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
-import { burnt, paint } from './daylight';
+import { burnt, jetPaint, paint } from './daylight';
+import { eagle1Shape, MOUNTS, NOZZLE, SHADOW, WING, worn } from './eagle1';
 import { smooth } from './planet';
 
 const HIGH = 40; // meters up
@@ -45,50 +46,22 @@ function loft(slices: [number, number, number, number][], temp: number, shift = 
 }
 const mirror = (points: Outline): Outline => points.map(([x, z]) => [-x, z]);
 
-/** Eagle-1's jet: broad cranked wings, two engines, two leaning tails. Nose to -z, in meters. */
-function jet(): T.BufferGeometry {
-  const wing: Outline = [[0.8, -2.6], [2.5, -0.5], [6.2, 2], [6.5, 3.1], [5.2, 3.3], [2.6, 2.7], [0.8, 3]];
-  const flap: Outline = [[2.7, 2.15], [5.1, 2.7], [5.1, 3.2], [2.7, 2.65]], stripe: Outline = [[4.1, 0.75], [4.7, 1.15], [4.7, 2.95], [4.1, 2.85]];
-  const tip: Outline = [[5.9, 1.95], [6.25, 2.1], [6.45, 3.05], [6.05, 3.1]], back: Outline = [[1.5, 3.9], [3.7, 5.2], [3.8, 6], [1.5, 5.7]];
-  const parts = [
-    loft([[-7.2, 0.06, -0.02, -0.12], [-5.8, 0.42, 0.28, -0.34], [-3.6, 0.8, 0.72, -0.55], [-1, 1.05, 0.95, -0.62], [2.4, 1.1, 0.8, -0.55], [5, 0.7, 0.5, -0.3]], 0.56),
-    loft([[-5, 0.12, 0.4, 0.2], [-4, 0.42, 1.02, 0.4], [-2.6, 0.46, 1.3, 0.6], [-0.9, 0.2, 1, 0.7]], 0.22), // canopy
-    loft([[-0.8, 0.13, 1.06, 0.8], [2, 0.13, 1.16, 0.7], [4.6, 0.08, 0.7, 0.4]], 0.9), // spine
-  ];
-  for (const s of [1, -1]) {
-    const side = (o: Outline) => (s > 0 ? o : mirror(o));
-    parts.push(
-      slab(side(wing), 0.2, 0.44), slab(side(flap), 0.27, 0.33), slab(side(stripe), 0.24, 0.92), slab(side(tip), 0.34, 0.95), slab(side(back), 0.16, 0.48),
-      loft([[-1.9, 0.42, 0.52, -0.34], [0, 0.6, 0.72, -0.5], [3.4, 0.64, 0.7, -0.5], [5.3, 0.5, 0.52, -0.36]], 0.62, s * 1.42), // engine
-      loft([[-1.95, 0.32, 0.42, -0.24], [-1.9, 0.32, 0.42, -0.24]], 0.12, s * 1.42),
-      heat(new T.CylinderGeometry(0.52, 0.47, 0.55, 14, 1, true).rotateX(Math.PI / 2).translate(s * 1.42, 0.08, 5.5), 0.34), // nozzle: a cool rim around a hot throat
-      heat(new T.CircleGeometry(0.42, 14).translate(s * 1.42, 0.08, 5.45), 1.55),
-      heat(new T.ExtrudeGeometry(new T.Shape([[2.6, 0], [4.6, 2.5], [5.7, 2.6], [5.5, 0]].map(([z, y]) => new T.Vector2(z, y))), { depth: 0.14, bevelEnabled: false })
-        .rotateY(-Math.PI / 2).translate(0.07, 0, 0).rotateZ(-s * 0.36).translate(s * 1.75, 0.5, 0), 0.7), // tail
-    );
-  }
-  return mergeGeometries(parts)!;
-}
-
-/** Its outline from above, right half, nose to tail. */
-const SHADOW: Outline = [[0, -7.2], [0.42, -5.8], [0.8, -3.6], [1.1, -2.4], [2.5, -0.5], [6.2, 2], [6.5, 3.1], [5.2, 3.3], [2.6, 2.9], [2.1, 3.8], [3.7, 5.2], [3.8, 6], [1.9, 5.8], [0, 5.2]];
-
 const bomb = () => mergeGeometries([
-  heat(new T.CapsuleGeometry(0.3, 1.7, 3, 8).rotateX(Math.PI / 2), 0.4),
+  heat(new T.CapsuleGeometry(0.3, 1.7, 3, 8).rotateX(Math.PI / 2), 0.32),
   heat(new T.SphereGeometry(0.24, 8, 6).translate(0, 0, -0.98), 1.5), // the fuse
-  ...[0, 1].map((k) => heat(new T.BoxGeometry(1.05, 0.06, 0.5).rotateZ(Math.PI / 4 + (k * Math.PI) / 2).translate(0, 0, 1.1), 0.5)),
+  ...[0, 1].map((k) => heat(new T.BoxGeometry(0.8, 0.06, 0.5).rotateZ(Math.PI / 4 + (k * Math.PI) / 2).translate(0, 0, 1.1), 0.32)),
 ])!;
 
 /** The 500kg: as long as a car, with a blunt nose, yellow bands and four fins that spring open. The nose is at the front, the middle at zero. */
 const bigBomb = () => mergeGeometries([
-  loft([[-2.5, 0.08, 0.08, -0.08], [-2.3, 0.3, 0.3, -0.3], [-1.7, 0.52, 0.52, -0.52], [-0.9, 0.62, 0.62, -0.62]], 0.4),
+  loft([[-2.5, 0.08, 0.08, -0.08], [-2.3, 0.3, 0.3, -0.3], [-1.7, 0.52, 0.52, -0.52], [-0.9, 0.62, 0.62, -0.62]], 0.32),
   loft([[-0.9, 0.63, 0.63, -0.63], [-0.55, 0.63, 0.63, -0.63]], 0.95),
-  loft([[-0.55, 0.62, 0.62, -0.62], [0.75, 0.6, 0.6, -0.6]], 0.44),
+  loft([[-0.55, 0.62, 0.62, -0.62], [0.75, 0.6, 0.6, -0.6]], 0.34),
   loft([[0.75, 0.61, 0.61, -0.61], [0.95, 0.58, 0.58, -0.58]], 0.95),
-  loft([[0.95, 0.57, 0.57, -0.57], [2.1, 0.3, 0.3, -0.3], [2.5, 0.26, 0.26, -0.26]], 0.36),
+  loft([[0.95, 0.57, 0.57, -0.57], [2.1, 0.3, 0.3, -0.3], [2.5, 0.26, 0.26, -0.26]], 0.3),
 ])!;
 /** One fin, hinged where it meets the tail. */
-const fin = () => slab([[0, 0], [1.05, 0.55], [1.05, 1.15], [0, 1]], 0.09, 0.5);
+const fin = () => slab([[0, 0], [1.05, 0.55], [1.05, 1.15], [0, 1]], 0.09, 0.34);
 
 /** Everything only the Eagle run needs: the jet, its bombs, the beacon, the sight on the ground, and the camera behind it all. */
 export class Flight {
@@ -120,12 +93,11 @@ export class Flight {
 
   constructor(glow: T.Texture) {
     const adding = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false } as const;
-    const shape = jet();
     const skin = new T.MeshBasicNodeMaterial({ transparent: true, side: T.DoubleSide }); // drawn after the marks on the ground, so it covers them
-    skin.fragmentNode = vec4(paint(), 1);
+    skin.fragmentNode = jetPaint(worn(), attribute<'vec4'>('skin', 'vec4'));
     const casing = new T.MeshBasicNodeMaterial();
     casing.fragmentNode = vec4(paint(), 1);
-    const hull = new T.Mesh(shape, skin);
+    const hull = new T.Mesh(eagle1Shape({ racks: true }), skin);
     this.jet.add(hull);
     const flame = new T.MeshBasicNodeMaterial({ ...adding, side: T.DoubleSide });
     flame.colorNode = Fn(() => { // hot at the nozzle, thinning out behind, with the bright knots of a jet exhaust
@@ -133,10 +105,10 @@ export class Flight {
       const body = float(1).sub(smoothstep(0, 1, off.div(wide))).mul(back.oneMinus().pow(2.6)), knots = back.mul(34).sub(time.mul(3)).sin().mul(0.22).add(0.9);
       return vec3(2.6, 0.95, 0.28).mul(body).mul(knots).add(vec3(2, 1.8, 1.5).mul(body.pow(5))).mul(mx_noise_float(vec2(time.mul(22), back.mul(3))).mul(0.25).add(1));
     })();
-    const plume = new T.PlaneGeometry(1.5, 7).translate(0, -3.5, 0).rotateX(-Math.PI / 2); // uv.y 1 at the nozzle
-    for (const x of [1.42, -1.42]) for (const roll of [0, Math.PI / 2]) {
+    const plume = new T.PlaneGeometry(1.35, 7).translate(0, -3.5, 0).rotateX(-Math.PI / 2); // uv.y 1 at the nozzle
+    for (const x of [NOZZLE.x, -NOZZLE.x]) for (const roll of [0, Math.PI / 2]) {
       const f = new T.Mesh(plume, flame);
-      f.position.set(x, 0.08, 5.5); f.rotation.z = roll;
+      f.position.set(x, NOZZLE.y, NOZZLE.z - 0.15); f.rotation.z = roll;
       this.flames.push(f);
       this.jet.add(f);
     }
@@ -146,9 +118,9 @@ export class Flight {
       return vec4(vec3(1.15, 1.1, 1.05), float(1).sub(smoothstep(0.1, 1, off)).mul(back.oneMinus().pow(1.7)).mul(smoothstep(0, 0.03, back)).mul(0.6));
     })();
     const line = new T.PlaneGeometry(0.55, 34).translate(0, -17, 0).rotateX(-Math.PI / 2);
-    for (const x of [6.3, -6.3]) for (const roll of [0, Math.PI / 2]) {
+    for (const x of [WING.tip.x, -WING.tip.x]) for (const roll of [0, Math.PI / 2]) {
       const v = new T.Mesh(line, mist);
-      v.position.set(x, 0, 3.4); v.rotation.z = roll; v.renderOrder = 10; v.visible = false;
+      v.position.set(x, WING.y, WING.tip.back); v.rotation.z = roll; v.renderOrder = 10; v.visible = false;
       this.vapor.push(v);
       this.jet.add(v);
     }
@@ -201,7 +173,7 @@ export class Flight {
 
   get jetAt(): T.Vector3 { return this.jet.position; }
   /** -1 is the left one. */
-  wingTip(side: number): T.Vector3 { return this.onJet(side * 6.3, 0, 3); }
+  wingTip(side: number): T.Vector3 { return this.onJet(side * WING.tip.x, WING.y, WING.tip.back); }
   /** A point on the jet, from its own axes. */
   onJet(x: number, y: number, z: number): T.Vector3 { return new T.Vector3(x, y, z).multiplyScalar(SCALE).applyEuler(this.jet.rotation).add(this.jet.position); }
 
@@ -261,7 +233,7 @@ export class Flight {
       o.visible = !heavy && (!b || t < b.at);
       if (heavy && i) return;
       const shape = heavy ? this.big : o;
-      const side = (i % 2 ? 1 : -1) * (2.3 + Math.floor(i / 2) * 1.05) * SCALE, hung = heavy ? new T.Vector3(0, -1.25, 0) : new T.Vector3(side, -0.42, 0.7);
+      const [x, y, z] = MOUNTS[heavy ? 1 : Math.floor(i / 2)], hung = new T.Vector3((i % 2 ? 1 : -1) * x, y - (heavy ? 1.15 : 0.5), z).multiplyScalar(SCALE);
       if (!run.release) this.released = up;
       if (!b) { shape.position.copy(hung).applyEuler(this.jet.rotation).add(at); shape.rotation.copy(this.jet.rotation); if (heavy) this.open(0); return; }
       const r = run.release!, q = Math.min(1, Math.max(0, since / (b.at - run.droppedAt!))), land = place(b.x, b.y, 0), start = place(r.x, r.y, 0);

@@ -78,6 +78,11 @@ export class BridgeScene {
   get zoomedIn(): boolean { return this.near === 1; }
   get zooming(): boolean { return this.near > 0 && this.near < 1; }
 
+  /** The planet outside, by its biome. */
+  biome: string | null = null;
+  /** How far you have flown down the bridge and out toward the planet, 0 to 1, while the squad drops. */
+  rush = 0;
+
   /** Whether the way there or back leads through the door behind you. */
   get turned(): boolean { return this.behind; }
 
@@ -120,6 +125,7 @@ export class BridgeScene {
   visit(biome: string): void {
     const look = LOOKS[biome];
     if (!look) return;
+    this.biome = biome;
     this.planet.look = look;
     this.lastSky = -1;
     const air = new T.Color().setRGB(look.air[0] / 255, look.air[1] / 255, look.air[2] / 255, T.SRGBColorSpace).getHSL({ h: 0, s: 0, l: 0 });
@@ -183,6 +189,11 @@ export class BridgeScene {
       this.camera.position.set(T.MathUtils.lerp(seat.x, stop.x, 1 - (1 - ease) ** 3), T.MathUtils.lerp(seat.y, stop.y, ease), T.MathUtils.lerp(seat.z, stop.z, ease));
       this.camera.lookAt(T.MathUtils.lerp(this.look.x * 0.9, at.x, ease), T.MathUtils.lerp(1.62, at.y - out.y, ease), T.MathUtils.lerp(WINDOW_Z, at.z - out.z, ease));
     }
+    if (this.rush > 0) { // over the heads of the crew and up to the glass
+      const go = this.rush ** 2 * (2.2 - 1.2 * this.rush), seat = this.camera.position;
+      seat.set(T.MathUtils.lerp(seat.x, 1.9, smooth(0, 0.9, this.rush)), seat.y + 1.15 * smooth(0, 0.7, this.rush), -9.9 * go);
+      this.camera.lookAt(T.MathUtils.lerp(0, 2.3, this.rush), T.MathUtils.lerp(1.62, 2.5, this.rush), WINDOW_Z - 14 * this.rush);
+    }
     this.camera.rotateZ(0.006 * Math.sin(t * 0.19) + shake * 0.12 * Math.sin(t * 47));
     this.aim();
   }
@@ -193,7 +204,7 @@ export class BridgeScene {
   /** Points the lens so the open part of the page looks down the bridge. */
   private aim(): void {
     const { w, h } = this.size, v = this.view, focal = this.behind ? this.focal() * (this.bay.focal / this.focal()) ** smooth(0.3, 1, this.near) : this.focal();
-    const seat = 1 - this.near * this.near * (3 - 2 * this.near); // the monitor ends up in the middle of the page
+    const seat = (1 - this.near * this.near * (3 - 2 * this.near)) * (1 - smooth(0, 0.6, this.rush)); // the monitor ends up in the middle of the page
     this.camera.aspect = w / h;
     this.camera.fov = 2 * T.MathUtils.RAD2DEG * Math.atan(h / 2 / focal);
     this.camera.setViewOffset(w, h, (w / 2 - (v.x + v.w / 2)) * seat, (h / 2 - (v.y + v.h / 2)) * seat, w, h);

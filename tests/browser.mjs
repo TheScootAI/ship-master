@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, codes, Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire or mines a screen width (390, 844, 1440) to run only that one.
+// Add one of loading, codes, Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -30,6 +30,8 @@ async function open(w, h, touch = true) {
   page.jump = async () => { // from the loading screen to the menu
     await page.waitForSelector('#ftl.ready', { timeout: 60000 });
     await page.locator('#ftl-go')[touch ? 'tap' : 'click']();
+    await page.locator('.launch button')[touch ? 'tap' : 'click']();
+    if (run3d) await page.locator('.plunge')[touch ? 'tap' : 'click']({ timeout: 60000 }); // nobody waits for the whole drop here: the loading part does
     await page.waitForSelector('.card', { timeout: 60000 });
   };
   await page.jump();
@@ -93,12 +95,24 @@ if (run('loading')) {
   assert.ok(part > 10 && part < 40, `the bar shows ${part}% with 40% of the page here`);
   await page.screenshot({ path: `${shots}loading-slow.png` });
   finish();
-  await page.waitForSelector('#ftl.ready');
+  await page.waitForSelector('#ftl.ready', { timeout: 90000 }); // every place, built without a graphics chip
   assert.equal(await page.locator('#ftl-go').innerText(), 'FTL to Vega Bay');
   assert.equal(await page.evaluate(() => window.marches), 0, 'music before the first tap');
   assert.equal(await page.locator('.card').count(), 0);
   await page.locator('#ftl-go').tap();
+  // The bridge, with the switch where the codes will be, and no codes or menu yet.
+  await page.waitForSelector('.launch button');
+  await page.waitForSelector('#ftl', { state: 'detached' });
+  assert.ok(await page.locator('.requests').isHidden() && await page.locator('.readout').isHidden(), 'codes before anyone is down there');
+  const [a, b, c] = [await page.locator('.launch').boundingBox(), await page.locator('.requests').boundingBox(), await page.locator('.readout').boundingBox()];
+  assert.ok(a.y <= b.y + 1 && a.y + a.height >= c.y + c.height - 8, 'the launch button is not where the codes go');
+  await page.screenshot({ path: `${shots}launch.png` });
+  await page.locator('.launch button').tap();
+  page.setDefaultTimeout(110000); // all of the drop, drawn in software
+  for (const shot of ['away', 'burn', 'fall']) { await page.waitForSelector(`.plunge.${shot}`); await page.screenshot({ path: `${shots}drop-${shot}.png` }); assert.equal(await page.locator('.card').count(), 0, 'the menu came up over the drop'); }
+  await page.waitForFunction(() => [...document.querySelectorAll('.plunge small')].every((s) => s.textContent === 'Down') && document.querySelector('.plunge'));
   await page.waitForSelector('.card');
+  assert.equal(await page.locator('.plunge, .launch').count(), 0, 'the drop is still there');
   assert.match(await page.locator('.card p').first().innerText(), /on Vega Bay/);
   assert.equal(await page.locator('#ftl').count(), 0, 'the loading screen is still there');
   const music = (n, why) => page.waitForFunction((k) => window.marches === k, n, { timeout: 5000 }).catch(() => { throw new Error(why); });
@@ -108,7 +122,7 @@ if (run('loading')) {
   await page.locator('.level', { hasText: 'Recruit' }).tap(); await music(0, 'music during a shift');
   assert.deepEqual(errors, []);
   await ctx.close(); server.close();
-  console.log('ok  loading: up on a slow line, opens when ready, and the march plays on the menu only');
+  console.log('ok  loading: up on a slow line, opens when ready, the squad drops from the launch button, and the march plays on the menu only');
 }
 
 // 1. Phone: every code, tapped and swiped in turn, on every level.
@@ -150,7 +164,14 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
       await page.waitForSelector('.console:not(.crashed) .arrows', { timeout: 20000 });
       assert.equal(await page.entered(), 0, 'the pad worked while the computer was down');
     }
-    if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); if (pick === 'supplypack') await confirm(page); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
+    if (n % 8 === 7 && level === 'Recruit') { // after every eight calls the squad wants to go home. Left alone, he is late.
+      if (pick === 'supplypack') await confirm(page);
+      await page.waitForFunction(() => window.flight && document.querySelector('.bench.frank'), null, { timeout: 120000 });
+      await page.evaluate(() => { while (window.flight.phase !== 'land') window.flight.step(); });
+      await page.waitForFunction(() => document.querySelector('.slip h2')?.textContent === 'Extraction', null, { timeout: 60000 });
+      await page.screenshot({ path: `${shots}phone-${level}-extraction.png` });
+      await page.waitForSelector('.console:not(.away)'); await wait(500);
+    } else if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); if (pick === 'supplypack') await confirm(page); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
     await page.waitForFunction((k) => document.querySelector('.picks dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
@@ -243,7 +264,7 @@ if (run('touch')) {
 
 // 2b. The Codes screen: it scrolls by touch without starting anything, a tap plays a mini-game, and afterwards the shift goes on.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!process.argv[3] || +process.argv[3] === w))) {
-  const page = await open(w, h), top = () => page.evaluate(() => document.querySelector('.list').scrollTop), flick = async (dy) => { await page.drag(w / 2, h / 2, 0, dy, 8); await wait(900); };
+  const page = await open(w, h), top = () => page.evaluate(() => document.querySelector('.shelf').scrollTop), flick = async (dy) => { await page.drag(w / 2, h / 2, 0, dy, 8); await wait(900); };
   const start = page.locator('.sheet.start');
   assert.equal(await start.locator('.level').count(), 3);
   assert.equal(await start.locator('button').count(), 5, 'the menu has more on it than levels, Codes and Sound');
@@ -252,12 +273,12 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   await page.waitForSelector('.sheet.codes');
   await page.screenshot({ path: `${shots}codes-${w}x${h}.png` });
   const rows = await page.evaluate(() => [...document.querySelectorAll('[data-play]')].map((b) => b.dataset.play));
-  assert.deepEqual(rows, [...data.map((s) => s.id).filter((id) => STRIKES.includes(id)), 'rearm']);
-  assert.equal(await page.locator('.list li').count(), data.length + 1);
-  const bad = await page.evaluate(() => { const go = document.querySelector('.go').getBoundingClientRect(), list = document.querySelector('.list'); return [go.bottom > innerHeight && 'the way out is off the screen', list.scrollWidth > list.clientWidth && 'the list is too wide', list.clientHeight < innerHeight * 0.4 && 'the list is too short', [...document.querySelectorAll('.list li > *')].some((r) => r.getBoundingClientRect().height < 44) && 'a row is too small for a thumb'].filter(Boolean); });
+  assert.deepEqual(rows, [...data.map((s) => s.id).filter((id) => STRIKES.includes(id)), 'rearm', 'frank']);
+  assert.equal(await page.locator('.shelf li').count(), data.length + 2);
+  const bad = await page.evaluate(() => { const go = document.querySelector('.go').getBoundingClientRect(), list = document.querySelector('.shelf'); return [go.bottom > innerHeight && 'the way out is off the screen', list.scrollWidth > list.clientWidth && 'the list is too wide', list.clientHeight < innerHeight * 0.4 && 'the list is too short', [...document.querySelectorAll('.shelf li > *')].some((r) => r.getBoundingClientRect().height < 44) && 'a row is too small for a thumb'].filter(Boolean); });
   assert.deepEqual(bad, []);
   for (let i = 0, was = -1; i < 20 && (await top()) !== was; i++) { was = await top(); await flick(-h * 0.35); }
-  assert.ok(await page.evaluate(() => { const l = document.querySelector('.list'); return l.scrollTop > 100 && l.scrollTop + l.clientHeight > l.scrollHeight - 2; }), 'a thumb does not reach the end of the list');
+  assert.ok(await page.evaluate(() => { const l = document.querySelector('.shelf'); return l.scrollTop > 100 && l.scrollTop + l.clientHeight > l.scrollHeight - 2; }), 'a thumb does not reach the end of the list');
   assert.equal(await page.locator('.sheet.codes').count(), 1, 'scrolling started a mini-game');
   await page.screenshot({ path: `${shots}codes-${w}x${h}-end.png` });
   // A shift that has begun waits for you, and the level of the switch is the one you play.
@@ -655,13 +676,16 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
     const { rearm, hangar } = window.deck;
     if (!rearm?.open) return null;
     rearm.time = Math.min(rearm.time, 6);
-    const spot = rearm.pylons.find((p) => !p.ammo), to = hangar.toPage({ x: spot.x, y: spot.y, z: 0.78 }), all = [...rearm.ammo].sort((a, b) => b.layer - a.layer);
-    for (const wanted of [true, false]) for (const a of all) { // the right one if it can be reached, or else whatever lies on top
-      if (a.pylon || (wanted && rearm.wants(a.kind) !== right)) continue;
+    const spot = rearm.pylons.find((p) => !p.ammo), to = hangar.toPage(hangar.under(spot)), all = [...rearm.ammo].sort((a, b) => b.layer - a.layer);
+    const low = document.querySelector('.bench.rearm .bottom').getBoundingClientRect().top, over = [];
+    for (const a of all) {
+      if (a.pylon || rearm.wants(a.kind) !== right) continue;
       const at = hangar.toPage(a), hit = rearm.grab(hangar.ray(at.x, at.y));
       rearm.held = null;
-      if (hit === a) return { from: [at.x, at.y], to: wanted ? [to.x, to.y + 44] : [a.x > 0 ? 60 : innerWidth - 60, innerHeight - 90], id: a.id, wanted, low: at.y > document.querySelector('.bench.rearm .bottom').getBoundingClientRect().top };
+      if (hit === a) return { from: [at.x, at.y], to: [to.x, to.y + 44], low: at.y > low };
+      if (hit) over.push({ from: [at.x, at.y], to: [hit.x > 0 ? 60 : innerWidth - 60, innerHeight - 90], low: at.y > low });
     }
+    return over[0]; // none of them can be reached, so what hides one goes out of the way
   }, right);
   const drag = async ({ from, to, low }) => { assert.ok(!low, 'a load lies under the readouts'); await page.touch('touchStart', [from]); for (let i = 1; i <= 8; i++) { await page.touch('touchMove', [[from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]]); await wait(30); } await wait(120); };
   // The verdict is up for two seconds, which can pass between two looks from out here.
@@ -869,6 +893,52 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   assert.equal(+(await page.locator('.card .purse').innerText()).replace(/\D/g, ''), earned, 'the total was lost');
   assert.deepEqual(page.errors, []);
   console.log(`ok  slips ${w}x${h}: ${earned} earned, none for a wrong pick, kept after opening the page again`);
+  await page.context().close();
+}
+
+// 3j. Frank's flight: a thumb down makes him fly, a drag steers around the mountain, and lifted he goes back to his list.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('frank') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}frank-${w}x${h}`;
+  await page.play('frank');
+  await page.waitForFunction(() => window.flight?.phase === 'fly' && getComputedStyle(document.querySelector('.bench.frank')).opacity === '1', null, { timeout: 60000 });
+  // Without a graphics chip the page is slower than the clock, so it is moved on by hand up to the moments that matter. tests/frank.test.ts covers the rules.
+  const until = (what) => page.evaluate((what) => { const f = window.flight, ok = { busy: () => f.busy, peak: () => f.danger && f.danger.eta < 2.2, ring: () => f.call && !f.onAir }[what]; for (let i = 0; i < 1800 && !ok(); i++) f.step(); return ok(); }, what);
+  const state = () => page.evaluate(() => { const f = window.flight; return { flying: f.flying, hand: f.hand, busy: f.busy, x: f.x }; });
+  await until('busy'); await wait(400);
+  await page.screenshot({ path: `${name}-tea.png` });
+  const bad = await page.evaluate(() => {
+    const box = (s) => document.querySelector(`.bench.frank ${s}`).getBoundingClientRect(), list = box('.list'), news = box('.news'), top = box('.top');
+    return [list.bottom > innerHeight && 'list off the screen', list.right > innerWidth && 'list too wide', news.top < top.bottom && 'news over the clock', news.height > 60 && 'news too tall', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways',
+      ...[...document.querySelectorAll('.bench.frank .list span')].map((q) => q.scrollWidth > q.parentElement.clientWidth && `${q.textContent} cut off`)].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  assert.ok(await until('peak'), 'a mountain comes');
+  await page.touch('touchStart', [[w / 2, h * 0.7]]);
+  assert.equal((await state()).flying, true, 'a thumb down makes him fly');
+  await page.touch('touchMove', [[w / 2 + 60, h * 0.7]]);
+  const { hand } = await state();
+  assert.ok(hand > 1.5, `a drag to the right steers right, not ${hand}`);
+  await wait(500);
+  await page.screenshot({ path: `${name}-peak.png` });
+  await page.touch('touchEnd', []);
+  assert.equal((await state()).flying, false, 'lifted, he lets go');
+  assert.ok(await until('ring'), 'somebody calls');
+  await page.waitForFunction(() => /is calling/.test(document.querySelector('.bench.frank .news').textContent), null, { polling: 'raf' });
+  await page.screenshot({ path: `${name}-ring.png` });
+  await page.locator('.bench.frank .top button').click();
+  await page.locator('.go').click();
+  assert.equal((await state()).flying, false, 'a pause lets go of the stick');
+  // Up to the landing, and then it waits there to have its picture taken.
+  await page.evaluate(() => { const f = window.flight, step = f.step.bind(f); f.hold(false); while (!(f.phase === 'land' && f.time > f.since + 2.6)) f.step(); f.step = () => (f.time > f.since + 4.6 && !window.seen ? [] : step()); });
+  await page.waitForSelector('.frank .verdict', { timeout: 60000 });
+  await wait(300);
+  await page.screenshot({ path: `${name}-end.png` });
+  const verdict = await page.locator('.frank .verdict h2').innerText();
+  await page.evaluate(() => { window.seen = true; });
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  await page.screenshot({ path: `${name}-sheet.png` });
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  frank ${w}x${h}: ${verdict}`);
   await page.context().close();
 }
 
