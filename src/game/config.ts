@@ -68,6 +68,19 @@ export const SALVO: Record<DifficultyId, { seconds: number; radius: number; bots
 /** Orbital Railcannon: seconds to choose. After that it takes the smallest target by itself. */
 export const RAIL_SECONDS = 2;
 /**
+ * Orbital Airburst as a rhythm game: how fast the beat is, how long the tune
+ * runs, how long an arrow takes to fall, how close a tap must be (seconds),
+ * and how often an arrow falls between beats or beside another one.
+ */
+export const RHYTHM: Record<DifficultyId, {
+  bpm: number; beats: number; fall: number; perfect: number; good: number; between: number; pairs: number; bots: Partial<Record<BotKind, number>>;
+}> = {
+  recruit: { bpm: 96, beats: 28, fall: 2, perfect: 0.085, good: 0.19, between: 0, pairs: 0, bots: { trooper: 17, berserker: 3, devastator: 2 } },
+  standard: { bpm: 112, beats: 32, fall: 1.7, perfect: 0.075, good: 0.16, between: 0.3, pairs: 0.25, bots: { trooper: 21, berserker: 5, devastator: 4, strider: 2 } },
+  veteran: { bpm: 128, beats: 40, fall: 1.4, perfect: 0.065, good: 0.135, between: 0.55, pairs: 0.45, bots: { trooper: 26, berserker: 8, devastator: 5, strider: 3 } },
+};
+
+/**
  * Orbital Railcannon: who is down there, on each level. `closest` is
  * how near in size the runner-up may come to the largest (1 would be the same).
  */

@@ -24,7 +24,7 @@ function wake(): void {
       ctx = new AudioContext();
       out = ctx.createGain();
       out.gain.value = 1.8;
-      out.connect(ctx.destination);
+      out.connect(ctx.createDynamicsCompressor()).connect(ctx.destination); // ten bots going up at once must not crackle
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
   } catch { /* no sound on this device */ }
@@ -102,13 +102,20 @@ export function hum(on: boolean, biting: boolean): void {
   humming.filter.frequency.setTargetAtTime(biting ? 2400 : 700, t, 0.05);
 }
 
+/** The tune's own note for each lane, all in one scale with the bass. */
+function chime(lane: number, level: number): void {
+  const f = [440, 523.3, 659.3, 784][lane];
+  tone(f, f, 0, 0.24, 'triangle', level);
+  tone(f * 2, f * 2, 0, 0.12, 'square', level * 0.18);
+}
+
 /** The hatch bangs open and the pod rushes away. */
 export function playLaunch(): void {
   tone(95, 38, 0.05, 0.3, 'square', 0.2);
   rush(2600, 260, 0.1, 1.5, 0.3);
 }
 
-/** `step` is how many arrows are in, so a code climbs as you enter it. */
+/** `step` is how many arrows are in, so a code climbs as you enter it. In the Airburst it is the beat, or the lane. */
 export function play(e: GameEvent, step = 0): void {
   switch (e) {
     case 'arrow': return tone(420 * 1.09 ** step, 400 * 1.09 ** step, 0, 0.09, 'triangle', 0.22);
@@ -126,6 +133,17 @@ export function play(e: GameEvent, step = 0): void {
     case 'dead-key': case 'not-ready': return tone(150, 140, 0, 0.06, 'square', 0.08);
     case 'shell-away': rush(700, 60, 0, 0.5, 0.45); tone(80, 36, 0, 0.3, 'square', 0.2); return tone(1500, 420, 0.35, 0.75, 'sine', 0.06); // the gun, then the whistle
     case 'shell-hit': rush(2600, 50, 0, 1.3, 0.75); return tone(90, 26, 0, 0.8, 'square', 0.3);
+    case 'beat': { // a march: drum on every beat, snare on two and four, and a bass line that turns every eight
+      tone(170, 48, 0, 0.16, 'triangle', 0.4);
+      if (step % 2) rush(6000, 1800, 0, 0.11, 0.13);
+      const root = [110, 110, 130.8, 146.8][Math.floor(step / 8) % 4];
+      return tone(root * (step % 4 === 3 ? 1.5 : 1), root * (step % 4 === 3 ? 1.5 : 1), 0, 0.24, 'sawtooth', 0.08);
+    }
+    case 'airburst': rush(5200, 300, 0, 0.32, 0.36); return;
+    case 'airburst-weak': rush(2600, 300, 0, 0.22, 0.24); return;
+    case 'note-hit': return chime(step, 0.2);
+    case 'stray': rush(1400, 80, 0, 0.5, 0.36); return tone(233, 220, 0, 0.3, 'sawtooth', 0.09);
+    case 'note-missed': return tone(110, 98, 0, 0.1, 'square', 0.08);
     case 'rail-ready': [990, 990].forEach((f, i) => tone(f, f, i * 0.12, 0.08, 'square', 0.1)); return;
     case 'rail-fire': return tone(240, 3200, 0, 0.4, 'sawtooth', 0.1); // charging
     case 'rail-hit': rush(9000, 90, 0, 1.1, 0.8); tone(2400, 60, 0, 0.35, 'sawtooth', 0.2); return tone(70, 24, 0, 0.9, 'square', 0.3);

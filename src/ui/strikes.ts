@@ -28,6 +28,13 @@ export const STRIKES: Record<StrikeKind, Words> = {
     title: 'Orbital 380mm', short: '380', hint: 'Tap where each shell goes. Mind the divers.', burned: 'You shelled',
     verdict: (r) => swept(r, 'Good shooting', 'Nice craters', `${r.diver} was sure it would miss.`),
   },
+  rhythm: {
+    title: 'Orbital Airburst', short: 'Airburst', hint: 'Tap each arrow on its pad.', burned: 'You hit',
+    verdict: (r) => {
+      const { hits, notes, streak } = r.rhythm!, kept = hits / notes;
+      return { ...swept(r, '', '', `${hits} of ${notes} arrows, best streak ${streak}.`), title: kept >= 0.8 || r.destroyed === r.total ? 'Right on the beat' : kept >= 0.5 ? 'Nearly dancing' : 'Two left thumbs' };
+    },
+  },
   rail: {
     title: 'Orbital Railcannon', short: 'Railcannon', hint: 'Quick, tap the largest one.', burned: 'You hit',
     verdict: ({ rail }) => {
@@ -39,7 +46,7 @@ export const STRIKES: Record<StrikeKind, Words> = {
   },
 };
 
-export const burnedLine = (r: RunResult) => `${STRIKES[r.strike].burned} ${names(r.burned)}!`;
+export const burnedLine = (r: RunResult) => `${STRIKES[r.strike].burned} ${r.burned.length > 1 ? `${r.burned.length} divers` : r.burned[0]}!`;
 
 /** One line for the bridge once a strike is over: a bold part, then the rest. */
 export function report(r: RunResult): [string, string] {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { LaserRun } from '../src/game/laser';
 import { RailRun, sizeOf } from '../src/game/rail';
+import { RhythmRun } from '../src/game/rhythm';
 import { SalvoRun } from '../src/game/salvo';
 import { INTRO, type Bot, type RunEvent, type Skirmish } from '../src/game/skirmish';
 
@@ -89,8 +90,48 @@ describe('the railcannon', () => {
   it('is over within seconds', () => { const run = new RailRun('recruit', 5, 'Almo'); play(run); expect(run.time).toBeLessThan(12); });
 });
 
+describe('the airburst', () => {
+  /** Taps every arrow, late by up to `off` seconds. */
+  const drum = (off = 0) => (r: RhythmRun) => { for (const n of r.notes) if (!n.judged && r.time >= n.at + off) r.tap(n.lane); };
+  it('is the same tune for the same seed, and a new one for another', () => {
+    const tune = (seed: number) => new RhythmRun('standard', seed, 'Almo').notes.map((n) => `${n.lane}@${n.at}`).join();
+    expect(tune(5)).toBe(tune(5));
+    expect(tune(5)).not.toBe(tune(6));
+  });
+  it.each(LEVELS)('%s: every arrow can be hit, and keeping time clears nearly everything without hurting the squad', (level) => {
+    let score = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const run = new RhythmRun(level, seed, 'Almo', seed % 2 === 0), events = play(run, drum());
+      const { hits, streak } = run.result.rhythm!;
+      expect(hits).toBe(streak); // never a miss while there was anything left to hit
+      expect(run.result.burned).toEqual([]);
+      expect(events).not.toContain('stray');
+      expect(events.at(-1)).toBe('verdict');
+      score += run.result.score / 30;
+    }
+    expect(score).toBeGreaterThan(0.93);
+  });
+  it.each(LEVELS)('%s: doing nothing clears nothing, and hammering every lane costs the squad', (level) => {
+    const idle = new RhythmRun(level, 2, 'Almo');
+    expect(play(idle).filter((e) => e === 'note-missed')).toHaveLength(idle.notes.length);
+    expect(idle.result).toMatchObject({ score: 0, destroyed: 0 });
+    let mashed = 0;
+    for (let seed = 1; seed <= 20; seed++) { let n = 0; const run = new RhythmRun(level, seed, 'Almo'); play(run, (r) => { if (n++ % 9 === 0) r.tap(((n / 9) | 0) % 4); }); mashed += run.result.score / 20; }
+    expect(mashed).toBeLessThan(0.3);
+  });
+  it('being late loses the arrow, not a diver as well', () => {
+    const run = new RhythmRun('standard', 4, 'Almo'), events = play(run, (r) => { const n = r.notes[0]; if (r.time >= n.at + 0.2 && r.time < n.at + 0.3) r.tap(n.lane); });
+    expect(run.notes[0].judged).toBe('miss');
+    expect(events).not.toContain('stray');
+  });
+  it('a tap on the beat bursts a bigger shell than one that is only close', () => {
+    const size = (off: number) => { const run = new RhythmRun('recruit', 4, 'Almo'); play(run, drum(off)); return run.bursts[0].radius; };
+    expect(size(0)).toBeGreaterThan(size(0.13));
+  });
+});
+
 describe('strikes inside a shift', () => {
-  it.each([['barrage380', 'salvo'], ['railcannon', 'rail'], ['laser', 'laser']] as const)('%s opens its own mini-game', (id, kind) => {
+  it.each([['barrage380', 'salvo'], ['railcannon', 'rail'], ['laser', 'laser'], ['airburst', 'rhythm']] as const)('%s opens its own mini-game', (id, kind) => {
     const g = new Game('standard', 7), diver = g.active.diver;
     g.lock(id);
     expect(g.run?.kind).toBe(kind);
@@ -101,7 +142,7 @@ describe('strikes inside a shift', () => {
 
 describe('the squad', () => {
   it('is spread over the whole map in every strike, one diver to a quarter, and they keep to their corners', () => {
-    for (const Run of [LaserRun, SalvoRun, RailRun]) for (let seed = 1; seed <= 20; seed++) {
+    for (const Run of [LaserRun, SalvoRun, RailRun, RhythmRun]) for (let seed = 1; seed <= 20; seed++) {
       const run = new Run('standard', seed, 'Almo', seed % 2 === 0);
       const quarters = () => new Set(run.divers.map((d) => `${d.x > run.width / 2}${d.y > run.height / 2}`)).size;
       expect(quarters()).toBe(4);

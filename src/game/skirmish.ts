@@ -42,14 +42,16 @@ export interface Diver {
   goal: { x: number; y: number }; thinkAt: number;
 }
 
-export type StrikeKind = 'laser' | 'salvo' | 'rail';
-export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict';
+export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm';
+export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'stray' | 'note-missed' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict';
 
 export interface RunResult {
   strike: StrikeKind; diver: string; destroyed: number; total: number;
   /** Divers who were in the way. */
   burned: string[];
   score: number;
+  /** Airburst only: taps on the beat, and the longest run of them. */
+  rhythm?: { hits: number; notes: number; streak: number };
   /** Railcannon only: what it hit, what it should have hit, and how long the choice took. No seconds: nobody chose. */
   rail?: { hit: string; largest: string; right: boolean; seconds: number | null };
 }
@@ -164,6 +166,9 @@ export abstract class Skirmish {
   /** The player's side of one tick: move the weapon, do the damage, keep `dangers` up to date. */
   protected abstract strike(dt: number): void;
 
+  /** True for a bot that has not set out yet. */
+  protected waits(_bot: number): boolean { return false; }
+
   protected kill(b: Bot): void {
     b.hurt = 1;
     b.diedAt = this.time;
@@ -184,19 +189,21 @@ export abstract class Skirmish {
 
   private moveBots(dt: number): void {
     const targets = this.divers.filter((d) => d.burnedAt === null);
-    for (const b of this.bots) {
+    for (const [i, b] of this.bots.entries()) {
       const { speed, scatters } = BOTS[b.kind];
-      if (b.diedAt !== null || !speed) continue;
+      if (b.diedAt !== null || !speed || this.waits(i)) continue;
       const target = nearest(targets, b) ?? { x: this.width / 2, y: this.height / 2 };
       let dx = target.x - b.x, dy = target.y - b.y, pace = speed;
       const range = Math.hypot(dx, dy);
+      if (!this.onMap(b)) pace = Math.max(3.4, speed * 1.5);
       if (range < HOLD_RANGE) pace = 0;
       const from = scatters ? this.scare(b) : null;
       if (from) { dx = b.x - from.x; dy = b.y - from.y; pace = speed * 1.6; }
       const want = Math.atan2(dx, -dy);
       const turn = Math.atan2(Math.sin(want - b.face), Math.cos(want - b.face));
       b.face += turn * Math.min(1, dt * (b.kind === 'tank' || b.kind === 'factory' ? 1.2 : 5));
-      Object.assign(b, this.inside(b.x + Math.sin(b.face) * pace * dt, b.y - Math.cos(b.face) * pace * dt, 1));
+      const to = { x: b.x + Math.sin(b.face) * pace * dt, y: b.y - Math.cos(b.face) * pace * dt };
+      Object.assign(b, this.onMap(b) ? this.inside(to.x, to.y, 1) : to); // late arrivals walk in from outside
       b.walked += pace * dt;
     }
   }
@@ -207,7 +214,7 @@ export abstract class Skirmish {
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j], gap = (BOTS[a.kind].size * a.scale + BOTS[b.kind].size * b.scale) * 1.2;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
-      if (d >= gap) continue;
+      if (d >= gap || !this.onMap(a) || !this.onMap(b)) continue;
       const move = (gap - d) * 0.25, still = (k: BotKind) => BOTS[k].speed === 0;
       if (!still(a.kind)) Object.assign(a, this.inside(a.x - (dx / d) * move, a.y - (dy / d) * move, 1));
       if (!still(b.kind)) Object.assign(b, this.inside(b.x + (dx / d) * move, b.y + (dy / d) * move, 1));
@@ -249,6 +256,8 @@ export abstract class Skirmish {
     }
     return best;
   }
+
+  protected onMap(p: { x: number; y: number }): boolean { return p.x >= 1 && p.y >= 1 && p.x <= this.width - 1 && p.y <= this.height - 1; }
 
   protected inside(x: number, y: number, edge: number): { x: number; y: number } {
     return { x: Math.max(edge, Math.min(this.width - edge, x)), y: Math.max(edge, Math.min(this.height - edge, y)) };

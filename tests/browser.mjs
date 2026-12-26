@@ -14,7 +14,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -250,6 +250,39 @@ for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filte
   assert.match(await page.locator('.last-run').innerText(), /destroyed/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  strikes ${w}x${h}: 380 destroyed ${killed}; railcannon said "${verdict.replace(/\s+/g, ' ')}"`);
+  await page.context().close();
+}
+
+// 3c. The Airburst: arrows tapped as they reach their pads burst shells, and the pads stay clear of the readouts.
+for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('airburst') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, !!touch);
+  // Software drawing is far too slow for a hand on the other side of a socket, so the drummer sits in the page.
+  await page.evaluate(() => {
+    const done = new WeakSet();
+    setInterval(() => {
+      const pads = document.querySelectorAll('.console.away .pads span'), v = document.querySelector('.console.away .verdict');
+      if (v) window.verdict = v.textContent;
+      if (pads.length) for (const n of document.querySelectorAll('.note')) {
+        if (done.has(n) || n.style.display === 'none') continue;
+        const lane = +n.className.match(/l(\d)/)[1], q = pads[lane].getBoundingClientRect(), r = n.getBoundingClientRect();
+        if (r.top + r.height / 2 < q.top + q.height * 0.3) continue;
+        done.add(n);
+        pads[lane].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'touch', clientX: q.left + q.width / 2, clientY: q.top + 5 }));
+      }
+    }, 8);
+  });
+  await page.locator('[data-strike=rhythm]').click();
+  await page.waitForFunction(() => +document.querySelector('.clock b')?.innerText < 9 && +document.querySelector('.strike .bottom strong').textContent.match(/\d+/)[0] > 0, null, { timeout: 60000 });
+  await page.screenshot({ path: `${shots}airburst-${w}x${h}.png` });
+  const bad = await page.evaluate(() => {
+    const box = (s) => document.querySelector(s).getBoundingClientRect(), pads = box('.pads'), low = box('.strike .bottom strong'), wide = document.querySelector('.pads span').getBoundingClientRect();
+    return [pads.left < 0 && 'pads off the left', pads.right > innerWidth && 'pads off the right', pads.bottom > low.top + 1 && 'pads over the count', low.bottom > innerHeight && 'count off the screen', wide.width < 60 && 'pads too small'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  await page.waitForFunction(() => window.verdict, null, { timeout: 60000 });
+  await page.locator('.last-run').waitFor({ timeout: 20000 });
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  airburst ${w}x${h}: ${await page.evaluate(() => window.verdict)} ${await page.locator('.last-run').innerText()}`);
   await page.context().close();
 }
 

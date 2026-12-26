@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Strike } from '../game/game';
 import { LaserRun } from '../game/laser';
 import { RailRun, sizeOf } from '../game/rail';
+import { RhythmRun, type Burst } from '../game/rhythm';
 import { FLIGHT, SalvoRun } from '../game/salvo';
 import { BOTS, type Bot, type BotKind } from '../game/skirmish';
 import { Rng } from '../game/rng';
@@ -13,8 +14,8 @@ import { Terrain, type Track } from './terrain';
 
 const FOV = 26;
 const TILT = 0.36; // how far the gunship looks off straight-down, in radians
-const MAX_PER_KIND = 16;
-const CHUNKS = 300, SPARKS = 460, SMOKE = 200, TRACERS = 26, SHADES = 48, FALLING = 3;
+const MAX_PER_KIND = 28;
+const CHUNKS = 300, SPARKS = 460, SMOKE = 200, TRACERS = 26, SHADES = 64, FALLING = 3;
 const RED = new T.Color(1.5, 0.3, 0.1), GONE = new T.Color(0.09, 0.09, 0.09);
 /** Squad colors by place: 1 red, 2 blue, 3 green, 4 purple. The tags use the same ones, in style.css. */
 const PLAYER = [new T.Color(1.5, 0.05, 0.09), new T.Color(0.1, 0.5, 1.9), new T.Color(0.1, 1.2, 0.12), new T.Color(0.85, 0.14, 1.8)];
@@ -114,6 +115,8 @@ export class Battlefield {
   private boltPower = uniform(0);
   private answer = new T.Group(); // around the one the railcannon should have hit
   private craters = 0;
+  /** How many of the Airburst's shells are on their way down. */
+  private incoming = 0;
   /** Set while there is a mouse or keyboard to aim with. A thumb needs no marker. */
   pointer = false;
   private boxes: { group: T.Group; mat: T.MeshBasicMaterial }[] = [];
@@ -281,6 +284,7 @@ export class Battlefield {
     const half = Math.tan((FOV * Math.PI) / 360), clear = (h - top - bottom) / h;
     // The near edge of the ground is closer to the camera, so it needs a little more room than the middle.
     this.distance = Math.max(((run.height / 2) * 1.04) / (half * clear), ((run.width / 2) * 1.09) / (half * (w / h)));
+    this.distance = Math.min(this.distance, 64 / (half * (w / h))); // never past the edge of the ground
     this.slide = ((bottom - top) / 2 / h) * 2 * half * this.distance;
     this.camera.aspect = w / h;
     this.camera.fov = FOV;
@@ -330,6 +334,11 @@ export class Battlefield {
     this.terrain.gain.value = 1 - this.power.value * 0.22 - this.flash.value * 0.5;
     this.poseShells(run, t);
     this.poseBolt(run, t);
+    if (run instanceof RhythmRun) for (; this.incoming < run.bursts.length; this.incoming++) { // the shell itself, straight down past the camera
+      const { x, y, at: lands } = run.bursts[this.incoming], to = this.place(run, x, y, 4), life = Math.max(0.05, lands - t);
+      this.sparks.add({ x: to.x + 3, y: to.y + 24, z: to.z - 5, vx: -3 / life, vy: -24 / life, vz: 5 / life, life, size: 1.1, r: 3, g: 2.4, b: 1.6, streak: true });
+    }
+    if (run instanceof RhythmRun) for (; this.craters < run.bursts.length && run.bursts[this.craters].at <= t; this.craters++) this.airburst(run, run.bursts[this.craters], t);
 
     for (const b of run.bots) if (b.diedAt !== null && !this.seen.has(b)) { this.seen.add(b); this.destroy(this.place(run, b.x, b.y, 0), BOTS[b.kind].size * b.scale, t); }
     for (const d of run.divers) if (d.burnedAt !== null && !this.burnedSeen.has(d.tag)) { this.burnedSeen.add(d.tag); this.explode(this.place(run, d.x, d.y, 0), 0.8); }
@@ -421,6 +430,27 @@ export class Battlefield {
     }
   }
 
+  /** A shell going off above the ground: a crack of light, then shrapnel raining down in a cone. */
+  private airburst(run: Strike, s: Burst, t: number): void {
+    const at = this.place(run, s.x, s.y, 0), d = this.dice, high = 4, full = s.how === 'perfect', stray = s.how === 'stray';
+    const [r, g, b] = stray ? [2.4, 0.5, 0.3] : [2.6, 1.9, 1];
+    this.shake = Math.max(this.shake, full ? 0.4 : 0.22);
+    this.flash.value = Math.max(this.flash.value, full ? 0.26 : 0.12);
+    this.terrain.laserAt.value.set(at.x, at.z);
+    this.terrain.laserOn.value = full ? 2.6 : 1.4;
+    this.terrain.blast(at.x, at.z, s.radius * 0.4);
+    if (full) this.ring(at, s.radius * 1.35, t);
+    this.sparks.add({ x: at.x, y: at.y + high, z: at.z, life: 0.12, size: s.radius * 1.7, grow: 2, r: 2.4, g: 2.1, b: 1.7 });
+    this.sparks.add({ x: at.x, y: at.y + high, z: at.z, life: 0.45, size: s.radius * 1.1, grow: s.radius, r: r * 0.5, g: g * 0.3, b: b * 0.12 });
+    const n = full ? 56 : 28, fall = 0.2;
+    for (let i = 0; i < n; i++) { // each piece lands somewhere under the burst
+      const a = d.next() * 6.283, out = s.radius * Math.sqrt(d.next()), x = Math.cos(a) * out, z = Math.sin(a) * out;
+      this.sparks.add({ x: at.x, y: at.y + high, z: at.z, vx: x / fall, vy: -high / fall, vz: z / fall, life: fall * 1.25, size: 0.5, r, g, b, streak: true });
+      if (i % 2) this.sparks.add({ x: at.x + x, y: at.y + 0.3, z: at.z + z, life: 0.22 + d.next() * 0.3, size: 0.9 + d.next() * 0.8, r: r * 0.9, g: g * 0.55, b: b * 0.3 }); // where it bites the ground
+      if (i % 2) this.smoke.add({ x: at.x + x, y: at.y + 0.4, z: at.z + z, vx: x * 0.3, vy: 1.6 + d.next() * 2, vz: z * 0.3, life: 0.5 + d.next() * 0.6, size: 0.7, grow: 2, drag: 2, r: 0.34, g: 0.28, b: 0.23 });
+    }
+  }
+
   private ring(at: T.Vector3, size: number, t: number): void {
     const q = this.rings.reduce((a, b) => (b.born < a.born ? b : a));
     q.born = t;
@@ -457,7 +487,7 @@ export class Battlefield {
     this.seen.clear();
     this.burnedSeen.clear();
     this.fuses = [];
-    this.craters = 0;
+    this.craters = this.incoming = 0;
     for (const q of this.rings) q.born = -9;
     this.shake = this.power.value = this.flash.value = this.terrain.laserOn.value = 0;
     this.dice = new Rng(run.seed);
@@ -622,7 +652,7 @@ export class Battlefield {
 
   private marks(run: Strike, t: number): void {
     const rail = run instanceof RailRun ? run : null, picked = rail?.picked;
-    this.aim.visible = picked ? !run.ended : !run.ended && (run.kind === 'laser' || this.pointer);
+    this.aim.visible = picked ? !run.ended : !run.ended && (run.kind === 'laser' || (this.pointer && run.kind !== 'rhythm'));
     this.aim.position.copy(this.place(run, run.aim.x, run.aim.y, 0.4));
     // The railcannon's marker snaps shut around whatever was picked.
     const snap = picked ? sizeOf(picked) * 0.95 * (1 + 2.2 * Math.max(0, 1 - (t - rail!.firedAt) / 0.18)) : 1;

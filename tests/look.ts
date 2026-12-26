@@ -3,6 +3,7 @@
 import type { Strike } from '../src/game/game';
 import { LaserRun } from '../src/game/laser';
 import { RailRun } from '../src/game/rail';
+import { RhythmRun } from '../src/game/rhythm';
 import { SalvoRun } from '../src/game/salvo';
 import type { StrikeKind } from '../src/game/skirmish';
 import type { DifficultyId } from '../src/game/config';
@@ -14,6 +15,7 @@ let stage: Stage | null = null;
 
 /** Steers like a decent player: to the nearest bot, going around the divers. */
 function steer(run: Strike): void {
+  if (run instanceof RhythmRun) { for (const n of run.notes) if (!n.judged && run.time >= n.at) run.tap(n.lane); return; }
   if (run instanceof RailRun) { if (run.time > 2.3) { run.aimAt(run.largest.x, run.largest.y); run.fire(); } return; }
   if (run instanceof SalvoRun) {
     const near = (b: { x: number; y: number }) => run.bots.filter((q) => q.diedAt === null && Math.hypot(q.x - b.x, q.y - b.y) < run.radius).length;
@@ -34,7 +36,7 @@ async function shoot(s: Shot): Promise<string[]> {
   stage = await Stage.open(canvas, () => console.log('graphics lost'));
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
-  const run: Strike = new { laser: LaserRun, salvo: SalvoRun, rail: RailRun }[s.strike](s.level, s.seed, 'Axeboy', land), out: string[] = [];
+  const run: Strike = new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun }[s.strike](s.level, s.seed, 'Axeboy', land), out: string[] = [];
   stage.warmUp();
   for (let i = 0; i < 6; i++) { stage.draw(1 / 30, false, false, null); await new Promise((f) => setTimeout(f, 60)); } // let shaders build
   const last = Math.max(...s.times);
