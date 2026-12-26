@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import { Fn, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hornSeconds, noteAt } from '../game/horns';
 import { type PelicanRun, type VehicleKind } from '../game/pelican';
 import { enamel } from './daylight';
 import { JOINT, Pelican, WHEEL, clamp, frame, frv, patriot, roofGun, wheel } from './pelican';
@@ -228,6 +229,7 @@ export class Delivery {
     thing.rotation.set(g.sy * sway * -0.8, -g.face, -g.sx * sway * 0.8 + tumble * (kind === 'mech' ? 1.42 : 2.7), 'YXZ');
     if (tumble) thing.position.y += tumble * (kind === 'mech' ? 1.1 : 2.3);
     this.power.value = smashed ? 0.12 * +(Math.sin(t * 37) > 0.4) : run.aboardAt !== null ? 1 : run.grounded || run.releasedAt !== null ? 0.35 : 0.12;
+    if (run.horn && t - run.horn.at < hornSeconds(run.horn.is)) this.power.value = noteAt(run.horn.is, t - run.horn.at) < 0 ? 0.05 : run.horn.broken ? 0.7 : 2.6; // the lamps blink along
     if (kind === 'mech') this.stand(run, t, dt, stands && !smashed, smashed); else this.drive(run, t, dt, stands, smashed);
 
     // Frame, plates and cables. Once it lets go, they run back up to the belly.

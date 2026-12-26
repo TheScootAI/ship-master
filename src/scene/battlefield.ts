@@ -10,6 +10,7 @@ import { GatlingRun, type Hit } from '../game/gatling';
 import { RhythmRun, type Burst } from '../game/rhythm';
 import { EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
+import { noteAt } from '../game/horns';
 import { PelicanRun } from '../game/pelican';
 import { FLIGHT, SalvoRun } from '../game/salvo';
 import { BOTS, INTRO, type Bot, type BotKind } from '../game/skirmish';
@@ -152,7 +153,7 @@ export class Battlefield {
   private answer = new T.Group(); // around the one the railcannon should have hit
   private craters = 0;
   private flying = false; // behind Eagle-1 or the Pelican, much closer to it all than the gunship
-  private shots = 0; private hits = 0; private stung = 0; private touched = false; // how much of a delivery's shooting has been drawn
+  private shots = 0; private hits = 0; private stung = 0; private touched = false; private tooted = -1; // how much of a delivery's shooting has been drawn
   private lit = 0; // time not yet spent on flames in the bomb craters
   /** How many of the Airburst's shells are on their way down. */
   private incoming = 0;
@@ -673,7 +674,7 @@ export class Battlefield {
     glare.power.value = 0;
     if (run instanceof HeavyRun) this.smoke.mesh.renderOrder = this.sparks.mesh.renderOrder = 13; // in front of the blast, and of the jet when it is on fire
     if (run instanceof EagleRun) this.flight.begin(run);
-    if (run instanceof PelicanRun) { this.delivery.begin(run); this.shots = this.hits = this.stung = 0; this.touched = false; }
+    if (run instanceof PelicanRun) { this.delivery.begin(run); this.shots = this.hits = this.stung = 0; this.touched = false; this.tooted = -1; }
   }
 
   /** Where everyone will walk if nobody stops them, found by playing the run through ahead of time. */
@@ -1006,6 +1007,13 @@ export class Battlefield {
       if (hard) { this.explode(p, 1.3); this.terrain.blast(p.x, p.z, 3.2, true); }
     }
     this.touched = down;
+    const note = run.horn ? noteAt(run.horn.is, t - run.horn.at) : -1;
+    if (note >= 0 && note !== this.tooted) { // a horn so loud that it blows the dust away
+      const force = run.horn!.broken || (run.horn!.is.soft && !note) ? 0.15 : Math.min(1, 0.35 + run.horn!.is.notes[note][1]), p = place(g.x, g.y, 0);
+      this.shake = Math.max(this.shake, 0.5 * force);
+      for (let i = 0; i < 26 * force; i++) { const a = (i / (26 * force)) * 6.283 + d.next() * 0.2, s = 9 + 9 * force + d.next() * 2, q = 0.15 + d.next() * 0.06; this.smoke.add({ x: p.x + Math.cos(a) * 2.6, y: p.y + 0.4, z: p.z + Math.sin(a) * 2.6, vx: Math.cos(a) * s, vy: 0.5 + d.next() * 0.5, vz: Math.sin(a) * s, life: 0.45 + d.next() * 0.4, size: 0.6, grow: 2.6, drag: 2.2, heat: 0.4, r: q, g: q, b: q * 0.86 }); }
+    }
+    this.tooted = note;
     if (run.kind === 'frv' && run.aboardAt !== null && t - run.aboardAt > 0.45) for (const s of [-1, 1]) { // wheels throwing dirt
       const a = g.face, q = 0.13 + d.next() * 0.06, p = place(g.x - Math.sin(a) * 2 + Math.cos(a) * s * 1.2, g.y + Math.cos(a) * 2 + Math.sin(a) * s * 1.2, 0.3);
       if (d.next() < 0.7) this.smoke.add({ x: p.x, y: p.y, z: p.z, vx: -Math.sin(a) * 4, vy: 1.6 + d.next(), vz: Math.cos(a) * 4, life: 0.7 + d.next() * 0.6, size: 0.6, grow: 2.6, drag: 1.5, r: q * 1.2, g: q, b: q * 0.8 });
