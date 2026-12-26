@@ -11,10 +11,14 @@ export const CRUISE = 46;
 
 export interface Peak { at: number; x: number; half: number; seenAt: number; hit: boolean; /** Which of the shapes it has. */ shape: number }
 export interface Call { ringAt: number; onAt: number; offAt: number; diver: string; caught: Chore | null; answered: boolean }
-export interface FlightResult { diver: string; level: DifficultyId; done: Chore[]; list: Chore[]; dents: number; caught: Chore[]; /** What the clock said when he landed. */ left: number; /** 0 to 1, where 1 is about as good as it gets. */ score: number }
+export interface FlightResult { diver: string; level: DifficultyId; done: Chore[]; list: Chore[]; dents: number; caught: Chore[]; /** What the clock said when he landed. Infinity where nobody was counting down. */ left: number; /** How long the squad stood there, in the same seconds as the clock. */ waited: number; /** 0 to 1, where 1 is about as good as it gets. */ score: number }
 
+/** The share of the points for time that Recruit gets, where there is no clock to beat. */
+const UNTIMED = 0.75;
+/** The three minutes go by a good deal faster than real ones. */
+const FAST = EXTRACT_CLOCK / FLIGHT.standard.seconds;
 /** What a skilled player has left on the clock. */
-const PAR: Record<DifficultyId, number> = { recruit: 95, standard: 80, veteran: 65 };
+const PAR: Record<DifficultyId, number> = { recruit: 1, standard: 80, veteran: 65 };
 const LEAVES = 4.2; // he looks like he means it for this long, which is one call on the radio
 const GRAB = 0.16; // from whatever he is holding to the stick
 const SWAP = 0.55; // from one thing on the list to the next
@@ -54,6 +58,7 @@ export class FrankRun {
   /** Keyboard, -1 to 1. */
   push = { x: 0, y: 0 };
   private held = false;
+  private doneBy = 0;
   private rng: Rng;
   private divers: string[] = [];
   private next = LEAVES + 2.4; // when the next interruption begins
@@ -71,8 +76,12 @@ export class FrankRun {
   }
 
   get seconds(): number { return this.rules.seconds; }
+  get timed(): boolean { return this.rules.seconds !== Infinity; }
+  /** How long the squad has been standing there. */
+  get waited(): number { return Math.max(0, (this.phase === 'fly' || this.phase === 'leave' ? this.time : this.doneBy) - LEAVES) * FAST; }
   /** What the clock says: three minutes, going by quicker than they should. */
   get clock(): number {
+    if (!this.timed) return Infinity;
     if (this.phase === 'leave') return EXTRACT_CLOCK;
     if (this.phase === 'fly') return Math.max(0, EXTRACT_CLOCK * (1 - (this.time - LEAVES) / this.rules.seconds));
     return this.left;
@@ -103,8 +112,8 @@ export class FrankRun {
   get rampOpen(): number { return this.phase === 'land' ? Math.max(0, Math.min(1, (this.time - this.since - RAMP) / 0.9)) : 0; }
   get result(): FlightResult {
     const done = this.list.filter((_, i) => this.progress[i] >= 1), left = this.phase === 'fly' || this.phase === 'leave' ? this.clock : this.left;
-    const score = left > 0 ? 0.4 + 0.6 * Math.min(1, left / PAR[this.level]) - 0.05 * (this.dents + this.caught.length) : (0.35 * done.length) / this.list.length;
-    return { diver: this.diver, level: this.level, list: this.list, done, dents: this.dents, caught: this.caught, left, score: Math.max(0, Math.min(1, score)) };
+    const score = left > 0 ? 0.4 + 0.6 * (this.timed ? Math.min(1, left / PAR[this.level]) : UNTIMED) - 0.05 * (this.dents + this.caught.length) : (0.35 * done.length) / this.list.length;
+    return { diver: this.diver, level: this.level, list: this.list, done, dents: this.dents, caught: this.caught, left, waited: this.waited, score: Math.max(0, Math.min(1, score)) };
   }
 
   /** A thumb is down: Frank flies. Lifted: he goes back to his list. */
@@ -187,6 +196,7 @@ export class FrankRun {
   private finish(why: 'list-done' | 'time-up'): void {
     this.calls = this.calls.filter((c) => c.answered);
     for (const c of this.calls) c.offAt = Math.min(c.offAt, this.time);
+    this.doneBy = this.time;
     this.enter('rush');
     this.turnedAt = this.time;
     this.events.push(why);

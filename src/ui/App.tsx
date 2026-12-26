@@ -393,7 +393,7 @@ export function App() {
                 {practice.current && game.lastRearm && <p className="last-run">Last Eagle: <b>{game.lastRearm.loaded} of {game.lastRearm.total}</b> loads, {stocked(game.lastRearm)}.</p>}
                 {practice.current && game.lastWire && <p className="last-run">Last tower: <b>{game.lastWire.wired} of {game.lastWire.total} coils</b>, {game.lastWire.zaps === 1 ? '1 shock' : `${game.lastWire.zaps} shocks`}.</p>}
                 {practice.current && game.lastMines && <p className="last-run">Last mine pod: <b>{game.lastMines.placed} of {game.lastMines.total} mines</b>{game.lastMines.dropped ? `, ${game.lastMines.dropped} dropped` : ', none dropped'}.</p>}
-                {practice.current && game.lastFlight && <p className="last-run">Last flight: <b>{landing(game.lastFlight).title}</b>.</p>}
+                {practice.current && game.lastFlight && <p className="last-run">Last flight: <b>{landing(game.lastFlight).title.replace(/\.$/, '')}</b>.</p>}
                 {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
               </>}
             </div>

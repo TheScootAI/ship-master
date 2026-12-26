@@ -21,7 +21,7 @@ const said = (seconds: number) => { const s = Math.ceil(seconds); return `${Math
 export function landing(r: FlightResult): { title: string; line: string } {
   if (r.left <= 0) return { title: 'Right on time. Barely.', line: `${r.done.length} of ${r.list.length} on Frank's list. The squad saw all three minutes of it.` };
   const line = r.caught.length ? `Seen ${CHORES[r.caught.at(-1)!].doing}. Nobody will believe the report.` : r.dents ? `Nobody saw a thing, except ${r.dents === 1 ? 'one mountain' : `${r.dents} mountains`}.` : 'Nobody suspects a thing. Flight time without stops: 14 seconds.';
-  return { title: `Landed with ${said(r.left)} to spare`, line };
+  return { title: r.left === Infinity ? `Landed after ${r.waited < EXTRACT_CLOCK ? 'only ' : ''}${said(r.waited)}` : `Landed with ${said(r.left)} to spare`, line };
 }
 
 /** One line about the state of the flight, for the strip between the two views. */
@@ -73,8 +73,8 @@ export function FrankView({ game, cutaway, paused, onPause }: Props) {
       if (!run || shown === 0) return;
       if (run.flying && run.phase === 'fly' && run.time > run.turnedAt + 0.6) helped = true;
       const left = run.clock, seam = `${cutaway.seam * 100}%`;
-      bar.current!.style.transform = `scaleX(${left / EXTRACT_CLOCK})`;
-      const time = said(left);
+      bar.current!.style.transform = `scaleX(${Math.min(1, left / EXTRACT_CLOCK)})`;
+      const time = said(run.timed ? left : run.waited); // without a limit it counts up
       if (clock.current!.textContent !== time) clock.current!.textContent = time;
       el.classList.toggle('hurry', left < 30 && run.phase === 'fly');
       el.classList.toggle('open', run.time > 1.4);
@@ -143,7 +143,7 @@ export function FrankView({ game, cutaway, paused, onPause }: Props) {
         <strong>Extraction</strong>
         <span className="clock"><b ref={clock}>3:00</b></span>
         <button type="button" onClick={onPause}>Pause</button>
-        <span className="time"><span ref={bar} /></span>
+        <span className="time" style={{ visibility: r?.left === Infinity ? 'hidden' : undefined }}><span ref={bar} /></span>
       </div>
       <p className="news" ref={strip} />
       <ol className="list" ref={list} aria-label="Frank's list">

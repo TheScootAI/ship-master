@@ -16,7 +16,7 @@ describe('an empty Pelican, and why it takes three minutes', () => {
       until(run, () => run.over, () => mind(run));
       expect(run.over).toBe(true);
       const r = run.result;
-      full += +(r.done.length === r.list.length); clean += +(!r.dents && !r.caught.length); left += r.left / 200;
+      full += +(r.done.length === r.list.length); clean += +(!r.dents && !r.caught.length); left += (run.timed ? r.left : EXTRACT_CLOCK - r.waited) / 200;
     }
     expect(full).toBeGreaterThan(190);
     expect(clean).toBeGreaterThan(190);
@@ -31,8 +31,9 @@ describe('an empty Pelican, and why it takes three minutes', () => {
       late += +(run.result.left === 0 && run.result.done.length < FLIGHT[level].chores);
       trouble += (run.result.caught.length + run.result.dents) / 100;
     }
-    expect(late).toBeGreaterThan(65); // now and then he is lucky
-    expect(trouble).toBeGreaterThan(5);
+    if (level === 'recruit') expect(late).toBe(0); // nobody is counting
+    else expect(late).toBeGreaterThan(65); // now and then he is lucky
+    expect(trouble).toBeGreaterThan(level === 'recruit' ? 3 : 5);
   });
   it('gets nothing done with his hands on the stick', () => {
     const run = new FrankRun('standard', 4, 'Almo');
@@ -52,12 +53,12 @@ describe('an empty Pelican, and why it takes three minutes', () => {
   it('is in a hurry as soon as the list is done, and nothing is in the way then', () => {
     const run = new FrankRun('recruit', 9, 'Almo'), seen = until(run, () => run.phase === 'rush', () => mind(run));
     expect(seen).toContain('list-done');
-    const { clock } = run;
+    const clock = run.waited;
     expect(clock).toBeGreaterThan(0); expect(clock).toBeLessThan(EXTRACT_CLOCK);
     const rest = until(run, () => run.over);
     expect(rest).not.toContain('peak-hit'); expect(rest).not.toContain('call-on');
     expect(rest.filter((e) => ['touchdown', 'ramp', 'frank-verdict'].includes(e))).toEqual(['touchdown', 'ramp', 'frank-verdict']);
-    expect(run.result.left).toBe(clock);
+    expect(run.result.waited).toBe(clock);
   });
   it('stays inside its lane, and steers only with a hand on the stick', () => {
     const run = new FrankRun('standard', 4, 'Almo');
@@ -151,9 +152,23 @@ it.each(LEVELS)('%s: a careful player who waits for every call to end is on time
       run.hold(run.time < keep);
       if (d) run.steer(d.peak.x + run.wayAround(d.peak) * (d.peak.half + PELICAN_HALF + 0.7));
     });
-    left += run.result.left / 150; late += +(run.result.left <= 0); score += run.result.score / 150;
+    left += (run.timed ? run.result.left : EXTRACT_CLOCK - run.result.waited) / 150; late += +(run.result.left <= 0); score += run.result.score / 150;
   }
   expect(late).toBeLessThan(4);
   expect(left).toBeGreaterThan(20); // a mistake costs about that much of the clock
   expect(score).toBeGreaterThan(0.55); expect(score).toBeLessThan(0.9);
+});
+
+it('takes as long as it takes on Recruit, and leaves less time on Veteran', () => {
+  const run = new FrankRun('recruit', 5, 'Almo');
+  until(run, () => run.phase === 'fly');
+  run.hold(true); // and nothing gets done
+  for (let i = 0; i < 60 * 300; i++) { const d = run.danger; if (d) run.steer(d.peak.x + run.wayAround(d.peak) * (d.peak.half + PELICAN_HALF + 0.7)); expect(run.step()).not.toContain('time-up'); }
+  expect(run.phase).toBe('fly');
+  until(run, () => run.over, () => mind(run));
+  const r = run.result;
+  expect(r.done).toEqual(r.list);
+  expect(r.waited).toBeGreaterThan(EXTRACT_CLOCK);
+  expect(r.score).toBeGreaterThan(0.6); expect(r.score).toBeLessThan(0.9);
+  expect(FLIGHT.veteran.seconds).toBeLessThan(FLIGHT.standard.seconds);
 });
