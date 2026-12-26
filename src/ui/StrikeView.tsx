@@ -3,13 +3,15 @@ import { BeatRun, type Note } from '../game/beat';
 import type { Game, Strike } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { LaserRun } from '../game/laser';
+import { PelicanRun } from '../game/pelican';
 import { RailRun } from '../game/rail';
 import { SalvoRun } from '../game/salvo';
 import type { Diver, StrikeKind } from '../game/skirmish';
 import type { Battlefield } from '../scene/battlefield';
 import { Belt, Lanes, drawBelt, drawLanes, laneAt } from './beats';
 import { Cockpit, drawCockpit, stickFrom } from './cockpit';
-import { hum, jet } from './sound';
+import { Helm, drawHelm } from './Helm';
+import { hum, jet, pelican, winch } from './sound';
 import { STRIKES, burnedLine } from './strikes';
 
 const SLIDE_GAIN = 1.5; // the aim point moves further than the thumb, so you never run out of screen
@@ -28,6 +30,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const answer = useRef<HTMLSpanElement>(null);
   const beats = useRef<HTMLDivElement>(null);
   const cockpit = useRef<HTMLDivElement>(null);
+  const helm = useRef<HTMLDivElement>(null);
   const shownNotes = useRef<Note[]>([]);
   const clock = useRef<HTMLElement>(null);
   const shownSquad = useRef<Diver[]>([]);
@@ -50,6 +53,9 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       hum(!!beam?.firing && !p, !!beam?.biting);
       const plane = g.run instanceof EagleRun ? g.run : null;
       jet(!!plane && !p, Math.abs(plane?.plane.bank ?? 0));
+      const lift = g.run instanceof PelicanRun ? g.run : null, leaving = lift?.flown ? lift.time - (lift.releasedAt ?? lift.cutAt)! : 0;
+      pelican(!!lift && !p && leaving < 2.6, lift ? 1 - lift.tilt + Math.hypot(lift.helm.x, lift.helm.y) * 0.3 : 0, leaving);
+      winch(!!lift && !p && lift.task === 'lower' && lift.lowering);
       // The readouts come up as the camera reaches the monitor, and go first when it pulls back.
       const wanted = !!g.run && (still || g.run.time > 0.7);
       shown = Math.max(0, Math.min(1, shown + dt * (wanted ? 4 : -6)));
@@ -65,6 +71,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       if (run instanceof BeatRun && beats.current) { if (run.kind === 'rhythm') drawLanes(run, beats.current, top.current!.getBoundingClientRect().bottom); else drawBelt(run, beats.current); }
       if (!g.run) return;
       if (cockpit.current && g.run instanceof EagleRun) drawCockpit(g.run, cockpit.current, field, top.current!.getBoundingClientRect().bottom);
+      if (helm.current && g.run instanceof PelicanRun) drawHelm(g.run, helm.current, field);
       if (g.run.push.x || g.run.push.y) field.pointer = true;
       if (answer.current && g.run instanceof RailRun) {
         const { largest } = g.run, at = field.labelAt(g.run, largest.x, largest.y, 7);
@@ -78,13 +85,13 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
     measure();
     const ro = new ResizeObserver(measure);
     for (const e of [top.current!, bottom.current!, el]) ro.observe(e, { box: 'border-box' });
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); hum(false, false); jet(false, 0); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); hum(false, false); jet(false, 0); pelican(false, 0, 0); winch(false); };
   }, [field]);
 
   /** Everything but the laser fires where you touch, the moment you touch. */
   const shoot = (e: PointerEvent) => {
     const { run } = game;
-    if (!run || run instanceof LaserRun || run instanceof EagleRun || paused || e.button !== 0 || (e.target as Element).closest('button')) return;
+    if (!run || run instanceof LaserRun || run instanceof EagleRun || run instanceof PelicanRun || paused || e.button !== 0 || (e.target as Element).closest('button')) return;
     if (run instanceof BeatRun) { run.tap(run.kind === 'rhythm' ? laneAt(beats.current!, e.clientX) : 0); return; }
     field.pointer = e.pointerType === 'mouse';
     const p = field.toGround(e.clientX, e.clientY, run);
@@ -93,6 +100,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   };
   const start = (e: PointerEvent<HTMLDivElement>) => {
     const { run } = game;
+    if (run instanceof PelicanRun) return; // the helm has its own hands
     if (run instanceof EagleRun) { if (e.pointerType === 'mouse' && e.button === 0 && !paused && !(e.target as Element).closest('button')) { run.drop(); return; } }
     else if (run && run.kind !== 'laser') return shoot(e);
     if (finger.current || e.button !== 0 || (e.target as Element).closest('button')) return;
@@ -101,7 +109,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   };
   const move = (e: PointerEvent) => {
     const { run } = game;
-    if (!run || paused) return;
+    if (!run || paused || run instanceof PelicanRun) return;
     if (run instanceof EagleRun) { // a thumb steers from wherever it came down; a mouse by where it points
       if (e.pointerType === 'mouse') run.stick = stickFrom(e.clientX - innerWidth / 2, Math.min(innerWidth * 0.3, 260));
       else if (finger.current?.id === e.pointerId) run.stick = stickFrom(e.clientX - finger.current.x);
@@ -131,9 +139,10 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const kind = shownKind.current = run?.kind ?? shownKind.current;
   const done = run ? run.ended : true;
   const notes = shownNotes.current = run instanceof BeatRun ? run.notes : shownNotes.current;
+  const flown = kind === 'mech' || kind === 'frv';
   const words = STRIKES[kind], verdict = r && done ? words.verdict(r) : null;
   return (
-    <div className={`strike ${kind}`} ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label={words.title}
+    <div className={`strike ${kind}${flown ? ' lift' : ''}`} ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label={words.title}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
       <div className="glass" aria-hidden="true" />
       <div ref={tags} aria-hidden="true">
@@ -143,6 +152,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       {kind === 'rhythm' && <Lanes ref={beats} notes={notes} />}
       {kind === 'gatling' && <Belt ref={beats} notes={notes} />}
       {kind === 'eagle' && <Cockpit ref={cockpit} onDrop={() => { if (game.run instanceof EagleRun && !paused) game.run.drop(); }} />}
+      {flown && <Helm ref={helm} game={game} field={field} paused={paused} />}
       <div className="top" ref={top}>
         <strong>{words.title}</strong>
         <span className="clock"><b ref={clock}>0.0</b> s</span>
@@ -150,12 +160,13 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
         <span className="time"><span ref={bar} /></span>
       </div>
       <div className="bottom" ref={bottom}>
-        {kind !== 'rail' && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
+        {flown && <strong>{r?.destroyed ?? 0}<small> shot down</small></strong>}
+        {kind !== 'rail' && !flown && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
         {r && !done && <span className={kind === 'rail' ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : words.hint}</span>}
         {kind === 'salvo' && <span className="load"><span ref={load} /></span>}
       </div>
       {verdict && (
-        <div className={`verdict${kind === 'rail' || kind === 'eagle' ? ' low' : ''}`} role="status">
+        <div className={`verdict${kind === 'rail' || kind === 'eagle' || flown ? ' low' : ''}`} role="status">
           <h2>{verdict.title}</h2>
           <p>{verdict.line}</p>
         </div>

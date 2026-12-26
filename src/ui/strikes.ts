@@ -24,7 +24,15 @@ const kept = (r: RunResult, what: string, good: string, fair: string, poor: stri
   return { ...swept(r, '', '', `${hits} of ${notes} ${what}, best streak ${streak}.`), title: hits >= notes * 0.8 || r.destroyed === r.total ? good : hits >= notes * 0.5 ? fair : poor };
 };
 
-/** Everything the screen says about each red strike. */
+const dropped = (kind: 'mech' | 'frv'): Words['verdict'] => (r) => {
+  const { off, hull, smashed, cut, shotDown } = r.delivery!, m = Math.round(off), mech = kind === 'mech', shot = `${r.destroyed} ${r.destroyed === 1 ? 'bot' : 'bots'} shot down`;
+  if (smashed) return { title: shotDown ? 'Pelican hit too hard' : 'Out of time', line: mech ? `Frank let go. ${r.diver} got a mech, in several pieces.` : `Frank let go. ${r.diver} got the FRV upside down.` };
+  if (r.burned.length) return { title: 'Special delivery', line: `${names(r.burned)} did not look up.` };
+  if (cut) return { title: 'Rough landing', line: `${r.diver} says it still ${mech ? 'walks' : 'drives'}.` };
+  return { title: off < 1 ? 'Right on the light' : off < 2.4 ? 'Delivered' : 'Close enough', line: hull < 0.35 ? `${shot}. The Pelican needs a new coat of paint.` : off < 1 ? `${shot}. ${r.diver} is already ${mech ? 'pressing buttons' : 'honking'}.` : `${shot}, ${Math.max(1, m)} m off the light.` };
+};
+
+/** Everything the screen says about each red strike, and each Pelican delivery. */
 export const STRIKES: Record<StrikeKind, Words> = {
   laser: {
     title: 'Orbital Laser', short: 'Laser', hint: 'Slide anywhere to steer. Don\'t burn the divers.', burned: 'You burned',
@@ -50,6 +58,8 @@ export const STRIKES: Record<StrikeKind, Words> = {
       return { ...swept(r, '', '', off < 6 ? `${r.destroyed} of ${r.total}, dead center.` : off < 30 ? `${r.destroyed} of ${r.total}, ${m}.` : `${m}. The hill lost.`), title: off < 6 ? 'On the mark' : off < 16 ? 'Close enough' : off < 30 ? 'Bit wide' : 'Landscaping' };
     },
   },
+  mech: { title: 'Patriot Exosuit', short: 'Mech', hint: '', burned: 'You flattened', verdict: dropped('mech') },
+  frv: { title: 'Gunner FRV', short: 'FRV', hint: '', burned: 'You flattened', verdict: dropped('frv') },
   rail: {
     title: 'Orbital Railcannon', short: 'Railcannon', hint: 'Quick, tap the largest one.', burned: 'You hit',
     verdict: ({ rail }) => {
@@ -66,5 +76,6 @@ export const burnedLine = (r: RunResult) => `${STRIKES[r.strike].burned} ${r.bur
 /** One line for the bridge once a strike is over: a bold part, then the rest. */
 export function report(r: RunResult): [string, string] {
   if (r.rail) return [`${r.rail.hit} destroyed`, r.rail.right ? ` for ${r.diver}, ${secs(r.rail.seconds!)}` : `, but the largest got away`];
+  if (r.delivery) return r.delivery.smashed ? ['Dropped it', ` on ${r.diver}'s position`] : [r.strike === 'mech' ? 'Exosuit delivered' : 'FRV delivered', ` to ${r.diver}, ${r.destroyed} bots shot down`];
   return [`${r.destroyed} of ${r.total}`, ` destroyed${r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}`}`];
 }

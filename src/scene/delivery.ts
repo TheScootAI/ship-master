@@ -199,9 +199,9 @@ export class Delivery {
     const spot = place(mark.x, mark.y, 0.35), far = spot.distanceTo(this.at), gone = run.flown ? Math.max(0, 1 - (t - free!) * 2) : 1, ready = run.steady && !run.flown, near = smooth(24, 5, run.drift);
     this.beam.visible = this.light.visible = gone > 0;
     this.beam.position.copy(spot);
-    this.beam.scale.set(Math.max(0.75, far / 95) * gone, 1, 1);
+    this.beam.scale.set((Math.max(0.75, far / 95) * (1 - near) + 0.34 * near) * gone, 1, 1);
     this.beam.rotation.y = Math.atan2(this.at.x - spot.x, this.at.z - spot.z);
-    this.beamPower.value = 0.95 - 0.72 * near;
+    this.beamPower.value = 0.95 - 0.55 * near;
     this.light.position.copy(spot); this.light.scale.setScalar(17 * gone);
     this.ring.visible = gone > 0; this.ring.position.copy(spot); this.ring.scale.set(run.ring, 1, run.ring); this.ring.rotation.y = t * 0.25;
     this.ringMat.color.lerp(ready ? READY : BLUE, ease(9));
@@ -276,7 +276,7 @@ export class Delivery {
     const { craft: c, cargo: g, mark } = run, spot = place(mark.x, mark.y, 0), first = this.at.lengthSq() === 0, ease = (k: number) => (first ? 1 : 1 - Math.exp(-dt * k));
     const near = smooth(70, 8, c.y - mark.y), free = run.releasedAt ?? run.cutAt;
     this.closeness += (near - this.closeness) * ease(3);
-    const k = this.closeness, mid = run.flown ? place(g.x, g.y, 0) : place(mark.x + (c.x - mark.x) * (1 - 0.45 * k), mark.y + (c.y - mark.y) * (1 - 0.45 * k), 0);
+    const k = this.closeness, hold = (v: number) => 0.45 * Math.max(-6, Math.min(6, v)), mid = run.flown ? place(g.x, g.y, 0) : place(c.x - hold(c.x - mark.x) * k, c.y - hold(c.y - mark.y) * k, 0);
     const after = free === null ? 0 : smooth(0.35, 1.9, t - free), chase = run.kind === 'frv' && run.aboardAt !== null ? smooth(0.4, 1.6, t - run.aboardAt) : 0;
     const back = (tall ? 25 : 23) + 4 * k - after * (tall ? 9 : 10), side = (tall ? 4.5 : 6) * k * (1 - after * 0.4), high = c.up + 7.5 - k * (tall ? 12 : 13) - after * 4;
     const want = new T.Vector3(mid.x + side, spot.y + (run.flown ? (tall ? 12.5 : 11.5) - after * 4 : high), mid.z + back - chase * 4);
