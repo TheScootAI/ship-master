@@ -23,6 +23,8 @@ import { RearmView } from './RearmView';
 import { stocked } from './rearm';
 import { schooling } from './drill';
 import { LoadView } from './LoadView';
+import { MinesView } from './MinesView';
+import { mining } from './mines';
 import { packing } from './loading';
 import { Captions } from './Captions';
 import { StrikeView } from './StrikeView';
@@ -70,7 +72,7 @@ export function App() {
 
   useEffect(() => {
     game.onEvent = (e) => {
-      play(e, game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.active.entered.length);
+      play(e, e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.active.entered.length);
       comment(e, game);
       if (e === 'beat') return; // nothing on the screen waits for it
       if (e === 'paid' || e === 'unpaid') { // its own slip, so the console does not blink for it
@@ -159,6 +161,12 @@ export function App() {
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
+      if (game.mines) { // up and down choose a row, and the front panel gets the next mine
+        if (dir) { e.preventDefault(); game.mines.look(+(dir === 'down') - +(dir === 'up')); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) game.mines.press(); }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
       if (game.run instanceof PelicanRun) { // fly with the arrows, hold Enter for the winch and F for the cannon
         const { run } = game;
         if (dir) { e.preventDefault(); held.add(dir); steer(); }
@@ -198,10 +206,10 @@ export function App() {
     setSlip(null);
     setSheet(null);
   };
-  const rehearse = (what: StrikeKind | CargoId | 'drill' | 'rearm') => {
+  const rehearse = (what: StrikeKind | CargoId | 'drill' | 'rearm' | 'mines') => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    if (what === 'rearm') g.practiceRearm(); else if (what === 'drill') g.practiceDrill(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
+    if (what === 'rearm') g.practiceRearm(); else if (what === 'drill') g.practiceDrill(); else if (what === 'mines') g.practiceMines(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
     practice.current = true;
     setGame(g);
     setSlip(null);
@@ -224,7 +232,7 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.mines ? ' mining' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running} view={view} pulse={pulse} onStage={setStage} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -256,7 +264,7 @@ export function App() {
             {game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
               : pick.correct
-              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : `${pick.seconds.toFixed(1)} s`}</>
+              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : `${pick.seconds.toFixed(1)} s`}</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}
@@ -306,6 +314,7 @@ export function App() {
 
       {stage && <CartView game={game} hall={stage.hall} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <DrillView game={game} range={stage.range} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <MinesView game={game} silo={stage.silo} paused={!running} onPause={() => setSheet('paused')} />}
 
       {stage && <RearmView game={game} hangar={stage.hangar} paused={!running} onPause={() => setSheet('paused')} />}
 
@@ -354,10 +363,12 @@ export function App() {
                   ))}
                   <button type="button" className="level" data-drill onClick={() => rehearse('drill')}><b>Sentry</b></button>
                   <button type="button" className="level" data-rearm onClick={() => rehearse('rearm')}><b>Eagle reload</b></button>
+                  <button type="button" className="level" data-mines onClick={() => rehearse('mines')}><b>Minefield</b></button>
                 </div>
                 {practice.current && game.lastLoad && <p className="last-run">Last pod: <b>{game.lastLoad.total - game.lastLoad.missing.length} of {game.lastLoad.total}</b> in, {packing(game.lastLoad)}.</p>}
                 {practice.current && game.lastDrill && <p className="last-run">Last sentry: <b>{game.lastDrill.taught} of {game.lastDrill.total} bots</b>{game.lastDrill.grudges.length ? `, ${schooling(game.lastDrill)}` : ', no divers'}.</p>}
                 {practice.current && game.lastRearm && <p className="last-run">Last Eagle: <b>{game.lastRearm.loaded} of {game.lastRearm.total}</b> loads, {stocked(game.lastRearm)}.</p>}
+                {practice.current && game.lastMines && <p className="last-run">Last mine pod: <b>{game.lastMines.placed} of {game.lastMines.total} mines</b>{game.lastMines.dropped ? `, ${game.lastMines.dropped} dropped` : ', none dropped'}.</p>}
                 {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
               </>}
             </div>

@@ -220,6 +220,11 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .bench.rearm .verdict { border-color: #6fd65a; inset: 43% 0 auto; margin-inline: auto; translate: none; max-width: calc(100% - 40px); animation: rise .25s ease-out backwards; } .bench.rearm .verdict.bad { border-color: #ff6a4d; }
 @media (max-width: 350px) { .rearm .top strong { font-size: 17px; } .wants b { font-size: 13px; } .wants svg { height: 19px; } }
 @keyframes call { from { opacity: 0; margin-top: 12px; } 12%, 65% { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -8px; } }
+/* The mine room: tap the holes as the pod turns. */
+.console > .mines, .mines:active { cursor: crosshair; } .mines .oops { color: #ff8468; font-weight: 700; }
+.mines .call { width: max-content; bottom: auto; transform: translateX(-50%); font-size: 20px; animation: call 1.1s ease-out forwards; }
+.bench.mines .verdict { border-color: #6fd65a; inset: 30% 0 auto; margin-inline: auto; translate: none; max-width: calc(100% - 40px); } .bench.mines .verdict.bad { border-color: #ff6a4d; }
+.mining.console > .caption { top: auto; right: 0; max-width: min(calc(100% - 28px), 560px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 48px); }
 /* The backpack: a cart to steer through the hall, and a computer that wants to be sure. */
 .console > .cart { cursor: ew-resize; } .cart .dark { position: absolute; inset: 0; background: #050708; opacity: 0; }
 .ask { position: absolute; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 62px); margin-inline: auto; width: min(330px, calc(100% - 44px)); padding-bottom: 14px; text-align: center; text-shadow: none; cursor: default; color: #f3f1e6; background: #101416f5; border: 2px solid var(--lit); box-shadow: 0 10px 40px #000c, 0 0 0 5px #0008; animation: pop .16s ease-out; }

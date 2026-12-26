@@ -237,3 +237,13 @@ export const REARM: Record<DifficultyId, { seconds: number; kinds: [number, numb
   standard: { seconds: 28, kinds: [2, 3], loads: [5, 6], extra: 0, lying: 25, spare: 1, pictures: true },
   veteran: { seconds: 30, kinds: [2, 3], loads: [7, 8], extra: 1, lying: 32, spare: 0, pictures: false },
 };
+
+/**
+ * Loading a mine pod: seconds before it closes, seconds it takes to turn around once, how many of the
+ * eight holes in each panel are still empty, and how often the turntable changes its mind.
+ */
+export const MINES: Record<DifficultyId, { seconds: number; turn: number; empty: number; backs: number }> = {
+  recruit: { seconds: 22, turn: 9, empty: 4, backs: 0 },
+  standard: { seconds: 24, turn: 7.5, empty: 6, backs: 0 },
+  veteran: { seconds: 26, turn: 6.2, empty: 8, backs: 2 },
+};

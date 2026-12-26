@@ -23,6 +23,7 @@ const PLAN: [string, string, string, number][] = [
   ['M-102 Gunner FRV', 'blue', '←↓→↓→↓↑', 480],
   ['FX-12 Shield Generator Relay', 'blue', '↓↓←→←→', 90],
   ['A/MG-43 Machine Gun Sentry', 'blue', '↓↑→→↑', 90], // not in the plan: from the Helldivers Wiki
+  ['MD-6 Anti-Personnel Minefield', 'blue', '↓←↑→', 120], // the same
 ];
 
 /** Plays until the wanted stratagem is the active request. */
@@ -44,7 +45,7 @@ describe('stratagem data', () => {
     'reinforce', 'resupply',
     'gatling', 'airburst', 'barrage380', 'laser', 'railcannon', 'precision', 'airstrike', 'bomb500',
     'machinegun', 'eat', 'supplypack', 'mech', 'frv',
-    'shield', 'sentry',
+    'shield', 'sentry', 'mines',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
     const s = decode([...code].map((c) => A[c]))!;
