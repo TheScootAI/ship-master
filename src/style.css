@@ -176,6 +176,7 @@ header button:hover, header button:active { color: var(--lit); }
 .plunge .skip { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); font-size: 15px; font-weight: 700; padding: 5px 10px; background: #0a0d0dab; }
 .plunge .pods { display: grid; gap: 6px; } .plunge .tag { position: static; display: grid; gap: 2px; min-width: 176px; padding: 4px 12px 5px 9px; letter-spacing: 0; border-width: 0 0 0 4px; background: linear-gradient(90deg, #0a0d0dd9 60%, #0a0d0d00); color: #fff; } .plunge .tag b { font-size: 16px; } .plunge .tag small { font-size: 13px; font-weight: 500; color: #d5d2c2; }
 .plunge .tip { align-self: stretch; max-width: 460px; display: grid; justify-items: start; animation: appear .4s; } .plunge .tip b { padding: 3px 10px; font-size: 14px; color: #15150d; background: var(--lit); } .plunge .tip span { width: 100%; padding: 8px 10px 9px; font-size: 16px; line-height: 1.25; background: #0a0d0dc4; text-wrap: pretty; }
+@media (max-height: 640px) { .plunge .pods { gap: 4px; } .plunge .tag { display: flex; align-items: baseline; gap: 8px; } .plunge .tip span { font-size: 15px; } }
 @keyframes appear { from { opacity: 0; } }
 .touchdown { inset: 0; z-index: 4; background: #000; pointer-events: none; opacity: 0; animation: touchdown .9s ease-out; } .console > .touchdown { position: fixed; } @keyframes touchdown { from { opacity: 1; } }
 

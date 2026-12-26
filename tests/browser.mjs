@@ -97,11 +97,10 @@ if (run('loading')) {
   await page.locator('#ftl-go').tap();
   // The bridge, with the switch where the codes will be, and no codes or menu yet.
   await page.waitForSelector('.launch button');
-  assert.equal(await page.locator('#ftl').count(), 0, 'the loading screen is still there');
+  await page.waitForSelector('#ftl', { state: 'detached' });
   assert.ok(await page.locator('.requests').isHidden() && await page.locator('.readout').isHidden(), 'codes before anyone is down there');
   const [a, b, c] = [await page.locator('.launch').boundingBox(), await page.locator('.requests').boundingBox(), await page.locator('.readout').boundingBox()];
   assert.ok(a.y <= b.y + 1 && a.y + a.height >= c.y + c.height - 8, 'the launch button is not where the codes go');
-  await wait(700); // the loading screen fades
   await page.screenshot({ path: `${shots}launch.png` });
   await page.locator('.launch button').tap();
   page.setDefaultTimeout(110000); // all of the drop, drawn in software
