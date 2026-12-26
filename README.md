@@ -4,9 +4,11 @@ You run the bridge console of a destroyer in orbit. Divers call from the surface
 
 So far: codes, the launch rack, supply pods, and mini-games for the red strikes. The orbital ones are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Practice them from the start screen.
 
+Every level shows one call at a time. Recruit has no time limits in the mini-games and lights the right tile once a code is entered, Standard has time limits, and Veteran has shorter ones. In `src/game/config.ts`, `seconds: Infinity` means no limit: nothing ends because of the time, no clock is shown, and the score gets a fixed share (`UNTIMED`) of its points for time to spare. What is timing by its nature stays: the beat of the Airburst and the Gatling, the drifting sight, the 500kg's fuse, the rolling cart. The 380 counts ten shells instead of seconds, and the sentry's plates stay up until their bots are shot. `tests/levels.test.ts` checks all of this; a new mini-game belongs in its lists.
+
 The page is one big file, so a loading screen comes up first (`src/boot/early.js`, pasted into the page by `vite.config.ts`) and the game follows in pieces that move its bar. When the 3D is built and the music unpacked, the button says "FTL to" one of the Automaton planets in `src/data/planets.json`, and the jump ends on the bridge. The names, sectors and biomes are from the Helldivers Wiki's planet list. Each biome has its own colors outside the windows (`LOOKS` in `src/scene/planet.ts`). Add `?planet=Mox` to the address to choose one. The march (`src/music`) plays on the menu only.
 
-Blue stratagems send a pod, and it has to be loaded first: turn each part and drop it into the cut-out of its own shape before the hatch closes. The Machine Gun goes with its ammo boxes and belt, and the EAT-17 is two launchers and spare rockets. Harder levels pack more and give less time. Whatever is not in stays behind.
+Blue stratagems send a pod, and it has to be loaded first: turn each part and drop it into the cut-out of its own shape before the hatch closes. The Machine Gun goes with its ammo boxes and belt, and the EAT-17 is two launchers and spare rockets. Harder levels pack more, and only Recruit has no time limit. Whatever is not in stays behind.
 
 Backpacks take longer, as they do in Helldivers 2: the Supply Pack comes from storage on a hand cart. Steer it through the hall without tipping the pile, and then answer every "are you sure?" box at the pod.
 

@@ -146,6 +146,8 @@ export abstract class Skirmish {
   /** All done, and the verdict is up. */
   get ended(): boolean { return this.time >= this.offAt + this.after; }
   get over(): boolean { return this.time >= this.offAt + this.after + OUTRO; }
+  /** Whether there is a clock to show. */
+  get timed(): boolean { return this.seconds < Infinity; }
   get secondsLeft(): number { return Math.max(0, Math.min(this.seconds, this.offAt - this.time)); }
 
   get result(): RunResult {

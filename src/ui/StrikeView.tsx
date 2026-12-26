@@ -70,7 +70,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       el.style.opacity = String(shown);
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;
-      showClock(el, bar.current!, clock.current!, run.secondsLeft, run.seconds);
+      showClock(el, bar.current!, clock.current!, run.secondsLeft, run.timed ? run.seconds : Infinity);
       clock.current!.parentElement!.style.visibility = run instanceof PelicanRun && run.flown ? 'hidden' : ''; // the hurry is over
       if (load.current && run instanceof SalvoRun) {
         load.current.style.transform = `scaleX(${run.loaded})`;
@@ -191,7 +191,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       <div className="bottom" ref={bottom}>
         {flown && <strong>{r?.destroyed ?? 0}<small> shot down</small></strong>}
         {!single && !flown && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
-        {r && !done && <span className={single ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : (run && run.seconds === Infinity && words.calm) || words.hint}</span>}
+        {r && !done && <span className={single ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : (run && !run.timed && words.calm) || words.hint}</span>}
         {kind === 'salvo' && <span className="load"><span ref={load} /></span>}
       </div>
       {verdict && (

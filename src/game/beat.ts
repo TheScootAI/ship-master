@@ -45,6 +45,8 @@ export abstract class BeatRun<Rules extends Tempo = Tempo> extends Skirmish {
     });
   }
 
+  /** A tune has an end, but on Recruit that is nothing to watch. */
+  override get timed(): boolean { return this.level !== 'recruit'; }
   /** Writes the tune, for beats this many seconds long. */
   protected abstract write(beat: number): void;
   /** A tap that counted, or a stray one: send something down. */
