@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, pelican, load, cart, drill, sizes, keyboard to run only that part,
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, pelican, load, cart, drill, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, pelican, load, cart or drill a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
@@ -12,7 +12,7 @@ const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 // Drawing in 3D without a graphics chip is slow, and starves the real flicks the touch part times.
 // These parts run on the plain background, which also checks the game plays without 3D. The rest draw it all.
-const run3d = !['touch', 'Standard', 'Veteran'].includes(process.argv[2]);
+const run3d = !['touch', 'Standard', 'Veteran', 'slips'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry']; // tiles that open a mini-game
@@ -93,7 +93,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
       assert.equal(await page.entered(), 0, 'the pad worked while the computer was down');
     }
     if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); if (pick === 'supplypack') await confirm(page); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
-    await page.waitForFunction((k) => document.querySelector('.tally dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
+    await page.waitForFunction((k) => document.querySelector('.picks dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
       throw e;
@@ -101,7 +101,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     if (n === 2 || n === 3) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-result${n}.png` }); }
   }
   assert.equal(seen.size, data.length);
-  assert.match(await page.locator('.tally dd').first().innerText(), new RegExp(`${calls - 1}\\s*of ${calls}`));
+  assert.match(await page.locator('.picks dd').innerText(), new RegExp(`${calls - 1}\\s*of ${calls}`));
   assert.deepEqual(page.errors, []);
   console.log(`ok  ${level}: all ${data.length} codes locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
   await page.context().close();
@@ -160,7 +160,7 @@ if (run('touch')) {
   await page.waitForSelector('.arrows');
   await page.drag(x, y, 10, 260, 10); await wait(300);
   assert.equal(await page.entered(), 0);
-  assert.match(await page.locator('.tally dd').first().innerText(), /1\s*of 1/);
+  assert.match(await page.locator('.picks dd').innerText(), /1\s*of 1/);
   assert.equal(await page.evaluate(() => scrollY + document.scrollingElement.scrollTop), 0);
   const [ , second] = await page.locator('.chip').all();
   const first = (await page.code()).join();
@@ -508,6 +508,40 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
   await page.context().close();
 }
 
+// 3i. Requisition slips: printed, added to the total, and still there after the page is opened again.
+for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
+  const page = await open(w, h);
+  await page.locator('.level', { hasText: 'Standard' }).tap();
+  const total = () => page.evaluate(() => +document.querySelector('.tally .purse').innerText.replace(/\D/g, ''));
+  const pick = async (right) => {
+    const code = (await page.code()).join(), id = data.find((s) => (s.code.join() === code) === right).id;
+    await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }), id);
+    await wait(450);
+    await page.locator(`[data-id=${id}] .face`).tap();
+    await page.locator('.slip').waitFor();
+    await wait(1000);
+    const sum = +(await page.locator('.slip .sum').innerText()).replace(/\D/g, '');
+    await page.screenshot({ path: `${shots}slips-${w}x${h}-${right ? 'right' : 'wrong'}.png` });
+    const cut = await page.evaluate(() => { const b = document.querySelector('.slip').getBoundingClientRect(), chips = document.querySelector('.requests').getBoundingClientRect(), head = document.querySelector('header').getBoundingClientRect(); return [b.left < 0 && 'off the left', b.right > innerWidth && 'off the right', b.top < head.bottom - 8 && 'over the buttons', b.bottom > chips.top + 4 && 'over the calls'].filter(Boolean); });
+    assert.deepEqual(cut, []);
+    return sum;
+  };
+  let earned = 0;
+  for (let i = 0; i < 2; i++) earned += await pick(true);
+  assert.ok(earned >= 150);
+  await page.waitForFunction((n) => +document.querySelector('.tally .purse').innerText.replace(/\D/g, '') === n, earned);
+  assert.equal(await page.locator('.slip').count(), 0, 'the slip stayed up');
+  assert.equal(await pick(false), 0);
+  assert.equal(await total(), earned);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')).slips), earned);
+  await page.reload();
+  await page.waitForSelector('.card .purse');
+  assert.equal(+(await page.locator('.card .purse').innerText()).replace(/\D/g, ''), earned, 'the total was lost');
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  slips ${w}x${h}: ${earned} earned, none for a wrong pick, kept after opening the page again`);
+  await page.context().close();
+}
+
 // 4. Every layout: nothing cut off, nothing overlapping, thumbs-sized keys.
 for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 553, 1], [360, 560, 1], [320, 568, 1], [844, 390, 1], [667, 375, 1], [820, 1180, 1], [1024, 640, 0], [1440, 900, 0], [1920, 1080, 0]].filter(() => run('sizes'))) {
   const page = await open(w, h, !!touch);
@@ -625,7 +659,7 @@ if (run('keyboard')) {
     await page.waitForSelector('.arrows');
     await wait(100);
   }
-  assert.match(await page.locator('.tally dd').first().innerText(), /6\s*of 6/);
+  assert.match(await page.locator('.picks dd').innerText(), /6\s*of 6/);
   console.log('ok  keyboard only: 6 of 6');
 }
 await browser.close();

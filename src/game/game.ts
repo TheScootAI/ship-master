@@ -6,6 +6,7 @@ import { GatlingRun } from './gatling';
 import { LaserRun } from './laser';
 import { LoadRun, type LoadEvent, type LoadResult } from './load';
 import type { PartKind } from './parts';
+import { payFor, type Answer, type Pay } from './pay';
 import { FrvRun, MechRun } from './pelican';
 import { RailRun } from './rail';
 import { Rng } from './rng';
@@ -56,7 +57,7 @@ export interface Drop {
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | MechRun | FrvRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, mech: MechRun, frv: FrvRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | LoadEvent | CartEvent | DrillEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -88,7 +89,9 @@ export class Game {
   activeId = 0;
   seconds = 0;
   lastPick: Pick | null = null;
-  stats = { calls: 0, correct: 0, streak: 0, totalSeconds: 0, slips: 0 };
+  /** What the last call earned. It is settled once its mini-game is over. */
+  lastPay: Pay | null = null;
+  stats = { calls: 0, correct: 0, streak: 0, totalSeconds: 0, typos: 0, earned: 0 };
   /** Goes up whenever something the screen shows has changed. */
   version = 0;
   onEvent: (e: GameEvent) => void = () => {};
@@ -98,6 +101,8 @@ export class Game {
   private nextId = 1;
   private carry = 0;
   private runFor = 0;
+  /** The pick that the mini-game being played belongs to. */
+  private unpaid: Answer | null = null;
   private waiting: Omit<Drop, 'launchedAt' | 'landsAt'> | null = null;
 
   constructor(readonly difficulty: DifficultyId, readonly seed: number) {
@@ -144,7 +149,7 @@ export class Game {
     const code = byId.get(r.stratagemId)!.code;
     if (code[r.entered.length] !== dir) {
       r.entered = [];
-      this.stats.slips++;
+      this.stats.typos++;
       return this.changed('wrong-arrow');
     }
     r.entered = [...r.entered, dir];
@@ -188,6 +193,8 @@ export class Game {
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
     this.activeId = this.requests[0].id;
     this.changed(correct ? 'locked-right' : 'locked-wrong');
+    this.unpaid = { requestId: r.id, correct, seconds: r.workSeconds, streak: this.stats.streak };
+    if (!this.away) this.settle(null);
   }
 
   /** Play one strike on its own, outside a call. */
@@ -222,6 +229,7 @@ export class Game {
     this.drill = null;
     this.launch();
     this.changed('run-done');
+    this.settle(this.lastDrill.score);
   }
 
   private startLoad(cargo: CargoId, diver: string, requestId: number): void {
@@ -248,6 +256,7 @@ export class Game {
     this.load = this.cart = null;
     this.launch();
     this.changed('run-done');
+    this.settle(this.lastLoad.score);
   }
 
   private start(strike: StrikeKind, diver: string, requestId: number): void {
@@ -262,6 +271,18 @@ export class Game {
     this.lastRun = { ...run.result, requestId: this.runFor };
     this.run = null;
     this.changed('run-done');
+    this.settle(this.lastRun.score);
+  }
+
+  /**
+   * Pays for the call. Every mini-game ends with this, right after 'run-done',
+   * and hands in how well it went: 0 to 1, where 1 is as good as anyone could do.
+   */
+  private settle(score: number | null): void {
+    this.lastPay = payFor(this.difficulty, this.unpaid, score);
+    this.unpaid = null;
+    this.stats.earned += this.lastPay.total;
+    this.changed(this.lastPay.total ? 'paid' : 'unpaid');
   }
 
   private changed(e: GameEvent): void {

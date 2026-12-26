@@ -245,6 +245,12 @@ export function playLaunch(): void {
   rush(2600, 260, 0.1, 1.5, 0.3);
 }
 
+/** The slip is filed: `coins` ticks as the total runs up, and a bell. */
+export function playBanked(coins: number): void {
+  for (let i = 0; i < coins; i++) tone(1300 + i * 70, 1250 + i * 70, i * 0.055, 0.035, 'square', 0.05);
+  [1318, 1976].forEach((f, i) => tone(f, f, coins * 0.055 + i * 0.07, 0.3, 'triangle', 0.13));
+}
+
 /** `step` is how many arrows are in, so a code climbs as you enter it. In the Airburst it is the beat, or the lane. */
 export function play(e: GameEvent, step = 0): void {
   switch (e) {
@@ -324,6 +330,9 @@ export function play(e: GameEvent, step = 0): void {
     case 'ask-yes': return tone(880, 1175, 0, 0.09, 'triangle', 0.18);
     case 'ask-no': tone(220, 110, 0, 0.4, 'sawtooth', 0.12); return tone(165, 82, 0.05, 0.4, 'square', 0.08);
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
+    case 'paid': case 'unpaid': // the printer feeds it out a line at a time, then the stamp comes down
+      for (let i = 0; i < 6; i++) { rush(5200, 2600, i * 0.065, 0.05, 0.13); tone(390 + (i % 2) * 60, 380, i * 0.065, 0.045, 'square', 0.035); }
+      rush(1500, 90, 0.66, 0.16, 0.6); return tone(e === 'paid' ? 130 : 88, 44, 0.66, 0.2, 'square', 0.24);
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);
   }
 }

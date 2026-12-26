@@ -87,7 +87,7 @@ describe('locking a tile', () => {
     g.arrow(byId.get(asked)!.code[0]);
     g.lock(asked);
     expect(g.lastPick).toMatchObject({ askedId: asked, correct: true });
-    expect(g.stats).toMatchObject({ calls: 1, correct: 1, streak: 1, slips: 0 });
+    expect(g.stats).toMatchObject({ calls: 1, correct: 1, streak: 1, typos: 0 });
     expect(g.active.entered).toEqual([]);
   });
   it('does not let a double tap answer the next call', () => {
@@ -111,7 +111,7 @@ describe('locking a tile', () => {
     for (let i = 0; i < 7; i++) g.advance(0.25); // 1.75 s
     g.arrow(code[0]); g.lock(right); g.work(g.requests.find((r) => r.id !== on)!.id);
     expect(g.active.entered).toEqual([]);
-    expect(g.stats).toMatchObject({ calls: 1, slips: 0 });
+    expect(g.stats).toMatchObject({ calls: 1, typos: 0 });
     expect(g.activeId).toBe(on);
     g.advance(0.25); g.advance(0.05);
     expect(g.errorLeft).toBe(0);
