@@ -1,5 +1,5 @@
 import { CARGO, CART, SHARED, type DifficultyId } from './config';
-import { LoadRun, type LoadEvent, type LoadResult } from './load';
+import { LoadRun, packed, type LoadEvent, type LoadResult } from './load';
 import type { PartKind } from './parts';
 import { Rng } from './rng';
 
@@ -29,7 +29,9 @@ export interface Item { kind: PartKind; offAt: number | null; /** Where it came 
 export interface Question { title: string; line: string; yes: string; no: string; /** The launch button is on the left. */ flip: boolean }
 
 const OPENS = 1.1; // the camera has arrived
-const ROLLS_IN = 0.9; // from the bay door to the pod
+const ROLLS_IN = 1.05; // seconds from the end of the run until the picture changes
+/** Meters past the end of the run: where the cart stops, and where the bay door is. The pod stands well behind it. */
+export const STOP = 1.3, DOOR = 1;
 const READS = 0.35; // seconds between two boxes
 const LEAN = { stiff: 24, drag: 2.7, limit: 0.4 }; // how the pile sways
 const GRIP = 15; // meters a second, each second, that the wheels can push sideways
@@ -126,7 +128,8 @@ export class CartRun {
 
   get result(): LoadResult {
     const missing = this.phase === 'pod' ? this.pod.result.missing : this.items.filter((i) => i.offAt !== null).map((i) => i.kind);
-    return { cargo: 'supplypack', diver: this.diver, missing, total: this.items.length, seconds: missing.length || this.late ? null : this.doneIn, late: this.late };
+    const total = this.items.length, seconds = missing.length || this.late ? null : this.doneIn;
+    return { cargo: 'supplypack', diver: this.diver, missing, total, seconds, late: this.late, score: packed(total - missing.length, total, seconds, CART[this.level].seconds, 0.7) };
   }
 
   /** Slides the hand to here, from side to side. */
@@ -149,8 +152,10 @@ export class CartRun {
     if (passed(OPENS)) this.events.push('cart-go');
     if (this.phase === 'roll') { if (this.time >= OPENS) this.roll(dt); }
     else if (this.phase === 'in') {
-      this.speed += (this.top * 0.8 - this.speed) * Math.min(1, dt * 2);
-      this.y += this.speed * dt; this.x *= 1 - dt * 3;
+      // Brakes smoothly, however fast it came in.
+      const want = Math.max(0, this.length + STOP - this.y) * Math.max(3, this.top / STOP);
+      this.speed += (want - this.speed) * Math.min(1, dt * 18);
+      this.y = Math.min(this.length + STOP, this.y + this.speed * dt); this.x *= 1 - dt * 3;
       this.swing(dt, 0);
       if (this.time - this.since >= ROLLS_IN) this.unload();
     } else if (this.phase === 'ask') { if (passed(this.askedAt)) this.events.push('ask'); }
@@ -175,7 +180,8 @@ export class CartRun {
     this.vx += pull * dt;
     this.x += this.vx * dt;
     this.y += this.speed * dt;
-    if (Math.abs(this.x) > HALL.lane) { this.x = Math.sign(this.x) * HALL.lane; this.vx = 0; }
+    const lane = Math.min(HALL.lane, 0.88 + Math.max(0, this.length - this.y) * 0.2); // the bay door is narrower than the hall
+    if (Math.abs(this.x) > lane) { this.x = Math.sign(this.x) * lane; this.vx = 0; }
     for (const b of this.blocks) this.meet(b, dt);
     this.swing(dt, pull);
     if (Math.abs(this.lean) > LEAN.limit) this.drop(Math.sign(this.lean));

@@ -28,6 +28,8 @@ export interface Target {
 /** What the sentry does about one plate when it shoots by itself. */
 export interface Turn { target: Target; at: number; does: 'shoot' | 'spare' | 'wonder'; /** Seconds it looks before it does it. */ looks: number }
 
+const GRUDGE_COST = 0.25;
+
 export interface DrillResult {
   diver: string;
   /** Bots you pointed out, out of all that came up. */
@@ -36,6 +38,8 @@ export interface DrillResult {
   grudges: string[];
   /** Kinds of bot it let go, because you did. */
   unknown: Foe[];
+  /** 0 to 1. */
+  score: number;
 }
 
 /** The slots, in meters: across the range, and which of its steps they are on (0 is the nearest). */
@@ -111,11 +115,12 @@ export class DrillRun {
   get over(): boolean { return this.time >= this.endAt + VERDICT; }
 
   get result(): DrillResult {
-    const bots = this.targets.filter((t) => !t.diver && !t.alone);
+    const bots = this.targets.filter((t) => !t.diver && !t.alone), taught = bots.filter((t) => t.shotAt !== null).length;
+    const grudges = this.squad.filter((name) => this.targets.some((t) => t.diver === name && t.shotAt !== null && !t.alone));
     return {
-      diver: this.diver, taught: bots.filter((t) => t.shotAt !== null).length, total: this.total,
-      grudges: this.squad.filter((name) => this.targets.some((t) => t.diver === name && t.shotAt !== null && !t.alone)),
+      diver: this.diver, taught, total: this.total, grudges,
       unknown: [...new Set(bots.map((t) => t.figure as Foe))].filter((kind) => !this.knows(kind)),
+      score: Math.max(0, taught / this.total - grudges.length * GRUDGE_COST),
     };
   }
 

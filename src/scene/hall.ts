@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { Fn, color, float, mix, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DOLLY, HALL, type Block, type CartRun, type Item } from '../game/cart';
+import { DOLLY, DOOR, HALL, type Block, type CartRun, type Item } from '../game/cart';
 import type { PartKind } from '../game/parts';
 import { reflections } from './bay';
 import { Person } from './crew';
@@ -126,6 +126,7 @@ export class Hall {
   private props = new Map<Block, T.Group>();
   private marks: T.Mesh[] = [];
   private end = new T.Group();
+  private beacons: T.Material[] = []; // the pod's own light, which shows through the haze
   private lost: Lost[] = [];
   private shine = uniform(0); // how far the cart has come: the light on the deck follows
   private run: CartRun | null = null;
@@ -194,7 +195,9 @@ export class Hall {
     }
     this.blocks(run, t);
     for (const g of this.guards) { const d = g.at - y; g.person.body.visible = d > -8 && d < 40; g.person.body.rotation.y = g.side * -Math.PI / 2 + Math.max(-0.5, Math.min(0.5, d * 0.12)) * -g.side; }
-    this.end.visible = run.length - y < 60;
+    const left = run.length + DOOR - y;
+    this.end.visible = left < 62;
+    for (const m of this.beacons) m.opacity = smooth(60, 46, left);
 
     this.jolt *= Math.exp(-dt * 7);
     const bob = still ? 0 : Math.sin(y * 4.5) * 0.012 * pace, shake = still ? 0 : this.jolt * 0.05;
@@ -243,7 +246,7 @@ export class Hall {
       while (run.blocks.some((b) => Math.abs(b.y - g.at) < 1.4)) g.at += 1.5;
       g.person.body.position.set(g.side * 2.12, 0, -g.at); g.person.body.visible = g.at < run.length - 3;
     });
-    this.end.position.z = -run.length;
+    this.end.position.z = -run.length - DOOR;
   }
 
   /** The pile: the backpack stands on the cart, and the rest sits on top of it. */
@@ -307,8 +310,8 @@ export class Hall {
     // The strips overhead, smeared in the polished steel.
     const z = positionWorld.z.negate().add(this.shine.mul(0)).div(8).fract().sub(0.5).abs().mul(8);
     deck.emissiveNode = Fn(() => vec3(0.72, 0.88, 1).mul(smoothstep(1.7, 0, z).pow(2)).mul(smoothstep(WALL, 0.4, positionWorld.x.abs())).mul(mix(float(0.05), float(0.018), runner)).mul(wear.mul(0.6).add(0.5)))();
-    const m = new T.Mesh(new T.PlaneGeometry(2 * WALL + 2, 120).rotateX(-Math.PI / 2), deck);
-    m.position.z = -45; m.receiveShadow = true;
+    const m = new T.Mesh(new T.PlaneGeometry(2 * WALL + 2, 160).rotateX(-Math.PI / 2), deck);
+    m.position.z = -65; m.receiveShadow = true;
     this.scene.add(m);
   }
 
@@ -428,23 +431,24 @@ export class Hall {
     const paint = new T.MeshStandardNodeMaterial({ roughness: 0.75, transparent: true, depthWrite: false }), band = positionWorld.x.add(positionWorld.z).mul(3.6).fract().sub(0.5).abs();
     paint.colorNode = mix(color(0x15130d), color(0xe3b01f), smoothstep(0.23, 0.27, band)); paint.opacityNode = patches(positionWorld.xz.mul(1.7)).mul(0.35).add(0.62);
     for (let i = 0; i < 20; i++) { const m = new T.Mesh(new T.PlaneGeometry(1, 0.42).rotateX(-Math.PI / 2), paint); m.visible = false; m.receiveShadow = true; this.marks.push(m); this.scene.add(m); }
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       const person = new Person(i, true);
       if (i % 2) { person.body.userData.carries = true; const b = assemble(k, { olive: [zBlock(-0.17, 0.17, 1.02, 1.26, -0.48, -0.2, 0.02)], yellow: [zBlock(-0.12, 0.12, 1.255, 1.27, -0.42, -0.26, 0.004)] }); person.body.add(b); }
       person.body.visible = false; this.scene.add(person.body); this.walkers.push({ person, block: null, phase: 0 });
     }
-    for (let i = 0; i < 4; i++) { const person = new Person(i + 2); person.salute(); this.scene.add(person.body); this.guards.push({ person, at: 0, side: 1 }); }
+    for (let i = 0; i < 7; i++) { const person = new Person(i + 2); person.salute(); this.scene.add(person.body); this.guards.push({ person, at: 0, side: 1 }); }
   }
 
   /** The way into the pod bay, with a pod waiting in the light. */
   private buildEnd(): void {
-    const { kit: k, end } = this, hull = finish(0x53595b, { rough: 0.74, metal: 0.15, worn: 0.3 }), glow = new T.MeshBasicMaterial({ map: picture(paintPod()), color: new T.Color(1.1, 1.18, 1.22), fog: false });
-    const hole = [[1.45, 0], [1.45, 1.75], [0.85, 2.6], [-0.85, 2.6], [-1.45, 1.75], [-1.45, 0]].map(([x, y]) => ({ x, y })), out = [[3, 0], [3, HIGH + 0.3], [-3, HIGH + 0.3], [-3, 0]].map(([x, y]) => ({ x, y }));
+    const { kit: k, end } = this, hull = finish(0x53595b, { rough: 0.74, metal: 0.15, worn: 0.3 }), glow = new T.MeshBasicMaterial({ map: picture(paintPod()), color: new T.Color(1.1, 1.18, 1.22), fog: false, transparent: true });
+    this.beacons.push(glow);
+    const hole = [[1.45, 0], [1.45, 2.2], [0.85, 3.05], [-0.85, 3.05], [-1.45, 2.2], [-1.45, 0]].map(([x, y]) => ({ x, y })), out = [[3, 0], [3, HIGH + 0.3], [-3, HIGH + 0.3], [-3, 0]].map(([x, y]) => ({ x, y }));
     const add = (g: T.BufferGeometry, m: T.Material) => { const o = new T.Mesh(g, m); end.add(o); return o; };
     add(plate([...hole, ...out.reverse()].reverse(), 0.35, -0.2, 0.05), hull);
-    const rim = [[1.62, 0], [1.62, 1.82], [0.93, 2.78], [-0.93, 2.78], [-1.62, 1.82], [-1.62, 0]].map(([x, y]) => ({ x, y }));
+    const rim = [[1.62, 0], [1.62, 2.27], [0.93, 3.23], [-0.93, 3.23], [-1.62, 2.27], [-1.62, 0]].map(([x, y]) => ({ x, y }));
     add(plate([...hole, ...rim.slice().reverse()].reverse(), 0.12, 0.03, 0.03), k.yellow);
-    const sign = stencil('HELLPOD BAY', 2.3, 0.36, '#f6e9b8'); sign.position.set(0, 3.2, 0.01); (sign.material as T.MeshStandardMaterial).emissive = new T.Color(0xf6d365); (sign.material as T.MeshStandardMaterial).emissiveMap = (sign.material as T.MeshStandardMaterial).map; (sign.material as T.MeshStandardMaterial).emissiveIntensity = 0.9; end.add(sign);
+    const sign = stencil('HELLPOD BAY', 2.3, 0.36, '#f6e9b8'); sign.position.set(0, 3.62, 0.01); (sign.material as T.MeshStandardMaterial).emissive = new T.Color(0xf6d365); (sign.material as T.MeshStandardMaterial).emissiveMap = (sign.material as T.MeshStandardMaterial).map; (sign.material as T.MeshStandardMaterial).emissiveIntensity = 0.9; end.add(sign);
     // The bay beyond it.
     const room = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, roughness: 0.8 });
     room.colorNode = color(0x3c4347); room.emissiveNode = vec3(0.16, 0.24, 0.28).mul(smoothstep(0, 0.9, uv().y).mul(0.8).add(0.35));
@@ -454,11 +458,13 @@ export class Hall {
     body(new T.PlaneGeometry(1.42, 2.6).translate(0, 0, 0.5), glow);
     for (const s of [-1, 1]) body(new T.CylinderGeometry(0.92, 0.92, 2.7, 10, 1, true, 0, 0.75).rotateY(s > 0 ? 1.1 : -1.85).translate(s * 0.95, 0, 0.55), k.steel);
     // What holds it, and the lamps beside it.
+    const bars = new T.MeshBasicMaterial({ color: new T.Color(0.9, 2, 2.6), fog: false, transparent: true });
+    this.beacons.push(bars);
     for (const s of [-1, 1]) {
       add(zBlock(s * 1.12 - 0.13, s * 1.12 + 0.13, 0, 3.4, -4, -3.7, 0.03), k.dark); add(zBlock(s * 0.92 - 0.16, s * 0.92 + 0.16, 0.7, 0.98, -3.75, -3.1, 0.03), k.yellow); add(zBlock(s * 0.92 - 0.16, s * 0.92 + 0.16, 1.8, 2.08, -3.75, -3.1, 0.03), k.yellow);
-      add(zBlock(s * 1.32 - 0.03, s * 1.32 + 0.03, 0.3, 3, -3.9, -3.85, 0), new T.MeshBasicMaterial({ color: new T.Color(0.9, 2, 2.6), fog: false }));
+      add(zBlock(s * 1.32 - 0.03, s * 1.32 + 0.03, 0.3, 3, -3.9, -3.85, 0), bars);
     }
-    const light = new T.PointLight(0xbfe8ff, 16, 14, 1.4); light.position.set(0, 2, -1.2); end.add(light);
+    const light = new T.PointLight(0xbfe8ff, 16, 14, 1.4); light.position.set(0, 3.1, -1.9); end.add(light);
     const spill = new T.Mesh(new T.PlaneGeometry(4.4, 7).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: picture(paintGlow()), color: 0x5fa8c8, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false })); spill.position.set(0, 0.02, 1.2); end.add(spill);
     this.scene.add(end);
   }

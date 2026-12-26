@@ -1,4 +1,5 @@
 import { MINES, SHARED, type DifficultyId } from './config';
+import { packed } from './load';
 import { Rng } from './rng';
 
 export type MinesEvent = 'mine-away' | 'mine-in' | 'mine-dropped' | 'panel-full' | 'spin-back' | 'last-seconds' | 'mines-shut' | 'pod-away';
@@ -29,6 +30,8 @@ export interface MinesResult {
   dropped: number;
   /** Null if the pod had to close by itself. */
   seconds: number | null;
+  /** 0 to 1, for the pay: the holes you filled and the time left over, less a bit for every drop. */
+  score: number;
 }
 
 const TURN = Math.PI * 2;
@@ -36,6 +39,7 @@ const OPENS = 1.1; // the camera has arrived and the panels are out
 const FLIGHT = 0.17; // seconds from the belt to a hole
 const JAM = 0.35; // and before the belt has another one, after a drop
 const FOLDS = 0.42, SINKS = 0.75, LEAVES = 1.5; // the panels shut, the column goes down and the lid lands, and the pod is gone
+const DROP_COST = 0.04, QUICK = 0.55; // what a mine on the floor takes off the score, and the share of the time a quick hand needs
 const HURRY = 3.6; // how much faster it turns while there is nothing to fill in front of you
 /** How far from the front a panel can still be reached, in radians. */
 export const REACH = 1.12;
@@ -110,7 +114,8 @@ export class MinesRun {
 
   get result(): MinesResult {
     const placed = this.holes.filter((h) => h.sentAt !== null).length, { length: total } = this.holes;
-    return { diver: this.diver, placed, total, dropped: this.dropped.length, seconds: placed < total ? null : this.shutAt - OPENS };
+    const seconds = placed < total ? null : this.shutAt - OPENS, yours = placed - (total - this.yours);
+    return { diver: this.diver, placed, total, dropped: this.dropped.length, seconds, score: Math.max(0, packed(yours, this.yours, seconds, this.seconds, QUICK) - this.dropped.length * DROP_COST) };
   }
   /** Holes that were empty when you came. */
   get toFill(): number { return this.yours; }

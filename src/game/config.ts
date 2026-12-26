@@ -52,6 +52,19 @@ export const SHARED = {
   accuracy: { deadOn: 0.05, good: 0.12 },
 };
 
+/**
+ * Requisition slips. A right pick, how quickly it was made, the streak, and how well the
+ * mini-game went (its score, 0 to 1, times `job`), all times the level.
+ */
+export const PAY = {
+  pick: 50, quick: 50, streak: 5, streakMost: 50, job: 200,
+  level: { recruit: 1, standard: 1.5, veteran: 2 } satisfies Record<DifficultyId, number>,
+  /** Practice pays this share. */
+  practice: 0.5,
+  /** Seconds a call may take and still get all of `quick`, and when none of it is left. */
+  quickSeconds: { recruit: { fast: 4, slow: 15 }, standard: { fast: 3, slow: 12 }, veteran: { fast: 2.5, slow: 10 } } satisfies Record<DifficultyId, { fast: number; slow: number }>,
+};
+
 /** Orbital Laser: how long it burns, how wide it is (meters), and what is waiting below. */
 export const LASER: Record<DifficultyId, { seconds: number; radius: number; bots: Partial<Record<BotKind, number>> }> = {
   recruit: { seconds: 18, radius: 2.7, bots: { trooper: 8, berserker: 1, devastator: 1, strider: 1, hulk: 1 } },
@@ -159,9 +172,9 @@ export const DRILL: Record<DifficultyId, { show: [number, number]; extra: number
  * boxes the computer wants answered. With `trick`, the last one is worded the other way around.
  */
 export const CART: Record<DifficultyId, { seconds: number; length: number; speed: number; sway: number; room: number; apart: number; boxes: number; trick: boolean }> = {
-  recruit: { seconds: 20, length: 52, speed: 5, sway: 0.5, room: 0.95, apart: 8.5, boxes: 2, trick: false },
-  standard: { seconds: 18, length: 58, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
-  veteran: { seconds: 17, length: 68, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
+  recruit: { seconds: 27, length: 80, speed: 5, sway: 0.5, room: 0.95, apart: 8.5, boxes: 2, trick: false },
+  standard: { seconds: 25, length: 90, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
+  veteran: { seconds: 24, length: 104, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
 };
 
 /**
