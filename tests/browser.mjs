@@ -21,7 +21,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function open(w, h, touch = true) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
   const page = await ctx.newPage();
-  page.setDefaultTimeout(run3d ? 20000 : 4000); // drawing in 3D without a graphics chip can hold the page up
+  page.setDefaultTimeout(run3d ? 60000 : 4000); // drawing in 3D without a graphics chip can hold the page up
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
@@ -534,7 +534,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
 // The bonus round: an Eagle to reload. One wrong load first, and then all the right ones, dragged by hand.
 for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('rearm') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}rearm-${w}x${h}`;
-  await page.locator('[data-rearm]').click({ timeout: 90000 }); // every place gets its shaders first
+  await page.locator('[data-rearm]').click();
   await page.waitForFunction(() => window.deck?.rearm?.open && getComputedStyle(document.querySelector('.bench.rearm')).opacity === '1', null, { timeout: 60000 });
   await page.screenshot({ path: `${name}-start.png` });
   /** Something to drag, and where to. The clock is held, because a page without a graphics chip draws too slowly for it. */
