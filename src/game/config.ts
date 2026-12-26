@@ -116,6 +116,17 @@ export const EAGLE: Record<DifficultyId, { seconds: number; speed: number; turn:
 };
 
 /**
+ * Pelican delivery: seconds for all of it, how far from the light still counts as over it
+ * (meters), how hard the wind pushes, how much the flight computer pulls it back over the
+ * light, how fast the winch runs (meters per second), and how much a hit from a bot hurts.
+ */
+export const PELICAN: Record<DifficultyId, { seconds: number; ring: number; wind: number; help: number; winch: number; sting: number; bots: Partial<Record<BotKind, number>> }> = {
+  recruit: { seconds: 38, ring: 3.6, wind: 0.7, help: 0.7, winch: 2.9, sting: 0.5, bots: { trooper: 11, berserker: 1, devastator: 2 } },
+  standard: { seconds: 32, ring: 3.3, wind: 1.5, help: 0.45, winch: 2.5, sting: 0.75, bots: { trooper: 14, berserker: 3, devastator: 3, strider: 1 } },
+  veteran: { seconds: 28, ring: 2.4, wind: 2.4, help: 0, winch: 2.3, sting: 0.65, bots: { trooper: 16, berserker: 4, devastator: 4, strider: 2, hulk: 2 } },
+};
+
+/**
  * Eagle 500kg: flown like the Airstrike, with one bomb that sits in the ground for `fuse` seconds
  * before it goes off. Its shock wave runs out to `reach` meters, and Eagle-1 has to be past it.
  */
@@ -208,4 +219,14 @@ export const WIRE: Record<DifficultyId, { wires: number; seconds: number; touch:
   recruit: { wires: 4, seconds: 28, touch: 0.19, snap: 0.5, gaps: 1, every: 3, burns: 0.8, knots: [1, 2], lit: true },
   standard: { wires: 5, seconds: 28, touch: 0.22, snap: 0.42, gaps: 2, every: 2.7, burns: 0.9, knots: [2, 3], lit: false },
   veteran: { wires: 6, seconds: 30, touch: 0.25, snap: 0.36, gaps: 3, every: 2.4, burns: 0.9, knots: [3, 5], lit: false },
+};
+
+/**
+ * Loading a mine pod: seconds before it closes, seconds it takes to turn around once, how many of the
+ * eight holes in each panel are still empty, and how often the turntable changes its mind.
+ */
+export const MINES: Record<DifficultyId, { seconds: number; turn: number; empty: number; backs: number }> = {
+  recruit: { seconds: 22, turn: 9, empty: 4, backs: 0 },
+  standard: { seconds: 24, turn: 7.5, empty: 6, backs: 0 },
+  veteran: { seconds: 26, turn: 6.2, empty: 8, backs: 2 },
 };

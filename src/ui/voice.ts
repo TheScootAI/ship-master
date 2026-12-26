@@ -1,6 +1,7 @@
 import type { Game, GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
+import { PelicanRun } from '../game/pelican';
 import { CAST, LINES, NAMES, type Cast } from './lines';
 import { playVoice, voiceSeconds } from './sound';
 
@@ -56,6 +57,7 @@ function next(): void {
 export function hush(now: boolean): void { queue = []; if (now) { cut(); show(null); } }
 
 let turned = 0; // the Eagle run in which she has already lined up on the beacon
+let hurt = 0; // the delivery in which Frank has already complained about the holes
 let flown: Game | null = null; // the game in which she has already flown
 
 /** Who has something to say about what just happened. */
@@ -72,10 +74,10 @@ export function comment(e: GameEvent, game: Game): void {
       const hated = game.landed!.grudges;
       if (hated.length) return say(by(hated.includes(pick!.diver) ? pick!.diver : hated[0]), 'turret');
       if (pick?.correct && game.landed?.requestId === pick.requestId) {
-        if (game.landed.missing.length) return say(by(pick.diver), 'short');
+        if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
-      if (pick?.correct) say(by(pick.diver), 'thanks', Rank.Chatter);
+      if (pick?.correct) say(by(pick.diver), game.landed?.stratagemId === 'mines' ? 'mines' : 'thanks', Rank.Chatter);
       return;
     }
     case 'solo': return say('ship', 'solo', Rank.Alert);
@@ -87,6 +89,8 @@ export function comment(e: GameEvent, game: Game): void {
     }
     case 'mast-up': { const r = game.wire!.result; return say('ship', r.wired < r.total ? 'lowpower' : r.zaps > 2 ? 'smoking' : 'charged', Rank.Alert); }
     case 'hatch': return say('ship', (game.load ?? game.cart)!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
+    case 'mine-dropped': return say('crew', 'dropped', Rank.Chatter);
+    case 'mines-shut': return say('ship', game.mines!.result.seconds === null ? 'unpacked' : 'packed', Rank.Alert);
     case 'cart-in': return say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return say('crew', 'crash');
@@ -100,8 +104,22 @@ export function comment(e: GameEvent, game: Game): void {
     case 'wave-past': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigclean', Rank.Alert);
     case 'wave-hit': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigcaught', Rank.Alert);
     case 'lined-up': turned = run!.seed; return say('eagle', 'lined', Rank.Alert);
+    case 'hovering': return say('frank', 'droplight');
+    case 'cargo-down': return say('frank', 'dropdown', Rank.Alert);
+    case 'cargo-free': return say('frank', run!.result.delivery!.off < 1 ? 'dropperfect' : 'dropaway', Rank.Alert);
+    case 'cargo-cut': return say('frank', 'dropcut', Rank.Alert);
+    case 'hull-hit':
+      if (hurt === run!.seed || (run as PelicanRun).hull > 0.5) return;
+      hurt = run!.seed;
+      return say('frank', 'drophurt');
+    case 'aboard': return say(by(run!.divers.find((d) => d.aboard)!.name), 'ride');
     case 'verdict': {
       const r = run!.result, all = r.destroyed === r.total;
+      if (r.delivery) {
+        if (r.burned.length) say('frank', 'dropflat', Rank.Alert);
+        else if (r.delivery.smashed) say('frank', 'dropsmashed', Rank.Alert);
+        return;
+      }
       if (r.eagle) {
         const { off } = r.eagle;
         if (r.escape && !r.burned.length && off! < 16) return; // she has already said how it went
@@ -119,10 +137,16 @@ export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
   if (game.load) return say('ship', game.load.cargo, rank);
   if (game.drill) return say('ship', 'sentry', rank);
+  if (game.mines) return say('ship', 'mines', rank);
   if (game.cart) return say('ship', 'supplypack', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
+  if (run instanceof PelicanRun) {
+    say('frank', `drop${run.kind}`);
+    setTimeout(() => { if (game.run === run && !run.fired.length && !run.flown) say('frank', 'dropguns', Rank.Chatter); }, 8500);
+    return;
+  }
   if (!(run instanceof EagleRun)) return;
   say('eagle', run instanceof HeavyRun ? 'bigorder' : flown === game ? 'again' : 'order');
   flown = game;

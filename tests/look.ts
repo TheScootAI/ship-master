@@ -7,19 +7,22 @@ import { RailRun } from '../src/game/rail';
 import { CartRun } from '../src/game/cart';
 import { LoadRun } from '../src/game/load';
 import { DrillRun } from '../src/game/drill';
+import { MinesRun } from '../src/game/mines';
 import { EagleRun } from '../src/game/eagle';
 import { HeavyRun } from '../src/game/heavy';
 import { GatlingRun } from '../src/game/gatling';
 import { RhythmRun } from '../src/game/rhythm';
 import { SalvoRun } from '../src/game/salvo';
 import type { StrikeKind } from '../src/game/skirmish';
+import { FrvRun, MechRun, PelicanRun } from '../src/game/pelican';
+import { deliver } from './pilot';
 import { CARGO, type CargoId, type DifficultyId } from '../src/game/config';
 import { Stage } from '../src/scene/stage';
 import { WireRun } from '../src/game/wire';
 import { drive } from './drive';
 import { Hand } from './wire';
 
-interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'wire'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; after?: boolean; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'wire' | 'mines'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; after?: boolean; leave?: boolean }
 
 let stage: Stage | null = null;
 let mood: Shot['steer'] = 'auto';
@@ -46,6 +49,14 @@ function blunder(run: WireRun): void {
   const w = run.held ?? (run.stunned || run.time < 2 ? null : run.take(run.wires[Math.min(run.wires.length - 1, run.wired + 1)]));
   if (w) run.moveTo(run.hand.x + (w.socket.x - run.hand.x) * 0.05, run.hand.y + (w.socket.y - run.hand.y) * 0.05);
 }
+/** Fills the holes like someone with two quick thumbs. Now and then one hits the steel, more often with rough hands. */
+function fill(run: MinesRun, rough: boolean): void {
+  const tick = Math.round(run.time * 60);
+  if (tick % 26) return;
+  if (rough ? tick % 78 === 0 : tick % 338 === 0) { const a = Math.sin(tick) * 0.6; run.fumble({ x: a, y: 2.6 + a, z: 2.4 }); return; }
+  const h = run.reachable.sort((a, b) => Math.abs(run.faces(a.panel)) - Math.abs(run.faces(b.panel)) || a.id - b.id)[0];
+  if (h) run.place(h);
+}
 /** Wheels the cart to the pod and answers its boxes, one and a half seconds each. Rough hands bump into everything. */
 function wheel(run: CartRun, rough: boolean): void {
   if (!rough) drive(run); else run.steer(1.3 * Math.sin(run.time * 2.6));
@@ -67,6 +78,7 @@ function steer(run: Strike): void {
   if (run instanceof HeavyRun && run.release) { const since = run.time - run.droppedAt!, [pull, punch] = { auto: [0.5, 0.95], rough: [1, 9], none: [9, 9] }[mood]; if (since > pull) run.pull(); if (since > punch) run.punch(); return; }
   if (run instanceof EagleRun) { run.stick = Math.max(-1, Math.min(1, run.bearing * 2.2)); if (run.miss < 2.5) run.drop(); return; }
   if (run instanceof PrecisionRun) { if (run.time > FIRE_AT && run.on && Math.hypot(run.aim.x - run.target.x, run.aim.y - run.target.y) < 1.2) run.fire(); return; }
+  if (run instanceof PelicanRun) { deliver(run); return; }
   const { laser: l } = run;
   const next = run.bots.filter((b) => b.diedAt === null && run.divers.every((d) => d.burnedAt !== null || Math.hypot(b.x - d.x, b.y - d.y) > run.radius + 1.5))
     .sort((a, b) => Math.hypot(a.x - l.x, a.y - l.y) - Math.hypot(b.x - l.x, b.y - l.y))[0];
@@ -81,15 +93,15 @@ async function shoot(s: Shot): Promise<string[]> {
   stage = await Stage.open(canvas, () => console.log('graphics lost'));
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
-  const run: Strike | LoadRun | CartRun | DrillRun | WireRun = s.strike === 'wire' ? new WireRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
+  const run: Strike | LoadRun | CartRun | DrillRun | WireRun | MinesRun = s.strike === 'wire' ? new WireRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'mines' ? new MinesRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
   if (run instanceof CartRun) stage.warmUp('hall');
   const hand = run instanceof WireRun ? new Hand(run, 5.5, 0.6) : null;
-  stage.warmUp(run instanceof WireRun ? 'workshop' : run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : s.strike === 'eagle' || s.strike === 'heavy' ? 'daylight' : 'heat');
+  stage.warmUp(run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : ['eagle', 'heavy', 'mech', 'frv'].includes(s.strike) ? 'daylight' : 'heat');
   for (let i = 0; i < 6; i++) { stage.draw(1 / 30, false, false, null); await new Promise((f) => setTimeout(f, 60)); } // let shaders build
   const last = Math.max(...s.times) + (s.after ? 40 : 0);
   let since = 0;
   for (let tick = 0; tick <= Math.round(last * 60); tick++) {
-    if (tick) { if (run instanceof WireRun && s.steer === 'rough') blunder(run); else if (run instanceof CartRun) wheel(run, s.steer === 'rough'); else if (s.steer === 'auto' || run instanceof HeavyRun) { if (run instanceof WireRun) hand!.step(); else if (run instanceof DrillRun) teach(run); else if (run instanceof LoadRun) pack(run); else steer(run); } run.step(); since += 1 / 60; }
+    if (tick) { if (run instanceof WireRun && s.steer === 'rough') blunder(run); else if (run instanceof CartRun) wheel(run, s.steer === 'rough'); else if (run instanceof MinesRun) { if (s.steer !== 'none') fill(run, s.steer === 'rough'); } else if (s.steer === 'auto' || run instanceof HeavyRun) { if (run instanceof WireRun) hand!.step(); else if (run instanceof DrillRun) teach(run); else if (run instanceof LoadRun) pack(run); else steer(run); } run.step(); since += 1 / 60; }
     const zero = !s.after ? 0 : run instanceof EagleRun && run.droppedAt !== null ? Math.round(run.droppedAt * 60) : Infinity; // times can count from the drop
     if (tick - zero > Math.round(Math.max(...s.times) * 60)) break;
     const wanted = s.times.some((t) => Math.round(t * 60) === tick - zero);
@@ -101,7 +113,7 @@ async function shoot(s: Shot): Promise<string[]> {
       out.push(canvas.toDataURL('image/png'));
     } else { // keep things moving between shots without drawing them
       stage.room.zoom(inside, since, false, stage.feedMap);
-      if (inside) { if (run instanceof CartRun) { if (run.atPod) { stage.bay.resize(s.w, s.h, run.pod); stage.bay.update(run.pod, since, false); } else { stage.hall.resize(s.w, s.h); stage.hall.update(run, since, false); } } else if (run instanceof DrillRun) { stage.range.resize(s.w, s.h, run); stage.range.update(run, since, false); } else if (run instanceof LoadRun) { stage.bay.resize(s.w, s.h, run); stage.bay.update(run, since, false); } else if (run instanceof WireRun) { stage.workshop.resize(s.w, s.h, run); stage.workshop.update(run, since, false); } else stage.field.update(run, false); }
+      if (inside) { if (run instanceof CartRun) { if (run.atPod) { stage.bay.resize(s.w, s.h, run.pod); stage.bay.update(run.pod, since, false); } else { stage.hall.resize(s.w, s.h); stage.hall.update(run, since, false); } } else if (run instanceof MinesRun) { stage.silo.resize(s.w, s.h, run); stage.silo.update(run, since, false); } else if (run instanceof DrillRun) { stage.range.resize(s.w, s.h, run); stage.range.update(run, since, false); } else if (run instanceof LoadRun) { stage.bay.resize(s.w, s.h, run); stage.bay.update(run, since, false); } else if (run instanceof WireRun) { stage.workshop.resize(s.w, s.h, run); stage.workshop.update(run, since, false); } else stage.field.update(run, false); }
     }
     since = 0;
   }

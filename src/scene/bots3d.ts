@@ -29,7 +29,7 @@ export function bodyMaterial(): T.MeshBasicNodeMaterial {
 type Part = [shape: 'box' | 'hull' | 'ball' | 'tube', temp: number, x: number, y: number, z: number, w: number, h: number, d: number, tilt?: number];
 
 /** A box with its edges cut off, narrower at the top if `taper` is under 1. */
-function plate(w: number, h: number, d: number, taper = 1): T.BufferGeometry {
+export function plate(w: number, h: number, d: number, taper = 1): T.BufferGeometry {
   const g = new RoundedBoxGeometry(w, h, d, 1, Math.min(w, h, d) * 0.2), p = g.attributes.position;
   if (taper < 1) for (let i = 0; i < p.count; i++) { const k = 1 - (1 - taper) * (p.getY(i) / h + 0.5); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
   g.computeVertexNormals();

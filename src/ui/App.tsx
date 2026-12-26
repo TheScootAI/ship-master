@@ -3,10 +3,11 @@ import { CARGO, DIFFICULTIES, SHARED, type CargoId, type DifficultyId } from '..
 import { Game, type GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { LaserRun } from '../game/laser';
+import { PelicanRun } from '../game/pelican';
 import { BeatRun } from '../game/beat';
 import { GatlingRun } from '../game/gatling';
 import { LANES, RhythmRun } from '../game/rhythm';
-import type { StrikeKind } from '../game/skirmish';
+import { nearest, type StrikeKind } from '../game/skirmish';
 import type { Pay } from '../game/pay';
 import { STRATAGEMS, byId, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
@@ -22,6 +23,8 @@ import { schooling } from './drill';
 import { WireView } from './WireView';
 import { charged } from './wire';
 import { LoadView } from './LoadView';
+import { MinesView } from './MinesView';
+import { mining } from './mines';
 import { packing } from './loading';
 import { Captions } from './Captions';
 import { StrikeView } from './StrikeView';
@@ -69,7 +72,7 @@ export function App() {
 
   useEffect(() => {
     game.onEvent = (e) => {
-      play(e, game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.active.entered.length);
+      play(e, e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.active.entered.length);
       comment(e, game);
       if (e === 'beat') return; // nothing on the screen waits for it
       if (e === 'paid' || e === 'unpaid') { // its own slip, so the console does not blink for it
@@ -132,7 +135,7 @@ export function App() {
     // During a mini-game the same keys steer for as long as they are held.
     const held = new Set<Arrow>();
     const steer = () => { if (game.wire) game.wire.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
-    const lift = (e: KeyboardEvent) => { const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
+    const lift = (e: KeyboardEvent) => { if (game.run instanceof PelicanRun) { if (e.key === 'Enter' || e.key === ' ') game.run.lowering = false; if (/^f$/i.test(e.key)) { game.run.trigger = false; game.run.target = null; } } const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
     window.addEventListener('keyup', lift);
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -163,6 +166,20 @@ export function App() {
         if (dir) { e.preventDefault(); if (wire.held) { held.add(dir); steer(); } else if (!e.repeat && (dir === 'left' || dir === 'right')) wire.look(dir === 'left' ? -1 : 1); }
         else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (e.repeat) return; if (wire.held) wire.release(); else if (wire.eye) wire.take(wire.eye); else wire.look(); }
         else if (e.key === 'Backspace') { e.preventDefault(); if (!e.repeat) wire.pullOut(); }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
+      if (game.mines) { // up and down choose a row, and the front panel gets the next mine
+        if (dir) { e.preventDefault(); game.mines.look(+(dir === 'down') - +(dir === 'up')); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) game.mines.press(); }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
+      if (game.run instanceof PelicanRun) { // fly with the arrows, hold Enter for the winch and F for the cannon
+        const { run } = game;
+        if (dir) { e.preventDefault(); held.add(dir); steer(); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { if (run.grounded) run.release(); else run.lowering = true; } }
+        else if (/^f$/i.test(e.key)) { run.target = nearest(run.bots.filter((b) => b.diedAt === null && run.inReach(b)), run.mark); run.trigger = !!run.target; }
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
@@ -197,10 +214,10 @@ export function App() {
     setSlip(null);
     setSheet(null);
   };
-  const rehearse = (what: StrikeKind | CargoId | 'drill' | 'wire') => {
+  const rehearse = (what: StrikeKind | CargoId | 'drill' | 'wire' | 'mines') => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    if (what === 'drill') g.practiceDrill(); else if (what === 'wire') g.practiceWire(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
+    if (what === 'drill') g.practiceDrill(); else if (what === 'wire') g.practiceWire(); else if (what === 'mines') g.practiceMines(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
     practice.current = true;
     setGame(g);
     setSlip(null);
@@ -223,7 +240,7 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running} view={view} pulse={pulse} onStage={setStage} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -255,7 +272,7 @@ export function App() {
             {game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
               : pick.correct
-              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : `${pick.seconds.toFixed(1)} s`}</>
+              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : `${pick.seconds.toFixed(1)} s`}</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}
@@ -306,6 +323,7 @@ export function App() {
       {stage && <CartView game={game} hall={stage.hall} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <DrillView game={game} range={stage.range} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <WireView game={game} workshop={stage.workshop} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <MinesView game={game} silo={stage.silo} paused={!running} onPause={() => setSheet('paused')} />}
 
       <Captions />
       {slip?.practice && paper}
@@ -352,10 +370,12 @@ export function App() {
                   ))}
                   <button type="button" className="level" data-drill onClick={() => rehearse('drill')}><b>Sentry</b></button>
                   <button type="button" className="level" data-wire onClick={() => rehearse('wire')}><b>Tesla Tower</b></button>
+                  <button type="button" className="level" data-mines onClick={() => rehearse('mines')}><b>Minefield</b></button>
                 </div>
                 {practice.current && game.lastLoad && <p className="last-run">Last pod: <b>{game.lastLoad.total - game.lastLoad.missing.length} of {game.lastLoad.total}</b> in, {packing(game.lastLoad)}.</p>}
                 {practice.current && game.lastDrill && <p className="last-run">Last sentry: <b>{game.lastDrill.taught} of {game.lastDrill.total} bots</b>{game.lastDrill.grudges.length ? `, ${schooling(game.lastDrill)}` : ', no divers'}.</p>}
                 {practice.current && game.lastWire && <p className="last-run">Last tower: <b>{game.lastWire.wired} of {game.lastWire.total} coils</b>, {game.lastWire.zaps === 1 ? '1 shock' : `${game.lastWire.zaps} shocks`}.</p>}
+                {practice.current && game.lastMines && <p className="last-run">Last mine pod: <b>{game.lastMines.placed} of {game.lastMines.total} mines</b>{game.lastMines.dropped ? `, ${game.lastMines.dropped} dropped` : ', none dropped'}.</p>}
                 {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
               </>}
             </div>
