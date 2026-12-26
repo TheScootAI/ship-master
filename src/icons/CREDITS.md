@@ -7,3 +7,5 @@ The wiki licenses its content under [CC BY-NC-SA 4.0](https://creativecommons.or
 The original designs are from Helldivers 2 and belong to Arrowhead Game Studios and Sony Interactive Entertainment. Ship Master is an unofficial fan game and is not affiliated with or endorsed by them.
 
 The winged skull on the bridge banners (`src/scene/winged-skull.png`) is the Helldivers emblem, recolored. Original art by Arrowhead Game Studios.
+
+The jet in the Eagle runs (`src/scene/eagle1.ts`) is our own model, shaped after the picture of the [Eagle-1A on the Helldivers Wiki](https://helldivers.wiki.gg/wiki/Stratagems). The aircraft's design is by Arrowhead Game Studios.

@@ -207,7 +207,7 @@ describe('the Precision Strike', () => {
       expect(Math.max(...passes)).toBeGreaterThan(0.24);
     }
   });
-  it('sends one shell to where the sight was, a moment later', () => {
+  it('sends one shell to where the sight was, and it is there in an instant', () => {
     const run = new PrecisionRun('standard', 4, 'Almo');
     while (run.time < 3) run.step();
     const { aim } = run;
@@ -217,6 +217,7 @@ describe('the Precision Strike', () => {
     run.aimAt(1, 1); run.fire();
     while (!run.landed) { run.step(); expect(run.shot).toBe(shot); expect(run.aim).toEqual(aim); }
     expect(run.time - shot!.firedAt).toBeCloseTo(SHELL_FALL, 1);
+    expect(run.time - shot!.firedAt).toBeLessThan(0.12);
   });
   it('pays for timing: a good tap, a slow one, and a blind one', () => {
     for (const level of levels) {

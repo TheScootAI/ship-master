@@ -14,8 +14,8 @@ import { mottle } from './daylight';
  */
 type P3 = readonly [number, number, number];
 type Skin = readonly [r: number, g: number, b: number, a: number];
-const HULL: Skin = [0.032, 0.036, 0.044, 0.5], DEEP: Skin = [0.02, 0.022, 0.027, 0.35], PLATE: Skin = [0.05, 0.056, 0.067, 0.5], STEEL: Skin = [0.3, 0.31, 0.33, 0.85], PALE: Skin = [0.27, 0.27, 0.3, 0.4], WHITE: Skin = [0.52, 0.53, 0.55, 0.3];
-const YELLOW: Skin = [0.56, 0.35, 0.02, 0.35], PIT: Skin = [0.006, 0.006, 0.008, 0.05], BLADE: Skin = [0.12, 0.125, 0.135, 0.8], GLASS: Skin = [0.2, 0.23, 0.27, 1], HOT: Skin = [1, 0.42, 0.12, 4];
+const HULL: Skin = [0.036, 0.041, 0.053, 0.5], DEEP: Skin = [0.022, 0.025, 0.032, 0.35], PLATE: Skin = [0.05, 0.057, 0.072, 0.5], STEEL: Skin = [0.3, 0.31, 0.33, 0.85], PALE: Skin = [0.24, 0.235, 0.265, 0.4], WHITE: Skin = [0.46, 0.47, 0.5, 0.3];
+const YELLOW: Skin = [0.4, 0.262, 0.022, 0.35], PIT: Skin = [0.006, 0.006, 0.008, 0.05], BLADE: Skin = [0.12, 0.125, 0.135, 0.8], GLASS: Skin = [0.3, 0.33, 0.38, 1], HOT: Skin = [1, 0.42, 0.12, 4];
 
 /** The span, tip to tip. */
 export const SPAN = 13;
@@ -142,21 +142,24 @@ const BODY: Slice[] = [
   { z: -3.55, at: [[0.42, 0.82], [0.68, 0.68], [0.82, 0.24], [0.5, -0.46]], lean: 0.12 },
   { z: -2.45, at: [[0.44, 0.9], [0.8, 0.74], [0.96, 0.28], [0.6, -0.6]] },
   { z: -0.9, at: [[0.5, 0.96], [0.9, 0.8], [1.04, 0.3], [0.68, -0.66]] },
-  { z: 1.5, at: [[0.5, 0.96], [0.9, 0.8], [1.04, 0.3], [0.66, -0.62]] },
+  { z: 0.1, at: [[0.5, 0.96], [0.88, 0.8], [1.04, 0.3], [0.68, -0.65]] },
+  { z: 0.62, at: [[0.42, 0.7], [0.62, 0.52], [1.02, 0.24], [0.67, -0.64]] }, // cut away under the engines
+  { z: 1.7, at: [[0.42, 0.7], [0.62, 0.52], [0.98, 0.22], [0.64, -0.6]] },
   { z: 3.1, at: [[0.4, 0.92], [0.6, 0.76], [0.7, 0.36], [0.42, -0.12]] },
   { z: 4.1, at: [[0.2, 0.78], [0.3, 0.68], [0.34, 0.48], [0.2, 0.3]] },
 ];
 const HUMP: Slice[] = [
   { z: -1.5, at: [[0.36, 1.42], [0.62, 1.16], [0.84, 0.82]], lean: 1.15 },
-  { z: 0.5, at: [[0.44, 1.46], [0.66, 1.24], [0.86, 0.8]] },
-  { z: 1.6, at: [[0.42, 1.4], [0.6, 1.2], [0.8, 0.8]] },
-  { z: 3.3, at: [[0.24, 1.05], [0.36, 0.96], [0.5, 0.75]] },
+  { z: 0.1, at: [[0.44, 1.46], [0.64, 1.24], [0.84, 0.8]] },
+  { z: 0.62, at: [[0.4, 1.45], [0.52, 1.25], [0.56, 0.6]] },
+  { z: 1.8, at: [[0.38, 1.38], [0.5, 1.18], [0.55, 0.6]] },
+  { z: 3.3, at: [[0.24, 1.05], [0.36, 0.96], [0.5, 0.7]] },
 ];
 /** The canopy: from its front edge on the nose, up and back to the yellow frame. */
 const COCKPIT: Slice[] = [{ z: -2.75, at: [[0.2, 0.95], [0.5, 0.84]] }, { z: -1.52, at: [[0.35, 1.41], [0.83, 0.83]], lean: 1.15 }];
 
 function body(): T.BufferGeometry {
-  const [n0, n1] = NOSE, [b0, b1, b2, b3] = BODY, [c0, c1] = COCKPIT;
+  const [n0, n1] = NOSE, [b0, b1, b2, b3] = BODY, [, , , h3, h4] = HUMP, [c0, c1] = COCKPIT;
   const side = [
     // Nose: bare plates along the flank, a tag on top, and a vent where it gets wider.
     patch(PALE, n0, n1, 1, area(0.06, 0.86, 0.12, 0.42)), patch(PALE, n0, n1, 1, area(0.14, 0.7, 0.5, 0.76)), patch(DEEP, n0, n1, 1, area(0.42, 0.45, 0.08, 0.8), 0.018), patch(DEEP, n0, n1, 1, area(0.68, 0.7, 0.08, 0.8), 0.018),
@@ -167,9 +170,9 @@ function body(): T.BufferGeometry {
     patch(PLATE, b1, b2, 1, area(0.05, 0.9, 0.12, 0.88), 0.008), patch(YELLOW, b1, b2, 1, [[0.6, 0.35], [0.74, 0.5], [0.6, 0.65]], 0.016), patch(WHITE, b1, b2, 1, area(0.1, 0.3, 0.7, 0.78), 0.016),
     patch(PLATE, b1, b2, 2, area(0.08, 0.92, 0.1, 0.85), 0.008), patch(PLATE, b2, b3, 2, area(0.05, 0.95, 0.35, 0.9), 0.008), patch(WHITE, b1, b2, 2, area(0.15, 0.24, 0.6, 0.75), 0.016),
     // Canopy: four panes in a dark frame, with a yellow band behind it.
-    patch(GLASS, c0, c1, 0, area(0.2, 0.66, 0.1, 0.46), 0.02), patch(GLASS, c0, c1, 0, area(0.7, 0.94, 0.1, 0.46), 0.02), patch(GLASS, c0, c1, 0, area(0.34, 0.66, 0.54, 0.9), 0.02), patch(GLASS, c0, c1, 0, area(0.7, 0.94, 0.54, 0.9), 0.02),
+    patch(GLASS, c0, c1, 0, area(0.16, 0.66, 0.06, 0.47), 0.02), patch(GLASS, c0, c1, 0, area(0.7, 0.96, 0.06, 0.47), 0.02), patch(GLASS, c0, c1, 0, area(0.3, 0.66, 0.53, 0.94), 0.02), patch(GLASS, c0, c1, 0, area(0.7, 0.96, 0.53, 0.94), 0.02),
     patch(YELLOW, HUMP[0], HUMP[1], 0, area(0.02, 0.09, 0, 1), 0.016), patch(YELLOW, HUMP[0], HUMP[1], 1, area(0.02, 0.09, 0, 1), 0.016),
-    patch(PLATE, HUMP[1], HUMP[2], 0, area(0.05, 0.95, 0.1, 0.9), 0.01), ...[0.2, 0.3, 0.4].map((u) => patch(WHITE, HUMP[0], HUMP[1], 0, area(u, u + 0.04, 0.2, 0.8), 0.016)),
+    patch(PLATE, h3, h4, 1, area(0.05, 0.6, 0.1, 0.8), 0.01), ...[0.2, 0.3, 0.4].map((u) => patch(WHITE, HUMP[0], HUMP[1], 0, area(u, u + 0.04, 0.2, 0.8), 0.016)),
     // Shoulder: a thick plate from the body out to the hinge.
     faces([
       [[0.8, 0.42, -1.95], [1.72, 0.3, -1.4], [1.72, 0.3, 1.45], [0.8, 0.42, 2.3]], [[0.8, -0.2, -1.8], [1.72, 0, -1.3], [1.72, 0, 1.4], [0.8, -0.2, 2.2]],
@@ -187,13 +190,13 @@ function body(): T.BufferGeometry {
     ...engine(),
   ];
   return join([
-    hull(HULL, NOSE, 0.35), hull(HULL, BODY, 0.25), hull(HULL, HUMP, 0.3), hull(DEEP, COCKPIT, 0.55), ...both(side),
-    mark(PLATE, [0, 1, 0], [-0.26, 1.475, 0.55], [0.26, 1.475, 0.55], [0.25, 1.425, 1.5], [-0.25, 1.425, 1.5]), mark(YELLOW, [0, 1, -0.4], [-0.35, 1.43, -0.82], [0.35, 1.43, -0.82], [0.36, 1.445, -0.68], [-0.36, 1.445, -0.68]),
+    hull(HULL, NOSE, 0.35), hull(HULL, BODY, 0.25), hull(HULL, HUMP, 0.3), hull(DEEP, COCKPIT, 0.3), ...both(side),
+    mark(PLATE, [0, 1, 0], [-0.28, 1.465, 0.72], [0.28, 1.465, 0.72], [0.26, 1.405, 1.7], [-0.26, 1.405, 1.7]), mark(DEEP, [0, 1, 0], [-0.17, 1.462, 0.95], [0.17, 1.462, 0.95], [0.16, 1.438, 1.35], [-0.16, 1.438, 1.35]), mark(YELLOW, [0, 1, -0.4], [-0.35, 1.43, -0.82], [0.35, 1.43, -0.82], [0.36, 1.445, -0.68], [-0.36, 1.445, -0.68]),
     mark(PLATE, [0, 1, 0], [-0.2, 0.62, -4.9], [0.2, 0.62, -4.9], [0.3, 0.76, -3.75], [-0.3, 0.76, -3.75]),
     // The yellow cap and the cannon under it.
-    hull(YELLOW, [{ z: -5.86, at: [[0.18, 0.44], [0.3, 0.38], [0.34, 0.24]] }, { z: -5.7, at: [[0.27, 0.53], [0.4, 0.45], [0.45, 0.2]] }, { z: -5.3, at: [[0.28, 0.57], [0.41, 0.48], [0.465, 0.2]] }], 0.3),
+    hull(YELLOW, [{ z: -5.9, at: [[0.2, 0.46], [0.3, 0.41], [0.33, 0.34]] }, { z: -5.74, at: [[0.265, 0.535], [0.385, 0.455], [0.415, 0.32]] }, { z: -5.36, at: [[0.275, 0.57], [0.4, 0.48], [0.44, 0.34]] }], 0.45),
     box(DEEP, 0.4, [-0.13, 0.5, -5.36], [0.13, 0.66, -5.05], 0.05),
-    round(PLATE, 0.5, [[-5.45, 0.24], [-5.7, 0.24], [-5.7, 0.2], [-6.02, 0.2], [-6.02, 0]], 0, 0.1, 20), ...Array.from({ length: 6 }, (_, i) => disc(PIT, 0.125 * Math.cos((i * Math.PI) / 3), 0.1 + 0.125 * Math.sin((i * Math.PI) / 3), -6.028, 0.042, 10)), disc(STEEL, 0, 0.1, -6.028, 0.04, 10),
+    round(PLATE, 0.5, [[-5.45, 0.22], [-5.7, 0.22], [-5.7, 0.18], [-6.02, 0.18], [-6.02, 0]], 0, 0.1, 20), ...Array.from({ length: 6 }, (_, i) => disc(PIT, 0.115 * Math.cos((i * Math.PI) / 3), 0.1 + 0.115 * Math.sin((i * Math.PI) / 3), -6.028, 0.036, 10)), disc(STEEL, 0, 0.1, -6.028, 0.04, 10),
     // Belly: a hatch, and the hinge of the third wing.
     mark(PLATE, [0, -1, 0], [-0.45, -0.625, -2.2], [0.45, -0.625, -2.2], [0.5, -0.68, -0.95], [-0.5, -0.68, -0.95]), ...[-1, 1].map((s) => mark(YELLOW, [0, -1, 0], [s * 0.46, -0.635, -2.2], [s * 0.42, -0.635, -2.2], [s * 0.46, -0.692, -0.95], [s * 0.5, -0.692, -0.95])), mark(WHITE, [0, -1, 0], [-0.12, -0.65, -1.9], [0.12, -0.65, -1.9], [0.12, -0.655, -1.8], [-0.12, -0.655, -1.8]),
     box(PLATE, 0.8, [-0.23, -1.1, -0.75], [0.23, -0.55, 1.75], 0.09), mark(PIT, [0, 0, -1], [-0.17, -1.04, -0.76], [0.17, -1.04, -0.76], [0.17, -0.66, -0.76], [-0.17, -0.66, -0.76]), ...[0, 1, 2, 3].map((i) => box(PALE, 0.3, [-0.17, -1 + i * 0.09, -0.78], [0.17, -0.965 + i * 0.09, -0.73], 0.005)),
@@ -208,19 +211,19 @@ function box4(x0: number, y0: number, x1: number, y1: number, z: number, t = 0.0
 function engine(): T.BufferGeometry[] {
   const { x, y, z } = NOZZLE, turn = (g: T.BufferGeometry, a: number) => g.rotateZ(a).translate(x, y, 0), N = 22, PETALS = 20;
   return [
-    round(STEEL, 0.25, [[1.05, 0.5], [0.8, 0.52], [0.73, 0.555], [0.73, 0.585], [0.8, 0.62], [1.18, 0.655]], x, y, 36), round(DEEP, 0, [[1.18, 0.64], [1.21, 0.64]], x, y, 36), round(YELLOW, 0.35, [[1.21, 0.665], [1.29, 0.67]], x, y, 36), round(DEEP, 0, [[1.29, 0.65], [1.32, 0.65]], x, y, 36),
-    round(HULL, 0.62, [[1.32, 0.685], [2.05, 0.7], [2.55, 0.685], [2.72, 0.64]], x, y, 36), round(DEEP, 0.2, [[2.72, 0.56], [2.86, 0.56]], x, y, 28), round(PLATE, 0.8, [[2.84, 0.62], [3.02, 0.63], [3.08, 0.59]], x, y, 36), round(DEEP, 0.2, [[3.08, 0.54], [z - 0.02, 0.43]], x, y, 28),
+    round(STEEL, 0.25, [[0.95, 0.5], [0.79, 0.515], [0.73, 0.545], [0.73, 0.57], [0.79, 0.6], [1.18, 0.635]], x, y, 36), round(DEEP, 0, [[1.18, 0.615], [1.21, 0.615]], x, y, 36), round(YELLOW, 0.35, [[1.21, 0.64], [1.29, 0.645]], x, y, 36), round(DEEP, 0, [[1.29, 0.62], [1.32, 0.62]], x, y, 36),
+    round(HULL, 0.7, [[1.32, 0.655], [2.05, 0.665], [2.55, 0.65], [2.72, 0.61]], x, y, 36), round(DEEP, 0.2, [[2.72, 0.56], [2.86, 0.56]], x, y, 28), round(PLATE, 0.8, [[2.84, 0.62], [3.02, 0.63], [3.08, 0.59]], x, y, 36), round(DEEP, 0.2, [[3.08, 0.54], [z - 0.02, 0.43]], x, y, 28),
     round(PIT, 0, [[z - 0.02, 0.43], [z - 0.5, 0.36], [z - 0.5, 0]], x, y, 24), dress(new T.CircleGeometry(0.36, 24).translate(x, y, z - 0.42), HOT, 0),
     // Fan
-    disc(PIT, x, y, 1.12, 0.52, 28), round(BLADE, 0.2, [[1.08, 0.17], [0.94, 0.15], [0.84, 0.08], [0.82, 0]], x, y, 16),
-    ...Array.from({ length: N }, (_, i) => turn(faces([[[-0.012, 0.15, 1], [0.045, 0.15, 1.08], [0.085, 0.51, 1.09], [-0.005, 0.51, 0.99]]], BLADE, 0.1, (p) => p.setZ(2)), (i / N) * Math.PI * 2)),
+    disc(PIT, x, y, 0.95, 0.51, 28), round(PLATE, 0.2, [[0.93, 0.17], [0.83, 0.16], [0.78, 0.1], [0.775, 0]], x, y, 16), round(BLADE, 0.2, [[0.9, 0.185], [0.845, 0.185], [0.845, 0.15]], x, y, 20),
+    ...Array.from({ length: N }, (_, i) => turn(faces([[[-0.012, 0.16, 0.85], [0.036, 0.16, 0.93], [0.062, 0.505, 0.94], [-0.012, 0.505, 0.84]]], BLADE, 0.1, (p) => p.setZ(2)), (i / N) * Math.PI * 2)),
     // Things bolted to the casing
     ...[0.35, 1.75, 3.0].map((a) => turn(box(PLATE, 0.6, [-0.16, 0.66, 1.5], [0.16, 0.725, 2.35], 0.03), a - Math.PI / 2)), ...[0.95, 2.4, 3.9].map((a) => turn(box(STEEL, 0.4, [-0.05, 0.64, 1.45], [0.05, 0.72, 2.8], 0.02), a - Math.PI / 2)),
     turn(box(WHITE, 0.2, [-0.12, 0.7, 1.6], [0.02, 0.732, 1.75], 0.01), -0.25), turn(box(STEEL, 0.3, [-0.24, 0.55, 2.7], [0.24, 0.68, 2.9], 0.05), 0.2),
     // Petals
     ...Array.from({ length: PETALS }, (_, i) => turn(faces([
       [[-0.062, 0.6, 3.06], [0.062, 0.6, 3.06], [0.05, 0.485, z], [-0.05, 0.485, z]], [[-0.062, 0.6, 3.06], [-0.05, 0.485, z], [-0.05, 0.43, z], [-0.062, 0.54, 3.06]], [[0.062, 0.6, 3.06], [0.05, 0.485, z], [0.05, 0.43, z], [0.062, 0.54, 3.06]], [[-0.05, 0.485, z], [0.05, 0.485, z], [0.05, 0.43, z], [-0.05, 0.43, z]],
-    ], i % 5 ? PLATE : STEEL, 0.75, (p) => p.set(0, 0.5, Math.min(z - 0.1, Math.max(3.2, p.z)))), (i / PETALS) * Math.PI * 2)),
+    ], i % 7 ? PLATE : BLADE, 0.5, (p) => p.set(0, 0.5, Math.min(z - 0.1, Math.max(3.2, p.z)))), (i / PETALS) * Math.PI * 2)),
     round(DEEP, 0.7, [[3.62, 0.565], [3.7, 0.565]], x, y, 28),
   ];
 }
@@ -274,8 +277,9 @@ export function eagle1Shape({ pods: tubes = true, stores: armed = false, racks =
 export const worn = Fn(() => {
   const skin = attribute<'vec4'>('skin', 'vec4'), wear = attribute<'float'>('wear', 'float'), p = positionGeometry, n = normalLocal.abs();
   const face = mix(mix(p.xy, p.zy, step(n.z, n.x)), p.xz, step(n.x.max(n.z), n.y)); // the same grime whichever way a plate faces
-  const wide = texture(mottle, face.div(6.1)).rg, mid = texture(mottle, face.div(2.3).add(0.37)).rg, fine = texture(mottle, face.mul(1.35)).rg, along = texture(mottle, vec2(face.x.mul(1.1), face.y.mul(0.16))).g;
-  const lump = mid.r.mul(0.42).add(fine.g.mul(0.36)).add(wide.g.mul(0.22)), bare = smoothstep(0, 0.035, lump.sub(wear.mul(-0.33).add(0.79)));
+  const wide = texture(mottle, face.div(5.7)).rg, mid = texture(mottle, face.mul(0.83).add(0.37)).rg, fine = texture(mottle, face.mul(4.3)).rg, drag = texture(mottle, vec2(face.x.mul(5.3), face.y.mul(1.1))).r, along = texture(mottle, vec2(face.x.mul(1.1), face.y.mul(0.16))).g;
+  // Chips are small and ragged, and drag out along the way she flies. They come in crowds where the paint takes a beating.
+  const crowd = wide.g.mul(0.4).add(mid.r.mul(0.6)), lump = crowd.mul(0.32).add(fine.g.mul(0.34)).add(drag.mul(0.34)), bare = smoothstep(0, 0.07, lump.sub(wear.mul(-0.22).add(0.72)));
   const grime = wide.r.mul(0.4).add(along.mul(0.4)).add(fine.r.mul(0.25)).add(0.48);
   const line = (v: T.Node<'float'>, every: number) => float(1).sub(smoothstep(0.004, 0.016, v.div(every).fract().sub(0.5).abs().mul(every)));
   const seams = line(face.x.add(0.21), 0.94).max(line(face.y.add(0.13), 0.78)).mul(0.35).oneMinus();
