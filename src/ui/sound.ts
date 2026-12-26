@@ -323,6 +323,21 @@ export function play(e: GameEvent, step = 0): void {
     case 'ask': [784, 587].forEach((f, i) => tone(f, f, i * 0.09, 0.12, 'triangle', 0.18)); return;
     case 'ask-yes': return tone(880, 1175, 0, 0.09, 'triangle', 0.18);
     case 'ask-no': tone(220, 110, 0, 0.4, 'sawtooth', 0.12); return tone(165, 82, 0.05, 0.4, 'square', 0.08);
+    case 'frank-off': tone(120, 95, 0, 0.09, 'square', 0.16); return rush(400, 1800, 0, 0.9, 0.2);
+    case 'frank-list': case 'frank-back': tone(620, 420, 0, 0.09, 'triangle', 0.1); return rush(900, 300, 0, 0.12, 0.12); // a sigh of leather
+    case 'frank-grab': tone(210, 120, 0, 0.07, 'square', 0.14); return rush(2600, 500, 0, 0.08, 0.26); // both hands on the stick
+    case 'chore-done': [784, 988, 1318].forEach((f, i) => tone(f, f, i * 0.07, 0.16, 'triangle', 0.16)); return;
+    case 'list-done': [523, 659, 784, 1047, 1318].forEach((f, i) => tone(f, f, i * 0.08, 0.2, 'triangle', 0.17)); return rush(400, 6000, 0.35, 1.4, 0.4); // and there it goes
+    case 'time-up': [0, 0.22].forEach((t) => tone(330, 300, t, 0.16, 'square', 0.12)); return rush(400, 6000, 0.35, 1.4, 0.4);
+    case 'ring': [0, 0.12, 0.45, 0.57].forEach((t, i) => tone(i % 2 ? 1175 : 940, i % 2 ? 1175 : 940, t, 0.1, 'triangle', 0.2)); return;
+    case 'call-on': rush(5200, 2600, 0, 0.12, 0.2); return tone(1400, 1400, 0, 0.05, 'square', 0.07);
+    case 'call-ok': return tone(880, 1175, 0, 0.12, 'triangle', 0.14);
+    case 'call-caught': [392, 370, 349, 294].forEach((f, i) => tone(f, i === 3 ? f * 0.93 : f, i * 0.2, i === 3 ? 0.7 : 0.18, 'sawtooth', 0.09)); return; // the sad trombone
+    case 'peak-near': [0, 0.16, 0.32, 0.48].forEach((t) => tone(t % 0.32 ? 660 : 880, t % 0.32 ? 660 : 880, t, 0.12, 'square', 0.09)); return;
+    case 'peak-past': return rush(300, 2600, 0, 0.35, 0.3);
+    case 'peak-hit': rush(2200, 50, 0, 1.1, 0.85); tone(95, 28, 0, 0.7, 'square', 0.32); [0.12, 0.3, 0.41, 0.56].forEach((t, i) => tone(640 - i * 90, 400, t, 0.06, 'square', 0.08)); return; // rock, then crockery
+    case 'touchdown': rush(1400, 60, 0.9, 0.9, 0.6); return tone(88, 30, 0.95, 0.4, 'square', 0.3);
+    case 'ramp': tone(90, 140, 0, 0.8, 'sawtooth', 0.07); rush(700, 300, 0, 0.8, 0.2); return tone(80, 40, 0.85, 0.2, 'square', 0.24);
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);
   }

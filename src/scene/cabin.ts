@@ -14,8 +14,8 @@ import { DIVERS, soldier } from './skies';
 // The camera on the dashboard of Pelican-1, which nobody ever told Frank about. In meters: his hips at zero, facing +z, the floor half a meter under them.
 
 type V3 = [number, number, number];
-const FOV = 44.5, FLOOR = -0.5, WALL = -0.72, REAR = -4.7;
-const EYE = new T.Vector3(0, 0.7, 1.47), AIM = new T.Vector3(0, 0.51, 0);
+const FOV = 41, FLOOR = -0.5, WALL = -0.72, REAR = -4.7;
+const EYE = new T.Vector3(0, 0.7, 1.47), AIM = new T.Vector3(0, 0.545, 0);
 const YOKE: V3 = [0, 0.27, 0.42];
 
 const v3 = (a: V3) => new T.Vector3(...a);
@@ -37,6 +37,17 @@ function paintSign(): T.Texture {
   g.font = `700 54px ${FONT}`; g.fillText('DAYS SINCE', 170, 172, 290); g.fillText('LAST DELAY', 170, 232, 290);
   g.fillStyle = '#16181a'; g.fillRect(342, 122, 132, 158); g.fillStyle = '#f5efda'; g.font = `800 150px ${FONT}`; g.fillText('0', 408, 208);
   g.fillStyle = '#7c786a'; g.font = `600 34px ${FONT}`; g.fillText('SAFETY IS ALMOST FIRST', 256, 330, 470);
+  return picture(c);
+}
+/** Why it takes him three minutes, for anyone who reads the notices. */
+function paintPay(): T.Texture {
+  const [c, g] = canvas(420, 520);
+  g.fillStyle = '#e9e1c8'; g.fillRect(0, 0, 420, 520); g.fillStyle = '#23366b'; g.fillRect(0, 0, 420, 96);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f5efda'; g.font = `800 64px ${FONT}`; g.fillText('PILOT PAY', 210, 52, 380);
+  g.fillStyle = '#16181a'; g.font = `600 46px ${FONT}`; g.fillText('DELIVERY', 210, 146); g.fillText('EXTRACTION', 210, 316, 380);
+  g.font = `800 66px ${FONT}`; g.fillText('BY THE DROP', 210, 212, 380); g.fillStyle = '#b5301e'; g.fillText('BY THE MINUTE', 210, 386, 380);
+  g.strokeStyle = '#b5301e'; g.lineWidth = 9; g.beginPath(); g.ellipse(210, 384, 198, 50, -0.05, 0, 6.6); g.stroke();
+  g.fillStyle = '#7c786a'; g.font = `600 30px ${FONT}`; g.fillText('MINISTRY OF PROSPERITY', 210, 478, 380);
   return picture(c);
 }
 /** Stripes of the four divers, one knitted row after another. */
@@ -215,6 +226,7 @@ export class Cabin {
       yellow: [zBlock(door.l + 0.02, door.r - 0.02, door.t - 0.03, door.t - 0.012, WALL - 0.03, WALL + 0.04, 0.003)],
     }));
     const sign = mesh(new T.PlaneGeometry(0.31, 0.232), new T.MeshStandardMaterial({ map: paintSign(), roughness: 0.6 }), scene); sign.position.set(0.42, 0.86, WALL + 0.008); sign.rotation.z = -0.035;
+    const pay = mesh(new T.PlaneGeometry(0.25, 0.31), new T.MeshStandardMaterial({ map: paintPay(), roughness: 0.8 }), scene); pay.position.set(-0.83, 0.8, WALL + 0.008); pay.rotation.z = 0.03;
     // A breaker panel and a small screen under the sign.
     const lit = new T.MeshBasicMaterial({ map: picture(paintDisplay(11, 'bars')) }); lit.color.setScalar(0.75); mesh(new T.PlaneGeometry(0.19, 0.125), lit, scene).position.set(0.375, 0.49, WALL + 0.032);
     const on = new T.MeshBasicMaterial({ color: 0xffb52e }), off = plain(0x3a3f42), sw: T.BufferGeometry[][] = [[], []], nubs: T.BufferGeometry[] = [], r = new Rng(4);
@@ -235,7 +247,7 @@ export class Cabin {
     const k = kit(), { scene, yoke } = this;
     const top = new T.MeshStandardNodeMaterial(), p = positionGeometry; top.colorNode = color(0x24282a).mul(patches(vec2(p.x, p.z).mul(6)).mul(0.25).add(0.85)); top.roughnessNode = float(0.86); top.metalnessNode = float(0);
     // A padded hood along the bottom of the picture.
-    const hood = new T.ExtrudeGeometry((() => { const s = new T.Shape(); s.moveTo(-0.95, 0.31); s.quadraticCurveTo(-0.67, 0.315, -0.63, 0.24); s.quadraticCurveTo(-0.6, 0.16, -0.55, -0.2); s.lineTo(-0.95, -0.2); return s; })(), { depth: 1.4, bevelEnabled: false, curveSegments: 14 }).rotateY(Math.PI / 2).translate(-0.7, 0, 0);
+    const hood = new T.ExtrudeGeometry((() => { const s = new T.Shape(); s.moveTo(-0.95, 0.31); s.quadraticCurveTo(-0.67, 0.315, -0.63, 0.24); s.quadraticCurveTo(-0.6, 0.16, -0.55, -0.2); s.lineTo(-1.3, -0.2); s.lineTo(-1.3, 0.2); return s; })(), { depth: 1.4, bevelEnabled: false, curveSegments: 14 }).rotateY(Math.PI / 2).translate(-0.7, 0, 0);
     mesh(hood, top, scene);
     // The stick: a post and a wheel with two grips.
     const wheel = new T.Group(); yoke.add(wheel); yoke.userData.wheel = wheel;
@@ -258,7 +270,7 @@ export class Cabin {
     // Fuzzy dice.
     const [c, g] = canvas(128, 128); g.fillStyle = '#c62f4a'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#f8ecec'; for (const [x, y] of [[32, 32], [96, 32], [64, 64], [32, 96], [96, 96]]) { g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); }
     const fuzz = plain(0xffffff, 1); fuzz.map = picture(c);
-    for (const [i, x, l] of [[0, -0.262, 0.15], [1, -0.222, 0.2]] as const) { const d = new T.Group(); mesh(tube([[0, 0, 0], [0, -l / 2, 0], [0, -l, 0]], 0.0013, 4), plain(0xe8dcc0), d); const cube = mesh(new T.BoxGeometry(0.043, 0.043, 0.043, 5, 5, 5), fuzz, d), q = cube.geometry.attributes.position; for (let n = 0; n < q.count; n++) { const v = new T.Vector3().fromBufferAttribute(q, n), f = v.clone().normalize().multiplyScalar(0.0285); v.lerp(f, 0.3); q.setXYZ(n, v.x, v.y, v.z); } cube.geometry.computeVertexNormals(); cube.position.y = -l - 0.018; cube.rotation.set(0.3 + i, 0.6 + i, 0.2); d.position.set(x, 1.06, 0.335); this.dice.push(d); scene.add(d); }
+    for (const [i, x, l] of [[0, -0.262, 0.2], [1, -0.222, 0.25]] as const) { const d = new T.Group(); mesh(tube([[0, 0, 0], [0, -l / 2, 0], [0, -l, 0]], 0.0013, 4), plain(0xe8dcc0), d); const cube = mesh(new T.BoxGeometry(0.043, 0.043, 0.043, 5, 5, 5), fuzz, d), q = cube.geometry.attributes.position; for (let n = 0; n < q.count; n++) { const v = new T.Vector3().fromBufferAttribute(q, n), f = v.clone().normalize().multiplyScalar(0.0285); v.lerp(f, 0.3); q.setXYZ(n, v.x, v.y, v.z); } cube.geometry.computeVertexNormals(); cube.position.y = -l - 0.018; cube.rotation.set(0.3 + i, 0.6 + i, 0.2); d.position.set(x, 1.06, 0.335); this.dice.push(d); scene.add(d); }
   }
 
   private buildHold(): void {

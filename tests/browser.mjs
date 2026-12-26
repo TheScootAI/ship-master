@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, cart, drill, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, load, cart or drill a screen width (390, 844, 1440) to run only that one.
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, load, cart, drill, frank, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, load, cart, drill or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -505,6 +505,52 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
   assert.deepEqual(page.errors, []);
   await page.screenshot({ path: `${name}-sheet.png` });
   console.log(`ok  drill ${w}x${h}: ${verdict}. ${said}`);
+  await page.context().close();
+}
+
+// 3i. Frank's flight: a thumb down makes him fly, a drag steers around the mountain, and lifted he goes back to his list.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('frank') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}frank-${w}x${h}`;
+  await page.locator('[data-frank]').click();
+  await page.waitForFunction(() => window.flight?.phase === 'fly' && getComputedStyle(document.querySelector('.bench.frank')).opacity === '1', null, { timeout: 60000 });
+  // Without a graphics chip the page is slower than the clock, so it is moved on by hand up to the moments that matter. tests/frank.test.ts covers the rules.
+  const until = (what) => page.evaluate((what) => { const f = window.flight, ok = { busy: () => f.busy, peak: () => f.danger && f.danger.eta < 2.2, ring: () => f.call && !f.onAir }[what]; for (let i = 0; i < 1800 && !ok(); i++) f.step(); return ok(); }, what);
+  const state = () => page.evaluate(() => { const f = window.flight; return { flying: f.flying, hand: f.hand, busy: f.busy, x: f.x }; });
+  await until('busy'); await wait(400);
+  await page.screenshot({ path: `${name}-tea.png` });
+  const bad = await page.evaluate(() => {
+    const box = (s) => document.querySelector(`.bench.frank ${s}`).getBoundingClientRect(), list = box('.list'), news = box('.news'), top = box('.top');
+    return [list.bottom > innerHeight && 'list off the screen', list.right > innerWidth && 'list too wide', news.top < top.bottom && 'news over the clock', news.height > 60 && 'news too tall', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways',
+      ...[...document.querySelectorAll('.bench.frank .list span')].map((q) => q.scrollWidth > q.parentElement.clientWidth && `${q.textContent} cut off`)].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  assert.ok(await until('peak'), 'a mountain comes');
+  await page.touch('touchStart', [[w / 2, h * 0.7]]);
+  assert.equal((await state()).flying, true, 'a thumb down makes him fly');
+  await page.touch('touchMove', [[w / 2 + 60, h * 0.7]]);
+  const { hand } = await state();
+  assert.ok(hand > 1.5, `a drag to the right steers right, not ${hand}`);
+  await wait(500);
+  await page.screenshot({ path: `${name}-peak.png` });
+  await page.touch('touchEnd', []);
+  assert.equal((await state()).flying, false, 'lifted, he lets go');
+  assert.ok(await until('ring'), 'somebody calls');
+  await page.waitForFunction(() => /is calling/.test(document.querySelector('.bench.frank .news').textContent), null, { polling: 'raf' });
+  await page.screenshot({ path: `${name}-ring.png` });
+  await page.locator('.bench.frank .top button').click();
+  await page.locator('.go').click();
+  assert.equal((await state()).flying, false, 'a pause lets go of the stick');
+  // Up to the landing, and then it waits there to have its picture taken.
+  await page.evaluate(() => { const f = window.flight, step = f.step.bind(f); f.hold(false); while (!(f.phase === 'land' && f.time > f.since + 2.6)) f.step(); f.step = () => (f.time > f.since + 4.6 && !window.seen ? [] : step()); });
+  await page.waitForSelector('.frank .verdict', { timeout: 60000 });
+  await wait(300);
+  await page.screenshot({ path: `${name}-end.png` });
+  const verdict = await page.locator('.frank .verdict h2').innerText();
+  await page.evaluate(() => { window.seen = true; });
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  await page.screenshot({ path: `${name}-sheet.png` });
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  frank ${w}x${h}: ${verdict}`);
   await page.context().close();
 }
 

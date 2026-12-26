@@ -337,3 +337,23 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
   .cross { --k: min(60px, 16vh); } .result { font-size: 14px; padding: 3px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .lit .face { box-shadow: 0 0 0 5px var(--lit); } .lit-left::before, .lit-right::after { opacity: .8; } }
+
+/* Frank's flight. The sky is on top and the cabin camera below, with one strip of news between them. */
+.frank .top strong { font-size: 19px; } .frank .clock b { font-size: 30px; line-height: 1; }
+.frank .news { position: absolute; left: 0; right: 0; min-height: 40px; display: grid; place-items: center; padding: 6px 14px; font-size: 17px; font-weight: 700; line-height: 1.15; text-align: center; text-wrap: balance; background: #0c0f10; border-block: 2px solid #000; box-shadow: 0 3px 10px #000a; visibility: hidden; }
+.frank.open .news { visibility: visible; }
+.frank .news[data-tone=call] { background: #1c4a34; color: #d9ffe9; animation: ring .5s steps(2) infinite; }
+.frank .news[data-tone=air] { background: #a52617; color: #fff; } .frank .news[data-tone=peak] { background: #c98d10; color: #17130a; text-shadow: none; } .frank .news[data-tone=fine] { color: var(--lit); }
+@keyframes ring { to { background: #2c8a5b; } }
+.frank .peak { position: absolute; left: -23px; top: -44px; width: 46px; height: 42px; display: grid; place-items: end center; font-size: 27px; line-height: 1.12; color: #17130a; text-shadow: none; background: var(--lit); clip-path: polygon(50% 0, 100% 100%, 0 100%); visibility: hidden; }
+.frank .list { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 7px; list-style: none; margin: 0; padding: 0; pointer-events: none; }
+.frank .list li { --done: 0; position: relative; flex: 1 1 0; max-width: 104px; min-width: 0; display: grid; justify-items: center; gap: 1px; padding: 7px 2px 6px; color: #2c2610; text-shadow: none; background: linear-gradient(#b7d76a, #b7d76a) no-repeat 0 100% / 100% calc(var(--done) * 100%), #e9dd9c; box-shadow: 0 3px 7px #000b; opacity: .72; transition: translate .2s; }
+.frank .list li:nth-child(odd) { rotate: -1.5deg; } .frank .list li:nth-child(even) { rotate: 1.2deg; }
+.frank .list li.now { opacity: 1; translate: 0 -5px; outline: 3px solid #fff6cf; } .frank .list li.busy { animation: jot .4s ease-in-out infinite alternate; } .frank .list li.done { opacity: 1; background: #9cc455; }
+@keyframes jot { to { translate: 0 -8px; } }
+.frank .list svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.frank .list span { font-size: 15px; font-weight: 700; line-height: 1.1; white-space: nowrap; } .frank .list .done span { text-decoration: line-through; text-decoration-thickness: 2px; }
+.bench.frank .verdict { inset: 40% 0 auto; border-color: var(--lit); max-width: calc(100% - 32px); }
+.franking.console > .caption { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 78px); }
+@media (max-width: 350px) { .frank .list { gap: 4px; } .frank .list span { font-size: 13px; } .frank .news { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .frank .news, .frank .list li.busy { animation: none !important; } }

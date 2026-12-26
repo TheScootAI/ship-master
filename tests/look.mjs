@@ -1,4 +1,4 @@
-// Saves pictures of a laser run: node tests/look.mjs <laser|salvo|rail|rhythm|gatling|eagle|machinegun|eat|supplypack|cart|drill> <name> <phone|small|land|desk> <level> <seed> <t,t,t> [webgl]
+// Saves pictures of a laser run: node tests/look.mjs <laser|salvo|rail|rhythm|gatling|eagle|machinegun|eat|supplypack|cart|drill|mech|frv|frank> <name> <phone|small|land|desk> <level> <seed> <t,t,t> [webgl]
 // Needs the development server (npm run dev -- --port 4602). Software drawing: right picture, wrong speed.
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';

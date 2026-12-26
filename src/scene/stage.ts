@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, float, mix, pass, rand, renderOutput, screenCoordinate, screenUV, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, float, mix, pass, rand, renderOutput, screenCoordinate, screenUV, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Strike } from '../game/game';
 import { EagleRun } from '../game/eagle';
@@ -7,17 +7,19 @@ import { LaserRun } from '../game/laser';
 import { DrillRun } from '../game/drill';
 import { CartRun } from '../game/cart';
 import { LoadRun } from '../game/load';
+import { FrankRun } from '../game/frank';
 import { Bay } from './bay';
 import { Battlefield } from './battlefield';
 import { BridgeScene, type ViewRect } from './bridge';
+import { Cutaway } from './cutaway';
 import { Hall } from './hall';
 import { Range } from './range';
 
-export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range';
+export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'frank';
 
 /**
  * Draws the places in the game with one renderer: the bridge, the ground as
- * the gunship monitor sees it, the pod bay, the hall that leads to it, and the firing range. Uses WebGPU, or WebGL 2 where a
+ * the gunship monitor sees it, the pod bay, the hall that leads to it, the firing range, and Frank's Pelican. Uses WebGPU, or WebGL 2 where a
  * browser does not have it.
  */
 export class Stage {
@@ -26,16 +28,18 @@ export class Stage {
   readonly bay = new Bay();
   readonly hall = new Hall();
   readonly range = new Range();
+  readonly frank = new Cutaway();
   private roomView: T.RenderPipeline;
   private fieldView: T.RenderPipeline;
   private bayView: T.RenderPipeline;
   private hallView: T.RenderPipeline;
   private rangeView: T.RenderPipeline;
+  private frankView: T.RenderPipeline;
   /** Which one the crew monitor shows while the camera is on its way. */
-  private place: 'field' | 'bay' | 'hall' | 'range' = 'field';
+  private place: 'field' | 'bay' | 'hall' | 'range' | 'frank' = 'field';
   /** What the crew monitor shows while the camera flies up to it. */
   private feed = new T.RenderTarget(738, 504, { type: T.HalfFloatType, samples: 4 });
-  private size = { w: 1, h: 1 };
+  private size = { w: 1, h: 1, ratio: 1 };
   /** The monitor's own look (glow, grain, dark corners) comes up after the camera lands on it. */
   private settled = uniform(0);
 
@@ -82,10 +86,12 @@ export class Stage {
     this.bayView = new T.RenderPipeline(renderer, vec4(indoors(this.bay.scene, this.bay.camera), 1));
     this.hallView = new T.RenderPipeline(renderer, vec4(indoors(this.hall.scene, this.hall.camera), 1));
     this.rangeView = new T.RenderPipeline(renderer, vec4(indoors(this.range.scene, this.range.camera, 0.34), 1));
+    const both = texture(this.frank.picture.texture);
+    this.frankView = new T.RenderPipeline(renderer, vec4(both.rgb.add(bloom(both, 0.3, 0.45, 1.15).rgb), 1));
   }
 
   resize(w: number, h: number, view: ViewRect, pixelRatio: number): void {
-    this.size = { w, h };
+    this.size = { w, h, ratio: pixelRatio };
     this.room.resize(w, h, view);
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(w, h, false);
@@ -97,7 +103,7 @@ export class Stage {
    * Draws over the page, so draw the bridge again right after.
    */
   warmUp(place: Place): void {
-    this.place = place === 'bay' || place === 'hall' || place === 'range' ? place : 'field';
+    this.place = place === 'bay' || place === 'hall' || place === 'range' || place === 'frank' ? place : 'field';
     if (place === 'hall') {
       const trip = new CartRun('veteran', 1, '');
       this.hall.resize(this.size.w, this.size.h);
@@ -108,6 +114,12 @@ export class Stage {
       this.range.resize(this.size.w, this.size.h, drill);
       this.range.update(drill, 0, true);
       this.range.showEverything(drill);
+    } else if (place === 'frank') {
+      const flight = new FrankRun('veteran', 1, '');
+      this.frank.resize(this.size.w, this.size.h, this.size.ratio);
+      this.frank.update(flight, true);
+      this.frank.showEverything();
+      this.frank.draw(this.renderer);
     } else if (place === 'bay') {
       const pod = new LoadRun('veteran', 1, '');
       this.bay.resize(this.size.w, this.size.h, pod);
@@ -123,24 +135,26 @@ export class Stage {
     this.view.render();
     this.range.hide();
   }
-  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView }[this.place]; }
+  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, frank: this.frankView }[this.place]; }
 
   /**
    * Draws one frame: the ground, the hall, the pod bay or the range while a run fills the screen, and the bridge otherwise.
    * `still` is for people who asked for less motion.
    */
-  draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | null): void {
-    const { room, field, bay, hall, range, renderer } = this;
+  draw(dt: number, still: boolean, paused: boolean, run: Strike | LoadRun | CartRun | DrillRun | FrankRun | null): void {
+    const { room, field, bay, hall, range, frank, renderer } = this;
     room.zoom(!!run, dt, still, this.feedMap);
     if (run) {
       const pod = run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
-      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : 'field';
+      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof FrankRun ? 'frank' : 'field';
       if (pod) { bay.resize(this.size.w, this.size.h, pod); bay.update(pod, dt, still); }
       else if (run instanceof CartRun) { hall.resize(this.size.w, this.size.h); hall.update(run, dt, still); }
       else if (run instanceof DrillRun) { range.resize(this.size.w, this.size.h, run); range.update(run, dt, still); }
+      else if (run instanceof FrankRun) { frank.resize(this.size.w, this.size.h, this.size.ratio); frank.update(run, still); }
       else if (!(run instanceof LoadRun)) { field.resize(this.size.w, this.size.h, run); field.update(run, still); }
       if (room.zoomedIn) {
         this.settled.value = still ? 1 : Math.min(1, this.settled.value + dt * 3);
+        if (this.place === 'frank') frank.draw(renderer);
         this.view.render();
         return;
       }
@@ -153,11 +167,12 @@ export class Stage {
   }
 
 
-  close(): void { this.feed.dispose(); this.renderer.dispose(); }
+  close(): void { this.feed.dispose(); this.frank.close(); this.renderer.dispose(); }
 
   private drawFeed(): void {
     this.renderer.setRenderTarget(this.feed);
     const place = this[this.place];
+    if (this.place === 'frank') this.frank.skies.resize(738 / 504);
     this.renderer.render(place.scene, place.monitorCamera);
     this.renderer.setRenderTarget(null);
   }

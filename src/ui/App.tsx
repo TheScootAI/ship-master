@@ -17,6 +17,7 @@ import { Pad } from './Pad';
 import { Rack, type RackHandle } from './Rack';
 import { CartView } from './CartView';
 import { DrillView } from './DrillView';
+import { FrankView, landing } from './FrankView';
 import { schooling } from './drill';
 import { LoadView } from './LoadView';
 import { packing } from './loading';
@@ -117,12 +118,19 @@ export function App() {
     if (!running) return;
     // During a mini-game the same keys steer for as long as they are held.
     const held = new Set<Arrow>();
-    const steer = () => { if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
-    const lift = (e: KeyboardEvent) => { if (game.run instanceof PelicanRun) { if (e.key === 'Enter' || e.key === ' ') game.run.lowering = false; if (/^f$/i.test(e.key)) { game.run.trigger = false; game.run.target = null; } } const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
+    let space = false; // makes Frank fly without steering
+    const steer = () => { if (game.frank) { game.frank.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (held.size) game.frank.hold(true); else if (!space) game.frank.hold(false); } if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
+    const lift = (e: KeyboardEvent) => { if (space && (e.key === ' ' || e.key === 'Enter')) { space = false; steer(); } if (game.run instanceof PelicanRun) { if (e.key === 'Enter' || e.key === ' ') game.run.lowering = false; if (/^f$/i.test(e.key)) { game.run.trigger = false; game.run.target = null; } } const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
     window.addEventListener('keyup', lift);
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (game.frank) { // held down, he flies
+        if (dir === 'left' || dir === 'right') { e.preventDefault(); held.add(dir); steer(); }
+        else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); space = true; game.frank.hold(true); }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
       if (game.cart) {
         const boxes = document.querySelectorAll<HTMLButtonElement>('.ask button');
         if (e.key === 'Escape') setSheet('paused');
@@ -182,10 +190,10 @@ export function App() {
     setGame(newGame(level));
     setSheet(null);
   };
-  const rehearse = (what: StrikeKind | CargoId | 'drill') => {
+  const rehearse = (what: StrikeKind | CargoId | 'drill' | 'frank') => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    if (what === 'drill') g.practiceDrill(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
+    if (what === 'drill') g.practiceDrill(); else if (what === 'frank') g.sendFrank(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
     practice.current = true;
     setGame(g);
     setSheet(null);
@@ -203,7 +211,7 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill ? ' drilling' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill ? ' drilling' : ''}${game.frank ? ' franking' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running} view={view} pulse={pulse} onStage={setStage} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -284,6 +292,7 @@ export function App() {
       {stage && <CartView game={game} hall={stage.hall} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <DrillView game={game} range={stage.range} paused={!running} onPause={() => setSheet('paused')} />}
 
+      {stage && <FrankView game={game} cutaway={stage.frank} paused={!running} onPause={() => setSheet('paused')} />}
       <Captions />
       {sheet && (
         <div className={`sheet ${sheet}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : 'Ship Master'}>
@@ -325,8 +334,9 @@ export function App() {
                   ))}
                 </div>
                 <h3>Or fly the Pelican</h3>
-                <div className="practice">
+                <div className="practice thirds">
                   {(['mech', 'frv'] as const).map((id) => <button key={id} type="button" className="level" data-strike={id} onClick={() => rehearse(id)}><b>{STRIKES[id].short}</b></button>)}
+                  <button type="button" className="level" data-frank onClick={() => rehearse('frank')}><b>Extraction</b></button>
                 </div>
                 <h3>Or practice getting a pod ready</h3>
                 <div className="practice">
@@ -337,6 +347,7 @@ export function App() {
                 </div>
                 {practice.current && game.lastLoad && <p className="last-run">Last pod: <b>{game.lastLoad.total - game.lastLoad.missing.length} of {game.lastLoad.total}</b> in, {packing(game.lastLoad)}.</p>}
                 {practice.current && game.lastDrill && <p className="last-run">Last sentry: <b>{game.lastDrill.taught} of {game.lastDrill.total} bots</b>{game.lastDrill.grudges.length ? `, ${schooling(game.lastDrill)}` : ', no divers'}.</p>}
+                {practice.current && game.lastFlight && <p className="last-run">Last flight: <b>{landing(game.lastFlight).title}</b>.</p>}
                 {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
               </>}
             </div>

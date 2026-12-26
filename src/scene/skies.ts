@@ -150,7 +150,14 @@ export class Skies {
 
   resize(aspect: number): void {
     if (this.camera.aspect === aspect) return;
-    this.camera.aspect = aspect; this.camera.updateProjectionMatrix();
+    this.camera.aspect = aspect; this.zoom(this.lens);
+  }
+  private lens = 40;
+  /** Sets how wide the view is, and wider still on a tall picture, so that the Pelican fits. */
+  private zoom(fov: number): void {
+    this.lens = fov;
+    this.camera.fov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * Math.max(1, 1.05 / this.camera.aspect)) * 180) / Math.PI;
+    this.camera.updateProjectionMatrix();
   }
 
   /** Where the peak he is about to hit is on the picture, 0 to 1 from its top left. */
@@ -223,7 +230,7 @@ export class Skies {
     camera.lookAt(x * 0.84, 1.4 + rise * 6 - smooth(1.2, 2.5, rush) * 8, -40);
     camera.rotateZ(-run.vx * 0.006);
     const fov = 40 + fast * 22;
-    if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    if (Math.abs(this.lens - fov) > 0.01) this.zoom(fov);
   }
 
   /** Down through the last cloud and onto the pad, as if it had been in a hurry all along. */
@@ -255,7 +262,7 @@ export class Skies {
     const jolt = still ? 0 : Math.exp(-settle * 4) * (settle > 0 ? 0.3 : 0.05), t = run.time;
     camera.position.set(19 - q * 0.35 + jolt * Math.sin(t * 77), 4.6 + jolt * Math.sin(t * 69), 25 - q * 0.6);
     camera.lookAt(0.5, 3.8 + (1 - down) * 9, 0);
-    if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); }
+    if (this.lens !== 40) this.zoom(40);
   }
 
   private burst(t: number, x: number): void {
