@@ -4,9 +4,10 @@ import type { Game, Strike } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
 import { LaserRun } from '../game/laser';
+import { PrecisionRun, hitReach } from '../game/precision';
 import { RailRun } from '../game/rail';
 import { SalvoRun } from '../game/salvo';
-import type { Diver, StrikeKind } from '../game/skirmish';
+import { BOTS, type Diver, type StrikeKind } from '../game/skirmish';
 import type { Battlefield } from '../scene/battlefield';
 import { Belt, Lanes, drawBelt, drawLanes, laneAt } from './beats';
 import { Cockpit, TUG, drawCockpit, stickFrom } from './cockpit';
@@ -27,9 +28,12 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const bar = useRef<HTMLSpanElement>(null);
   const load = useRef<HTMLSpanElement>(null);
   const answer = useRef<HTMLSpanElement>(null);
+  const quarry = useRef<HTMLSpanElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const beats = useRef<HTMLDivElement>(null);
   const cockpit = useRef<HTMLDivElement>(null);
   const shownNotes = useRef<Note[]>([]);
+  const shownPrey = useRef('');
   const clock = useRef<HTMLElement>(null);
   const shownSquad = useRef<Diver[]>([]);
   const shownKind = useRef<StrikeKind>('laser');
@@ -69,6 +73,13 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       if (!g.run) return;
       if (cockpit.current && g.run instanceof EagleRun) drawCockpit(g.run, cockpit.current, field, top.current!.getBoundingClientRect().bottom);
       if (g.run.push.x || g.run.push.y) field.pointer = true;
+      if (quarry.current && trigger.current && g.run instanceof PrecisionRun) {
+        const { target } = g.run, at = field.labelAt(g.run, target.x, target.y, hitReach(target) + 1);
+        quarry.current.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`;
+        quarry.current.style.visibility = g.run.landed ? 'hidden' : '';
+        trigger.current.style.visibility = g.run.shot ? 'hidden' : '';
+        trigger.current.classList.toggle('now', g.run.on && g.run.firing);
+      }
       if (answer.current && g.run instanceof RailRun) {
         const { largest } = g.run, at = field.labelAt(g.run, largest.x, largest.y, 7);
         answer.current.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`;
@@ -89,6 +100,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
     const { run } = game;
     if (!run || run instanceof LaserRun || run instanceof EagleRun || paused || e.button !== 0 || (e.target as Element).closest('button')) return;
     if (run instanceof BeatRun) { run.tap(run.kind === 'rhythm' ? laneAt(beats.current!, e.clientX) : 0); return; }
+    if (run instanceof PrecisionRun) { run.fire(); return; } // it aims itself
     field.pointer = e.pointerType === 'mouse';
     const p = field.toGround(e.clientX, e.clientY, run);
     run.aimAt(p.x, p.y);
@@ -116,6 +128,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       else if (finger.current?.id === e.pointerId) run.stick = stickFrom(e.clientX - finger.current.x);
       return;
     }
+    if (run instanceof PrecisionRun) return;
     if (e.pointerType === 'mouse') { field.pointer = true; const p = field.toGround(e.clientX, e.clientY, run); run.aimAt(p.x, p.y); return; }
     const f = finger.current;
     if (!f || f.id !== e.pointerId) return;
@@ -139,6 +152,9 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const squad = shownSquad.current = run?.divers ?? shownSquad.current; // stays up while the view fades
   const kind = shownKind.current = run?.kind ?? shownKind.current;
   const done = run ? run.ended : true;
+  const prey = shownPrey.current = run instanceof PrecisionRun ? BOTS[run.target.kind].name : shownPrey.current;
+  const fire = () => { if (game.run instanceof PrecisionRun && !paused) game.run.fire(); };
+  const single = kind === 'rail' || kind === 'precision'; // one shot, so nothing to count
   const notes = shownNotes.current = run instanceof BeatRun ? run.notes : shownNotes.current;
   const words = STRIKES[kind], verdict = r && done ? words.verdict(r) : null;
   return (
@@ -149,6 +165,8 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
         {[0, 1, 2, 3].map((i) => <span key={i} className={`tag p${i + 1}${squad[i]?.burnedAt != null ? ' lost' : ''}`}>{squad[i]?.tag}</span>)}
       </div>
       {r?.rail && !r.rail.right && done && <span ref={answer} className="tag biggest">Biggest</span>}
+      {kind === 'precision' && <span ref={quarry} className="tag quarry" aria-hidden="true">{prey}</span>}
+      {kind === 'precision' && <button type="button" className="drop fire" ref={trigger} onPointerDown={(e) => { e.preventDefault(); fire(); }} onClick={fire}>Fire</button>}
       {kind === 'rhythm' && <Lanes ref={beats} notes={notes} />}
       {kind === 'gatling' && <Belt ref={beats} notes={notes} />}
       {(kind === 'eagle' || kind === 'heavy') && <Cockpit ref={cockpit} onPress={() => { if (game.run instanceof EagleRun && !paused) game.run.press(); }} />}
@@ -159,12 +177,12 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
         <span className="time"><span ref={bar} /></span>
       </div>
       <div className="bottom" ref={bottom}>
-        {kind !== 'rail' && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
-        {r && !done && <span className={kind === 'rail' ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : words.hint}</span>}
+        {!single && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
+        {r && !done && <span className={single ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : words.hint}</span>}
         {kind === 'salvo' && <span className="load"><span ref={load} /></span>}
       </div>
       {verdict && (
-        <div className={`verdict${kind === 'rail' || kind === 'eagle' || kind === 'heavy' ? ' low' : ''}`} role="status">
+        <div className={`verdict${single || kind === 'eagle' || kind === 'heavy' ? ' low' : ''}`} role="status">
           <h2>{verdict.title}</h2>
           <p>{verdict.line}</p>
         </div>
