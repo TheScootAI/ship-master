@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import { PACK } from '../src/game/config';
+import { Game } from '../src/game/game';
+import { BOXES, ORDERS, PackRun, SPOTS, THINGS } from '../src/game/pack';
+import { contents, tallyOf } from '../src/ui/pack';
+import { Packer } from './packer';
+
+const LEVELS = ['recruit', 'standard', 'veteran'] as const, TIMED = ['standard', 'veteran'] as const;
+/** Steps until something is true. */
+function until(run: PackRun, what: () => boolean, most = 60): string[] {
+  const seen: string[] = [];
+  for (let i = 0; i < most * 60 && !what(); i++) seen.push(...run.step());
+  expect(what()).toBe(true);
+  return seen;
+}
+function play(run: PackRun, bot = new Packer(run)): string[] {
+  const seen: string[] = [];
+  for (let i = 0; i < 150 * 60 && !run.over; i++) { bot.step(); seen.push(...run.step()); }
+  return seen;
+}
+const count = (list: string[], what: string) => list.filter((e) => e === what).length;
+/** One jump with the crouch let go at this point. */
+function jump(run: PackRun, power: number): string[] {
+  until(run, () => run.pose === 'stand' && run.open);
+  run.press();
+  until(run, () => run.charge >= power);
+  run.release();
+  return until(run, () => run.pose !== 'air');
+}
+const middle = (run: PackRun) => (run.zone[0] + run.zone[1]) / 2;
+
+describe('packing a resupply', () => {
+  it('there is far too much for four small boxes, and more every time', () => {
+    expect(ORDERS).toHaveLength(BOXES);
+    expect(THINGS).toBeGreaterThan(300);
+    for (let i = 0; i < BOXES; i++) { expect(ORDERS[i].full).toBeGreaterThan(300); if (i) expect(ORDERS[i].full).toBeGreaterThan(ORDERS[i - 1].full); expect(ORDERS[i].stuff).toMatchObject({ mag: expect.any(Number), stim: expect.any(Number), grenade: expect.any(Number), shell: expect.any(Number) }); }
+    expect(contents(1)).toBe('28 magazines, 14 stims, 14 grenades, 18 shells, 1 ammo belt and 1 cup of tea.');
+  });
+
+  it.each(LEVELS)('%s: a good packer gets everything in, for a good score', (level) => {
+    for (let seed = 0; seed < 20; seed++) {
+      const run = new PackRun(level, seed, 'Almo'), seen = play(run);
+      expect(run.result).toMatchObject({ boxes: 4, things: THINGS, total: THINGS, stowaway: false });
+      expect(run.result.score).toBeGreaterThan(0.75);
+      expect(count(seen, 'box-shut')).toBe(4);
+      expect(count(seen, 'big-thud')).toBe(PACK[level].jumps.reduce((a, b) => a + b, 0));
+      expect(seen.filter((e) => e === 'supplies-away' || e === 'rammed')).toEqual(['rammed', 'supplies-away']);
+      expect(tallyOf(run.result).title).toBe('How?!?');
+    }
+  });
+
+  it('Recruit has no clock, however long it takes; the others have, and Veteran is shorter', () => {
+    const run = new PackRun('recruit', 1, 'Almo'), seen: string[] = [];
+    for (let i = 0; i < 300 * 60; i++) seen.push(...run.step());
+    expect(run.over).toBe(false);
+    expect(run.timed).toBe(false);
+    expect(seen).not.toContain('last-seconds');
+    play(run);
+    expect(run.result.boxes).toBe(4);
+    expect(run.result.score).toBeCloseTo(0.925);
+    expect(PACK.veteran.seconds).toBeLessThan(PACK.standard.seconds);
+    expect(PACK.standard.seconds).toBeLessThan(60);
+  });
+
+  it.each(TIMED)('%s: when the clock runs out the pod leaves with what is in it', (level) => {
+    const run = new PackRun(level, 3, 'Almo'), bot = new Packer(run);
+    while (run.done < 2) { bot.step(); run.step(); }
+    const seen = until(run, () => run.over);
+    expect(run.result).toMatchObject({ boxes: 2, seconds: null, stowaway: false });
+    expect(seen.filter((e) => e === 'last-seconds' || e === 'supplies-away')).toEqual(['last-seconds', 'supplies-away']);
+    expect(run.result.score).toBeGreaterThan(0);
+    expect(run.result.score).toBeLessThan(0.5);
+    const none = new PackRun(level, 3, 'Almo');
+    until(none, () => none.over);
+    expect(none.result.score).toBe(0);
+  });
+
+  it('a small hop does less than a good jump, and too much hits the bar and throws things out', () => {
+    const small = new PackRun('standard', 5, 'Almo'), good = new PackRun('standard', 5, 'Almo'), much = new PackRun('standard', 5, 'Almo');
+    expect(jump(small, 0.2)).toContain('thud');
+    expect(jump(good, middle(good))).toContain('big-thud');
+    const seen = jump(much, 0.95);
+    expect(good.heap).toBeLessThan(small.heap);
+    expect(small.heap).toBeLessThan(1);
+    expect(seen).toEqual(expect.arrayContaining(['bonk', 'pop-out']));
+    expect(much.loose).toHaveLength(PACK.standard.spills);
+    expect(good.loose).toHaveLength(0);
+  });
+
+  it('what fell out can be thrown back; what stays on the floor does not count', () => {
+    const run = new PackRun('standard', 5, 'Almo');
+    jump(run, 0.95);
+    const [a] = run.loose, up = run.above;
+    until(run, () => run.time > a.outAt + 0.3);
+    run.toss(a); run.toss(a);
+    until(run, () => run.strays.length === PACK.standard.spills - 1, 1);
+    expect(run.above).toBeGreaterThan(up); // it needs room again
+    const left = run.loose.length;
+    const bot = new Packer(run, 0.14, () => middle(run), false);
+    while (run.done < 1) { bot.step(); run.step(); }
+    expect(run.things).toBe(Object.values(ORDERS[0].stuff).reduce((x, y) => x + y, 0) - left);
+    expect(run.strays).toHaveLength(0);
+  });
+
+  it.each(LEVELS)('%s: a lid nobody latches comes up again', (level) => {
+    const run = new PackRun(level, 5, 'Almo');
+    while (run.phase !== 'latch') jump(run, middle(run));
+    run.latch(0);
+    const seen = until(run, () => run.phase !== 'latch', PACK[level].holds + 0.1);
+    expect(seen).toContain('lid-pop');
+    expect(run.latches).toEqual([null, null]);
+    expect(run.above).toBeGreaterThan(0);
+    jump(run, middle(run));
+    run.latch(0); run.latch(1);
+    expect(until(run, () => run.done === 1, 1)).toContain('box-shut');
+  });
+
+  it('too much of a jump on the pod, and the packer goes with it', () => {
+    const run = new PackRun('recruit', 5, 'Almo'), bot = new Packer(run);
+    while (run.phase !== 'pod') { bot.step(); run.step(); }
+    jump(run, 0.97);
+    until(run, () => run.over);
+    expect(run.pose).toBe('gone');
+    expect(run.result).toMatchObject({ boxes: 4, stowaway: true });
+    expect(tallyOf(run.result).title).toBe('Man overboard');
+  });
+
+  it.each(LEVELS)('%s: someone who always jumps too hard still gets there or runs out of time', (level) => {
+    for (let seed = 0; seed < 10; seed++) {
+      const run = new PackRun(level, seed, 'Almo');
+      play(run, new Packer(run, 0.14, () => 0.99));
+      expect(run.over).toBe(true);
+      expect(new Set(run.strays.map((s) => s.spot)).size).toBe(run.strays.length);
+      expect(run.strays.length).toBeLessThanOrEqual(SPOTS);
+    }
+  });
+
+  it('a finger held down, a pause, and taps at the wrong moment do no harm', () => {
+    const run = new PackRun('standard', 2, 'Almo');
+    run.press(); run.latch(0); // before it opens
+    until(run, () => run.pose === 'crouch', 3);
+    until(run, () => run.charge > 0.3);
+    run.ease();
+    expect(run.pose).toBe('stand');
+    run.release();
+    until(run, () => run.time > 3);
+    expect(run.hop).toBeNull();
+    expect(run.above).toBe(PACK.standard.jumps[0]);
+    expect(run.latches).toEqual([null, null]);
+  });
+
+  it('same seed and same hands, same run', () => {
+    const once = () => { const run = new PackRun('veteran', 11, 'Almo'); const seen = play(run, new Packer(run, 0.2, (i) => (i % 3 ? 0.7 : 0.95))); return JSON.stringify([run.result, seen]); };
+    expect(once()).toBe(once());
+  });
+});
+
+describe('a resupply on the bridge', () => {
+  it('opens the packing line, and then the pod lands with what went into it', () => {
+    const g = new Game('standard', 7), events: string[] = [];
+    g.miniGames = false;
+    while (g.active.stratagemId !== 'resupply') { g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
+    g.miniGames = true;
+    while (g.drops.length) g.advance(0.1);
+    g.onEvent = (e) => events.push(e);
+    g.lock('resupply');
+    expect(g.pack).not.toBeNull();
+    expect(g.drops).toHaveLength(0);
+    for (const bot = new Packer(g.pack!); g.pack;) { bot.step(); g.advance(1 / 60); }
+    expect(g.drops).toHaveLength(1);
+    expect(g.lastPack).toMatchObject({ boxes: 4, things: THINGS });
+    expect(events.filter((e) => e === 'paid')).toHaveLength(1);
+    expect(g.lastPay!.score).toBeCloseTo(g.lastPack!.score);
+    let packing: unknown = null;
+    g.onEvent = (e) => { if (e === 'landed') packing = g.landed!.packing; };
+    for (let i = 0; i < 60; i++) g.advance(0.1);
+    expect(packing).toMatchObject({ boxes: 4 });
+  });
+  it('practice goes back to the menu without a pod', () => {
+    const g = new Game('recruit', 7);
+    g.practicePack();
+    for (const bot = new Packer(g.pack!); g.pack;) { bot.step(); g.advance(1 / 60); }
+    expect(g.drops).toHaveLength(0);
+    expect(g.lastPay!.practice).toBe(true);
+  });
+});
