@@ -4,6 +4,7 @@ import { LaserRun } from '../src/game/laser';
 import { RailRun, sizeOf } from '../src/game/rail';
 import { RhythmRun } from '../src/game/rhythm';
 import { SalvoRun } from '../src/game/salvo';
+import { GatlingRun } from '../src/game/gatling';
 import { INTRO, type Bot, type RunEvent, type Skirmish } from '../src/game/skirmish';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
@@ -130,8 +131,41 @@ describe('the airburst', () => {
   });
 });
 
+describe('the gatling', () => {
+  const drum = (r: GatlingRun) => { for (const n of r.notes) if (!n.judged && r.time >= n.at) r.tap(0); };
+  it.each(LEVELS)('%s: one button, every round can be fired, and keeping time clears most of it without hurting the squad', (level) => {
+    let score = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const run = new GatlingRun(level, seed, 'Almo', seed % 2 === 0), events = play(run, drum);
+      const { hits, notes, streak } = run.result.rhythm!;
+      expect(new Set(run.notes.map((n) => n.lane))).toEqual(new Set([0]));
+      expect(hits).toBe(streak);
+      if (run.result.destroyed < run.result.total) expect(hits).toBe(notes);
+      expect(events).not.toContain('stray');
+      expect(run.result.burned.length).toBeLessThan(2);
+      score += run.result.score / 30;
+    }
+    expect(score).toBeGreaterThan(0.88);
+  });
+  it.each(LEVELS)('%s: hammering the button never pays, and nor does doing nothing', (level) => {
+    for (const every of [6, 8, 13]) { // ticks between taps; 15 would be in time on Veteran
+      let score = 0;
+      for (let seed = 1; seed <= 20; seed++) { let n = 0; const run = new GatlingRun(level, seed, 'Almo'); play(run, (r) => { if (n++ % every === 0) r.tap(0); }); score += run.result.score / 20; }
+      expect(score).toBeLessThan(0.4); // keeping time gets over 0.88
+    }
+    const idle = new GatlingRun(level, 2, 'Almo');
+    play(idle);
+    expect(idle.result).toMatchObject({ score: 0, destroyed: 0 });
+  });
+  it('volleys that overlap still land in order', () => {
+    const run = new GatlingRun('veteran', 9, 'Almo');
+    play(run, drum);
+    for (let i = 1; i < run.hits.length; i++) expect(run.hits[i].at).toBeGreaterThanOrEqual(run.hits[i - 1].at);
+  });
+});
+
 describe('strikes inside a shift', () => {
-  it.each([['barrage380', 'salvo'], ['railcannon', 'rail'], ['laser', 'laser'], ['airburst', 'rhythm']] as const)('%s opens its own mini-game', (id, kind) => {
+  it.each([['barrage380', 'salvo'], ['railcannon', 'rail'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling']] as const)('%s opens its own mini-game', (id, kind) => {
     const g = new Game('standard', 7), diver = g.active.diver;
     g.lock(id);
     expect(g.run?.kind).toBe(kind);
@@ -142,7 +176,7 @@ describe('strikes inside a shift', () => {
 
 describe('the squad', () => {
   it('is spread over the whole map in every strike, one diver to a quarter, and they keep to their corners', () => {
-    for (const Run of [LaserRun, SalvoRun, RailRun, RhythmRun]) for (let seed = 1; seed <= 20; seed++) {
+    for (const Run of [LaserRun, SalvoRun, RailRun, RhythmRun, GatlingRun]) for (let seed = 1; seed <= 20; seed++) {
       const run = new Run('standard', seed, 'Almo', seed % 2 === 0);
       const quarters = () => new Set(run.divers.map((d) => `${d.x > run.width / 2}${d.y > run.height / 2}`)).size;
       expect(quarters()).toBe(4);

@@ -1,45 +1,17 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
+import { BeatRun, type Note } from '../game/beat';
 import type { Game, Strike } from '../game/game';
 import { LaserRun } from '../game/laser';
 import { RailRun } from '../game/rail';
-import { LANES, RhythmRun, type Note } from '../game/rhythm';
 import { SalvoRun } from '../game/salvo';
-import { INTRO, type Diver, type StrikeKind } from '../game/skirmish';
+import type { Diver, StrikeKind } from '../game/skirmish';
 import type { Battlefield } from '../scene/battlefield';
-import { ArrowGlyph } from './ArrowGlyph';
+import { Belt, Lanes, drawBelt, drawLanes, laneAt } from './beats';
 import { hum } from './sound';
 import { STRIKES, burnedLine } from './strikes';
 
 const SLIDE_GAIN = 1.5; // the aim point moves further than the thumb, so you never run out of screen
 const TAP_PX = 10;
-
-/** Moves the falling arrows, lights the pads, and shows how the last tap went. */
-function drop(run: RhythmRun, notes: HTMLElement, pads: HTMLElement, call: HTMLElement, top: HTMLElement): void {
-  const { time, rules } = run, from = top.getBoundingClientRect().bottom, pad = pads.getBoundingClientRect(), line = pad.top + pad.height / 2;
-  run.notes.forEach((n, i) => {
-    const el = notes.children[i] as HTMLElement | undefined;
-    if (!el) return;
-    const left = n.at - time, since = time - n.judgedAt, hit = n.judged && n.judged !== 'miss';
-    const seen = left < rules.fall && (n.judged ? since < 0.22 : true);
-    el.style.display = seen ? '' : 'none';
-    if (!seen) return;
-    const y = hit ? line : Math.min(line + 26, from + (line - from) * (1 - left / rules.fall));
-    el.style.transform = `translate(0, ${y}px) translate(0, -50%) scale(${hit ? 1 + since * 4 : 1})`;
-    el.style.opacity = String(n.judged ? 1 - since / 0.22 : Math.min(1, (rules.fall - left) * 5));
-    el.classList.toggle('hit', !!hit);
-    el.classList.toggle('missed', n.judged === 'miss');
-  });
-  // The pads swell with the beat, so there is something to keep time by with the sound off.
-  const beat = ((time - INTRO) * rules.bpm) / 60, pulse = beat > 0 && run.firing ? Math.max(0, 1 - (beat % 1) * 3) : 0;
-  pads.style.transform = `scale(${1 + pulse * 0.035})`;
-  const { call: last } = run, age = last ? time - last.at : 9;
-  LANES.forEach((_, i) => { (pads.children[i] as HTMLElement).className = last?.lane === i && age < 0.16 ? (last.text === 'Perfect' ? 'best' : last.good ? 'good' : 'bad') : ''; });
-  call.style.opacity = String(Math.max(0, Math.min(1, (0.6 - age) * 5)));
-  if (!last || age > 0.6) return;
-  if (call.textContent !== last.text) call.textContent = last.text;
-  call.className = `call l${last.lane}${last.text === 'Perfect' ? ' best' : last.good ? '' : ' bad'}`;
-  call.style.transform = `translateY(${-8 * Math.min(1, age * 5)}px) scale(${1 + 0.3 * Math.max(0, 1 - age * 8)})`;
-}
 
 interface Props { game: Game; field: Battlefield; paused: boolean; onPause: () => void }
 
@@ -52,10 +24,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const bar = useRef<HTMLSpanElement>(null);
   const load = useRef<HTMLSpanElement>(null);
   const answer = useRef<HTMLSpanElement>(null);
-  const lanes = useRef<HTMLDivElement>(null);
-  const falling = useRef<HTMLDivElement>(null);
-  const pads = useRef<HTMLDivElement>(null);
-  const call = useRef<HTMLParagraphElement>(null);
+  const beats = useRef<HTMLDivElement>(null);
   const shownNotes = useRef<Note[]>([]);
   const clock = useRef<HTMLElement>(null);
   const shownSquad = useRef<Diver[]>([]);
@@ -88,7 +57,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
         load.current.style.transform = `scaleX(${run.loaded})`;
         load.current.classList.toggle('ready', run.loaded === 1);
       }
-      if (run instanceof RhythmRun && falling.current && pads.current && call.current) drop(run, falling.current, pads.current, call.current, top.current!);
+      if (run instanceof BeatRun && beats.current) { if (run.kind === 'rhythm') drawLanes(run, beats.current, top.current!.getBoundingClientRect().bottom); else drawBelt(run, beats.current); }
       if (!g.run) return;
       if (g.run.push.x || g.run.push.y) field.pointer = true;
       if (answer.current && g.run instanceof RailRun) {
@@ -110,11 +79,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const shoot = (e: PointerEvent) => {
     const { run } = game;
     if (!run || run instanceof LaserRun || paused || e.button !== 0 || (e.target as Element).closest('button')) return;
-    if (run instanceof RhythmRun) {
-      const b = lanes.current!.getBoundingClientRect(), lane = Math.floor(((e.clientX - b.left) / b.width) * 4);
-      run.tap(Math.max(0, Math.min(3, lane)));
-      return;
-    }
+    if (run instanceof BeatRun) { run.tap(run.kind === 'rhythm' ? laneAt(beats.current!, e.clientX) : 0); return; }
     field.pointer = e.pointerType === 'mouse';
     const p = field.toGround(e.clientX, e.clientY, run);
     run.aimAt(p.x, p.y);
@@ -151,7 +116,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const squad = shownSquad.current = run?.divers ?? shownSquad.current; // stays up while the view fades
   const kind = shownKind.current = run?.kind ?? shownKind.current;
   const done = run ? run.ended : true;
-  const notes = shownNotes.current = run instanceof RhythmRun ? run.notes : shownNotes.current;
+  const notes = shownNotes.current = run instanceof BeatRun ? run.notes : shownNotes.current;
   const words = STRIKES[kind], verdict = r && done ? words.verdict(r) : null;
   return (
     <div className={`strike ${kind}`} ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label={words.title}
@@ -161,13 +126,8 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
         {[0, 1, 2, 3].map((i) => <span key={i} className={`tag p${i + 1}${squad[i]?.burnedAt != null ? ' lost' : ''}`}>{squad[i]?.tag}</span>)}
       </div>
       {r?.rail && !r.rail.right && done && <span ref={answer} className="tag biggest">Biggest</span>}
-      {kind === 'rhythm' && (
-        <div className="lanes" ref={lanes} aria-hidden="true">
-          <p className="call" ref={call} />
-          <div className="pads" ref={pads}>{LANES.map((dir) => <span key={dir}><ArrowGlyph dir={dir} /></span>)}</div>
-          <div ref={falling}>{notes.map((n, i) => <span key={i} className={`note l${n.lane}`}><ArrowGlyph dir={LANES[n.lane]} /></span>)}</div>
-        </div>
-      )}
+      {kind === 'rhythm' && <Lanes ref={beats} notes={notes} />}
+      {kind === 'gatling' && <Belt ref={beats} notes={notes} />}
       <div className="top" ref={top}>
         <strong>{words.title}</strong>
         <span className="clock"><b ref={clock}>0.0</b> s</span>
@@ -176,7 +136,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       </div>
       <div className="bottom" ref={bottom}>
         {kind !== 'rail' && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
-        {r && !done && <span className={kind === 'rail' ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof RhythmRun && run.streak > 3 ? `${run.streak} in a row` : words.hint}</span>}
+        {r && !done && <span className={kind === 'rail' ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : words.hint}</span>}
         {kind === 'salvo' && <span className="load"><span ref={load} /></span>}
       </div>
       {verdict && (

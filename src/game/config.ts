@@ -1,5 +1,6 @@
 // Every tuning number from the plan's Difficulty table lives here.
 import { Rng } from './rng';
+import type { Tempo } from './beat';
 import type { BotKind } from './skirmish';
 
 export type DifficultyId = 'recruit' | 'standard' | 'veteran';
@@ -72,12 +73,20 @@ export const RAIL_SECONDS = 2;
  * runs, how long an arrow takes to fall, how close a tap must be (seconds),
  * and how often an arrow falls between beats or beside another one.
  */
-export const RHYTHM: Record<DifficultyId, {
-  bpm: number; beats: number; fall: number; perfect: number; good: number; between: number; pairs: number; bots: Partial<Record<BotKind, number>>;
-}> = {
+export const RHYTHM: Record<DifficultyId, Tempo & { between: number; pairs: number }> = {
   recruit: { bpm: 96, beats: 28, fall: 2, perfect: 0.085, good: 0.19, between: 0, pairs: 0, bots: { trooper: 17, berserker: 3, devastator: 2 } },
   standard: { bpm: 112, beats: 32, fall: 1.7, perfect: 0.075, good: 0.16, between: 0.3, pairs: 0.25, bots: { trooper: 21, berserker: 5, devastator: 4, strider: 2 } },
   veteran: { bpm: 128, beats: 40, fall: 1.4, perfect: 0.065, good: 0.135, between: 0.55, pairs: 0.45, bots: { trooper: 26, berserker: 8, devastator: 5, strider: 3 } },
+};
+
+/**
+ * Orbital Gatling Barrage, one tap to one beat. `bars` are the rhythms it can
+ * play, in beats, plainest first; the tune ends on the last one.
+ */
+export const GATLING: Record<DifficultyId, Tempo & { bars: number[][] }> = {
+  recruit: { bpm: 92, beats: 20, fall: 2.1, perfect: 0.085, good: 0.19, bars: [[0, 1, 2], [0, 1, 2, 3]], bots: { trooper: 18, berserker: 3, devastator: 1 } },
+  standard: { bpm: 108, beats: 24, fall: 1.8, perfect: 0.075, good: 0.15, bars: [[0, 1, 2], [0, 1, 2, 3], [0, 1, 2, 2.5, 3], [0, 0.5, 1, 2, 2.5, 3]], bots: { trooper: 25, berserker: 6, devastator: 4 } },
+  veteran: { bpm: 120, beats: 28, fall: 1.6, perfect: 0.06, good: 0.12, bars: [[0, 1, 2, 3], [0, 1, 1.5, 2, 3], [0, 0.5, 1, 2, 2.5, 3], [0, 0.5, 1.5, 2, 2.5, 3], [0, 0.5, 1, 1.5, 2, 2.5, 3]], bots: { trooper: 28, berserker: 12, devastator: 6 } },
 };
 
 /**

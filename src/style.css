@@ -174,6 +174,18 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .pads .best { color: #14110a; background: #fff3a8; border-color: #fff; } .pads .good { color: #14110a; background: #f4de55b0; } .pads .bad { color: #ff8468; border-color: #ff6a4d; background: #48170ec4; }
 .call { position: absolute; width: calc((100% - 12px) / 4); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 51px + var(--pad)); margin: 0; text-align: center; white-space: nowrap; font-size: 22px; line-height: 1; font-weight: 700; text-shadow: 0 0 3px #000, 0 1px 6px #000; } .call.best { color: var(--lit); } .call.bad { color: #ff8468; }
 @media (max-height: 480px) { .strike.rhythm { --pad: 46px; } .note .glyph, .pads .glyph { width: 34px; height: 34px; } .call { font-size: 18px; } }
+/* The Gatling's ammunition belt, and the chamber each round is tapped in. */
+.strike.gatling { --pad: 84px; } .strike.gatling .bottom { padding-top: calc(var(--pad) + 32px); }
+.belt { position: absolute; left: 0; right: 0; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 55px); height: var(--pad); margin-inline: auto; max-width: 720px; }
+.links { position: absolute; inset: 0; overflow: hidden; background: #0b0d0ecc; border-block: 2px solid #f4de5566; mask-image: linear-gradient(90deg, #0000, #000 40px calc(100% - 40px), #0000); }
+.links span { position: absolute; left: 0; top: 0; bottom: 0; width: 200%; background: linear-gradient(90deg, #0000 calc(50% - 9px), #f4de551c 0 calc(50% + 9px), #0000 0); }
+.round { position: absolute; left: -11px; top: calc(var(--pad) * .1); width: 22px; height: calc(var(--pad) * .8); overflow: visible; transform-origin: 50% 60%; will-change: transform; }
+.round path { stroke: #14110a; stroke-width: 1.6px; } .round .tip { fill: #d8763a; } .round .case { fill: var(--lit); } .round .rim { fill: #c9a92f; }
+.round.spent .tip { display: none; } .round.missed { opacity: .5; } .round.missed path { fill: #7a2f22; }
+.chamber { position: absolute; left: 30%; top: -7px; bottom: -7px; width: 50px; border: 3px solid var(--lit); border-radius: 10px; background: #f4de551f; box-shadow: 0 0 14px #f4de5540; }
+.chamber.best { background: #fff3a8; border-color: #fff; box-shadow: 0 0 34px #ffd98a; } .chamber.good { background: #f4de5590; } .chamber.bad { background: #ff6a4d66; border-color: #ff6a4d; }
+.belt .call { left: 30%; width: 140px; margin-left: -70px; bottom: calc(var(--pad) + 14px); }
+@media (max-height: 480px) { .strike.gatling { --pad: 54px; } .round { left: -8px; width: 16px; } .chamber { width: 40px; } }
 .tag.biggest { --c: 255 214 70; }
 .verdict { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: calc(100% - 40px); padding: 14px 24px; text-align: center; background: #0a0d0de0; border-block: 3px solid var(--red); animation: rise .25s ease-out; }
 .verdict.low { margin-bottom: 64px; }
@@ -190,7 +202,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .card h3 { font-size: 16px; font-weight: 700; margin-top: 4px; }
 .level { display: grid; gap: 1px; text-align: left; min-height: 60px; align-content: center; padding: 8px 14px; border: 1px solid var(--mid); color: var(--bone); }
 .level b { font-size: 19px; line-height: 1.15; color: var(--lit); } .level span { font-size: 15px; }
-.practice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .practice .level { min-height: 48px; padding: 6px; text-align: center; } .last-run { font-size: 15px; }
+.practice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .practice .level { min-height: 48px; padding: 6px; text-align: center; } .practice .level:last-child:nth-child(odd) { grid-column: 1 / -1; } .last-run { font-size: 15px; }
 .level.last, .level:hover { background: var(--lit); color: #1b1805; }
 .level.last b, .level:hover b { color: inherit; }
 .go { min-height: 52px; background: var(--lit); color: #1b1805; font-weight: 700; font-size: 19px; }

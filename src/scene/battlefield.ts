@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Strike } from '../game/game';
 import { LaserRun } from '../game/laser';
 import { RailRun, sizeOf } from '../game/rail';
+import { BeatRun } from '../game/beat';
+import { GatlingRun, type Hit } from '../game/gatling';
 import { RhythmRun, type Burst } from '../game/rhythm';
 import { FLIGHT, SalvoRun } from '../game/salvo';
 import { BOTS, type Bot, type BotKind } from '../game/skirmish';
@@ -15,7 +17,7 @@ import { Terrain, type Track } from './terrain';
 const FOV = 26;
 const TILT = 0.36; // how far the gunship looks off straight-down, in radians
 const MAX_PER_KIND = 28;
-const CHUNKS = 300, SPARKS = 460, SMOKE = 200, TRACERS = 26, SHADES = 64, FALLING = 3;
+const CHUNKS = 300, SPARKS = 460, SMOKE = 200, TRACERS = 26, TRACER = 0.07, SHADES = 64, FALLING = 3;
 const RED = new T.Color(1.5, 0.3, 0.1), GONE = new T.Color(0.09, 0.09, 0.09);
 /** Squad colors by place: 1 red, 2 blue, 3 green, 4 purple. The tags use the same ones, in style.css. */
 const PLAYER = [new T.Color(1.5, 0.05, 0.09), new T.Color(0.1, 0.5, 1.9), new T.Color(0.1, 1.2, 0.12), new T.Color(0.85, 0.14, 1.8)];
@@ -340,6 +342,14 @@ export class Battlefield {
     }
     if (run instanceof RhythmRun) for (; this.craters < run.bursts.length && run.bursts[this.craters].at <= t; this.craters++) this.airburst(run, run.bursts[this.craters], t);
 
+    if (run instanceof GatlingRun) {
+      for (; this.incoming < run.hits.length && run.hits[this.incoming].at - TRACER <= t; this.incoming++) { // each one draws a line of light down to where it lands
+        const h = run.hits[this.incoming], to = this.place(run, h.x, h.y, 0.4), life = Math.max(0.03, h.at - t);
+        this.sparks.add({ x: to.x + 2.5, y: to.y + 20, z: to.z - 7, vx: -2.5 / life, vy: -20 / life, vz: 7 / life, life, size: 0.75, r: 3, g: 2, b: 1, streak: true });
+      }
+      for (; this.craters < run.hits.length && run.hits[this.craters].at <= t; this.craters++) this.strafe(run, run.hits[this.craters]);
+    }
+
     for (const b of run.bots) if (b.diedAt !== null && !this.seen.has(b)) { this.seen.add(b); this.destroy(this.place(run, b.x, b.y, 0), BOTS[b.kind].size * b.scale, t); }
     for (const d of run.divers) if (d.burnedAt !== null && !this.burnedSeen.has(d.tag)) { this.burnedSeen.add(d.tag); this.explode(this.place(run, d.x, d.y, 0), 0.8); }
     for (const f of this.fuses) if (t >= f.at) this.explode(f.where, f.size);
@@ -428,6 +438,23 @@ export class Battlefield {
       const a = d.next() * 6.283, s = 5 + d.next() * 11;
       this.chunks.add({ x: at.x, y: at.y + 0.6, z: at.z, vx: Math.cos(a) * s, vy: 9 + d.next() * 14, vz: Math.sin(a) * s, life: 60, size: 0.16 + d.next() ** 2 * 0.4, heat: d.next() < 0.3 ? 1.4 : 0.12, spin: 6 + d.next() * 9, fall: 26 });
     }
+  }
+
+  /** One gatling round hitting the ground: a snap of light, a spurt of dirt and a small scar. */
+  private strafe(run: Strike, h: Hit): void {
+    const at = this.place(run, h.x, h.y, 0), d = this.dice, stray = h.how === 'stray';
+    this.shake = Math.max(this.shake, 0.24);
+    this.flash.value = Math.max(this.flash.value, 0.05);
+    this.terrain.laserAt.value.set(at.x, at.z);
+    this.terrain.laserOn.value = Math.max(this.terrain.laserOn.value, 1.1);
+    this.terrain.blast(at.x, at.z, 0.9);
+    this.sparks.add({ x: at.x, y: at.y + 0.5, z: at.z, life: 0.1, size: 2.6, grow: 6, r: 2.6, g: stray ? 0.8 : 2, b: stray ? 0.5 : 1.2 });
+    this.sparks.add({ x: at.x, y: at.y + 0.5, z: at.z, life: 0.32, size: 1.5, grow: 2, r: 2, g: 0.7, b: 0.2 });
+    for (let i = 0; i < 4; i++) {
+      const a = d.next() * 6.283, s = 5 + d.next() * 9;
+      this.sparks.add({ x: at.x, y: at.y + 0.4, z: at.z, vx: Math.cos(a) * s, vy: 5 + d.next() * 8, vz: Math.sin(a) * s, life: 0.16 + d.next() * 0.2, size: 0.32, fall: 24, r: 2.6, g: 1.6, b: 0.7, streak: true });
+    }
+    for (let i = 0; i < 2; i++) this.smoke.add({ x: at.x, y: at.y + 0.5, z: at.z, vx: (d.next() - 0.5) * 3, vy: 4 + d.next() * 4, vz: (d.next() - 0.5) * 3, life: 0.7 + d.next() * 0.6, size: 0.8, grow: 2.6, drag: 3, r: 0.3, g: 0.26, b: 0.22 });
   }
 
   /** A shell going off above the ground: a crack of light, then shrapnel raining down in a cone. */
@@ -652,7 +679,7 @@ export class Battlefield {
 
   private marks(run: Strike, t: number): void {
     const rail = run instanceof RailRun ? run : null, picked = rail?.picked;
-    this.aim.visible = picked ? !run.ended : !run.ended && (run.kind === 'laser' || (this.pointer && run.kind !== 'rhythm'));
+    this.aim.visible = picked ? !run.ended : !run.ended && (run.kind === 'laser' || (this.pointer && !(run instanceof BeatRun)));
     this.aim.position.copy(this.place(run, run.aim.x, run.aim.y, 0.4));
     // The railcannon's marker snaps shut around whatever was picked.
     const snap = picked ? sizeOf(picked) * 0.95 * (1 + 2.2 * Math.max(0, 1 - (t - rail!.firedAt) / 0.18)) : 1;

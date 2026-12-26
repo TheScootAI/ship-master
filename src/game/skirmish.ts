@@ -42,15 +42,15 @@ export interface Diver {
   goal: { x: number; y: number }; thinkAt: number;
 }
 
-export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm';
-export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'stray' | 'note-missed' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict';
+export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm' | 'gatling';
+export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict';
 
 export interface RunResult {
   strike: StrikeKind; diver: string; destroyed: number; total: number;
   /** Divers who were in the way. */
   burned: string[];
   score: number;
-  /** Airburst only: taps on the beat, and the longest run of them. */
+  /** Airburst and Gatling only: taps on the beat, and the longest run of them. */
   rhythm?: { hits: number; notes: number; streak: number };
   /** Railcannon only: what it hit, what it should have hit, and how long the choice took. No seconds: nobody chose. */
   rail?: { hit: string; largest: string; right: boolean; seconds: number | null };

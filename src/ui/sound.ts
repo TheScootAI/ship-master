@@ -139,6 +139,11 @@ export function play(e: GameEvent, step = 0): void {
       const root = [110, 110, 130.8, 146.8][Math.floor(step / 8) % 4];
       return tone(root * (step % 4 === 3 ? 1.5 : 1), root * (step % 4 === 3 ? 1.5 : 1), 0, 0.24, 'sawtooth', 0.08);
     }
+    case 'volley': case 'volley-weak': { // the barrels, one shot at a time
+      const shots = e === 'volley' ? 10 : 5;
+      for (let i = 0; i < shots; i++) { rush(5200 - i * 180, 420, i * 0.032, 0.05, 0.3); tone(210, 90, i * 0.032, 0.04, 'square', 0.13); }
+      return;
+    }
     case 'airburst': rush(5200, 300, 0, 0.32, 0.36); return;
     case 'airburst-weak': rush(2600, 300, 0, 0.22, 0.24); return;
     case 'note-hit': return chime(step, 0.2);

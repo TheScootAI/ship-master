@@ -18,6 +18,12 @@ const swept = (r: RunResult, good: string, poor: string, line: string) => ({
   line: r.burned.length ? `${names(r.burned)} ${r.burned.length > 1 ? 'were not targets' : 'was not a target'}.` : line,
 });
 
+/** For the two played to a beat: the title goes by the taps, not by what they hit. */
+const kept = (r: RunResult, what: string, good: string, fair: string, poor: string) => {
+  const { hits, notes, streak } = r.rhythm!;
+  return { ...swept(r, '', '', `${hits} of ${notes} ${what}, best streak ${streak}.`), title: hits >= notes * 0.8 || r.destroyed === r.total ? good : hits >= notes * 0.5 ? fair : poor };
+};
+
 /** Everything the screen says about each red strike. */
 export const STRIKES: Record<StrikeKind, Words> = {
   laser: {
@@ -28,12 +34,13 @@ export const STRIKES: Record<StrikeKind, Words> = {
     title: 'Orbital 380mm', short: '380', hint: 'Tap where each shell goes. Mind the divers.', burned: 'You shelled',
     verdict: (r) => swept(r, 'Good shooting', 'Nice craters', `${r.diver} was sure it would miss.`),
   },
+  gatling: {
+    title: 'Orbital Gatling', short: 'Gatling', hint: 'Tap when it\'s in the box.', burned: 'You hit',
+    verdict: (r) => kept(r, 'rounds', 'Steady hands', 'Mostly a gun', 'Ship\'s jammed'),
+  },
   rhythm: {
     title: 'Orbital Airburst', short: 'Airburst', hint: 'Tap each arrow on its pad.', burned: 'You hit',
-    verdict: (r) => {
-      const { hits, notes, streak } = r.rhythm!, kept = hits / notes;
-      return { ...swept(r, '', '', `${hits} of ${notes} arrows, best streak ${streak}.`), title: kept >= 0.8 || r.destroyed === r.total ? 'Right on the beat' : kept >= 0.5 ? 'Nearly dancing' : 'Two left thumbs' };
-    },
+    verdict: (r) => kept(r, 'arrows', 'Right on the beat', 'Nearly dancing', 'Two left thumbs'),
   },
   rail: {
     title: 'Orbital Railcannon', short: 'Railcannon', hint: 'Quick, tap the largest one.', burned: 'You hit',

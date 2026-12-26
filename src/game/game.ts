@@ -1,4 +1,5 @@
 import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from './config';
+import { GatlingRun } from './gatling';
 import { LaserRun } from './laser';
 import { RailRun } from './rail';
 import { Rng } from './rng';
@@ -42,8 +43,8 @@ export interface Drop {
 }
 
 /** The mini-game for a red strike. */
-export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun;
-const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun };
+export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun;
+const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun };
 
 export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | RunEvent;
 

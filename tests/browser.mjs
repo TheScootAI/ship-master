@@ -14,7 +14,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -283,6 +283,38 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
   await page.locator('.last-run').waitFor({ timeout: 20000 });
   assert.deepEqual(page.errors, []);
   console.log(`ok  airburst ${w}x${h}: ${await page.evaluate(() => window.verdict)} ${await page.locator('.last-run').innerText()}`);
+  await page.context().close();
+}
+
+// 3d. The Gatling: one tap anywhere as each round reaches the chamber.
+for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('gatling') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, !!touch);
+  await page.evaluate(() => {
+    const done = new WeakSet();
+    setInterval(() => {
+      const box = document.querySelector('.console.away .chamber')?.getBoundingClientRect(), v = document.querySelector('.console.away .verdict');
+      if (v) window.verdict = v.textContent;
+      if (box) for (const n of document.querySelectorAll('.round')) {
+        const r = n.getBoundingClientRect();
+        if (done.has(n) || !n.style.transform || n.style.display === 'none' || r.left + r.width / 2 > box.right - box.width * 0.3) continue;
+        done.add(n);
+        document.querySelector('.strike').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'touch', clientX: innerWidth / 2, clientY: innerHeight / 3 }));
+      }
+    }, 8);
+  });
+  await page.locator('[data-strike=gatling]').click();
+  await page.waitForFunction(() => +document.querySelector('.clock b')?.innerText < 7 && +document.querySelector('.strike .bottom strong').textContent.match(/\d+/)[0] > 0, null, { timeout: 60000 });
+  await page.screenshot({ path: `${shots}gatling-${w}x${h}.png` });
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(q).getBoundingClientRect(), belt = box('.chamber'), low = box('.strike .bottom strong');
+    return [belt.bottom > low.top + 1 && 'belt over the count', low.bottom > innerHeight && 'count off the screen', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  await page.waitForFunction(() => window.verdict, null, { timeout: 60000 });
+  await page.locator('.last-run').waitFor({ timeout: 20000 });
+  await page.screenshot({ path: `${shots}practice-${w}x${h}.png` });
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  gatling ${w}x${h}: ${await page.evaluate(() => window.verdict)} ${await page.locator('.last-run').innerText()}`);
   await page.context().close();
 }
 

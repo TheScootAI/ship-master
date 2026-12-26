@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DIFFICULTIES, SHARED, type DifficultyId } from '../game/config';
 import { Game, type GameEvent } from '../game/game';
 import { LaserRun } from '../game/laser';
+import { BeatRun } from '../game/beat';
+import { GatlingRun } from '../game/gatling';
 import { LANES, RhythmRun } from '../game/rhythm';
 import type { StrikeKind } from '../game/skirmish';
 import { STRATAGEMS, byId, type Arrow } from '../game/stratagems';
@@ -52,7 +54,7 @@ export function App() {
 
   useEffect(() => {
     game.onEvent = (e) => {
-      play(e, game.run instanceof RhythmRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.active.entered.length);
+      play(e, game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.active.entered.length);
       if (e === 'beat') return; // nothing on the screen waits for it
       if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod) playLaunch(); }
       if (e === 'run-done' && practice.current) setSheet('start');
@@ -107,9 +109,10 @@ export function App() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (game.run) {
-        if (dir && game.run instanceof RhythmRun) { e.preventDefault(); if (!e.repeat) game.run.tap(LANES.indexOf(dir)); }
+        if (game.run instanceof GatlingRun && (dir || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) game.run.tap(0); }
+        else if (dir && game.run instanceof RhythmRun) { e.preventDefault(); if (!e.repeat) game.run.tap(LANES.indexOf(dir)); }
         else if (dir) { e.preventDefault(); held.add(dir); steer(); }
-        else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (!(game.run instanceof LaserRun || game.run instanceof RhythmRun)) game.run.fire(); }
+        else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (!(game.run instanceof LaserRun || game.run instanceof BeatRun)) game.run.fire(); }
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
