@@ -1,5 +1,5 @@
 import { CARGO, CART, SHARED, type DifficultyId } from './config';
-import { LoadRun, type LoadEvent, type LoadResult } from './load';
+import { LoadRun, packed, type LoadEvent, type LoadResult } from './load';
 import type { PartKind } from './parts';
 import { Rng } from './rng';
 
@@ -126,7 +126,8 @@ export class CartRun {
 
   get result(): LoadResult {
     const missing = this.phase === 'pod' ? this.pod.result.missing : this.items.filter((i) => i.offAt !== null).map((i) => i.kind);
-    return { cargo: 'supplypack', diver: this.diver, missing, total: this.items.length, seconds: missing.length || this.late ? null : this.doneIn, late: this.late };
+    const total = this.items.length, seconds = missing.length || this.late ? null : this.doneIn;
+    return { cargo: 'supplypack', diver: this.diver, missing, total, seconds, late: this.late, score: packed(total - missing.length, total, seconds, CART[this.level].seconds, 0.7) };
   }
 
   /** Slides the hand to here, from side to side. */
