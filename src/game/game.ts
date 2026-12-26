@@ -1,5 +1,6 @@
 import { CARGO, DIFFICULTIES, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
 import { CartRun, type CartEvent } from './cart';
+import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
 import { GatlingRun } from './gatling';
 import { LaserRun } from './laser';
@@ -46,13 +47,15 @@ export interface Drop {
   landsAt: number;
   /** What should have been in it and is not. */
   missing: PartKind[];
+  /** Divers that the sentry in it takes for bots. */
+  grudges: string[];
 }
 
 /** The mini-game for a red strike. */
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | LoadEvent | CartEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | LoadEvent | CartEvent | DrillEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -70,6 +73,9 @@ export class Game {
   /** The backpack on its way to its pod, if any. */
   cart: CartRun | null = null;
   lastLoad: (LoadResult & { requestId: number }) | null = null;
+  /** The sentry being taught, if any. Its pod launches when that is done. */
+  drill: DrillRun | null = null;
+  lastDrill: (DrillResult & { requestId: number }) | null = null;
   /** The pod that has just landed. */
   landed: Drop | null = null;
   /** Off where there is nothing to show them on. */
@@ -105,7 +111,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill); }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
@@ -116,6 +122,7 @@ export class Game {
       if (this.run) this.stepRun(this.run);
       else if (this.load) this.stepLoad(this.load);
       else if (this.cart) this.stepLoad(this.cart);
+      else if (this.drill) this.stepDrill(this.drill);
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
@@ -171,8 +178,9 @@ export class Game {
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
     if (sent.pod) {
-      this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [] };
+      this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [] };
       if (this.miniGames && stratagemId in CARGO) this.startLoad(stratagemId as CargoId, r.diver, r.id);
+      else if (this.miniGames && sent.minigame === 'drill') this.startDrill(r.diver, r.id);
       else this.launch();
     }
     if (this.miniGames && sent.minigame in STRIKES) this.start(sent.minigame as StrikeKind, r.diver, r.id);
@@ -191,6 +199,28 @@ export class Game {
   practiceLoad(cargo: CargoId): void {
     this.startLoad(cargo, this.active.diver, 0);
     this.changed('switch');
+  }
+
+  /** Teach a sentry that is not going anywhere. */
+  practiceDrill(): void {
+    this.startDrill(this.active.diver, 0);
+    this.changed('switch');
+  }
+
+  private startDrill(diver: string, requestId: number): void {
+    this.lastDrill = null;
+    this.runFor = requestId;
+    this.drill = new DrillRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+  }
+
+  private stepDrill(drill: DrillRun): void {
+    for (const e of drill.step()) this.changed(e);
+    if (!drill.over) return;
+    this.lastDrill = { ...drill.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.grudges = this.lastDrill.grudges;
+    this.drill = null;
+    this.launch();
+    this.changed('run-done');
   }
 
   private startLoad(cargo: CargoId, diver: string, requestId: number): void {

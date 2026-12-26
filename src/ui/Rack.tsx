@@ -88,7 +88,7 @@ export function Rack({ ref, litId, stamp, onLock }: Props) {
               className={`tile ${s.beam}${i === center ? ' center' : ''}${litId === s.id ? ' lit' : ''}${mark}`}
               onClick={(e) => { if (e.detail === 0) pick(s.id); /* screen readers and switch controls */ }}>
               <span className="face">{icon ? <img src={icon} alt="" draggable={false} /> : <b>{initials(s)}</b>}</span>
-              <span className="name">{s.name.replace(/^(Orbital|EAT-17|MG-43|B-1|FX-12) /, '')}</span>
+              <span className="name">{s.name.replace(/^(Orbital|EAT-17|MG-43|A\/MG-43|B-1|FX-12) /, '')}</span>
             </button>
           );
         })}

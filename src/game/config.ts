@@ -1,6 +1,7 @@
 // Every tuning number from the plan's Difficulty table lives here.
 import { Rng } from './rng';
 import type { Tempo } from './beat';
+import type { Foe } from './drill';
 import type { PartKind } from './parts';
 import type { BotKind } from './skirmish';
 
@@ -130,6 +131,26 @@ export const CARGO: Record<CargoId, Record<DifficultyId, PartKind[]>> = {
   machinegun: { recruit: ['box'], standard: ['box', 'belt'], veteran: ['box', 'box', 'belt'] },
   eat: { recruit: [], standard: ['rocket'], veteran: ['rocket', 'rocket'] },
   supplypack: { recruit: ['crate'], standard: ['crate', 'grenade'], veteran: ['crate', 'grenade', 'stim'] },
+};
+
+/**
+ * Teaching a sentry: seconds the first and the last lot of plates stay up, how much each bot
+ * past the first adds, how much later a plate may come up than the one beside it, and what
+ * comes up. A lot is [bots, divers]; the first one always opens. A spy is a Trooper in a cape.
+ */
+export const DRILL: Record<DifficultyId, { show: [number, number]; extra: number; late: number; lots: [bots: number, divers: number][]; bots: Foe[] }> = {
+  recruit: {
+    show: [2, 1.5], extra: 0.4, late: 0.1, lots: [[1, 0], [1, 0], [1, 1], [1, 1], [1, 1], [1, 1], [0, 1], [2, 0], [2, 1], [0, 2]],
+    bots: ['trooper', 'trooper', 'trooper', 'trooper', 'devastator', 'devastator', 'devastator', 'berserker', 'berserker', 'berserker'],
+  },
+  standard: {
+    show: [1.6, 1.1], extra: 0.3, late: 0.18, lots: [[1, 0], [1, 1], [1, 1], [1, 1], [2, 1], [2, 1], [2, 1], [1, 2], [1, 2], [0, 2], [0, 1], [2, 2]],
+    bots: ['trooper', 'trooper', 'trooper', 'trooper', 'devastator', 'devastator', 'devastator', 'berserker', 'berserker', 'berserker', 'hulk', 'hulk', 'spy', 'spy'],
+  },
+  veteran: {
+    show: [1.3, 0.85], extra: 0.26, late: 0.26, lots: [[1, 0], [1, 1], [1, 1], [2, 1], [2, 1], [2, 1], [1, 2], [1, 2], [1, 3], [2, 2], [2, 2], [3, 1], [0, 2], [0, 3]],
+    bots: ['trooper', 'trooper', 'trooper', 'trooper', 'trooper', 'devastator', 'devastator', 'devastator', 'devastator', 'berserker', 'berserker', 'berserker', 'hulk', 'hulk', 'spy', 'spy', 'spy', 'spy', 'spy'],
+  },
 };
 
 /**

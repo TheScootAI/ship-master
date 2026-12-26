@@ -19,6 +19,7 @@ const PLAN: [string, string, string, number][] = [
   ['MG-43 Machine Gun', 'blue', '↓←↓↑→', 480],
   ['B-1 Supply Pack', 'blue', '↓←↓↑↑↓', 480],
   ['FX-12 Shield Generator Relay', 'blue', '↓↓←→←→', 90],
+  ['A/MG-43 Machine Gun Sentry', 'blue', '↓↑→→↑', 90], // not in the plan: from the Helldivers Wiki
 ];
 
 /** Plays until the wanted stratagem is the active request. */
@@ -40,7 +41,7 @@ describe('stratagem data', () => {
     'reinforce', 'resupply',
     'gatling', 'airburst', 'barrage380', 'laser', 'railcannon', 'precision', 'airstrike',
     'machinegun', 'eat', 'supplypack',
-    'shield',
+    'shield', 'sentry',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
     const s = decode([...code].map((c) => A[c]))!;
@@ -101,7 +102,7 @@ describe('locking a tile', () => {
   });
   it('crashes the computer for two seconds after a wrong tile, and only then', () => {
     const g = new Game('standard', 1), [first] = g.requests;
-    const wrong = first.stratagemId === 'eat' ? 'resupply' : 'eat';
+    const wrong = first.stratagemId === 'shield' ? 'resupply' : 'shield';
     g.lock(wrong);
     expect(g.drops).toHaveLength(1); // the wrong pod still goes
     const code = byId.get(g.active.stratagemId)!.code, right = g.active.stratagemId, on = g.activeId;
@@ -134,6 +135,7 @@ describe('locking a tile', () => {
 describe('pods', () => {
   it('launches for supplies and lands after the fall time', () => {
     const g = gameAsking('resupply');
+    while (g.drops.length) g.advance(0.1); // from the calls before this one
     const { x, id } = g.active;
     finish(g);
     const drop = g.drops.find((d) => d.requestId === id)!;
