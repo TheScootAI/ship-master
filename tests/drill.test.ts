@@ -164,7 +164,7 @@ describe('a sentry in the game', () => {
   });
   it('is practiced without a pod, and launches at once where there is nothing to show it on', () => {
     const g = new Game('standard', 2);
-    g.practiceDrill();
+    g.practice('sentry');
     while (g.drill) g.advance(0.25);
     expect(g.drops).toEqual([]);
     expect(g.lastDrill).toMatchObject({ taught: 0 });

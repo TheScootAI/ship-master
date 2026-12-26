@@ -6,8 +6,6 @@ const secs = (s: number) => `${s.toFixed(1)} s`;
 
 interface Words {
   title: string;
-  /** On its practice button. */
-  short: string;
   hint: string;
   /** The same where there is no time limit. */
   calm?: string;
@@ -37,23 +35,23 @@ const dropped = (kind: 'mech' | 'frv'): Words['verdict'] => (r) => {
 /** Everything the screen says about each red strike, and each Pelican delivery. */
 export const STRIKES: Record<StrikeKind, Words> = {
   laser: {
-    title: 'Orbital Laser', short: 'Laser', hint: 'Slide anywhere to steer. Don\'t burn the divers.', burned: 'You burned',
+    title: 'Orbital Laser', hint: 'Slide anywhere to steer. Don\'t burn the divers.', burned: 'You burned',
     verdict: (r) => swept(r, 'Good burn', 'Nice light show', `${r.diver} thinks it aims itself.`),
   },
   salvo: {
-    title: 'Orbital 380mm', short: '380', hint: 'Tap where each shell goes. Mind the divers.', burned: 'You shelled',
+    title: 'Orbital 380mm', hint: 'Tap where each shell goes. Mind the divers.', burned: 'You shelled',
     verdict: (r) => swept(r, 'Good shooting', 'Nice craters', `${r.diver} was sure it would miss.`),
   },
   gatling: {
-    title: 'Orbital Gatling', short: 'Gatling', hint: 'Tap when it\'s in the box.', burned: 'You hit',
+    title: 'Orbital Gatling', hint: 'Tap when it\'s in the box.', burned: 'You hit',
     verdict: (r) => kept(r, 'rounds', 'Steady hands', 'Mostly a gun', 'Ship\'s jammed'),
   },
   rhythm: {
-    title: 'Orbital Airburst', short: 'Airburst', hint: 'Tap each arrow on its pad.', burned: 'You hit',
+    title: 'Orbital Airburst', hint: 'Tap each arrow on its pad.', burned: 'You hit',
     verdict: (r) => kept(r, 'arrows', 'Right on the beat', 'Nearly dancing', 'Two left thumbs'),
   },
   eagle: {
-    title: 'Eagle Airstrike', short: 'Eagle', hint: '', burned: 'You bombed',
+    title: 'Eagle Airstrike', hint: '', burned: 'You bombed',
     verdict: (r) => {
       const off = r.eagle!.off, m = `${Math.round(off ?? 0)} m off the mark`;
       if (off === null) return { title: 'Never dropped', line: 'Eagle-1 took the bombs home.' };
@@ -61,7 +59,7 @@ export const STRIKES: Record<StrikeKind, Words> = {
     },
   },
   precision: {
-    title: 'Orbital Precision Strike', short: 'Precision', hint: 'Fire when the sight is on it.', burned: 'You shelled',
+    title: 'Orbital Precision Strike', hint: 'Fire when the sight is on it.', burned: 'You shelled',
     verdict: (r) => {
       if (!r.precision) return { title: '', line: '' };
       const { target, off, hit, byItself } = r.precision, m = off < 0.95 ? 'less than a meter' : `${Math.round(off)} m`;
@@ -70,7 +68,7 @@ export const STRIKES: Record<StrikeKind, Words> = {
     },
   },
   heavy: {
-    title: 'Eagle 500kg', short: '500kg', hint: '', burned: 'You bombed',
+    title: 'Eagle 500kg', hint: '', burned: 'You bombed',
     verdict: (r) => {
       const { off } = r.eagle!, got = `${r.destroyed} of ${r.total} destroyed`;
       if (off === null) return { title: 'Never dropped', line: 'Eagle-1 took the big one home.' };
@@ -78,10 +76,10 @@ export const STRIKES: Record<StrikeKind, Words> = {
       return { line, title: r.escape === 'clean' ? (off < 16 ? 'Clean getaway' : 'Got away, so did they') : r.escape === 'singed' ? 'A bit crispy' : 'Extra crispy' };
     },
   },
-  mech: { title: 'Patriot Exosuit', short: 'Mech', hint: '', burned: 'You flattened', verdict: dropped('mech') },
-  frv: { title: 'Gunner FRV', short: 'FRV', hint: '', burned: 'You flattened', verdict: dropped('frv') },
+  mech: { title: 'Patriot Exosuit', hint: '', burned: 'You flattened', verdict: dropped('mech') },
+  frv: { title: 'Gunner FRV', hint: '', burned: 'You flattened', verdict: dropped('frv') },
   rail: {
-    title: 'Orbital Railcannon', short: 'Railcannon', hint: 'Quick, tap the largest one.', calm: 'Tap the largest one. Take your time.', burned: 'You hit',
+    title: 'Orbital Railcannon', hint: 'Quick, tap the largest one.', calm: 'Tap the largest one. Take your time.', burned: 'You hit',
     verdict: ({ rail }) => {
       if (!rail) return { title: '', line: '' };
       if (rail.seconds === null) return { title: 'Too slow', line: `It got bored and shot a ${rail.hit}.` };

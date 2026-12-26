@@ -178,7 +178,7 @@ describe('a resupply on the bridge', () => {
   });
   it('practice goes back to the menu without a pod', () => {
     const g = new Game('recruit', 7);
-    g.practicePack();
+    g.practice('resupply');
     for (const bot = new Packer(g.pack!); g.pack;) { bot.step(); g.advance(1 / 60); }
     expect(g.drops).toHaveLength(0);
     expect(g.lastPay!.practice).toBe(true);

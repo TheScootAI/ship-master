@@ -84,7 +84,7 @@ describe('a backpack on its way', () => {
   it('launches its pod once every box is answered, and says so', () => {
     const g = new Game('standard', 5), events: string[] = [];
     g.onEvent = (e) => events.push(e);
-    g.practiceLoad('supplypack');
+    g.practice('supplypack');
     expect(g.load).toBeNull();
     expect(g.away).toBe(true);
     while (g.cart) { if (g.cart.rolling) drive(g.cart); if (g.cart.question) g.cart.answer(true); g.advance(1 / 60); }
