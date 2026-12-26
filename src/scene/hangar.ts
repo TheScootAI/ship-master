@@ -74,6 +74,8 @@ export class Hangar {
   readonly scene = new T.Scene();
   readonly camera = new T.PerspectiveCamera(50, 1, 3, 70);
   readonly monitorCamera = new T.PerspectiveCamera(50, 1, 3, 70);
+  /** Looks in from the bridge, through the door behind your seat. */
+  readonly doorCamera = new T.PerspectiveCamera(50, 1, 3, 90);
   /** Page pixels taken by the readouts. */
   clear = { top: 110, bottom: 56 };
   private size = { w: 1, h: 1 };
@@ -249,12 +251,23 @@ export class Hangar {
     return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h };
   }
 
+  /** How you are looking at it now, for the bridge camera to arrive with. */
+  get gaze(): { pitch: number; focal: number } { return { pitch: this.camera.rotation.x, focal: this.size.h / 2 / Math.tan((this.camera.fov * Math.PI) / 360) }; }
+  /** Puts the door camera where the bridge camera is. The bay lies behind the bridge, so it is turned around, and `ledge` is the bridge's name for the spot you play from. */
+  lookFrom(eye: T.PerspectiveCamera, ledge: { y: number; z: number }): void {
+    const c = this.doorCamera, p = eye.position;
+    c.position.set(-p.x, EYE.y + p.y - ledge.y, EYE.z + ledge.z - p.z);
+    c.quaternion.setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI).multiply(eye.quaternion);
+    c.fov = eye.fov; c.aspect = eye.aspect; c.view = eye.view ? { ...eye.view } : null;
+    c.updateProjectionMatrix(); c.updateMatrixWorld();
+  }
+
   update(run: RearmRun, dt: number, still: boolean): void {
     if (run !== this.run) this.begin(run);
     const t = run.time, step = Math.max(0, t - this.last), gone = run.leaving;
     this.last = t;
     // It comes down on its engines, settles into the arms, and goes up the same way.
-    const come = Math.min(1, t / (COMES - 0.15)), down = HIGH * (1 - come) ** 2.2, settle = t > COMES - 0.15 ? 0.09 * Math.exp(-(t - COMES + 0.15) * 7) * Math.cos((t - COMES + 0.15) * 26) : 0;
+    const come = Math.max(0, Math.min(1, (t - 1) / (COMES - 1.15))), down = HIGH * (1 - come) ** 2.2, settle = t > COMES - 0.15 ? 0.09 * Math.exp(-(t - COMES + 0.15) * 7) * Math.cos((t - COMES + 0.15) * 26) : 0;
     const up = gone > 0 ? 2.2 * gone ** 2 + 5.5 * gone ** 3.2 : 0;
     this.plane.position.y = down + up - (still ? 0 : settle);
     const lit = gone > -0.25 ? smooth(-0.25, 0.1, gone) : 0.55 * smooth(COMES - 0.05, COMES - 0.4, t);
@@ -262,7 +275,7 @@ export class Hangar {
     this.bay.update(t);
     this.fire.position.set(0, Math.max(0.7, this.plane.position.y - 0.4), 1.5);
     this.fire.intensity = 60 * lit * Math.exp(-this.plane.position.y * 0.16);
-    this.blown.value = gone > -0.2 ? gone + 0.2 : t < COMES + 2 ? Math.max(0, t - 0.75) : 0;
+    this.blown.value = gone > -0.2 ? gone + 0.2 : t < COMES + 2 ? Math.max(0, t - COMES + 1.7) : 0;
     this.smoke.visible = this.blown.value > 0;
     const open = Math.max(smooth(COMES + 0.12, COMES - 0.2, t), smooth(0.25, 0.5, t - run.doneAt));
     this.arms.forEach((a, i) => { a.position.x = (i ? 1 : -1) * (1.02 + 1.1 * open); });
@@ -289,7 +302,7 @@ export class Hangar {
       s.mesh.scale.x = Math.max(0.05, s.life * 2.4);
     }
     // You look up as she comes in, down to the deck to work, and after her when she leaves.
-    const look = still ? 0 : Math.max(smooth(COMES - 0.1, 0.55, t), 0.8 * smooth(0.35, 1.5, gone)), tilt = this.tilt + (LOOK - this.tilt) * look;
+    const look = still ? 0 : Math.max(smooth(COMES - 0.1, COMES - 1.7, t), 0.8 * smooth(0.35, 1.5, gone)), tilt = this.tilt + (LOOK - this.tilt) * look;
     const shake = still ? 0 : this.jolt * 0.045 + 0.07 * lit * Math.exp(-this.plane.position.y * 0.3);
     for (const c of [this.camera, this.monitorCamera]) { c.position.set(this.base.x + shake * Math.sin(t * 91), this.base.y + shake * Math.sin(t * 77), this.base.z); c.rotation.x = -tilt; c.updateMatrixWorld(); }
   }

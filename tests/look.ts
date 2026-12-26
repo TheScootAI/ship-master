@@ -131,7 +131,7 @@ async function shoot(s: Shot): Promise<string[]> {
       stage.draw(since, false, false, inside ? run : null);
       out.push(canvas.toDataURL('image/png'));
     } else { // keep things moving between shots without drawing them
-      stage.room.zoom(inside, since, false, stage.feedMap);
+      stage.room.zoom(inside, since, false, stage.feedMap, run instanceof RearmRun);
       if (inside) { if (run instanceof CartRun) { if (run.atPod) { stage.bay.resize(s.w, s.h, run.pod); stage.bay.update(run.pod, since, false); } else { stage.hall.resize(s.w, s.h); stage.hall.update(run, since, false); } } else if (run instanceof RearmRun) { stage.hangar.resize(s.w, s.h); stage.hangar.update(run, since, false); } else if (run instanceof MinesRun) { stage.silo.resize(s.w, s.h, run); stage.silo.update(run, since, false); } else if (run instanceof DrillRun) { stage.range.resize(s.w, s.h, run); stage.range.update(run, since, false); } else if (run instanceof LoadRun) { stage.bay.resize(s.w, s.h, run); stage.bay.update(run, since, false); } else if (run instanceof WireRun) { stage.workshop.resize(s.w, s.h, run); stage.workshop.update(run, since, false); } else stage.field.update(run, false); }
     }
     since = 0;
