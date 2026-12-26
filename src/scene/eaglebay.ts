@@ -30,15 +30,15 @@ function leaning(g: T.BufferGeometry, s: number, along: number, z: number): T.Bu
 }
 const RAFTER = Math.hypot(RIB.foot.x - RIB.knee.x, RIB.knee.y - RIB.foot.y);
 
-/** One mesh for each material, so that somebody standing still costs next to nothing. */
-function still(who: T.Object3D): T.Mesh[] {
+/** One mesh for each material, so that somebody standing still costs next to nothing. `light` is how well lit they are. */
+export function still(who: T.Object3D, light = 0.28): T.Mesh[] {
   who.updateMatrixWorld(true);
   const parts = new Map<T.Material, T.BufferGeometry[]>();
   who.traverse((o) => { if (o instanceof T.Mesh) { const m = o.material as T.Material; parts.set(m, [...(parts.get(m) ?? []), (o.geometry as T.BufferGeometry).clone().applyMatrix4(o.matrixWorld)]); } });
-  return [...parts].map(([m, list]) => new T.Mesh(mergeGeometries(list)!, shaded(m)));
+  return [...parts].map(([m, list]) => new T.Mesh(mergeGeometries(list)!, shaded(m, light)));
 }
 /** The same cloth in poor light. */
-function shaded(m: T.Material): T.Material { const d = m.clone() as T.MeshStandardMaterial; d.color.multiplyScalar(0.28); d.emissiveIntensity *= 0.35; return d; }
+function shaded(m: T.Material, light = 0.28): T.Material { const d = m.clone() as T.MeshStandardMaterial; d.color.multiplyScalar(light); d.emissiveIntensity *= 0.35; return d; }
 
 /**
  * The bay the Eagle lives in, after the picture Scott sent: rafters leaning in
@@ -87,7 +87,7 @@ export class EagleBay {
 
     // The rail. It is open above the plane: that is where she comes and goes.
     const slab: T.BufferGeometry[] = [], tubes: T.BufferGeometry[] = [], cheeks: T.BufferGeometry[] = [], rungs: T.BufferGeometry[] = [];
-    for (const [a, b] of [[15, 2.6], [-1.75, BACK]]) {
+    for (const [a, b] of [[17, 2.6], [-1.75, BACK]]) {
       slab.push(beam(0, RAIL + 0.35, 0.95, 0.5, a, b, 0.05), beam(0, RAIL + 0.75, 3.6, 0.3, a, b, 0.05));
       for (const s of SIDES) {
         tubes.push(bar([s * 1.85, RAIL, a], [s * 1.85, RAIL, b], 0.2, 14));

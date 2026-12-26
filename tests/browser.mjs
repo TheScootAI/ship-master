@@ -594,7 +594,7 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
   const next = (right) => page.evaluate((right) => {
     const { rearm, hangar } = window.deck;
     if (!rearm?.open) return null;
-    rearm.time = 3;
+    rearm.time = Math.min(rearm.time, 6);
     const spot = rearm.pylons.find((p) => !p.ammo), to = hangar.toPage({ x: spot.x, y: spot.y, z: 0.78 }), all = [...rearm.ammo].sort((a, b) => b.layer - a.layer);
     for (const wanted of [true, false]) for (const a of all) { // the right one if it can be reached, or else whatever lies on top
       if (a.pylon || (wanted && rearm.wants(a.kind) !== right)) continue;
@@ -606,7 +606,7 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
   const drag = async ({ from, to, low }) => { assert.ok(!low, 'a load lies under the readouts'); await page.touch('touchStart', [from]); for (let i = 1; i <= 8; i++) { await page.touch('touchMove', [[from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]]); await wait(30); } await wait(120); };
   // The verdict is up for two seconds, which can pass between two looks from out here.
   await page.evaluate(() => { const look = () => { const v = document.querySelector('.rearm .verdict'); if (v?.checkVisibility({ visibilityProperty: true })) window.heard = v.innerText; else requestAnimationFrame(look); }; look(); });
-  await page.evaluate(() => setInterval(() => { const r = window.deck.rearm; if (r?.open && r.time > 8) r.time = 3; }, 100)); // also in the middle of a slow drag
+  await page.evaluate(() => setInterval(() => { const r = window.deck.rearm; if (r?.open && r.time > 10) r.time = 6; }, 100)); // also in the middle of a slow drag
   const bad = await next(false);
   await drag(bad);
   await page.screenshot({ path: `${name}-wrong.png` });
