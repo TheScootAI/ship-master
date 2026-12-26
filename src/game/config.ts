@@ -210,6 +210,47 @@ export const CART: Record<DifficultyId, { seconds: number; length: number; speed
 };
 
 /**
+ * What an Eagle can carry. `loads` is how many times it can use each kind before it has to come
+ * back (one more with the bigger weapons bay), and `drops` is what one use lets go of. Both are
+ * the numbers on the Helldivers Wiki, 2026-12-26. One item in the hangar is one load.
+ * `long` and `round` are the size of that item in meters: end to end, and its radius.
+ */
+export type AmmoId = 'strafing' | 'airstrike' | 'cluster' | 'napalm' | 'smoke' | 'gas' | 'rockets' | 'heavy';
+export const AMMO: Record<AmmoId, { name: string; loads: number; drops: string; long: number; round: number }> = {
+  strafing: { name: 'Strafing Run', loads: 4, drops: '100 rounds', long: 1.6, round: 0.25 },
+  airstrike: { name: 'Airstrike', loads: 2, drops: '6 bombs', long: 1.45, round: 0.25 },
+  cluster: { name: 'Cluster Bomb', loads: 4, drops: '8 bombs of 8 bomblets', long: 1.45, round: 0.28 },
+  napalm: { name: 'Napalm', loads: 2, drops: '4 bombs', long: 1.65, round: 0.25 },
+  smoke: { name: 'Smoke', loads: 2, drops: '8 bombs', long: 1.3, round: 0.25 },
+  gas: { name: 'Gas', loads: 2, drops: '3 bombs', long: 1.35, round: 0.27 },
+  rockets: { name: 'Rocket Pods', loads: 3, drops: '6 rockets', long: 1.15, round: 0.31 },
+  heavy: { name: '500kg', loads: 1, drops: '1 bomb', long: 2.1, round: 0.37 },
+};
+
+/**
+ * Reloading an Eagle: seconds before it has to leave, how many kinds it asks for and how many
+ * loads that comes to, whether it has the bigger weapons bay, how much lies around, how many
+ * more of the right ones there are than it needs, and whether the order has pictures.
+ */
+export const REARM: Record<DifficultyId, { seconds: number; kinds: [number, number]; loads: [number, number]; extra: number; lying: number; spare: number; pictures: boolean }> = {
+  recruit: { seconds: 26, kinds: [1, 2], loads: [3, 4], extra: 0, lying: 18, spare: 2, pictures: true },
+  standard: { seconds: 28, kinds: [2, 3], loads: [5, 6], extra: 0, lying: 25, spare: 1, pictures: true },
+  veteran: { seconds: 30, kinds: [2, 3], loads: [7, 8], extra: 1, lying: 32, spare: 0, pictures: false },
+};
+
+/**
+ * Wiring a Tesla Tower: how many wires, seconds for all of them, how close the bare tip of a plug
+ * may come to something live, how near a plug must be to its socket to go in (units; the board
+ * is 6 across), how many pairs of posts spark, how often and for how long, and how many wires
+ * would have to cross an earlier one if you went straight.
+ */
+export const WIRE: Record<DifficultyId, { wires: number; seconds: number; touch: number; snap: number; gaps: number; every: number; burns: number; knots: [number, number]; lit: boolean }> = {
+  recruit: { wires: 4, seconds: 28, touch: 0.19, snap: 0.5, gaps: 1, every: 3, burns: 0.8, knots: [1, 2], lit: true },
+  standard: { wires: 5, seconds: 28, touch: 0.22, snap: 0.42, gaps: 2, every: 2.7, burns: 0.9, knots: [2, 3], lit: false },
+  veteran: { wires: 6, seconds: 30, touch: 0.25, snap: 0.36, gaps: 3, every: 2.4, burns: 0.9, knots: [3, 5], lit: false },
+};
+
+/**
  * Loading a mine pod: seconds before it closes, seconds it takes to turn around once, how many of the
  * eight holes in each panel are still empty, and how often the turntable changes its mind.
  */

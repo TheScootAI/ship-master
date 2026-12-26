@@ -15,6 +15,8 @@
     planet,
     /** How much has been done, 0 to 1. It never goes back. */
     load(n) { target = Math.max(target, Math.min(1, n)); },
+    /** The button works. */
+    get ready() { return ready; },
     get jumping() { return jumpedAt > 0 && !over; },
     /** Takes the screen away. The game calls this when the bridge is behind it. */
     clear() { over = true; cover.classList.add('gone'); setTimeout(() => { cover.remove(); free(); }, still ? 50 : 650); },

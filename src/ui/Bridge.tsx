@@ -37,8 +37,8 @@ export function Bridge({ game, paused, view, pulse, onStage, onBuilt }: Props) {
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', warmAt = Infinity;
-      const cold: Place[] = ['heat', 'daylight', 'bay', 'hall', 'range', 'silo'], rooms = cold.length + 1; // what still needs its shaders, one a frame
+      let raf = 0, last = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', warmAt = Infinity, warming: { from: number; frames: number } | null = null;
+      const cold: Place[] = ['heat', 'daylight', 'bay', 'hall', 'range', 'hangar', 'workshop', 'silo'], rooms = cold.length + 1; // what still needs its shaders, one a frame
       const layout = () => {
         const v = view.current!.getBoundingClientRect();
         s.resize(innerWidth, innerHeight, { x: v.left, y: v.top, w: v.width, h: v.height }, ratio);
@@ -47,7 +47,13 @@ export function Bridge({ game, paused, view, pulse, onStage, onBuilt }: Props) {
       const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
         const { game: g, paused: p } = live.current;
-        if (now > warmAt && !g.away && !s.room.zooming && !window.ftl?.jumping) { s.warmUp(cold.shift()!); onBuilt(1 - cold.length / rooms); warmAt = cold.length ? now + (window.ftl ? 30 : 120) : Infinity; seen = ''; last = 0; }
+        if (warming && ++warming.frames > 2) { // by now the wait for the graphics chip is over too
+          onBuilt(1 - cold.length / rooms);
+          const waiting = window.ftl && !window.ftl.ready; // on the loading screen there is nothing to tap yet
+          warmAt = cold.length ? now + (waiting ? 0 : Math.max(120, (now - warming.from) / 2)) : Infinity; // a slow phone needs a pause, or it cannot answer a tap
+          warming = null;
+        }
+        if (now > warmAt && !g.away && !s.room.zooming && !window.ftl?.jumping) { warming = { from: performance.now(), frames: 0 }; warmAt = Infinity; s.warmUp(cold.shift()!); seen = ''; last = 0; }
         const busy = g.away || s.room.zooming; // full speed whenever you are steering or the camera flies
         const gap = now - last;
         if (gap < (busy ? 0 : ROOM_FRAME - 4)) return;
@@ -67,7 +73,7 @@ export function Bridge({ game, paused, view, pulse, onStage, onBuilt }: Props) {
         // Struggling phones get a softer picture instead of a slower one. A new size wipes the canvas, so draw right after.
         slow = gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);
         if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
-        s.draw(Math.min(0.1, gap / 1000), still, p, g.run ?? g.load ?? g.cart ?? g.drill ?? g.mines);
+        s.draw(Math.min(0.1, gap / 1000), still, p, g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines);
       };
       const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.room.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
       layout();

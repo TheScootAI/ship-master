@@ -102,12 +102,21 @@ export function comment(e: GameEvent, game: Game): void {
     case 'landed': {
       const hated = game.landed!.grudges;
       if (hated.length) return say(by(hated.includes(pick!.diver) ? pick!.diver : hated[0]), 'turret');
-      if (pick?.correct && game.landed?.requestId === pick.requestId && (game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
+      if (pick?.correct && game.landed?.requestId === pick.requestId) {
+        if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
+        if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
+      }
       if (pick?.correct) say(by(pick.diver), game.landed?.stratagemId === 'mines' ? 'mines' : 'thanks', Rank.Chatter);
       return;
     }
     case 'solo': return say('ship', 'solo', Rank.Alert);
     case 'trained': { const r = game.drill!.result; return say('ship', r.grudges.length ? 'grudge' : r.unknown.length || !r.taught ? 'dunce' : 'trained', Rank.Alert); }
+    case 'zap': { // it says so the first two times, and then leaves you to it
+      const burnt = game.wire!.zaps.filter((z) => z.by === 'live').length;
+      if (burnt < 3 && game.wire!.zaps.at(-1)!.by === 'live') say('ship', burnt > 1 ? 'relive' : 'live');
+      return;
+    }
+    case 'mast-up': { const r = game.wire!.result; return say('ship', r.wired < r.total ? 'lowpower' : r.zaps > 2 ? 'smoking' : 'charged', Rank.Alert); }
     case 'hatch': return say('ship', (game.load ?? game.cart)!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
     case 'mine-dropped': return say('crew', 'dropped', Rank.Chatter);
     case 'mines-shut': return say('ship', game.mines!.result.seconds === null ? 'unpacked' : 'packed', Rank.Alert);
@@ -116,6 +125,13 @@ export function comment(e: GameEvent, game: Game): void {
     case 'cart-bump': return say('crew', 'crash');
     case 'cargo-off': return say('crew', 'lost', Rank.Chatter);
     case 'ask-no': return say('ship', 'cancelled', Rank.Alert);
+    case 'ammo-no': return game.rearm!.wrong % 2 ? say('crew', 'notthat', Rank.Alert) : say('eagle', 'nestno', Rank.Alert);
+    case 'eagle-full': return say('crew', 'full', Rank.Alert);
+    case 'eagle-off': { // the crew first if they did not finish, then she has the last word
+      const whole = game.rearm!.result.seconds !== null;
+      if (!whole) say('crew', 'unready', Rank.Alert);
+      return say('eagle', whole ? 'nestfull' : 'nesthalf');
+    }
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': stopHorn(); return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'diver-burned': if (run instanceof HeavyRun) return; // not in the middle of getting away: Eagle-1 owns up afterwards
@@ -163,9 +179,11 @@ export function comment(e: GameEvent, game: Game): void {
 export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
   if (game.load) return say('ship', game.load.cargo, rank);
+  if (game.rearm) { say('eagle', 'nest', rank); return say('crew', 'home'); }
   if (game.drill) return say('ship', 'sentry', rank);
   if (game.mines) return say('ship', 'mines', rank);
   if (game.cart) return say('ship', 'supplypack', rank);
+  if (game.wire) return say('ship', 'tesla', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {

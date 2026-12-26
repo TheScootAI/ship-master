@@ -6,6 +6,7 @@ export type Planet = (typeof planets)[number];
 interface Ftl {
   planet: Planet;
   load(n: number): void;
+  readonly ready: boolean;
   readonly jumping: boolean;
   clear(): void;
 }
