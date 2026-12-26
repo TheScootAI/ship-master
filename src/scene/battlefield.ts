@@ -9,16 +9,18 @@ import { BeatRun } from '../game/beat';
 import { GatlingRun, type Hit } from '../game/gatling';
 import { RhythmRun, type Burst } from '../game/rhythm';
 import { EagleRun } from '../game/eagle';
+import { DROP, EmsRun, GOOD, SPREAD } from '../game/ems';
 import { HeavyRun } from '../game/heavy';
 import { noteAt } from '../game/horns';
 import { PelicanRun } from '../game/pelican';
 import { FLIGHT, SalvoRun } from '../game/salvo';
-import { BOTS, INTRO, type Bot, type BotKind } from '../game/skirmish';
+import { BOTS, INTRO, type Bot, type BotKind, type Diver } from '../game/skirmish';
 import { Rng } from '../game/rng';
 import { DIVER, MODELS, bodyMaterial, sunward, type BotModel } from './bots3d';
 import { DIVER_CLOSE, modelNear } from './closeup';
 import { armor, glare, haze, hazeOver, metal, ragged, scraps, sky, smokeLight } from './daylight';
 import { Blast } from './blast';
+import { Bolt } from './bolt';
 import { paintGlow } from './displays';
 import { Delivery } from './delivery';
 import { Flight } from './flight';
@@ -32,6 +34,8 @@ const TILT = 0.36; // how far the gunship looks off straight-down, in radians
 const MAX_PER_KIND = 28;
 const CHUNKS = 300, SPARKS = 760, SMOKE = 340, TRACERS = 26, TRACER = 0.07, SHADES = 64, FALLING = 3;
 const TRACE = new T.Color(3, 2.6, 2.2), TRACE_DAY = new T.Color(4, 1.1, 0.25);
+const DUST = new T.Color(0.95, 0.62, 0.4), STATIC = new T.Color(0.32, 0.85, 1.7);
+const ARCS = 7;
 const RED = new T.Color(1.5, 0.3, 0.1), GONE = new T.Color(0.09, 0.09, 0.09), SIGHT = new T.Color(1.6, 0.1, 0.05), QUARRY = new T.Color(1.5, 1.05, 0.16);
 /** Squad colors by place: 1 red, 2 blue, 3 green, 4 purple. The tags use the same ones, in style.css. */
 const PLAYER = [new T.Color(1.5, 0.05, 0.09), new T.Color(0.1, 0.5, 1.9), new T.Color(0.1, 1.2, 0.12), new T.Color(0.85, 0.14, 1.8)];
@@ -157,6 +161,10 @@ export class Battlefield {
   private flying = false; // behind Eagle-1 or the Pelican, much closer to it all than the gunship
   private shots = 0; private hits = 0; private stung = 0; private touched = false; private tooted = -1; // how much of a delivery's shooting has been drawn
   private lit = 0; // time not yet spent on flames in the bomb craters
+  private ringColor = uniform(DUST.clone());
+  /** Lightning that jumps from bot to bot. It is drawn standing up, so its group lies down. */
+  private arcs = Array.from({ length: ARCS }, (_, i) => new Bolt(new Rng(90 + i)));
+  private arcing = new T.Group();
   /** How many of the Airburst's shells are on their way down. */
   private incoming = 0;
   /** Set while there is a mouse or keyboard to aim with. A thumb needs no marker. */
@@ -318,7 +326,7 @@ export class Battlefield {
         const at = uv().sub(0.5).mul(2), d = at.length(), front = age.oneMinus().pow(2).oneMinus().mul(0.9);
         const torn = mx_noise_float(vec3(at.mul(7), float(i * 5))).mul(0.05);
         const edge = float(1).sub(smoothstep(0, age.mul(0.1).add(0.035), d.add(torn).sub(front).abs()));
-        return vec3(0.95, 0.62, 0.4).mul(edge).mul(age.oneMinus().pow(1.8)).mul(this.natural.mul(-0.5).add(0.75));
+        return this.ringColor.mul(edge).mul(age.oneMinus().pow(1.8)).mul(this.natural.mul(-0.5).add(0.75));
       })();
       const mesh = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), wave);
       mesh.renderOrder = 4;
@@ -328,6 +336,9 @@ export class Battlefield {
     this.burst = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glowMap, ...adding }));
     this.burst.renderOrder = 7;
     scene.add(this.burst);
+    this.arcing.rotation.x = -Math.PI / 2;
+    this.arcing.add(...this.arcs.map((a) => a.group));
+    scene.add(this.arcing);
     this.reach = flat(dashes(12, 0.965), mark(RED, 0.55));
     // The railcannon: a line of light from the ship to the target, there and gone.
     const streak = new T.MeshBasicNodeMaterial(adding);
@@ -417,7 +428,7 @@ export class Battlefield {
     this.flight.group.visible = this.terrain.outlands.group.visible = this.blast.group.visible = true;
     this.delivery.showEverything();
     for (const c of this.crowds.values()) this.show(c, 1);
-    for (const o of [this.beam, this.spot, this.burst, this.bolt, this.reach, this.answer, this.sight, this.quarry, this.leash, this.charge, this.aim, this.tracers, ...this.rings.map((q) => q.mesh), ...this.shells.flatMap((q) => [q.mark, q.closing, q.body])]) o.visible = true;
+    for (const o of [this.beam, this.spot, this.burst, this.bolt, this.reach, this.answer, this.sight, this.quarry, this.leash, this.charge, this.aim, this.tracers, this.arcing, ...this.arcs.map((q) => q.group), ...this.rings.map((q) => q.mesh), ...this.shells.flatMap((q) => [q.mark, q.closing, q.body])]) o.visible = true;
   }
 
   update(run: Strike, still: boolean): void {
@@ -441,6 +452,7 @@ export class Battlefield {
       else for (; this.craters < run.landed; this.craters++) this.bang(run, run.bombs[this.craters].x, run.bombs[this.craters].y, run.radius, t);
     }
     if (run instanceof PelicanRun) this.deliver(run, t, dt);
+    if (run instanceof EmsRun) this.hush(run, t, dt);
     if (run instanceof RhythmRun) for (; this.incoming < run.bursts.length; this.incoming++) { // the shell itself, straight down past the camera
       const { x, y, at: lands } = run.bursts[this.incoming], to = this.place(run, x, y, 4), life = Math.max(0.05, lands - t);
       this.sparks.add({ x: to.x + 3, y: to.y + 24, z: to.z - 5, vx: -3 / life, vy: -24 / life, vz: 5 / life, life, size: 1.1, r: 3, g: 2.4, b: 1.6, streak: true });
@@ -514,8 +526,8 @@ export class Battlefield {
 
   /** The 380's marks, falling shells and shock rings. */
   private poseShells(run: Strike, t: number): void {
-    const one = run instanceof PrecisionRun ? run : null, falling: { x: number; y: number; landsAt: number }[] = run instanceof SalvoRun ? run.shells : one?.shot && !one.landed ? [one.shot] : [];
-    const radius = run instanceof SalvoRun || run instanceof PrecisionRun ? run.radius : 0, flight = one ? FALL : FLIGHT;
+    const one = run instanceof PrecisionRun ? run : null, falling: { x: number; y: number; landsAt: number }[] = run instanceof SalvoRun ? run.shells : run instanceof EmsRun && t < run.landsAt && run.sentAt !== null ? [{ x: run.width / 2, y: run.height / 2, landsAt: run.landsAt }] : one?.shot && !one.landed ? [one.shot] : [];
+    const radius = run instanceof SalvoRun || run instanceof PrecisionRun ? run.radius : 5, flight = one ? FALL : run instanceof EmsRun ? DROP : FLIGHT;
     const lean = new T.Vector3(0, 1, 0).applyEuler(this.beam.rotation);
     this.shells.forEach(({ mark, closing, body }, i) => {
       const s = falling[i];
@@ -639,6 +651,52 @@ export class Battlefield {
     }
   }
 
+  /** The EMS shell: a crack of light, and static that runs over the ground and stays on whatever it stopped. It breaks nothing. */
+  private hush(run: EmsRun, t: number, dt: number): void {
+    const since = t - run.landsAt, d = this.dice, mid = this.place(run, run.width / 2, run.height / 2, 0);
+    if (since < 0) return;
+    const wide = Math.hypot(run.width, run.height) / 2, front = Math.min(wide, since * SPREAD);
+    if (!this.craters) {
+      this.craters = 1;
+      this.shake = 0.7;
+      this.flash.value = 1.1;
+      this.ring(mid, wide * 1.25, t);
+      this.ring(mid, wide * 0.8, t + 0.12);
+      for (let i = 0; i < 70; i++) {
+        const a = d.next() * 6.283, s = 16 + d.next() * 38;
+        this.sparks.add({ x: mid.x, y: mid.y + 1.5, z: mid.z, vx: Math.cos(a) * s, vy: 2 + d.next() * 8, vz: Math.sin(a) * s, life: 0.35 + d.next() * 0.6, size: 0.3 + d.next() * 0.35, drag: 1.4, r: 0.9, g: 1.9, b: 3, streak: true });
+      }
+    }
+    const hot = Math.exp(-since * 9), warm = Math.max(0, 1 - since / 5.5);
+    this.burst.visible = warm > 0;
+    this.burst.position.copy(mid).y += 1.2;
+    this.burst.scale.setScalar(front * 2.7 + 6);
+    this.burst.material.color.setRGB(1.2 * hot + 0.018 * warm, 1.7 * hot + 0.085 * warm, 2.3 * hot + 0.2 * warm);
+    if (dt <= 0) return;
+    const still = run.bots.filter((b) => b.diedAt === null && run.stunned(b));
+    for (let n = 70 * dt * warm + d.next(); n > 1; n--) { // static crawling over the ground
+      const a = d.next() * 6.283, out = Math.sqrt(d.next()) * front, at = this.place(run, run.width / 2 + Math.cos(a) * out, run.height / 2 + Math.sin(a) * out, 0.5);
+      this.sparks.add({ x: at.x, y: at.y, z: at.z, vx: (d.next() - 0.5) * 16, vz: (d.next() - 0.5) * 16, life: 0.12 + d.next() * 0.2, size: 0.26, r: 0.5, g: 1.2, b: 2.2, streak: true });
+      if (d.next() < 0.3) this.smoke.add({ x: at.x, y: at.y + 0.4, z: at.z, vx: Math.cos(a) * 1.5, vy: 0.4, vz: Math.sin(a) * 1.5, life: 1.2 + d.next(), size: 3, grow: 3.5, r: 0.02, g: 0.075, b: 0.16 });
+    }
+    for (const b of still) if (d.next() < dt * 5) {
+      const at = this.place(run, b.x, b.y, 1), size = BOTS[b.kind].size;
+      this.sparks.add({ x: at.x + (d.next() - 0.5) * size, y: at.y + size * 0.6, z: at.z + (d.next() - 0.5) * size, vx: (d.next() - 0.5) * 12, vy: 4, vz: (d.next() - 0.5) * 12, life: 0.16 + d.next() * 0.16, size: 0.3, r: 1, g: 2.1, b: 3.2, streak: true });
+    }
+    // The first arcs run out from the shell; the rest go around between those who stand still.
+    for (const [i, arc] of this.arcs.entries()) {
+      const flat = (p: T.Vector3) => new T.Vector3(p.x, -p.z, p.y + 1.6);
+      if (!arc.busy) {
+        if (since < 0.5) { const a = (i / ARCS) * 6.283 + d.next() * 0.7, r = Math.max(6, front) * (0.7 + d.next() * 0.3); arc.strike(flat(mid), flat(this.place(run, run.width / 2 + Math.cos(a) * r, run.height / 2 + Math.sin(a) * r, 0)), t, 0.16 + d.next() * 0.14, { thick: 5, wild: 0.9, power: 0.8 }); } else if (still.length && d.next() < dt * 2.2 * warm + dt) {
+          const b = still[d.int(still.length)], near = still.filter((q) => q !== b && Math.hypot(q.x - b.x, q.y - b.y) < 11), q = near[d.int(Math.max(1, near.length))];
+          const from = this.place(run, b.x, b.y, 0.5), to = q ? this.place(run, q.x, q.y, 0.5) : from.clone().add(new T.Vector3((d.next() - 0.5) * 7, 0, (d.next() - 0.5) * 7));
+          arc.strike(flat(from), flat(to), t, 0.16 + d.next() * 0.2, { thick: 3, wild: 1.1, power: 0.6, twigs: 1 });
+        }
+      }
+      arc.update(t);
+    }
+  }
+
   private ring(at: T.Vector3, size: number, t: number): void {
     const q = this.rings.reduce((a, b) => (b.born < a.born ? b : a));
     q.born = t;
@@ -677,6 +735,9 @@ export class Battlefield {
     this.fuses = [];
     this.craters = this.incoming = this.smolder = 0;
     for (const q of this.rings) q.born = -9;
+    this.ringColor.value.copy(run instanceof EmsRun ? STATIC : DUST);
+    for (const a of this.arcs) a.stop();
+    this.arcing.visible = run instanceof EmsRun;
     this.shake = this.kick = this.power.value = this.flash.value = this.terrain.laserOn.value = 0;
     this.dice = new Rng(run.seed);
     this.terrain.reset(run.seed, this.tracks(run));
@@ -743,16 +804,19 @@ export class Battlefield {
       this.shade.setMatrixAt(shades++, flat.matrix);
     };
     for (const d of run.divers) if (!d.aboard) shadow(d.x, d.y, 3, 1);
+    const ems = run instanceof EmsRun ? run : null, blue = new T.Color();
+    /** Tuned in is a little blue, and stopped is a lot. */
+    const charge = (b: Bot) => { const on = ems!.stunned(b), k = on ? 0.75 + 0.45 * Math.sin(t * 47 + b.x * 9) * Math.sin(t * 31 + b.y) : 0.5; return on || (ems!.bands.find((q) => q.kind === b.kind)!.match ?? 0) >= GOOD ? blue.setRGB(-0.45, 0.35 * k, 1.9 * k) : undefined; };
     for (const b of run.bots) {
       const i = index.get(b.kind) ?? 0;
       index.set(b.kind, i + 1);
       const cooked = Math.min(1, b.hurt), dead = b.diedAt === null ? -1 : t - b.diedAt;
-      const glow = dead < 0 ? 1.05 + cooked * 1.6 : 0.045 + 3 * Math.exp(-dead * 1.7);
+      const glow = dead < 0 ? (1.05 + (ems ? 0 : cooked * 1.6)) * (ems?.tuning && ems.band.kind === b.kind ? 1.25 + 0.55 * Math.sin(t * 7) : 1) : 0.045 + 3 * Math.exp(-dead * 1.7);
       const at = this.place(run, b.x, b.y, 0);
       if (cooked > 0 && dead < 0 && run.kind === 'laser') at.x += 0.08 * Math.sin(t * 70 + b.x);
       const size = BOTS[b.kind].size * b.scale;
       shadow(b.x, b.y, 1.6 + size * 3.6, dead < 0 ? 0.8 + size : 0.4);
-      this.pose(this.crowds.get(b.kind)!, i, at, b.face, b.walked, glow, dead, t, undefined, b.scale);
+      this.pose(this.crowds.get(b.kind)!, i, at, b.face, b.walked, glow, dead, t, ems ? charge(b) : undefined, b.scale);
     }
     this.shade.count = shades;
     this.shade.instanceMatrix.needsUpdate = true;
@@ -763,7 +827,7 @@ export class Battlefield {
     run.divers.forEach((d, i) => {
       if (d.aboard) { this.pose(this.diver, i, new T.Vector3(0, -60, 0), 0, 0, 1, -1, t, PLAYER[i]); return; }
       const dead = d.burnedAt === null ? -1 : t - d.burnedAt;
-      this.pose(this.diver, i, this.place(run, d.x, d.y, 0), d.face, d.walked, dead < 0 ? 1 : 0.06 + 2 * Math.exp(-dead * 1.5), dead, t, PLAYER[i]);
+      this.pose(this.diver, i, this.place(run, d.x + (run.stunned(d) ? 0.09 * Math.sin(t * 80) : 0), d.y, 0), d.face, d.walked, dead < 0 ? 1 : 0.06 + 2 * Math.exp(-dead * 1.5), dead, t, PLAYER[i]);
     });
     this.show(this.diver, run.divers.length);
   }
@@ -844,14 +908,14 @@ export class Battlefield {
       for (const p of list) { const d = Math.hypot(p.x - to.x, p.y - to.y); if (d < near) { near = d; best = p; } }
       return best;
     };
-    const divers = run.divers.filter((d) => d.burnedAt === null && !d.aboard), bots = run.bots.filter((b) => b.diedAt === null);
+    const divers = run.divers.filter((d) => d.burnedAt === null && !d.aboard), bots = run.bots.filter((b) => b.diedAt === null), able = (q: Bot | Diver) => !run.stunned(q);
     if (t > 1.5) {
       bots.forEach((b, i) => {
-        const at = BOTS[b.kind].speed ? closest(divers, b, 13) : null;
+        const at = BOTS[b.kind].speed && able(b) ? closest(divers, b, 13) : null;
         if (at) shot(b, at, (t * 1.6 + i * 0.37) % 1, 0.8 * Math.sin(i * 5 + Math.floor(t * 1.6)));
       });
       divers.forEach((d, i) => {
-        const at = closest(bots, d, 17);
+        const at = able(d) ? (run instanceof EmsRun && run.prey.get(d)) || closest(bots, d, 17) : null;
         if (at) shot(d, at, (t * 3.1 + i * 0.29) % 1, 0.9 * Math.sin(i * 3 + Math.floor(t * 3.1)));
       });
     }
@@ -862,7 +926,7 @@ export class Battlefield {
 
   private marks(run: Strike, t: number): void {
     const rail = run instanceof RailRun ? run : null, picked = rail?.picked;
-    this.aim.visible = picked ? !run.ended : !run.ended && (run.kind === 'laser' || (this.pointer && !(run instanceof BeatRun || run instanceof EagleRun || run instanceof PrecisionRun || run instanceof PelicanRun)));
+    this.aim.visible = picked ? !run.ended : !run.ended && (run.kind === 'laser' || (this.pointer && !(run instanceof BeatRun || run instanceof EagleRun || run instanceof PrecisionRun || run instanceof PelicanRun || run instanceof EmsRun)));
     this.aim.position.copy(this.place(run, run.aim.x, run.aim.y, 0.4));
     // The railcannon's marker snaps shut around whatever was picked.
     const snap = picked ? sizeOf(picked) * 0.95 * (1 + 2.2 * Math.max(0, 1 - (t - rail!.firedAt) / 0.18)) : 1;

@@ -3,6 +3,7 @@ import { CartRun } from '../src/game/cart';
 import * as config from '../src/game/config';
 import { DrillRun, type Target } from '../src/game/drill';
 import { EagleRun } from '../src/game/eagle';
+import { EmsRun } from '../src/game/ems';
 import { Game } from '../src/game/game';
 import { HeavyRun } from '../src/game/heavy';
 import { LaserRun } from '../src/game/laser';
@@ -16,10 +17,11 @@ import { SalvoRun } from '../src/game/salvo';
 import { WireRun } from '../src/game/wire';
 import { drive } from './drive';
 import { deliver, shellAt } from './pilot';
+import { tuneIn } from './tuner';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { FLIGHT, PACK, LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, RAIL_SECONDS, CLONE } = config;
+const { FLIGHT, PACK, EMS, LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, RAIL_SECONDS, CLONE } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -33,7 +35,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, FLIGHT, PACK, CLONE }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, FLIGHT, PACK, CLONE, EMS }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
@@ -49,6 +51,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   precision: (seed) => { const r = new PrecisionRun('recruit', seed, 'Almo'); return [r, () => { if (r.on) r.fire(); }]; },
   eagle: (seed) => { const r = new EagleRun('recruit', seed, 'Almo'); return [r, () => { r.stick = Math.max(-1, Math.min(1, r.bearing * 2.5)); if (r.miss < 3) r.drop(); }]; },
   heavy: (seed) => { const r = new HeavyRun('recruit', seed, 'Almo'); return [r, () => { r.stick = Math.max(-1, Math.min(1, r.bearing * 2.5)); if (!r.release) { if (r.miss < 3) r.press(); } else { r.pull(); r.punch(); } }]; },
+  ems: (seed) => { const r = new EmsRun('recruit', seed, 'Almo'); return [r, () => tuneIn(r)]; },
   mech: (seed) => { const r = new MechRun('recruit', seed, 'Almo'); return [r, () => deliver(r)]; },
   frv: (seed) => { const r = new FrvRun('recruit', seed, 'Almo'); return [r, () => deliver(r)]; },
   drill: (seed) => { const r = new DrillRun('recruit', seed, 'Almo'); return [r, () => { const t = r.up.find((q) => !q.diver); if (t) r.shoot(t); }]; },

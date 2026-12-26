@@ -523,3 +523,24 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .franking.console > .caption { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 78px); }
 @media (max-width: 350px) { .frank .list { gap: 4px; } .frank .list span { font-size: 13px; } .frank .news { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .frank .news, .frank .video, .frank .peak svg, .frank .list li { animation: none !important; } }
+
+/* The Orbital EMS Strike: the map above, and the tuning console in your lap. */
+.strike.ems { --scope: clamp(236px, 44vh, 350px); cursor: default; } .strike.ems .bottom { padding-bottom: calc(var(--scope) + 6px); pointer-events: none; }
+.tuner { position: absolute; inset: 0; touch-action: none; }
+.scope {
+  position: absolute; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); height: var(--scope); max-width: 560px; margin-inline: auto;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; padding: 8px; border-radius: 12px; text-shadow: none;
+  background: linear-gradient(var(--steel-hi), var(--steel) 14%, var(--steel-lo)); box-shadow: inset 0 1px 0 #ffffff2e, inset 0 0 0 1px #000, 0 -4px 26px #000c;
+}
+.scope ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; list-style: none; padding: 0; }
+.scope li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 6px; padding: 3px 8px 4px; border-radius: 5px; background: #0b0d0e; color: #a8a184; font-size: 15px; line-height: 1.2; box-shadow: inset 0 -3px 0 #2c3133; }
+.scope li b { font-variant-numeric: tabular-nums; } .scope li.on { color: #14110a; background: var(--lit); font-weight: 700; box-shadow: 0 0 16px #f4de5566; } .scope li.good { color: #bfe6ff; box-shadow: inset 0 -3px 0 #6cc4ff; } .scope li.loose { color: #ff9c80; box-shadow: inset 0 -3px 0 var(--red); }
+.tube { position: relative; overflow: hidden; border-radius: 9px; box-shadow: inset 0 0 0 1px #000, 0 0 0 2px #0a0c0d; background: linear-gradient(#f4de5526, #f4de5526) 50% 50% / 100% 1px no-repeat, linear-gradient(90deg, #f4de5513 1px, #0000 1px) 50% 0 / 12.5% 100%, linear-gradient(#f4de5513 1px, #0000 1px) 0 50% / 100% 25%, radial-gradient(ellipse at 50% 45%, #2b2608, #0d0b02 85%); }
+.tube canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .tube::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--scan); box-shadow: inset 0 0 26px #000d; }
+.lock { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 62px; border-radius: 9px; font-size: 27px; font-weight: 700; color: #e8dfae; background: var(--glass-hi); box-shadow: inset 0 0 0 1px #000, inset 0 2px 0 #ffffff1f; }
+.lock b { min-width: 2.6em; text-align: left; font-variant-numeric: tabular-nums; color: var(--lit); } .lock:active { transform: translateY(2px); } .lock:disabled, .lock.done { opacity: .45; }
+.lock.now { color: #1b1805; background: linear-gradient(#fbea7c, var(--lit) 45%, #dcc23a); } .lock.now b { color: inherit; } .lock.sharp { color: #04202f; background: linear-gradient(#e6f7ff, #9fdcff 50%, #6cc4ff); box-shadow: inset 0 0 0 1px #000, 0 0 30px #6cc4ffaa; }
+.strike.ems .verdict { border-color: #6cc4ff; inset: auto 0 calc(max(12px, env(safe-area-inset-bottom)) + 14px); padding: 10px 20px; margin-inline: auto; background: #0a0d0df2; } .strike.ems .verdict h2 { font-size: 30px; }
+@media (max-height: 640px) { .lock { min-height: 54px; font-size: 24px; } .scope { gap: 6px; padding: 6px; } .scope li { font-size: 14px; padding-inline: 6px; } }
+@media (max-width: 480px) { .scope ol:has(:nth-child(4)) li { font-size: 13px; padding-inline: 5px; } }
+@media (orientation: landscape) and (max-height: 559px) { .strike.ems { --scope: calc(100% - 84px); } .strike.ems .bottom { padding-bottom: 0; right: auto; } .scope { left: auto; width: 46%; } .strike.ems .verdict { right: auto; left: 20px; } }
