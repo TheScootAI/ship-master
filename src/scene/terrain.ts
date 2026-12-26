@@ -168,6 +168,31 @@ export class Terrain {
     this.scorchMap.needsUpdate = true;
   }
 
+  /** A shell came down: embers now, and a black star of thrown dirt that stays for the whole run. */
+  blast(wx: number, wz: number, radius: number): void {
+    const [x, z] = this.toLocal(wx, wz), r = new Rng(Math.round(wx * 31 + wz * 977));
+    const s = this.scorch.getContext('2d')!, q = radius * 0.95 * (SCORCH / SIDE);
+    s.globalAlpha = 0.9;
+    for (let i = 0; i < 3; i++) s.drawImage(this.dab, (x / SIDE + 0.5) * SCORCH - q, (z / SIDE + 0.5) * SCORCH - q, q * 2, q * 2);
+    s.globalAlpha = 1;
+    this.scorchMap.needsUpdate = true;
+    const g = this.shade.getContext('2d')!, k = SHADE / SIDE;
+    g.save();
+    g.translate((x + SIDE / 2) * k, (z + SIDE / 2) * k);
+    const hole = g.createRadialGradient(0, 0, 0, 0, 0, radius * 0.75 * k);
+    hole.addColorStop(0, 'rgba(0,0,0,.9)'); hole.addColorStop(0.45, 'rgba(0,0,0,.75)'); hole.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = hole;
+    g.fillRect(-radius * k, -radius * k, radius * 2 * k, radius * 2 * k);
+    for (let i = 0; i < 26; i++) {
+      const long = radius * (0.7 + r.next() * 0.8) * k, wide = (0.12 + r.next() * 0.3) * k;
+      g.rotate(0.14 + r.next() * 0.2);
+      g.fillStyle = `rgba(0,0,0,${0.2 + r.next() * 0.35})`;
+      g.beginPath(); g.moveTo(0, -wide); g.lineTo(long, 0); g.lineTo(0, wide); g.fill();
+    }
+    g.restore();
+    this.shadeMap.needsUpdate = true;
+  }
+
   private toLocal(x: number, z: number): [number, number] {
     const a = (this.turn * Math.PI) / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a));
     return [x * c - z * s, x * s + z * c];

@@ -18,7 +18,7 @@ npm run dev            # play it locally
 npm test               # game rules and all twelve codes
 npm run build          # one self-contained dist/index.html
 npm run test:browser   # plays the build in Chrome with real touches
-node tests/look.mjs    # saves pictures of chosen moments of a laser run (see the top of the file)
+node tests/look.mjs    # saves pictures of chosen moments of a strike (see the top of the file)
 ```
 
 Pushing to `main` tests, builds and publishes to GitHub Pages.

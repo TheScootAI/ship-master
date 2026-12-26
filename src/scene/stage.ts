@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import { Fn, float, mix, pass, rand, renderOutput, screenCoordinate, screenUV, time, uniform, uv, vec2 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import type { Strike } from '../game/game';
 import { LaserRun } from '../game/laser';
 import { Battlefield } from './battlefield';
 import { BridgeScene, type ViewRect } from './bridge';
@@ -69,6 +70,7 @@ export class Stage {
     const trial = new LaserRun('veteran', 1, '');
     this.field.resize(this.size.w, this.size.h, trial);
     this.field.update(trial, true);
+    this.field.showEverything();
     this.drawFeed();
     this.fieldView.render();
   }
@@ -77,7 +79,7 @@ export class Stage {
    * Draws one frame: the ground while a run fills the screen, and the bridge otherwise.
    * `still` is for people who asked for less motion.
    */
-  draw(dt: number, still: boolean, paused: boolean, run: LaserRun | null): void {
+  draw(dt: number, still: boolean, paused: boolean, run: Strike | null): void {
     const { room, field, renderer } = this;
     room.zoom(!!run, dt, still, this.feedMap);
     if (run) {

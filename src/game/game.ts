@@ -1,6 +1,9 @@
 import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from './config';
-import { LaserRun, type RunEvent, type RunResult } from './laser';
+import { LaserRun } from './laser';
+import { RailRun } from './rail';
 import { Rng } from './rng';
+import { SalvoRun } from './salvo';
+import type { RunEvent, RunResult, StrikeKind } from './skirmish';
 import { STRATAGEMS, byId, decode, type Arrow, type Beam } from './stratagems';
 
 export interface Request {
@@ -37,6 +40,10 @@ export interface Drop {
   landsAt: number;
 }
 
+/** The mini-game for a red strike. */
+export type Strike = LaserRun | SalvoRun | RailRun;
+const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun };
+
 export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | RunEvent;
 
 /**
@@ -48,7 +55,7 @@ export class Game {
   requests: Request[] = [];
   drops: Drop[] = [];
   /** The mini-game being played, if any. Calls wait while it runs. */
-  run: LaserRun | null = null;
+  run: Strike | null = null;
   lastRun: (RunResult & { requestId: number }) | null = null;
   /** Off where there is nothing to show them on. */
   miniGames = true;
@@ -137,25 +144,25 @@ export class Game {
         launchedAt: this.seconds, landsAt: this.seconds + sent.fallTime,
       }];
     }
-    if (this.miniGames && sent.minigame === 'laser') this.startLaser(r.diver, r.id);
+    if (this.miniGames && sent.minigame in STRIKES) this.start(sent.minigame as StrikeKind, r.diver, r.id);
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
     this.activeId = this.requests[0].id;
     this.changed(correct ? 'locked-right' : 'locked-wrong');
   }
 
-  /** Play the laser on its own, outside a call. */
-  practiceLaser(): void {
-    this.startLaser(this.active.diver, 0);
+  /** Play one strike on its own, outside a call. */
+  practice(strike: StrikeKind): void {
+    this.start(strike, this.active.diver, 0);
     this.changed('switch');
   }
 
-  private startLaser(diver: string, requestId: number): void {
+  private start(strike: StrikeKind, diver: string, requestId: number): void {
     this.lastRun = null;
     this.runFor = requestId;
-    this.run = new LaserRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+    this.run = new STRIKES[strike](this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
   }
 
-  private stepRun(run: LaserRun): void {
+  private stepRun(run: Strike): void {
     for (const e of run.step()) this.changed(e);
     if (!run.over) return;
     this.lastRun = { ...run.result, requestId: this.runFor };

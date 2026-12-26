@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DIFFICULTIES, type DifficultyId } from '../game/config';
 import { Game, type GameEvent } from '../game/game';
+import { LaserRun } from '../game/laser';
+import type { StrikeKind } from '../game/skirmish';
 import { STRATAGEMS, byId, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
 import { Bridge } from './Bridge';
 import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
-import { LaserView, names } from './LaserView';
 import { Pad } from './Pad';
 import { Rack, type RackHandle } from './Rack';
+import { StrikeView } from './StrikeView';
+import { STRIKES, report } from './strikes';
 import { listenForTaps, play, playLaunch, setMuted } from './sound';
 
 const LEVELS = Object.keys(DIFFICULTIES) as DifficultyId[];
@@ -103,6 +106,7 @@ export function App() {
       const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (game.run) {
         if (dir) { e.preventDefault(); held.add(dir); steer(); }
+        else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (!(game.run instanceof LaserRun)) game.run.fire(); }
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
@@ -128,10 +132,10 @@ export function App() {
     setGame(newGame(level));
     setSheet(null);
   };
-  const practiceLaser = () => {
+  const rehearse = (strike: StrikeKind) => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    g.practiceLaser();
+    g.practice(strike);
     practice.current = true;
     setGame(g);
     setSheet(null);
@@ -179,7 +183,7 @@ export function App() {
         {pick && !game.run && !practice.current && (
           <p key={pick.requestId} className={pick.correct ? 'result good' : 'result bad'} role="status">
             {game.lastRun?.requestId === pick.requestId
-              ? <><b>{game.lastRun.destroyed} of {game.lastRun.total}</b> destroyed{game.lastRun.burned.length ? `, and ${names(game.lastRun.burned)}` : ` for ${pick.diver}`}</>
+              ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
               : pick.correct
               ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {pick.seconds.toFixed(1)} s</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
@@ -218,7 +222,7 @@ export function App() {
         <div><dt>Streak</dt><dd>{stats.streak}<small> best {saved.best[game.difficulty] ?? 0}</small></dd></div>
       </dl>
 
-      {stage && <LaserView game={game} field={stage.field} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <StrikeView game={game} field={stage.field} paused={!running} onPause={() => setSheet('paused')} />}
 
       {sheet && (
         <div className={`sheet ${sheet}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : 'Ship Master'}>
@@ -252,10 +256,15 @@ export function App() {
                   <b>{DIFFICULTIES[id].label}</b><span>{DIFFICULTIES[id].blurb}</span>
                 </button>
               ))}
-              {stage && <button type="button" className="level practice" onClick={practiceLaser}>
-                <b>Practice the laser</b>
-                <span>{practice.current && game.lastRun ? `Last run: ${game.lastRun.destroyed} of ${game.lastRun.total} destroyed.` : 'Steer it over the bots from above.'}</span>
-              </button>}
+              {stage && <>
+                <h3>Or practice a red strike</h3>
+                <div className="practice">
+                  {(Object.keys(STRIKES) as StrikeKind[]).map((id) => (
+                    <button key={id} type="button" className="level" data-strike={id} onClick={() => rehearse(id)}><b>{STRIKES[id].short}</b></button>
+                  ))}
+                </div>
+                {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
+              </>}
             </div>
           )}
         </div>

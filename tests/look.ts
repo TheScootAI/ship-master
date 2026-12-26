@@ -1,17 +1,28 @@
 // Draws chosen moments of a laser run the same way every time, so a change can be compared shot for shot.
 // Used by tests/look.mjs on the development server. Not part of the game.
+import type { Strike } from '../src/game/game';
 import { LaserRun } from '../src/game/laser';
+import { RailRun } from '../src/game/rail';
+import { SalvoRun } from '../src/game/salvo';
+import type { StrikeKind } from '../src/game/skirmish';
 import type { DifficultyId } from '../src/game/config';
 import { Stage } from '../src/scene/stage';
 
-interface Shot { w: number; h: number; ratio: number; level: DifficultyId; seed: number; steer: 'auto' | 'none'; times: number[]; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind; level: DifficultyId; seed: number; steer: 'auto' | 'none'; times: number[]; leave?: boolean }
 
 let stage: Stage | null = null;
 
 /** Steers like a decent player: to the nearest bot, going around the divers. */
-function steer(run: LaserRun): void {
+function steer(run: Strike): void {
+  if (run instanceof RailRun) { if (run.time > 2.3) { run.aimAt(run.largest.x, run.largest.y); run.fire(); } return; }
+  if (run instanceof SalvoRun) {
+    const near = (b: { x: number; y: number }) => run.bots.filter((q) => q.diedAt === null && Math.hypot(q.x - b.x, q.y - b.y) < run.radius).length;
+    const best = run.bots.filter((b) => b.diedAt === null).sort((a, b) => near(b) - near(a))[0];
+    if (best && run.loaded === 1) { run.aimAt(best.x, best.y); run.fire(); }
+    return;
+  }
   const { laser: l } = run;
-  const next = run.bots.filter((b) => b.diedAt === null && run.divers.every((d) => d.burnedAt !== null || Math.hypot(b.x - d.x, b.y - d.y) > run.rules.radius + 1.5))
+  const next = run.bots.filter((b) => b.diedAt === null && run.divers.every((d) => d.burnedAt !== null || Math.hypot(b.x - d.x, b.y - d.y) > run.radius + 1.5))
     .sort((a, b) => Math.hypot(a.x - l.x, a.y - l.y) - Math.hypot(b.x - l.x, b.y - l.y))[0];
   if (next) run.aimAt(next.x, next.y);
 }
@@ -23,7 +34,7 @@ async function shoot(s: Shot): Promise<string[]> {
   stage = await Stage.open(canvas, () => console.log('graphics lost'));
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
-  const run = new LaserRun(s.level, s.seed, 'Axeboy', land), out: string[] = [];
+  const run: Strike = new { laser: LaserRun, salvo: SalvoRun, rail: RailRun }[s.strike](s.level, s.seed, 'Axeboy', land), out: string[] = [];
   stage.warmUp();
   for (let i = 0; i < 6; i++) { stage.draw(1 / 30, false, false, null); await new Promise((f) => setTimeout(f, 60)); } // let shaders build
   const last = Math.max(...s.times);

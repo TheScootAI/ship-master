@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
-import { BOTS, LaserRun } from '../src/game/laser';
+import { LaserRun } from '../src/game/laser';
+import { BOTS } from '../src/game/skirmish';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
 
@@ -94,7 +95,7 @@ describe('the laser inside a shift', () => {
   });
   it('practice does not count as a call, and without graphics the strike just counts', () => {
     const g = new Game('standard', 7);
-    g.practiceLaser();
+    g.practice('laser');
     expect(g.run).not.toBeNull();
     expect(g.stats.calls).toBe(0);
     const plain = new Game('standard', 7);

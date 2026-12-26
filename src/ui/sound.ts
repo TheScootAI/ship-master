@@ -121,6 +121,13 @@ export function play(e: GameEvent, step = 0): void {
     case 'kill': rush(3200, 400, 0, 0.22, 0.3); return;
     case 'big-kill': rush(1800, 80, 0, 0.8, 0.5); return tone(120, 34, 0, 0.5, 'square', 0.22);
     case 'diver-burned': return tone(760, 180, 0, 0.6, 'sawtooth', 0.16);
+    case 'loaded': tone(210, 120, 0, 0.07, 'square', 0.12); return tone(330, 300, 0.07, 0.05, 'square', 0.1);
+    case 'not-ready': return tone(150, 140, 0, 0.06, 'square', 0.08);
+    case 'shell-away': rush(700, 60, 0, 0.5, 0.45); tone(80, 36, 0, 0.3, 'square', 0.2); return tone(1500, 420, 0.35, 0.75, 'sine', 0.06); // the gun, then the whistle
+    case 'shell-hit': rush(2600, 50, 0, 1.3, 0.75); return tone(90, 26, 0, 0.8, 'square', 0.3);
+    case 'rail-ready': [990, 990].forEach((f, i) => tone(f, f, i * 0.12, 0.08, 'square', 0.1)); return;
+    case 'rail-fire': return tone(240, 3200, 0, 0.4, 'sawtooth', 0.1); // charging
+    case 'rail-hit': rush(9000, 90, 0, 1.1, 0.8); tone(2400, 60, 0, 0.35, 'sawtooth', 0.2); return tone(70, 24, 0, 0.9, 'square', 0.3);
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);
   }

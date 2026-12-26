@@ -30,7 +30,7 @@ function gameAsking(id: string): Game {
 function finish(g: Game, pick = g.active.stratagemId) {
   byId.get(g.active.stratagemId)!.code.forEach((a) => g.arrow(a));
   g.lock(pick);
-  while (g.run) g.advance(0.25); // the laser has to finish before the next call
+  while (g.run) g.advance(0.25); // a strike has to finish before the next call
 }
 
 describe('stratagem data', () => {
@@ -88,6 +88,7 @@ describe('locking a tile', () => {
   });
   it('does not let a double tap answer the next call', () => {
     const g = new Game('recruit', 1);
+    g.miniGames = false; // a strike would hold the second tap back by itself
     const asked = g.active.stratagemId;
     g.lock(asked);
     g.advance(0.2);

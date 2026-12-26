@@ -1,5 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, sizes, keyboard to run only that part.
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, sizes, keyboard to run only that part,
+// and after strikes a screen width (390, 844, 1440) to run only that one.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -13,6 +14,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const STRIKES = ['laser', 'barrage380', 'railcannon']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -77,7 +79,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     await wait(160);
     const [x, y] = await page.mid(`[data-id=${pick}] .face`);
     await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
-    if (pick === 'laser' && level === 'Recruit') { await page.waitForSelector('.console.away'); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
+    if (STRIKES.includes(pick) && level === 'Recruit') { await page.waitForSelector('.console.away'); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
     await page.waitForFunction((k) => document.querySelector('.tally dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
@@ -172,8 +174,8 @@ if (run('touch')) {
 const laser = [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filter(() => run('laser'));
 for (const [w, h, touch] of laser) {
   const page = await open(w, h, !!touch);
-  await page.locator('.practice').click({ timeout: 20000 });
-  await page.waitForFunction(() => getComputedStyle(document.querySelector('.laser')).opacity === '1', null, { timeout: 20000 });
+  await page.locator('[data-strike=laser]').click({ timeout: 20000 });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 20000 });
   const left = async () => +(await page.locator('.clock b').innerText());
   // Sweep the field from side to side, the way a player hunting for bots would.
   const began = Date.now();
@@ -189,9 +191,9 @@ for (const [w, h, touch] of laser) {
     paused = true;
     if (touch) await page.touch('touchEnd', []);
     await page.screenshot({ path: `${shots}laser-${w}x${h}.png` });
-    const cut = await page.evaluate(() => [...document.querySelectorAll('.laser .top, .laser .bottom, .laser .top button')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight; }).length);
+    const cut = await page.evaluate(() => [...document.querySelectorAll('.strike .top, .strike .bottom, .strike .top button')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight; }).length);
     assert.equal(cut, 0, 'a readout is off the screen');
-    await page.locator('.laser button').click();
+    await page.locator('.strike button').click();
     await page.waitForSelector('.sheet.paused');
     const held = await left();
     await wait(600);
@@ -200,13 +202,47 @@ for (const [w, h, touch] of laser) {
     if (touch) await page.touch('touchStart', [[x, y]]);
   }
   if (touch) await page.touch('touchEnd', []);
-  const [, killed, of] = (await page.locator('.laser .bottom strong').innerText()).match(/(\d+)\s*of (\d+)/);
+  const [, killed, of] = (await page.locator('.strike .bottom strong').innerText()).match(/(\d+)\s*of (\d+)/);
   assert.ok(+killed > 0, 'sweeping the whole field burned nothing');
   await page.screenshot({ path: `${shots}laser-${w}x${h}-end.png` });
   await page.locator('.practice').waitFor({ timeout: 20000 });
-  assert.match(await page.locator('.practice').innerText(), new RegExp(`${killed} of ${of}`));
+  assert.match(await page.locator('.last-run').innerText(), new RegExp(`${killed} of ${of}`));
   assert.deepEqual(page.errors, []);
   console.log(`ok  laser ${w}x${h}: ${killed} of ${of} burned, paused and came back`);
+  await page.context().close();
+}
+
+// 3b. The tapped strikes: shells land where they are tapped, one a second, and the railcannon takes one shot.
+for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('strikes') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, !!touch);
+  const tap = async (x, y) => { if (touch) { await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []); } else await page.mouse.click(x, y); };
+  const shown = () => page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 20000 });
+  await page.locator('[data-strike=salvo]').click();
+  await shown();
+  const spots = [[0.3, 0.3], [0.7, 0.35], [0.5, 0.5], [0.25, 0.55], [0.75, 0.6], [0.5, 0.25]];
+  for (let i = 0; !(await page.locator('.console.away .verdict').count()); i++) {
+    const [x, y] = spots[i % spots.length];
+    await tap(x * w, y * h);
+    if (i === 9) await page.screenshot({ path: `${shots}salvo-${w}x${h}.png` });
+    await wait(150);
+  }
+  const [, killed] = (await page.locator('.strike .bottom strong').textContent()).match(/(\d+)\s*of/);
+  assert.ok(+killed > 0, 'shelling the whole field hit nothing');
+  await page.locator('.last-run').waitFor({ timeout: 20000 });
+  assert.match(await page.locator('.last-run').innerText(), new RegExp(`${killed} of `));
+  // A slow computer can miss the two seconds the verdict is up, so the page writes it down.
+  await page.evaluate(() => new MutationObserver(() => { const v = document.querySelector('.console.away .verdict'); if (v) window.verdict = v.textContent; }).observe(document.body, { childList: true, subtree: true, attributes: true }));
+  await page.locator('[data-strike=rail]').click();
+  await shown();
+  await page.waitForFunction(() => +document.querySelector('.clock b').innerText > 0);
+  for (let y = 0.15; y < 0.8 && !(await page.evaluate(() => window.verdict)); y += 0.12) for (const x of [0.2, 0.4, 0.6, 0.8]) await tap(x * w, y * h);
+  await page.waitForFunction(() => window.verdict, null, { timeout: 20000 });
+  const verdict = await page.evaluate(() => window.verdict);
+  await page.screenshot({ path: `${shots}rail-${w}x${h}.png` });
+  await page.locator('.practice').waitFor({ timeout: 20000 });
+  assert.match(await page.locator('.last-run').innerText(), /destroyed/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  strikes ${w}x${h}: 380 destroyed ${killed}; railcannon said "${verdict.replace(/\s+/g, ' ')}"`);
   await page.context().close();
 }
 
@@ -252,7 +288,7 @@ if (run('keyboard')) {
     }
     if (n === 1) await page.screenshot({ path: `${shots}desktop-decoded.png` });
     await page.keyboard.press('Enter');
-    if (data[want].id === 'laser') { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); }
+    if (STRIKES.includes(data[want].id)) { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); }
     await page.waitForSelector('.console:not(.away)', { timeout: 60000 });
     await page.waitForSelector('.arrows');
     await wait(100);

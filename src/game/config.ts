@@ -1,5 +1,6 @@
 // Every tuning number from the plan's Difficulty table lives here.
-import type { BotKind } from './laser';
+import { Rng } from './rng';
+import type { BotKind } from './skirmish';
 
 export type DifficultyId = 'recruit' | 'standard' | 'veteran';
 
@@ -47,8 +48,31 @@ export const SHARED = {
 };
 
 /** Orbital Laser: how long it burns, how wide it is (meters), and what is waiting below. */
-export const LASER: Record<DifficultyId, { seconds: number; radius: number; bots: Record<BotKind, number> }> = {
-  recruit: { seconds: 18, radius: 2.7, bots: { trooper: 8, berserker: 1, devastator: 1, strider: 1, hulk: 1, tank: 0, fabricator: 0 } },
-  standard: { seconds: 16, radius: 2.3, bots: { trooper: 9, berserker: 2, devastator: 2, strider: 1, hulk: 1, tank: 1, fabricator: 0 } },
+export const LASER: Record<DifficultyId, { seconds: number; radius: number; bots: Partial<Record<BotKind, number>> }> = {
+  recruit: { seconds: 18, radius: 2.7, bots: { trooper: 8, berserker: 1, devastator: 1, strider: 1, hulk: 1 } },
+  standard: { seconds: 16, radius: 2.3, bots: { trooper: 9, berserker: 2, devastator: 2, strider: 1, hulk: 1, tank: 1 } },
   veteran: { seconds: 16, radius: 2, bots: { trooper: 10, berserker: 3, devastator: 2, strider: 2, hulk: 1, tank: 1, fabricator: 1 } },
+};
+
+/** Orbital 380mm: seconds of firing at one shell a second, how wide each blast is (meters), and what is waiting below. */
+export const SALVO: Record<DifficultyId, { seconds: number; radius: number; bots: Partial<Record<BotKind, number>> }> = {
+  recruit: { seconds: 15, radius: 5, bots: { trooper: 12, berserker: 3, devastator: 3, strider: 1, hulk: 1 } },
+  standard: { seconds: 15, radius: 4.5, bots: { trooper: 14, berserker: 4, devastator: 3, strider: 2, hulk: 2, tank: 1 } },
+  veteran: { seconds: 15, radius: 4, bots: { trooper: 16, berserker: 5, devastator: 4, strider: 2, hulk: 2, tank: 2, fabricator: 1 } },
+};
+
+/**
+ * Orbital Railcannon: seconds to choose, and who is down there. `closest` is
+ * how near in size the runner-up may come to the largest (1 would be the same).
+ */
+export const RAIL: Record<DifficultyId, { seconds: number; closest: number; line: (seed: number) => Partial<Record<BotKind, number>> }> = {
+  recruit: { seconds: 6, closest: 0.7, line: (seed) => [
+    { trooper: 7, berserker: 2, devastator: 2, hulk: 1 }, { trooper: 7, devastator: 2, strider: 2, tank: 1 }, { trooper: 6, devastator: 2, hulk: 2, factory: 1 },
+  ][new Rng(seed ^ 77).int(3)] },
+  standard: { seconds: 4, closest: 0.8, line: (seed) => [
+    { trooper: 8, berserker: 2, devastator: 3, hulk: 4 }, { trooper: 8, devastator: 2, strider: 2, hulk: 2, tank: 3 }, { trooper: 7, berserker: 2, hulk: 2, tank: 2, factory: 1 },
+  ][new Rng(seed ^ 77).int(3)] },
+  veteran: { seconds: 3, closest: 0.86, line: (seed) => [
+    { trooper: 9, berserker: 3, devastator: 3, hulk: 6 }, { trooper: 8, devastator: 3, strider: 2, hulk: 3, tank: 4 }, { trooper: 7, berserker: 2, hulk: 2, tank: 3, factory: 2 },
+  ][new Rng(seed ^ 77).int(3)] },
 };
