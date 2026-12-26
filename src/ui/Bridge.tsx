@@ -8,6 +8,10 @@ const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at
 interface Props {
   game: Game;
   paused: boolean;
+  /** The squad is still up here, so nobody has called for anything yet. */
+  early: boolean;
+  /** The squad going down, while it is. The bridge moves its clock on. */
+  clip: { time: number } | null;
   /** The part of the page left open, where you look out over your console. */
   view: RefObject<HTMLElement | null>;
   pulse: { kind: 'good' | 'bad' | 'slip' | null; n: number };
@@ -17,12 +21,12 @@ interface Props {
   onBuilt: (part: number) => void;
 }
 
-export function Bridge({ game, paused, view, pulse, onStage, onBuilt }: Props) {
+export function Bridge({ game, paused, early, clip, view, pulse, onStage, onBuilt }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
   const [life, setLife] = useState(0); // goes up when the graphics chip drops us and we start over
-  const live = useRef({ game, paused });
-  live.current = { game, paused };
+  const live = useRef({ game, paused, early, clip });
+  live.current = { game, paused, early, clip };
 
   useEffect(() => {
     let closed = false, stop = () => {};
@@ -37,8 +41,8 @@ export function Bridge({ game, paused, view, pulse, onStage, onBuilt }: Props) {
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', warmAt = Infinity, warming: { from: number; frames: number } | null = null;
-      const cold: Place[] = ['heat', 'daylight', 'bay', 'hall', 'range', 'hangar', 'workshop', 'silo', 'vat', 'frank'], rooms = cold.length + 1; // what still needs its shaders, one a frame
+      let raf = 0, last = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, warmAt = Infinity, warming: { from: number; frames: number } | null = null;
+      const cold: Place[] = [...(live.current.early ? ['drop' as const] : []), 'heat', 'daylight', 'bay', 'hall', 'range', 'hangar', 'workshop', 'silo', 'vat', 'frank'], rooms = cold.length + 1; // what still needs its shaders, one a frame
       const layout = () => {
         const v = view.current!.getBoundingClientRect();
         s.resize(innerWidth, innerHeight, { x: v.left, y: v.top, w: v.width, h: v.height }, ratio);
@@ -46,23 +50,30 @@ export function Bridge({ game, paused, view, pulse, onStage, onBuilt }: Props) {
       };
       const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
-        const { game: g, paused: p } = live.current;
+        const { game: g, paused: p, early: up, clip: film } = live.current;
         if (warming && ++warming.frames > 2) { // by now the wait for the graphics chip is over too
           onBuilt(1 - cold.length / rooms);
           const waiting = window.ftl && !window.ftl.ready; // on the loading screen there is nothing to tap yet
           warmAt = cold.length ? now + (waiting ? 0 : Math.max(120, (now - warming.from) / 2)) : Infinity; // a slow phone needs a pause, or it cannot answer a tap
           warming = null;
         }
-        if (now > warmAt && !g.away && !s.room.zooming && !window.ftl?.jumping) { warming = { from: performance.now(), frames: 0 }; warmAt = Infinity; s.warmUp(cold.shift()!); seen = ''; last = 0; }
-        const busy = g.away || s.room.zooming; // full speed whenever you are steering or the camera flies
+        if (now > warmAt && !g.away && !film && !s.room.zooming && !window.ftl?.jumping) { warming = { from: performance.now(), frames: 0 }; warmAt = Infinity; s.warmUp(cold.shift()!); seen = ''; last = 0; }
+        const busy = g.away || s.room.zooming || !!film; // full speed whenever you are steering or the camera flies
         const gap = now - last;
         if (gap < (busy ? 0 : ROOM_FRAME - 4)) return;
         last = now;
-        const state = `${g.seed}.${g.version}.${g.activeId}`;
+        if (!film && dropped) { dropped = false; s.endDrop(); seen = ''; }
+        if (film) {
+          if (!dropped) dropped = true; else film.time += Math.min(0.1, gap / 1000); // a slow phone sees all of it, only slower
+          slow = gap > 30 ? slow + 1 : Math.max(0, slow - 0.5);
+          if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
+          return s.drawDrop(film.time, Math.min(0.1, gap / 1000));
+        }
+        const state = `${g.seed}.${g.version}.${g.activeId}.${up}`;
         const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p);
         if (resting && seen === state) return;
         seen = resting ? state : '';
-        s.room.setBeams([
+        s.room.setBeams(up ? [] : [
           ...g.requests.map((r) => ({ id: r.id + g.seed, beam: byId.get(r.stratagemId)!.beam, x: r.x, active: r.id === g.activeId })),
           ...g.drops.map((d) => ({ id: d.requestId + g.seed, beam: d.beam, x: d.x, active: true })),
         ]);

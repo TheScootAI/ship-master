@@ -1,3 +1,4 @@
+import { SQUAD } from '../game/config';
 import type { Game, GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
@@ -197,6 +198,12 @@ export function comment(e: GameEvent, game: Game): void {
       if (r.score >= 0.7 && !r.burned.includes(r.diver)) say(by(r.diver), 'cheer');
     }
   }
+}
+
+/** Before the shift: the squad waits for the button, leaves, burns through the sky, and is down. */
+export function announce(what: 'squad' | 'podsaway' | 'plunge' | 'landed'): void {
+  if (what === 'plunge') return say(by(SQUAD[Math.floor(Math.random() * 4)]), 'plunge');
+  say('ship', what, Rank.Alert);
 }
 
 /** The start of a shift, or of a strike. */

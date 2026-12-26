@@ -4,7 +4,7 @@ You run the bridge console of a destroyer in orbit. Divers call from the surface
 
 So far: codes, the launch rack, supply pods, and mini-games for the red strikes. The orbital ones are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Practice them from the start screen.
 
-The page is one big file, so a loading screen comes up first (`src/boot/early.js`, pasted into the page by `vite.config.ts`) and the game follows in pieces that move its bar. When the 3D is built and the music unpacked, the button says "FTL to" one of the Automaton planets in `src/data/planets.json`, and the jump ends on the bridge. The names, sectors and biomes are from the Helldivers Wiki's planet list. Each biome has its own colors outside the windows (`LOOKS` in `src/scene/planet.ts`). Add `?planet=Mox` to the address to choose one. The march (`src/music`) plays on the menu only.
+The page is one big file, so a loading screen comes up first (`src/boot/early.js`, pasted into the page by `vite.config.ts`) and the game follows in pieces that move its bar. When the 3D is built and the music unpacked, the button says "FTL to" one of the Automaton planets in `src/data/planets.json`, and the jump ends on the bridge. There the squad waits in its pods, and the launch button sits where the codes will be. It plays the drop (`src/scene/drop.ts`: your ship, the way through the sky, the landing, in the colors of the planet, with `src/ui/DropView.tsx` over it), and then the menu comes up. A tap skips the drop, and people who asked for less motion do not get it. The names, sectors and biomes are from the Helldivers Wiki's planet list. Each biome has its own colors outside the windows (`LOOKS` in `src/scene/planet.ts`). Add `?planet=Mox` to the address to choose one. The march (`src/music`) plays on the menu only.
 
 Blue stratagems send a pod, and it has to be loaded first: turn each part and drop it into the cut-out of its own shape before the hatch closes. The Machine Gun goes with its ammo boxes and belt, and the EAT-17 is two launchers and spare rockets. Harder levels pack more and give less time. Whatever is not in stays behind.
 
@@ -26,6 +26,8 @@ The Tesla Tower (green) comes with its coils loose. Drag each plug to the socket
 
 The Anti-Personnel Minefield (green) stands open on a turntable in the mine room, as it does on the ground when it throws its mines: six panels of eight holes around a column. Tap the empty holes as they come by and a mine goes in from the belt. A full panel folds shut. When the time is up it closes with whatever is in it, sinks into its pod and launches. Tap the steel and the mine ends up on the floor.
 
+Reinforce (yellow) wakes the next copy of a diver who did not make it. There are no clones, and the port on the back of the helmet is for oxygen. Turn the plug to lock it, and memories come up in the glass, scrambled in rings: drag each ring around until the picture fits and it clicks in. What is good for a Helldiver you load, and what is bad for morale (how it ended last time, the room full of copies) you forget. Time runs only while a memory waits for you, and Recruit has no limit. What you leave out or let in shows: in how they wake up, in what they say when they land, and in what everybody hears about them. The copies are counted from one visit to the next. Keys: up and down pick a ring, left and right turn it, Enter lets go, F forgets.
+
 Every call pays requisition slips: for the right stratagem, for being quick, for a streak, and for how well its mini-game went (the `score` in its result, 0 to 1). The wrong stratagem pays nothing, and practice pays half. The total is kept on the phone. The rates are `PAY` in the config, and a new mini-game only has to end with `settle(score)` in `src/game/game.ts`.
 
 The bonus round is reloading an Eagle. The crane carries it in empty, and it asks for one to three kinds of ammunition, as many loads of each as an Eagle carries in Helldivers 2 (one more on Veteran, for the bigger weapons bay). All eight kinds lie mixed up on the deck: drag the right ones up under the wings before it has to leave. Nothing in a shift starts it yet, so play it from the start screen. The bay follows a picture Scott sent (`src/scene/eaglebay.ts`) and lies behind your seat: the camera turns around and goes back to it through a blast door (`buildRear` in `src/scene/bridge.ts`). The plane is the shared Eagle-1 (`src/scene/eagle1.ts`), hanging from a crane on the roof rail; where it hangs is `HOVER` in `src/game/rearm.ts`. The ammunition and its signs are Ship Master's own designs.
@@ -44,7 +46,7 @@ npm run dev            # play it locally
 npm test               # game rules and every code
 npm run build          # one self-contained dist/index.html
 npm run test:browser   # plays the build in Chrome with real touches
-node tests/loading.mjs # saves pictures of the loading screen and the jump
+node tests/loading.mjs # saves pictures of the loading screen, the jump, the bridge and the drop
 node tests/look.mjs    # saves pictures of chosen moments of a strike (see the top of the file)
 node tests/jet.mjs     # saves pictures of Eagle-1 on its own (see the top of the file)
 ```
