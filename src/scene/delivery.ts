@@ -28,7 +28,7 @@ function soften(across: number, soft: number, draw: (g: CanvasRenderingContext2D
 const boxes = (across: number, soft: number, list: [number, number, number, number][]) => new T.CanvasTexture(soften(across, soft, (g, k, half) => { for (const [x, z, w, l] of list) g.rect((x - w / 2) * k + half, (z - l / 2) * k + half, w * k, l * k); }));
 
 /** What the sun throws on flat ground when it shines on a model that stands at 0: every face of it, pushed down along the light. */
-function castBy(model: T.Object3D, sun: T.Vector3, soft: number): { canvas: HTMLCanvasElement; x: number; z: number; across: number } {
+export function castBy(model: T.Object3D, sun: T.Vector3, soft: number): { canvas: HTMLCanvasElement; x: number; z: number; across: number } {
   const v = new T.Vector3(), flat: number[] = [], home = model.matrix.clone();
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   model.updateMatrixWorld(true);

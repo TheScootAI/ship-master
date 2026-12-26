@@ -6,6 +6,7 @@ import { Rng } from '../game/rng';
 import { sunward } from './bots3d';
 import { Person } from './crew';
 import { air, churn, light, noise, sky, smokeLight } from './daylight';
+import { castBy } from './delivery';
 import { SUN } from './outlands';
 import { Pelican } from './pelican';
 import { smooth } from './planet';
@@ -21,6 +22,7 @@ const POOL = 5, SIDES = 14, WISPS = 26, FLECKS = 60, DUST = 34;
 const PUFFS = 26;
 /** Where the ramp turns, under the tail, and how far it has to turn to reach the ground. */
 const HINGE = [0, 0.28, 3.5] as const, RAMP_LONG = 4.5, RAMP_TURN = 0.55;
+const PARKED = 0.55; // how it is turned once it is down
 const FEET = 1.8; // from the belly to the ground, with its feet down
 export const DIVERS = [0xd8433c, 0x3f7fe0, 0x43b04a, 0x9a55d8];
 
@@ -160,6 +162,7 @@ export class Skies {
       this.smoke.push({ mesh: m, at: new T.Vector3(), v: new T.Vector3(), born: -9, size: 1 });
     }
     this.gangway();
+    this.pelican.pose(1, 0, 1); this.shade(low);
     this.ground(low);
     for (const [x, z] of [[-1.25, -3.1], [1.25, -3.1], [-0.95, 4.3], [0.95, 4.3]]) { // the legs it stands on
       const leg = new T.Mesh(mergeGeometries([new T.CylinderGeometry(0.1, 0.13, 1.5, 10).translate(0, -0.9, 0), new T.CylinderGeometry(0.42, 0.55, 0.16, 14).translate(0, -FEET + 0.08, 0)])!, new T.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.5 }));
@@ -279,10 +282,13 @@ export class Skies {
   private touchDown(run: FrankRun, q: number, still: boolean): void {
     const { pelican: ship, camera } = this, down = 1 - (1 - Math.min(1, q / 1.05)) ** 2.4, settle = Math.max(0, q - 0.95), squat = Math.exp(-settle * 5) * Math.sin(Math.min(1, settle * 3) * Math.PI) * 0.35;
     ship.group.position.set(0, FEET + (1 - down) * 21 - squat, (1 - down) * 16);
-    ship.group.rotation.set((1 - down) * 0.2, 0.55, Math.sin(q * 5) * 0.05 * (1 - down));
+    ship.group.rotation.set((1 - down) * 0.2, PARKED, Math.sin(q * 5) * 0.05 * (1 - down));
     ship.pose(1, 0, 1.2 - 0.9 * smooth(0.9, 2, q));
     ship.lamps.value = q % 1.1 < 0.12 ? 1 : 0.12;
     this.beamPower.value = 1 - smooth(0.7, 1.4, q);
+    const { x: sx, y: up, z: sz } = SUN, high = ship.group.position; // it slides in along the light
+    this.shadow.position.set(high.x - (sx / up) * high.y, 0.06, high.z - (sz / up) * high.y);
+    (this.shadow.material as T.MeshBasicMaterial).opacity = 0.62 * smooth(16, 3, high.y);
     // The ramp comes down, and there is light inside.
     this.ramp.rotation.x = run.rampOpen ** 2 * (3 - 2 * run.rampOpen) * RAMP_TURN; this.inside.value = smooth(0, 0.5, run.rampOpen);
     ship.group.updateWorldMatrix(true, false);
@@ -342,6 +348,15 @@ export class Skies {
       m.needsUpdate = true;
     });
   }
+
+  /** What the sun throws on the pad. Its picture is made once, for the way the Pelican stands when it is down. */
+  private shade(low: T.Group): void {
+    const turned = SUN.clone().applyAxisAngle(new T.Vector3(0, 1, 0), -PARKED), { x, z, across, canvas } = castBy(this.pelican.group, turned, 0.9);
+    const at = new T.Mesh(new T.PlaneGeometry(across, across).rotateX(-Math.PI / 2).translate(x, 0, z), new T.MeshBasicMaterial({ map: new T.CanvasTexture(canvas), transparent: true, depthWrite: false }));
+    at.rotation.y = PARKED; at.renderOrder = 1;
+    this.shadow = at; low.add(at);
+  }
+  private shadow!: T.Mesh;
 
   /** The way in, under the tail: a lit opening and a ramp that covers it until it is let down. */
   private gangway(): void {

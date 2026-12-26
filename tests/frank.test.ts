@@ -78,9 +78,8 @@ describe('an empty Pelican, and why it takes three minutes', () => {
     const go = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) { if (g.run) g.run.over || (g.run.time < 0); g.advance(1 / 60); } };
     for (let i = 0; i < EXTRACT_AFTER; i++) {
       expect(g.frank).toBeNull();
-      g.miniGames = false; g.lock(g.active.stratagemId); go(1);
+      g.miniGames = i === EXTRACT_AFTER - 1; g.lock('resupply'); go(2.5); // a pod with nothing to play first
     }
-    g.miniGames = true;
     go(15);
     expect(g.frank).not.toBeNull();
     expect(g.away).toBe(true);

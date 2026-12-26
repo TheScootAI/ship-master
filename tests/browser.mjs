@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, pelican, load, cart, drill or frank a screen width (390, 844, 1440) to run only that one.
+// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, mines, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, pelican, load, cart, drill, mines or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -15,7 +15,7 @@ mkdirSync(shots, { recursive: true });
 const run3d = !['touch', 'Standard', 'Veteran', 'slips'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'mines']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true) {
@@ -92,7 +92,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
       await page.waitForSelector('.console:not(.crashed) .arrows', { timeout: 20000 });
       assert.equal(await page.entered(), 0, 'the pad worked while the computer was down');
     }
-    if (n === 7 && level === 'Recruit') { // after eight calls the squad wants to go home. Left alone, he is late.
+    if (n % 8 === 7 && level === 'Recruit') { // after every eight calls the squad wants to go home. Left alone, he is late.
       if (pick === 'supplypack') await confirm(page);
       await page.waitForFunction(() => window.flight && document.querySelector('.bench.frank'), null, { timeout: 120000 });
       await page.evaluate(() => { while (window.flight.phase !== 'land') window.flight.step(); });
@@ -263,6 +263,36 @@ for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filte
   assert.match(await page.locator('.last-run').innerText(), /destroyed/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  strikes ${w}x${h}: 380 destroyed ${killed}; railcannon said "${verdict.replace(/\s+/g, ' ')}"`);
+  await page.context().close();
+}
+
+// 3b2. The Precision Strike: the sight floats by itself, a tap does not move it, and Fire sends the one shell.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('precision') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true);
+  await page.evaluate(() => new MutationObserver(() => { const v = document.querySelector('.console.away .verdict'); if (v) window.verdict = v.textContent; }).observe(document.body, { childList: true, subtree: true, attributes: true }));
+  await page.locator('[data-strike=precision]').click();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 20000 });
+  const box = await page.locator('.drop.fire').boundingBox(), hint = await page.locator('.strike .order').boundingBox();
+  assert.ok(box.width >= 88 && box.x >= 0 && box.x + box.width <= w && box.y + box.height <= h, 'the Fire button is off the screen');
+  assert.ok(hint.y + hint.height <= box.y + 1, 'the hint is under the Fire button');
+  await page.screenshot({ path: `${shots}precision-${w}x${h}.png` });
+  // The page's own clock presses Fire the moment it lights up; by the time a tap gets here from outside, the sight has gone by.
+  await page.evaluate(() => { const b = document.querySelector('.drop.fire'), look = () => (b.classList.contains('now') ? b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })) : requestAnimationFrame(look)); look(); });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.drop.fire')).visibility === 'hidden', null, { timeout: 40000 });
+  await page.waitForFunction(() => window.verdict, null, { timeout: 20000 });
+  await page.screenshot({ path: `${shots}precision-${w}x${h}-end.png` });
+  const verdict = await page.evaluate(() => window.verdict);
+  assert.match(verdict, /Direct hit|Dead center/);
+  await page.locator('.practice').first().waitFor({ timeout: 20000 });
+  assert.match(await page.locator('.last-run').innerText(), /destroyed.*one shell/);
+  // Tapping anywhere else fires it too.
+  await page.evaluate(() => { window.verdict = ''; });
+  await page.locator('[data-strike=precision]').click();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1' && +document.querySelector('.strike .clock b').innerText > 0, null, { timeout: 20000 });
+  while (!(await page.evaluate(() => getComputedStyle(document.querySelector('.drop.fire')).visibility === 'hidden'))) { await page.touch('touchStart', [[w * 0.5, h * 0.3]]); await page.touch('touchEnd', []); await wait(150); }
+  await page.waitForFunction(() => window.verdict, null, { timeout: 20000 });
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  precision ${w}x${h}: Fire said "${verdict}", a tap anywhere said "${await page.evaluate(() => window.verdict)}"`);
   await page.context().close();
 }
 
@@ -552,7 +582,57 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
   await page.context().close();
 }
 
-// 3i. Requisition slips: printed, added to the total, and still there after the page is opened again.
+// 3i. Filling the mine pod: every empty hole is tapped where it is on the picture, and on the small phone the steel once too.
+for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 1], [1440, 900, 0, 0]].filter(([w]) => run('mines') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, !!touch), name = `${shots}mines-${w}x${h}`;
+  await page.locator('[data-mines]').click();
+  await page.waitForFunction(() => window.mineroom?.mines?.open && getComputedStyle(document.querySelector('.bench.mines')).opacity === '1', null, { timeout: 60000 });
+  const bad = await page.evaluate(() => {
+    const low = document.querySelector('.bench.mines .bottom').getBoundingClientRect();
+    return [low.bottom > innerHeight && 'count off the screen', low.height > 60 && 'hint too tall', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  const tap = (at) => touch ? Promise.all([page.touch('touchStart', [at]), page.touch('touchEnd', [])]) : page.mouse.click(...at);
+  // Without a graphics chip a page draws a frame or two a second, and takes one touch in each. So the room stands
+  // still while everything in front is tapped, and goes on after. tests/mines.test.ts covers the clock and the turning.
+  const next = () => page.evaluate(() => {
+    const { mines, silo } = window.mineroom;
+    if (!mines?.open) return null;
+    mines.time = Math.min(mines.time, 9);
+    const top = document.querySelector('.bench.mines .top').getBoundingClientRect().bottom, low = document.querySelector('.bench.mines .bottom').getBoundingClientRect().top;
+    const near = mines.reachable.filter((h) => Math.abs(mines.faces(h.panel)) < 0.8);
+    if (near.length) mines.step = () => [];
+    return near.map((h) => { const p = silo.toPage(mines, h); return { id: h.id, at: [p.x, p.y], size: p.size, off: Math.abs(mines.faces(h.panel)) < 0.5 && (p.x < p.size || p.x > innerWidth - p.size || p.y < top || p.y > low) }; });
+  });
+  if (oops) {
+    const steel = await page.evaluate(() => { const { mines, silo } = window.mineroom; for (let y = innerHeight; y > 0; y -= 4) if (silo.pick(mines, innerWidth / 2, y)?.steel) return [innerWidth / 2, y - 6]; }); // the drum, that is steel all around
+    await tap(steel);
+    await page.waitForFunction(() => window.mineroom.mines.dropped.length === 1, null, { timeout: 20000 });
+    await page.screenshot({ path: `${name}-oops.png` });
+    await wait(600);
+  }
+  let taps = 0, smallest = 99, shot = false;
+  for (let all = await next(); all && taps < 400; all = await next()) {
+    if (!all.length) { await wait(60); continue; }
+    for (const n of all) { assert.ok(!n.off, `hole ${n.id} is not in view`); smallest = Math.min(smallest, n.size * 2); }
+    taps += all.length;
+    if (touch) await Promise.all(all.map((n) => tap(n.at))); else for (const n of all) await tap(n.at);
+    await page.evaluate(() => { delete window.mineroom.mines.step; });
+    if (taps > 11 && !shot) { shot = true; await page.screenshot({ path: `${name}.png` }); }
+  }
+  await page.waitForSelector('.mines .verdict', { timeout: 60000 });
+  const verdict = await page.locator('.mines .verdict h2').innerText();
+  await page.screenshot({ path: `${name}-end.png` });
+  await page.locator('.last-run').waitFor({ timeout: 30000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /48 of 48 mines/);
+  assert.deepEqual(page.errors, []);
+  await page.screenshot({ path: `${name}-sheet.png` });
+  console.log(`ok  mines ${w}x${h}: ${verdict}. ${said} ${taps} taps, holes from ${Math.round(smallest)} pixels`);
+  await page.context().close();
+}
+
+// 3j. Requisition slips: printed, added to the total, and still there after the page is opened again.
 for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   const page = await open(w, h);
   await page.locator('.level', { hasText: 'Standard' }).tap();

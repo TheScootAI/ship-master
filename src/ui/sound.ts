@@ -200,6 +200,26 @@ export function rumble(on: boolean, pace: number): void {
   rolling.shake.frequency.setTargetAtTime(4 + pace * 13, t, 0.1);
 }
 
+let turning: { ctx: AudioContext; level: GainNode; motor: OscillatorNode; tick: OscillatorNode } | null = null;
+
+/** The motor under a turntable. Call it all the time, as with `hum`. `pace` is in radians a second. */
+export function whir(on: boolean, pace: number): void {
+  if (!ctx || (!on && !turning)) return;
+  if (!turning || turning.ctx !== ctx) {
+    const level = ctx.createGain(), filter = ctx.createBiquadFilter(), motor = ctx.createOscillator(), tick = ctx.createOscillator(), depth = ctx.createGain(), wobble = ctx.createGain();
+    level.gain.value = 0; filter.type = 'lowpass'; filter.frequency.value = 520; wobble.gain.value = 0.7; depth.gain.value = 0.3;
+    motor.type = 'sawtooth'; tick.type = 'square';
+    tick.connect(depth).connect(wobble.gain);
+    motor.connect(filter).connect(wobble).connect(level).connect(out);
+    motor.start(); tick.start();
+    turning = { ctx, level, motor, tick };
+  }
+  const t = ctx.currentTime;
+  turning.level.gain.setTargetAtTime(on && !muted ? Math.min(0.1, pace * 0.055) : 0, t, 0.08);
+  turning.motor.frequency.setTargetAtTime(52 + pace * 34, t, 0.06);
+  turning.tick.frequency.setTargetAtTime(1 + pace * 11, t, 0.06);
+}
+
 let humming: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode } | null = null;
 
 /** The laser's own noise. Call it all the time: it fades itself in and out, and roars while something burns. */
@@ -251,7 +271,7 @@ export function playBanked(coins: number): void {
   [1318, 1976].forEach((f, i) => tone(f, f, coins * 0.055 + i * 0.07, 0.3, 'triangle', 0.13));
 }
 
-/** `step` is how many arrows are in, so a code climbs as you enter it. In the Airburst it is the beat, or the lane. */
+/** `step` is how many arrows are in, so a code climbs as you enter it. In the Airburst it is the beat, or the lane, and in a mine pod how many its panel has. */
 export function play(e: GameEvent, step = 0): void {
   switch (e) {
     case 'arrow': return tone(420 * 1.09 ** step, 400 * 1.09 ** step, 0, 0.09, 'triangle', 0.22);
@@ -270,6 +290,9 @@ export function play(e: GameEvent, step = 0): void {
     case 'shell-away': rush(700, 60, 0, 0.5, 0.45); tone(80, 36, 0, 0.3, 'square', 0.2); return tone(1500, 420, 0.35, 0.75, 'sine', 0.06); // the gun, then the whistle
     case 'shell-hit': rush(2600, 50, 0, 1.3, 0.75); return tone(90, 26, 0, 0.8, 'square', 0.3);
     case 'lined-up': [880, 1174].forEach((f, i) => tone(f, f, i * 0.08, 0.1, 'triangle', 0.14)); return;
+    case 'sighted': [0, 0.06].forEach((t) => tone(1760, 1760, t, 0.045, 'square', 0.075)); return;
+    case 'precision-fire': rush(900, 40, 0, 0.7, 0.6); tone(70, 30, 0, 0.45, 'square', 0.26); return tone(1900, 300, 0.12, 0.62, 'sine', 0.08); // the big gun, then one long whistle
+    case 'precision-hit': rush(3400, 40, 0, 2.2, 0.95); rush(500, 60, 0.12, 1.6, 0.5); tone(64, 20, 0, 1.3, 'square', 0.34); return tone(160, 30, 0, 0.35, 'sawtooth', 0.2);
     case 'over-mark': [0, 0.09, 0.18].forEach((t) => tone(1480, 1480, t, 0.07, 'square', 0.07)); return;
     case 'bombs-away': tone(150, 60, 0, 0.16, 'square', 0.22); return tone(1300, 330, 0.12, 1, 'sine', 0.07); // the clamps, then the whistle
     case 'bomb-hit': rush(2400, 45, 0, 1.2, 0.5); return tone(84, 26, 0, 0.6, 'square', 0.2);
@@ -328,7 +351,16 @@ export function play(e: GameEvent, step = 0): void {
     case 'solo-unknown': tone(700, 720, 0, 0.09, 'square', 0.05); return tone(720, 1250, 0.13, 0.16, 'square', 0.05); // "hm?"
     case 'trained': [660, 880].forEach((f, i) => tone(f, f, i * 0.1, 0.14, 'triangle', 0.15)); return;
     case 'sentry-packed': tone(260, 90, 0, 0.5, 'sawtooth', 0.06); rush(1700, 60, 0.45, 0.6, 0.6); return tone(92, 32, 0.45, 0.4, 'square', 0.26);
-    case 'hatch': rush(1700, 60, 0, 0.75, 0.8); tone(92, 30, 0, 0.5, 'square', 0.32); [0.2, 0.27].forEach((t) => rush(5000, 1200, t, 0.05, 0.25)); return rush(6500, 3500, 0.34, 0.5, 0.12); // shut, bolted, and the pressure seals
+    case 'mine-away': rush(900, 3200, 0, 0.1, 0.16); return tone(240, 520, 0, 0.08, 'triangle', 0.1);
+    case 'mine-in': { // a click that climbs the scale until the panel is full
+      const f = 392 * 2 ** ([0, 0, 2, 4, 5, 7, 9, 11, 12][Math.min(8, step)] / 12);
+      rush(3400, 300, 0, 0.09, 0.42); tone(150, 62, 0, 0.1, 'square', 0.18);
+      return tone(f, f, 0.03, 0.14, 'triangle', 0.17);
+    }
+    case 'panel-full': [784, 988, 1175].forEach((f, i) => tone(f, f, 0.1 + i * 0.06, 0.18, 'triangle', 0.13)); tone(110, 210, 0.12, 0.4, 'sawtooth', 0.05); rush(1900, 90, 0.52, 0.35, 0.55); return tone(110, 44, 0.52, 0.25, 'square', 0.22); // the chord, the motor, and the panel slams
+    case 'mine-dropped': clang(250, 0.11, 0.14); [0.55, 0.88, 1.06].forEach((t, i) => { rush(3800, 500, t, 0.07, 0.36 - i * 0.09); tone(330 - i * 30, 190, t, 0.06, 'square', 0.12 - i * 0.03); }); [1.3, 1.5, 1.7].forEach((t) => tone(1760, 1760, t, 0.07, 'square', 0.06)); return; // off the steel, onto the floor, and it wakes up
+    case 'spin-back': rush(1500, 300, 0, 0.3, 0.3); [0, 0.16].forEach((t) => tone(620, 600, t, 0.1, 'square', 0.09)); return tone(150, 70, 0, 0.45, 'sawtooth', 0.1);
+    case 'mines-shut': case 'hatch': rush(1700, 60, 0, 0.75, 0.8); tone(92, 30, 0, 0.5, 'square', 0.32); [0.2, 0.27].forEach((t) => rush(5000, 1200, t, 0.05, 0.25)); return rush(6500, 3500, 0.34, 0.5, 0.12); // shut, bolted, and the pressure seals
     case 'cart-go': [1180, 1480].forEach((f, i) => tone(f, f * 1.02, i * 0.13, 0.11, 'square', 0.07)); return rush(900, 200, 0, 0.3, 0.3); // a whistle, and off
     case 'cart-bump': rush(3200, 90, 0, 0.4, 0.7); tone(140, 48, 0, 0.26, 'square', 0.26); [0.09, 0.17, 0.3].forEach((t, i) => tone(900 - i * 170, 520, t, 0.05, 'square', 0.08)); return;
     case 'crew-bump': rush(1500, 160, 0, 0.2, 0.5); return tone(520, 240, 0, 0.22, 'sawtooth', 0.09);

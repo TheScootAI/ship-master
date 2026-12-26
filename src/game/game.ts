@@ -7,9 +7,11 @@ import { GatlingRun } from './gatling';
 import { HeavyRun } from './heavy';
 import { LaserRun } from './laser';
 import { LoadRun, type LoadEvent, type LoadResult } from './load';
+import { MinesRun, type MinesEvent, type MinesResult } from './mines';
 import type { PartKind } from './parts';
 import { payFor, type Answer, type Pay } from './pay';
 import { FrvRun, MechRun, type PelicanRun } from './pelican';
+import { PrecisionRun } from './precision';
 import { RailRun } from './rail';
 import { Rng } from './rng';
 import { RhythmRun } from './rhythm';
@@ -53,13 +55,15 @@ export interface Drop {
   missing: PartKind[];
   /** Divers that the sentry in it takes for bots. */
   grudges: string[];
+  /** Holes in it that should have had a mine. */
+  gaps: number;
 }
 
 /** The mini-game for a red strike, or for a vehicle that a Pelican brings. */
-export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | HeavyRun | PelicanRun;
-const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun };
+export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun;
+const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun };
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | MinesEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -80,6 +84,9 @@ export class Game {
   /** The sentry being taught, if any. Its pod launches when that is done. */
   drill: DrillRun | null = null;
   lastDrill: (DrillResult & { requestId: number }) | null = null;
+  /** The mine pod being filled, if any. */
+  mines: MinesRun | null = null;
+  lastMines: (MinesResult & { requestId: number }) | null = null;
   /** The Pelican on its way to pick the squad up, if any. */
   frank: FrankRun | null = null;
   lastFlight: FlightResult | null = null;
@@ -125,7 +132,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.mines ?? this.frank); }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
@@ -137,6 +144,7 @@ export class Game {
       else if (this.load) this.stepLoad(this.load);
       else if (this.cart) this.stepLoad(this.cart);
       else if (this.drill) this.stepDrill(this.drill);
+      else if (this.mines) this.stepMines(this.mines);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.leaving && !this.errorLeft && !this.drops.length && this.miniGames) { this.leaving = false; this.sendFrank(false); }
       else {
@@ -189,15 +197,16 @@ export class Game {
       correct, seconds: r.workSeconds, at: this.seconds,
     };
     this.stats.calls++;
-    if (this.stats.calls % EXTRACT_AFTER === 0) this.leaving = true;
+    if (this.miniGames && this.stats.calls % EXTRACT_AFTER === 0) this.leaving = true;
     this.stats.totalSeconds += r.workSeconds;
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
     if (sent.pod) {
-      this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [] };
+      this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], gaps: 0 };
       if (this.miniGames && stratagemId in CARGO) this.startLoad(stratagemId as CargoId, r.diver, r.id);
       else if (this.miniGames && sent.minigame === 'drill') this.startDrill(r.diver, r.id);
+      else if (this.miniGames && sent.minigame === 'mines') this.startMines(r.diver, r.id);
       else this.launch();
     }
     if (this.miniGames && sent.minigame in STRIKES) this.start(sent.minigame as StrikeKind, r.diver, r.id);
@@ -263,6 +272,29 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastDrill.score);
+  }
+
+  /** Fill a mine pod that nobody asked for. */
+  practiceMines(): void {
+    this.startMines(this.active.diver, 0);
+    this.changed('switch');
+  }
+
+  private startMines(diver: string, requestId: number): void {
+    this.lastMines = null;
+    this.runFor = requestId;
+    this.mines = new MinesRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+  }
+
+  private stepMines(mines: MinesRun): void {
+    for (const e of mines.step()) this.changed(e);
+    if (!mines.over) return;
+    this.lastMines = { ...mines.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.gaps = this.lastMines.total - this.lastMines.placed;
+    this.mines = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastMines.score);
   }
 
   private startLoad(cargo: CargoId, diver: string, requestId: number): void {

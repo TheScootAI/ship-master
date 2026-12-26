@@ -85,9 +85,9 @@ describe('the laser inside a shift', () => {
     expect(g.lastRun).toMatchObject({ diver, requestId: call });
     expect(waiting.workSeconds - before).toBeLessThan(8); // only the time after the run ended
   });
-  it('only the laser opens it, and a wrong laser still burns', () => {
+  it('a pod does not open it, and a wrong laser still burns', () => {
     const g = new Game('standard', 7);
-    g.lock('precision');
+    g.lock('resupply');
     expect(g.run).toBeNull();
     const wrong = g.active.stratagemId === 'laser' ? 'eat' : 'laser';
     second(g, 3); g.lock(wrong); // long enough for a crashed computer to come back

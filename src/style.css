@@ -211,6 +211,11 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .bench.drill .verdict { border-color: #6fd65a; inset: 34% 0 auto; margin-inline: auto; translate: none; max-width: calc(100% - 40px); animation: rise .25s .4s ease-out backwards; } .bench.drill .verdict.bad { border-color: #ff6a4d; }
 .drilling.console > .caption { top: auto; right: 0; max-width: min(calc(100% - 28px), 560px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 48px); }
 @keyframes call { from { opacity: 0; margin-top: 12px; } 12%, 65% { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -8px; } }
+/* The mine room: tap the holes as the pod turns. */
+.console > .mines, .mines:active { cursor: crosshair; } .mines .oops { color: #ff8468; font-weight: 700; }
+.mines .call { width: max-content; bottom: auto; transform: translateX(-50%); font-size: 20px; animation: call 1.1s ease-out forwards; }
+.bench.mines .verdict { border-color: #6fd65a; inset: 30% 0 auto; margin-inline: auto; translate: none; max-width: calc(100% - 40px); } .bench.mines .verdict.bad { border-color: #ff6a4d; }
+.mining.console > .caption { top: auto; right: 0; max-width: min(calc(100% - 28px), 560px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 48px); }
 /* The backpack: a cart to steer through the hall, and a computer that wants to be sure. */
 .console > .cart { cursor: ew-resize; } .cart .dark { position: absolute; inset: 0; background: #050708; opacity: 0; }
 .ask { position: absolute; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 62px); margin-inline: auto; width: min(330px, calc(100% - 44px)); padding-bottom: 14px; text-align: center; text-shadow: none; cursor: default; color: #f3f1e6; background: #101416f5; border: 2px solid var(--lit); box-shadow: 0 10px 40px #000c, 0 0 0 5px #0008; animation: pop .16s ease-out; }
@@ -277,7 +282,9 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .lift .verdict { border-color: #55b9d2; } .lift .verdict.low { margin-bottom: 46px; padding-block: 10px; } @media (max-height: 640px) { .lift .verdict h2 { font-size: 26px; } }
 @media (max-height: 640px) and (min-height: 481px) { .stick { width: 100px; height: 100px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 36px); } .stick b { inset: 26px; } .stick i { mask: radial-gradient(#0000 35px, #000 36px); } .winch { width: 96px; height: 96px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 38px); font-size: 23px; } .lift .tell { font-size: 19px; } }
 @media (max-height: 480px) { .stick { width: 104px; height: 104px; } .stick b { inset: 28px; } .stick i { mask: radial-gradient(#0000 37px, #000 38px); } .winch { width: 92px; height: 92px; } .lift .tell { left: 0; right: 0; bottom: auto; top: 62px; max-width: 60%; text-align: center; } .lift .verdict.low { margin-bottom: 12px; padding-block: 8px; } }
-.tag.biggest { --c: 255 214 70; }
+.tag.biggest, .tag.quarry { --c: 255 214 70; }
+.strike.precision { cursor: default; touch-action: none; } .strike.precision .bottom { padding-bottom: 128px; }
+.drop.fire { left: 0; right: 0; margin-inline: auto; bottom: max(18px, env(safe-area-inset-bottom)); width: 116px; height: 116px; font-size: 31px; }
 .verdict { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: calc(100% - 40px); padding: 14px 24px; text-align: center; background: #0a0d0de0; border-block: 3px solid var(--red); animation: rise .25s ease-out; }
 .verdict.low { margin-bottom: 64px; } .eagle .verdict.low { margin-bottom: 84px; }
 @media (max-height: 480px) { .drop { width: 88px; height: 88px; font-size: 21px; } .tell, [data-leg=drop] .tell { font-size: 20px; top: auto; right: auto; bottom: 50px; left: max(18px, env(safe-area-inset-left)); max-width: 210px; text-align: left; } .eagle .verdict.low { margin-bottom: 12px; padding-block: 8px; } }
@@ -295,7 +302,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .card h3 { font-size: 16px; font-weight: 700; margin-top: 4px; }
 .level { display: grid; gap: 1px; text-align: left; min-height: 54px; align-content: center; padding: 6px 14px; border: 1px solid var(--mid); color: var(--bone); }
 .level b { font-size: 19px; line-height: 1.15; color: var(--lit); } .level span { font-size: 15px; }
-.practice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .practice .level { min-height: 48px; padding: 6px; text-align: center; } .practice .level:last-child:nth-child(odd) { grid-column: 1 / -1; } .practice.snug { display: flex; flex-wrap: wrap; } .practice.snug .level { flex: 1 0 auto; padding: 6px 12px; } .practice.snug b { font-size: 17px; } .last-run { font-size: 15px; }
+.practice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .practice .level { min-height: 48px; padding: 6px; text-align: center; } .practice b { font-size: 17px; } .last-run { font-size: 15px; }
 .level.last, .level:hover { background: var(--lit); color: #1b1805; }
 .level.last b, .level:hover b { color: inherit; }
 .go { min-height: 52px; background: var(--lit); color: #1b1805; font-weight: 700; font-size: 19px; }

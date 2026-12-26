@@ -23,6 +23,7 @@ const PLAN: [string, string, string, number][] = [
   ['M-102 Gunner FRV', 'blue', '←↓→↓→↓↑', 480],
   ['FX-12 Shield Generator Relay', 'blue', '↓↓←→←→', 90],
   ['A/MG-43 Machine Gun Sentry', 'blue', '↓↑→→↑', 90], // not in the plan: from the Helldivers Wiki
+  ['MD-6 Anti-Personnel Minefield', 'blue', '↓←↑→', 120], // the same
 ];
 
 /** Plays until the wanted stratagem is the active request. */
@@ -44,7 +45,7 @@ describe('stratagem data', () => {
     'reinforce', 'resupply',
     'gatling', 'airburst', 'barrage380', 'laser', 'railcannon', 'precision', 'airstrike', 'bomb500',
     'machinegun', 'eat', 'supplypack', 'mech', 'frv',
-    'shield', 'sentry',
+    'shield', 'sentry', 'mines',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
     const s = decode([...code].map((c) => A[c]))!;
@@ -138,7 +139,7 @@ describe('locking a tile', () => {
 describe('pods', () => {
   it('launches for supplies and lands after the fall time', () => {
     const g = gameAsking('resupply');
-    while (g.drops.length) g.advance(0.1); // from the calls before this one
+    while (g.drops.length || g.leaving || g.away) g.advance(0.1); // from the calls before this one, and an extraction if it is time for that
     const { x, id } = g.active;
     finish(g);
     const drop = g.drops.find((d) => d.requestId === id)!;
@@ -152,7 +153,7 @@ describe('pods', () => {
     expect(events).toContain('landed');
     expect(g.drops).toEqual([]);
   });
-  it('sends what you picked: a pod to a red beam, nothing yet for a strike', () => {
+  it('sends what you picked: a pod to a red beam, none for a strike', () => {
     const g = new Game('recruit', 7);
     while (byId.get(g.active.stratagemId)!.beam !== 'red') finish(g);
     const before = g.drops.length;
@@ -160,6 +161,7 @@ describe('pods', () => {
     expect(g.drops.at(-1)).toMatchObject({ stratagemId: 'shield', beam: 'red' });
     expect(g.drops.length).toBe(before + 1);
     const strike = new Game('recruit', 7);
+    strike.miniGames = false;
     strike.lock('precision');
     expect(strike.stats.calls).toBe(1);
     expect(strike.drops).toEqual([]);

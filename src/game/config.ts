@@ -153,6 +153,17 @@ export const RAIL: Record<DifficultyId, { closest: number; line: (seed: number) 
 };
 
 /**
+ * Orbital Precision Strike: seconds before it fires by itself, how long the sight
+ * takes from one stop to the next, how many of its passes only come close, how wide
+ * the blast is (meters), and what it is for. One of `prey` is down there, among the rest.
+ */
+export const PRECISION: Record<DifficultyId, { seconds: number; leg: number; feints: number; radius: number; prey: BotKind[]; bots: Partial<Record<BotKind, number>> }> = {
+  recruit: { seconds: 15, leg: 1.7, feints: 0, radius: 5.5, prey: ['fabricator', 'tank'], bots: { trooper: 9, berserker: 1, devastator: 1 } },
+  standard: { seconds: 12, leg: 1.2, feints: 0.3, radius: 5.5, prey: ['tank', 'fabricator', 'hulk'], bots: { trooper: 10, berserker: 2, devastator: 2 } },
+  veteran: { seconds: 10, leg: 1, feints: 0.4, radius: 5.5, prey: ['hulk', 'tank'], bots: { trooper: 11, berserker: 3, devastator: 3 } },
+};
+
+/**
  * Loading a pod: seconds before the hatch shuts, how close a part must be to lock in
  * (the inside of a pod is 2.8 wide), and the most turns any small part needs.
  */
@@ -196,6 +207,16 @@ export const CART: Record<DifficultyId, { seconds: number; length: number; speed
   recruit: { seconds: 27, length: 80, speed: 5, sway: 0.5, room: 0.95, apart: 8.5, boxes: 2, trick: false },
   standard: { seconds: 25, length: 90, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
   veteran: { seconds: 24, length: 104, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
+};
+
+/**
+ * Loading a mine pod: seconds before it closes, seconds it takes to turn around once, how many of the
+ * eight holes in each panel are still empty, and how often the turntable changes its mind.
+ */
+export const MINES: Record<DifficultyId, { seconds: number; turn: number; empty: number; backs: number }> = {
+  recruit: { seconds: 22, turn: 9, empty: 4, backs: 0 },
+  standard: { seconds: 24, turn: 7.5, empty: 6, backs: 0 },
+  veteran: { seconds: 26, turn: 6.2, empty: 8, backs: 2 },
 };
 
 /** A squad has done its job, and wants to go home, after this many calls. */
