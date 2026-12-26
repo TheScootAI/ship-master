@@ -1,9 +1,10 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, frank, slips, sizes, keyboard to run only that part,
+// Add one of loading, Recruit, Standard, Veteran, touch, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, frank, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
+import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 
 const page_url = process.env.URL ?? new URL('../dist/index.html', import.meta.url).href;
@@ -26,7 +27,12 @@ async function open(w, h, touch = true) {
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
   await page.goto(page_url);
-  await page.waitForSelector('.card', { timeout: 20000 });
+  page.jump = async () => { // from the loading screen to the menu
+    await page.waitForSelector('#ftl.ready', { timeout: 60000 });
+    await page.locator('#ftl-go')[touch ? 'tap' : 'click']();
+    await page.waitForSelector('.card', { timeout: 60000 });
+  };
+  await page.jump();
   const cdp = await ctx.newCDPSession(page);
   const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id = 0]) => ({ x, y, id })) });
   page.drag = async (x, y, dx, dy, steps = 6) => {
@@ -51,9 +57,56 @@ async function confirm(page) {
 }
 const same = (code) => data.find((s) => s.code.join() === code.join());
 
-// 1. Phone: every code, tapped and swiped in turn, on every level.
 const only = process.argv[2];
 const run = (part) => !only || only === part;
+
+// 0. The loading screen is there before the game is, its button works once everything is ready, and the music follows the menu.
+if (run('loading')) {
+  const html = readFileSync(new URL('../dist/index.html', import.meta.url));
+  let finish;
+  const server = createServer((q, r) => { // a slow line: the first part of the page, and the rest when asked
+    if (!q.url.startsWith('/?')) { r.statusCode = 404; r.end(); return; }
+    r.setHeader('content-type', 'text/html; charset=utf-8');
+    r.write(html.subarray(0, html.length * 0.4)); finish = () => r.end(html.subarray(html.length * 0.4));
+  }).listen(0);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 763 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(40000);
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => { // what is playing in a loop for its whole length is the march
+    window.marches = 0;
+    const { start, stop } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...a) { if (this.loopEnd > 30) { window.marches++; this.march = true; } return start.apply(this, a); };
+    AudioBufferSourceNode.prototype.stop = function (...a) { if (this.march) { window.marches--; this.march = false; } return stop.apply(this, a); };
+  });
+  await page.goto(`http://localhost:${server.address().port}/?planet=Vega%20Bay`, { waitUntil: 'commit' });
+  await page.waitForFunction(() => /\d+%/.exec(document.querySelector('#ftl-go')?.textContent ?? '')?.[0].length > 2);
+  assert.equal(await page.locator('#ftl-name').innerText(), 'Vega Bay');
+  assert.ok(await page.locator('#ftl-go').isDisabled(), 'the button worked before the game was there');
+  await wait(800);
+  const part = parseInt((await page.locator('#ftl-go').innerText()).match(/(\d+)%/)[1]);
+  assert.ok(part > 10 && part < 40, `the bar shows ${part}% with 40% of the page here`);
+  await page.screenshot({ path: `${shots}loading-slow.png` });
+  finish();
+  await page.waitForSelector('#ftl.ready');
+  assert.equal(await page.locator('#ftl-go').innerText(), 'FTL to Vega Bay');
+  assert.equal(await page.evaluate(() => window.marches), 0, 'music before the first tap');
+  assert.equal(await page.locator('.card').count(), 0);
+  await page.locator('#ftl-go').tap();
+  await page.waitForSelector('.card');
+  assert.match(await page.locator('.card p').first().innerText(), /on Vega Bay/);
+  assert.equal(await page.locator('#ftl').count(), 0, 'the loading screen is still there');
+  const music = (n, why) => page.waitForFunction((k) => window.marches === k, n, { timeout: 5000 }).catch(() => { throw new Error(why); });
+  await music(1, 'no music on the menu');
+  await page.locator('.title button').tap(); await music(0, 'music with the sound off');
+  await page.locator('.title button').tap(); await music(1, 'no music with the sound on again');
+  await page.locator('.level', { hasText: 'Recruit' }).tap(); await music(0, 'music during a shift');
+  assert.deepEqual(errors, []);
+  await ctx.close(); server.close();
+  console.log('ok  loading: up on a slow line, opens when ready, and the march plays on the menu only');
+}
+
+// 1. Phone: every code, tapped and swiped in turn, on every level.
 for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   const page = await open(390, 763);
   if (level === 'Standard') await page.screenshot({ path: `${shots}phone-start.png` });
@@ -757,6 +810,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   assert.equal(await total(), earned);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')).slips), earned);
   await page.reload();
+  await page.jump();
   await page.waitForSelector('.card .purse');
   assert.equal(+(await page.locator('.card .purse').innerText()).replace(/\D/g, ''), earned, 'the total was lost');
   assert.deepEqual(page.errors, []);

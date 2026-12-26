@@ -32,7 +32,8 @@ import { packing } from './loading';
 import { Captions } from './Captions';
 import { StrikeView } from './StrikeView';
 import { STRIKES, report } from './strikes';
-import { listenForTaps, play, playLaunch, setMuted } from './sound';
+import { FETCHED, ftl } from '../boot/ftl';
+import { listenForTaps, play, playJump, playLaunch, playMarch, readyMarch, setMuted } from './sound';
 import { begin as speak, comment, hush } from './voice';
 
 const LEVELS = Object.keys(DIFFICULTIES) as DifficultyId[];
@@ -63,6 +64,8 @@ export function App() {
   const view = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   const practice = useRef(false);
+  /** On the way here: behind the loading screen, in the jump, then looking out for a moment, and then the menu. */
+  const [trip, setTrip] = useState<'away' | 'jumping' | 'landing' | 'done'>(ftl ? 'away' : 'done');
   const running = sheet === null;
   /** The slip on its way to the others. The total on the screen waits for it. */
   const [slip, setSlip] = useState<Pay | null>(null);
@@ -72,6 +75,22 @@ export function App() {
     try { localStorage.setItem('ship-master', JSON.stringify(saved)); } catch { /* private mode */ }
     setMuted(saved.mute);
   }, [saved]);
+
+  // The loading screen is ready when the 3D and the music are, and after a while anyway, so nothing can lock you out.
+  const done = useRef({ rooms: 0, march: 0 });
+  const progress = useCallback(() => ftl?.load(FETCHED + 0.03 + 0.24 * done.current.rooms + 0.03 * done.current.march), []);
+  const built = useCallback((part: number) => { done.current.rooms = part; progress(); }, [progress]);
+  useEffect(() => {
+    progress();
+    void readyMarch().then(() => { done.current.march = 1; progress(); });
+    if (!ftl) return;
+    const late = setTimeout(() => ftl!.load(1), 20000);
+    const jump = () => { playJump(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2.7); setTrip('jumping'); };
+    const arrive = () => { setTrip('landing'); ftl!.clear(); setTimeout(() => setTrip('done'), 1500); };
+    addEventListener('ftl-jump', jump); addEventListener('ftl-arrive', arrive);
+    return () => { clearTimeout(late); removeEventListener('ftl-jump', jump); removeEventListener('ftl-arrive', arrive); };
+  }, [progress]);
+  useEffect(() => { playMarch(sheet === 'start' && trip !== 'away'); }, [sheet, trip]);
 
   useEffect(() => {
     game.onEvent = (e) => {
@@ -235,6 +254,7 @@ export function App() {
     setSheet(null);
   };
   const resume = () => setSheet(null);
+  const sound = () => { setMuted(!saved.mute); play('decoded'); setSaved((s) => ({ ...s, mute: !s.mute })); };
 
   const pick = game.lastPick;
   const stamp = useMemo(() => pick && { id: pick.pickedId, correct: pick.correct, n: pick.requestId }, [pick]);
@@ -252,12 +272,12 @@ export function App() {
 
   return (
     <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.frank ? ' franking' : ''}${game.errorLeft ? ' crashed' : ''}`}>
-      <Bridge game={game} paused={!running} view={view} pulse={pulse} onStage={setStage} />
+      <Bridge game={game} paused={!running && trip !== 'landing'} view={view} pulse={pulse} onStage={setStage} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
         <button type="button" onClick={() => setSheet('codes')}>Codes</button>
-        <button type="button" aria-pressed={!saved.mute} onClick={() => { setMuted(!saved.mute); play('decoded'); setSaved((s) => ({ ...s, mute: !s.mute })); }}>
+        <button type="button" aria-pressed={!saved.mute} onClick={sound}>
           {saved.mute ? 'Sound off' : 'Sound on'}
         </button>
         <button type="button" onClick={() => setSheet('paused')}>Pause</button>
@@ -341,8 +361,8 @@ export function App() {
       {stage && <FrankView game={game} cutaway={stage.frank} paused={!running} onPause={() => setSheet('paused')} />}
       <Captions />
       {slip?.practice && paper}
-      {sheet && (
-        <div className={`sheet ${sheet}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : 'Ship Master'}>
+      {sheet && trip === 'done' && (
+        <div className={`sheet ${sheet}${ftl && !stats.calls && !practice.current ? ' landing' : ''}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : 'Ship Master'}>
           {sheet === 'codes' ? (
             <div className="card">
               <h2>Codes</h2>
@@ -363,9 +383,11 @@ export function App() {
             </div>
           ) : (
             <div className="card">
-              <div className="title"><h2>{sheet === 'start' ? 'Ship Master' : 'Paused'}</h2><Purse total={purse} /></div>
+              <div className="title"><h2>{sheet === 'start' ? 'Ship Master' : 'Paused'}</h2>
+                {sheet === 'start' && <button type="button" aria-pressed={!saved.mute} onClick={sound}>{saved.mute ? 'Sound off' : 'Sound on'}</button>}
+                <Purse total={purse} /></div>
               {sheet === 'start'
-                ? <p>Divers call from the surface in arrows. If you know the code, tap its tile in the rack. If not, enter it and the computer reveals the answer. Red explodes. Blue delivers. Good work pays in requisition slips.</p>
+                ? <p>Divers {ftl ? `on ${ftl.planet.name} call` : 'call from the surface'} in arrows. If you know the code, tap its tile in the rack. If not, enter it and the computer reveals the answer. Red explodes. Blue delivers. Good work pays in requisition slips.</p>
                 : <><p>This shift has earned {stats.earned.toLocaleString('en-US')} requisition slips.</p><button type="button" className="go" onClick={resume}>Resume</button></>}
               <h3>{sheet === 'start' ? 'Choose a shift' : 'Or start again'}</h3>
               {LEVELS.map((id) => (

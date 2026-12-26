@@ -15,6 +15,22 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
+<!-- The loading screen. It is up before the game itself has arrived, and src/boot/early.js runs it. -->
+<section id="ftl" aria-label="Loading">
+  <canvas id="ftl-sky" aria-hidden="true"></canvas>
+  <div class="ftl-title">
+    <img src="/src/scene/winged-skull.png" width="420" height="150" alt="">
+    <p>Ship Master</p>
+  </div>
+  <div id="ftl-map"></div>
+  <div class="ftl-target">
+    <h2 id="ftl-name"></h2>
+    <p id="ftl-sector"></p>
+    <p id="ftl-line"></p>
+  </div>
+  <button type="button" id="ftl-go" disabled><span>Charging FTL drive</span></button>
+</section>
+<script>/* early.js */</script>
 <div id="root"></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>
