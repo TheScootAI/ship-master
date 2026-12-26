@@ -16,7 +16,7 @@ export function verdictOn(r: RearmResult): { title: string; line: string } {
   return { title: 'Half loaded', line: `${loaded} of ${total} on. Still wanted: ${short(r)}.${oops}` };
 }
 
-/** The end of the line on the start screen. */
+/** The end of the line on the Codes screen. */
 export const stocked = (r: RearmResult): string => (r.seconds !== null ? `in ${r.seconds.toFixed(1)} s` : r.loaded ? `short of ${short(r)}` : 'and gone');
 
 /** Each kind from the side, nose to the right, in a box of 76 by 30: the same shape and colors as on the deck. */
