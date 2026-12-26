@@ -170,13 +170,16 @@ export class Pilot {
     for (const s of [-1, 1]) add(head, tinted(join([new T.TorusGeometry(0.0155, 0.0048, 10, 22).scale(0.75, 1.2, 1).rotateY(s * 1.15).translate(s * 0.0805, 0.002, -0.002), ball(0.0125, [s * 0.078, -0.002, 0.001], [0.5, 1.2, 0.9], 14)]), () => 0.3), skin);
     add(neck, loft(-0.12, 0.04, 8, 28, (y) => ({ w: 0.066 + (y < -0.05 ? 0.01 : 0), d: 0.066, z: -0.01 })), bare);
     // Eyes. Tired, but kind.
-    const white = cloth(0xe9e3da, 0.22), iris = cloth(0x4d7f9c, 0.25), pupil = cloth(0x070809, 0.1), lid = cloth(0xb97a5c, 0.6);
+    const white = cloth(0xe9e3da, 0.22), iris = cloth(0x4d7f9c, 0.25), pupil = cloth(0x070809, 0.1), lid = cloth(0xb97a5c, 0.6), lash = cloth(0x241812, 0.8), fold = cloth(0x8a5440, 0.8);
     for (const s of [-1, 1]) {
       const eye = new T.Group(), look = new T.Group();
       eye.position.set(s * 0.0305, 0.0105, 0.0715);
       add(look, new T.SphereGeometry(0.0145, 24, 18), white); add(look, new T.SphereGeometry(0.0147, 24, 8, 0, 6.2832, 0, 0.5).rotateX(Math.PI / 2), iris); add(look, new T.SphereGeometry(0.0149, 20, 6, 0, 6.2832, 0, 0.24).rotateX(Math.PI / 2), pupil);
       eye.add(look); this.balls.push(look);
       const up = add(eye, new T.SphereGeometry(0.0161, 26, 12, 0, 6.2832, 0, Math.PI / 2).scale(1.06, 1, 1), lid), low = add(eye, new T.SphereGeometry(0.0157, 26, 12, 0, 6.2832, Math.PI / 2, Math.PI / 2).scale(1.06, 1, 1), lid);
+      // A lash line along the edge, and the fold above it.
+      const rim = (r: number, y: number, thick: number) => new T.TorusGeometry(r, thick, 7, 26, Math.PI * 0.92).rotateX(Math.PI / 2).rotateY(-0.04 * Math.PI).scale(1.06, 1, 1).translate(0, y, 0);
+      for (const [g, m] of [[rim(0.0163, 0.0003, 0.00115), lash], [rim(0.0129, 0.0101, 0.0007), fold]] as const) { const q = new T.Mesh(g, m); up.add(q); }
       this.lids.push({ up, low }); head.add(eye);
       const brow = new T.Group(), r = new Rng(12 + s), locks: T.BufferGeometry[] = [];
       for (let i = 0; i < 16; i++) { const k = i / 15, x = s * (-0.018 + k * 0.042); locks.push(lock([x - s * 0.006, 0.0008 * r.next() - 0.002, 0.001], [x + s * 0.004, 0.004 + 0.003 * Math.sin(k * 3) + r.next() * 0.002, 0.004], [x + s * 0.013, 0.0015 - k * 0.004 + r.next() * 0.002, -0.001 - k * 0.003], 0.0028, 0.0012)); }
@@ -212,7 +215,7 @@ export class Pilot {
     for (let i = 0; i <= 30; i++) for (let k = 0; k <= 6; k++) { vis.push(...peakAt((i / 30 - 0.5) * 2.5, k / 6)); if (i < 30 && k < 6) { const n = i * 7 + k; vi.push(n, n + 1, n + 7, n + 1, n + 8, n + 7); } }
     const visor = new T.BufferGeometry(); visor.setAttribute('position', new T.Float32BufferAttribute(vis, 3)); visor.setIndex(vi); visor.computeVertexNormals();
     const shiny = cloth(0x101113, 0.16, 0.1); shiny.side = T.DoubleSide; add(cap, visor, shiny);
-    const crest = add(cap, badge(), gold); crest.position.set(0, 0.031, 0.119); crest.rotation.x = -0.28; crest.scale.setScalar(0.95);
+    const crest = add(cap, badge(), cloth(0xc08f2e, 0.62, 0.5)); (crest.material as T.Material).side = T.DoubleSide; crest.position.set(0, 0.031, 0.119); crest.rotation.x = -0.28; crest.scale.setScalar(0.95);
     cap.position.set(0, 0.073, 0.0); cap.rotation.x = -0.13; head.add(cap);
     const set = new T.Group();
     add(set, new T.TorusGeometry(0.098, 0.0055, 10, 40, Math.PI).scale(1, 1.38, 1).translate(0, 0.004, -0.014), black);

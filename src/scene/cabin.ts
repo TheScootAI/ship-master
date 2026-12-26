@@ -71,7 +71,7 @@ const pose = (right: Grip, left: Grip, gripRight: number, gripLeft: number, more
 
 /** One thing he does, and where its props are while he does it. */
 interface Act { pose: Pose; props: { group: T.Group; at: V3; turn?: V3; by: 'right' | 'left' }[] }
-interface Loose { group: T.Group; v: T.Vector3; spin: T.Vector3; held: boolean }
+interface Loose { group: T.Group; v: T.Vector3; spin: T.Vector3; held: boolean; by: 'right' | 'left' }
 
 export class Cabin {
   readonly scene = new T.Scene();
@@ -120,7 +120,7 @@ export class Cabin {
     sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.006; sun.shadow.radius = 3;
     this.hold.position.set(-0.3, 1.25, -2.2); this.outside.position.set(-0.2, 0.7, -4.2); this.fill.position.set(-0.22, 0.42, 1.05); this.alarm.position.set(0.42, 1.12, 0.35);
     this.props = { mug: this.buildMug(), saucer: this.buildSaucer(), bowl: this.buildBowl(), flakes: this.buildFlakes(), needles: this.buildNeedles(), uke: this.buildUke() };
-    for (const g of Object.values(this.props)) { g.visible = false; scene.add(g); this.loose.set(g, { group: g, v: new T.Vector3(), spin: new T.Vector3(), held: false }); }
+    for (const g of Object.values(this.props)) { g.visible = false; scene.add(g); this.loose.set(g, { group: g, v: new T.Vector3(), spin: new T.Vector3(), held: false, by: 'right' }); }
     this.buildShell(); this.buildDash(); this.buildHold(); this.buildLegs(); this.buildAir();
     this.now = this.flight(null, 0).pose;
   }
@@ -151,7 +151,7 @@ export class Cabin {
     const g = new T.Group(), R = 0.088, glass = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), water = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     const rimmed = float(1).sub(normalView.dot(positionViewDirection).abs()), shine = smoothstep(0.965, 0.985, normalView.dot(vec3(-0.45, 0.6, 0.66).normalize())); // the window, mirrored in it
     glass.colorNode = vec3(0.86, 0.95, 1); glass.opacityNode = rimmed.pow(3).mul(0.6).add(0.03).max(shine.mul(0.55));
-    water.colorNode = vec3(0.05, 0.36, 0.55); water.opacityNode = rimmed.pow(2).mul(0.3).add(0.3);
+    water.colorNode = vec3(0.05, 0.36, 0.55); water.opacityNode = rimmed.pow(2).mul(0.4).add(0.17);
     const shell = mesh(new T.SphereGeometry(R, 44, 30, 0, 6.2832, 0.62, 2.1), glass, g); shell.castShadow = false; shell.renderOrder = 3;
     const rim = mesh(new T.TorusGeometry(R * Math.sin(0.62), 0.0032, 10, 44).rotateX(Math.PI / 2).translate(0, R * Math.cos(0.62), 0), glass, g); rim.renderOrder = 3;
     const wet = mesh([new T.SphereGeometry(R * 0.965, 40, 20, 0, 6.2832, 1.12, 1.62), new T.CircleGeometry(R * 0.965 * Math.sin(1.12), 36).rotateX(-Math.PI / 2).translate(0, R * 0.965 * Math.cos(1.12), 0)], water, g); wet.castShadow = false; wet.renderOrder = 2;
@@ -338,7 +338,7 @@ export class Cabin {
 
   /** On the stick, as if he had never let go of it. */
   private flight(run: FrankRun | null, t: number): Act {
-    const roll = this.yoke.userData.roll as number ?? 0, at = (s: number): V3 => { const a = s * 0.133, b = 0.03; return [YOKE[0] + a * Math.cos(roll) - b * Math.sin(roll), YOKE[1] + a * Math.sin(roll) + b * Math.cos(roll), this.yoke.position.z]; };
+    const roll = this.yoke.userData.roll as number ?? 0, at = (s: number): V3 => { const a = s * 0.133, b = 0.03; return [YOKE[0] + a * Math.cos(roll) - b * Math.sin(roll), this.yoke.position.y + a * Math.sin(roll) + b * Math.cos(roll), this.yoke.position.z]; };
     const hands = [-1, 1].map((s) => around(at(s), [-s * 0.12 + Math.sin(roll) * 0.4, 0.28, 0.9], [-s, Math.sin(roll) * -s, -0.12], 0.034)), rush = run?.phase === 'rush', land = run?.phase === 'land';
     const look = -(this.yoke.userData.roll as number ?? 0);
     const p = pose(hands[0], hands[1], 1, 1, { lean: 0.05, nod: -0.05, look: look * 0.45, turn: look * 0.14, tilt: look * -0.12, shades: 1, brows: -0.45, smile: 0.05, lids: 0.1 });
@@ -390,22 +390,25 @@ export class Cabin {
     const t = run.time, dt = Math.min(0.1, Math.max(0, t - this.last)); this.last = t;
     // What is in his hands. He drops everything for the stick, and fishes it out from under the panel again.
     const want = run.phase === 'fly' && !run.flying ? run.chore : null;
-    if (want !== this.doing) { for (const l of this.loose.values()) if (l.held) { l.held = false; l.v.set((l.group.position.x < 0 ? -1 : 1) * 0.25, 0.75, 0.15); l.spin.set(3, 1, l.group.position.x < 0 ? 7 : -7); } this.doing = want; this.since = t; }
+    // Over his shoulder with it, except for the Admiral, who is set down.
+    if (want !== this.doing) { for (const l of this.loose.values()) if (l.held) { l.held = false; const out = l.by === 'right' ? -1 : 1; if (l.group === this.props.bowl) { l.v.set(0.1, -1.7, 0); l.spin.set(0, 0, 0); } else { l.v.set(out * 1.9, 0.9, -0.1); l.spin.set(4, 1, out * -11); } } this.doing = want; this.since = t; }
     const bend = Math.max(-1, Math.min(1, (run.onStick && run.phase === 'fly' ? (run.hand - run.x) * 0.3 : 0) + run.vx / 14)), rush = run.phase === 'rush' ? 1 : 0;
     const roll = (this.yoke.userData.roll as number ?? 0); this.yoke.userData.roll = roll + (-bend * 0.75 - roll) * (1 - Math.exp(-dt * 13));
-    (this.yoke.userData.wheel as T.Group).rotation.z = this.yoke.userData.roll; this.yoke.position.set(YOKE[0], YOKE[1], YOKE[2] + rush * 0.05);
+    (this.yoke.userData.wheel as T.Group).rotation.z = this.yoke.userData.roll; const down = this.yoke.userData.down as number ?? 0; this.yoke.userData.down = down + ((want ? 1 : 0) - down) * (1 - Math.exp(-dt * (want ? 9 : 26))); // it folds away while he has better things to do
+    this.yoke.position.set(YOKE[0], YOKE[1] - this.yoke.userData.down * 0.13, YOKE[2] + rush * 0.05 + this.yoke.userData.down * 0.05); this.yoke.rotation.x = this.yoke.userData.down * 0.5;
     const shock = run.phase === 'fly' && run.shaken, act = want ? this.act(want, t, run.progress[run.at] ?? 0, shock) : this.flight(run, t), age = t - this.since;
     const to = act.pose;
-    if (want && age < 0.36) { const dip = Math.sin((age / 0.36) * Math.PI) * 0.24; to.right[1] -= dip; to.left[1] -= dip; }
+    const goal = { right: [...to.right], left: [...to.left] }; // where the hands will be with it
+    if (want && age < 0.44) { const dip = Math.sin((age / 0.44) * Math.PI) ** 0.7 * 0.34; to.right[1] -= dip; to.left[1] -= dip; }
     if (run.time < run.hitAt + 0.7) { const j = Math.exp(-(t - run.hitAt) * 6); to.lift += 0.05 * j; to.nod += 0.3 * Math.sin((t - run.hitAt) * 26) * j; }
     blend(this.now, to, fresh ? 1 : 1 - Math.exp(-dt * (want ? 15 : 24)));
     this.now.gripRight = to.gripRight; this.now.gripLeft = to.gripLeft;
     const n = this.now; this.frank.pose(n, t);
     // Props go where the hands went.
     for (const p of act.props) {
-      const l = this.loose.get(p.group)!; if (!l.held && age > 0.14) { l.held = true; p.group.visible = true; }
+      const l = this.loose.get(p.group)!; if (!l.held && age > 0.2) { l.held = true; l.by = p.by; p.group.visible = true; }
       if (!l.held) continue;
-      const lag = p.by === 'right' ? [n.right, to.right] : [n.left, to.left]; p.group.position.set(p.at[0] + lag[0][0] - lag[1][0], p.at[1] + lag[0][1] - lag[1][1], p.at[2] + lag[0][2] - lag[1][2]); p.group.rotation.set(...(p.turn ?? [0, 0, 0]));
+      const lag = p.by === 'right' ? [n.right, goal.right] : [n.left, goal.left]; p.group.position.set(p.at[0] + lag[0][0] - lag[1][0], p.at[1] + lag[0][1] - lag[1][1], p.at[2] + lag[0][2] - lag[1][2]); p.group.rotation.set(...(p.turn ?? [0, 0, 0]));
     }
     for (const l of this.loose.values()) if (!l.held && l.group.visible) { l.v.y -= 9.8 * dt; l.group.position.addScaledVector(l.v, dt); l.group.rotation.x += l.spin.x * dt; l.group.rotation.z += l.spin.z * dt; if (l.group.position.y < -0.25) l.group.visible = false; }
     this.grown.value = run.list.includes('knit') ? run.progress[run.list.indexOf('knit')] : 0;

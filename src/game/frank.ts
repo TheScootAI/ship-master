@@ -128,7 +128,7 @@ export class FrankRun {
     }
     // The stick moves the ship, not faster than it can go, and it leans into it.
     if (this.held && this.push.x) this.steer(this.hand + this.push.x * SWERVE * dt);
-    const want = this.phase === 'fly' ? (this.onStick ? this.hand : this.x) : 0, to = Math.max(-SWERVE, Math.min(SWERVE, (want - this.x) * 7));
+    const want = this.phase === 'fly' ? (this.onStick ? this.hand : this.x) : this.phase === 'rush' ? this.dodge(dt, was) : 0, most = SWERVE * (this.phase === 'rush' ? 1.7 : 1), to = Math.max(-most, Math.min(most, (want - this.x) * 7));
     this.vx += (to - this.vx) * Math.min(1, dt * 11);
     this.x = Math.max(-SKY_LANE, Math.min(SKY_LANE, this.x + this.vx * dt));
     const pace = this.phase === 'rush' ? CRUISE * 7 : this.phase === 'land' ? 0 : CRUISE;
@@ -180,12 +180,21 @@ export class FrankRun {
 
   /** He is through his list, or out of time. Either way it is suddenly possible to go fast. */
   private finish(why: 'list-done' | 'time-up'): void {
-    this.peaks = this.peaks.filter((p) => p.at <= this.time);
     this.calls = this.calls.filter((c) => c.answered);
     for (const c of this.calls) c.offAt = Math.min(c.offAt, this.time);
     this.enter('rush');
     this.turnedAt = this.time;
     this.events.push(why);
+  }
+
+  /** In a hurry he turns out to be a very good pilot: he goes around whatever is still ahead. Returns where he is steering. */
+  private dodge(dt: number, was: number): number {
+    const next = this.peaks.find((p) => p.at > was);
+    if (!next) return 0;
+    const room = next.half + PELICAN_HALF + 0.3, side = Math.sign(this.x - next.x) || 1, to = next.x + side * room;
+    if (Math.abs(this.x - next.x) >= room - 0.35) next.at -= dt * (this.speed / CRUISE - 1); // clear of it, so it can come as fast as the rest
+    if (next.at <= this.time) this.events.push('peak-past');
+    return Math.abs(to) > SKY_LANE ? next.x - side * room : to;
   }
 
   /** Something always comes up: a mountain, or somebody on the radio. */

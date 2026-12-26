@@ -18,6 +18,9 @@ const WIDE = 3.2;
 const SEA = -30; // the top of the clouds, below the ship
 const PACE = 1.5; // how much faster the clouds go by than the game's meters
 const POOL = 5, SIDES = 14, WISPS = 26, FLECKS = 60, DUST = 34;
+const PUFFS = 26;
+/** Where the ramp turns, under the tail, and how far it has to turn to reach the ground. */
+const HINGE = [0, 0.28, 3.5] as const, RAMP_LONG = 4.5, RAMP_TURN = 0.55;
 const FEET = 1.8; // from the belly to the ground, with its feet down
 export const DIVERS = [0xd8433c, 0x3f7fe0, 0x43b04a, 0x9a55d8];
 
@@ -40,6 +43,33 @@ const washed = (color: Vec3, white: T.UniformNode<'float', number>, reach = 620)
   const dir = positionWorld.sub(cameraPosition).normalize(), far = positionView.length().div(reach);
   return vec4(mix(mix(color, air(dir), float(1).sub(far.pow(1.6).negate().exp())), vec3(0.86, 0.8, 0.74), white), 1);
 };
+
+/** Mountains around the landing zone, in a wide arc: sharp crests with worn valleys that run down from them. */
+function ridge(): T.BufferGeometry {
+  const ACROSS = 260, DEEP = 54, g = new T.PlaneGeometry(1, 1, ACROSS, DEEP), p = g.attributes.position;
+  const spot = (x: number, y: number) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+  const soft = (x: number, y: number) => { const a = Math.floor(x), b = Math.floor(y), u = smooth(0, 1, x - a), v = smooth(0, 1, y - b); return (spot(a, b) * (1 - u) + spot(a + 1, b) * u) * (1 - v) + (spot(a, b + 1) * (1 - u) + spot(a + 1, b + 1) * u) * v; };
+  const tall = (x: number, z: number) => {
+    let sum = 0, size = 0.56, step = 1 / 135, weight = 1;
+    // Bend the ground first, so the crests wander.
+    const u = x + 46 * (soft(x / 90, z / 90) - 0.5), v = z + 46 * (soft(x / 90 + 7, z / 90 + 3) - 0.5);
+    for (let i = 0; i < 5; i++) { const crest = (1 - Math.abs(2 * soft(u * step + i * 19, v * step + i * 7) - 1)) ** 2 * weight; sum += crest * size; weight = Math.min(1, crest * 1.7); size *= 0.5; step *= 2.07; }
+    return sum;
+  };
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.PI * (0.93 + (p.getX(i) + 0.5) * 1.02), k = p.getY(i) + 0.5, r = 210 + 330 * k, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    p.setXYZ(i, x, -12 + smooth(0, 0.55, k) * (0.35 + 0.65 * smooth(0.1, 0.7, soft(a * 2.6, 4))) * 178 * tall(x, z) + 14 * k, z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A piece of mountain. */
+function chunk(size: number, seed: number): T.BufferGeometry {
+  const g = new T.IcosahedronGeometry(size, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const k = 0.8 + 0.28 * Math.sin(p.getX(i) * 7 / size + seed) * Math.sin(p.getY(i) * 5 / size + seed * 2); p.setXYZ(i, p.getX(i) * k * 1.3, p.getY(i) * k * 0.8, p.getZ(i) * k); }
+  return toCreasedNormals(g, 0.5);
+}
 
 /** What there is to see outside: the Pelican from behind, a sea of clouds with mountains in it, and the place it lands. */
 export class Skies {
@@ -67,6 +97,9 @@ export class Skies {
   private shake = 0;
   private roll = 0;
   private hits = 0;
+  private smoke: { mesh: T.Mesh; at: T.Vector3; v: T.Vector3; born: number; size: number }[] = [];
+  private ramp = new T.Group();
+  private inside = uniform(0);
   private swing = 0;
 
   constructor() {
@@ -117,8 +150,16 @@ export class Skies {
     })();
     for (let i = 0; i < WISPS; i++) { const m = new T.Mesh(board, wisp); m.scale.set(34 + r.next() * 40, 5 + r.next() * 8, 1); m.renderOrder = 6; high.add(m); this.wisps.push({ mesh: m, x: (r.next() - 0.5) * 150, y: -19 + r.next() * 44, z: -(i / WISPS) * 420 }); }
     const chip = new T.MeshBasicNodeMaterial();
-    chip.fragmentNode = Fn(() => vec4(vec3(0.42, 0.4, 0.4).mul(light()), 1))();
-    for (let i = 0; i < FLECKS; i++) { const m = new T.Mesh(new T.TetrahedronGeometry(0.3 + r.next() * 0.7), chip); m.visible = false; scene.add(m); this.flecks.push({ mesh: m, at: new T.Vector3(), v: new T.Vector3(), born: -9 }); }
+    chip.fragmentNode = Fn(() => vec4(mix(vec3(0.2, 0.18, 0.18), vec3(0.62, 0.66, 0.74), smoothstep(0.1, 0.5, normalWorld.y.add(noise(positionLocal.xy, 1.3).r.sub(0.5)))).mul(light()), 1))();
+    for (let i = 0; i < FLECKS; i++) { const m = new T.Mesh(chunk(0.25 + r.next() ** 2 * 1.1, i), chip); m.visible = false; scene.add(m); this.flecks.push({ mesh: m, at: new T.Vector3(), v: new T.Vector3(), born: -9 }); }
+    // Snow and rock dust from a hit, and then what comes out of the engine that took it.
+    for (let i = 0; i < PUFFS; i++) {
+      const g = new T.PlaneGeometry(1, 1), n = new Float32Array(8);
+      g.setAttribute('mark', new T.BufferAttribute(n, 2)); // how solid, and how dark
+      const m = new T.Mesh(g, this.puffs()); m.visible = false; m.renderOrder = 9; m.frustumCulled = false; scene.add(m);
+      this.smoke.push({ mesh: m, at: new T.Vector3(), v: new T.Vector3(), born: -9, size: 1 });
+    }
+    this.gangway();
     this.ground(low);
     for (const [x, z] of [[-1.25, -3.1], [1.25, -3.1], [-0.95, 4.3], [0.95, 4.3]]) { // the legs it stands on
       const leg = new T.Mesh(mergeGeometries([new T.CylinderGeometry(0.1, 0.13, 1.5, 10).translate(0, -0.9, 0), new T.CylinderGeometry(0.42, 0.55, 0.16, 14).translate(0, -FEET + 0.08, 0)])!, new T.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.5 }));
@@ -131,7 +172,7 @@ export class Skies {
     cloud.fragmentNode = Fn(() => {
       const q = uv().sub(0.5).mul(2), edge = churn(uv().mul(0.5).add(positionWorld.xz.mul(0.02)));
       const life = attribute<'float'>('mark', 'float');
-      return vec4(vec3(0.3, 0.235, 0.17).mul(smokeLight(q.y.mul(0.5).add(0.6).clamp(0.1, 1))).mul(0.75), float(1).sub(smoothstep(0.15, 0.95, q.length().add(edge.mul(0.45)))).mul(life));
+      return vec4(vec3(0.3, 0.235, 0.17).mul(smokeLight(q.y.mul(0.5).add(0.6).clamp(0.1, 1))).mul(0.75), float(1).sub(smoothstep(0.15, 0.95, q.length().add(edge.mul(0.45)))).mul(life).mul(smoothstep(0, 2.4, positionWorld.y)).mul(smoothstep(9, 24, positionView.length()))); // thins out before it cuts into the sand, or into the camera
     })();
     for (let i = 0; i < DUST; i++) {
       const g = new T.PlaneGeometry(1, 1);
@@ -168,17 +209,17 @@ export class Skies {
     return v.z > 1 ? null : { x: v.x * 0.5 + 0.5, y: 0.5 - v.y * 0.5 };
   }
 
-  showEverything(): void { this.low.visible = this.high.visible = true; for (const q of [...this.peaks, ...this.sides]) q.mesh.visible = q.skirt.visible = true; for (const f of this.flecks) f.mesh.visible = true; }
+  showEverything(): void { this.low.visible = this.high.visible = true; for (const q of [...this.peaks, ...this.sides]) q.mesh.visible = q.skirt.visible = true; for (const f of [...this.flecks, ...this.smoke]) f.mesh.visible = true; }
 
   update(run: FrankRun, still: boolean): void {
-    if (run !== this.run) { this.run = run; this.last = run.time; this.far = 0; this.shake = this.roll = this.swing = 0; this.hits = 0; for (const p of this.peaks) p.of = null; for (const f of this.flecks) f.born = -9; }
+    if (run !== this.run) { this.run = run; this.last = run.time; this.far = 0; this.shake = this.roll = this.swing = 0; this.hits = 0; for (const p of this.peaks) p.of = null; for (const f of [...this.flecks, ...this.smoke]) f.born = -9; }
     const dt = Math.max(0, Math.min(0.1, run.time - this.last)), t = run.time, land = run.phase === 'land', rush = run.phase === 'rush', q = t - run.since;
     this.last = t;
     sunward.value.copy(SUN);
     this.high.visible = !land; this.low.visible = this.legs.visible = land;
     this.shake = Math.max(0, this.shake - dt * 2.2);
     // Into the cloud on the way down, and out of it over the landing zone.
-    this.white.value = rush ? smooth(1.75, 2.45, q) : land ? 1 - smooth(0, 0.75, q) : 1 - smooth(0, 0.7, t);
+    this.white.value = rush ? smooth(1.75, 2.45, q) : land ? 1 - smooth(0, 0.75, q) : Math.max(1 - smooth(0, 0.7, t), still ? 0 : 0.75 * (1 - smooth(0, 0.16, Math.abs(t - run.hitAt - 0.02))));
     if (land) this.touchDown(run, q, still); else this.cruise(run, dt, t, rush ? q : -1, still);
     this.camera.updateMatrixWorld();
   }
@@ -213,7 +254,8 @@ export class Skies {
       mesh.visible = skirt.visible = !!of && z < 34 && z > -420;
       if (!of || !mesh.visible) continue;
       // As wide at the ship's height as the rules say, so what looks clear is clear.
-      const tall = 62, base = (of.half * WIDE) / 0.47, up = smooth(-1, 0.35, t - of.seenAt - 0.2);
+      // Once hit, the top breaks off and the rest goes down into the clouds.
+      const since = of.hit ? t - of.at : 0, tall = 62 * (1 - 0.72 * smooth(0, 0.22, since)), base = (of.half * WIDE) / 0.47, up = smooth(-1, 0.35, t - of.seenAt - 0.2);
       mesh.scale.set(base, tall, base * 0.8); mesh.position.set(of.x * WIDE, SEA - 6 - (1 - up) * 30, z);
       skirt.position.set(of.x * WIDE, SEA + 7, z); skirt.scale.set(base, 24, base * 0.8);
     }
@@ -223,10 +265,10 @@ export class Skies {
       s.skirt.position.set(s.x, SEA + 7, z); s.skirt.scale.set(s.tall * 0.72, 26, s.tall * 0.7);
     }
     for (const w of this.wisps) { let z = (w.z + this.far * 1.25) % 420; if (z > 14) z -= 420; w.mesh.position.set(w.x + x * 0.3, w.y, z); }
-    this.scraps(t, dt, going);
+    this.scraps(t, dt, going); this.fume(t, dt, going, run);
 
     const jolt = still ? 0 : this.shake * 0.7 + fast * 0.22;
-    camera.position.set(x * 0.72 + jolt * Math.sin(t * 71), 7.2 + rise * 3 + jolt * Math.sin(t * 83) + fast * 1.4, 26 - fast * 1);
+    camera.position.set(x * 0.72 + jolt * Math.sin(t * 71), 7.2 + rise * 3 + jolt * Math.sin(t * 83) + fast * 1.4, 26 - fast * 1 + hurt * 5);
     camera.lookAt(x * 0.84, 1.4 + rise * 6 - smooth(1.2, 2.5, rush) * 8, -40);
     camera.rotateZ(-run.vx * 0.006);
     const fov = 40 + fast * 22;
@@ -241,11 +283,13 @@ export class Skies {
     ship.pose(1, 0, 1.2 - 0.9 * smooth(0.9, 2, q));
     ship.lamps.value = q % 1.1 < 0.12 ? 1 : 0.12;
     this.beamPower.value = 1 - smooth(0.7, 1.4, q);
-    const hatch = ship.group.localToWorld(new T.Vector3(0, 0, 6.5));
+    // The ramp comes down, and there is light inside.
+    this.ramp.rotation.x = run.rampOpen ** 2 * (3 - 2 * run.rampOpen) * RAMP_TURN; this.inside.value = smooth(0, 0.5, run.rampOpen);
+    ship.group.updateWorldMatrix(true, false);
     this.squad.forEach((p, i) => {
       // From behind their rock and up the ramp, as fast as legs go.
-      const k = smooth(0, 1, (q - 0.75 - i * 0.28) / 1.75), from = new T.Vector3(17 - i * 1.1, 0, 21 + (i % 2) * 2.4), to = hatch.clone().setY(0).add(new T.Vector3((i % 2) * 0.8 - 0.4, 0, 0));
-      const at = from.clone().lerp(to, k);
+      const k = smooth(0, 1, (q - 0.75 - i * 0.28) / 1.75), from = new T.Vector3(13.5 - i * 0.9, 0, 15.5 + (i % 2) * 1.6), foot = ship.group.localToWorld(new T.Vector3((i % 2) * 0.5 - 0.25, 0, HINGE[2] + 4.1)).setY(0), up = ship.group.localToWorld(new T.Vector3(0, HINGE[1], HINGE[2] + 0.3)), on = Math.max(0, (k - 0.74) / 0.26), to = on > 0 ? up : foot;
+      const at = on > 0 ? foot.clone().lerp(up, on) : from.clone().lerp(foot, k / 0.74);
       p.body.position.copy(at); p.body.rotation.y = Math.atan2(from.x - to.x, from.z - to.z);
       p.body.visible = k < 0.985;
       if (k > 0.001 && k < 1) p.sprint(q * 13 + i); else p.sprint(0);
@@ -258,17 +302,64 @@ export class Skies {
       const m = d.mesh.geometry.attributes.mark as T.BufferAttribute;
       (m.array as Float32Array).fill(Math.sin(age * Math.PI) * 0.62 * on); m.needsUpdate = true;
     }
-    for (const f of this.flecks) f.mesh.visible = false;
+    for (const f of [...this.flecks, ...this.smoke]) f.mesh.visible = false;
     const jolt = still ? 0 : Math.exp(-settle * 4) * (settle > 0 ? 0.3 : 0.05), t = run.time;
-    camera.position.set(19 - q * 0.35 + jolt * Math.sin(t * 77), 4.6 + jolt * Math.sin(t * 69), 25 - q * 0.6);
-    camera.lookAt(0.5, 3.8 + (1 - down) * 9, 0);
+    camera.position.set(17.6 - q * 0.5 + jolt * Math.sin(t * 77), 2.7 + jolt * Math.sin(t * 69), 15.2 - q * 0.3);
+    camera.lookAt(1.1, 2.7 + (1 - down) * 9, 1.6);
     if (this.lens !== 40) this.zoom(40);
   }
 
   private burst(t: number, x: number): void {
     const r = new Rng(Math.floor(t * 1000));
+    for (const s of this.smoke.slice(0, 15)) { s.born = t; s.size = 4 + r.next() * 5; s.at.set(x + (r.next() - 0.5) * 8, (r.next() - 0.3) * 8, -3 + r.next() * 5); s.v.set((r.next() - 0.5) * 22, 3 + r.next() * 12, 0); }
     for (const f of this.flecks) { f.born = t; f.at.set(x + (r.next() - 0.5) * 5, (r.next() - 0.4) * 6, -4 + r.next() * 6); f.v.set((r.next() - 0.5) * 34, r.next() * 24, (r.next() - 0.5) * 20); }
   }
+  /** Smoke with a mark on every corner: how solid it is, and how dark. */
+  private puffs(): T.Material {
+    if (this.puffy) return this.puffy;
+    const m = this.puffy = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), mark = attribute<'vec2'>('mark', 'vec2');
+    m.fragmentNode = Fn(() => {
+      const q = uv().sub(0.5).mul(2), edge = churn(uv().mul(0.45).add(mark.y.mul(3.1)));
+      return vec4(mix(vec3(0.78, 0.8, 0.86), vec3(0.075, 0.07, 0.07), mark.y).mul(smokeLight(q.y.mul(0.5).add(0.6).add(edge.mul(0.3)).clamp(0.1, 1))).mul(0.42), float(1).sub(smoothstep(0.1, 0.92, q.length().add(edge.mul(0.5)))).mul(mark.x));
+    })();
+    return m;
+  }
+  private puffy: T.MeshBasicNodeMaterial | null = null;
+  /** The cloud of a hit, and the trail after it. */
+  private fume(t: number, dt: number, going: number, run: FrankRun): void {
+    const { smoke, pelican: ship, camera } = this, since = t - run.hitAt, side = Math.sign(run.x - (run.peaks.filter((p) => p.hit).at(-1)?.x ?? 0)) || 1;
+    if (since >= 0 && since < 1.5 && dt > 0) { // from the engine on that side
+      const s = smoke.find((q) => t - q.born > 1.3 && q.size < 3.2) ?? null;
+      if (s && Math.floor(t * 22) !== Math.floor((t - dt) * 22)) { s.born = t; s.size = 1.5; s.at.copy(ship.group.localToWorld(new T.Vector3(-side * 4.7, 1.6, 2.4))); s.v.set(Math.sin(t * 40) * 1.5, 2.2 + Math.sin(t * 27), 0); }
+    }
+    smoke.forEach(({ mesh, at, v, born, size }) => {
+      const age = t - born, snow = size > 3.2, k = age / (snow ? 0.95 : 1.3);
+      mesh.visible = k >= 0 && k < 1; if (!mesh.visible) return;
+      at.addScaledVector(v, dt); at.z += going * (snow ? 0.2 : 0.3) * dt;
+      mesh.position.copy(at); mesh.quaternion.copy(camera.quaternion); mesh.scale.setScalar(size * (0.55 + k * 1.7));
+      const m = mesh.geometry.attributes.mark as T.BufferAttribute, solid = Math.min(1, k * 14) * (1 - k) ** 1.2 * (snow ? 0.95 : 0.8);
+      for (let i = 0; i < 4; i++) m.setXY(i, solid, snow ? 0.02 : 0.8);
+      m.needsUpdate = true;
+    });
+  }
+
+  /** The way in, under the tail: a lit opening and a ramp that covers it until it is let down. */
+  private gangway(): void {
+    const { ramp, inside } = this, steel = new T.MeshStandardMaterial({ color: 0x4b4f53, roughness: 0.6, metalness: 0.5 }), dark = new T.MeshStandardMaterial({ color: 0x1d2023, roughness: 0.8 }), yellow = new T.MeshStandardMaterial({ color: 0xd8a51e, roughness: 0.6 });
+    const add = (to: T.Object3D, m: T.Material, w: number, h: number, d: number, x: number, y: number, z: number) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d).translate(x, y, z), m); to.add(q); return q; };
+    add(ramp, steel, 1.9, 0.1, RAMP_LONG, 0, 0, RAMP_LONG / 2);
+    for (const s of [-1, 1]) { add(ramp, dark, 0.12, 0.16, RAMP_LONG, s * 0.95, 0.05, RAMP_LONG / 2); add(ramp, yellow, 0.1, 0.02, RAMP_LONG - 0.2, s * 0.8, 0.06, RAMP_LONG / 2); }
+    for (let i = 0; i < 9; i++) add(ramp, dark, 1.5, 0.05, 0.07, 0, 0.065, 0.4 + i * 0.46);
+    ramp.position.set(...HINGE); ramp.rotation.x = 0;
+    // A short box hangs under the tail, so that a squad fits through standing up.
+    const bay = new T.Group(), glow = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
+    glow.colorNode = Fn(() => mix(vec3(0.02, 0.022, 0.025), mix(vec3(0.5, 0.42, 0.3), vec3(2.1, 1.9, 1.55), smoothstep(0.15, 0.95, uv().y)).mul(smoothstep(0.5, 0.34, uv().x.sub(0.5).abs()).mul(0.6).add(0.4)), inside))();
+    const mouth = new T.Mesh(new T.PlaneGeometry(1.75, 1.62), glow); mouth.position.set(0, 1.05, 3.62); bay.add(mouth);
+    for (const s of [-1, 1]) { add(bay, steel, 0.12, 1.7, 1.5, s * 0.95, 1.05, 4.2); add(bay, yellow, 0.13, 1.7, 0.08, s * 0.95, 1.05, 4.97); }
+    add(bay, steel, 2.02, 0.12, 1.5, 0, 1.92, 4.2);
+    this.legs.add(ramp, bay);
+  }
+
   private scraps(t: number, dt: number, going: number): void {
     for (const f of this.flecks) {
       f.mesh.visible = t - f.born < 1.4;
@@ -318,8 +409,14 @@ export class Skies {
     const r = new Rng(9), shape = [3, 5, 8].map((s) => { const g = new T.IcosahedronGeometry(1, 5), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = 0.82 + 0.16 * Math.sin(x * 4 + s) * Math.sin(y * 5 + s * 2) + 0.1 * Math.sin(z * 9 + x * 7 + s); q.setXYZ(i, x * k, y * k * 0.7, z * k); } return toCreasedNormals(g, 0.6); });
     for (let i = 0; i < 42; i++) { const a = r.next() * 6.283, far = 13.5 + r.next() ** 1.6 * 80, s = 0.4 + r.next() ** 3 * (Math.sin(a) > -0.2 ? 1.1 : 4), q = new T.Mesh(shape[i % 3], stone); q.position.set(Math.cos(a) * far, 0.1, Math.sin(a) * far); if (q.position.x > 2 && q.position.x < 24 && q.position.z > 4) continue; q.scale.setScalar(s); q.rotation.y = r.next() * 6; low.add(q); }
     const range = new T.MeshBasicNodeMaterial();
-    range.fragmentNode = Fn(() => { const q = positionLocal, n = noise(vec2(q.x.add(q.z), q.y), 0.9), snow = smoothstep(0.5, 0.75, q.y.add(n.g.mul(0.3))); return washed(mix(mix(vec3(0.12, 0.12, 0.11), vec3(0.28, 0.24, 0.2), n.r), vec3(0.6, 0.64, 0.7), snow).mul(light(1, 0.1)), this.white, 520); })();
-    for (let i = 0; i < 11; i++) { const q = new T.Mesh(peak(60 + i), range), a = Math.PI * (1.02 + (i / 10) * 0.86), s = 90 + r.next() * 70; q.position.set(Math.cos(a) * 340, -14, Math.sin(a) * 340); q.scale.set(s * 1.3, s, s * 1.3); low.add(q); }
+    range.fragmentNode = Fn(() => {
+      const q = positionWorld, n = noise(q.xz.add(q.y.mul(0.7)), 46), fine = noise(q.xz.add(q.y), 13), flat = normalWorld.y;
+      const rock = mix(vec3(0.075, 0.07, 0.068), vec3(0.24, 0.2, 0.165), n.r.mul(0.65).add(fine.g.mul(0.35))), low = mix(rock, vec3(0.15, 0.135, 0.075), smoothstep(34, 8, q.y).mul(smoothstep(0.5, 0.8, flat)));
+      // Snow stays where it is high and not too steep.
+      const snow = smoothstep(0.5, 0.72, flat.add(fine.r.sub(0.5).mul(0.35))).mul(smoothstep(34, 74, q.y.add(n.g.sub(0.5).mul(40))));
+      return washed(mix(low, vec3(0.62, 0.66, 0.72), snow).mul(light(1, 0.1)), this.white, 560);
+    })();
+    low.add(new T.Mesh(ridge(), range));
   }
 
   /** The blue light a squad sends up when it has had enough. */

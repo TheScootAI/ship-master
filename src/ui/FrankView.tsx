@@ -10,7 +10,7 @@ const GAIN = 1.5; // the Pelican moves further than the thumb, so you never run 
 /** Everything on his list, and what the squad would call it. */
 const CHORES: Record<Chore, { name: string; doing: string; art: string }> = {
   tea: { name: 'Tea', doing: 'having a nice cup of Liber-tea', art: 'M5 9h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h2a2 2 0 0 1 0 5h-2M8 3c-1 1 1 2 0 3M12 3c-1 1 1 2 0 3' },
-  fish: { name: 'Feed fish', doing: 'feeding Admiral Bubbles', art: 'M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-4v8zM7.5 11h.01' },
+  fish: { name: 'Fish', doing: 'feeding Admiral Bubbles', art: 'M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-4v8zM7.5 11h.01' },
   knit: { name: 'Knit', doing: 'knitting scarves for the squad', art: 'M6 3h7v13H6zM6 7h7M6 11h7M7 16v3M9.5 16v3M12 16v3M16 3l5 17M21 3l-5 17' },
   song: { name: 'Anthem', doing: 'practicing the anthem', art: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 9 18zM19 16a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 19 16z' },
   nap: { name: 'Nap', doing: 'taking a nap', art: 'M4 5h7l-7 8h7M14 11h6l-6 8h6' },
@@ -26,12 +26,12 @@ export function landing(r: FlightResult): { title: string; line: string } {
 
 /** One line about the state of the flight, for the strip between the two views. */
 function news(run: FrankRun, helped: boolean): { text: string; tone: '' | 'call' | 'air' | 'peak' | 'fine' } {
-  const { call, danger } = run;
-  if (run.phase === 'leave') return { text: 'Pelican-1 is on its way. Any minute now.', tone: '' };
+  const { call, danger } = run, again = run.chore ? `${CHORES[run.chore].name} starts over.` : '';
+  if (run.phase === 'leave') return { text: 'A mech gets here in seconds. So why does an empty Pelican take 3 minutes?', tone: '' };
   if (run.phase === 'rush') return { text: run.left > 0 ? 'List done. Now he is in a hurry.' : 'Out of time. Now he is in a hurry.', tone: 'fine' };
   if (run.phase === 'land') return { text: 'Landed. He even manages to look out of breath.', tone: 'fine' };
-  if (run.time < run.caughtAt + 1.4 && run.caught.length) return { text: `${call?.diver ?? 'The squad'} saw everything.`, tone: 'air' };
-  if (run.time < run.hitAt + 1.2) return { text: 'That was a mountain.', tone: 'peak' };
+  if (run.time < run.caughtAt + 1.4 && run.caught.length) return { text: `${run.calls.filter((c) => c.caught).at(-1)?.diver ?? 'The squad'} saw everything. ${again}`, tone: 'air' };
+  if (run.time < run.hitAt + 1.2) return { text: `That was a mountain. ${again}`, tone: 'peak' };
   if (call) return run.onAir ? { text: `${call.diver} is watching. ${run.onStick ? 'Very professional.' : ''}`, tone: 'air' } : { text: run.flying ? `${call.diver} is calling. Keep holding.` : `${call.diver} is calling. Hold to look busy!`, tone: 'call' };
   if (danger && danger.eta < 2.6) return { text: run.flying ? 'Mountain! Drag to steer around it.' : 'Mountain! Hold and drag to steer.', tone: 'peak' };
   if (run.flying) return { text: 'Frank is flying. Let go, or his list never gets done.', tone: '' };
@@ -49,6 +49,7 @@ export function FrankView({ game, cutaway, paused, onPause }: Props) {
   const strip = useRef<HTMLParagraphElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const warning = useRef<HTMLElement>(null);
+  const video = useRef<HTMLDivElement>(null);
   const live = useRef({ game, paused });
   live.current = { game, paused };
   Object.assign(window, { flight: game.frank, cutaway }); // for tests/browser.mjs
@@ -86,11 +87,24 @@ export function FrankView({ game, cutaway, paused, onPause }: Props) {
       for (const [i, li] of [...list.current!.children].entries()) {
         const of = run.progress[i] ?? 0;
         (li as HTMLElement).style.setProperty('--done', of.toFixed(3));
-        li.classList.toggle('now', run.at === i && run.phase === 'fly'); li.classList.toggle('done', of >= 1); li.classList.toggle('busy', run.busy && run.at === i);
+        li.classList.toggle('now', run.at === i && run.phase === 'fly'); li.classList.toggle('done', of >= 1); li.classList.toggle('busy', run.busy && run.at === i); li.classList.toggle('lost', run.shaken && run.at === i && run.phase === 'fly');
       }
       const danger = run.phase === 'fly' ? run.danger : null, at = danger && danger.eta < 2.6 ? cutaway.skies.mark(danger.peak) : null, w = warning.current!;
       w.style.visibility = at ? 'visible' : 'hidden';
-      if (at) w.style.transform = `translate(${Math.max(26, Math.min(innerWidth - 26, at.x * innerWidth))}px, ${Math.max(100, Math.min(cutaway.seam * innerHeight - 60, at.y * cutaway.seam * innerHeight))}px)`;
+      if (at && danger) { // next to the mountain, pointing at the way around it
+        const side = Math.sign(run.x - danger.peak.x) || 1;
+        w.dataset.way = side > 0 ? 'right' : 'left';
+        w.style.transform = `translate(${Math.max(30, Math.min(innerWidth - 30, at.x * innerWidth + side * 74))}px, ${cutaway.seam * innerHeight * 0.42}px)`;
+      }
+      // The frame around a video call.
+      const call = run.phase === 'fly' ? run.call : null, v = video.current!, { x, y, w: wide, h: tall } = cutaway.frame;
+      v.style.visibility = call ? 'visible' : 'hidden';
+      if (call) {
+        v.style.cssText = `visibility: visible; left: ${x}px; top: ${y}px; width: ${wide}px; height: ${tall}px`;
+        v.dataset.state = run.onAir ? (call.caught ? 'caught' : 'fine') : 'ringing';
+        const label = v.lastElementChild!;
+        if (label.textContent !== call.diver) label.textContent = call.diver;
+      }
     };
     raf = requestAnimationFrame(frame);
     const measure = () => { cutaway.clear = innerHeight - list.current!.getBoundingClientRect().top + 8; };
@@ -123,7 +137,8 @@ export function FrankView({ game, cutaway, paused, onPause }: Props) {
     <div className="bench frank" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Fly Pelican-1 to the squad"
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onContextMenu={(e) => e.preventDefault()}>
       <div className="glass" aria-hidden="true" />
-      <b className="peak" ref={warning} aria-hidden="true">!</b>
+      <div className="video" ref={video} aria-hidden="true"><i /><b /></div>
+      <b className="peak" ref={warning} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h15M12 5l7 7-7 7" /></svg></b>
       <div className="top">
         <strong>Extraction</strong>
         <span className="clock"><b ref={clock}>3:00</b></span>

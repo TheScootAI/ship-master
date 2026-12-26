@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXTRACT_AFTER, EXTRACT_CLOCK, FLIGHT } from '../src/game/config';
-import { FrankRun, SKY_LANE } from '../src/game/frank';
+import { FrankRun, PELICAN_HALF, SKY_LANE } from '../src/game/frank';
 import { LINES } from '../src/ui/lines';
 import { Game } from '../src/game/game';
 import { mind } from './drive';
@@ -89,6 +89,23 @@ describe('an empty Pelican, and why it takes three minutes', () => {
     expect(g.lastFlight).not.toBeNull();
     expect(g.away).toBe(false);
   });
+});
+
+it('in a hurry he goes around the mountain that was still ahead', () => {
+  let met = 0;
+  for (const level of LEVELS) for (let seed = 0; seed < 200; seed++) {
+    const run = new FrankRun(level, seed, 'Almo');
+    until(run, () => run.phase === 'rush', () => mind(run));
+    const ahead = run.peaks.filter((p) => p.at > run.time), [next] = ahead, { dents } = run;
+    if (!next || !run.left) continue;
+    if (next.at - run.time < 0.45) continue; // that one he had already dealt with
+    met++;
+    until(run, () => next.at <= run.time || run.phase === 'land');
+    expect(run.phase, `${level} ${seed}`).toBe('rush');
+    expect(Math.abs(next.x - run.x), `${level} ${seed}`).toBeGreaterThan(next.half + PELICAN_HALF - 0.4);
+    expect(run.dents).toBe(dents);
+  }
+  expect(met).toBeGreaterThan(20);
 });
 
 describe('what is said on the way', () => {

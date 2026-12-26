@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import type { FrankRun } from '../game/frank';
 import { smooth } from './planet';
 import { Cabin } from './cabin';
+import { Caller } from './caller';
 import { Skies } from './skies';
 
 /** How much of the picture the sky keeps once the cabin camera is on. */
@@ -11,6 +12,7 @@ const SEAM = 0.37;
 export class Cutaway {
   readonly skies = new Skies();
   readonly cabin = new Cabin();
+  readonly caller = new Caller();
   /** Both views, drawn into one picture. */
   readonly picture = new T.RenderTarget(2, 2, { type: T.HalfFloatType, samples: 4 });
   /** Where the sky ends, 0 to 1 from the top. */
@@ -35,33 +37,41 @@ export class Cutaway {
     if (this.picture.width !== pw || this.picture.height !== ph) this.picture.setSize(pw, ph);
   }
 
-  showEverything(): void { this.skies.showEverything(); this.cabin.showEverything(); this.seam = SEAM; }
+  /** Where a video call goes, in page pixels: at the top left of the sky, under the clock. */
+  get frame(): { x: number; y: number; w: number; h: number } { const w = Math.round(Math.min(112, this.size.w * 0.27)); return { x: 14, y: Math.min(88, Math.round(this.size.h * 0.108)), w, h: Math.round(w / this.caller.camera.aspect) }; }
+
+  showEverything(): void { this.skies.showEverything(); this.cabin.showEverything(); this.caller.showEverything(); this.seam = SEAM; }
 
   update(run: FrankRun, still: boolean): void {
     // The cabin camera comes on while he still looks like a professional.
     const k = smooth(0.95, 1.5, run.time);
     this.seam = 1 - (1 - SEAM) * (still ? Math.round(k) : k);
-    this.skies.update(run, still); this.cabin.update(run, still);
+    this.skies.update(run, still); this.cabin.update(run, still); this.caller.update(run, still);
   }
 
   /** Draws the sky and then the cabin, each in its own part of the picture. */
   draw(renderer: T.WebGPURenderer): void {
     const { picture, skies, cabin, size: { w, h } } = this, W = picture.width, H = picture.height, cut = Math.round(H * this.seam);
-    const part = (y: number, tall: number) => { picture.viewport.set(0, y, W, tall); picture.scissor.set(0, y, W, tall); picture.scissorTest = true; };
+    const part = (y: number, tall: number, x = 0, wide = W) => { picture.viewport.set(x, y, wide, tall); picture.scissor.set(x, y, wide, tall); picture.scissorTest = true; };
     skies.resize(W / cut);
     renderer.setRenderTarget(picture);
     part(0, cut);
     renderer.render(skies.scene, skies.camera);
+    renderer.autoClearColor = false;
+    if (this.caller.open > 0) { // it opens from its middle
+      const { frame } = this, px = W / w, tall = frame.h * this.caller.open;
+      part(Math.round((frame.y + (frame.h - tall) / 2) * px), Math.max(1, Math.round(tall * px)), Math.round(frame.x * px), Math.round(frame.w * px));
+      renderer.render(this.caller.scene, this.caller.camera);
+    }
     if (cut < H - 1) {
       // It slides up from below: always the same picture, and only as much of it as fits.
       const whole = h * (1 - SEAM), frame = Math.max(120, whole - this.clear);
       cabin.resize(w / frame);
       cabin.camera.setViewOffset(w, frame, 0, 0, w, ((H - cut) / H) * h);
       part(cut, H - cut);
-      renderer.autoClearColor = false;
       renderer.render(cabin.scene, cabin.camera);
-      renderer.autoClearColor = true;
     }
+    renderer.autoClearColor = true;
     picture.viewport.set(0, 0, W, H); picture.scissor.set(0, 0, W, H); picture.scissorTest = false;
     renderer.setRenderTarget(null);
   }
