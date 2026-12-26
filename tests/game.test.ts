@@ -20,6 +20,7 @@ const PLAN: [string, string, string, number][] = [
   ['B-1 Supply Pack', 'blue', '↓←↓↑↑↓', 480],
   ['FX-12 Shield Generator Relay', 'blue', '↓↓←→←→', 90],
   ['A/MG-43 Machine Gun Sentry', 'blue', '↓↑→→↑', 90], // not in the plan: from the Helldivers Wiki
+  ['A/ARC-3 Tesla Tower', 'blue', '↓↑→↑←→', 120], // the same
 ];
 
 /** Plays until the wanted stratagem is the active request. */

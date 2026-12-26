@@ -17,6 +17,8 @@ import { Rack, type RackHandle } from './Rack';
 import { CartView } from './CartView';
 import { DrillView } from './DrillView';
 import { schooling } from './drill';
+import { WireView } from './WireView';
+import { charged } from './wire';
 import { LoadView } from './LoadView';
 import { packing } from './loading';
 import { Captions } from './Captions';
@@ -62,12 +64,13 @@ export function App() {
 
   useEffect(() => {
     game.onEvent = (e) => {
-      play(e, game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.active.entered.length);
+      play(e, game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.active.entered.length);
       comment(e, game);
       if (e === 'beat') return; // nothing on the screen waits for it
       if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.away) playLaunch(); }
       if (e === 'pod-away') playLaunch();
       if (e === 'run-done' && game.lastDrill && !practice.current && game.lastDrill.requestId === game.lastPick?.requestId) playLaunch();
+      if (e === 'run-done' && game.lastWire && !practice.current && game.lastWire.requestId === game.lastPick?.requestId) playLaunch();
       if (e === 'run-done' && practice.current) setSheet('start');
       if (e !== 'landed' && e !== 'dead-key') setFlash((f) => ({ kind: e, n: f.n + 1 }));
       redraw((n) => n + 1);
@@ -116,7 +119,7 @@ export function App() {
     if (!running) return;
     // During a mini-game the same keys steer for as long as they are held.
     const held = new Set<Arrow>();
-    const steer = () => { if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
+    const steer = () => { if (game.wire) game.wire.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.cart) game.cart.push = { x: +held.has('right') - +held.has('left'), y: 0 }; if (game.load) game.load.push = { x: +held.has('right') - +held.has('left'), y: +held.has('up') - +held.has('down') }; if (game.run) game.run.push = { x: +held.has('right') - +held.has('left'), y: +held.has('down') - +held.has('up') }; };
     const lift = (e: KeyboardEvent) => { const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir) { held.delete(dir); steer(); } };
     window.addEventListener('keyup', lift);
     const key = (e: KeyboardEvent) => {
@@ -140,6 +143,14 @@ export function App() {
       if (game.drill) { // from plate to plate, and shoot
         if (dir) { e.preventDefault(); game.drill.look(+(dir === 'right') - +(dir === 'left'), +(dir === 'up') - +(dir === 'down')); }
         else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { if (game.drill.eye) game.drill.shoot(game.drill.eye); else game.drill.look(0, 0); } }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
+      if (game.wire) { // pick a plug with the arrows, take it, and steer it
+        const { wire } = game;
+        if (dir) { e.preventDefault(); if (wire.held) { held.add(dir); steer(); } else if (!e.repeat && (dir === 'left' || dir === 'right')) wire.look(dir === 'left' ? -1 : 1); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (e.repeat) return; if (wire.held) wire.release(); else if (wire.eye) wire.take(wire.eye); else wire.look(); }
+        else if (e.key === 'Backspace') { e.preventDefault(); if (!e.repeat) wire.pullOut(); }
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
@@ -173,10 +184,10 @@ export function App() {
     setGame(newGame(level));
     setSheet(null);
   };
-  const rehearse = (what: StrikeKind | CargoId | 'drill') => {
+  const rehearse = (what: StrikeKind | CargoId | 'drill' | 'wire') => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
-    if (what === 'drill') g.practiceDrill(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
+    if (what === 'drill') g.practiceDrill(); else if (what === 'wire') g.practiceWire(); else if (what in CARGO) g.practiceLoad(what as CargoId); else g.practice(what as StrikeKind);
     practice.current = true;
     setGame(g);
     setSheet(null);
@@ -194,7 +205,7 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill ? ' drilling' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${game.away ? ' away' : ''}${game.drill ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running} view={view} pulse={pulse} onStage={setStage} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -226,7 +237,7 @@ export function App() {
             {game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
               : pick.correct
-              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : `${pick.seconds.toFixed(1)} s`}</>
+              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : `${pick.seconds.toFixed(1)} s`}</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}
@@ -274,6 +285,7 @@ export function App() {
 
       {stage && <CartView game={game} hall={stage.hall} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <DrillView game={game} range={stage.range} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <WireView game={game} workshop={stage.workshop} paused={!running} onPause={() => setSheet('paused')} />}
 
       <Captions />
       {sheet && (
@@ -316,14 +328,16 @@ export function App() {
                   ))}
                 </div>
                 <h3>Or practice getting a pod ready</h3>
-                <div className="practice">
+                <div className="practice thirds">
                   {([['machinegun', 'Machine Gun'], ['eat', 'EAT-17'], ['supplypack', 'Supply Pack']] as const).map(([id, label]) => (
                     <button key={id} type="button" className="level" data-load={id} onClick={() => rehearse(id)}><b>{label}</b></button>
                   ))}
                   <button type="button" className="level" data-drill onClick={() => rehearse('drill')}><b>Sentry</b></button>
+                  <button type="button" className="level" data-wire onClick={() => rehearse('wire')}><b>Tesla Tower</b></button>
                 </div>
                 {practice.current && game.lastLoad && <p className="last-run">Last pod: <b>{game.lastLoad.total - game.lastLoad.missing.length} of {game.lastLoad.total}</b> in, {packing(game.lastLoad)}.</p>}
                 {practice.current && game.lastDrill && <p className="last-run">Last sentry: <b>{game.lastDrill.taught} of {game.lastDrill.total} bots</b>{game.lastDrill.grudges.length ? `, ${schooling(game.lastDrill)}` : ', no divers'}.</p>}
+                {practice.current && game.lastWire && <p className="last-run">Last tower: <b>{game.lastWire.wired} of {game.lastWire.total} coils</b>, {game.lastWire.zaps === 1 ? '1 shock' : `${game.lastWire.zaps} shocks`}.</p>}
                 {practice.current && game.lastRun && <p className="last-run">Last run: <b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}.</p>}
               </>}
             </div>

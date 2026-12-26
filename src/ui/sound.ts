@@ -200,13 +200,26 @@ function chatter(shots: number): void {
   for (let i = 0; i < shots; i++) { rush(4600, 260, i * 0.048, 0.075, 0.5); tone(190, 62, i * 0.048, 0.06, 'square', 0.17); }
 }
 
+/** Mains hum with teeth: electricity going where it should not. */
+function buzz(at: number, len: number, level: number, f: number): void {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime + at, g = ctx.createGain(), chop = ctx.createGain(), wave = ctx.createOscillator();
+  wave.type = 'square'; wave.frequency.value = f * 0.31; chop.gain.value = 0.6;
+  const deep = ctx.createGain(); deep.gain.value = 0.4;
+  wave.connect(deep).connect(chop.gain);
+  for (const k of [1, 2.01, 5.03]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * k; o.connect(chop); o.start(t); o.stop(t + len + 0.02); }
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level * 0.5, t + 0.008); g.gain.setValueAtTime(level * 0.5, t + len * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  chop.connect(g).connect(out);
+  wave.start(t); wave.stop(t + len + 0.02);
+}
+
 /** The hatch bangs open and the pod rushes away. */
 export function playLaunch(): void {
   tone(95, 38, 0.05, 0.3, 'square', 0.2);
   rush(2600, 260, 0.1, 1.5, 0.3);
 }
 
-/** `step` is how many arrows are in, so a code climbs as you enter it. In the Airburst it is the beat, or the lane. */
+/** `step` is how many arrows are in, so a code climbs as you enter it. In the Airburst it is the beat, or the lane, and on a tower how many wires are in. */
 export function play(e: GameEvent, step = 0): void {
   switch (e) {
     case 'arrow': return tone(420 * 1.09 ** step, 400 * 1.09 ** step, 0, 0.09, 'triangle', 0.22);
@@ -263,6 +276,17 @@ export function play(e: GameEvent, step = 0): void {
     case 'solo-unknown': tone(700, 720, 0, 0.09, 'square', 0.05); return tone(720, 1250, 0.13, 0.16, 'square', 0.05); // "hm?"
     case 'trained': [660, 880].forEach((f, i) => tone(f, f, i * 0.1, 0.14, 'triangle', 0.15)); return;
     case 'sentry-packed': tone(260, 90, 0, 0.5, 'sawtooth', 0.06); rush(1700, 60, 0.45, 0.6, 0.6); return tone(92, 32, 0.45, 0.4, 'square', 0.26);
+    case 'wire-up': tone(1300, 900, 0, 0.03, 'square', 0.07); return rush(3400, 1200, 0, 0.07, 0.16);
+    case 'wire-back': return rush(900, 3200, 0, 0.26, 0.12); // the reel
+    case 'wire-in': rush(3000, 180, 0, 0.14, 0.5); tone(150, 60, 0, 0.16, 'square', 0.22); buzz(0.1, 0.34, 0.16, 100 + step * 14); return [0, 7, 12].forEach((n, i) => { const f = 330 * 2 ** ((step * 2 + n) / 12); tone(f, f, 0.12 + i * 0.05, 0.26, 'triangle', 0.1); }); // clunk, current, and a chord that climbs with every wire
+    case 'zap': buzz(0, 0.62, 0.5, 100); rush(9000, 700, 0, 0.3, 0.7); rush(7000, 2500, 0.34, 0.16, 0.3); return tone(1900, 55, 0.02, 0.5, 'sawtooth', 0.13);
+    case 'spark': buzz(0, 0.5, 0.1, 118); return rush(8000, 3000, 0, 0.12, 0.2);
+    case 'wire-hurry': [0, 1, 2, 2.5, 3, 3.25, 3.5, 3.75].forEach((t) => tone(740, 740, t, 0.09, 'square', 0.07)); return;
+    case 'mast-up': rush(1700, 90, 0, 0.4, 0.6); tone(120, 40, 0, 0.3, 'square', 0.24); tone(140, 420, 0.25, 0.9, 'sawtooth', 0.06); [0.45, 0.6, 0.75, 0.9, 1.05].forEach((t) => tone(1500, 1100, t, 0.03, 'square', 0.07)); return tone(90, 900, 1, 0.75, 'sawtooth', 0.09); // the hatch shuts, the mast goes up, and it charges
+    case 'bolt': case 'bolt-diver': rush(11000, 60, 0, 1, 0.9); buzz(0, 0.4, 0.5, 90); tone(78, 26, 0, 0.8, 'square', 0.28); if (e === 'bolt-diver') tone(420, 1100, 0.12, 0.5, 'sawtooth', 0.05); return;
+    case 'fizzle': buzz(0, 0.12, 0.1, 100); buzz(0.25, 0.08, 0.07, 90); return tone(300, 60, 0.4, 0.7, 'triangle', 0.12);
+    case 'wire-done': [660, 880].forEach((f, i) => tone(f, f, i * 0.1, 0.14, 'triangle', 0.15)); return;
+    case 'tower-packed': tone(260, 90, 0, 0.5, 'sawtooth', 0.06); rush(1700, 60, 0.45, 0.6, 0.6); return tone(92, 32, 0.45, 0.4, 'square', 0.26);
     case 'hatch': rush(1700, 60, 0, 0.75, 0.8); tone(92, 30, 0, 0.5, 'square', 0.32); [0.2, 0.27].forEach((t) => rush(5000, 1200, t, 0.05, 0.25)); return rush(6500, 3500, 0.34, 0.5, 0.12); // shut, bolted, and the pressure seals
     case 'cart-go': [1180, 1480].forEach((f, i) => tone(f, f * 1.02, i * 0.13, 0.11, 'square', 0.07)); return rush(900, 200, 0, 0.3, 0.3); // a whistle, and off
     case 'cart-bump': rush(3200, 90, 0, 0.4, 0.7); tone(140, 48, 0, 0.26, 'square', 0.26); [0.09, 0.17, 0.3].forEach((t, i) => tone(900 - i * 170, 520, t, 0.05, 'square', 0.08)); return;

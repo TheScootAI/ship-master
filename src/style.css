@@ -185,6 +185,13 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .eye { position: absolute; left: 0; top: 0; border: 3px solid var(--lit); border-radius: 6px; box-shadow: 0 0 10px #000; opacity: 0; pointer-events: none; }
 .bench.drill .verdict { border-color: #6fd65a; inset: 34% 0 auto; margin-inline: auto; translate: none; max-width: calc(100% - 40px); animation: rise .25s .4s ease-out backwards; } .bench.drill .verdict.bad { border-color: #ff6a4d; }
 .drilling.console > .caption { top: auto; right: 0; max-width: min(calc(100% - 28px), 560px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 48px); }
+/* The Tesla Tower: plugs to drag, and a shock for every mistake. */
+.bench.wire .bottom strong { min-width: 92px; } .wire .oops { color: #ff8468; font-weight: 700; } .testing .time, .testing .clock { visibility: hidden; }
+.burns, .zap { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .zap { opacity: 0; background: radial-gradient(#dff2ff, #6db7ff); }
+.jolted .top, .jolted .bottom { animation: tear .46s steps(1) both; }
+@keyframes tear { 0% { transform: translate(9px, -3px) skewX(9deg); color: #9fd6ff; } 18% { transform: translate(-12px, 2px) skewX(-12deg); } 36% { transform: translate(6px, 1px) skewX(5deg); color: #fff; } 60% { transform: translate(-3px, 0) skewX(-3deg); } 80% { transform: none; } }
+.bench.wire .verdict { border-color: #6cc4ff; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 62px); margin-inline: auto; translate: none; max-width: calc(100% - 40px); } .bench.wire .verdict.bad { border-color: #ff6a4d; }
+.wiring.console > .caption { top: auto; right: 0; max-width: min(calc(100% - 28px), 560px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 52px); }
 @keyframes call { from { opacity: 0; margin-top: 12px; } 12%, 65% { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -8px; } }
 /* The backpack: a cart to steer through the hall, and a computer that wants to be sure. */
 .console > .cart { cursor: ew-resize; } .cart .dark { position: absolute; inset: 0; background: #050708; opacity: 0; }
