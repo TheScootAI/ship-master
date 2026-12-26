@@ -256,7 +256,9 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .way { position: absolute; top: 34%; right: 16px; width: 52px; animation: nudge .7s ease-in-out infinite alternate; } .way.left { right: auto; left: 16px; scale: -1 1; }
 .way svg { display: block; } .way path { fill: none; stroke: #ff6a4d; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 5px #000); }
 @keyframes nudge { to { transform: translateX(8px); } }
-.tag.biggest { --c: 255 214 70; }
+.tag.biggest, .tag.quarry { --c: 255 214 70; }
+.strike.precision { cursor: default; touch-action: none; } .strike.precision .bottom { padding-bottom: 128px; }
+.drop.fire { left: 0; right: 0; margin-inline: auto; bottom: max(18px, env(safe-area-inset-bottom)); width: 116px; height: 116px; font-size: 31px; }
 .verdict { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: calc(100% - 40px); padding: 14px 24px; text-align: center; background: #0a0d0de0; border-block: 3px solid var(--red); animation: rise .25s ease-out; }
 .verdict.low { margin-bottom: 64px; } .eagle .verdict.low { margin-bottom: 84px; }
 @media (max-height: 480px) { .drop { width: 88px; height: 88px; font-size: 21px; } .tell, [data-leg=drop] .tell { font-size: 20px; top: auto; right: auto; bottom: 50px; left: max(18px, env(safe-area-inset-left)); max-width: 210px; text-align: left; } .eagle .verdict.low { margin-bottom: 12px; padding-block: 8px; } }

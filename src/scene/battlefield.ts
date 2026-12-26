@@ -3,13 +3,14 @@ import { Fn, attribute, cameraViewMatrix, float, fog, instanceColor, max, mx_noi
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Strike } from '../game/game';
 import { LaserRun } from '../game/laser';
+import { FALL, PrecisionRun, hitReach } from '../game/precision';
 import { RailRun, sizeOf } from '../game/rail';
 import { BeatRun } from '../game/beat';
 import { GatlingRun, type Hit } from '../game/gatling';
 import { RhythmRun, type Burst } from '../game/rhythm';
 import { EagleRun } from '../game/eagle';
 import { FLIGHT, SalvoRun } from '../game/salvo';
-import { BOTS, type Bot, type BotKind } from '../game/skirmish';
+import { BOTS, INTRO, type Bot, type BotKind } from '../game/skirmish';
 import { Rng } from '../game/rng';
 import { DIVER, MODELS, bodyMaterial, sunward, type BotModel } from './bots3d';
 import { armor, haze, hazeOver, metal, ragged, scraps, sky, smokeLight } from './daylight';
@@ -23,7 +24,7 @@ const TILT = 0.36; // how far the gunship looks off straight-down, in radians
 const MAX_PER_KIND = 28;
 const CHUNKS = 300, SPARKS = 760, SMOKE = 340, TRACERS = 26, TRACER = 0.07, SHADES = 64, FALLING = 3;
 const TRACE = new T.Color(3, 2.6, 2.2), TRACE_DAY = new T.Color(4, 1.1, 0.25);
-const RED = new T.Color(1.5, 0.3, 0.1), GONE = new T.Color(0.09, 0.09, 0.09);
+const RED = new T.Color(1.5, 0.3, 0.1), GONE = new T.Color(0.09, 0.09, 0.09), SIGHT = new T.Color(1.6, 0.1, 0.05), QUARRY = new T.Color(1.5, 1.05, 0.16);
 /** Squad colors by place: 1 red, 2 blue, 3 green, 4 purple. The tags use the same ones, in style.css. */
 const PLAYER = [new T.Color(1.5, 0.05, 0.09), new T.Color(0.1, 0.5, 1.9), new T.Color(0.1, 1.2, 0.12), new T.Color(0.85, 0.14, 1.8)];
 
@@ -134,6 +135,11 @@ export class Battlefield {
   private reach: T.Mesh; // how wide a shell would hit, around the pointer
   private bolt: T.Mesh;
   private boltPower = uniform(0);
+  private sight = new T.Group(); // the Precision Strike's floating sight, and the brackets on what it is for
+  private sightRing!: T.Mesh;
+  private sightColor = new T.MeshBasicMaterial({ color: SIGHT.clone(), transparent: true, depthTest: false, depthWrite: false, fog: false });
+  private quarry = new T.Group();
+  private smolder = 0;
   private answer = new T.Group(); // around the one the railcannon should have hit
   private craters = 0;
   private flying = false; // behind Eagle-1, much closer to it all than the gunship
@@ -318,6 +324,21 @@ export class Battlefield {
     this.bolt.renderOrder = 6;
     this.answer.add(flat(new T.RingGeometry(1.2, 1.3, 48), mark(new T.Color(1.5, 1.35, 0.4))));
     scene.add(this.reach, this.bolt, this.answer);
+
+    // The Precision Strike: cross hairs with a gap in the middle, inside a dashed ring as wide as the blast.
+    const lines = (w: number, from: number, to: number) => [0, 1, 2, 3].map((k) => new T.PlaneGeometry(w, to - from).translate(0, (from + to) / 2, 0).rotateZ((k * Math.PI) / 2));
+    const hairs = (grow: number) => mergeGeometries([new T.RingGeometry(1.45 - grow, 1.76 + grow, 48), new T.CircleGeometry(0.26 + grow, 16), ...lines(0.3 + grow * 2, 2.2 - grow, 4.2 + grow)])!;
+    const under = flat(hairs(0.13), shadeMat);
+    under.renderOrder = 8;
+    this.sightRing = flat(dashes(16, 0.94), this.sightColor);
+    this.sight.add(under, flat(hairs(0), this.sightColor), this.sightRing);
+    const amber = mark(QUARRY);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) for (const [w, d] of [[0.42, 0.09], [0.09, 0.42]]) {
+      const bar = flat(new T.PlaneGeometry(w, d), amber);
+      bar.position.set(sx * (1 - w / 2), 0, sz * (1 - d / 2));
+      this.quarry.add(bar);
+    }
+    scene.add(this.sight, this.quarry);
   }
 
   /** Fits the whole field between the readouts, for a page of this many pixels. */
@@ -365,7 +386,7 @@ export class Battlefield {
   showEverything(): void {
     this.flight.group.visible = this.terrain.outlands.group.visible = true;
     for (const c of this.crowds.values()) this.show(c, 1);
-    for (const o of [this.beam, this.spot, this.bolt, this.reach, this.answer, this.leash, this.charge, this.aim, this.tracers, ...this.rings.map((q) => q.mesh), ...this.shells.flatMap((q) => [q.mark, q.closing, q.body])]) o.visible = true;
+    for (const o of [this.beam, this.spot, this.bolt, this.reach, this.answer, this.sight, this.quarry, this.leash, this.charge, this.aim, this.tracers, ...this.rings.map((q) => q.mesh), ...this.shells.flatMap((q) => [q.mark, q.closing, q.body])]) o.visible = true;
   }
 
   update(run: Strike, still: boolean): void {
@@ -453,24 +474,28 @@ export class Battlefield {
 
   /** The 380's marks, falling shells and shock rings. */
   private poseShells(run: Strike, t: number): void {
-    const falling = run instanceof SalvoRun ? run.shells : [];
+    const one = run instanceof PrecisionRun ? run : null, falling: { x: number; y: number; landsAt: number }[] = run instanceof SalvoRun ? run.shells : one?.shot && !one.landed ? [one.shot] : [];
+    const radius = run instanceof SalvoRun || run instanceof PrecisionRun ? run.radius : 0, flight = one ? FALL : FLIGHT;
     const lean = new T.Vector3(0, 1, 0).applyEuler(this.beam.rotation);
     this.shells.forEach(({ mark, closing, body }, i) => {
       const s = falling[i];
       mark.visible = closing.visible = !!s;
       body.visible = false;
-      if (!s || !(run instanceof SalvoRun)) return;
-      const at = this.place(run, s.x, s.y, 0.4), left = s.landsAt - t, p = 1 - left / FLIGHT;
+      if (!s) return;
+      const at = this.place(run, s.x, s.y, 0.4), left = s.landsAt - t, p = 1 - left / flight;
+      mark.visible = !one; // it has its own
       mark.position.copy(at); closing.position.copy(at);
       const pop = 1 + 0.35 * Math.max(0, 1 - p * 8);
-      mark.scale.set(run.radius * pop, 1, run.radius * pop);
-      const c = run.radius * (0.16 + 1.35 * (1 - p) ** 1.2);
+      mark.scale.set(radius * pop, 1, radius * pop);
+      const c = radius * (0.16 + 1.35 * (1 - p) ** 1.2);
       closing.scale.set(c, 1, c);
       const up = left * 135;
       body.visible = up < 95;
+      body.scale.setScalar(one ? 1.7 : 1);
       body.position.copy(at).addScaledVector(lean, up);
-      if (body.visible) for (let k = 0; k < 2; k++) this.sparks.add({ x: body.position.x + lean.x * (5 + k * 1.2), y: body.position.y + lean.y * (5 + k * 1.2), z: body.position.z + lean.z * (5 + k * 1.2), life: 0.28, size: 1.5, grow: -0.6, r: 1.5, g: 0.62, b: 0.2 });
+      if (body.visible) for (let k = 0; k < 2; k++) this.sparks.add({ x: body.position.x + lean.x * (5 + k * 1.2), y: body.position.y + lean.y * (5 + k * 1.2), z: body.position.z + lean.z * (5 + k * 1.2), life: 0.28, size: one ? 2.6 : 1.5, grow: -0.6, r: 1.5, g: 0.62, b: 0.2 });
     });
+    if (one?.landed) this.crater(one, t);
     if (run instanceof SalvoRun) for (; this.craters < run.landed.length; this.craters++) this.bang(run, run.landed[this.craters].x, run.landed[this.craters].y, run.radius, t);
     for (const q of this.rings) { q.age.value = Math.min(1, (t - q.born) / 0.75); q.mesh.visible = q.age.value < 1; }
   }
@@ -493,6 +518,29 @@ export class Battlefield {
       const a = d.next() * 6.283, s = 5 + d.next() * 11;
       this.chunks.add({ x: at.x, y: at.y + 0.6, z: at.z, vx: Math.cos(a) * s, vy: 9 + d.next() * 14, vz: Math.sin(a) * s, life: 60, size: (0.16 + d.next() ** 2 * 0.4) * (this.flying ? 0.6 : 1), heat: d.next() < 0.3 ? 1.4 : 0.12, ...this.ember(), spin: 6 + d.next() * 9, fall: 26 });
     }
+  }
+
+  /** The one big shell: everything a 380 does and then some, and a hole that goes on burning. */
+  private crater(run: PrecisionRun, t: number): void {
+    const { x, y } = run.shot!, at = this.place(run, x, y, 0), d = this.dice, since = t - run.shot!.landsAt;
+    if (!this.craters) {
+      this.craters = 1;
+      this.bang(run, x, y, run.radius * 1.15, t);
+      this.shake = 2.1;
+      this.flash.value = 1;
+      this.terrain.laserOn.value = 6;
+      this.ring(at, run.radius * 4.6, t + 0.06);
+      for (let i = 0; i < 70; i++) { // a crown of white-hot dirt
+        const a = d.next() * 6.283, s = 14 + d.next() * 30;
+        this.sparks.add({ x: at.x, y: at.y + 1, z: at.z, vx: Math.cos(a) * s, vy: 10 + d.next() * 26, vz: Math.sin(a) * s, life: 0.5 + d.next() * 0.9, size: 0.4 + d.next() * 0.4, fall: 30, drag: 1.1, r: 2.8, g: 1.7, b: 0.8, streak: true });
+      }
+      for (let i = 0; i < 3; i++) this.fuses.push({ at: t + 0.09 + i * 0.09, where: at.clone().add(new T.Vector3((d.next() - 0.5) * run.radius, 1.5 + i * 2, (d.next() - 0.5) * run.radius)), size: run.radius * (0.42 - i * 0.07) });
+    }
+    if (since > 2.6 || t <= this.smolder) return;
+    this.smolder = t + 0.03;
+    const a = d.next() * 6.283, out = Math.sqrt(d.next()) * run.radius * 0.45, hot = Math.exp(-since * 1.2);
+    this.smoke.add({ x: at.x + Math.cos(a) * out, y: at.y + 1, z: at.z + Math.sin(a) * out, vx: 1.2 + d.next(), vy: 7 + d.next() * 5, vz: -1.5 - d.next() * 2, life: 1.3 + d.next() * 1.2, size: 1.8, grow: 4.5, drag: 1.1, r: 0.2 + hot * 0.5, g: 0.17 + hot * 0.2, b: 0.15 + hot * 0.05 });
+    this.sparks.add({ x: at.x + Math.cos(a) * out, y: at.y + 0.5, z: at.z + Math.sin(a) * out, vy: 3 + d.next() * 4, life: 0.3 + d.next() * 0.4, size: 1 + d.next(), r: 1.6 * hot + 0.3, g: 0.55 * hot + 0.06, b: 0.12 * hot });
   }
 
   /** One gatling round hitting the ground: a snap of light, a spurt of dirt and a small scar. */
@@ -569,7 +617,7 @@ export class Battlefield {
     this.seen.clear();
     this.burnedSeen.clear();
     this.fuses = [];
-    this.craters = this.incoming = 0;
+    this.craters = this.incoming = this.smolder = 0;
     for (const q of this.rings) q.born = -9;
     this.shake = this.power.value = this.flash.value = this.terrain.laserOn.value = 0;
     this.dice = new Rng(run.seed);
@@ -744,7 +792,7 @@ export class Battlefield {
 
   private marks(run: Strike, t: number): void {
     const rail = run instanceof RailRun ? run : null, picked = rail?.picked;
-    this.aim.visible = picked ? !run.ended : !run.ended && (run.kind === 'laser' || (this.pointer && !(run instanceof BeatRun || run instanceof EagleRun)));
+    this.aim.visible = picked ? !run.ended : !run.ended && (run.kind === 'laser' || (this.pointer && !(run instanceof BeatRun || run instanceof EagleRun || run instanceof PrecisionRun)));
     this.aim.position.copy(this.place(run, run.aim.x, run.aim.y, 0.4));
     // The railcannon's marker snaps shut around whatever was picked.
     const snap = picked ? sizeOf(picked) * 0.95 * (1 + 2.2 * Math.max(0, 1 - (t - rail!.firedAt) / 0.18)) : 1;
@@ -753,6 +801,19 @@ export class Battlefield {
     if (run instanceof SalvoRun) { this.reach.position.copy(this.aim.position); this.reach.scale.set(run.radius, 1, run.radius); }
     this.answer.visible = !!rail && !!picked && picked !== rail.largest && t > rail.hitAt + 0.5;
     if (rail) { this.answer.position.copy(this.place(run, rail.largest.x, rail.largest.y, 0.4)); this.answer.scale.setScalar(sizeOf(rail.largest) * 1.05); }
+    const one = run instanceof PrecisionRun && !run.landed ? run : null;
+    this.sight.visible = this.quarry.visible = !!one;
+    if (one) {
+      const on = one.on || !!one.shot, wide = hitReach(one.target) * (1.02 + 0.05 * Math.sin(t * 7)) * (1 + 1.6 * Math.max(0, 1 - t / INTRO) ** 2);
+      this.sight.position.copy(this.place(run, run.aim.x, run.aim.y, 0.5));
+      this.sightColor.color.copy(on ? QUARRY : SIGHT);
+      const pop = one.shot ? 1 + 0.5 * Math.max(0, 1 - (t - one.shot.firedAt) / 0.15) : 1;
+      this.sight.scale.set(pop, 1, pop);
+      this.sightRing.scale.set(one.radius, 1, one.radius);
+      this.sightRing.rotation.y = -t * 0.7;
+      this.quarry.position.copy(this.place(run, one.target.x, one.target.y, 0.4));
+      this.quarry.scale.set(wide, 1, wide);
+    }
     this.boxes.forEach(({ group, mat }, i) => {
       const d = run.divers[i];
       group.position.copy(this.place(run, d.x, d.y, 0.4));
