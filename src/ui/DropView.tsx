@@ -18,7 +18,7 @@ const TIPS = [
 interface Props {
   clip: { time: number };
   /** They are down, or you did not want to wait for it. */
-  onDone: () => void;
+  onDone: (skipped: boolean) => void;
 }
 
 /** What is written over the drop: who is in which pod, a page of the manual, and a tap to skip. Its sounds come from here too. */
@@ -37,18 +37,18 @@ export function DropView({ clip, onDone }: Props) {
         if (cue === 'press') announce('podsaway'); else if (cue === 'burn') announce('plunge');
       }
       if (at !== from) setStep(at);
-      if (clip.time >= SHOTS.end) return done.current();
+      if (clip.time >= SHOTS.end) return done.current(false);
       raf = requestAnimationFrame(loop);
     };
     loop();
-    const key = (e: KeyboardEvent) => { if (['Enter', ' ', 'Escape'].includes(e.key) && !e.repeat && clip.time > 0.4) { e.preventDefault(); done.current(); } };
+    const key = (e: KeyboardEvent) => { if (['Enter', ' ', 'Escape'].includes(e.key) && !e.repeat && clip.time > 0.4) { e.preventDefault(); done.current(true); } };
     addEventListener('keydown', key);
     return () => { cancelAnimationFrame(raf); removeEventListener('keydown', key); if (clip.time < SHOTS.end) hushDrop(); };
   }, [clip]);
   const past = (at: number) => CUES.slice(0, step).some(([t]) => t >= at);
   const shot = past(SHOTS.brake) ? 'fall' : past(SHOTS.burn) ? 'burn' : past(LEAVES[0]) ? 'away' : 'bridge';
   return (
-    <button type="button" className={`plunge ${shot}`} onClick={() => { if (clip.time > 0.4) onDone(); }} aria-label="Skip the drop">
+    <button type="button" className={`plunge ${shot}`} onClick={() => { if (clip.time > 0.4) onDone(true); }} aria-label="Skip the drop">
       <span className="skip">Tap to skip</span>
       <span className="pods">
         {SQUAD.slice(0, 4).map((name, i) => (

@@ -74,7 +74,7 @@ export function App() {
   const played = useRef<string | null>(null), waiting = useRef<Game | null>(null);
   const opened = useRef(false);
   /** On the way here: behind the loading screen, in the jump, on the bridge with the squad still in its pods, watching them go down, and then the menu. */
-  const [trip, setTrip] = useState<'away' | 'jumping' | 'ready' | 'dropping' | 'done'>(ftl ? 'away' : 'done');
+  const [trip, setTrip] = useState<'away' | 'jumping' | 'ready' | 'dropping' | 'home' | 'done'>(ftl ? 'away' : 'done');
   const clip = useRef<{ time: number } | null>(null);
   const [landed, setLanded] = useState(false);
   const running = sheet === null;
@@ -97,7 +97,7 @@ export function App() {
     if (!ftl) return;
     const late = setTimeout(() => ftl!.load(1), 20000);
     const jump = () => { playJump(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2.7); setTrip('jumping'); };
-    const arrive = () => { setTrip('ready'); ftl!.clear(); announce('squad'); };
+    const arrive = () => { setTrip('ready'); ftl!.clear(); };
     addEventListener('ftl-jump', jump); addEventListener('ftl-arrive', arrive);
     return () => { clearTimeout(late); removeEventListener('ftl-jump', jump); removeEventListener('ftl-arrive', arrive); };
   }, [progress]);
@@ -106,7 +106,13 @@ export function App() {
     clip.current = { time: 0 };
     setTrip('dropping');
   };
-  const down = () => { clip.current = null; setLanded(true); setTrip('done'); announce('landed'); };
+  const down = (skipped: boolean) => { clip.current = null; setLanded(true); setTrip(skipped ? 'done' : 'home'); announce('landed'); };
+  // Back on the bridge, with a moment for the ship to say so before the menu covers it.
+  useEffect(() => {
+    if (trip !== 'home') return;
+    const soon = setTimeout(() => setTrip('done'), 3900);
+    return () => clearTimeout(soon);
+  }, [trip]);
   const shift = practice.current ? waiting.current : underway(game) ? game : null;
   const menu = sheet === 'start' || (sheet === 'codes' && !shift);
   useEffect(() => { playMarch(menu && trip !== 'away'); }, [menu, trip]);
@@ -308,8 +314,8 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${trip === 'ready' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.pack ? ' packing-up' : ''}${game.frank ? ' franking' : ''}${game.errorLeft ? ' crashed' : ''}`}>
-      <Bridge game={game} paused={!running && trip !== 'ready'} early={trip !== 'done'} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onBuilt={built} />
+    <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.pack ? ' packing-up' : ''}${game.frank ? ' franking' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'home'} early={trip !== 'done'} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
@@ -405,7 +411,8 @@ export function App() {
 
       {stage && <FrankView game={game} cutaway={stage.frank} paused={!running} onPause={() => setSheet('paused')} />}
       {trip === 'dropping' && clip.current && <DropView clip={clip.current} onDone={down} />}
-      {landed && trip === 'done' && <div className="touchdown" aria-hidden="true" />}
+      {trip === 'home' && <button type="button" className="home" autoFocus aria-label="Open the menu" onClick={() => setTrip('done')} />}
+      {landed && (trip === 'home' || trip === 'done') && <div className="touchdown" aria-hidden="true" />}
       <Captions />
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
