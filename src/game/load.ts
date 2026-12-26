@@ -18,7 +18,7 @@ export interface Part extends Spot {
   /** When it went in. */
   inAt: number | null;
 }
-export interface LoadResult { cargo: CargoId; diver: string; missing: PartKind[]; total: number; /** Null if the hatch had to close by itself. */ seconds: number | null }
+export interface LoadResult { cargo: CargoId; diver: string; missing: PartKind[]; total: number; /** Null if the hatch had to close by itself. */ seconds: number | null; /** It ran out of time with everything in, so it left by itself. */ late?: boolean }
 
 /** The inside of the pod, and the tray beside it. The pod stands up on a tall screen and lies down on a wide one. */
 export const BAY = { x: 1.42, y: 2.5 };
@@ -132,6 +132,19 @@ export class LoadRun {
     const missing = this.slots.filter((s) => !s.part).map((s) => s.kind);
     return { cargo: this.cargo, diver: this.diver, missing, total: this.slots.length, seconds: missing.length ? null : this.shutAt - OPENS };
   }
+
+  /** Somebody else has already put these in. The rest never got here. */
+  pack(kinds: PartKind[]): void {
+    this.time = OPENS;
+    for (const kind of kinds) {
+      const p = this.parts.find((q) => q.kind === kind && q.inAt === null)!, s = this.slots.find((q) => q.kind === kind && !q.part)!;
+      Object.assign(p, { x: s.x, y: s.y, turn: s.turn, angle: (s.turn * Math.PI) / 2, inAt: this.time - 1 });
+      s.part = p;
+    }
+    this.parts.splice(0, this.parts.length, ...this.parts.filter((p) => p.inAt !== null));
+  }
+  /** Shuts the hatch now. */
+  close(): void { this.shutAt = this.time; }
 
   /** The empty cut-out this part would go into, if it is near one. */
   near(p: Part, reach = this.snap * 1.7): Slot | null {

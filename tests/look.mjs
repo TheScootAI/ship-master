@@ -1,4 +1,4 @@
-// Saves pictures of a laser run: node tests/look.mjs <laser|salvo|rail|rhythm|gatling|eagle|machinegun|eat|supplypack> <name> <phone|small|land|desk> <level> <seed> <t,t,t> [webgl]
+// Saves pictures of a laser run: node tests/look.mjs <laser|salvo|rail|rhythm|gatling|eagle|machinegun|eat|supplypack|cart> <name> <phone|small|land|desk> <level> <seed> <t,t,t> [webgl]
 // Needs the development server (npm run dev -- --port 4602). Software drawing: right picture, wrong speed.
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
 page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|404|No available/.test(m.text()) && console.log(m.text().slice(0, 500)));
 await page.goto(process.env.URL ?? 'http://localhost:4602/tests/look.html');
 await page.waitForFunction(() => window.ready);
-const shots = await page.evaluate((s) => window.shoot(s), { w, h, ratio, strike, level, seed: +seed, steer: 'auto', times: times.split(',').map(Number) });
+const shots = await page.evaluate((s) => window.shoot(s), { w, h, ratio, strike, level, seed: +seed, steer: process.env.STEER ?? 'auto', times: times.split(',').map(Number) });
 mkdirSync('shots', { recursive: true });
 shots.forEach((s, i) => writeFileSync(`shots/${name}-${i}.png`, Buffer.from(s.split(',')[1], 'base64')));
 await browser.close();

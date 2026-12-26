@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { CartRun, DOLLY, HALL } from '../src/game/cart';
+import { CART } from '../src/game/config';
+import { drive } from './drive';
+
+const LEVELS = ['recruit', 'standard', 'veteran'] as const;
+const until = (run: CartRun, done: () => boolean, each: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < 60 * 60 && !done(); i++) { each(); seen.push(...run.step()); } return seen; };
+
+describe('wheeling a backpack to its pod', () => {
+  it.each(LEVELS)('%s: every hall can be driven clean, in time', (level) => {
+    let clean = 0, longest = 0;
+    for (let seed = 0; seed < 200; seed++) clean += +[2.2, 2.6, 3.2, 4].flatMap((h) => [[h, 9], [h, 0.25]]).some(([hurry, hug]) => { // one of these hands gets it all there
+      const run = new CartRun(level, seed, 'Almo');
+      until(run, () => run.phase !== 'roll', () => drive(run, hurry, hug));
+      expect(run.late).toBe(false);
+      longest = Math.max(longest, run.time);
+      return run.aboard.length === run.items.length;
+    });
+    expect(clean).toBe(200);
+    expect(longest).toBeLessThan(CART[level].seconds - 3); // time left to answer the boxes
+  });
+  it.each(LEVELS)('%s: every gap lets the cart through, with room to spare', (level) => {
+    for (let seed = 0; seed < 200; seed++) for (const b of new CartRun(level, seed, 'Almo').blocks) {
+      if (b.kind === 'crew') continue;
+      const gap = b.kind === 'door' ? b.to - b.from : Math.max(b.from + HALL.half, HALL.half - b.to);
+      expect(gap).toBeGreaterThan(2 * DOLLY.x + CART[level].room - 0.01);
+      expect(b.from).toBeGreaterThanOrEqual(-HALL.half - 0.01); expect(b.to).toBeLessThanOrEqual(HALL.half + 0.01);
+    }
+  });
+  it('loses the top of the pile to a bump, and never the backpack', () => {
+    const run = new CartRun('veteran', 3, 'Almo');
+    const seen = until(run, () => run.phase !== 'roll');
+    expect(seen.filter((e) => e === 'cart-bump' || e === 'crew-bump').length).toBeGreaterThan(0);
+    expect(run.items.filter((i) => i.offAt !== null).length).toBeGreaterThan(0);
+    expect(run.items[0].offAt).toBeNull();
+  });
+  it('tips when it swerves too hard', () => {
+    const run = new CartRun('standard', 3, 'Almo');
+    run.blocks.length = 0;
+    const seen = until(run, () => run.phase !== 'roll', () => run.steer(Math.floor(run.time * 2.2) % 2 ? 1.4 : -1.4));
+    expect(seen).toContain('cargo-off');
+  });
+  it('launches after every box, and starts over when one is cancelled', () => {
+    const run = new CartRun('standard', 8, 'Almo');
+    until(run, () => !!run.question, () => drive(run));
+    run.answer(true); until(run, () => !!run.question);
+    expect(run.asked).toBe(1);
+    run.answer(false); until(run, () => !!run.question);
+    expect(run.asked).toBe(0);
+    for (let i = 0; i < run.questions.length; i++) { until(run, () => !!run.question); run.answer(true); }
+    const seen = until(run, () => run.over);
+    expect(seen.filter((e) => e === 'hatch' || e === 'pod-away')).toEqual(['hatch', 'pod-away']);
+    expect(run.result).toMatchObject({ missing: [], total: 3, late: false });
+    expect(run.result.seconds).toBeLessThan(CART.standard.seconds);
+  });
+  it('sends an empty pod if the cart never gets there', () => {
+    const run = new CartRun('recruit', 8, 'Almo');
+    until(run, () => run.over, () => { run.speed = 0; });
+    expect(run.result.missing.sort()).toEqual(['crate', 'pack']);
+  });
+  it('sends what is in when nobody answers', () => {
+    const run = new CartRun('recruit', 8, 'Almo');
+    until(run, () => run.over, () => drive(run));
+    expect(run.result).toMatchObject({ missing: [], late: true, seconds: null });
+  });
+});
