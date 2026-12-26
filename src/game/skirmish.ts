@@ -42,8 +42,8 @@ export interface Diver {
   goal: { x: number; y: number }; thinkAt: number;
 }
 
-export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm' | 'gatling' | 'eagle';
-export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict';
+export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm' | 'gatling' | 'eagle' | 'heavy';
+export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'bomb-stuck' | 'warn' | 'pulled' | 'punched' | 'scraped' | 'big-blast' | 'wave-hit' | 'wave-past' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict';
 
 export interface RunResult {
   strike: StrikeKind; diver: string; destroyed: number; total: number;
@@ -54,6 +54,8 @@ export interface RunResult {
   rhythm?: { hits: number; notes: number; streak: number };
   /** Eagle only: meters from the beacon to the middle of the bombs. Nothing if they were never let go. */
   eagle?: { off: number | null };
+  /** 500kg only: how Eagle-1 got away from the blast. */
+  escape?: 'clean' | 'singed' | 'caught';
   /** Railcannon only: what it hit, what it should have hit, and how long the choice took. No seconds: nobody chose. */
   rail?: { hit: string; largest: string; right: boolean; seconds: number | null };
 }

@@ -147,7 +147,7 @@ export function App() {
         if (game.run instanceof GatlingRun && (dir || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) game.run.tap(0); }
         else if (dir && game.run instanceof RhythmRun) { e.preventDefault(); if (!e.repeat) game.run.tap(LANES.indexOf(dir)); }
         else if (dir) { e.preventDefault(); held.add(dir); steer(); }
-        else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (game.run instanceof EagleRun) game.run.drop(); else if (!(game.run instanceof LaserRun || game.run instanceof BeatRun)) game.run.fire(); }
+        else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (game.run instanceof EagleRun) game.run.press(); else if (!(game.run instanceof LaserRun || game.run instanceof BeatRun)) game.run.fire(); }
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }

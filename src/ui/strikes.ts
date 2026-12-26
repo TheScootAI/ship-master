@@ -50,6 +50,15 @@ export const STRIKES: Record<StrikeKind, Words> = {
       return { ...swept(r, '', '', off < 6 ? `${r.destroyed} of ${r.total}, dead center.` : off < 30 ? `${r.destroyed} of ${r.total}, ${m}.` : `${m}. The hill lost.`), title: off < 6 ? 'On the mark' : off < 16 ? 'Close enough' : off < 30 ? 'Bit wide' : 'Landscaping' };
     },
   },
+  heavy: {
+    title: 'Eagle 500kg', short: '500kg', hint: '', burned: 'You bombed',
+    verdict: (r) => {
+      const { off } = r.eagle!, got = `${r.destroyed} of ${r.total} destroyed`;
+      if (off === null) return { title: 'Never dropped', line: 'Eagle-1 took the big one home.' };
+      const line = r.burned.length ? swept(r, '', '', '').line : off < 16 ? `${got}, ${off < 6 ? 'dead center' : `${Math.round(off)} m off the mark`}.` : `${got}. Lovely crater, though.`;
+      return { line, title: r.escape === 'clean' ? (off < 16 ? 'Clean getaway' : 'Got away, so did they') : r.escape === 'singed' ? 'A bit crispy' : 'Well done. Very well done.' };
+    },
+  },
   rail: {
     title: 'Orbital Railcannon', short: 'Railcannon', hint: 'Quick, tap the largest one.', burned: 'You hit',
     verdict: ({ rail }) => {

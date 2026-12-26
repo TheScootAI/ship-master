@@ -20,7 +20,7 @@ const SUNLIGHT = vec3(4.2, 2.95, 1.75), SHADE = vec3(0.21, 0.3, 0.46), BOUNCE = 
 export const haze = uniform(0);
 
 /** Soft noise that repeats without a seam, far cheaper than working it out per pixel: two kinds in red and green, and in blue how the red one is lit from the sun's side. */
-const mottle = (() => {
+export const mottle = (() => {
   const N = 256, a = noiseTexture(301), b = noiseTexture(302), d = new Uint8Array(N * N * 4);
   const sx = SUN.x * 5.5, sz = SUN.z * 5.5;
   for (let i = 0; i < N * N; i++) {
@@ -81,11 +81,18 @@ export const sky = Fn(([dir]: [Vec3]) => {
   return mix(clear, mix(cloud, air(dir), up.mul(-7).exp()), thick.mul(0.88)).add(vec3(1.4, 0.85, 0.42).mul(sun.pow(24)).mul(0.45)).add(vec3(5, 4, 2.6).mul(smoothstep(0.9993, 0.9997, sun)));
 }, { dir: 'vec3', return: 'vec3' });
 
+/** The light of one enormous explosion, for everything near it. */
+export const glare = { at: uniform(new T.Vector3()), power: uniform(0) };
+const glareOn = (normal: Vec3): Vec3 => {
+  const to = glare.at.sub(positionWorld), far = to.length();
+  return vec3(1, 0.6, 0.2).mul(glare.power.div(far.mul(far).mul(0.00055).add(1))).mul(normal.dot(to.div(far.max(1))).mul(0.7).add(0.3).max(0.06));
+};
+
 /** What light does to a surface. `open` is 0 where something keeps the sun off it. */
 const light = (open: Float | number = 1, wrap = 0): Vec3 => {
   const cloud = smoothstep(0.47, 0.62, noise(positionWorld.xz.add(time.mul(5)), 1500).g).mul(0.62).oneMinus();
   const sun = normalWorld.dot(sunward).add(wrap).div(1 + wrap).max(0).mul(open).mul(cloud);
-  return SUNLIGHT.mul(sun).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5)));
+  return SUNLIGHT.mul(sun).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
 };
 
 /** Bare ground, dry grass, rock on the steep parts, a dirt road, and snow up high. */
