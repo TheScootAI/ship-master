@@ -54,7 +54,8 @@ function next(): void {
 /** Nobody starts another line. With `now`, whoever is talking stops too: the game was paused. */
 export function hush(now: boolean): void { queue = []; if (now) { cut(); show(null); } }
 
-let turned = 0; // the Eagle run in which she has already asked for the beacon
+let turned = 0; // the Eagle run in which she has already lined up on the beacon
+let flown: Game | null = null; // the game in which she has already flown
 
 /** Who has something to say about what just happened. */
 export function comment(e: GameEvent, game: Game): void {
@@ -90,7 +91,8 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (!(run instanceof EagleRun)) return;
-  say('eagle', 'order');
+  say('eagle', flown === game ? 'again' : 'order');
+  flown = game;
   const { seed } = run;
   setTimeout(() => { if (game.run === run && turned !== seed && !run.release) say('eagle', 'turn', Rank.Chatter); }, 6500);
 }
