@@ -10,9 +10,9 @@ const until = (run: CartRun, done: () => boolean, each: () => void = () => {}) =
 describe('wheeling a backpack to its pod', () => {
   it.each(LEVELS)('%s: every hall can be driven clean, in time', (level) => {
     let clean = 0, longest = 0;
-    for (let seed = 0; seed < 200; seed++) clean += +[2.2, 2.6, 3.2, 4].flatMap((h) => [[h, 9], [h, 0.25]]).some(([hurry, hug]) => { // one of these hands gets it all there
+    for (let seed = 0; seed < 200; seed++) clean += +[2.2, 2.6, 3.2, 4].flatMap((h) => [[h, 9, 0], [h, 0.25, 0], [h, 9, 0.5], [h, 0.25, 0.5]]).some(([hurry, hug, wary]) => { // one of these hands gets it all there
       const run = new CartRun(level, seed, 'Almo');
-      until(run, () => run.phase !== 'roll', () => drive(run, hurry, hug));
+      until(run, () => run.phase !== 'roll', () => drive(run, hurry, hug, wary));
       expect(run.late).toBe(false);
       longest = Math.max(longest, run.time);
       return run.aboard.length === run.items.length;
