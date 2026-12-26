@@ -2,9 +2,8 @@ import { PRECISION, type DifficultyId } from './config';
 import { BOTS, INTRO, Skirmish, type Bot, type RunResult } from './skirmish';
 import { Rng } from './rng';
 
-/** Seconds from Fire to the bang. The sight stays where it was. */
-export const FALL = 0.75;
-const NOTICED = 0.3; // seconds before anyone looks up
+/** Seconds from Fire to the bang: an instant. Nobody down there has time to look up. */
+export const FALL = 0.08;
 const EAGER = 0.25; // Fire this long before the gun is live still counts
 
 export interface Shot { x: number; y: number; firedAt: number; landsAt: number }
@@ -36,7 +35,7 @@ export class PrecisionRun extends Skirmish {
 
   constructor(level: DifficultyId, seed: number, diver: string, wide = false) {
     const rules = PRECISION[level], prey = rules.prey[new Rng(seed ^ 91).int(rules.prey.length)];
-    super(level, seed, diver, wide, { seconds: rules.seconds, bots: { ...rules.bots, [prey]: 1 }, groups: 4, after: FALL + 1.1 });
+    super(level, seed, diver, wide, { seconds: rules.seconds, bots: { ...rules.bots, [prey]: 1 }, groups: 4, after: FALL + 1.5 });
     this.radius = rules.radius;
     this.leg = rules.leg;
     this.target = this.bots.find((b) => b.kind === prey)!;
@@ -111,7 +110,6 @@ export class PrecisionRun extends Skirmish {
     }
     const { shot } = this;
     if (shot && !this.landed && this.time >= shot.landsAt) this.land(shot);
-    this.dangers = shot && !this.landed && this.time - shot.firedAt > NOTICED ? [{ x: shot.x, y: shot.y, reach: this.radius + 1.5 }] : [];
   }
 
   private land(s: Shot): void {
