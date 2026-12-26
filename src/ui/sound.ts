@@ -138,6 +138,45 @@ export function jet(on: boolean, push: number): void {
   jetting.whine.frequency.setTargetAtTime(880 + push * 260, t, 0.15);
 }
 
+let hovering: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode; beat: OscillatorNode; whine: OscillatorNode; pan: GainNode } | null = null;
+
+/** The Pelican's two big engines: a deep roar with a throb in it. `push` is how hard they work, 0 to 1, and `leaving` how many seconds ago it flew off. */
+export function pelican(on: boolean, push: number, leaving: number): void {
+  if (!ctx || (!on && !hovering)) return;
+  if (!hovering || hovering.ctx !== ctx) {
+    const level = ctx.createGain(), filter = ctx.createBiquadFilter(), src = ctx.createBufferSource(), beat = ctx.createOscillator(), depth = ctx.createGain(), pan = ctx.createGain(), whine = ctx.createOscillator(), thin = ctx.createGain();
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0, v = 0; i < data.length; i++) { v = v * 0.96 + (Math.random() * 2 - 1) * 0.2; data[i] = v; }
+    src.buffer = buffer; src.loop = true;
+    filter.type = 'lowpass'; level.gain.value = 0; pan.gain.value = 0.8; depth.gain.value = 0.2; thin.gain.value = 0.028;
+    beat.type = 'sine'; beat.frequency.value = 17;
+    whine.type = 'triangle'; whine.frequency.value = 340;
+    beat.connect(depth).connect(pan.gain);
+    src.connect(filter).connect(pan).connect(level); whine.connect(thin).connect(level); level.connect(out);
+    src.start(); beat.start(); whine.start();
+    hovering = { ctx, level, filter, beat, whine, pan };
+  }
+  const t = ctx.currentTime, away = Math.max(0, 1 - Math.max(0, leaving - 0.6) / 2);
+  hovering.level.gain.setTargetAtTime(on && !muted ? (0.17 + push * 0.07) * away : 0, t, 0.2);
+  hovering.filter.frequency.setTargetAtTime(420 + push * 700 - leaving * 90, t, 0.15);
+  hovering.whine.frequency.setTargetAtTime(330 + push * 170 - leaving * 30, t, 0.25);
+  hovering.beat.frequency.setTargetAtTime(15 + push * 8, t, 0.2);
+}
+
+let reeling: { ctx: AudioContext; level: GainNode } | null = null;
+/** The winch letting out cable. */
+export function winch(on: boolean): void {
+  if (!ctx || (!on && !reeling)) return;
+  if (!reeling || reeling.ctx !== ctx) {
+    const level = ctx.createGain(), filter = ctx.createBiquadFilter();
+    level.gain.value = 0; filter.type = 'bandpass'; filter.frequency.value = 900; filter.Q.value = 1.2;
+    for (const [f, type] of [[164, 'sawtooth'], [247, 'square'], [21, 'square']] as const) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(filter); o.start(); }
+    filter.connect(level).connect(out);
+    reeling = { ctx, level };
+  }
+  reeling.level.gain.setTargetAtTime(on && !muted ? 0.07 : 0, ctx.currentTime, 0.04);
+}
+
 let rolling: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode; shake: OscillatorNode } | null = null;
 
 /** The cart's wheels on the deck. Call it all the time, as with `hum`. `pace` is 0 to 1. */
@@ -265,6 +304,18 @@ export function play(e: GameEvent, step = 0): void {
     case 'big-blast': rush(9000, 30, 0, 3.4, 1.1); rush(500, 28, 0.05, 4.2, 1.2); tone(62, 20, 0, 2.2, 'square', 0.4); return tone(120, 24, 0, 0.9, 'sawtooth', 0.3);
     case 'wave-hit': rush(6000, 120, 0, 1, 0.9); return [0, 0.16, 0.34].forEach((t) => tone(210, 96, t, 0.16, 'square', 0.2)); // everything on the panel at once
     case 'wave-past': return rush(1600, 200, 0, 1.2, 0.3);
+    case 'hovering': rush(500, 2200, 0, 0.6, 0.2); return tone(700, 1050, 0.1, 0.18, 'triangle', 0.12); // the engines swing down
+    case 'winch-on': tone(120, 95, 0, 0.09, 'square', 0.16); return rush(3000, 800, 0, 0.06, 0.2);
+    case 'winch-off': tone(95, 70, 0, 0.12, 'square', 0.18); return rush(2200, 500, 0, 0.08, 0.24); // the brake
+    case 'cannon': rush(3000, 110, 0, 0.13, 0.42); return tone(150, 48, 0, 0.11, 'square', 0.2);
+    case 'hull-hit': rush(1800, 160, 0, 0.16, 0.4); [1, 2.7, 4.3].forEach((k) => tone(230 * k, 215 * k, 0, 0.22 / k, 'sine', 0.13 / k)); return;
+    case 'cargo-down': rush(900, 60, 0, 0.7, 0.7); tone(84, 30, 0, 0.45, 'square', 0.3); return [880, 1174].forEach((f, i) => tone(f, f, 0.2 + i * 0.09, 0.12, 'triangle', 0.16)); // five tons, and the all clear
+    case 'cargo-up': tone(420, 210, 0, 0.25, 'sawtooth', 0.12); return rush(900, 200, 0, 0.3, 0.3);
+    case 'cargo-free': [0, 0.07].forEach((t) => { rush(5200, 900, t, 0.06, 0.5); tone(260, 120, t, 0.08, 'square', 0.22); }); return rush(7000, 3000, 0.1, 0.4, 0.14); // both pairs of clamps
+    case 'cargo-cut': [0, 0.4].forEach((t) => tone(520, 380, t, 0.3, 'square', 0.1)); rush(5200, 900, 0, 0.08, 0.5); return tone(900, 260, 0.1, 1, 'sine', 0.09);
+    case 'cargo-crash': rush(2600, 50, 0, 1.4, 0.8); tone(80, 25, 0, 0.8, 'square', 0.32); return [0.2, 0.42, 0.58, 0.68].forEach((t, i) => { rush(4200, 600, t, 0.07, 0.4 - i * 0.07); tone(340 - i * 40, 190, t, 0.07, 'square', 0.12); });
+    case 'aboard': [180, 270, 405].forEach((f, i) => tone(f, f * 1.5, i * 0.12, 0.35, 'sawtooth', 0.06)); return rush(300, 1600, 0, 0.6, 0.16); // it wakes up
+    case 'minigun': rush(4800, 420, 0, 0.055, 0.34); return tone(205, 85, 0, 0.045, 'square', 0.14);
     case 'beat': { // a march: drum on every beat, snare on two and four, and a bass line that turns every eight
       tone(170, 48, 0, 0.16, 'triangle', 0.4);
       if (step % 2) rush(6000, 1800, 0, 0.11, 0.13);
