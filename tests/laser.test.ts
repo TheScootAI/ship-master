@@ -91,7 +91,7 @@ describe('the laser inside a shift', () => {
   });
   it('a pod does not open it, and a wrong laser still burns', () => {
     const g = new Game('standard', 7);
-    g.lock('shield');
+    g.miniGames = false; g.lock('shield'); g.miniGames = true;
     expect(g.run).toBeNull();
     const wrong = g.active.stratagemId === 'laser' ? 'eat' : 'laser';
     second(g, 3); g.lock(wrong); // long enough for a crashed computer to come back

@@ -333,6 +333,32 @@ export function whir(on: boolean, pace: number): void {
   turning.tick.frequency.setTargetAtTime(1 + pace * 11, t, 0.06);
 }
 
+let pedalling: { ctx: AudioContext; level: GainNode; coil: OscillatorNode; wail: GainNode; field: GainNode; chain: OscillatorNode } | null = null;
+
+/** The bicycle's dynamo and the shield it feeds. Call it all the time. `pace` is in pushes a second, and `bubble` and `heat` go from 0 to 1. */
+export function dynamo(on: boolean, pace: number, bubble: number, heat: number): void {
+  if (!ctx || (!on && !pedalling)) return;
+  if (!pedalling || pedalling.ctx !== ctx) {
+    const level = ctx.createGain(), filter = ctx.createBiquadFilter(), coil = ctx.createOscillator(), chain = ctx.createOscillator(), depth = ctx.createGain(), wobble = ctx.createGain(), field = ctx.createGain(), wail = ctx.createGain(), siren = ctx.createOscillator(), sweep = ctx.createOscillator(), wide = ctx.createGain();
+    level.gain.value = field.gain.value = wail.gain.value = 0; filter.type = 'lowpass'; filter.frequency.value = 900; wobble.gain.value = 0.75; depth.gain.value = 0.25;
+    coil.type = 'sawtooth'; chain.type = 'square';
+    chain.connect(depth).connect(wobble.gain);
+    coil.connect(filter).connect(wobble).connect(level).connect(out);
+    for (const [f, k] of [[98, 0.5], [147.5, 0.35], [196.6, 0.3], [393, 0.12]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.value = k; o.connect(g).connect(field); o.start(); } // a fifth, a hair out of tune
+    field.connect(out);
+    siren.type = 'triangle'; siren.frequency.value = 1050; sweep.frequency.value = 7; wide.gain.value = 170;
+    sweep.connect(wide).connect(siren.frequency); siren.connect(wail).connect(out);
+    for (const o of [coil, chain, siren, sweep]) o.start();
+    pedalling = { ctx, level, coil, chain, field, wail };
+  }
+  const t = ctx.currentTime, loud = on && !muted ? 1 : 0;
+  pedalling.level.gain.setTargetAtTime(loud * Math.min(0.075, pace * 0.017), t, 0.06);
+  pedalling.coil.frequency.setTargetAtTime(48 + pace * 33, t, 0.08);
+  pedalling.chain.frequency.setTargetAtTime(1 + pace * 4, t, 0.08);
+  pedalling.field.gain.setTargetAtTime(loud * bubble * 0.13, t, 0.07);
+  pedalling.wail.gain.setTargetAtTime(loud * Math.max(0, heat - 0.4) * 0.11, t, 0.05);
+}
+
 let straining: { ctx: AudioContext; level: GainNode; spring: OscillatorNode; creak: OscillatorNode } | null = null;
 
 /** A spring being wound up, for as long as the packer is on the way down. Call it all the time. `k` is how far, 0 to 1. */
@@ -531,6 +557,20 @@ export function play(e: GameEvent, step = 0): void {
     case 'box-shut': [660, 880, 1175].forEach((f, i) => tone(f, f, i * 0.07, 0.16, 'triangle', 0.17)); return rush(700, 1500, 0.2, 0.5, 0.14);
     case 'to-pod': return tone(240, 900, 0, 0.5, 'sine', 0.14);
     case 'rammed': rush(2600, 40, 0, 0.9, 1); tone(74, 24, 0, 0.7, 'square', 0.4); return [1, 2.3, 3.9].forEach((k) => tone(140 * k, 136 * k, 0, 0.9 / k, 'sine', 0.2 / k));
+    case 'pedal': rush(2600, 700, 0, 0.035, 0.16); return tone(150 + step * 34, 96 + step * 20, 0, 0.06, 'square', 0.09); // `step` is the gear
+    case 'foot-slip': return tone(118, 96, 0, 0.07, 'square', 0.08);
+    case 'gear-up': [0, 0.06].forEach((t) => { tone(1500, 900, t, 0.03, 'square', 0.1); rush(5200, 1800, t, 0.03, 0.3); }); return [523, 659, 784].forEach((f, i) => tone(f, f, 0.12 + i * 0.06, 0.12, 'triangle', 0.12));
+    case 'too-hot': return [0, 0.16, 0.32].forEach((t) => tone(990, 990, t, 0.09, 'square', 0.08));
+    case 'bubble-up': tone(190, 570, 0, 0.42, 'sine', 0.2); return rush(700, 3800, 0, 0.36, 0.14); // vwoom
+    case 'bubble-pop': rush(9000, 260, 0, 0.42, 0.8); tone(880, 70, 0, 0.36, 'sawtooth', 0.2); [0.05, 0.1, 0.17, 0.26].forEach((t) => tone(1900 + Math.random() * 1700, 1500, t, 0.09, 'sine', 0.1)); return tone(310, 45, 0.3, 0.8, 'triangle', 0.14); // and the dynamo runs down
+    case 'wind-up': return tone(300, 420, 0, 0.12, 'triangle', 0.09);
+    case 'thrown': return rush(700, 2600, 0, 0.3, 0.26);
+    case 'blocked': [1, 1.5, 2.26].forEach((k) => tone(520 * k, 498 * k, 0, 0.55 / k, 'sine', 0.2 / k)); buzz(0, 0.16, 0.14, 130); rush(6000, 1500, 0, 0.12, 0.34); return clang(610, 0.4, 0.06); // it rings, and the thing lands on the deck
+    case 'clonk': [1, 2.7, 4.6].forEach((k) => tone(330 * k, 322 * k, 0, 0.5 / k, 'sine', 0.26 / k)); tone(170, 84, 0, 0.1, 'square', 0.24); return clang(480, 0.38, 0.08);
+    case 'pin-out': tone(2600, 2100, 0, 0.05, 'square', 0.1); return clang(1500, 0.09, 0.06);
+    case 'blast-held': rush(3800, 40, 0, 1.3, 0.9); tone(72, 24, 0, 0.9, 'square', 0.32); return [1, 1.5, 2.25, 3.4].forEach((k) => tone(392 * k, 380 * k, 0.04, 1.8 / k, 'sine', 0.2 / k)); // the whole bubble rings
+    case 'blast-in': rush(8000, 36, 0, 1.6, 1.1); tone(88, 22, 0, 1.1, 'square', 0.42); return tone(3300, 3300, 0.15, 1.5, 'sine', 0.05); // and then the ears do
+    case 'shield-full': return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.26, 'triangle', 0.17));
     case 'last-seconds': [0, 0.5, 1, 1.5, 2, 2.25, 2.5, 2.75].forEach((t) => tone(740, 740, t, 0.09, 'square', 0.07)); return;
     case 'plates-up': rush(2600, 700, 0, 0.1, 0.22); tone(140, 90, 0.02, 0.08, 'square', 0.12); return tone(1250, 1180, 0.13, 0.06, 'triangle', 0.09); // springs, and the stop
     case 'drill-hit': chatter(4); return clang(430, 0.05, 0.13);
