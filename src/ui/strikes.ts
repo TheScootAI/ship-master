@@ -91,6 +91,32 @@ export const STRIKES: Record<StrikeKind, Words> = {
       return { line, title: r.escape === 'clean' ? (off < 16 ? 'Clean getaway' : 'Got away, so did they') : r.escape === 'singed' ? 'A bit crispy' : 'Extra crispy' };
     },
   },
+  cluster: {
+    title: 'Eagle Cluster Bomb', hint: '', burned: 'You bombed',
+    verdict: (r) => {
+      const { used } = r.cluster!, all = r.destroyed === r.total;
+      if (!used) return { title: 'Never dropped', line: 'Eagle-1 took all 64 home.' };
+      return { ...swept(r, '', '', all ? 'Not one of them is still marching.' : used < 8 ? `${r.destroyed} of ${r.total}, with ${8 - used} of 8 canisters to spare.` : `${r.destroyed} of ${r.total}. That was all 64 bomblets.`), title: all ? 'The parade is over' : r.score >= 0.75 ? 'Thinned right out' : r.score >= 0.4 ? 'Still a parade' : 'Lawn care' };
+    },
+  },
+  smoke: {
+    title: 'Eagle Smoke Strike', hint: '', burned: 'You lost',
+    verdict: (r) => {
+      const { across, squad, unseen } = r.smoke!;
+      if (r.eagle!.off === null) return { title: 'Never dropped', line: 'The squad is still behind that wall.' };
+      return { title: unseen && across === squad ? 'Nobody saw a thing' : across === squad ? 'All across' : across ? `${across} of ${squad} made it` : 'Nice clouds',
+        line: across < squad ? `The bots could see ${r.burned.length > 1 ? 'them' : r.burned[0]} just fine.` : unseen ? 'The bots are still shooting at a wall.' : 'They were spotted, but they were quick.' };
+    },
+  },
+  gas: {
+    title: 'Eagle Gas Airstrike', hint: '', burned: 'You gassed',
+    verdict: (r) => {
+      const { gassed, friendly } = r.gas!, off = r.eagle!.off;
+      if (off === null) return { title: 'Never dropped', line: 'Eagle-1 is flying home with the windows open.' };
+      return { title: gassed >= r.total * 0.9 ? 'Total confusion' : gassed >= r.total * 0.5 ? 'Mostly confused' : gassed ? 'A bit of a smell' : 'Fresh air',
+        line: r.burned.length ? `The wind blew it over ${names(r.burned)}.` : friendly ? `${friendly} of them ${friendly === 1 ? 'was' : 'were'} shot by a friend.` : 'The wind had other plans.' };
+    },
+  },
   ems: {
     title: 'Orbital EMS Strike', hint: 'Drag to fit your yellow wave to the red one.', burned: 'You stunned',
     verdict: (r) => {
@@ -127,6 +153,9 @@ export function report(r: RunResult): [string, string] {
   if (r.ems) return [`${r.ems.stopped} of ${r.total}`, ` stopped${r.ems.caught.length ? `, and ${names(r.ems.caught)}` : ` for ${r.diver}`}`];
   if (r.precision) return r.precision.hit ? [`${r.precision.target} destroyed`, r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}, one shell`] : [`${r.precision.target} missed`, ` by ${Math.round(r.precision.off)} m`];
   if (r.napalm) return [`${percent(r.napalm.covered)} on fire`, r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}, ${r.destroyed} bots in it`];
+  if (r.eagle?.off === null) return ['Never dropped', `, and ${r.diver} noticed`];
+  if (r.smoke) return [`${r.smoke.across} of ${r.smoke.squad} across`, r.smoke.unseen ? ', and nobody saw them' : r.burned.length ? `, without ${names(r.burned)}` : ', but they were seen'];
+  if (r.gas) return [`${r.gas.gassed} of ${r.total} gassed`, r.burned.length ? `, and ${names(r.burned)}` : `, ${r.gas.friendly} shot by a friend`];
   if (r.delivery) return r.delivery.smashed ? ['Dropped it', ` on ${r.diver}'s position`] : [MAKES[r.delivery.vehicle].walks ? 'Exosuit delivered' : 'FRV delivered', ` to ${r.diver}, ${r.destroyed} bots shot down`];
   return [`${r.destroyed} of ${r.total}`, ` destroyed${r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}`}`];
 }

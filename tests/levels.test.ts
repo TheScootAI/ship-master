@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { CartRun } from '../src/game/cart';
 import * as config from '../src/game/config';
 import { DrillRun, type Target } from '../src/game/drill';
+import { ClusterRun } from '../src/game/cluster';
 import { EagleRun } from '../src/game/eagle';
 import { EmsRun } from '../src/game/ems';
 import { Game } from '../src/game/game';
+import { GasRun } from '../src/game/gas';
 import { HeavyRun } from '../src/game/heavy';
 import { LaserRun } from '../src/game/laser';
 import { LoadRun } from '../src/game/load';
@@ -17,16 +19,17 @@ import { RailRun } from '../src/game/rail';
 import { COMES, fromPlane, RearmRun } from '../src/game/rearm';
 import { NapalmRun } from '../src/game/napalm';
 import { LightSalvoRun, SalvoRun } from '../src/game/salvo';
+import { SmokeRun } from '../src/game/smoke';
 import { WireRun } from '../src/game/wire';
 import { drive } from './drive';
 import { Flyer } from './flyer';
-import { coldest, deliver, shellAt } from './pilot';
+import { coldest, deliver, pilot, shellAt } from './pilot';
 import { Rider } from './rider';
 import { tuneIn } from './tuner';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE } = config;
+const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -40,7 +43,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
@@ -57,6 +60,9 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   rail: (seed) => { const r = new RailRun('recruit', seed, 'Almo'); return [r, () => { r.aimAt(r.largest.x, r.largest.y); r.fire(); }]; },
   precision: (seed) => { const r = new PrecisionRun('recruit', seed, 'Almo'); return [r, () => { if (r.on) r.fire(); }]; },
   eagle: (seed) => { const r = new EagleRun('recruit', seed, 'Almo'); return [r, () => { r.stick = Math.max(-1, Math.min(1, r.bearing * 2.5)); if (r.miss < 3) r.drop(); }]; },
+  cluster: (seed) => { const r = new ClusterRun('recruit', seed, 'Almo'); return [r, pilot(r)]; },
+  smoke: (seed) => { const r = new SmokeRun('recruit', seed, 'Almo'); return [r, pilot(r)]; },
+  gas: (seed) => { const r = new GasRun('recruit', seed, 'Almo'); return [r, pilot(r)]; },
   heavy: (seed) => { const r = new HeavyRun('recruit', seed, 'Almo'); return [r, () => { r.stick = Math.max(-1, Math.min(1, r.bearing * 2.5)); if (!r.release) { if (r.miss < 3) r.press(); } else { r.pull(); r.punch(); } }]; },
   ems: (seed) => { const r = new EmsRun('recruit', seed, 'Almo'); return [r, () => tuneIn(r)]; },
   mech: (seed) => { const r = new MechRun('recruit', seed, 'Almo'); return [r, () => deliver(r)]; },
@@ -125,8 +131,8 @@ describe('no time limits on Recruit', () => {
     }
   });
   it('Eagle-1 finds her own way back when nobody steers', () => {
-    for (let seed = 1; seed <= 10; seed++) {
-      const r = new EagleRun('recruit', seed, 'Almo');
+    for (const Run of [EagleRun, ClusterRun, SmokeRun, GasRun]) for (let seed = 1; seed <= 10; seed++) {
+      const r = new Run('recruit', seed, 'Almo');
       let far = 0;
       run(r, 300, () => { far = Math.max(far, r.range); });
       expect(far).toBeLessThan(900);

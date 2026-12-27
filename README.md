@@ -14,7 +14,11 @@ Blue stratagems send a pod, and it has to be loaded first: turn each part and dr
 
 Backpacks take longer, as they do in Helldivers 2: the Supply Pack comes from storage on a hand cart. Steer it through the hall without tipping the pile, and then answer every "are you sure?" box at the pod.
 
+The Guard Dog, Rover, Hot Dog, K-9 and Dog Breath (blue) are drones that live in a backpack, and somebody has to train them: five of them race through the ship, and you fly the one that was called (`src/game/race.ts`, the course in `decks.ts`). Slide anywhere to steer. Hoops fill the wind behind it, and a run of them makes it fast; doors, crates, a fan and the crew do the opposite. Line up with a cardboard bot and the drone shoots by itself, each with its own weapon: bullets, a laser that reaches far, fire from close by, an arc that jumps to two more, and gas. Flying through the laundry in the crew quarters has consequences. Standard and Veteran end when the pods have to leave, Recruit has no limit. The arrow keys steer too. The ship is built in stretches of twelve meters, straight, and bent into its curves afterwards (`src/scene/shipway.ts`), so only what is near is drawn.
+
 The Eagle 500kg Bomb is one very large bomb that goes off a moment after it lands. Dive in and drop it like the Airstrike, then swipe to pull up and hit the burners before the shock wave catches Eagle-1.
+
+Three more Eagles share her jet and the daylight, and each asks for something else (`src/game/cluster.ts`, `smoke.ts`, `gas.ts`, all on top of `EagleRun`). The Cluster Bomb is a column on the march: hold the button to pour, follow the bends, and let go over the blue ring where the squad stands. The Smoke Strike hurts nobody: lay a wall of smoke along the arrows, and the squad runs behind it from one wall to the next, as long as no bot has a clear line to them. The Gas Strike drifts with the wind, so it is the green ring that belongs on the light and not the white one; bots that breathe it shoot each other. Smoke and gas are drawn by `src/scene/clouds.ts`.
 
 Eagle-1 herself is one shared model (`src/scene/eagle1.ts`), shaped after the picture of the Eagle-1A on the Helldivers Wiki.
 

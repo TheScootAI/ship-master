@@ -72,7 +72,7 @@ const DIVERS = {
 type Intro = Record<StrikeKind, string[]>;
 const intros: Intro = {
   laser: ['Orbital laser online. You have control.'], salvo: ['380 barrage ready. Pick your spots.'], salvo120: ['120 barrage ready. Small circle. Quick hands.'], napalm: ['Napalm barrage ready. Leave nothing unlit.'], rail: ['Railcannon charged.'],
-  gatling: ['Gatling loaded. Keep the beat.'], rhythm: ['Airburst ready. Keep time.'], precision: ['Precision strike ready. One shell. Make it count.'], ems: ['EMS ready. Match their wave, and they will comply.'], eagle: ['Connecting you to Eagle One.'], heavy: ['Five hundred kilogram bomb. Please stand well back.'], mech: ['Exosuit on the hook. You have the Pelican.'], frv: ['Vehicle on the hook. You have the Pelican.'],
+  gatling: ['Gatling loaded. Keep the beat.'], rhythm: ['Airburst ready. Keep time.'], precision: ['Precision strike ready. One shell. Make it count.'], ems: ['EMS ready. Match their wave, and they will comply.'], eagle: ['Connecting you to Eagle One.'], heavy: ['Five hundred kilogram bomb. Please stand well back.'], cluster: ['Cluster bombs. Sixty four of them. Please share.'], smoke: ['Smoke strike. Nobody will see this coming. Or going.'], gas: ['Gas strike. Mind the wind. The ship\'s windows are closed.'], mech: ['Exosuit on the hook. You have the Pelican.'], frv: ['Vehicle on the hook. You have the Pelican.'],
   emancipator: ['Emancipator on the hook. Four cannons. Gently, please.'], lumberer: ['Lumberer on the hook. Mind the big gun.'], breakthrough: ['Breakthrough on the hook. The shield goes toward the enemy.'],
   supplyfrv: ['Supply vehicle on the hook. Please do not drop the ammunition.'], incinerator: ['Incinerator on the hook. It is full of fuel. Fly gently.'],
 };
@@ -159,6 +159,18 @@ export const LINES = {
     bigclean: ['Not even a scratch on the paint!', 'I felt that freedom from here!', 'Heroes never look back. I looked. It was beautiful!'],
     bigsinged: ['I\'m slightly on fire! Patriotically on fire!', 'Ooh, warm! Liberty is very warm!'],
     bigcaught: ['Everything is beeping! Why is everything beeping?', 'Next time, punch it sooner! Please!', 'I flew through democracy. It hurts!'],
+    clusterorder: ['Eagle One! Sixty four little votes, ready to count!', 'A parade? For me? Let me throw some confetti!'],
+    clustergood: ['One bomb, one vote! They all counted!', 'I do love a parade!'],
+    clusterpoor: ['Missed a few! Democracy needs a recount!'],
+    mind: ['Those are ours! Let go!', 'Hold it! Friendlies below!'],
+    smokeorder: ['Eagle One! Who needs to disappear?', 'Smoke\'s loaded. Show me the line and I\'ll draw it!'],
+    smokeaway: ['Curtain going up!', 'Freedom, but foggy!'],
+    smokegood: ['Now you see liberty, now you don\'t!', 'Four heroes, zero witnesses!'],
+    smokepoor: ['Uh, they might need a bigger curtain.'],
+    gasorder: ['Eagle One! Which way is the wind blowing?', 'I brought the green stuff. Hold your breath, democracy!'],
+    gasaway: ['Special air mail!', 'Breathe in that freedom!'],
+    gasgood: ['Look at them! They\'re holding a debate!', 'Tyranny always turns on itself!'],
+    gaspoor: ['That\'s what the wind thinks of my aim.'],
     nest: ['The Eagle has returned to the nest!', 'Eagle One, back on the perch. Feed me!', 'Home sweet destroyer. My wings are empty!', 'The Eagle has landed. The Eagle is hungry!'],
     nestno: ['Not that one! I\'m an Eagle, not a pigeon!', 'Wrong one! That tickles!'],
     nestfull: ['The Eagle has left the nest!', 'Talons sharp! Back to the hunt!', 'Fed, fueled, and full of freedom!'],

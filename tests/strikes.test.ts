@@ -9,9 +9,12 @@ import { RhythmRun } from '../src/game/rhythm';
 import { NapalmRun } from '../src/game/napalm';
 import { LightSalvoRun, SalvoRun } from '../src/game/salvo';
 import { FALL, EagleRun } from '../src/game/eagle';
+import { BOMBLETS, CANISTERS, ClusterRun } from '../src/game/cluster';
+import { GasRun } from '../src/game/gas';
+import { SmokeRun } from '../src/game/smoke';
 import { HeavyRun } from '../src/game/heavy';
 import { GatlingRun } from '../src/game/gatling';
-import { coldest, shellAt } from './pilot';
+import { coldest, pilot, shellAt } from './pilot';
 import { INTRO, type Bot, type RunEvent, type Skirmish } from '../src/game/skirmish';
 
 const TIMED = ['standard', 'veteran'] as const; // on Recruit nothing ends by itself: tests/levels.test.ts
@@ -317,7 +320,7 @@ describe('the Precision Strike', () => {
 });
 
 describe('strikes inside a shift', () => {
-  it.each([['barrage120', 'salvo120'], ['barrage380', 'salvo'], ['napalm', 'napalm'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
+  it.each([['barrage120', 'salvo120'], ['barrage380', 'salvo'], ['napalm', 'napalm'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['airstrike', 'eagle'], ['cluster', 'cluster'], ['smoke', 'smoke'], ['gas', 'gas'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
     const g = new Game('standard', 7), diver = g.active.diver;
     g.lock(id);
     expect(g.run?.kind).toBe(kind);
@@ -464,5 +467,70 @@ describe('the voices', () => {
     const lines = Object.entries(LINES).flatMap(([who, groups]) => Object.entries(groups).flatMap(([what, said]) => said.map((_: string, i: number) => `${who}-${what}-${i}`))).sort();
     expect(files).toEqual(lines);
     for (const name of SQUAD) expect(CAST[name]).toBeTruthy();
+  });
+});
+
+describe('the cluster, smoke and gas Eagles', () => {
+  const RUNS = [ClusterRun, SmokeRun, GasRun];
+  const fly = (late = 0) => { let hand: (() => void) | null = null; return (r: EagleRun) => (hand ??= pilot(r, late))(); };
+  const average = (Run: (typeof RUNS)[number], level: (typeof LEVELS)[number], late: number) => { let score = 0; for (let seed = 1; seed <= 12; seed++) { const r = new Run(level, seed, 'Almo', seed % 2 === 0); play(r, fly(late)); score += r.result.score / 12; } return score; };
+  it.each(LEVELS)('%s: flown well they pay well', (level) => { for (const Run of RUNS) expect(average(Run, level, 0)).toBeGreaterThan(0.65); }, 30000);
+  it.each(TIMED)('%s: smoke and gas that come late pay less', (level) => { for (const Run of [SmokeRun, GasRun]) expect(average(Run, level, 0.3)).toBeLessThan(average(Run, level, 0) - 0.2); }, 30000);
+  it.each(TIMED)('%s: nothing dropped pays nothing, and it still ends', (level) => {
+    for (const Run of RUNS) { const idle = new Run(level, 3, 'Almo'), events = play(idle); expect(idle.result).toMatchObject({ score: 0, destroyed: 0, eagle: { off: null } }); expect(events.slice(-1)).toEqual(['verdict']); }
+  }, 20000);
+
+  it('the cluster bomb pours for as long as you hold on, and every canister holds eight', () => {
+    const r = new ClusterRun('recruit', 5, 'Almo'), events = play(r, fly());
+    expect(r.bombs).toHaveLength(CANISTERS);
+    expect(r.bomblets).toHaveLength(CANISTERS * BOMBLETS);
+    expect(events.filter((e) => e === 'bomblet')).toHaveLength(CANISTERS * BOMBLETS);
+    const tap = new ClusterRun('recruit', 5, 'Almo'), hand = fly();
+    play(tap, (q) => { hand(q); if (q.letGoAt !== null) q.lift(); }); // one quick tap is one canister
+    expect(tap.bombs).toHaveLength(1);
+  });
+  it('holding on over the squad costs divers, and letting go does not', () => {
+    let held = 0, careful = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const greedy = new ClusterRun('standard', seed, 'Almo'), steer = fly(), good = new ClusterRun('standard', seed, 'Almo');
+      play(greedy, (r) => { steer(r); if (r.overBots || r.overDivers) r.press(); }); play(good, fly());
+      held += greedy.result.burned.length; careful += good.result.burned.length;
+    }
+    expect(held).toBeGreaterThan(5);
+    expect(careful).toBeLessThan(3);
+  });
+
+  it('smoke hurts nobody, and nobody behind it is seen', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = new SmokeRun('standard', seed, 'Almo'), events = play(r, fly());
+      expect(r.result).toMatchObject({ destroyed: 0, burned: [], smoke: { across: 4, unseen: true } });
+      expect(events.filter((e) => e === 'smoke-hit')).toHaveLength(8);
+      expect(events.indexOf('dash')).toBeGreaterThan(events.lastIndexOf('smoke-hit')); // they wait for the last one
+    }
+  });
+  it('a wall of smoke in the wrong place is no use to them', () => {
+    let lost = 0;
+    for (let seed = 1; seed <= 10; seed++) { const r = new SmokeRun('standard', seed, 'Almo'); play(r, (q) => { if (q.time > 1) q.drop(); }); lost += r.result.burned.length; expect(r.result.score).toBeLessThan(0.3); }
+    expect(lost).toBeGreaterThan(25);
+  });
+
+  it('gas goes where the wind goes, so dropping it right on the light is not the best', () => {
+    let upwind = 0, onIt = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const good = new GasRun('veteran', seed, 'Almo'), plain = new GasRun('veteran', seed, 'Almo');
+      play(good, fly());
+      let was = Infinity;
+      play(plain, (r) => { const { spot, mark, plane } = r, off = Math.hypot(spot.x - mark.x, spot.y - mark.y), way = Math.atan2(mark.x - plane.x, plane.y - mark.y) - plane.heading; r.stick = Math.max(-1, Math.min(1, Math.atan2(Math.sin(way), Math.cos(way)) * 2.5)); if (off > was && was < 8) r.drop(); was = off; });
+      expect(plain.release).not.toBeNull();
+      upwind += good.result.score / 12; onIt += plain.result.score / 12;
+      const [b] = good.bombs, end = { x: b.x + good.wind.x * 3, y: b.y + good.wind.y * 3 };
+      expect(Math.hypot(end.x - b.x, end.y - b.y)).toBeGreaterThan(5);
+    }
+    expect(upwind).toBeGreaterThan(onIt + 0.15);
+  });
+  it('gassed bots shoot each other', () => {
+    const r = new GasRun('standard', 4, 'Almo'), events = play(r, fly());
+    expect(events.filter((e) => e === 'gone-mad')).toHaveLength(r.result.gas!.gassed);
+    expect(r.result.gas!.friendly).toBeGreaterThan(3);
   });
 });

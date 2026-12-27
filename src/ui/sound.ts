@@ -533,6 +533,16 @@ export function play(e: GameEvent, step = 0): void {
     case 'bombs-away': tone(150, 60, 0, 0.16, 'square', 0.22); return tone(1300, 330, 0.12, 1, 'sine', 0.07); // the clamps, then the whistle
     case 'bomb-hit': rush(2400, 45, 0, 1.2, 0.5); return tone(84, 26, 0, 0.6, 'square', 0.2);
     case 'bomb-stuck': rush(900, 60, 0, 0.35, 0.6); return tone(110, 38, 0, 0.3, 'square', 0.24);
+    case 'canister': tone(190, 80, 0, 0.07, 'square', 0.16); return rush(3200, 1200, 0, 0.05, 0.16);
+    case 'canister-open': rush(9000, 2600, 0, 0.06, 0.4); return tone(720, 240, 0, 0.05, 'square', 0.08); // a crack in the air
+    case 'bomblet': { const k = 0.8 + Math.random() * 0.5; rush(3600 * k, 120, 0, 0.2, 0.26); return tone(150 * k, 46, 0, 0.1, 'square', 0.12); }
+    case 'mind-divers': [0, 0.1, 0.2].forEach((t) => tone(330, 330, t, 0.07, 'square', 0.16)); return;
+    case 'smoke-hit': rush(700, 70, 0, 0.22, 0.4); tone(120, 45, 0, 0.16, 'square', 0.16); return rush(3800, 1400, 0.05, 2.2, 0.12); // a thump, and a long hiss
+    case 'gas-hit': rush(900, 70, 0, 0.3, 0.5); tone(105, 38, 0, 0.25, 'square', 0.2); rush(5600, 2100, 0.05, 3.4, 0.16); return tone(240, 90, 0.1, 1.2, 'sine', 0.08);
+    case 'gone-mad': { const k = 0.7 + Math.random() * 0.7; tone(420 * k, 900 * k, 0, 0.09, 'square', 0.05); return tone(900 * k, 260 * k, 0.1, 0.16, 'square', 0.05); } // something in there has lost its mind
+    case 'dash': [0, 0.13].forEach((t) => tone(2300, 2300, t, 0.09, 'triangle', 0.16)); return; // a whistle
+    case 'across': return tone(880, 1320, 0, 0.12, 'triangle', 0.16);
+    case 'diver-gassed': tone(300, 150, 0, 0.3, 'square', 0.16); return rush(1400, 500, 0.02, 0.25, 0.2);
     case 'warn': return tone(520, 1040, 0, 0.24, 'square', 0.07); // whoop
     case 'pulled': rush(500, 2600, 0, 0.5, 0.3); return tone(140, 210, 0, 0.4, 'sawtooth', 0.09);
     case 'punched': rush(5200, 420, 0, 0.9, 0.7); tone(70, 34, 0, 0.5, 'square', 0.3); return tone(180, 640, 0.02, 0.8, 'sawtooth', 0.1); // the burners catch

@@ -15,11 +15,12 @@ const CLOSE = 13; // meters from the beacon at which to call for the drop
 const PACKED = 0.4; // how much closer together they stand than on the other maps
 const FULL_CARPET = 0.75; // share of the bots a perfect run can expect to catch
 
-export interface Bomb { x: number; y: number; at: number }
+/** `from` is where it was let go, for those that do not all go at once. */
+export interface Bomb { x: number; y: number; at: number; from?: { x: number; y: number; heading: number; time: number } }
 /** Where the player is in the run, for what the screen tells them to do. */
-export type Leg = 'turn' | 'in' | 'drop' | 'past' | 'pull' | 'punch' | 'away' | 'home';
+export type Leg = 'turn' | 'in' | 'drop' | 'mind' | 'past' | 'pull' | 'punch' | 'away' | 'home';
 /** What it flies with. `bombs` is how many, `after` the quiet time from the drop to the verdict. */
-export interface Sortie { seconds: number; speed: number; turn: number; from: number; radius: number; gap: number; bots: Partial<Record<BotKind, number>>; bombs?: number; after?: number }
+export interface Sortie { seconds: number; speed: number; turn: number; from: number; radius: number; gap: number; bots: Partial<Record<BotKind, number>>; bombs?: number; after?: number; size?: [number, number] }
 
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -45,12 +46,13 @@ export class EagleRun extends Skirmish {
   private lined = false;
   private near = false;
   readonly count: number;
-  private readonly gap: number;
+  /** Meters from one bomb to the next. */
+  readonly gap: number;
   private readonly turn: number;
 
   constructor(level: DifficultyId, seed: number, diver: string, wide = false, sortie: Sortie = EAGLE[level]) {
-    const { seconds, bots, speed, radius, gap, turn, from, bombs = BOMBS, after = FALL + RIPPLE * BOMBS + SETTLE } = sortie;
-    super(level, seed, diver, wide, { seconds, bots, groups: 1, after });
+    const { seconds, bots, speed, radius, gap, turn, from, bombs = BOMBS, after = FALL + RIPPLE * BOMBS + SETTLE, size } = sortie;
+    super(level, seed, diver, wide, { seconds, bots, groups: 1, after, size });
     this.speed = speed; this.count = bombs; this.radius = radius; this.gap = gap; this.turn = turn;
     const { rng } = this;
     this.mark = { ...this.groups[0] };
@@ -74,21 +76,28 @@ export class EagleRun extends Skirmish {
     const { x, y, heading } = this.plane;
     return { x: x + Math.sin(heading) * this.lead, y: y - Math.cos(heading) * this.lead };
   }
-  /** Meters from the plane to the beacon. */
-  get range(): number { return Math.hypot(this.mark.x - this.plane.x, this.mark.y - this.plane.y); }
-  /** How far to turn to point at the beacon, in radians. Right is positive. */
-  get bearing(): number { return wrap(Math.atan2(this.mark.x - this.plane.x, this.plane.y - this.mark.y) - this.plane.heading); }
+  /** Where the middle of the line fell, or where it would fall now. */
+  get spot(): { x: number; y: number } { const r = this.release; return r ? { x: r.x + Math.sin(r.heading) * this.lead, y: r.y - Math.cos(r.heading) * this.lead } : this.pip; }
+  /** The spot the bombs should land on. */
+  get goal(): { x: number; y: number } { return this.mark; }
+  /** When the first of them went. */
+  get letGoAt(): number | null { return this.droppedAt; }
+  /** How good it would be to let go now, 0 to 1, for the color of the sight. It warms up before it is time, so nobody is caught out. */
+  get ripe(): number { const q = Math.max(0, Math.min(1, (this.close * 2 - this.miss) / (this.close * 1.54))); return q * q * (3 - 2 * q); }
+  /** Meters from the right spot at which to call for the drop. */
+  protected get close(): number { return CLOSE; }
+  /** Meters from the plane to where it is going. */
+  get range(): number { return Math.hypot(this.goal.x - this.plane.x, this.goal.y - this.plane.y); }
+  /** How far to turn to point at it, in radians. Right is positive. */
+  get bearing(): number { return wrap(Math.atan2(this.goal.x - this.plane.x, this.plane.y - this.goal.y) - this.plane.heading); }
   /** Half the length of the line of bombs, from its middle to the last one. */
   get half(): number { return (this.gap * (this.count - 1)) / 2; }
-  /** Meters the middle of the line is from the beacon: where it fell, or where it would fall now. */
-  get miss(): number {
-    const c = this.release ? { x: this.release.x + Math.sin(this.release.heading) * this.lead, y: this.release.y - Math.cos(this.release.heading) * this.lead } : this.pip;
-    return Math.hypot(c.x - this.mark.x, c.y - this.mark.y);
-  }
+  /** Meters the middle of the line is from where it should be. */
+  get miss(): number { const { spot, goal } = this; return Math.hypot(spot.x - goal.x, spot.y - goal.y); }
   get leg(): Leg {
     if (this.release) return 'away';
     if (this.time >= this.offAt) return 'home';
-    if (this.miss < CLOSE) return 'drop';
+    if (this.miss < this.close) return 'drop';
     const off = Math.abs(this.bearing);
     return off < 0.35 ? (this.range > this.lead ? 'in' : 'past') : this.range < this.speed * 3 && off > 1.8 ? 'past' : 'turn';
   }
@@ -108,6 +117,8 @@ export class EagleRun extends Skirmish {
 
   /** The one button. */
   press(): void { this.drop(); }
+  /** Letting go of it. */
+  lift(): void {}
 
   protected override waits(): boolean { return !this.release; }
 
@@ -120,7 +131,7 @@ export class EagleRun extends Skirmish {
     p.y -= Math.cos(p.heading) * this.pace * dt;
     if (!this.release && this.time >= INTRO) {
       if (!this.lined && Math.abs(this.bearing) < ON_NOSE && this.range > this.lead) { this.lined = true; this.events.push('lined-up'); }
-      const near = this.miss < CLOSE;
+      const near = this.leg === 'drop';
       if (near && !this.near) this.events.push('over-mark');
       this.near = near;
     }

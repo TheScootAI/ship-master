@@ -2,6 +2,8 @@
 
 The stratagem icons in this folder come from the [Helldivers Wiki](https://helldivers.wiki.gg/wiki/Stratagems) (wiki.gg), traced by the wiki contributors named inside each file. They are unchanged apart from their file names, except for six that the wiki has without a background: the Emancipator, Lumberer, Breakthrough, Supply FRV, Incinerator FRV and Orbital EMS Strike were given the same dark ground and colored frame as the others. On the Codes screen, `eagle-rearm.svg` marks the Eagle reload and `extraction.svg` (the Expert Extraction Pilot booster) marks Frank's flight.
 
+Three are our own drawings: `eagle-cluster-bomb.svg`, `eagle-smoke-strike.svg` and `eagle-gas-airstrike.svg`. Their jet and frame are changed from the wiki's Eagle Airstrike icon, traced by Dogo314, and they are shared under the same license.
+
 The wiki licenses its content under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), where it is able to: credit the source, no commercial use, share changes under the same license.
 
 The original designs are from Helldivers 2 and belong to Arrowhead Game Studios and Sony Interactive Entertainment. Ship Master is an unofficial fan game and is not affiliated with or endorsed by them.
@@ -9,3 +11,5 @@ The original designs are from Helldivers 2 and belong to Arrowhead Game Studios 
 The winged skull on the bridge banners (`src/scene/winged-skull.png`) is the Helldivers emblem, recolored. Original art by Arrowhead Game Studios.
 
 The jet in the Eagle runs (`src/scene/eagle1.ts`) is our own model, shaped after the picture of the [Eagle-1A on the Helldivers Wiki](https://helldivers.wiki.gg/wiki/Stratagems). The aircraft's design is by Arrowhead Game Studios.
+
+The five drones and their backpacks (`src/scene/drones.ts`) are our own models, shaped after the pictures of the Guard Dog, Rover, Hot Dog, K-9 and Dog Breath on the Helldivers Wiki. Their design is by Arrowhead Game Studios.
