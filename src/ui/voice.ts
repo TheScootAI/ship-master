@@ -1,3 +1,4 @@
+import { MINE_PODS } from '../game/config';
 import { LANDING } from '../game/squad';
 import type { Game, GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
@@ -115,7 +116,7 @@ export function comment(e: GameEvent, game: Game): void {
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
-      if (pick?.correct) say(by(pick.diver), game.landed?.stratagemId === 'mines' ? 'mines' : 'thanks', Rank.Chatter);
+      if (pick?.correct) say(by(pick.diver), game.landed && game.landed.stratagemId in MINE_PODS ? game.landed.stratagemId : 'thanks', Rank.Chatter);
       return;
     }
     case 'solo': return say('ship', 'solo', Rank.Alert);
@@ -250,7 +251,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.load) return say('ship', game.load.cargo, rank);
   if (game.rearm) { say('eagle', 'nest', rank); return say('crew', 'home'); }
   if (game.drill) return say('ship', 'sentry', rank);
-  if (game.mines) return say('ship', 'mines', rank);
+  if (game.mines) return say('ship', game.mines.what, rank);
   if (game.clone) return say('ship', 'clone', rank);
   if (game.cart) return say('ship', 'supplypack', rank);
   if (game.pack) return say('ship', 'resupply', rank);
