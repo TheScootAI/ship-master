@@ -25,6 +25,11 @@ const PLAN: [string, string, string, number][] = [
   ['EAT-17 Expendable Anti-Tank', 'blue', '↓↓←↑→', 70],
   ['MG-43 Machine Gun', 'blue', '↓←↓↑→', 480],
   ['B-1 Supply Pack', 'blue', '↓←↓↑↑↓', 480],
+  ['AX/AR-23 Guard Dog', 'blue', '↓↑←↑→↓', 480], // not in the plan: from the Helldivers Wiki, like the next four
+  ['AX/LAS-5 Rover', 'blue', '↓↑←↑→→', 480],
+  ['AX/FLAM-75 Hot Dog', 'blue', '↓↑←↑←←', 480],
+  ['AX/ARC-3 K-9', 'blue', '↓↑←↑→←', 480],
+  ['AX/TX-13 Dog Breath', 'blue', '↓↑←↑→↑', 480],
   ['EXO-45 Patriot Exosuit', 'blue', '←↓→↑←↓↓', 420], // these two are not in the plan: from the Helldivers Wiki
   ['M-102 Gunner FRV', 'blue', '←↓→↓→↓↑', 480],
   ['EXO-49 Emancipator Exosuit', 'blue', '←↓→↑←↓↑', 420], // the same, and the next four
@@ -43,6 +48,8 @@ const PLAN: [string, string, string, number][] = [
 
 /** How many calls it takes until everything was asked for, with only one of the exosuits and one of the FRVs. */
 const ROUND = STRATAGEMS.length - FLEETS.flat().length + FLEETS.length;
+/** And how many of those until the biggest of these groups has all had a turn. */
+const LAPS = Math.max(...FLEETS.map((f) => f.length));
 
 /** Plays until the wanted stratagem is the active request. */
 function gameAsking(id: string): Game {
@@ -66,7 +73,7 @@ describe('stratagem data', () => {
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply',
     'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'ems', 'airstrike', 'bomb500',
-    'machinegun', 'eat', 'supplypack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator',
+    'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator',
     'shield', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
@@ -192,12 +199,12 @@ describe('pods', () => {
     expect(strike.stats.calls).toBe(1);
     expect(strike.drops).toEqual([]);
   });
-  it('asks for one exosuit and one FRV in every round of calls, and for all of them in time', () => {
+  it('asks for one exosuit, one FRV and one Guard Dog in every round of calls, and for all of them in time', () => {
     for (let seed = 0; seed < 8; seed++) {
       const g = new Game('recruit', seed), asked: string[] = [];
       g.miniGames = false;
-      for (let i = 0; i < ROUND * 4; i++) { asked.push(g.active.stratagemId); finish(g); }
-      for (let r = 0; r < 4; r++) for (const fleet of FLEETS) expect(asked.slice(r * ROUND, (r + 1) * ROUND).filter((id) => fleet.includes(id))).toHaveLength(1);
+      for (let i = 0; i < ROUND * LAPS; i++) { asked.push(g.active.stratagemId); finish(g); }
+      for (let r = 0; r < LAPS; r++) for (const fleet of FLEETS) expect(asked.slice(r * ROUND, (r + 1) * ROUND).filter((id) => fleet.includes(id))).toHaveLength(1);
       expect(new Set(asked)).toEqual(new Set(STRATAGEMS.map((s) => s.id)));
     }
   });

@@ -81,7 +81,7 @@ export class Raceway {
   private things: Thing[] = []; private rings: Ring[] = []; private bots: Bot[] = [];
   private walkers: { person: Person; h: Hazard | null }[] = []; private crowd: Fan[] = [];
   private targets: Targets | null = null;
-  private lights = { next: this.ink(4.6, 2.1, 0.32), far: this.ink(1.5, 0.62, 0.1), gone: this.ink(0.5, 0.05, 0.03), took: this.ink(0.5, 1.7, 0.85) };
+  private lights = { next: this.ink(4.6, 2.1, 0.32), far: this.ink(1.5, 0.62, 0.1), gone: this.ink(0.5, 0.05, 0.03), took: this.ink(0.24, 0.8, 0.42) };
   private lamps: T.Mesh[] = []; private lampInk = { off: this.ink(0.06, 0.02, 0.02), red: this.ink(5, 0.35, 0.15), green: this.ink(0.5, 5, 0.9) };
   private streaks = new Streaks(220); private puffs = new Puffs(260);
   private hot = new Map<DogId, T.Color>([['guarddog', new T.Color(2.6, 1.7, 0.7)], ['rover', new T.Color(4.5, 2.6, 0.3)], ['hotdog', new T.Color(3, 1.1, 0.2)], ['k9', new T.Color(1.2, 2.6, 4.6)], ['dogbreath', new T.Color(0.35, 1.7, 0.35)]]);
@@ -295,7 +295,7 @@ export class Raceway {
       if (!group.visible) continue;
       light.material = flash ? this.lights.took : h.took ? this.lights.gone : h === next ? this.lights.next : this.lights.far;
       group.scale.setScalar(flash ? 1 + since * 0.9 : h === next ? 1 + 0.018 * Math.sin(t * 9) : 1); (group.children[0] as T.Mesh).visible = !flash;
-      if (flash && since < 0.4) { const k = 1 - since / 0.4, n = h.took === 'perfect' ? 16 : 7; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + h.id, r0 = 0.9 + since * 3, r1 = r0 + 0.5; this.at(this.a, h.s + since * 4, h.x + Math.cos(a) * r0, h.y + Math.sin(a) * r0); this.at(this.b, h.s + since * 4 - 0.6, h.x + Math.cos(a) * r1, h.y + Math.sin(a) * r1); this.streaks.add(this.a, this.b, 0.03, this.camera.position, 0.7 * k, 2.3 * k, 1.2 * k); } }
+      if (flash && since < 0.4) { const k = 1 - since / 0.4, n = h.took === 'perfect' ? 16 : 7; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + h.id, r0 = 0.9 + since * 3, r1 = r0 + 0.5; this.at(this.a, h.s + since * 4, h.x + Math.cos(a) * r0, h.y + Math.sin(a) * r0); this.at(this.b, h.s + since * 4 - 0.6, h.x + Math.cos(a) * r1, h.y + Math.sin(a) * r1); this.streaks.add(this.a, this.b, 0.03, this.camera.position, 0.35 * k, 1.15 * k, 0.6 * k); } }
       if (h === next && ahead > 0) { this.at(this.a, h.s, h.x, h.y); this.puffs.add(this.a, 3.4, this.camera.quaternion, 0.2, 0.085, 0.012); }
     }
   }

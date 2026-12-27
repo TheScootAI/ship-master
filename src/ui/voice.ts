@@ -68,6 +68,8 @@ let hurt = 0; // the delivery in which Frank has already complained about the ho
 let explained: Game | null = null; // the game in which the ship has already said what the port is for
 let flown: Game | null = null; // the game in which she has already flown
 
+const met = new Set<string>(); // the dogs that the ship has already introduced
+
 let told = ''; // what Frank last said he was up to, and on which flight
 let stopHorn: () => void = () => {};
 let hushes = 0; // so that nothing planned before a pause goes off after it
@@ -115,6 +117,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (fresh) return say(by(fresh.name), fresh.mind === 'fine' ? 'reborn' : fresh.mind);
       if (pick?.correct && game.landed?.requestId === pick.requestId) {
         if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
+        if (game.landed.dog) return say(by(pick.diver), game.landed.dog.good ? 'gooddog' : 'baddog');
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
@@ -149,6 +152,15 @@ export function comment(e: GameEvent, game: Game): void {
       if (stowaway) { say('crew', 'aboard', Rank.Alert); return say('ship', 'stowaway'); }
       return say('ship', boxes < BOXES ? 'unpacked' : 'podded', Rank.Alert);
     }
+    case 'race-lamp': return !current && game.race!.time < 1.5 ? say('crew', 'racego', Rank.Alert, 1) : undefined; // its "Go!" is right on time
+    case 'race-go': return current ? undefined : say('crew', 'racego', Rank.Alert, 0);
+    case 'overtake': return game.race!.place === 1 ? say('crew', 'racefast', Rank.Chatter) : undefined;
+    case 'dog-bump': return say('crew', 'racebump', Rank.Chatter);
+    case 'crew-duck': return say('crew', 'hey', Rank.Chatter, 2); // the others are about a cart
+    case 'laundry': return say('crew', 'racepants', Rank.Alert);
+    case 'race-done': return game.race!.place === 1 ? say('crew', 'racewin', Rank.Alert) : game.race!.place === 5 ? say('crew', 'racelast', Rank.Alert) : undefined;
+    case 'dog-docked': return current ? undefined : say('ship', game.race!.result.good ? 'dogtrained' : 'doghalf', Rank.Alert);
+    case 'race-late': return say('ship', 'doghalf', Rank.Alert);
     case 'wind-up': return game.pedal!.throws.length === 1 ? say('crew', 'wrench') : undefined;
     case 'blocked': { // now and then, and always if he was still complaining about the last one
       const stale = ['clonk', 'popped'].includes(current?.line.what ?? '');
@@ -261,6 +273,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.clone) return say('ship', 'clone', rank);
   if (game.cart) return say('ship', 'supplypack', rank);
   if (game.pack) return say('ship', 'resupply', rank);
+  if (game.race) { if (met.has(game.race.dog)) return; met.add(game.race.dog); return say('ship', game.race.dog, rank); } // the second time the trainer talks
   if (game.pedal) return say('ship', 'relay', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
