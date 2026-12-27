@@ -18,7 +18,7 @@ body {
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: none; }
 /* A sheet may have to scroll. iPhones can let a `none` higher up stop that, so lift it while one is open. */
-body:has(.sheet) { touch-action: auto; }
+body:has(.sheet, #home-steps:not([hidden])) { touch-action: auto; }
 button:focus-visible { outline: 3px solid var(--lit); outline-offset: 2px; }
 .glyph { display: block; width: 100%; height: 100%; }
 
@@ -33,7 +33,7 @@ button:focus-visible { outline: 3px solid var(--lit); outline-offset: 2px; }
 .ftl-title img { width: 112px; height: auto; }
 .ftl-title p { font-size: clamp(46px, 16.5vw, 76px); line-height: .86; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 0 34px #f4de5540; }
 #ftl-map { width: min(100%, 420px); height: 100%; }
-.plain #ftl-map { width: 210px; height: 210px; align-self: center; border-radius: 50%; border: 3px solid var(--low); background: radial-gradient(circle at 35% 30%, #6d6120, #1c1905 72%); }
+.plain #ftl-map { width: auto; height: min(210px, 100%); aspect-ratio: 1; align-self: center; border-radius: 50%; border: 3px solid var(--low); background: radial-gradient(circle at 35% 30%, #6d6120, #1c1905 72%); }
 .ftl-target { padding-bottom: 8px; text-align: center; text-shadow: 0 1px 8px #000; }
 .ftl-target h2 { font-size: 35px; line-height: 1; font-weight: 700; color: var(--bone); }
 #ftl-sector { font-size: 16px; color: #ff8a68; margin-top: 5px; }
@@ -46,9 +46,20 @@ button:focus-visible { outline: 3px solid var(--lit); outline-offset: 2px; }
 .ready #ftl-go { color: #1b1805; background: linear-gradient(#fbea7c, var(--lit) 45%, #dcc23a); box-shadow: inset 0 1px 0 #fff8c8, 0 0 0 5px #15191a, 0 0 0 6px var(--steel-hi), 0 0 44px 4px #f4de5552; animation: armed .3s ease-out; }
 #ftl-go:active { transform: translateY(3px); }
 #ftl.jumping > :not(canvas) { opacity: 0; } .jumping .ftl-title { transform: translateY(-30px); } .jumping > :is(.ftl-target, button) { transform: translateY(40px); }
+.jumping > #ftl-home { pointer-events: none; }
+#ftl-home:not([hidden]) { display: flex; align-items: center; gap: 9px; min-height: 44px; margin: -2px 0 -12px; padding: 0 6px; font-size: clamp(15.5px, 4.4vw, 17.5px); white-space: nowrap; color: var(--lit); text-shadow: 0 1px 6px #000; touch-action: manipulation; } #ftl-home span { border-bottom: 1px solid #f4de5577; }
+#ftl :is(#ftl-home, #home-steps) svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } #ftl #home-steps svg.dots { stroke-width: 4; }
+#ftl > #home-steps { position: absolute; inset: 0; z-index: 2; display: grid; align-items: end; justify-items: center; background: linear-gradient(#040506b3, #040506f2 45%); padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); } #ftl > #home-steps[hidden] { display: none; }
+#home-steps > div { width: min(100%, 430px); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; padding: 16px; border-radius: 12px; background: #15191a; box-shadow: 0 0 0 1px var(--steel-hi), 0 14px 50px #000; animation: steps .22s ease-out; } @keyframes steps { from { opacity: 0; transform: translateY(24px); } }
+#home-steps img { grid-row: span 2; border-radius: 13px; } #home-steps h2 { font-size: 27px; line-height: 1.05; color: var(--lit); align-self: end; } #home-steps p { font-size: 17px; line-height: 1.2; align-self: start; } #home-steps :is(ol, .kept, div > button) { grid-column: 1 / -1; }
+#home-steps ol { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 11px; counter-reset: step; } #home-steps li { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; } #home-steps li b { display: block; font-size: 19px; line-height: 1.15; text-wrap: balance; } #home-steps li b::before { counter-increment: step; content: counter(step) '. '; } #home-steps li small { display: block; font-size: 15px; line-height: 1.2; margin-top: 2px; color: #bdb8a3; }
+#home-steps li > i { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 11px; color: #fff; background: #30373a; }
+.safari { display: flex; align-items: center; gap: 6px; height: 36px; margin-top: 7px; padding: 0 5px; border-radius: 18px; background: #30373a; color: #d7dadb; } .safari b { flex: 1; font-size: 14px !important; font-weight: 500; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .safari b::before { content: none !important; } .safari i { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; opacity: .55; } #ftl .safari svg { width: 17px; height: 17px; }
+.safari.left i:first-child, .safari.right i:last-child { opacity: 1; color: #1b1805; background: var(--lit); }
+#home-steps .kept { margin: -4px 0 12px; font-size: 15px; color: #bdb8a3; } #home-steps div > button { min-height: 50px; border-radius: 9px; font-size: 20px; font-weight: 700; color: var(--lit); background: var(--glass); box-shadow: inset 0 0 0 1px var(--low); touch-action: manipulation; }
 #ftl.gone { opacity: 0; pointer-events: none; }
 @keyframes armed { from { filter: brightness(2.2); transform: scale(1.03); } }
-@media (max-height: 640px) { #ftl { gap: 8px; } .ftl-title img { width: 84px; } .ftl-title p { font-size: 44px; } .ftl-target h2 { font-size: 29px; } #ftl-go { min-height: 58px; } }
+@media (max-height: 640px) { #ftl { gap: 8px; } .ftl-title img { width: 84px; } .ftl-title p { font-size: 44px; } .ftl-target h2 { font-size: 29px; } #ftl-go { min-height: 58px; } #home-steps img { width: 46px; height: 46px; } #home-steps ol { gap: 7px; margin: 10px 0; } #home-steps > div { padding: 12px; } #home-steps li > i { width: 38px; height: 38px; } #home-steps li b { font-size: 17px; } #home-steps li small { font-size: 14px; } }
 @media (orientation: landscape) and (max-height: 559px) {
   #ftl { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 26px; } #ftl-map { grid-area: 1 / 1 / -1; } .ftl-title, .ftl-target, #ftl-go { grid-column: 2; } .ftl-target { align-self: end; } #ftl-line { min-height: 0; }
 }
