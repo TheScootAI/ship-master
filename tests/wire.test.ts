@@ -128,14 +128,16 @@ describe('wiring a Tesla Tower', () => {
   it('launches its pod when it is done', () => {
     const game = new Game('standard', 3);
     let left = 40;
-    while (game.active.stratagemId !== 'tesla' && left--) { game.lock(game.active.stratagemId); game.run = game.load = game.cart = game.drill = null; game.advance(0.25); game.advance(0.25); }
+    game.miniGames = false; // only until it is asked for
+    while (game.active.stratagemId !== 'tesla' && left--) { game.lock(game.active.stratagemId); game.advance(0.25); game.advance(0.25); }
+    while (game.drops.length) game.advance(0.25); // the ones from before
+    game.miniGames = true;
     expect(game.active.stratagemId).toBe('tesla');
     game.lock('tesla');
     expect(game.wire).toBeTruthy();
-    const pods = game.drops.length;
     for (let i = 0; i < 400 && game.wire; i++) game.advance(0.25);
     expect(game.lastWire).toMatchObject({ wired: 0, requestId: game.lastPick!.requestId });
-    expect(game.drops.length).toBe(Math.max(1, pods));
+    expect(game.drops.length).toBe(1);
     expect(game.drops.at(-1)).toMatchObject({ stratagemId: 'tesla', weak: true });
   });
 });
