@@ -2,7 +2,7 @@
 
 The stratagem icons in this folder come from the [Helldivers Wiki](https://helldivers.wiki.gg/wiki/Stratagems) (wiki.gg), traced by the wiki contributors named inside each file. They are unchanged apart from their file names, except for six that the wiki has without a background: the Emancipator, Lumberer, Breakthrough, Supply FRV, Incinerator FRV and Orbital EMS Strike were given the same dark ground and colored frame as the others. On the Codes screen, `eagle-rearm.svg` marks the Eagle reload and `extraction.svg` (the Expert Extraction Pilot booster) marks Frank's flight.
 
-Four are our own drawings: `eagle-cluster-bomb.svg`, `eagle-smoke-strike.svg`, `eagle-gas-airstrike.svg` and `orbital-smoke-strike.svg`. The jet and frame of the first three are changed from the wiki's Eagle Airstrike icon, and the globe and frame of the last one from its Orbital Precision Strike icon, both traced by Dogo314. They are shared under the same license.
+Five are our own drawings: `eagle-cluster-bomb.svg`, `eagle-smoke-strike.svg`, `eagle-gas-airstrike.svg`, `eagle-fly-by.svg` and `orbital-smoke-strike.svg`. The jet and frame of the first four are changed from the wiki's Eagle Airstrike icon, and the globe and frame of the last one from its Orbital Precision Strike icon, both traced by Dogo314. They are shared under the same license.
 
 The wiki licenses its content under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), where it is able to: credit the source, no commercial use, share changes under the same license.
 

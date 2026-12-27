@@ -212,6 +212,17 @@ export function comment(e: GameEvent, game: Game): void {
       say(by(asks.name), fired === 'smoke' ? 'whosmoke' : 'notsmoke', Rank.Alert);
       return fired === 'smoke' ? say('gary', 'noticed') : undefined;
     }
+    case 'show-in': return say('eagle', 'flybyorder', Rank.Alert);
+    case 'fig-roll': case 'fig-loop': case 'fig-eight': case 'fig-climb': case 'fig-buzz': return game.flyby!.last!.again ? undefined : say('eagle', e.replace('-', ''), Rank.Chatter);
+    case 'fig-again': return say('eagle', 'figagain', Rank.Chatter);
+    case 'request': return say(by(game.flyby!.squad[game.flyby!.request!.diver]), 'wish', Rank.Chatter);
+    case 'finale': return say('eagle', 'finale', Rank.Alert);
+    case 'show-told': {
+      const { morale, squad } = game.flyby!, good = morale > 0.5;
+      say('eagle', good ? 'showgood' : 'showpoor', Rank.Alert);
+      if (good && Math.random() < 0.7) return say(by(squad[Math.floor(Math.random() * squad.length)]), 'flyby');
+      return say('ship', good ? 'showend' : 'showflat');
+    }
     case 'cart-in': return say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return say('crew', 'crash');
@@ -322,6 +333,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.stash) return say('ship', 'smokedesk', rank, Math.min(1, checked++));
   if (game.pedal) return say('ship', 'relay', rank);
   if (game.confetti) return say('ship', 'confetti', rank);
+  if (game.flyby) return say('ship', 'flyby', rank);
   if (game.stink) return say('ship', 'orbitalgas', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);

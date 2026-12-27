@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, race, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
+// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, race, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
+const STRIKES = ['laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -121,8 +121,17 @@ async function party(page) {
     run.step = () => Array.from({ length: 6 }, play).flat();
   });
 }
+/** Fills the bar by itself: a roll, and whatever they shout for. A show waits for you on Recruit too. */
+async function perform(page) {
+  await page.waitForFunction(() => window.airshow?.run);
+  await page.evaluate(() => {
+    const { run } = window.airshow, step = run.step.bind(run);
+    const play = () => { if (run.request) run.request.is = 'roll'; run.roll(); return run.over ? [] : step(); };
+    run.step = () => Array.from({ length: 6 }, play).flat();
+  });
+}
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -1397,6 +1406,78 @@ for (const [w, h, well] of [[390, 763, true], [320, 568, false]].filter(([w]) =>
   assert.deepEqual(page.errors, []);
   await page.screenshot({ path: `${name}-sheet.png` });
   console.log(`ok  confetti ${w}x${h}: ${verdict}. ${said}`);
+  await page.context().close();
+}
+// 3n. Eagle Fly-By: a real finger draws a loop and a low pass, a second one rolls her, the divers shout, and the flares go off by the button. On the small phone nobody flies her.
+for (const [w, h, well] of [[390, 763, true], [320, 568, false]].filter(([w]) => run('flyby') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true, browser, well ? 'recruit' : 'veteran'), name = `${shots}flyby-${w}x${h}`;
+  await page.play('flyby');
+  await page.waitForFunction(() => window.airshow?.run, null, { timeout: 60000 });
+  await page.evaluate(() => { // the test hands out the time. tests/flyby.test.ts covers the clock
+    const { run } = window.airshow, step = run.step.bind(run);
+    let ticks = 0, until = null;
+    run.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 6 && !until?.(run); n++, ticks--) seen.push(...step()); if (until?.(run)) ticks = 0; return seen; };
+    window.give = (n) => { until = null; ticks = n; };
+    window.go = (what) => { until = { open: (r) => r.open, demo: (r) => r.time > 4.3, flown: (r) => !r.route.length && r.rollAt === null, request: (r) => r.request, showers: (r) => r.showers, boom: (r) => r.boomAt !== null && r.time > r.boomAt + 0.5, told: (r) => r.told && r.finaleAt !== null && r.time > r.finaleAt + 8.6, gone: (r) => r.over }[what]; ticks = 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const settle = async () => { await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await settle(); };
+  const give = async (n) => { await page.evaluate((a) => window.give(a), n); await settle(); };
+  const state = () => page.evaluate(() => { const { run: r } = window.airshow; return { did: r.done.map((d) => d.is), morale: r.morale, asked: r.asked, heard: r.heard, wants: r.request?.is, rolling: r.rollAt !== null, holding: r.holding, flares: r.flares.length, hint: document.querySelector('.flyby .advice').textContent, wish: document.querySelector('.flyby .wish.up b')?.textContent, figure: document.querySelector('.flyby .figure.up')?.textContent }; });
+  /** A real finger along a line on the sky, with time going by. */
+  const stroke = async (path, midway) => {
+    const at = await page.evaluate((path) => path.map(([x, y]) => { const p = window.airshow.show.toPage(x, y); return [p.x, p.y]; }), path);
+    await page.touch('touchStart', [at[0]]);
+    for (let i = 1; i < at.length; i++) { await page.touch('touchMove', [at[i]]); await give(2); if (midway && i === Math.floor(at.length / 2)) await midway(at[i]); }
+    await page.touch('touchEnd', []);
+  };
+  await go('open');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.flyby')).opacity === '1', null, { timeout: 60000 });
+  await go('demo');
+  await page.screenshot({ path: `${name}.png` });
+  const bad = await page.evaluate(() => {
+    const box = (s) => document.querySelector(`.bench.flyby ${s}`).getBoundingClientRect(), deed = box('.deed'), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { show, run } = window.airshow, sky = [[-run.half, run.top], [run.half, run.top], [0, 3.4]].map(([x, y]) => show.toPage(x, y));
+    return [deed.bottom > innerHeight && 'button off the screen', deed.height < 52 && 'button too small', pause.right > innerWidth && 'pause off the screen', sky.some((c) => c.x < 0 || c.x > innerWidth) && 'sky off the sides', sky.some((c) => c.y < top.bottom - 1) && 'sky under the top', sky[2].y > low.top && 'low passes under the button', [0, 1, 2, 3].some((i) => show.toHead(i).y > low.top) && 'divers under the button',
+      document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.flyby .clock')).display === 'none') === run.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  assert.match((await state()).hint, /Draw in the sky/);
+  if (well) {
+    const top = await page.evaluate(() => window.airshow.run.top), ring = Array.from({ length: 30 }, (_, i) => [9 * Math.sin((i / 29) * 6.6), top * 0.5 - 9 * Math.cos((i / 29) * 6.6)]);
+    await stroke(ring, async (at) => { // another finger rolls her while this one draws
+      await page.screenshot({ path: `${name}-drawing.png` });
+      const [x, y] = await page.mid('.flyby .deed');
+      await page.touch('touchStart', [at, [x, y, 1]]);
+      const now = await state(); assert.ok(now.rolling, 'a second finger does not roll her'); assert.ok(now.holding, 'the line is lost'); await page.touch('touchMove', [at]);
+    });
+    await go('flown'); await give(4);
+    assert.deepEqual((await state()).did.toSorted(), ['loop', 'roll']);
+    await page.screenshot({ path: `${name}-loop.png` });
+    await go('request'); await give(12);
+    let now = await state();
+    assert.match(now.wish, /!$/); await page.screenshot({ path: `${name}-request.png` });
+    await page.evaluate(() => { window.airshow.run.request.is = 'buzz'; });
+    await stroke(Array.from({ length: 16 }, (_, i) => [-16 + i * 2.1, 5]), () => page.screenshot({ path: `${name}-low.png` }));
+    await go('flown'); await give(4);
+    const { heard } = now; now = await state(); assert.equal(now.heard, heard + 1, 'they did not get what they asked for'); assert.ok(now.morale > 0.2);
+    await page.evaluate(() => { window.airshow.run.morale = 0.97; });
+    await page.locator('.flyby .deed').tap();
+  }
+  await go('boom'); await page.screenshot({ path: `${name}-boom.png` });
+  await go('showers');
+  if (well) { for (let i = 0; i < 6; i++) { await page.locator('.flyby .deed').tap(); await give(9); } assert.ok((await state()).flares > 6, 'the button lets no flares go'); }
+  await page.screenshot({ path: `${name}-flares.png` });
+  await go('told'); await page.waitForSelector('.flyby .verdict', { timeout: 60000 });
+  const verdict = await page.locator('.flyby .verdict').innerText();
+  await wait(400); await page.screenshot({ path: `${name}-end.png` });
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, well ? /Morale 100%, 3 stunts|Morale 100%, 4 stunts/ : /Morale 0%, 0 stunts/);
+  assert.deepEqual(page.errors, []);
+  await page.screenshot({ path: `${name}-sheet.png` });
+  console.log(`ok  fly-by ${w}x${h}: ${verdict.replaceAll('\n', ' ')} ${said}`);
   await page.context().close();
 }
 // 3m. The stinky charger: a real finger pulls the hood, a tap sends it, it ducks under the cage, and real taps screw the lid on.

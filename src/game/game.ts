@@ -6,6 +6,7 @@ import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone'
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
 import { EmsRun } from './ems';
+import { FlybyRun, type FlybyEvent, type FlybyResult } from './flyby';
 import { FrankRun, type FlightResult, type FrankEvent } from './frank';
 import { GasRun } from './gas';
 import { GatlingRun } from './gatling';
@@ -92,7 +93,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -115,6 +116,7 @@ export class Game {
     pedal: (g, diver, requestId) => g.startPedal(diver, requestId),
     stink: (g, diver, requestId) => g.startStink(diver, requestId),
     stash: (g, diver, requestId) => g.startStash(diver, requestId),
+    flyby: (g, diver, requestId) => g.startFlyby(diver, requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
     confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
   };
@@ -166,6 +168,9 @@ export class Game {
   /** The hunt for the smoke, if any. */
   stash: StashRun | null = null;
   lastStash: (StashResult & { requestId: number }) | null = null;
+  /** Eagle-1 with nothing to drop, if she is up there. She does not have to come home for more of it, so she is not in EAGLES. */
+  flyby: FlybyRun | null = null;
+  lastFlyby: (FlybyResult & { requestId: number }) | null = null;
   /** The Pelican on its way to pick the squad up, if any. */
   frank: FrankRun | null = null;
   lastFlight: FlightResult | null = null;
@@ -237,7 +242,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.frank); }
 
   /** What wants to come between two calls: the squad that is done, or the Eagle with empty wings. Never both in a row. */
   private get due(): 'frank' | 'rearm' | null {
@@ -273,6 +278,7 @@ export class Game {
       else if (this.race) this.stepRace(this.race);
       else if (this.confetti) this.stepConfetti(this.confetti);
       else if (this.stash) this.stepStash(this.stash);
+      else if (this.flyby) this.stepFlyby(this.flyby);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.timeToGo) this.takeBreak();
       else {
@@ -555,6 +561,21 @@ export class Game {
     this.confetti = null;
     this.changed('run-done');
     this.settle(this.lastConfetti.score);
+  }
+
+  private startFlyby(diver: string, requestId: number): void {
+    this.lastFlyby = null;
+    this.runFor = requestId;
+    this.flyby = new FlybyRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+  }
+
+  private stepFlyby(flyby: FlybyRun): void {
+    for (const e of flyby.step()) this.changed(e);
+    if (!flyby.over) return;
+    this.lastFlyby = { ...flyby.result, requestId: this.runFor };
+    this.flyby = null;
+    this.changed('run-done');
+    this.settle(this.lastFlyby.score);
   }
 
   private startStash(diver: string, requestId: number): void {
