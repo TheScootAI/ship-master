@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, float, mx_noise_float, smoothstep, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, float, mix, mx_noise_float, positionLocal, smoothstep, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CANISTERS, ClusterRun } from '../game/cluster';
 import { FALL, type EagleRun } from '../game/eagle';
@@ -80,6 +80,7 @@ export class Flight {
   private laneMat: T.MeshBasicMaterial;
   private trail: T.Mesh[]; // where the wind will take the gas
   private trailMat: T.MeshBasicMaterial;
+  private aim = new T.Vector3(); // what the camera watches while smoke or gas stands
   private hang = 0; // how far the camera has dropped back to watch the bomblets
   private big = new T.Group();
   private fins: T.Mesh[] = [];
@@ -145,10 +146,10 @@ export class Flight {
     g.fill();
     const dark = new T.MeshBasicMaterial({ color: 0x04060a, map: new T.CanvasTexture(c), transparent: true, opacity: 0.62, depthTest: false, depthWrite: false });
     this.shadow = new T.Mesh(new T.PlaneGeometry(18 * SCALE, 18 * SCALE).rotateX(-Math.PI / 2), dark);
-    // Fat drums in their own colors, as they lie in the bay: cream, pale and green.
-    const drum = () => mergeGeometries([heat(new T.CapsuleGeometry(0.44, 1.5, 3, 10).rotateX(Math.PI / 2), 0.32), ...[0, 1].map((k) => heat(new T.BoxGeometry(1.1, 0.07, 0.55).rotateZ(Math.PI / 4 + (k * Math.PI) / 2).translate(0, 0, 1.15), 0.32))])!;
-    const tin = (r: number, g: number, b: number) => { const m = new T.MeshBasicNodeMaterial(); m.fragmentNode = Fn(() => vec4(vec3(r, g, b).mul(light(1, 0.3)), 1))(); return m; }, can = drum();
-    this.shapes = { bomb: [bomb(), casing], cluster: [can, tin(0.5, 0.44, 0.32)], smoke: [can, tin(0.4, 0.45, 0.47)], gas: [can, tin(0.12, 0.34, 0.06)] };
+    // Fat steel drums, with a band and a tail in the color they lie in the bay in: cream, pale and green.
+    const drum = () => mergeGeometries([heat(new T.CapsuleGeometry(0.34, 1.5, 4, 14).rotateX(Math.PI / 2), 0.32), heat(new T.CylinderGeometry(0.2, 0.33, 0.5, 14).rotateX(Math.PI / 2).translate(0, 0, 1.05), 0.32), ...[0, 1].map((k) => heat(new T.BoxGeometry(0.72, 0.04, 0.3).rotateZ(Math.PI / 4 + (k * Math.PI) / 2).translate(0, 0, 1.2), 0.32))])!;
+    const tin = (r: number, g: number, b: number) => { const m = new T.MeshBasicNodeMaterial(); m.fragmentNode = Fn(() => { const z = positionLocal.z, band = smoothstep(0.52, 0.56, z).add(smoothstep(-0.5, -0.46, z).mul(smoothstep(-0.12, -0.16, z))).min(1); return vec4(mix(vec3(0.075, 0.08, 0.085), vec3(r, g, b), band).mul(light(1, 0.3)), 1); })(); return m; }, can = drum();
+    this.shapes = { bomb: [bomb(), casing], cluster: [can, tin(0.36, 0.31, 0.2)], smoke: [can, tin(0.3, 0.33, 0.34)], gas: [can, tin(0.1, 0.23, 0.05)] };
     this.bombs = Array.from({ length: MOST }, () => { const m = new T.Mesh(...this.shapes.bomb); m.scale.setScalar(0.85); return m; });
     const blade = fin();
     this.big.add(new T.Mesh(bigBomb(), casing), ...[0, 1, 2, 3].map((k) => {
@@ -368,6 +369,26 @@ export class Flight {
     return (tall ? 1.6 : 1.35) - (still ? 0 : 0.18 * smooth(0.8, 4.5, since));
   }
 
+  /** Smoke and gas take their time, so she circles back to watch what happens around them. */
+  private lingers(run: EagleRun): run is SmokeRun | GasRun { return run instanceof SmokeRun || run instanceof GasRun; }
+  private linger(run: SmokeRun | GasRun, t: number, dt: number, tall: boolean, place: Place): void {
+    const s = t - run.droppedAt!, { heading } = run.release!, { mark } = run, all = run.bombs.length;
+    // The place itself, and for gas partly where the wind has taken it.
+    let x = mark.x, y = mark.y;
+    if (run instanceof GasRun) for (const b of run.bombs) { const c = run.cloud(b); x += ((c.x - mark.x) * 0.55) / all; y += ((c.y - mark.y) * 0.55) / all; }
+    else { const mid = run.bots.reduce((q, b) => ({ x: q.x + b.x / run.bots.length, y: q.y + b.y / run.bots.length }), { x: 0, y: 0 }); x += (mid.x - x) * 0.2; y += (mid.y - y) * 0.2; }
+    const at = place(x, y, 0), back = tall ? 32 : 30, up = tall ? 34 : 24, q = smooth(0, 2.3, s);
+    if (s < 0.05) this.aim.copy(at); else this.aim.lerp(at, Math.min(1, dt * 3));
+    const to = new T.Vector3(this.aim.x - Math.sin(heading) * back, this.aim.y + up, this.aim.z + Math.cos(heading) * back);
+    this.at.lerpVectors(this.from, to, q);
+    const far = Math.hypot(this.aim.x - this.at.x, this.aim.z - this.at.z), pitch = Math.atan2(this.aim.y - this.at.y, far) + (tall ? 0.03 : 0), yaw = Math.atan2(this.at.x - this.aim.x, this.at.z - this.aim.z);
+    this.yaw += Math.atan2(Math.sin(heading - this.yaw), Math.cos(heading - this.yaw)) * Math.min(1, dt * 6);
+    const turn = Math.atan2(Math.sin(yaw + this.yaw), Math.cos(yaw + this.yaw)) * q;
+    this.look.x += (pitch - this.look.x) * Math.min(1, dt * 3 * q);
+    this.look.y = -this.yaw + turn;
+    this.look.z *= Math.exp(-dt * 4);
+  }
+
   /** The chase camera. When the bombs go it hangs back to watch them, and the plane flies on. */
   fly(cameras: T.PerspectiveCamera[], run: EagleRun, t: number, dt: number, shake: number, still: boolean, tall: boolean, place: Place): void {
     if (this.run !== run) return;
@@ -383,6 +404,7 @@ export class Flight {
       this.look.set(PITCH[0] + (PITCH[1] - PITCH[0]) * close - (tall ? 0 : 0.03), -this.yaw, still ? 0 : -plane.bank * 0.32);
       this.from.copy(this.at);
     } else if (run instanceof HeavyRun) near = this.flee(run, t, dt, still, tall);
+    else if (this.lingers(run)) this.linger(run, t, dt, tall, place);
     else {
       const s = t - run.droppedAt!, reach = 42, k = 1 - Math.exp((-s * run.speed) / reach), ahead = reach * k; // slows down without a jolt
       this.yaw += Math.atan2(Math.sin(release.heading - this.yaw), Math.cos(release.heading - this.yaw)) * Math.min(1, dt * 6);
@@ -392,7 +414,7 @@ export class Flight {
       this.look.z *= Math.exp(-dt * 4);
     }
     const s = still ? 0 : shake, hum = still ? 0 : 0.05;
-    const zoom = near || (release ? 1 + 0.45 * smooth(0.5, 1.7, t - run.droppedAt!) : 1); // leans in to watch
+    const zoom = near || (release && !this.lingers(run) ? 1 + (run instanceof ClusterRun ? 0.18 : 0.45) * smooth(0.5, 1.7, t - run.droppedAt!) : 1); // leans in to watch
     for (const c of cameras) {
       if (c.zoom !== zoom) { c.zoom = zoom; c.updateProjectionMatrix(); }
       c.position.copy(this.at).add(new T.Vector3(s * 0.7 * Math.sin(t * 83) + hum * Math.sin(t * 31), s * 0.7 * Math.sin(t * 71) + hum * Math.sin(t * 37), 0));

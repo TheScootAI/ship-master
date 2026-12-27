@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import { Fn, attribute, cameraViewMatrix, float, mix, positionGeometry, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { sunward } from './bots3d';
 import { mottle, smokeLight } from './daylight';
+import { SUN } from './outlands';
 import { Rng } from '../game/rng';
 
 const PUFFS = 176;
@@ -10,8 +11,8 @@ const PUFFS = 176;
 export interface Cloud { at: T.Vector3; reach: number; left: number }
 /** `tall` is how high it stands for its width, `thick` how little you can see through it. */
 interface Kind { color: [number, number, number]; shade: [number, number, number]; tall: number; thick: number; each: number }
-export const SMOKE_CLOUD: Kind = { color: [0.6, 0.59, 0.57], shade: [0.27, 0.3, 0.35], tall: 1.15, thick: 1, each: 22 };
-export const GAS_CLOUD: Kind = { color: [0.42, 0.56, 0.05], shade: [0.1, 0.2, 0.03], tall: 0.6, thick: 0.62, each: 44 };
+export const SMOKE_CLOUD: Kind = { color: [0.47, 0.465, 0.455], shade: [0.2, 0.225, 0.27], tall: 1.15, thick: 1, each: 22 };
+export const GAS_CLOUD: Kind = { color: [0.23, 0.245, 0.045], shade: [0.06, 0.095, 0.028], tall: 0.6, thick: 0.34, each: 44 };
 
 /**
  * Banks of smoke or gas that stand on the ground for a while. Each is a heap of soft balls,
@@ -19,7 +20,7 @@ export const GAS_CLOUD: Kind = { color: [0.42, 0.56, 0.05], shade: [0.1, 0.2, 0.
  */
 export class Clouds {
   readonly mesh: T.InstancedMesh;
-  private data: T.InstancedBufferAttribute; // for each puff: how thick, its own dice, the height of the ground, how deep inside the heap it is
+  private data: T.InstancedBufferAttribute; // for each puff: how thick, its own dice, the height of the ground, how much of the sun gets to it
   private color = uniform(new T.Vector3());
   private shade = uniform(new T.Vector3());
   private kind = SMOKE_CLOUD;
@@ -32,16 +33,17 @@ export class Clouds {
     plane.setAttribute('puff', this.data);
     m.fragmentNode = Fn(() => {
       const puff = attribute<'vec4'>('puff', 'vec4'), at = positionGeometry.xy, far = at.length();
-      // Two sizes of noise, slowly rolling, each puff from its own corner of the picture.
-      const from = vec2(puff.y.mul(7.13), puff.y.mul(3.71)), roll = time.mul(0.012);
-      const big = texture(mottle, uv().mul(0.23).add(from).add(vec2(roll, roll.negate()))).r, small = texture(mottle, uv().mul(0.62).add(from.mul(1.7)).sub(vec2(roll.mul(1.6), roll))).g;
-      const lump = big.mul(0.64).add(small.mul(0.36)).sub(0.5), edge = far.add(lump.mul(-1.25));
-      const body = float(1).sub(smoothstep(0.42, 0.94, edge)).mul(float(1).sub(smoothstep(0.8, 1, far)));
-      // Lit as the ball it stands for, pushed about by the lumps.
-      const n = vec3(at.x.add(lump.mul(1.1)), at.y.add(small.sub(0.5).mul(1.3)), float(1).sub(far.mul(far)).max(0.02).sqrt()).normalize();
+      // Three sizes of noise, slowly rolling, each puff from its own corner of the picture.
+      const from = vec2(puff.y.mul(7.13), puff.y.mul(3.71)), roll = time.mul(0.014);
+      const see = (size: number, off: number, way: number) => texture(mottle, uv().mul(size).add(from.mul(off)).add(vec2(roll.mul(way), roll.mul(-way))));
+      const big = see(0.4, 1, 1).r, mid = see(1.05, 1.7, -1.6).g, fine = see(2.7, 2.3, 2.4).r;
+      const lump = big.mul(0.5).add(mid.mul(0.32)).add(fine.mul(0.18)).sub(0.5), edge = far.add(lump.mul(-1.9));
+      const body = float(1).sub(smoothstep(0.3, 0.92, edge)).mul(float(1).sub(smoothstep(0.72, 1, far)));
+      // Lit as the ball it stands for, pushed about by the lumps, and darker on the far side of the whole heap.
+      const n = vec3(at.x.add(big.sub(0.5).mul(2.6)).add(fine.sub(0.5).mul(0.9)), at.y.add(mid.sub(0.5).mul(2.6)), float(1).sub(far.mul(far)).max(0.02).sqrt()).normalize();
       const sun = cameraViewMatrix.mul(vec4(sunward, 0)).xyz, top = n.dot(sun).mul(0.5).add(0.5);
-      const lit = smokeLight(top.pow(1.5).mul(puff.w.mul(0.75).add(0.25)).add(lump.mul(0.35)).clamp(0, 1));
-      const color = mix(vec3(this.shade), vec3(this.color), top.mul(puff.w.mul(0.6).add(0.4)).add(lump.mul(0.5)).clamp(0, 1)).mul(lit);
+      const bright = top.mul(0.55).add(puff.w.mul(0.62)).add(lump.mul(0.5)).sub(0.14).clamp(0, 1);
+      const color = mix(vec3(this.shade), vec3(this.color), bright).mul(smokeLight(bright.pow(1.4)));
       const low = smoothstep(0, 1.6, positionWorld.y.sub(puff.z)); // no hard line where it meets the ground
       return vec4(color, body.mul(puff.x).mul(low).min(1));
     })();
@@ -70,7 +72,7 @@ export class Clouds {
       for (let i = 0; i < kind.each; i++) {
         const s = seats[(k * kind.each + i) % PUFFS], r = c.reach, churn = t * (0.25 + s.dice * 0.3) + s.dice * 6.28;
         const x = c.at.x + (s.x + 0.05 * Math.sin(churn)) * r, z = c.at.z + (s.z + 0.05 * Math.cos(churn * 0.8)) * r, y = c.at.y + s.y * r * kind.tall * 0.72 + r * s.size * 0.5 + 0.05 * r * Math.sin(churn * 0.7);
-        all.push({ x, y, z, size: r * s.size * (1 + 0.25 * (1 - c.left)), thick: kind.thick * Math.max(0, Math.min(1, c.left * 1.7 - s.late * 0.7)), dice: s.dice, ground: c.at.y, out: Math.min(1, Math.hypot(s.x, s.z) * 0.7 + s.y * 0.75), far: (x - camera.position.x) ** 2 + (y - camera.position.y) ** 2 + (z - camera.position.z) ** 2 });
+        all.push({ x, y, z, size: r * s.size * (1 + 0.25 * (1 - c.left)), thick: kind.thick * Math.max(0, Math.min(1, c.left * 1.7 - s.late * 0.7)), dice: s.dice, ground: c.at.y, out: Math.max(0, Math.min(1, 0.32 + s.y * 0.6 + (s.x * SUN.x + s.z * SUN.z) * 0.55)), far: (x - camera.position.x) ** 2 + (y - camera.position.y) ** 2 + (z - camera.position.z) ** 2 });
       }
     });
     all.sort((a, b) => b.far - a.far);
