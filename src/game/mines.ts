@@ -1,11 +1,11 @@
-import { MINES, SHARED, type DifficultyId } from './config';
+import { MINE_PODS, SHARED, type DifficultyId, type MineKind } from './config';
 import { packed } from './load';
 import { Rng } from './rng';
 
 export type MinesEvent = 'mine-away' | 'mine-in' | 'mine-dropped' | 'panel-full' | 'spin-back' | 'last-seconds' | 'mines-shut' | 'pod-away';
 
-/** The real thing: six panels around a column, two holes across and four down in each. */
-export const PANELS = 6, COLUMNS = 2, ROWS = 4;
+/** The real thing: six panels around a column. */
+export const PANELS = 6;
 
 export interface Hole {
   id: number;
@@ -23,6 +23,7 @@ export interface Hole {
 export interface Dropped<At = unknown> { at: At; time: number }
 
 export interface MinesResult {
+  what: MineKind;
   diver: string;
   /** Mines in the pod, and holes for them. */
   placed: number; total: number;
@@ -71,6 +72,8 @@ export class MinesRun {
   /** The hole the keyboard is on. */
   eye: Hole | null = null;
   private eyeRow = 1;
+  private rows: number;
+  private turning: number; // seconds for once around
   private way: 1 | -1;
   private backs: number[];
   private fickle = false; // about to turn back, as soon as there is something in front of you
@@ -78,17 +81,18 @@ export class MinesRun {
   private yours: number;
   private events: MinesEvent[] = [];
 
-  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false) {
-    const rules = MINES[level], rng = new Rng(seed);
+  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false, readonly what: MineKind = 'mines') {
+    const { columns, rows, rules: levels } = MINE_PODS[what], rules = levels[level], rng = new Rng(seed);
+    this.rows = rows; this.turning = rules.turn;
     this.seconds = rules.seconds;
     this.angle = rng.next() * TURN;
     this.way = rng.int(2) ? 1 : -1;
     this.backs = Array.from({ length: rules.backs }, (_, i) => OPENS + rules.seconds * (0.25 + (0.5 * (i + 0.2 + 0.6 * rng.next())) / rules.backs));
     for (let panel = 0; panel < PANELS; panel++) {
-      const empty = new Set(rng.shuffle(Array.from({ length: COLUMNS * ROWS }, (_, i) => i)).slice(0, rules.empty));
-      for (let i = 0; i < COLUMNS * ROWS; i++) {
+      const empty = new Set(rng.shuffle(Array.from({ length: columns * rows }, (_, i) => i)).slice(0, rules.empty));
+      for (let i = 0; i < columns * rows; i++) {
         const at = empty.has(i) ? null : -1;
-        this.holes.push({ id: this.holes.length, panel, column: i % COLUMNS, row: Math.floor(i / COLUMNS), sentAt: at, inAt: at });
+        this.holes.push({ id: this.holes.length, panel, column: i % columns, row: Math.floor(i / columns), sentAt: at, inAt: at });
       }
     }
     this.yours = rules.empty * PANELS;
@@ -116,7 +120,7 @@ export class MinesRun {
   get result(): MinesResult {
     const placed = this.holes.filter((h) => h.sentAt !== null).length, { length: total } = this.holes;
     const seconds = placed < total ? null : this.shutAt - OPENS, yours = placed - (total - this.yours);
-    return { diver: this.diver, placed, total, dropped: this.dropped.length, seconds, score: Math.max(0, packed(yours, this.yours, seconds, this.seconds, QUICK) - this.dropped.length * DROP_COST) };
+    return { what: this.what, diver: this.diver, placed, total, dropped: this.dropped.length, seconds, score: Math.max(0, packed(yours, this.yours, seconds, this.seconds, QUICK) - this.dropped.length * DROP_COST) };
   }
   /** Holes that were empty when you came. */
   get toFill(): number { return this.yours; }
@@ -143,7 +147,7 @@ export class MinesRun {
   }
 
   /** The keyboard: up and down choose a row. The panel is whichever is in front. */
-  look(down: number): void { this.eyeRow = Math.max(0, Math.min(ROWS - 1, (this.eye?.row ?? this.eyeRow) + down)); this.focus(); }
+  look(down: number): void { this.eyeRow = Math.max(0, Math.min(this.rows - 1, (this.eye?.row ?? this.eyeRow) + down)); this.focus(); }
   private focus(): void {
     const off = (h: Hole) => Math.abs(this.faces(h.panel)) + 0.8 * Math.abs(h.row - this.eyeRow) + 0.05 * h.column;
     this.eye = this.reachable.sort((a, b) => off(a) - off(b))[0] ?? null;
@@ -177,7 +181,7 @@ export class MinesRun {
   }
 
   private turn(dt: number): void {
-    const pace = TURN / MINES[this.level].turn, idle = this.open && !this.reachable.length;
+    const pace = TURN / this.turning, idle = this.open && !this.reachable.length;
     const want = this.time < 0.6 || this.ended ? 0 : this.time > this.shutAt ? pace * 2.4 : pace * (idle ? HURRY : 1); // it winds itself back down
     this.spin += (want * this.way - this.spin) * Math.min(1, dt * (this.ended ? 12 : 5));
     this.angle += this.spin * dt;

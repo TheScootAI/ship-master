@@ -1,4 +1,4 @@
-import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, EXTRACT_AFTER, HOME_AFTER, LOADED_FOR, SHARED, SQUAD, type AmmoId, type CargoId, type DifficultyId } from './config';
+import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, EXTRACT_AFTER, HOME_AFTER, LOADED_FOR, SHARED, SQUAD, type AmmoId, type CargoId, type DifficultyId, type MineKind } from './config';
 import { ClusterRun } from './cluster';
 import { CartRun, type CartEvent } from './cart';
 import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
@@ -101,7 +101,7 @@ export class Game {
     cart: (g, diver, requestId, id) => g.startLoad(id as CargoId, diver, requestId),
     drill: (g, diver, requestId) => g.startDrill(diver, requestId),
     wire: (g, diver, requestId) => g.startWire(diver, requestId),
-    mines: (g, diver, requestId) => g.startMines(diver, requestId),
+    mines: (g, diver, requestId, id) => g.startMines(id as MineKind, diver, requestId),
     clone: (g, diver, requestId) => g.startClone(diver, requestId),
     pack: (g, diver, requestId) => g.startPack(diver, requestId),
     pedal: (g, diver, requestId) => g.startPedal(diver, requestId),
@@ -408,10 +408,10 @@ export class Game {
     this.settle(this.lastDrill.score);
   }
 
-  private startMines(diver: string, requestId: number): void {
+  private startMines(what: MineKind, diver: string, requestId: number): void {
     this.lastMines = null;
     this.runFor = requestId;
-    this.mines = new MinesRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+    this.mines = new MinesRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide, what);
   }
 
   private stepMines(mines: MinesRun): void {

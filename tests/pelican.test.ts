@@ -1,4 +1,4 @@
-import { HORNS, hornSeconds, noteAt } from '../src/game/horns';
+import { HORNS, SAD_HORN, hornSeconds, noteAt } from '../src/game/horns';
 import { LINES } from '../src/ui/lines';
 import { describe, expect, it } from 'vitest';
 import { FrvRun, HOVER, MechRun, type PelicanRun } from '../src/game/pelican';
@@ -93,9 +93,10 @@ describe('the Pelican delivery', () => {
 describe('the horns', () => {
   it('there is a remark for every horn, and no two notes overlap', () => {
     expect(LINES.frank.drophonk).toHaveLength(HORNS.length);
-    for (const h of HORNS) {
+    expect(Object.keys(import.meta.glob('../src/horns/*.mp3')).map((f) => f.split('/').pop()!.replace('.mp3', '')).sort()).toEqual([...HORNS, SAD_HORN].map((h) => h.file).sort());
+    for (const h of [...HORNS, SAD_HORN]) {
       h.notes.forEach(([at, len], i) => { expect(noteAt(h, at + len / 2)).toBe(i); if (i) expect(at).toBeGreaterThanOrEqual(h.notes[i - 1][0] + h.notes[i - 1][1] - 1e-9); });
-      expect(hornSeconds(h)).toBeLessThan(2.6);
+      expect(hornSeconds(h)).toBeLessThan(2.8);
       expect(noteAt(h, hornSeconds(h) + 0.01)).toBe(-1);
     }
   });

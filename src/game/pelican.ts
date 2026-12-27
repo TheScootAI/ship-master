@@ -69,7 +69,7 @@ export abstract class PelicanRun extends Skirmish {
   crashedAt: number | null = null;
   aboardAt: number | null = null;
   /** The horn it blew when it was let go, and when. Only for show: whoever plays the sound picks it. */
-  horn: { is: Horn; at: number; broken: boolean } | null = null;
+  horn: { is: Horn; at: number } | null = null;
   readonly fired: Round[] = [];
   readonly incoming: Round[] = [];
   /** What the vehicle itself shoots, once someone is in it. */

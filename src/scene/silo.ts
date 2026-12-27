@@ -1,43 +1,38 @@
 import * as T from 'three/webgpu';
-import { Fn, color, float, mix, positionGeometry, positionWorld, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, color, float, instanceIndex, mix, positionGeometry, positionWorld, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { MineKind } from '../game/config';
 import { MinesRun, PANELS, REACH, type Dropped, type Hole } from '../game/mines';
 import type { Point } from '../game/parts';
 import { reflections } from './bay';
 import { assemble, block, finish, kit, patches, plate, stencil } from './gear';
+import { LOOKS, dashes, hex, lathe, mineShape, painted, ring, type Look } from './minekinds';
 import { smooth } from './planet';
 
 const FOV = 27, PITCH = 0.3; // radians the camera looks down
 const SIDE = Math.PI / 3;
 /** The pod, from its middle: how far the panels are hinged from it and how high, how long and wide they are, and how far they swing. */
 const HINGE = { r: 1.2, y: 4.62 }, LONG = 3.32, WIDE = 1.3, SWING = 0.66;
-const ACROSS = 0.315, DOWN = [0.44, 1.13, 1.99, 2.68], HOLE = 0.325; // where the holes are in a panel, and how big: two and two, as in the real one
 const DRUM = { r: 1.32, low: 0.3, high: 1.16 }, FOOT = { r: 1.86, y: 0.32 }, TUBE = 2.26, SUNK = 4.78;
-const BELT = { y: 0.18, z: 4.9, gap: 0.66 }; // where the next mine waits
+const BELT = { y: 0.18, z: 4.9 }; // where the next mine waits
 const SHOWN = 9; // mines on the belt
 const LOOSE = 24; // mines on the floor that can be seen at once
 const FRAME = { tall: { w: 6.1, low: -1.9, high: 5.35 }, wide: { w: 13, low: -1.62, high: 5.35 } };
 const WALL = -8.5;
 const EMPTY = new T.Color(1, 0.42, 0.01), CALL = new T.Color(1.9, 0.92, 0.02), IN = new T.Color(0.02, 0.4, 0.06), FULL = new T.Color(0.35, 2.1, 0.4);
-const EMBER = new T.Color(1.1, 0.09, 0.03), HOT = new T.Color(4.2, 0.6, 0.25);
 
-const hex = (r: number, turn = 0): Point[] => Array.from({ length: 6 }, (_, i) => ({ x: Math.cos(i * SIDE + turn) * r, y: Math.sin(i * SIDE + turn) * r }));
 const POINTY = Math.PI / 6;
-/** Round, standing up: [radius, height] from the bottom. */
-const lathe = (steps: [number, number][], sides = 32) => { const g = new T.LatheGeometry(steps.map(([r, y]) => new T.Vector2(r, y)), sides).toNonIndexed(); g.deleteAttribute('uv'); return g; };
 /** A six-sided slab, flat side to the front. */
 const slab = (across: number, low: number, high: number, bevel = 0.03, holes: Point[][] = []) => plate(hex(across / Math.cos(POINTY)), high - low, 0, bevel, holes).rotateX(-Math.PI / 2).translate(0, (low + high) / 2, 0);
-const ring = (r: number, sides = 40): Point[] => Array.from({ length: sides }, (_, i) => { const a = (i / sides) * Math.PI * 2; return { x: Math.cos(a) * r, y: Math.sin(a) * r }; });
-
-/** One mine, lying on its back: a dark foot with six lugs, and a star of copper fins around its light. z is up. */
-function mineParts(fine: boolean): { dark: T.BufferGeometry; copper: T.BufferGeometry; light: T.BufferGeometry } {
-  const up = (steps: [number, number][]) => lathe(steps, fine ? 18 : 8).rotateX(Math.PI / 2), around = (g: T.BufferGeometry, n: number, off = 0) => Array.from({ length: n }, (_, i) => g.clone().rotateZ((i / n) * Math.PI * 2 + off));
-  const fin = plate([{ x: 0.045, y: 0 }, { x: 0.262, y: 0 }, { x: 0.27, y: 0.05 }, { x: 0.215, y: 0.13 }, { x: 0.12, y: 0.195 }, { x: 0.045, y: 0.2 }], 0.052, 0, fine ? 0.012 : 0).rotateX(Math.PI / 2);
-  return {
-    dark: mergeGeometries([up([[0, -0.12], [0.2, -0.12], [0.24, -0.095], [0.24, -0.02], [0.215, 0], [0, 0.005]]), ...around(block(0.255, 0, -0.055, 0.075, 0.1, 0.1, fine ? 0.015 : 0), 6, POINTY)])!,
-    copper: mergeGeometries([up([[0.2, 0], [0.185, 0.045], [0.13, 0.1], [0.09, 0.12], [0, 0.12]]), ...around(fin, 8)])!,
-    light: up([[0.085, 0.1], [0.085, 0.185], [0.06, 0.205], [0, 0.21]]),
-  };
+/** Everything in the room that belongs to one kind of mine. */
+interface Kind {
+  look: Look;
+  mines: T.InstancedMesh[];
+  lights: T.InstancedMesh;
+  whiskers: T.InstancedMesh | null;
+  rims: T.InstancedMesh;
+  /** All of it that has to be shown and hidden, with what is on the racks. */
+  all: T.Object3D[];
 }
 
 /** The room where mine pods are filled: an open pod turning on its table, and a belt of mines in front of it. */
@@ -49,6 +44,7 @@ export class Silo {
   clear = { top: 74, bottom: 56 };
   private size = { w: 1, h: 1 };
   private kit = kit();
+  private paint = painted();
   private copper = finish(0xb5522c, { rough: 0.34, metal: 0.85, worn: 0.6, bare: 0xffb58c });
   private shell = finish(0x23272a, { rough: 0.42, metal: 0.7, worn: 0.9 });
   private pale = finish(0x9aa1a3, { rough: 0.42, metal: 0.6, worn: 0.8, bare: 0xd8dee0 });
@@ -58,10 +54,15 @@ export class Silo {
   private flaps: T.Group[] = [];
   private struts: T.Mesh[] = [];
   private petals: T.Group[] = [];
-  private mines: T.InstancedMesh[];
-  private lights: T.InstancedMesh;
-  private whiskers: T.InstancedMesh;
-  private rims: T.InstancedMesh;
+  /** Each kind of mine is made when a pod first needs it. */
+  private kinds = new Map<MineKind, Kind>();
+  private panels: Record<'six' | 'round', T.Object3D[]> = { six: [], round: [] };
+  private words = new Map<MineKind, T.Object3D[]>();
+  private spots: T.Matrix4[] = []; // on the racks
+  private jaws: T.Mesh[] = [];
+  private leaks: T.InstancedMesh; // what comes out of a mine on the floor
+  private clock = uniform(0);
+  private burning = uniform(0);
   private inner = uniform(1);
   private blast = uniform(0);
   private smoke: T.Mesh;
@@ -100,18 +101,14 @@ export class Silo {
     this.buildPod();
     this.buildBelt();
 
-    const fine = mineParts(true), count = 48 + SHOWN + LOOSE;
-    const many = (g: T.BufferGeometry, m: T.Material, n = count) => { const o = new T.InstancedMesh(g, m, n); o.frustumCulled = false; scene.add(o); return o; };
-    this.mines = [many(fine.dark, this.kit.dark), many(fine.copper, this.copper)];
-    for (const m of this.mines) m.castShadow = m.receiveShadow = true;
-    this.lights = many(fine.light, new T.MeshBasicMaterial());
-    const rod = mergeGeometries([0, 1, 2, 3].map((i) => new T.CylinderGeometry(0.012, 0.016, 0.42, 6).translate(0, 0.21, 0).rotateX(0.5).translate(0, 0.1, 0.12).rotateX(Math.PI / 2).rotateZ(((i + 0.5) * Math.PI) / 2)))!;
-    this.whiskers = many(rod, this.kit.steel, LOOSE);
-    // A dashed line around every hole, as on the real one.
-    const dashes: T.BufferGeometry[] = [], corners = hex(HOLE + 0.035, POINTY);
-    corners.forEach((a, i) => { const b = corners[(i + 1) % 6], n = 3; for (let k = 0; k < n; k++) { const at = (k + 0.5) / n, g = new T.PlaneGeometry(0.088, 0.045); g.rotateZ(Math.atan2(b.y - a.y, b.x - a.x)).translate(a.x + (b.x - a.x) * at, a.y + (b.y - a.y) * at, 0); dashes.push(g); } });
-    this.rims = many(mergeGeometries(dashes)!, new T.MeshBasicMaterial(), 48);
-    for (const m of [this.lights, this.rims]) for (let i = 0; i < m.count; i++) m.setColorAt(i, EMPTY);
+    const wisp = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), q = uv().sub(0.5).mul(2), own = float(instanceIndex).mul(1.73);
+    const swirl = patches(q.mul(vec2(0.8, 0.6)).add(vec2(own, this.clock.mul(-0.5).add(own)))), licks = patches(q.mul(vec2(1.5, 0.8)).add(vec2(own, this.clock.mul(-1.9).add(own))));
+    const flame = smoothstep(0.05, 0.5, float(1).sub(q.x.abs().mul(q.y.mul(0.9).add(1.9))).sub(q.y.add(0.5).max(0).mul(0.75)).sub(licks.mul(0.75)).add(0.25)).mul(smoothstep(-1, -0.75, q.y));
+    wisp.colorNode = mix(vec3(0.16, 0.62, 0.12).mul(swirl.add(0.35)), mix(vec3(1.5, 0.2, 0.02), vec3(2.6, 1.15, 0.22), flame.pow(3).mul(smoothstep(0.4, -0.8, q.y))), this.burning);
+    wisp.opacityNode = mix(smoothstep(1, 0.1, q.length().add(swirl.oneMinus().mul(0.5))).mul(0.62), flame.mul(0.95), this.burning);
+    this.leaks = new T.InstancedMesh(new T.PlaneGeometry(1, 1), wisp, LOOSE);
+    this.leaks.frustumCulled = false; this.leaks.renderOrder = 6;
+    scene.add(this.leaks);
 
     const puff = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
     const p = uv().sub(0.5).mul(2), curl = patches(p.mul(vec2(0.5, 0.42)).add(vec2(0.2, this.age.mul(-0.22)))).mul(0.6).add(patches(p.mul(1.3).add(vec2(0, this.age.mul(-0.4)))).mul(0.4));
@@ -120,6 +117,26 @@ export class Silo {
     this.smoke = new T.Mesh(new T.PlaneGeometry(1, 1), puff);
     this.smoke.renderOrder = 8;
     scene.add(this.smoke);
+  }
+
+  /** The mines of one kind, in the pod, on the belt, on the floor and on the racks, and the marks around their holes. */
+  private kindOf(kind: MineKind): Kind {
+    const had = this.kinds.get(kind);
+    if (had) return had;
+    const { scene, kit: k } = this, look = LOOKS[kind], near = mineShape(kind, true), far = mineShape(kind, false), all: T.Object3D[] = [];
+    const many = (g: T.BufferGeometry, m: T.Material, n = 48 + SHOWN + LOOSE) => { const o = new T.InstancedMesh(g, m, n); o.frustumCulled = false; o.instanceMatrix.array.fill(0); scene.add(o); all.push(o); return o; }; // none of them is anywhere yet
+    const mines = near.body ? [many(near.body, this.paint)] : [many(near.dark!, k.dark), many(near.copper!, this.copper)];
+    for (const m of mines) m.castShadow = m.receiveShadow = true;
+    const lights = many(near.light, new T.MeshBasicMaterial()), whiskers = near.whiskers && many(near.whiskers, k.steel, LOOSE), rims = many(dashes(look.seats), new T.MeshBasicMaterial(), look.seats.across.length * look.seats.down.length * PANELS);
+    for (const m of [lights, rims]) for (let i = 0; i < m.count; i++) m.setColorAt(i, EMPTY);
+    const racked: [T.BufferGeometry, T.Material][] = far.body ? [[far.body, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })]]
+      : [[far.dark!, new T.MeshStandardMaterial({ color: 0x1b1f21, roughness: 0.6, metalness: 0.5 })], [far.copper!, new T.MeshStandardMaterial({ color: 0x8a4a30, roughness: 0.42, metalness: 0.8 })]];
+    racked.push([far.light, new T.MeshBasicMaterial({ color: look.ember.clone().multiplyScalar(0.27) })]);
+    const size = new T.Matrix4().makeScale(look.racked, look.racked, look.racked), at = new T.Matrix4();
+    for (const [g, m] of racked) { const o = many(g, m, this.spots.length); this.spots.forEach((p, i) => o.setMatrixAt(i, at.multiplyMatrices(p, size))); }
+    const made: Kind = { look, mines, lights, whiskers, rims, all };
+    this.kinds.set(kind, made);
+    return made;
   }
 
   resize(w: number, h: number, run: MinesRun): void {
@@ -163,7 +180,7 @@ export class Silo {
     this.inner.value = (0.35 + 0.65 * smooth(0.3, 1, run.time)) * (1 - run.sunk) + (still ? 0 : 0.012 * Math.sin(t * 43));
     this.core.intensity = 7 * this.inner.value;
     this.blast.value = smooth(0, 0.08, gone) * Math.exp(-gone * 2.6);
-    this.age.value = gone; this.smoke.visible = gone > 0;
+    this.clock.value = still ? 0 : t; this.age.value = gone; this.smoke.visible = gone > 0;
     this.smoke.position.set(0, 0.9 + gone * 1.6, 1.2); this.smoke.scale.set(4.4 + gone * 3.4, 3.4 + gone * 3.4, 1);
     const alarm = run.shutAt < Infinity || run.secondsLeft < 3;
     this.lampOn.setRGB(3.4, 0.55, 0.1).multiplyScalar(alarm ? (still ? 0.7 : 0.25 + 0.75 * (Math.sin(t * 13) > 0 ? 1 : 0)) : 0.08);
@@ -187,26 +204,27 @@ export class Silo {
     to.makeRotationY(run.angle - run.spin * ago + h.panel * SIDE);
     to.multiply(part.makeTranslation(0, HINGE.y + this.column.position.y + this.pod.position.y, HINGE.r));
     to.multiply(part.makeRotationX(-out));
-    return to.multiply(part.makeTranslation(h.column ? ACROSS : -ACROSS, -DOWN[h.row], up));
+    return to.multiply(part.makeTranslation(LOOKS[run.what].seats.across[h.column], -LOOKS[run.what].seats.down[h.row], up));
   }
 
   private pose(run: MinesRun, t: number, dt: number, still: boolean): void {
+    const { look, mines, lights, rims, whiskers } = this.kindOf(run.what), { ember: EMBER, hot: HOT, gap } = look;
     const m = new T.Matrix4(), at = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(1, 1, 1), none = new T.Matrix4().makeScale(0, 0, 0), c = new T.Color();
     const cradle = new T.Vector3(0, BELT.y + 0.1, BELT.z), lying = new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2 + 0.55, 0, 0));
-    const set = (i: number, matrix: T.Matrix4, glow: T.Color) => { for (const o of this.mines) o.setMatrixAt(i, matrix); this.lights.setMatrixAt(i, matrix); this.lights.setColorAt(i, glow); };
+    const set = (i: number, matrix: T.Matrix4, glow: T.Color) => { for (const o of mines) o.setMatrixAt(i, matrix); lights.setMatrixAt(i, matrix); lights.setColorAt(i, glow); };
     const wave = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 8);
     for (const h of run.holes) {
       const shut = run.folded[h.panel] < t, hidden = !this.pod.visible;
       this.seat(run, h, 0.052, 0, m);
-      this.rims.setMatrixAt(h.id, hidden ? none : m);
+      rims.setMatrixAt(h.id, hidden ? none : m);
       const near = Math.abs(run.faces(h.panel)) < REACH && run.open;
       const flash = shut ? Math.exp(-(t - run.folded[h.panel]) * 3) : h.inAt !== null && h.inAt >= 0 ? Math.exp(-(t - h.inAt) * 7) : 0;
       c.copy(h.sentAt === null ? EMPTY : IN);
       if (h.sentAt === null) c.lerp(CALL, run.eye === h ? 1 : near ? 0.25 + 0.4 * wave : 0).multiplyScalar(near ? 1 : 0.45); else c.lerp(FULL, flash);
-      this.rims.setColorAt(h.id, c);
+      rims.setColorAt(h.id, c);
       if (h.sentAt === null || hidden) { set(h.id, none, EMBER); continue; }
       const k = run.flown(h);
-      this.seat(run, h, 0.03, 0, m);
+      this.seat(run, h, look.up, 0, m);
       if (k < 1) { // on its way: up off the belt, and it turns to face out
         const e = k * (1.4 - 0.4 * k);
         m.decompose(at, q, s);
@@ -221,20 +239,23 @@ export class Silo {
     this.slid += (run.used - this.slid) * Math.min(1, dt * 22);
     if (run.used - this.slid > 2) this.slid = run.used - 2;
     for (let i = 0; i < SHOWN; i++) {
-      const n = run.used + i, behind = Math.max(0, n - this.slid), x = (n % 2 ? 1 : -1) * (Math.floor(behind / 2) + Math.min(1, behind % 2)) * BELT.gap;
-      const head = Math.max(0, 1 - Math.abs(x) / BELT.gap);
-      m.compose(at.set(x, BELT.y + 0.1 * head, BELT.z), q.copy(lying), s.setScalar(1 + 0.18 * head));
+      const n = run.used + i, behind = Math.max(0, n - this.slid), x = (n % 2 ? 1 : -1) * (Math.floor(behind / 2) + Math.min(1, behind % 2)) * gap;
+      const head = Math.max(0, 1 - Math.abs(x) / gap);
+      m.compose(at.set(x, BELT.y + look.floor + 0.1 * head, BELT.z), q.copy(lying), s.setScalar(1 + look.swell * head));
       set(48 + i, m, c.copy(EMBER).lerp(HOT, head * (0.35 + 0.25 * wave)));
     }
     for (let i = 0; i < LOOSE; i++) {
       const nth = Math.max(0, run.dropped.length - LOOSE) + i, d = run.dropped[nth];
-      if (!d) { set(48 + SHOWN + i, none, EMBER); this.whiskers.setMatrixAt(i, none); continue; }
+      if (!d) { set(48 + SHOWN + i, none, EMBER); whiskers?.setMatrixAt(i, none); this.leaks.setMatrixAt(i, none); continue; }
       const armed = this.tumble(d, nth, t - d.time, cradle, m);
       set(48 + SHOWN + i, m, c.copy(EMBER).multiplyScalar(0.5).lerp(HOT, armed && (still || Math.sin((t - d.time) * 15 + i) > 0.2) ? 1 : 0));
-      this.whiskers.setMatrixAt(i, armed ? m : none);
-      if (t - d.time < 0.13 + dt && t - d.time > 0.1) this.jolt = Math.max(this.jolt, 0.9);
+      whiskers?.setMatrixAt(i, armed ? m : none);
+      const grown = look.leak ? smooth(0.7, 1.9, t - d.time) : 0, wide = look.leak === 'gas' ? 1.5 : 0.62, tall = look.leak === 'gas' ? 1.1 : 0.95;
+      at.setFromMatrixPosition(m);
+      this.leaks.setMatrixAt(i, grown ? m.compose(at.set(at.x, at.y + tall * 0.4 * grown, at.z + 0.12), q.setFromEuler(new T.Euler(-PITCH, 0, 0)), s.set(wide * grown, tall * grown, 1)) : none);
+      if (t - d.time < 0.13 + dt && t - d.time > 0.1) this.jolt = Math.max(this.jolt, look.seats.round ? 1.6 : 0.9);
     }
-    for (const o of [...this.mines, this.lights, this.rims, this.whiskers]) { o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
+    for (const o of [...mines, lights, rims, this.leaks, ...(whiskers ? [whiskers] : [])]) { o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
   }
 
   /** Off the steel, onto the floor, two bounces, and there it lies. Returns true once it has armed itself. */
@@ -243,7 +264,11 @@ export class Silo {
     // It ends up on the deck in front, where you can see it.
     const side = i % 2 ? 1 : -1, spin = (n: number) => { const v = Math.sin((i + 1) * n) * 43758.5; return v - Math.floor(v); };
     // The plates it lies on fold up in the end, and kick it out onto the deck.
-    const row = Math.floor(i / 2), way = side * (0.16 + 1.02 * ((row * 0.618 + 0.3) % 1)), off = smooth(0.6, 0.85, this.run?.sunk ?? 0), far = (row % 2 ? 2.85 : 2.2) + 0.12 * spin(78.2) + off * 1.1, x1 = Math.sin(way) * far, z1 = Math.cos(way) * far, floor = 0.42 - 0.28 * off + Math.sin(off * Math.PI) * 0.8;
+    const { seats, floor: tall } = LOOKS[this.run?.what ?? 'mines'], off = smooth(0.6, 0.85, this.run?.sunk ?? 0);
+    let row = Math.floor(i / 2), pile = 0;
+    if (seats.round) { pile = Math.floor(row / 3); row %= 3; } // the big ones lie clear of each other, and then on top
+    const way = side * (seats.round ? [0.24, 0.95, 0.62][row] + pile * 0.05 * (spin(9.1) - 0.5) : 0.16 + 1.02 * ((row * 0.618 + 0.3) % 1)), far = (seats.round ? [2.5, 2.35, 3.05][row] + pile * 0.08 * (spin(4.4) - 0.5) : (row % 2 ? 2.85 : 2.2) + 0.12 * spin(78.2)) + off * 1.1;
+    const x1 = Math.sin(way) * far, z1 = Math.cos(way) * far, floor = 0.42 + tall + pile * 0.345 - 0.28 * off + Math.sin(off * Math.PI) * 0.8;
     let turn = 1;
     if (age < HITS) at.lerpVectors(from, new T.Vector3(x0, y0, z0), age / HITS);
     else {
@@ -266,14 +291,27 @@ export class Silo {
   showEverything(run: MinesRun): void {
     this.smoke.visible = true; this.boards.forEach((b) => { b.visible = true; });
     run.dropped.push({ at: null, time: -5 });
+    for (const kind of Object.keys(LOOKS) as MineKind[]) for (const o of this.kindOf(kind).all) o.visible = true;
+    for (const o of [...this.panels.six, ...this.panels.round, ...[...this.words.values()].flat()]) o.visible = true;
     this.pose(run, run.time, 0, true);
+    this.leaks.setMatrixAt(0, new T.Matrix4());
+    this.run = null; // the next one sorts out what belongs to it
   }
-  private begin(run: MinesRun): void { this.run = run; this.jolt = 0; this.slid = run.used; this.spark = 0; }
+  private begin(run: MinesRun): void {
+    const { look } = this.kindOf(run.what);
+    for (const [kind, { all }] of this.kinds) for (const o of all) o.visible = kind === run.what;
+    for (const [kind, list] of this.words) for (const o of list) o.visible = kind === run.what;
+    for (const o of this.panels.six) o.visible = !look.seats.round;
+    for (const o of this.panels.round) o.visible = look.seats.round;
+    this.jaws.forEach((j, i) => { j.position.x = (i ? 1 : -1) * (look.gap / 2 + 0.055); });
+    this.leaks.visible = !!look.leak; this.burning.value = +(look.leak === 'fire');
+    this.run = run; this.jolt = 0; this.slid = run.used; this.spark = 0;
+  }
 
   /** Page position of a hole, where it was `ago` seconds back. */
   toPage(run: MinesRun, h: Hole, ago = 0): Point & { size: number } {
     const at = new T.Vector3().setFromMatrixPosition(this.seat(run, h, 0.05, ago)), far = at.distanceTo(this.camera.position), v = at.project(this.camera);
-    return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h, size: (HOLE * this.size.h) / (2 * Math.tan((FOV * Math.PI) / 360) * far) };
+    return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h, size: (LOOKS[run.what].seats.size * this.size.h) / (2 * Math.tan((FOV * Math.PI) / 360) * far) };
   }
 
   /**
@@ -286,7 +324,7 @@ export class Silo {
     for (const h of run.holes) {
       if (Math.abs(run.faces(h.panel)) >= REACH) continue;
       const now = this.toPage(run, h), then = this.toPage(run, h, 0.09), dx = then.x - now.x, dy = then.y - now.y, k = Math.max(0, Math.min(1, ((x - now.x) * dx + (y - now.y) * dy) / Math.max(1e-6, dx * dx + dy * dy)));
-      const off = Math.hypot(x - now.x - dx * k, y - now.y - dy * k), near = off < Math.max(now.size * 1.5, 30);
+      const off = Math.hypot(x - now.x - dx * k, y - now.y - dy * k), near = off < Math.max(now.size * (LOOKS[run.what].seats.round ? 1.15 : 1.5), 30);
       if (h.sentAt === null) { if (near && off < least) { least = off; best = h; } } else if (near && run.time - h.sentAt < 0.3) justDone = true; // a second tap on the same hole
     }
     if (best) return { hole: best };
@@ -326,20 +364,28 @@ export class Silo {
     const strip = new T.MeshBasicMaterial({ color: this.lampOn });
     for (let i = 0; i < 6; i++) this.lamps.push(add(block(0, high - 0.115, r + 0.045, 0.22, 0.05, 0.02, 0.004).rotateY((i + 0.5) * SIDE), strip, column, false));
 
-    // Six panels, each with its eight holes.
-    const holes = DOWN.flatMap((y) => [-ACROSS, ACROSS].map((x) => hex(HOLE, POINTY).map((p) => ({ x: p.x + x, y: p.y - y })))), w = WIDE / 2;
-    const sheet = plate([{ x: -w, y: -LONG + 0.09 }, { x: -w + 0.09, y: -LONG }, { x: w - 0.09, y: -LONG }, { x: w, y: -LONG + 0.09 }, { x: w, y: 0 }, { x: -w, y: 0 }], 0.1, 0, 0.018, holes);
-    const liner = mergeGeometries(DOWN.flatMap((y) => [-ACROSS, ACROSS].map((x) => plate(hex(HOLE + 0.045, POINTY), 0.13, -0.1, 0, [hex(HOLE - 0.012, POINTY)]).translate(x, -y, 0))))!; // a cup behind each hole
+    // Six panels: with eight holes each, or for the big mines without, but with three round seats on top.
+    const { across, down, size } = LOOKS.mines.seats, big = LOOKS.tankmines.seats, w = WIDE / 2;
+    const holes = down.flatMap((y) => across.map((x) => hex(size, POINTY).map((p) => ({ x: p.x + x, y: p.y - y }))));
+    const sheet = (cut: Point[][]) => plate([{ x: -w, y: -LONG + 0.09 }, { x: -w + 0.09, y: -LONG }, { x: w - 0.09, y: -LONG }, { x: w, y: -LONG + 0.09 }, { x: w, y: 0 }, { x: -w, y: 0 }], 0.1, 0, 0.018, cut), holed = sheet(holes), solid = sheet([]);
+    const liner = mergeGeometries(down.flatMap((y) => across.map((x) => plate(hex(size + 0.045, POINTY), 0.13, -0.1, 0, [hex(size - 0.012, POINTY)]).translate(x, -y, 0))))!; // a cup behind each hole
     const rail = mergeGeometries([-1, 1].map((s) => block(s * (w - 0.045), -LONG / 2, -0.08, 0.06, LONG - 0.12, 0.1, 0.015)))!;
-    const trim = mergeGeometries([block(0, -1.56, 0.055, WIDE - 0.24, 0.035, 0.02, 0.006), block(0, -0.045, 0.02, 0.5, 0.12, 0.12, 0.02), ...[-1, 1].flatMap((s) => [-0.08, -3.1].map((y) => block(s * (w - 0.1), y, 0.055, 0.07, 0.07, 0.03, 0.01)))])!;
+    const bar = block(0, -1.56, 0.055, WIDE - 0.24, 0.035, 0.02, 0.006), trim = mergeGeometries([block(0, -0.045, 0.02, 0.5, 0.12, 0.12, 0.02), ...[-1, 1].flatMap((s) => [-0.08, -3.1].map((y) => block(s * (w - 0.1), y, 0.055, 0.07, 0.07, 0.03, 0.01)))])!;
+    const seat = mergeGeometries(big.down.map((y) => plate(ring(big.size - 0.01), 0.035, 0.06, 0.008, [ring(big.size - 0.1)]).translate(0, -y, 0)))!, dish = mergeGeometries(big.down.map((y) => plate(ring(big.size - 0.09), 0.012, 0.052, 0).translate(0, -y, 0)))!;
+    const clamps = mergeGeometries(big.down.flatMap((y) => [0, 1, 2, 3].map((n) => block(big.size - 0.045, 0, 0.09, 0.07, 0.1, 0.05, 0.012).rotateZ(Math.PI / 4 + (n * Math.PI) / 2).translate(0, -y, 0))))!;
     const rod = new T.CylinderGeometry(0.035, 0.035, 1, 8);
     for (let i = 0; i < PANELS; i++) {
       const side = new T.Group(), flap = new T.Group();
       side.rotation.y = i * SIDE; flap.position.set(0, HINGE.y, HINGE.r);
-      add(sheet, shell, flap); add(liner, k.black, flap); add(rail, shell, flap); add(trim, k.mid, flap);
-      const words = stencil(`${i + 1}  THIS SIDE OUT`, 0.92, 0.13, '#c9cfc4');
-      words.position.set(0, -LONG + 0.18, 0.056);
-      flap.add(words);
+      add(rail, shell, flap); add(trim, k.mid, flap);
+      this.panels.six.push(add(holed, shell, flap), add(liner, k.black, flap), add(bar, k.mid, flap));
+      this.panels.round.push(add(solid, shell, flap), add(seat, k.mid, flap), add(dish, k.black, flap), add(clamps, k.steel, flap));
+      for (const [kind, look] of Object.entries(LOOKS) as [MineKind, Look][]) {
+        const said = this.words.get(kind) ?? [], first = said[0] as T.Mesh | undefined;
+        const words = look.words && first ? new T.Mesh(first.geometry, first.material) : stencil(look.words ?? `${i + 1}  THIS SIDE OUT`, 0.92, 0.13, '#c9cfc4');
+        words.position.set(0, -LONG + (look.seats.round ? 0.115 : 0.18), 0.056);
+        flap.add(words); this.words.set(kind, [...said, words]);
+      }
       side.add(flap); column.add(side);
       this.flaps.push(flap); this.struts.push(add(rod, k.steel, side));
     }
@@ -384,16 +430,14 @@ export class Silo {
 
     // Racks of mines along the back wall.
     add(new T.PlaneGeometry(60, 16).translate(0, 7, WALL - 0.9), finish(0x1d2326, { rough: 0.7, metal: 0.4 }), scene, false);
-    const shelves: T.BufferGeometry[] = [], GAP = 1.12, UP = 1.18, spots: T.Matrix4[] = [];
+    const shelves: T.BufferGeometry[] = [], GAP = 1.12, UP = 1.18;
     for (let r = 0; r < 8; r++) {
       const high = 0.3 + r * UP;
       shelves.push(block(0, high - 0.36, WALL - 0.3, 40, 0.09, 0.9, 0.01));
-      for (let c = -14; c <= 14; c++) if (Math.sin(c * 12.9 + r * 78.2) > -0.86) spots.push(new T.Matrix4().compose(new T.Vector3(c * GAP, high + 0.03, WALL), new T.Quaternion().setFromEuler(new T.Euler(-0.12, 0, Math.sin(c * 3.1 + r) * 0.6)), new T.Vector3(1.35, 1.35, 1.35)));
+      for (let c = -14; c <= 14; c++) if (Math.sin(c * 12.9 + r * 78.2) > -0.86) this.spots.push(new T.Matrix4().compose(new T.Vector3(c * GAP, high + 0.03, WALL), new T.Quaternion().setFromEuler(new T.Euler(-0.12, 0, Math.sin(c * 3.1 + r) * 0.6)), new T.Vector3(1, 1, 1)));
     }
     for (let c = -5; c <= 5; c++) shelves.push(block(c * GAP * 3 + GAP * 1.5, 4.6, WALL - 0.05, 0.14, 9.6, 0.3, 0.02));
     add(mergeGeometries(shelves)!, k.mid, scene, false);
-    const far = mineParts(false);
-    for (const [g, m] of [[far.dark, new T.MeshStandardMaterial({ color: 0x1b1f21, roughness: 0.6, metalness: 0.5 })], [far.copper, new T.MeshStandardMaterial({ color: 0x8a4a30, roughness: 0.42, metalness: 0.8 })], [far.light, new T.MeshBasicMaterial({ color: new T.Color(0.3, 0.025, 0.01) })]] as const) { const o = new T.InstancedMesh(g, m, spots.length); spots.forEach((p, i) => o.setMatrixAt(i, p)); o.frustumCulled = false; scene.add(o); }
     const glow = new T.MeshBasicMaterial({ color: new T.Color(2.2, 1.7, 0.9) });
     for (const x of [-10.08, -3.36, 3.36, 10.08]) add(block(x, 9.6, WALL + 0.4, 5.4, 0.1, 0.1, 0.01), glow, scene, false);
     // One light for all of it: every light costs a phone time on every pixel.
@@ -423,8 +467,8 @@ export class Silo {
     rubber.colorNode = vec3(0.035, 0.038, 0.04).mul(smoothstep(0.75, 0.95, positionGeometry.x.div(0.165).fract().sub(0.5).abs().mul(2)).mul(0.6).oneMinus());
     this.add(plate([{ x: -14, y: -0.4 }, { x: 14, y: -0.4 }, { x: 14, y: 0.4 }, { x: -14, y: 0.4 }], 0.12, -0.2, 0.02), rubber, g);
     this.add(mergeGeometries([-1, 1].map((s) => block(0, s * 0.44, -0.16, 28, 0.1, 0.24, 0.025)))!, k.mid, g);
-    const jaws = [-1, 1].flatMap((s) => [block(s * 0.385, 0, -0.06, 0.07, 0.62, 0.14, 0.02), block(s * 0.385, 0.3, 0, 0.07, 0.12, 0.22, 0.02), block(s * 0.385, -0.3, 0, 0.07, 0.12, 0.22, 0.02)]);
-    this.add(mergeGeometries(jaws)!, k.yellow, g); // where the next one is held
+    const jaw = mergeGeometries([block(0, 0, -0.06, 0.07, 0.62, 0.14, 0.02), block(0, 0.3, 0, 0.07, 0.12, 0.22, 0.02), block(0, -0.3, 0, 0.07, 0.12, 0.22, 0.02)])!;
+    this.jaws = [this.add(jaw, k.yellow, g), this.add(jaw, k.yellow, g)]; // where the next one is held
     g.position.set(0, BELT.y, BELT.z); g.rotation.x = -Math.PI / 2 + 0.55;
     scene.add(g);
     this.add(mergeGeometries([-6, -2.4, 2.4, 6].map((x) => block(x, -0.05, BELT.z - 0.1, 0.16, 0.4, 0.16, 0.02)))!, k.dark, scene);

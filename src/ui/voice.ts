@@ -1,16 +1,17 @@
+import { MINE_PODS } from '../game/config';
 import { LANDING } from '../game/squad';
 import type { Game, GameEvent } from '../game/game';
 import { ClusterRun } from '../game/cluster';
 import { EagleRun } from '../game/eagle';
 import { GasRun } from '../game/gas';
 import { HeavyRun } from '../game/heavy';
-import { HORNS, hornSeconds } from '../game/horns';
+import { HORNS, SAD_HORN, hornSeconds } from '../game/horns';
 import { BOXES } from '../game/pack';
 import { LASTS } from '../game/pedal';
 import { PelicanRun } from '../game/pelican';
 import { SmokeRun } from '../game/smoke';
 import { CAST, LINES, NAMES, type Cast } from './lines';
-import { honk, playVoice, voiceSeconds } from './sound';
+import { honk, playVoice, voiceSeconds, warmHorns } from './sound';
 
 const files = import.meta.glob<string>('../voices/*.mp3', { eager: true, query: '?inline', import: 'default' });
 
@@ -85,10 +86,10 @@ function later(game: Game, seconds: number, f: () => void): void {
 function toot(game: Game, wait: number, broken = false): void {
   const run = game.run as PelicanRun;
   if (!broken) horn = (horn + 1 + Math.floor(Math.random() * (HORNS.length - 1))) % HORNS.length; // never the same one twice in a row
-  const remark = broken ? 4 : horn, is = HORNS[remark];
+  const remark = horn, is = broken ? SAD_HORN : HORNS[horn];
   later(game, wait, () => {
-    run.horn = { is, at: run.time, broken };
-    stopHorn = honk(is, broken);
+    run.horn = { is, at: run.time };
+    stopHorn = honk(is);
     later(game, hornSeconds(is) + 0.15, () => {
       if (broken) return say('frank', 'drophornok', Rank.Alert);
       say('frank', 'drophonk', Rank.Alert, remark);
@@ -118,7 +119,7 @@ export function comment(e: GameEvent, game: Game): void {
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
-      if (pick?.correct) say(by(pick.diver), game.landed?.stratagemId === 'mines' ? 'mines' : 'thanks', Rank.Chatter);
+      if (pick?.correct) say(by(pick.diver), game.landed && game.landed.stratagemId in MINE_PODS ? game.landed.stratagemId : 'thanks', Rank.Chatter);
       return;
     }
     case 'solo': return say('ship', 'solo', Rank.Alert);
@@ -182,7 +183,9 @@ export function comment(e: GameEvent, game: Game): void {
     case 'wave-past': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigclean', Rank.Alert);
     case 'wave-hit': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigcaught', Rank.Alert);
     case 'lined-up': turned = run!.seed; return say('eagle', 'lined', Rank.Alert);
-    case 'hovering': return say('frank', run!.kind === 'frv' ? 'drophorn' : 'droplight');
+    case 'hovering':
+      if (run!.kind === 'frv') warmHorns();
+      return say('frank', run!.kind === 'frv' ? 'drophorn' : 'droplight');
     case 'cargo-down': if (current?.line.what === 'drophorn') return; // the button says it too, and this is a good story
       return say('frank', 'dropdown', Rank.Alert);
     case 'cargo-free': if (run!.kind === 'frv') { queue = []; cut(); show(null); return toot(game, 0.3); }
@@ -257,7 +260,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.load) return say('ship', game.load.cargo, rank);
   if (game.rearm) { say('eagle', 'nest', rank); return say('crew', 'home'); }
   if (game.drill) return say('ship', 'sentry', rank);
-  if (game.mines) return say('ship', 'mines', rank);
+  if (game.mines) return say('ship', game.mines.what, rank);
   if (game.clone) return say('ship', 'clone', rank);
   if (game.cart) return say('ship', 'supplypack', rank);
   if (game.pack) return say('ship', 'resupply', rank);

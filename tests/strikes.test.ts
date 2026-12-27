@@ -94,7 +94,10 @@ describe('the barrages', () => {
   it('no bot ever gets away from the guns', () => {
     for (const Run of BARRAGES) for (const level of LEVELS) for (let seed = 1; seed <= 12; seed++) {
       const run = new Run(level, seed, 'Almo'), { x, y, reach } = run.circle!;
-      while (run.time < 16) { run.step(); for (const b of run.bots) expect(Math.hypot(b.x - x, b.y - y)).toBeLessThan(reach + 3); }
+      let farthest = 0; // checked once a run: a million calls of expect took longer than all the barrages
+      while (run.time < 16) { run.step(); for (const b of run.bots) farthest = Math.max(farthest, Math.hypot(b.x - x, b.y - y)); }
+      expect(farthest).toBeGreaterThan(0);
+      expect(farthest).toBeLessThan(reach + 3);
     }
   });
   it.each(LEVELS)('%s: quick hands clear most of the small circle', (level) => {
