@@ -11,6 +11,7 @@ import { LightSalvoRun, SalvoRun } from '../src/game/salvo';
 import { FALL, EagleRun } from '../src/game/eagle';
 import { BOMBLETS, CANISTERS, ClusterRun } from '../src/game/cluster';
 import { GasRun } from '../src/game/gas';
+import { EACH, RocketRun, VOLLEYS } from '../src/game/rockets';
 import { SmokeRun } from '../src/game/smoke';
 import { HeavyRun } from '../src/game/heavy';
 import { GatlingRun } from '../src/game/gatling';
@@ -320,7 +321,7 @@ describe('the Precision Strike', () => {
 });
 
 describe('strikes inside a shift', () => {
-  it.each([['barrage120', 'salvo120'], ['barrage380', 'salvo'], ['napalm', 'napalm'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['airstrike', 'eagle'], ['cluster', 'cluster'], ['smoke', 'smoke'], ['gas', 'gas'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
+  it.each([['barrage120', 'salvo120'], ['barrage380', 'salvo'], ['napalm', 'napalm'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['airstrike', 'eagle'], ['cluster', 'cluster'], ['smoke', 'smoke'], ['gas', 'gas'], ['rocketpods', 'rockets'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
     const g = new Game('standard', 7), diver = g.active.diver;
     g.lock(id);
     expect(g.run?.kind).toBe(kind);
@@ -467,6 +468,92 @@ describe('the voices', () => {
     const lines = Object.entries(LINES).flatMap(([who, groups]) => Object.entries(groups).flatMap(([what, said]) => said.map((_: string, i: number) => `${who}-${what}-${i}`))).sort();
     expect(files).toEqual(lines);
     for (const name of SQUAD) expect(CAST[name]).toBeTruthy();
+  });
+});
+
+describe('the 110mm Rocket Pods', () => {
+  const average = (level: (typeof LEVELS)[number], late: number) => { let score = 0; for (let seed = 1; seed <= 12; seed++) { const r = new RocketRun(level, seed, 'Almo', seed % 2 === 0); play(r, pilot(r, late)); score += r.result.score / 12; } return score; };
+  /** Straight at the light, and fires as soon as the ring is on it. */
+  const blunt = (r: RocketRun) => () => { const a = Math.atan2(r.mark.x - r.plane.x, r.plane.y - r.mark.y) - r.plane.heading; r.stick = Math.max(-1, Math.min(1, Math.atan2(Math.sin(a), Math.cos(a)) * 2.5)); if (Math.hypot(r.pip.x - r.mark.x, r.pip.y - r.mark.y) < 4) r.press(); };
+  /** Puts her where the ring is right on something. */
+  const over = (r: RocketRun, x: number, y: number) => { Object.assign(r.plane, { x: x - Math.sin(r.plane.heading) * r.lead, y: y + Math.cos(r.plane.heading) * r.lead }); r.step(); };
+  const flying = (seed = 4) => { const r = new RocketRun('standard', seed, 'Almo'); while (r.time < 4) r.step(); return r; };
+
+  it('always takes the largest thing in the ring, whatever it is', () => {
+    for (const level of LEVELS) for (let seed = 1; seed <= 20; seed++) {
+      const r = new RocketRun(level, seed, 'Almo'), hand = pilot(r);
+      for (let i = 0; i < 60 * 60 && !r.over; i++) {
+        hand(); r.step();
+        if (!r.lock || r.time > 60) continue;
+        const inside = [...r.junk.filter((j) => j.claimedAt === null), ...r.marks.filter((m) => m.claimedAt === null)].filter((q) => Math.hypot(q.x - r.pip.x, q.y - r.pip.y) < r.ring - 0.5);
+        for (const q of inside) expect(q.size).toBeLessThanOrEqual(r.lock.size);
+      }
+    }
+  });
+  it('what stands beside a big bot is larger, near enough to be in the way, and can be left out', () => {
+    for (const level of LEVELS) for (let seed = 1; seed <= 30; seed++) {
+      const r = new RocketRun(level, seed, 'Almo');
+      expect(r.junk.length).toBeGreaterThan(0);
+      for (const j of r.junk) {
+        const m = r.marks.reduce((a, b) => (Math.hypot(b.x - j.x, b.y - j.y) < Math.hypot(a.x - j.x, a.y - j.y) ? b : a)), off = Math.hypot(m.x - j.x, m.y - j.y);
+        expect(j.size).toBeGreaterThan(m.size);
+        expect(off).toBeLessThan(r.ring * 2);
+        expect(off).toBeGreaterThan(m.size);
+      }
+    }
+  });
+  it.each(LEVELS)('%s: flown well it pays well', (level) => expect(average(level, 0)).toBeGreaterThan(0.75), 30000);
+  it('a slow thumb pays less where there is a clock', () => { for (const level of TIMED) expect(average(level, 0.3)).toBeLessThan(average(level, 0) - 0.05); }, 30000);
+  it('flying straight at the light finds the rocks, and pays a lot less', () => {
+    let score = 0, junk = 0;
+    for (let seed = 1; seed <= 20; seed++) { const r = new RocketRun('standard', seed, 'Almo'); play(r, blunt(r)); score += r.result.score / 20; junk += r.result.rockets!.junk.length; }
+    expect(score).toBeLessThan(average('standard', 0) - 0.2);
+    expect(junk).toBeGreaterThan(8);
+  }, 30000);
+  it('one salvo is three times two rockets, all at the same thing', () => {
+    const r = flying(), [m] = r.marks;
+    Object.assign(r, { junk: [] }); (r as unknown as { things: unknown[] }).things = r.marks;
+    over(r, m.x, m.y);
+    expect(r.lock).toBe(m);
+    r.press();
+    expect(r.rockets).toHaveLength(VOLLEYS * EACH);
+    expect(r.rockets.every((q) => q.to === m)).toBe(true);
+    r.press(); // too soon for the next
+    expect(r.used).toBe(1);
+    const events: string[] = [];
+    for (let i = 0; i < 90; i++) events.push(...r.step());
+    expect(events.filter((e) => e === 'rocket-hit')).toHaveLength(VOLLEYS * EACH);
+    expect(m.bot!.diedAt).not.toBeNull();
+  });
+  it('with nothing in the ring there is nothing to fire at, and nothing is lost', () => {
+    const r = flying();
+    over(r, -400, -400);
+    expect(r.lock).toBeNull();
+    r.press();
+    expect(r.used).toBe(0);
+    expect(r.step()).toContain('not-ready');
+  });
+  it('our own mech counts too, with whoever is in it', () => {
+    let tried = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = flying(seed), mech = r.junk.find((j) => j.what === 'mech')!;
+      const foe = r.marks.reduce((a, b) => (Math.hypot(b.x - mech.x, b.y - mech.y) < Math.hypot(a.x - mech.x, a.y - mech.y) ? b : a));
+      over(r, mech.x + (mech.x - foe.x) * 0.5, mech.y + (mech.y - foe.y) * 0.5);
+      if (r.lock !== mech) continue;
+      tried++;
+      r.press();
+      const events: string[] = [];
+      for (let i = 0; i < 100; i++) events.push(...r.step());
+      expect(events).toContain('junk-hit');
+      expect(r.result.burned).toContain('Almo');
+      expect(r.result.rockets!.junk).toEqual(['mech']);
+    }
+    expect(tried).toBeGreaterThan(5);
+  });
+  it.each(TIMED)('%s: nothing fired pays nothing, and it still ends', (level) => {
+    const idle = new RocketRun(level, 3, 'Almo'), events = play(idle);
+    expect(idle.result).toMatchObject({ score: 0, destroyed: 0, eagle: { off: null }, rockets: { got: 0, used: 0 } });
+    expect(events.at(-1)).toBe('verdict');
   });
 });
 

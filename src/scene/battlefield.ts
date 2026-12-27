@@ -16,6 +16,7 @@ import { HeavyRun } from '../game/heavy';
 import { noteAt } from '../game/horns';
 import { PelicanRun } from '../game/pelican';
 import { NapalmRun } from '../game/napalm';
+import { RocketRun, VOLLEYS, type Thing } from '../game/rockets';
 import { SalvoRun } from '../game/salvo';
 import { SmokeRun } from '../game/smoke';
 import { BOTS, INTRO, type Bot, type BotKind, type Diver } from '../game/skirmish';
@@ -29,6 +30,7 @@ import { Clouds, GAS_CLOUD, SMOKE_CLOUD } from './clouds';
 import { paintGlow } from './displays';
 import { Delivery } from './delivery';
 import { Flight } from './flight';
+import { Junk } from './junk';
 import { Terrain, type Track } from './terrain';
 import { Wildfire } from './wildfire';
 
@@ -138,6 +140,8 @@ export class Battlefield {
   private blast = new Blast();
   private terrain = new Terrain();
   private clouds = new Clouds();
+  private junk = new Junk();
+  private gone = new Set<Thing>(); // the junk that has already gone up
   private walls = new T.Group(); // the two that the squad runs between, under the smoke
   private crowds = new Map<BotKind, Crowd>();
   private diver: Crowd;
@@ -222,7 +226,7 @@ export class Battlefield {
     const glowMap = new T.CanvasTexture(this.glow);
     this.flight = new Flight(glowMap);
     this.delivery = new Delivery(glowMap);
-    scene.add(this.flight.group, this.delivery.group, this.blast.group, this.clouds.mesh, this.walls);
+    scene.add(this.flight.group, this.delivery.group, this.blast.group, this.clouds.mesh, this.walls, this.junk.group);
     // Slabs of concrete, chipped along the top, three to a wall.
     const slab = new T.CylinderGeometry(0.5, 0.95, 1.9, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 2.9).toNonIndexed(), cp = slab.attributes.position;
     for (let i = 0; i < cp.count; i++) if (cp.getY(i) > 0) cp.setY(i, cp.getY(i) + 0.16 * Math.sin(cp.getZ(i) * 5 + cp.getX(i) * 3));
@@ -437,7 +441,7 @@ export class Battlefield {
 
   /** Page position of the top of each diver's box, for their tags. */
   tagsAt(run: Strike): { x: number; y: number }[] {
-    const far = run instanceof ClusterRun ? !run.release : run instanceof SmokeRun ? run.dashAt === null : run instanceof GasRun && run.release ? false : run instanceof EagleRun && (run.range > 240 || (run instanceof HeavyRun && run.blownAt !== null)); // from there they would only cover each other
+    const far = run instanceof ClusterRun ? !run.release : run instanceof SmokeRun ? run.dashAt === null : run instanceof GasRun && run.release ? false : run instanceof EagleRun && (run.range > 240 || (run instanceof RocketRun && (!run.release || run.time < run.droppedAt! + 1.5)) || (run instanceof HeavyRun && run.blownAt !== null)); // from there they would only cover each other
     return run.divers.map((d) => (far || d.aboard ? { x: -999, y: -999 } : this.labelAt(run, d.x, d.y, this.flying ? (run instanceof EagleRun ? 4 : 3.4) : 2.1)));
   }
 
@@ -462,6 +466,7 @@ export class Battlefield {
   /** Puts every kind of thing in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
     this.flight.group.visible = this.terrain.outlands.group.visible = this.blast.group.visible = this.walls.visible = this.clouds.mesh.visible = true;
+    this.junk.showEverything();
     this.clouds.mesh.count = 1;
     this.delivery.showEverything();
     for (const c of this.crowds.values()) this.show(c, 1);
@@ -485,6 +490,7 @@ export class Battlefield {
     if (run instanceof EagleRun) {
       this.flight.update(run, t, dt, (x, y, up) => this.place(run, x, y, up));
       if (dt > 0) this.rushBy(run, t, dt);
+      if (run instanceof RocketRun) this.barrage(run, t, dt);
       if (run instanceof HeavyRun) this.big(run, t, dt);
       else if (run instanceof ClusterRun) this.scatter(run, t);
       else if (run instanceof SmokeRun || run instanceof GasRun) this.puffs(run, t, dt);
@@ -836,9 +842,12 @@ export class Battlefield {
     this.terrain.daylight(flying);
     for (const l of this.looks) { l.mesh.material = flying ? l.day : l.heat; if (l.shapes) l.mesh.geometry = flying ? l.shapes.near : l.shapes.far; }
     for (const c of [...this.crowds.values(), this.diver]) c.model = flying ? c.near : c.far;
-    this.smoke.mesh.renderOrder = run instanceof PelicanRun ? 10 : 0; this.sparks.mesh.renderOrder = run instanceof PelicanRun ? 11 : 0; // over the aircraft
+    this.smoke.mesh.renderOrder = run instanceof PelicanRun ? 10 : 0; this.sparks.mesh.renderOrder = run instanceof PelicanRun ? 11 : run instanceof RocketRun ? 1 : 0; // over the aircraft, and for the rockets the fire over its own smoke
     this.camera.zoom = this.monitorCamera.zoom = 1;
     this.blast.group.visible = this.clouds.mesh.visible = this.walls.visible = false;
+    this.junk.group.visible = run instanceof RocketRun;
+    this.gone.clear();
+    if (run instanceof RocketRun) for (const w of run.wrecks) this.seen.add(w); // nobody saw that happen
     if (run instanceof SmokeRun || run instanceof GasRun) this.clouds.begin(run instanceof GasRun ? GAS_CLOUD : SMOKE_CLOUD, run.seed);
     if (run instanceof SmokeRun) {
       this.walls.visible = true;
@@ -913,6 +922,7 @@ export class Battlefield {
       this.pose(this.crowds.get(b.kind)!, i, at, b.face + reels, b.walked, glow, dead, t, ems ? charge(b) : gas ? sick(b) : undefined, b.scale);
     }
     if (run instanceof GasRun || run instanceof SmokeRun) for (const b of run.bombs) { const c = run instanceof GasRun ? run.cloud(b) : { ...b, reach: run.size(b) }; if (c.reach > 0) shadow(c.x, c.y, c.reach * 2.7, c.reach * 0.5); }
+    if (run instanceof RocketRun) for (const j of run.junk) if (j.what === 'mech' || (j.what === 'rock' && j.brokenAt === null)) shadow(j.x, j.y, j.size * (j.what === 'mech' ? 2.9 : 2.7), j.size * (j.what === 'mech' ? 1.2 : 0.75));
     this.shade.count = shades;
     this.shade.instanceMatrix.needsUpdate = true;
     for (const [kind, c] of this.crowds) this.show(c, index.get(kind) ?? 0);
@@ -1103,11 +1113,60 @@ export class Battlefield {
     if (this.lit < 0.05) return;
     this.lit = 0;
     for (const b of run.bombs) { // each crater keeps burning
-      const since = run instanceof HeavyRun || run instanceof ClusterRun || run instanceof SmokeRun || run instanceof GasRun ? -1 : t - b.at;
+      const since = run instanceof HeavyRun || run instanceof ClusterRun || run instanceof SmokeRun || run instanceof GasRun || run instanceof RocketRun ? -1 : t - b.at;
       if (since < 0.25) continue;
       const p = this.place(run, b.x + (d.next() - 0.5) * 2.4, b.y + (d.next() - 0.5) * 2.4, 0.4), hot = d.next();
       this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: d.next() - 0.5, vy: 3 + d.next() * 3, vz: d.next() - 0.5, life: 0.45 + d.next() * 0.35, size: 0.8 + d.next() * 1.1, grow: -0.5, r: 1.3 + hot * 0.7, g: 0.36 + hot * 0.4, b: 0.07 });
       if (hot < 0.6) this.smoke.add({ x: p.x, y: p.y + 2, z: p.z, vx: 1.4, vy: 5 + d.next() * 3, vz: -0.8, life: 2 + d.next(), size: 1.4, grow: 5.5, drag: 0.25, r: 0.1, g: 0.088, b: 0.08 });
+    }
+  }
+
+  /** Rockets on their way, with fire and smoke behind them, and what they do when they get there. */
+  private barrage(run: RocketRun, t: number, dt: number): void {
+    const d = this.dice, place = (x: number, y: number, up: number) => this.place(run, x, y, up);
+    this.junk.update(run, t, place);
+    if (dt > 0) run.rockets.forEach((r, i) => {
+      const now = this.flight.rocketAt(run, i, t, place);
+      if (!now) return;
+      const { at, way } = now;
+      if (!this.flight.rocketAt(run, i, t - dt, place)) { // it leaves the pod
+        this.shake = Math.max(this.shake, 0.24);
+        this.sparks.add({ x: at.x, y: at.y, z: at.z, life: 0.09, size: 2.2, grow: 2, r: 2.6, g: 1.7, b: 0.8 });
+      }
+      this.sparks.add({ x: at.x - way.x, y: at.y - way.y, z: at.z - way.z, life: 0.035, size: 1.5, r: 2.8, g: 1.9, b: 1 });
+    });
+    for (; this.craters < run.hits; this.craters++) {
+      const r = run.rockets[this.craters], { to } = r, at = place(to.x + r.dx, to.y + r.dy, Math.min(2, to.size * 0.4));
+      this.explode(at, 1.35);
+      this.shake = Math.max(this.shake, 0.5);
+      this.flash.value = Math.max(this.flash.value, 0.13);
+      this.terrain.laserAt.value.set(at.x, at.z); this.terrain.laserOn.value = 2.6;
+      if (r.volley === VOLLEYS - 1) this.terrain.blast(at.x, at.z, 3.4, true);
+      for (let i = 0; i < 9; i++) { const a = d.next() * 6.283, s = 9 + d.next() * 15; this.sparks.add({ x: at.x, y: at.y, z: at.z, vx: Math.cos(a) * s, vy: 5 + d.next() * 13, vz: Math.sin(a) * s, life: 0.3 + d.next() * 0.3, size: 0.32, fall: 26, r: 2.8, g: 1.5, b: 0.45, streak: true }); }
+      if (to.what === 'rock') this.shatter(at, 5, 0.32);
+    }
+    for (const j of run.junk) if (j.brokenAt !== null && !this.gone.has(j)) {
+      this.gone.add(j);
+      const at = place(j.x, j.y, j.size * 0.4);
+      if (j.what === 'rock') { this.shatter(at, 26, j.size); this.shake = 0.9; this.terrain.blast(at.x, at.z, j.size * 1.3, true); } else this.destroy(at.setY(at.y - j.size * 0.4), 2.6, t);
+    }
+    if (dt > 0) for (const q of [...run.marks, ...run.junk]) if (q.brokenAt !== null && q.what !== 'rock' && d.next() < dt * 26) { // what is left of it burns
+      const p = place(q.x + (d.next() - 0.5) * q.size * 1.2, q.y + (d.next() - 0.5) * q.size * 1.2, 0.8), hot = d.next();
+      this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: d.next() - 0.5, vy: 3 + d.next() * 4, vz: d.next() - 0.5, life: 0.45 + d.next() * 0.4, size: 0.9 + d.next() * 1.4, grow: -0.6, r: 1.3 + hot * 0.7, g: 0.36 + hot * 0.4, b: 0.07 });
+      if (hot < 0.5) this.smoke.add({ x: p.x, y: p.y + 2, z: p.z, vx: 1.4, vy: 5 + d.next() * 3, vz: -0.8, life: 2 + d.next(), size: 1.5, grow: 5.5, drag: 0.25, r: 0.09, g: 0.082, b: 0.076 });
+    }
+  }
+
+  /** A very large rock becomes a great many small ones, and a lot of dust. */
+  private shatter(at: T.Vector3, bits: number, wide: number): void {
+    const d = this.dice;
+    for (let i = 0; i < bits; i++) {
+      const a = d.next() * 6.283, s = 4 + d.next() * 17, out = d.next() * wide * 0.8;
+      this.chunks.add({ x: at.x + Math.cos(a) * out, y: at.y + d.next() * wide * 0.6, z: at.z + Math.sin(a) * out, vx: Math.cos(a) * s, vy: 7 + d.next() * 17, vz: Math.sin(a) * s, life: 60, size: 0.2 + d.next() * 0.35, heat: 0.05, r: 0.9, g: 0.84, b: 0.76, spin: 3 + d.next() * 8, fall: 26 });
+    }
+    for (let i = 0; i < bits * (wide > 1 ? 1.4 : 0.6); i++) {
+      const a = d.next() * 6.283, s = 4 + d.next() * 15, q = 0.24 + d.next() * 0.1;
+      this.smoke.add({ x: at.x + Math.cos(a) * wide * 0.4, y: at.y + d.next() * wide * 0.4, z: at.z + Math.sin(a) * wide * 0.4, vx: Math.cos(a) * s, vy: 1 + d.next() * 8, vz: Math.sin(a) * s, life: 1.1 + d.next() * 1.4, size: 1.6, grow: 5.5, drag: 2.6, r: q * 1.12, g: q, b: q * 0.85 });
     }
   }
 
@@ -1366,7 +1425,10 @@ export class Battlefield {
       const a = d.next() * 6.283, s = 2 + d.next() * 5 * Math.sqrt(size);
       this.chunks.add({ x: at.x, y: at.y + size * 0.8, z: at.z, vx: Math.cos(a) * s, vy: 5 + d.next() * 8, vz: Math.sin(a) * s, life: 60, size: size ** 0.7 * (0.08 + d.next() ** 2 * 0.22) * (this.flying ? 0.55 : 1), heat: 1 + d.next() * 1.6, ...this.ember(), spin: 5 + d.next() * 9, fall: 22 });
     }
-    for (let i = 0; i < 5 + size * 4; i++) { // smoke: warm at first, then thin and grey, drifting off
+    if (this.junk.group.visible) for (let i = 0; i < 7 + size * 5; i++) { // for the rockets, which see it from further off: many small ones, climbing at their own pace
+      const v = 0.035 + d.next() * 0.12, a = d.next() * 6.283, out = size * d.next() * 1.3;
+      this.smoke.add({ x: at.x + Math.cos(a) * out, y: at.y + size * (0.4 + d.next()), z: at.z + Math.sin(a) * out, vx: 1 + d.next() * 2.4, vy: 2 + d.next() * 7, vz: -1.6 + d.next() * 1.6, life: 0.8 + d.next() ** 2 * 2.8, size: size * (0.45 + d.next() * 0.5), grow: size * (0.7 + d.next() * 1.1), drag: 0.6, r: v * 1.12, g: v * 0.96, b: v * 0.86 });
+    } else for (let i = 0; i < 5 + size * 4; i++) { // smoke: warm at first, then thin and grey, drifting off
       const v = (0.1 + d.next() * 0.08) * (this.flying ? 0.45 + d.next() * 0.55 : 1); // by day, black smoke among the dust
       this.smoke.add({ x: at.x + (d.next() - 0.5) * size * 2, y: at.y + size, z: at.z + (d.next() - 0.5) * size * 2, vx: 1.2 + d.next() * 1.6, vy: 1.5 + d.next() * 3, vz: -1.4 + d.next(), life: 1.4 + d.next() * 2.2, size: size * 1.1, grow: size * 4, drag: 0.4, r: v * 1.15, g: v * 0.95, b: v * 0.85 });
     }

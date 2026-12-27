@@ -1,6 +1,7 @@
 import { ClusterRun } from '../src/game/cluster';
 import type { EagleRun } from '../src/game/eagle';
 import type { PelicanRun } from '../src/game/pelican';
+import { RocketRun } from '../src/game/rockets';
 import type { NapalmRun } from '../src/game/napalm';
 import type { SalvoRun } from '../src/game/salvo';
 import { nearest } from '../src/game/skirmish';
@@ -21,11 +22,16 @@ export function deliver(run: PelicanRun, guns = true, skill = 0.55): void {
   if (run.grounded && Math.floor(run.time * 60) % 30 === 0) run.release();
 }
 
-/** Flies the cluster, smoke or gas run: toward where it should go, and lets go at the best moment, or `late` seconds after it. */
+/** Flies the cluster, smoke, gas or rocket run: toward where it should go, and lets go at the best moment, or `late` seconds after it. */
 export function pilot(run: EagleRun, late = 0): () => void {
   let was = Infinity, due = Infinity;
   return () => {
     run.stick = Math.max(-1, Math.min(1, run.bearing * 2.5));
+    if (run instanceof RocketRun) { // waits until it has been the right one for a moment, like someone who looks twice
+      if (!run.worthIt) due = Infinity; else if (due === Infinity) due = run.time + 0.12 + late;
+      if (run.time >= due) { run.press(); due = Infinity; }
+      return;
+    }
     if (run instanceof ClusterRun) { if (run.leg === 'drop') run.press(); else run.lift(); return; }
     if (due === Infinity && run.miss > was && run.miss < 7) due = run.time + late;
     was = run.miss;
