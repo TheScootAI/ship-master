@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'ems', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'ems', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true, chrome = browser, level = null) {

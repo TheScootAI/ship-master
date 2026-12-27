@@ -12,6 +12,7 @@ const BACK = 6.5; // meters that the squad stands back from the lane
 const FRONT = [13, 20]; // and the bots, on the other side
 const THICK = 3; // meters of smoke that nobody sees through
 const SIGHTED = 0.75; // seconds in plain view that end badly
+const ROOM = 4.6; // seconds past the lane before she turns around
 const LINEUP = 6.8; // seconds out that the run begins
 const SLACK = 5; // meters the wall may be too far one way along the lane
 const REST = 0.9;
@@ -73,10 +74,11 @@ export class SmokeRun extends EagleRun {
   protected override get close(): number { return 6; }
   /** 1 when she is going along the lane the way it points, -1 the other way. */
   private get way(): 1 | -1 { return Math.cos((this.release ?? this.plane).heading - this.lane) < 0 ? -1 : 1; }
-  /** Onto the lane first, a good way ahead, and then along it. */
+  /** Onto the lane first, a good way ahead, and then along it. Once past, on until there is room to turn, and back. */
   override get goal(): { x: number; y: number } {
     const dx = this.plane.x - this.mark.x, dy = this.plane.y - this.mark.y, along = dx * Math.sin(this.lane) - dy * Math.cos(this.lane), { way } = this;
-    return this.beside(way * Math.min(RUNWAY * 3, along * way + this.speed * 1.35), 0);
+    const ahead = along * way + this.speed * 1.15;
+    return this.beside(way * (along * way < 0 ? Math.min(RUNWAY * 3, ahead) : along * way < this.speed * ROOM ? ahead : 0), 0);
   }
   override get range(): number { return Math.hypot(this.mark.x - this.plane.x, this.mark.y - this.plane.y); }
   /** How far the worst end of the wall is from where it should be. */

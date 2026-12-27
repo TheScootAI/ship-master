@@ -12,6 +12,7 @@ const UNDER = 6.5; // meters around the sight that a canister can hit
 const TOUGH = 0.34; // what one bomblet does to armor
 const WAVE = 88; // meters from one bend of the column to the next but one
 const AHEAD = 17; // meters ahead of the sight that a good pilot looks
+const ROOM = 3.4; // seconds past the end of it before she turns around
 const LINEUP = 6.6; // seconds out that the run begins
 const SETTLE = 1.7;
 const FULL = 0.82; // share of the bots a perfect run can expect to catch
@@ -78,8 +79,19 @@ export class ClusterRun extends EagleRun {
   /** Canisters still on board. */
   get left(): number { return CANISTERS - this.bombs.length; }
   get pouring(): boolean { return this.down && !this.release && this.left > 0 && this.firing; }
-  /** Follow the bends: a point on the column a little ahead of the sight. */
-  override get goal(): { x: number; y: number } { return this.path(Math.max(-this.length / 2, this.along(this.pip) + AHEAD)); }
+  /** 1 when she is flying the way the column marches, -1 when she comes back the other way. Both will do. */
+  private get going(): 1 | -1 { return Math.cos(this.plane.heading) * this.way > 0 ? -1 : 1; }
+  /** How far the sight is along the pass she is making: the column lies between minus half its length and half its length. */
+  private get reached(): number { return this.along(this.pip) * this.going; }
+  /**
+   * Onto the line of the column first, and then follow the bends: a point on it a little ahead of the sight.
+   * After a pass she flies on far enough to have room to turn, and then comes back.
+   */
+  override get goal(): { x: number; y: number } {
+    const { reached: s, going, speed } = this, half = this.length / 2;
+    if (s > half) return this.path(going * (s < half + speed * ROOM ? s + speed * 2 : 0));
+    return this.path(going * (s < -half ? Math.min(-half, s + speed * 1.5) : s + AHEAD));
+  }
   /** Bots, or divers, where the next canister would land. */
   private below(list: readonly { x: number; y: number }[]): boolean { const { pip } = this; return list.some((q) => Math.hypot(q.x - pip.x, q.y - pip.y) < UNDER); }
   get overBots(): boolean { return this.below(this.bots.filter((b) => b.diedAt === null)); }
@@ -93,8 +105,7 @@ export class ClusterRun extends EagleRun {
     if (this.overDivers) return 'mind';
     if (this.overBots) return 'drop';
     if (this.firstAt !== null) return 'in';
-    const { bearing } = this, before = this.along(this.pip) < this.length / 2 && Math.abs(bearing) < Math.PI / 2;
-    return !before ? 'past' : Math.abs(bearing) < 0.3 ? 'in' : 'turn';
+    return this.reached > this.length / 2 ? 'past' : Math.abs(this.bearing) < 0.3 ? 'in' : 'turn';
   }
 
   override press(): void { this.down = true; }

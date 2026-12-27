@@ -14,6 +14,7 @@ const TELLS: Record<Leg, string> = {
 /** The same, where a run has its own way of doing it. */
 function order(run: EagleRun): string {
   const { leg } = run;
+  if (leg === 'past' && (run instanceof ClusterRun || run instanceof SmokeRun)) return Math.abs(run.bearing) < 1 ? 'You flew past. Get some room to turn.' : 'Now come around.';
   if (run instanceof ClusterRun) {
     if (leg === 'drop') return run.pouring ? '' : 'Hold it!';
     if (leg === 'turn') return 'Line up with the column.';
