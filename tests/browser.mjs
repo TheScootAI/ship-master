@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
+// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, race, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -17,7 +17,8 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'ems', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'ems', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
+const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true, chrome = browser, level = null) {
@@ -88,8 +89,13 @@ async function ride(page) {
     pedal.step = () => Array.from({ length: 8 }, play).flat();
   });
 }
+/** A race gets to its end by itself, but not soon on a page that draws slowly. */
+async function race(page) {
+  await page.waitForFunction(() => window.derby?.race);
+  await page.evaluate(() => { const { race } = window.derby, step = race.step.bind(race); race.step = () => Array.from({ length: 6 }, () => (race.over ? [] : step())).flat(); });
+}
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); }
+async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -230,7 +236,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   await page.locator('.level', { hasText: level }).tap();
   const seen = new Set();
   const start = await page.scrolled();
-  const round = data.length - 5; // seven vehicles, and only one exosuit and one FRV in each round of calls
+  const round = data.length - 5 - (DOGS.length - 1); // seven vehicles, and only one exosuit, one FRV and one Guard Dog in each round of calls
   const calls = level === 'Standard' ? round : round + 12; // Standard also draws the 3D bridge, slow without a graphics chip
   const came = [];
   let crashed = false;
@@ -1285,6 +1291,60 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pedal') && (!
   console.log(`ok  pedal ${w}x${h}: ${verdict}. ${said}`);
   await page.context().close();
 }
+// 3m. The drone race: one real thumb, sliding all the way through the ship. On the small phone with another drone.
+for (const [w, h, dog] of [[390, 763, 'guarddog'], [320, 568, 'k9']].filter(([w]) => run('race') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}race-${w}x${h}`;
+  await page.play(process.argv[4] ?? dog);
+  await page.waitForFunction(() => window.derby?.race, null, { timeout: 60000 });
+  // Pages are slow to draw here, so the race waits for the thumb: a few ticks go by after each move.
+  await page.evaluate(() => { const { race } = window.derby, step = race.step.bind(race); window.ticks = 200; race.step = () => { const seen = []; for (let n = 0; n < 8 && window.ticks > 0 && !race.over; n++, window.ticks--) seen.push(...step()); return seen; }; });
+  const give = async (n) => { await page.evaluate((k) => { window.ticks = k; }, n); await page.waitForFunction(() => window.ticks <= 0 || window.derby.race?.over !== false, null, { timeout: 60000 }); };
+  const fits = () => page.evaluate(() => {
+    const box = (q) => document.querySelector(`.race ${q}`)?.getBoundingClientRect(), top = box('.top'), low = box('.bottom'), told = box('.verdict'), pause = box('.top button'), pack = box('.pack');
+    return [low.bottom > innerHeight && 'numbers off the screen', low.height > 130 && 'too tall below', top.height > 90 && 'too tall above', pause.right > innerWidth && 'pause off the screen', pause.height < 44 && 'pause too small', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways',
+      (pack.left < 0 || pack.right > innerWidth) && 'the pack is off the screen', told && (told.top < top.bottom || told.bottom > low.top || told.left < 0 || told.right > innerWidth) && 'verdict in the way'].filter(Boolean);
+  });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.race')).opacity === '1' && window.ticks <= 0, null, { timeout: 60000 });
+  await page.screenshot({ path: `${name}-grid.png` });
+  assert.deepEqual(await fits(), []);
+  let x = w / 2, y = h * 0.7, seen = 0, words = new Set();
+  await page.touch('touchStart', [[x, y]]);
+  for (;;) {
+    const s = await page.evaluate(() => {
+      const { race, raceway } = window.derby, said = document.querySelector('.race .shout').textContent;
+      if (race.phase !== 'race' && race.phase !== 'grid') return null;
+      const to = race.line.find((p) => p.s > race.s + 0.3) ?? race.hand, just = race.hazards.find((q) => q.s < race.s && q.s > race.s - 1 && q.kind !== 'fan');
+      return { to: just ?? to, hand: race.hand, s: race.s, mpp: raceway.metersPerPixel, said };
+    });
+    if (!s) break;
+    words.add(s.said);
+    const k = s.mpp * 2.3, clip = (v) => Math.max(-90, Math.min(90, v)); // no thumb jumps further than that
+    x += clip((s.to.x - s.hand.x) / k); y -= clip((s.to.y - s.hand.y) / k);
+    if (x < 8 || x > w - 8 || y < 8 || y > h - 8) { await page.touch('touchEnd', []); x = w / 2; y = h * 0.7; await page.touch('touchStart', [[x, y]]); }
+    await page.touch('touchMove', [[x, y]]);
+    if (s.s > 70 * (seen + 0.5) && seen < 5) { await page.screenshot({ path: `${name}-${seen++}.png` }); assert.deepEqual(await fits(), []); }
+    await give(12);
+  }
+  await page.touch('touchEnd', []);
+  await give(150);
+  await page.waitForSelector('.race .verdict', { timeout: 60000 });
+  await wait(700);
+  await page.screenshot({ path: `${name}-end.png` });
+  assert.deepEqual(await fits(), []);
+  const r = await page.evaluate(() => window.derby.race.result), verdict = await page.locator('.race .verdict').innerText();
+  await page.evaluate(() => { window.ticks = 900; });
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  await page.screenshot({ path: `${name}-sheet.png` });
+  assert.ok(r.hoops > r.total * 0.6, `the thumb only got ${r.hoops} of ${r.total} hoops`);
+  assert.ok(r.good, 'a clean race is a good dog');
+  assert.match(said, /of 5, \d+ of \d+ hoops, \d+ of \d+ targets/);
+  assert.ok([...words].some((q) => /Perfect|Good dog|Go!/.test(q)), 'nobody said anything');
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  race ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
+
 // 3l. Waking a clone: the plug and every ring are turned with a real finger, and bad memories go with the button. On the small phone they all go in.
 for (const [w, h, touch, all] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 0], [1440, 900, 0, 0]].filter(([w]) => run('clone') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}clone-${w}x${h}`;
@@ -1525,7 +1585,7 @@ if (run('keyboard')) {
       await page.waitForSelector('.decoded');
     }
     const want = data.indexOf(same(code));
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < data.length * 2; i++) {
       const at = await page.evaluate(() => [...document.querySelectorAll('.tile')].findIndex((t) => t.classList.contains('center')));
       if (at === want) break;
       await page.keyboard.press(at < want ? (known ? 'e' : 'ArrowRight') : (known ? 'q' : 'ArrowLeft'));
@@ -1535,6 +1595,7 @@ if (run('keyboard')) {
     await page.keyboard.press('Enter');
     if (STRIKES.includes(data[want].id)) { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); await finish(page, data[want].id); }
     await back(page, data[want].id);
+    await between(page); // the Eagle comes home the call after she flew
     await page.waitForSelector('.arrows');
     await wait(100);
   }

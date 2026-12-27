@@ -384,6 +384,30 @@ export const PEDAL: Record<DifficultyId, { seconds: number; gears: [number, numb
   veteran: { seconds: 24, gears: [[2.9, 4.5], [3.7, 5.3], [4.5, 6.1]], sprint: [5.8, 9.5], grows: 0.28, sinks: 0.55, heats: 0.55, fills: 13, throws: [4.5, 8, 11.5, 12, 15.5, 18] },
 };
 
+/**
+ * Racing the drones through the ship: seconds until the pods leave (Recruit has no clock), how fast they fly with no
+ * wind behind them (meters a second), how wide the hoops are, how much room there is beside things in the way, how far
+ * apart everything comes, how much of it is in the way, and how fast each of the four others is next to that speed.
+ */
+export const RACE: Record<DifficultyId, { seconds: number; speed: number; hoop: number; spare: number; apart: number; full: number; rivals: [number, number, number, number]; bots: number }> = {
+  recruit: { seconds: Infinity, speed: 10.4, hoop: 1.3, spare: 0.5, apart: 14, full: 0.6, rivals: [0.94, 1.01, 1.08, 1.15], bots: 7 },
+  standard: { seconds: 38, speed: 11.8, hoop: 1.15, spare: 0.36, apart: 13, full: 0.85, rivals: [1.04, 1.11, 1.17, 1.23], bots: 8 },
+  veteran: { seconds: 34, speed: 13.2, hoop: 1, spare: 0.26, apart: 12.5, full: 1, rivals: [1.1, 1.17, 1.23, 1.29], bots: 9 },
+};
+export type DogId = 'guarddog' | 'rover' | 'hotdog' | 'k9' | 'dogbreath';
+/**
+ * The five drones, by the id of their stratagem. Each one shoots by itself at the cardboard bots that it is lined up
+ * with, as they do on the ground: `reach` is from how far (meters), `wide` how far off the line still counts, `aims` how
+ * long it takes to be sure (seconds), and `chain` how many more a shot jumps to. `pace` and `grip` are how it flies.
+ */
+export const DOGS: Record<DogId, { name: string; gun: 'rifle' | 'laser' | 'flame' | 'arc' | 'gas'; reach: number; wide: number; aims: number; chain: number; pace: number; grip: number }> = {
+  guarddog: { name: 'Guard Dog', gun: 'rifle', reach: 22, wide: 0.65, aims: 0.16, chain: 0, pace: 1, grip: 1 },
+  rover: { name: 'Rover', gun: 'laser', reach: 32, wide: 0.5, aims: 0.3, chain: 0, pace: 1.03, grip: 0.92 },
+  hotdog: { name: 'Hot Dog', gun: 'flame', reach: 10, wide: 1.2, aims: 0.05, chain: 0, pace: 0.99, grip: 1.04 },
+  k9: { name: 'K-9', gun: 'arc', reach: 15, wide: 1.45, aims: 0.42, chain: 2, pace: 1, grip: 0.97 },
+  dogbreath: { name: 'Dog Breath', gun: 'gas', reach: 8.5, wide: 1.4, aims: 0.05, chain: 0, pace: 0.98, grip: 1.06 },
+};
+
 /** A squad has done its job, and wants to go home, after this many calls. */
 export const EXTRACT_AFTER = 8;
 /** Which ammunition a stratagem uses up when the Eagle flies it. */

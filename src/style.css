@@ -594,4 +594,17 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 @media (max-height: 640px) { .latch { min-height: 54px; font-size: 24px; } .scope { gap: 6px; padding: 6px; } .scope li { font-size: 14px; padding-inline: 6px; } }
 @media (max-width: 480px) { .scope ol:has(li:nth-child(4)) { gap: 4px; } .scope ol:has(li:nth-child(4)) li { font-size: clamp(12px, 3.6vw, 14px); padding-inline: 4px; letter-spacing: -.01em; } }
 @media (orientation: landscape) and (max-height: 559px) { .console { --scope: calc(100% - 84px); } .tuning.console > .caption { bottom: 12px; right: 52%; } .strike.ems .bottom { padding-bottom: 0; right: auto; } .scope { left: auto; width: 46%; } .strike.ems .verdict { left: auto; width: 46%; } }
+
+/* The drone race: slide anywhere, so there is nothing under your thumb but numbers. */
+.console > .race, .race:active { cursor: move; }
+.bench.race .bottom { flex-wrap: wrap; gap: 2px 14px; } .bench.race .spot b { font-size: 40px; line-height: .95; font-variant-numeric: tabular-nums; display: inline-block; transform-origin: 0 80%; } .race .taken { font-variant-numeric: tabular-nums; }
+.race .tip { flex-basis: 100%; margin: 0 auto 4px; max-width: max-content; padding: 2px 12px 3px; border-radius: 12px; background: #0b0e0fb8; text-align: center; font-size: 18px; line-height: 1.2; font-weight: 600; text-wrap: balance; } .race .tip:empty { display: none; }
+.race .shout { position: absolute; inset: 21% 0 auto; margin: 0 auto; width: max-content; max-width: calc(100% - 40px); padding: 3px 16px 5px; border-radius: 14px; background: #0b0e0f94; text-align: center; font-size: clamp(26px, 8.4vw, 34px); line-height: 1.1; font-weight: 800; pointer-events: none; text-shadow: 0 2px 0 #000a, 0 0 14px #000; } .race .shout:empty { display: none; } .race .shout.good { color: #b9f7a0; } .race .shout.bad { color: #ff9478; }
+.race .pack { position: relative; flex-basis: 100%; height: 20px; margin: 3px 8px 0; } .race .pack::before { content: ''; position: absolute; inset: 9px -8px auto; height: 3px; border-radius: 2px; background: #0b0e0fcc; box-shadow: 0 0 0 1px #ffffff2b; }
+.race .pack i { position: absolute; top: 6px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; border: 1px solid #000; background: var(--dog); } .race .pack i:nth-child(odd) { top: 0; } .race .pack i:nth-child(even) { top: 12px; } .race .pack .you.you { top: 3.5px; width: 14px; height: 14px; margin-left: -7px; border: 2px solid #fff; z-index: 1; }
+.race.over .bottom, .race.over .clock, .race.over .time { visibility: hidden; }
+[data-dog=guarddog] { --dog: #d9dcd6; } [data-dog=rover] { --dog: #f0c416; } [data-dog=hotdog] { --dog: #e2502a; } [data-dog=k9] { --dog: #4d97f0; } [data-dog=dogbreath] { --dog: #5ccf55; }
+.bench.race .verdict { border-color: #6fd65a; inset: 17% 0 auto; margin-inline: auto; translate: none; max-width: calc(100% - 40px); animation: rise .25s .3s ease-out backwards; } .bench.race .verdict.bad { border-color: #ff6a4d; } .race .verdict p { text-wrap: balance; }
+.racing-on.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
+@media (prefers-reduced-motion: reduce) { .bench.race .verdict { animation: none; } }
 @media (max-width: 340px) { .eagle .tell { top: calc(max(10px, env(safe-area-inset-top)) + 118px); } }

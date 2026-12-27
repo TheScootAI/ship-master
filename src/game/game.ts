@@ -1,4 +1,4 @@
-import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, EXTRACT_AFTER, HOME_AFTER, LOADED_FOR, SHARED, SQUAD, type AmmoId, type CargoId, type DifficultyId, type MineKind } from './config';
+import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, EXTRACT_AFTER, HOME_AFTER, LOADED_FOR, SHARED, SQUAD, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind } from './config';
 import { ClusterRun } from './cluster';
 import { CartRun, type CartEvent } from './cart';
 import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
@@ -15,6 +15,7 @@ import { MinesRun, type MinesEvent, type MinesResult } from './mines';
 import { PackRun, type PackEvent, type PackResult } from './pack';
 import type { PartKind } from './parts';
 import { PedalRun, type PedalEvent, type PedalResult } from './pedal';
+import { RaceRun, type RaceEvent, type RaceResult } from './race';
 import { payFor, type Answer, type Pay } from './pay';
 import { BreakthroughRun, EmancipatorRun, FrvRun, IncineratorRun, LumbererRun, MechRun, SupplyFrvRun, MAKES, type PelicanRun } from './pelican';
 import { PrecisionRun } from './precision';
@@ -75,10 +76,12 @@ export interface Drop {
   packing: PackResult | null;
   /** A shield: how it was charged. */
   shield: PedalResult | null;
+  /** A drone backpack: how its Guard Dog did in training. */
+  dog: RaceResult | null;
 }
 
-/** The vehicles that take turns: one with legs and one with wheels in every round of calls, or every fourth call would be for Frank. */
-export const FLEETS = [true, false].map((walks) => STRATAGEMS.map((s) => s.id).filter((id) => id in MAKES && MAKES[id as keyof typeof MAKES].walks === walks));
+/** Things that take turns: one vehicle with legs, one with wheels and one Guard Dog in every round of calls, or every fourth call would be for Frank and every sixth for the kennel. */
+export const FLEETS = [...[true, false].map((walks) => STRATAGEMS.map((s) => s.id).filter((id) => id in MAKES && MAKES[id as keyof typeof MAKES].walks === walks)), Object.keys(DOGS)];
 /** The mini-game for a red strike, or for a vehicle that a Pelican brings. */
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun | EmsRun;
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, cluster: ClusterRun, smoke: SmokeRun, gas: GasRun, mech: MechRun, emancipator: EmancipatorRun, lumberer: LumbererRun, breakthrough: BreakthroughRun, frv: FrvRun, supplyfrv: SupplyFrvRun, incinerator: IncineratorRun, ems: EmsRun };
@@ -86,7 +89,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | RaceEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -107,6 +110,7 @@ export class Game {
     clone: (g, diver, requestId) => g.startClone(diver, requestId),
     pack: (g, diver, requestId) => g.startPack(diver, requestId),
     pedal: (g, diver, requestId) => g.startPedal(diver, requestId),
+    race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
   };
   /** Whether a stratagem has a mini-game yet. */
   static playable(s: Stratagem): boolean { return s.minigame in Game.MINIGAMES; }
@@ -144,6 +148,9 @@ export class Game {
   /** The shield being charged, if any. */
   pedal: PedalRun | null = null;
   lastPedal: (PedalResult & { requestId: number }) | null = null;
+  /** The Guard Dog in training, if any. */
+  race: RaceRun | null = null;
+  lastRace: (RaceResult & { requestId: number }) | null = null;
   /** The Pelican on its way to pick the squad up, if any. */
   frank: FrankRun | null = null;
   lastFlight: FlightResult | null = null;
@@ -215,7 +222,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.race ?? this.frank); }
 
   /** What wants to come between two calls: the squad that is done, or the Eagle with empty wings. Never both in a row. */
   private get due(): 'frank' | 'rearm' | null {
@@ -247,6 +254,7 @@ export class Game {
       else if (this.clone) this.stepClone(this.clone);
       else if (this.pack) this.stepPack(this.pack);
       else if (this.pedal) this.stepPedal(this.pedal);
+      else if (this.race) this.stepRace(this.race);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.timeToGo) this.takeBreak();
       else {
@@ -305,7 +313,7 @@ export class Game {
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null };
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dog: null };
     const bomb = EAGLES[stratagemId];
     if (this.miniGames && bomb) { this.spent = [...this.spent.filter((b) => b !== bomb), bomb]; this.homeAt = Math.max(this.homeAt, this.stats.calls + HOME_AFTER); }
     if (this.miniGames && Game.playable(sent)) Game.MINIGAMES[sent.minigame](this, r.diver, r.id, stratagemId);
@@ -482,6 +490,23 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastPedal.score);
+  }
+
+  private startRace(dog: DogId, diver: string, requestId: number): void {
+    this.lastRace = null;
+    this.runFor = requestId;
+    this.race = new RaceRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide, dog);
+  }
+
+  private stepRace(race: RaceRun): void {
+    for (const e of race.step()) this.changed(e);
+    if (!race.over) return;
+    this.lastRace = { ...race.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.dog = this.lastRace;
+    this.race = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastRace.score);
   }
 
   private startLoad(cargo: CargoId, diver: string, requestId: number): void {

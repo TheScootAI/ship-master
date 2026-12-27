@@ -14,6 +14,7 @@ import { MinesRun } from '../src/game/mines';
 import { PedalRun } from '../src/game/pedal';
 import { BreakthroughRun, EmancipatorRun, FrvRun, IncineratorRun, LumbererRun, MechRun, SupplyFrvRun } from '../src/game/pelican';
 import { PrecisionRun } from '../src/game/precision';
+import { RaceRun } from '../src/game/race';
 import { RailRun } from '../src/game/rail';
 import { COMES, fromPlane, RearmRun } from '../src/game/rearm';
 import { NapalmRun } from '../src/game/napalm';
@@ -21,13 +22,14 @@ import { LightSalvoRun, SalvoRun } from '../src/game/salvo';
 import { SmokeRun } from '../src/game/smoke';
 import { WireRun } from '../src/game/wire';
 import { drive } from './drive';
+import { Flyer } from './flyer';
 import { coldest, deliver, pilot, shellAt } from './pilot';
 import { Rider } from './rider';
 import { tuneIn } from './tuner';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE } = config;
+const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -41,7 +43,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
@@ -109,6 +111,15 @@ describe('no time limits on Recruit', () => {
     run(r, 30, () => r.answer(true));
     expect(r.over).toBe(true);
     expect(r.result).toMatchObject({ missing: [], late: false, score: 0.7 + 0.3 * config.UNTIMED });
+  });
+  it('the race flies by itself, but nobody is ever too late for it', () => {
+    for (let seed = 1; seed <= 12; seed++) for (const idle of [true, false]) {
+      const r = new RaceRun('recruit', seed, 'Almo'), hand = new Flyer(r), seen = run(r, 200, () => { if (!idle) hand.step(); });
+      expect(r.over).toBe(true);
+      expect(r.result).toMatchObject({ late: false });
+      for (const e of ['last-seconds', 'race-late']) expect(seen).not.toContain(e);
+      if (!idle) expect(r.result.score).toBeGreaterThan(0.6);
+    }
   });
   it('plates with bots wait to be shot, and plates with only divers go away by themselves', () => {
     for (let seed = 1; seed <= 20; seed++) {

@@ -1,3 +1,4 @@
+import { DOGS, type DogId } from '../game/config';
 import type { GameEvent } from '../game/game';
 import march from '../music/menu-march.mp3';
 import { hornSeconds, type Horn } from '../game/horns';
@@ -351,6 +352,29 @@ export function dynamo(on: boolean, pace: number, bubble: number, heat: number):
   pedalling.wail.gain.setTargetAtTime(loud * Math.max(0, heat - 0.4) * 0.11, t, 0.05);
 }
 
+let whining: { ctx: AudioContext; level: GainNode; fans: OscillatorNode[]; air: GainNode; filter: BiquadFilterNode } | null = null;
+
+/** Four small engines and the wind around them. Call it all the time. `speed` is in meters a second, and `wind` goes from 0 to 1. */
+export function whine(on: boolean, speed: number, wind: number): void {
+  if (!ctx || (!on && !whining)) return;
+  if (!whining || whining.ctx !== ctx) {
+    const level = ctx.createGain(), filter = ctx.createBiquadFilter(), air = ctx.createGain(), noise = ctx.createBufferSource(), band = ctx.createBiquadFilter();
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    level.gain.value = air.gain.value = 0; filter.type = 'lowpass'; filter.frequency.value = 900;
+    const fans = ['sawtooth', 'sawtooth', 'triangle'].map((type, i) => { const o = ctx!.createOscillator(), g = ctx!.createGain(); o.type = type as OscillatorType; o.detune.value = [-9, 11, 1204][i]; g.gain.value = [0.5, 0.5, 0.35][i]; o.connect(g).connect(filter); o.start(); return o; });
+    filter.connect(level).connect(out);
+    noise.buffer = buffer; noise.loop = true; band.type = 'bandpass'; band.frequency.value = 850; band.Q.value = 0.5;
+    noise.connect(band).connect(air).connect(out); noise.start();
+    whining = { ctx, level, fans, air, filter };
+  }
+  const t = ctx.currentTime, loud = on && !muted ? 1 : 0, pace = Math.min(1.5, speed / 14);
+  whining.level.gain.setTargetAtTime(loud * (0.026 + pace * 0.024), t, 0.09);
+  whining.filter.frequency.setTargetAtTime(500 + pace * 900 + wind * 900, t, 0.09);
+  for (const o of whining.fans) o.frequency.setTargetAtTime(96 + pace * 118 + wind * 46, t, 0.09);
+  whining.air.gain.setTargetAtTime(loud * (pace * 0.045 + wind * 0.11), t, 0.12);
+}
+
 let straining: { ctx: AudioContext; level: GainNode; spring: OscillatorNode; creak: OscillatorNode } | null = null;
 
 /** A spring being wound up, for as long as the packer is on the way down. Call it all the time. `k` is how far, 0 to 1. */
@@ -462,6 +486,17 @@ export function playBanked(coins: number): void {
 }
 
 /** `step` is how many arrows are in, so a code climbs as you enter it. In the Airburst it is the beat, or the lane, on a tower how many wires are in, in a mine pod how many its panel has, and in a clone how many rings fit. */
+/** One burst of what a drone carries. */
+function bark(dog: DogId): void {
+  switch (DOGS[dog].gun) {
+    case 'rifle': [0, 0.065, 0.13].forEach((t) => { rush(6500, 500, t, 0.05, 0.4); tone(260, 90, t, 0.05, 'square', 0.13); }); return;
+    case 'laser': tone(1240, 1180, 0, 0.34, 'sawtooth', 0.045); return tone(620, 590, 0, 0.34, 'triangle', 0.12);
+    case 'flame': rush(900, 2600, 0, 0.55, 0.42); return rush(260, 160, 0, 0.55, 0.4);
+    case 'arc': buzz(0, 0.24, 0.2, 110); rush(9000, 2200, 0, 0.12, 0.4); return;
+    case 'gas': return rush(7000, 3000, 0, 0.5, 0.26);
+  }
+}
+
 export function play(e: GameEvent, step = 0): void {
   switch (e) {
     case 'arrow': return tone(420 * 1.09 ** step, 400 * 1.09 ** step, 0, 0.09, 'triangle', 0.22);
@@ -636,6 +671,24 @@ export function play(e: GameEvent, step = 0): void {
     case 'clone-done': [660, 880].forEach((f, i) => tone(f, f, i * 0.1, 0.14, 'triangle', 0.15)); return;
     case 'hose-off': rush(9000, 500, 0, 0.7, 0.75); tone(520, 1500, 0, 0.07, 'sine', 0.24); tone(120, 50, 0, 0.18, 'square', 0.22); return [0.5, 0.72, 0.86].forEach((t, i) => rush(2400, 500, t, 0.05, 0.24 - i * 0.06)); // pop, and the end of it slaps against things
     case 'doors-shut': rush(1700, 60, 0, 0.75, 0.8); tone(92, 30, 0, 0.5, 'square', 0.32); [0.2, 0.27].forEach((t) => rush(5000, 1200, t, 0.05, 0.25)); return rush(6500, 3500, 0.34, 0.4, 0.12);
+    case 'race-lamp': return tone(523, 523, 0, 0.16, 'square', 0.1);
+    case 'race-go': tone(1047, 1047, 0, 0.5, 'square', 0.1); return rush(700, 5200, 0, 0.6, 0.3);
+    case 'hoop': rush(900, 4200, 0, 0.22, 0.2); return tone(660, 880, 0, 0.12, 'triangle', 0.15);
+    case 'hoop-perfect': { // every one in a row is a note higher
+      const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, step)] / 12);
+      rush(900, 6500, 0, 0.32, 0.26); tone(f, f, 0, 0.12, 'triangle', 0.17); return tone(f * 1.5, f * 1.5, 0.07, 0.2, 'triangle', 0.16);
+    }
+    case 'hoop-missed': return tone(240, 150, 0, 0.18, 'triangle', 0.14);
+    case 'dog-bump': rush(2600, 90, 0, 0.3, 0.7); clang(210, 0, 0.16); return tone(150, 52, 0, 0.2, 'square', 0.22);
+    case 'crew-duck': rush(1500, 160, 0, 0.2, 0.5); return tone(520, 240, 0, 0.22, 'sawtooth', 0.09);
+    case 'laundry': rush(1400, 300, 0, 0.35, 0.45); return tone(420, 140, 0.03, 0.4, 'triangle', 0.13); // a slide whistle, and cloth
+    case 'dog-fire': return bark((Object.keys(DOGS) as DogId[])[step]);
+    case 'bot-flat': rush(1900, 240, 0.05, 0.13, 0.42); return tone(190, 88, 0.05, 0.1, 'triangle', 0.2); // cardboard
+    case 'overtake': return [784, 1175].forEach((f, i) => tone(f, f, i * 0.07, 0.11, 'triangle', 0.13));
+    case 'overtaken': return [587, 440].forEach((f, i) => tone(f, f, i * 0.07, 0.11, 'triangle', 0.1));
+    case 'race-done': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, i < 3 ? 0.12 : 0.5, 'square', 0.08)); return rush(600, 4200, 0, 0.6, 0.18);
+    case 'race-late': return tone(150, 105, 0, 0.9, 'sawtooth', 0.12);
+    case 'dog-docked': rush(3800, 500, 0, 0.09, 0.45); clang(300, 0, 0.12); [0.16, 0.24].forEach((t) => tone(1320, 1320, t, 0.06, 'triangle', 0.13)); return; // home, and it says so
     case 'cart-go': [1180, 1480].forEach((f, i) => tone(f, f * 1.02, i * 0.13, 0.11, 'square', 0.07)); return rush(900, 200, 0, 0.3, 0.3); // a whistle, and off
     case 'cart-bump': rush(3200, 90, 0, 0.4, 0.7); tone(140, 48, 0, 0.26, 'square', 0.26); [0.09, 0.17, 0.3].forEach((t, i) => tone(900 - i * 170, 520, t, 0.05, 'square', 0.08)); return;
     case 'crew-bump': rush(1500, 160, 0, 0.2, 0.5); return tone(520, 240, 0, 0.22, 'sawtooth', 0.09);
