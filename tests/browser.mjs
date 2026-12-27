@@ -269,6 +269,8 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
       await page.evaluate(() => { window.shift.errorLeft = 2; }); // a slow page can take longer than the crash to get here
       await page.touch('touchStart', [up]); await page.touch('touchEnd', []);
       await page.screenshot({ path: `${shots}phone-${level}-error.png` });
+      await page.waitForSelector('.console:not(.crashed)', { timeout: 20000 });
+      if (level === 'Standard') came.push(...await between(page)); // the Eagle flew just before this, so she comes home as soon as the computer is back
       await page.waitForSelector('.console:not(.crashed) .arrows', { timeout: 20000 });
       assert.equal(await page.entered(), 0, 'the pad worked while the computer was down');
     }
