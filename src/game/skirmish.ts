@@ -44,8 +44,8 @@ export interface Diver {
   goal: { x: number; y: number }; thinkAt: number;
 }
 
-export type StrikeKind = 'laser' | 'salvo' | 'salvo120' | 'napalm' | 'rail' | 'rhythm' | 'gatling' | 'eagle' | 'precision' | 'heavy' | 'mech' | 'frv' | 'ems';
-export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'light-away' | 'light-hit' | 'napalm-away' | 'napalm-hit' | 'ablaze' | 'out-of-reach' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'sighted' | 'precision-fire' | 'precision-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'bomb-stuck' | 'warn' | 'pulled' | 'punched' | 'scraped' | 'big-blast' | 'wave-hit' | 'wave-past' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict' | 'hovering' | 'winch-on' | 'winch-off' | 'cargo-down' | 'cargo-up' | 'cargo-free' | 'cargo-cut' | 'cargo-crash' | 'cannon' | 'hull-hit' | 'aboard' | 'minigun' | 'wave-locked' | 'wave-loose' | 'wave-next' | 'ems-away' | 'ems-hit';
+export type StrikeKind = 'laser' | 'salvo' | 'salvo120' | 'napalm' | 'rail' | 'rhythm' | 'gatling' | 'eagle' | 'precision' | 'heavy' | 'cluster' | 'smoke' | 'gas' | 'mech' | 'frv' | 'ems';
+export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'light-away' | 'light-hit' | 'napalm-away' | 'napalm-hit' | 'ablaze' | 'out-of-reach' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'sighted' | 'precision-fire' | 'precision-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'bomb-stuck' | 'warn' | 'pulled' | 'punched' | 'scraped' | 'big-blast' | 'wave-hit' | 'wave-past' | 'canister' | 'canister-open' | 'bomblet' | 'mind-divers' | 'smoke-hit' | 'dash' | 'across' | 'gas-hit' | 'gone-mad' | 'diver-gassed' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict' | 'hovering' | 'winch-on' | 'winch-off' | 'cargo-down' | 'cargo-up' | 'cargo-free' | 'cargo-cut' | 'cargo-crash' | 'cannon' | 'hull-hit' | 'aboard' | 'minigun' | 'wave-locked' | 'wave-loose' | 'wave-next' | 'ems-away' | 'ems-hit';
 
 export interface RunResult {
   strike: StrikeKind; diver: string; destroyed: number; total: number;
@@ -60,6 +60,12 @@ export interface RunResult {
   eagle?: { off: number | null };
   /** Precision Strike only: what it was meant for, how many meters off the shell landed, and whether anyone said when. */
   precision?: { target: string; off: number; hit: boolean; byItself: boolean };
+  /** Cluster only: how many canisters it let go of. */
+  cluster?: { used: number };
+  /** Smoke only: who made it to the other wall, and whether anyone saw them on the way. */
+  smoke?: { across: number; squad: number; unseen: boolean };
+  /** Gas only: how many bots breathed it, and how many of those were shot by their own side. */
+  gas?: { gassed: number; friendly: number };
   /** 500kg only: how Eagle-1 got away from the blast. */
   escape?: 'clean' | 'singed' | 'caught';
   /** Pelican only: which vehicle, meters from the beacon to where it stands, how much of the Pelican is left, and whether it was dropped. */
@@ -114,7 +120,7 @@ export abstract class Skirmish {
   protected readonly sweeps: boolean = true;
   protected rng: Rng;
   protected events: RunEvent[] = [];
-  private after: number;
+  protected after: number;
 
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide: boolean, setup: Setup) {
     this.seconds = setup.seconds;
@@ -198,6 +204,13 @@ export abstract class Skirmish {
   /** True for a bot that has not set out yet. */
   protected waits(_bot: number): boolean { return false; }
 
+  /** What this bot shoots at, if it is not simply the closest diver. Null holds its fire. */
+  shotAt(_b: Bot): { x: number; y: number } | null | undefined { return undefined; }
+  /** Where this bot is going, if not to the closest diver. */
+  protected heads(_b: Bot): { x: number; y: number } | null { return null; }
+  /** Ground that has to be free of rocks and trees, besides where the bots walk. */
+  get clearings(): { x: number; y: number; radius: number }[] { return []; }
+
   /** Cannot move or shoot right now. */
   stunned(_who: Bot | Diver): boolean { return false; }
 
@@ -245,7 +258,7 @@ export abstract class Skirmish {
       const { speed, scatters } = BOTS[b.kind];
       if (b.diedAt !== null || !speed || this.waits(i) || this.stunned(b)) continue;
       const lost = !!this.circle && this.strays(b, -1.5);
-      const target = (!lost && nearest(targets, b)) || this.circle || { x: this.width / 2, y: this.height / 2 };
+      const target = this.heads(b) || (!lost && nearest(targets, b)) || this.circle || { x: this.width / 2, y: this.height / 2 };
       let dx = target.x - b.x, dy = target.y - b.y, pace = speed;
       const range = Math.hypot(dx, dy);
       if (!this.onMap(b)) pace = Math.max(3.4, speed * 1.5);
@@ -286,7 +299,7 @@ export abstract class Skirmish {
   }
 
   /** Divers never stand still for long: they run from spot to spot, shooting, and clear out when something is about to land on them. */
-  private moveDiver(d: Diver, dt: number): void {
+  protected moveDiver(d: Diver, dt: number): void {
     const scared = !!this.scare(d);
     if (scared) d.thinkAt = Math.min(d.thinkAt, this.time + 0.2);
     if (this.time >= d.thinkAt) {

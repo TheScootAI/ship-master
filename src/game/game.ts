@@ -1,10 +1,12 @@
 import { COPIES, DIFFICULTIES, EXTRACT_AFTER, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
+import { ClusterRun } from './cluster';
 import { CartRun, type CartEvent } from './cart';
 import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
 import { EmsRun } from './ems';
 import { FrankRun, type FlightResult, type FrankEvent } from './frank';
+import { GasRun } from './gas';
 import { GatlingRun } from './gatling';
 import { HeavyRun } from './heavy';
 import { LaserRun } from './laser';
@@ -22,6 +24,7 @@ import { Rng } from './rng';
 import { RhythmRun } from './rhythm';
 import { NapalmRun } from './napalm';
 import { LightSalvoRun, SalvoRun } from './salvo';
+import { SmokeRun } from './smoke';
 import { WireRun, type WireEvent, type WireResult } from './wire';
 import type { RunEvent, RunResult, StrikeKind } from './skirmish';
 import { STRATAGEMS, byId, decode, type Arrow, type Beam, type Stratagem } from './stratagems';
@@ -76,7 +79,7 @@ export interface Drop {
 
 /** The mini-game for a red strike, or for a vehicle that a Pelican brings. */
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun | EmsRun;
-const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun, ems: EmsRun };
+const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, cluster: ClusterRun, smoke: SmokeRun, gas: GasRun, mech: MechRun, frv: FrvRun, ems: EmsRun };
 
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; call: { diver: string; stratagemId: string } }

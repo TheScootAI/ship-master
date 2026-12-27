@@ -14,6 +14,9 @@ import { PackRun } from '../src/game/pack';
 import { Packer } from './packer';
 import { PedalRun } from '../src/game/pedal';
 import { Rider } from './rider';
+import { ClusterRun } from '../src/game/cluster';
+import { GasRun } from '../src/game/gas';
+import { SmokeRun } from '../src/game/smoke';
 import { EagleRun } from '../src/game/eagle';
 import { EmsRun } from '../src/game/ems';
 import { HeavyRun } from '../src/game/heavy';
@@ -25,7 +28,7 @@ import { coldest } from './pilot';
 import type { StrikeKind } from '../src/game/skirmish';
 import { HORNS } from '../src/game/horns';
 import { FrvRun, MechRun, PelicanRun } from '../src/game/pelican';
-import { deliver } from './pilot';
+import { deliver, pilot } from './pilot';
 import { tuneIn } from './tuner';
 import { CARGO, type CargoId, type DifficultyId } from '../src/game/config';
 import { Stage } from '../src/scene/stage';
@@ -38,6 +41,7 @@ interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | Cargo
 
 let stage: Stage | null = null;
 let mood: Shot['steer'] = 'auto';
+let hands: [EagleRun, () => void] | null = null;
 
 /** Loads the pod one part after another, at a person's pace: up, turned on the way, and in. */
 function pack(run: LoadRun): void {
@@ -115,6 +119,7 @@ function steer(run: Strike): void {
     return;
   }
   if (run instanceof HeavyRun && run.release) { const since = run.time - run.droppedAt!, [pull, punch] = { auto: [0.5, 0.95], rough: [1, 9], none: [9, 9] }[mood]; if (since > pull) run.pull(); if (since > punch) run.punch(); return; }
+  if (run instanceof ClusterRun || run instanceof SmokeRun || run instanceof GasRun) { if (hands?.[0] !== run) hands = [run, pilot(run)]; hands[1](); return; }
   if (run instanceof EagleRun) { run.stick = Math.max(-1, Math.min(1, run.bearing * 2.2)); if (run.miss < 2.5) run.drop(); return; }
   if (run instanceof PrecisionRun) { if (run.time > FIRE_AT && run.on && Math.hypot(run.aim.x - run.target.x, run.aim.y - run.target.y) < 1.2) run.fire(); return; }
   if (run instanceof PelicanRun) { deliver(run); if (run.kind === 'frv' && run.releasedAt !== null) run.horn ??= { is: HORNS[4], at: run.time + 0.3, broken: false }; return; }
@@ -139,18 +144,18 @@ async function shoot(s: Shot): Promise<string[]> {
     for (const t of s.times) { for (let i = 0; i < 3; i++) { await new Promise(requestAnimationFrame); stage.drawDrop(t, 1 / 60); } shots.push(canvas.toDataURL('image/png')); }
     return shots;
   }
-  const run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | FrankRun = s.strike === 'pedal' ? new PedalRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'pack' ? new PackRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'frank' ? new FrankRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'clone' ? new CloneRun(s.level, s.seed, 'Axeboy', land, 47) : s.strike === 'rearm' ? new RearmRun(s.level, s.seed, land) : s.strike === 'wire' ? new WireRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'mines' ? new MinesRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun, ems: EmsRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
+  const run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | FrankRun = s.strike === 'pedal' ? new PedalRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'pack' ? new PackRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'frank' ? new FrankRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'clone' ? new CloneRun(s.level, s.seed, 'Axeboy', land, 47) : s.strike === 'rearm' ? new RearmRun(s.level, s.seed, land) : s.strike === 'wire' ? new WireRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'mines' ? new MinesRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, cluster: ClusterRun, smoke: SmokeRun, gas: GasRun, mech: MechRun, frv: FrvRun, ems: EmsRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
   if (run instanceof CartRun) stage.warmUp('hall');
   const packer = run instanceof PackRun ? new Packer(run, 0.15, s.steer === 'rough' ? () => 0.97 : undefined, s.steer !== 'none') : null;
   const rider = run instanceof PedalRun && s.steer !== 'none' ? new Rider(run, s.steer === 'rough' ? 1.7 : 0.55) : null;
   const hand = run instanceof WireRun ? new Hand(run, 5.5, 0.6) : null;
-  stage.warmUp(run instanceof FrankRun ? 'frank' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : ['eagle', 'heavy', 'mech', 'frv'].includes(s.strike) ? 'daylight' : 'heat');
+  stage.warmUp(run instanceof FrankRun ? 'frank' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof DrillRun ? 'range' : run instanceof LoadRun || run instanceof CartRun ? 'bay' : ['eagle', 'heavy', 'cluster', 'smoke', 'gas', 'mech', 'frv'].includes(s.strike) ? 'daylight' : 'heat');
   for (let i = 0; i < 6; i++) { stage.draw(1 / 30, false, false, null); await new Promise((f) => setTimeout(f, 60)); } // let shaders build
   const last = Math.max(...s.times) + (s.after ? 40 : 0);
   let since = 0;
   for (let tick = 0; tick <= Math.round(last * 60); tick++) {
     if (tick) { if (packer) packer.step(); else if (rider) rider.step(); else if (run instanceof PedalRun) { /* nobody pedals */ } else if (run instanceof CloneRun) { if (s.steer !== 'none') remember(run, s.steer === 'rough'); } else if (run instanceof WireRun && s.steer === 'rough') blunder(run); else if (run instanceof CartRun) wheel(run, s.steer === 'rough'); else if (run instanceof FrankRun) { if (s.steer === 'auto') mind(run); } else if (run instanceof MinesRun) { if (s.steer !== 'none') fill(run, s.steer === 'rough'); } else if (s.steer === 'auto' || run instanceof HeavyRun) { if (run instanceof RearmRun) stock(run); else if (run instanceof WireRun) hand!.step(); else if (run instanceof DrillRun) teach(run); else if (run instanceof LoadRun) pack(run); else if (!(run instanceof PackRun)) steer(run as Strike); } run.step(); since += 1 / 60; }
-    const zero = !s.after ? 0 : run instanceof EagleRun && run.droppedAt !== null ? Math.round(run.droppedAt * 60) : run instanceof CloneRun && run.ended ? Math.round(run.doneAt * 60) : Infinity; // times can count from the drop
+    const zero = !s.after ? 0 : run instanceof EagleRun && run.letGoAt !== null ? Math.round(run.letGoAt * 60) : run instanceof CloneRun && run.ended ? Math.round(run.doneAt * 60) : Infinity; // times can count from the drop
     if (tick - zero > Math.round(Math.max(...s.times) * 60)) break;
     const wanted = s.times.some((t) => Math.round(t * 60) === tick - zero);
     const inside = s.leave ? !run.over : true;

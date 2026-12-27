@@ -1,0 +1,10 @@
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2">
+  <desc>Eagle Cluster Bomb. Drawn for Ship Master; the jet and frame are after the Eagle Airstrike icon traced by Dogo314</desc>
+  <g transform="translate(-276 -306)">
+    <path style="fill:#190301" d="M276 306h256v256H276z"/>
+    <path d="M327 490l-15-27 85-36 36-85 27 15v112l29 29 7 28-28-7-29-29zM360 390l16-48 12 12v64h-64l-12-12z" style="fill:#dc6455"/>
+    <g style="fill:#190301;stroke:#190301;stroke-width:15"><path transform="translate(364 452) scale(0.78)" d="M22 23H4l-16-16 2-9-2-2-11 1-8-10 12-5 5-12 10 8-1 11 2 2 9-2 16 16z"/><path transform="translate(408 408) scale(0.78)" d="M22 23H4l-16-16 2-9-2-2-11 1-8-10 12-5 5-12 10 8-1 11 2 2 9-2 16 16z"/><path transform="translate(400 500) scale(0.78)" d="M22 23H4l-16-16 2-9-2-2-11 1-8-10 12-5 5-12 10 8-1 11 2 2 9-2 16 16z"/><path transform="translate(444 456) scale(0.78)" d="M22 23H4l-16-16 2-9-2-2-11 1-8-10 12-5 5-12 10 8-1 11 2 2 9-2 16 16z"/><path transform="translate(488 412) scale(0.78)" d="M22 23H4l-16-16 2-9-2-2-11 1-8-10 12-5 5-12 10 8-1 11 2 2 9-2 16 16z"/></g>
+    <g style="fill:#ffe"><path transform="translate(364 452) scale(0.78)" d="M22 23H4l-16-16 2-9-2-2-11 1-8-10 12-5 5-12 10 8-1 11 2 2 9-2 16 16z"/><path transform="translate(408 408) scale(0.78)" d="M22 23H4l-16-16 2-9-2-2-11 1-8-10 12-5 5-12 10 8-1 11 2 2 9-2 16 16z"/><path transform="translate(400 500) scale(0.78)" d="M22 23H4l-16-16 2-9-2-2-11 1-8-10 12-5 5-12 10 8-1 11 2 2 9-2 16 16z"/><path transform="translate(444 456) scale(0.78)" d="M22 23H4l-16-16 2-9-2-2-11 1-8-10 12-5 5-12 10 8-1 11 2 2 9-2 16 16z"/><path transform="translate(488 412) scale(0.78)" d="M22 23H4l-16-16 2-9-2-2-11 1-8-10 12-5 5-12 10 8-1 11 2 2 9-2 16 16z"/></g>
+    <path d="M276 306h256v256H276zM290 320v228h228V320z" style="fill:#dc6455"/>
+  </g>
+</svg>
