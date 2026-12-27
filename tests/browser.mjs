@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, frank, slips, sizes, keyboard to run only that part,
+// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, frank, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
@@ -157,6 +157,40 @@ if (run('loading')) {
   assert.deepEqual(errors, []);
   await ctx.close(); server.close();
   console.log('ok  loading: up on a slow line, opens when ready, the squad drops from the launch button, and the march plays on the menu only');
+}
+
+// 0b. The first time in a place there is a loading animation, and the mini-game waits for it. If the page starts over there, the shift goes on.
+if (run('restart')) {
+  const page = await open(390, 763);
+  await page.evaluate(() => { // what the game's clock and the animation did, frame by frame
+    window.seen = { shown: 0, name: '' };
+    new MutationObserver(() => { const o = document.querySelector('.opening.on b'); if (o) { window.seen.shown++; window.seen.name = o.textContent; } }).observe(document.querySelector('.opening'), { attributes: true, childList: true });
+  });
+  await page.locator('.level', { hasText: 'Standard' }).tap();
+  const lock = async (id) => { await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), id); await wait(300); await page.locator(`[data-id=${id}] .face`).tap(); };
+  const first = same(await page.code()), sent = data.find((s) => !STRIKES.includes(s.id) && s.id !== first.id);
+  await lock(sent.id); // a wrong pick, to have something on the tally
+  await page.waitForFunction(() => /of 1/.test(document.querySelector('.picks').innerText));
+  await page.waitForSelector('.arrows', { timeout: 20000 });
+  const who = await page.locator('.chip .who').innerText(), code = (await page.code()).join();
+  await lock('laser');
+  await page.waitForSelector('.console.away');
+  await page.waitForFunction(() => window.seen.shown && !document.querySelector('.opening.on'));
+  assert.equal(await page.evaluate(() => window.seen.name), 'Orbital Laser');
+  await page.waitForFunction(() => document.querySelector('.strike').style.opacity === '1');
+  await page.reload();
+  await page.waitForSelector('#ftl.ready');
+  await page.locator('#ftl-go').tap();
+  await page.waitForSelector('.sheet.paused');
+  assert.equal(await page.locator('.launch').count(), 0, 'the squad drops again in the middle of a shift');
+  assert.match(await page.locator('.sheet.paused p').innerText(), /still here/);
+  await page.locator('.go').tap();
+  assert.equal(await page.locator('.chip .who').innerText(), who);
+  assert.equal((await page.code()).join(), code, 'the diver who was waiting wants something else now');
+  assert.match(await page.locator('.picks dd').innerText(), /0\s*of 1/);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+  console.log('ok  restart: the animation covers building a place, and a page that starts over in a mini-game goes on with the shift');
 }
 
 // 1. Phone: every code, tapped and swiped in turn, on every level. Standard draws in 3D, so it opens the mini-games as well
@@ -1135,9 +1169,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   assert.equal(await pick(false), 0);
   assert.equal(await total(), earned);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')).slips), earned);
-  await page.reload();
-  await page.jump();
-  await page.waitForSelector('.card .purse');
+  await page.reload(); // the way a phone does it when it runs out of memory: straight back into the shift
+  await page.waitForSelector('#ftl.ready');
+  await page.locator('#ftl-go').tap();
+  await page.waitForSelector('.sheet.paused .purse');
   assert.equal(+(await page.locator('.card .purse').innerText()).replace(/\D/g, ''), earned, 'the total was lost');
   assert.deepEqual(page.errors, []);
   console.log(`ok  slips ${w}x${h}: ${earned} earned, none for a wrong pick, kept after opening the page again`);

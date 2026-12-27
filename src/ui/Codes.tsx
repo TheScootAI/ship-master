@@ -24,6 +24,7 @@ export function playOne(game: Game, id: string): void {
   if (bonus) bonus.start(game); else game.practice(id);
 }
 export const nameOf = (id: string): string => (BONUS.find((b) => b.id === id) ?? STRATAGEMS.find((s) => s.id === id)!).name;
+export const artOf = (id: string): string | undefined => iconFor(BONUS.find((b) => b.id === id) ?? STRATAGEMS.find((s) => s.id === id)!);
 
 /** How the game you just played went: a bold part, then the rest. Nothing if you left it early. */
 function outcome(g: Game): [string, string] | null {
