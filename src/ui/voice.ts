@@ -175,6 +175,16 @@ export function comment(e: GameEvent, game: Game): void {
     case 'blast-held': return say('crew', 'unhurt', Rank.Alert);
     case 'blast-in': return say('crew', 'toasted', Rank.Alert);
     case 'relay-away': { const { charge } = game.pedal!.result; return say('ship', !charge ? 'noshield' : charge < LASTS ? 'halfshield' : 'shielded'); }
+    case 'gas-caught': return game.stink!.puffs.length < 3 ? say('crew', 'stinkfirst', Rank.Chatter) : undefined;
+    case 'gas-missed': return say('crew', 'stinkleak', Rank.Chatter);
+    case 'ram-coming': return say('crew', 'stinkram', Rank.Alert);
+    case 'hood-hit': return say('crew', 'stinkhit', Rank.Alert);
+    case 'fans-on': return say('ship', 'stinkair', Rank.Alert);
+    case 'big-coming': return say('crew', 'stinkbig', Rank.Alert);
+    case 'big-over': return say('crew', 'stinkdone', Rank.Chatter);
+    case 'cap-on': return say('crew', 'stinklid', Rank.Alert);
+    case 'cap-shut': return game.stink!.fill > 0.75 ? say('crew', 'stinkgood') : undefined;
+    case 'gas-away': { const { fill } = game.stink!; return say('ship', fill < 0.1 ? 'stinknone' : fill < 0.75 ? 'stinkhalf' : 'stinkfull', Rank.Alert); }
     case 'cart-in': return say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return say('crew', 'crash');
@@ -189,7 +199,9 @@ export function comment(e: GameEvent, game: Game): void {
     }
     case 'switch': return game.rearm ? begin(game) : undefined; // she comes home by herself in a shift
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
-    case 'run-done': stopHorn(); return say(by(game.active.diver), 'call', Rank.Chatter);
+    case 'run-done': stopHorn();
+      if (pick && game.lastStink?.requestId === pick.requestId) return say(by(pick.diver), game.lastStink.fill > 0.4 ? 'smelly' : 'airy'); // it lands on the one who asked for it
+      return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'diver-burned': if (run instanceof HeavyRun) return; // not in the middle of getting away: Eagle-1 owns up afterwards
       return say(by(run!.divers.find((d) => d.burnedAt === run!.time)!.name), 'hit', Rank.Alert);
     case 'bombs-away': return say('eagle', run instanceof HeavyRun ? 'bigaway' : run instanceof SmokeRun ? 'smokeaway' : run instanceof GasRun ? 'gasaway' : 'away', Rank.Alert, run instanceof ClusterRun ? Math.floor(Math.random() * 4) : undefined); // the last one counts six bombs
@@ -281,6 +293,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.pack) return say('ship', 'resupply', rank);
   if (game.race) { if (met.has(game.race.dog)) return; met.add(game.race.dog); return say('ship', game.race.dog, rank); } // the second time the trainer talks
   if (game.pedal) return say('ship', 'relay', rank);
+  if (game.stink) return say('ship', 'orbitalgas', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);

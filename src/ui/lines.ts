@@ -11,6 +11,7 @@ const DIVERS = {
     bubble: ['Shield\'s up! Come on then, hit me!'], flicker: ['It\'s gone! It was here for two seconds!'],
     plunge: ['Next stop, democracy! Hold on to your helmets!'], ride: ['I\'m in! Everybody get out of my way!'],
     wait: ['Pelican One! Where are you?'], caught: ['Are you serious right now?'],
+    smelly: ['What is that smell?! Never mind! It\'s working!'], airy: ['Did somebody just bomb us with fresh air?'],
     frozen: ['They stopped! Free target practice, everybody!'], stuck: ['I can\'t move my legs! My legs!'],
   },
   almo: {
@@ -22,6 +23,7 @@ const DIVERS = {
     bubble: ['Oh, how cozy! Do wipe your feet, everyone.'], flicker: ['Um, I believe somebody stopped pedaling.'],
     plunge: ['I say, is it supposed to be this warm in here?'], ride: ['Oh, splendid! It has buttons!'],
     wait: ['Hello? Is the shuttle still coming?'], caught: ['Oh. Um. Should I call back?'],
+    smelly: ['Good heavens. Is that the gas, or did somebody bring cheese?'], airy: ['How refreshing. Um, was it meant to be?'],
     frozen: ['Oh! They\'ve all gone terribly quiet.'], stuck: ['Um, I appear to be a statue. Is that normal?'],
   },
   unclebob: {
@@ -33,6 +35,7 @@ const DIVERS = {
     bubble: ['Finally, a quiet place to sit down.'], flicker: ['I blinked, and it was gone. Story of my life.'],
     plunge: ['I\'m too old for this ride. I was too old for it last time.'], ride: ['Well, finally! Something I can sit down in!'],
     wait: ['I was young when I called this shuttle.'], caught: ['Well. Now I\'ve seen everything.'],
+    smelly: ['Ah. Smells like my old barracks.'], airy: ['I\'ve made bigger clouds after a bowl of beans.'],
     frozen: ['Well now. Finally, some robots who move at my speed.'], stuck: ['There goes my back again. Oh. No, that was you.'],
   },
   ballgame: {
@@ -44,6 +47,7 @@ const DIVERS = {
     bubble: ['We\'re playing under a dome now! Nothing gets in!'], flicker: ['Rain delay\'s over! Where\'s our dome?'],
     plunge: ['Coming in for home plate! Nobody call me out!'], ride: ['Batter up! And I brought a bigger bat!'],
     wait: ['We\'re in extra innings down here!'], caught: ['You\'re asleep at the plate, Frank!'],
+    smelly: ['Whoa! That smells like the locker room after extra innings!'], airy: ['Swing and a whiff! Actually, no whiff at all.'],
     frozen: ['They\'re frozen at the plate! Strike \'em out!'], stuck: ['I\'m stuck on base! Somebody wave me home!'],
   },
   firo: {
@@ -55,6 +59,7 @@ const DIVERS = {
     bubble: ['Shield confirmed. Someone up there has strong legs.'], flicker: ['That shield lasted about as long as my patience.'],
     plunge: ['It\'s hot. It\'s loud. I\'ve had worse taxis.'], ride: ['Mine now. Nobody touch the radio.'],
     wait: ['Pelican One. Status. Now.'], caught: ['I\'m writing this down. In pen.'],
+    smelly: ['That\'s Stinky\'s work. I\'d know it anywhere.'], airy: ['A light breeze. Terrifying.'],
     frozen: ['Nobody move. Good. They listened.'], stuck: ['I can\'t move. I\'m not naming names, Ship Master.'],
   },
   fibi: {
@@ -66,6 +71,7 @@ const DIVERS = {
     bubble: ['Ooh, a snow globe! Nobody shake us!'], flicker: ['It popped! I only waved at it!'],
     plunge: ['Ooh, my pod\'s on fire! It\'s supposed to be, right? Right?'], ride: ['Ooh, this one\'s mine! Which button is the loud one?'],
     wait: ['Take your time, Pelican! I love it here!'], caught: ['Oh, this is going on the group channel!'],
+    smelly: ['Eww! It\'s so green! I love it!'], airy: ['Aww, it\'s empty! Does Stinky have a tummy ache?'],
     frozen: ['Ooh, statues! My favorite kind of robot!'], stuck: ['I can\'t feel my legs! Or my gun! Is that my gun?'],
   },
 };
@@ -81,7 +87,7 @@ export const LINES = {
   ship: { ...intros,
     guarddog: ['Guard Dog. It must be trained before it may have a gun. It already has the gun.'], rover: ['Rover. It is house-trained. The laser is not.'], hotdog: ['Hot Dog. Please keep it away from the curtains.'],
     k9: ['K-9. Do not pet it. You will be electrocuted.'], dogbreath: ['Dog Breath. Please hold yours.'], dogtrained: ['Training complete. It is a good dog.'], doghalf: ['Training incomplete. The diver has been told to run.'],
-    relay: ['Shield relay. The ship will not be sharing any power. Please pedal.'], shielded: ['Shield charged. The crewman needs a chair.'], halfshield: ['Shield partly charged. So is the crewman.'], noshield: ['The relay is empty. It will look very nice down there.'], comply: ['Compliance achieved. Please be quick.', 'They have stopped. I find that very polite.'], declined: ['The robots have declined.', 'No compliance detected.'], podsaway: ['Hellpods away. Gravity will do the rest.', 'Hellpods away. Aim for the planet.'], landed: ['We have four voters on the ground. Let freedom start ringing!', 'Four ballots, cast from orbit. Every one of them counts!', 'The polls are now open. The robots were not invited.', 'Democracy has landed. Please form an orderly line!'], wrong: ['Incorrect stratagem. Computer error.', 'That is not what they asked for. Restarting.'], back: ['Computer restored.'], missed: ['Shell delivered. Location: elsewhere.', 'The ground has been neutralized.'], machinegun: ['Pod open. Load the machine gun.'], eat: ['Pod open. Load both launchers.'], supplypack: ['Backpack requested. Fetch the hand cart.'], confirm: ['Please confirm intent to launch.'], cancelled: ['Launch cancelled. Please start again.'], sentry: ['Sentry on the range. Teach it who to shoot.'], mines: ['Mine pod open. Fill every hole.'], incendiary: ['Incendiary mine pod open. No smoking.'], gasmines: ['Gas mine pod open. Please hold your breath.'], tankmines: ['Anti-tank mine pod open. Lift with your knees.'], clone: ['Reinforcement on the table. Please connect the oxygen.', 'Reminder. There are no clones. Please wake the next one.'], oxygen: ['That is oxygen. It has always been oxygen.'], secret: ['That memory was classified.'], useful: ['That one was useful.'], woken: ['Memories loaded. Happy birthday, diver.'], patchy: ['Some memories are missing. Nobody will notice.'], remembers: ['This diver remembers things. Deny everything.'], solo: ['Weapons free. Let us see what it learned.'], trained: ['Sentry trained. Launching.'], dunce: ['The sentry is confused. Sending it anyway.'], grudge: ['Warning. The sentry has formed an opinion about a diver.'], tesla: ['Tesla Tower on the bench. Connect the coils in order.'], live: ['Please do not touch the live wires.'], relive: ['That one was also live.'], charged: ['Tower charged. It does not know who its friends are.'], lowpower: ['Tower at low power. Sending it anyway.'], smoking: ['Tower ready. Ship Master, you are smoking.'], packed: ['Pod packed. Launching.'], resupply: ['Resupply requested. Four boxes. Please make it fit.'], podded: ['Resupply packed. Please do not ask how.'], stowaway: ['Resupply away. We are also missing one crew member.'], unpacked: ['Hatch closed. Pod incomplete.'], ablaze: ['Coverage complete. The planet is now warmer.'], unlit: ['Some of it is still not on fire.'], clear: ['Area clear. Well done, Ship Master.'] },
+    relay: ['Shield relay. The ship will not be sharing any power. Please pedal.'], shielded: ['Shield charged. The crewman needs a chair.'], halfshield: ['Shield partly charged. So is the crewman.'], noshield: ['The relay is empty. It will look very nice down there.'], orbitalgas: ['Orbital gas requested. Stinky has just been fed. Please hold the hose.'], stinkfull: ['Gas shell full. Stinky, your service is noted.'], stinkhalf: ['Gas shell partly full. The rest is in here with us.'], stinknone: ['The gas shell contains fresh air. How thoughtful.'], stinkair: ['Air quality warning. Please stop breathing.'], comply: ['Compliance achieved. Please be quick.', 'They have stopped. I find that very polite.'], declined: ['The robots have declined.', 'No compliance detected.'], podsaway: ['Hellpods away. Gravity will do the rest.', 'Hellpods away. Aim for the planet.'], landed: ['We have four voters on the ground. Let freedom start ringing!', 'Four ballots, cast from orbit. Every one of them counts!', 'The polls are now open. The robots were not invited.', 'Democracy has landed. Please form an orderly line!'], wrong: ['Incorrect stratagem. Computer error.', 'That is not what they asked for. Restarting.'], back: ['Computer restored.'], missed: ['Shell delivered. Location: elsewhere.', 'The ground has been neutralized.'], machinegun: ['Pod open. Load the machine gun.'], eat: ['Pod open. Load both launchers.'], supplypack: ['Backpack requested. Fetch the hand cart.'], confirm: ['Please confirm intent to launch.'], cancelled: ['Launch cancelled. Please start again.'], sentry: ['Sentry on the range. Teach it who to shoot.'], mines: ['Mine pod open. Fill every hole.'], incendiary: ['Incendiary mine pod open. No smoking.'], gasmines: ['Gas mine pod open. Please hold your breath.'], tankmines: ['Anti-tank mine pod open. Lift with your knees.'], clone: ['Reinforcement on the table. Please connect the oxygen.', 'Reminder. There are no clones. Please wake the next one.'], oxygen: ['That is oxygen. It has always been oxygen.'], secret: ['That memory was classified.'], useful: ['That one was useful.'], woken: ['Memories loaded. Happy birthday, diver.'], patchy: ['Some memories are missing. Nobody will notice.'], remembers: ['This diver remembers things. Deny everything.'], solo: ['Weapons free. Let us see what it learned.'], trained: ['Sentry trained. Launching.'], dunce: ['The sentry is confused. Sending it anyway.'], grudge: ['Warning. The sentry has formed an opinion about a diver.'], tesla: ['Tesla Tower on the bench. Connect the coils in order.'], live: ['Please do not touch the live wires.'], relive: ['That one was also live.'], charged: ['Tower charged. It does not know who its friends are.'], lowpower: ['Tower at low power. Sending it anyway.'], smoking: ['Tower ready. Ship Master, you are smoking.'], packed: ['Pod packed. Launching.'], resupply: ['Resupply requested. Four boxes. Please make it fit.'], podded: ['Resupply packed. Please do not ask how.'], stowaway: ['Resupply away. We are also missing one crew member.'], unpacked: ['Hatch closed. Pod incomplete.'], ablaze: ['Coverage complete. The planet is now warmer.'], unlit: ['Some of it is still not on fire.'], clear: ['Area clear. Well done, Ship Master.'] },
   frank: { // the pilot of Pelican-1
     dropmech: ['Pelican One, inbound with one walking argument for democracy.', 'One exosuit, coming down. I only scratched it a little.'],
     dropfrv: ['Pelican One, inbound. One vehicle, full tank, no seat belts.', 'Somebody order a ride? Frank delivers.'],
@@ -143,6 +149,8 @@ export const LINES = {
     blocked: ['Ha! Didn\'t feel a thing!', 'Is that all you\'ve got?'],
     unhurt: ['Still here! Can I get down now?'],
     toasted: ['Test complete. Can somebody put me out?'],
+    stinkfirst: ['Got one! Ugh. It\'s warm.'], stinkram: ['He\'s coming! Get the hood down!'], stinkhit: ['He got the hood! Give me a second!'], stinkleak: ['That one got away. Right into my face.', 'Nobody light anything.'],
+    stinkbig: ['Oh no. Oh no, no, no. His tail is going up.'], stinkdone: ['That was his whole lunch.'], stinklid: ['Lid on! Quick, before it climbs out!'], stinkgood: ['Good boy, Stinky. Good boy.'],
   },
   eagle: {
     order: ['Eagle One here. Point me at something ugly.', 'Copy, Ship Master. Engines are already hot!', 'Eagle One! Freedom has wings, and they\'re mine!', 'Democracy called. I\'m on my way!', 'Eagle One, loaded with liberty!'],

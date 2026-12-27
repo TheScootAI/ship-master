@@ -15,6 +15,7 @@ import { MinesRun, type MinesEvent, type MinesResult } from './mines';
 import { PackRun, type PackEvent, type PackResult } from './pack';
 import type { PartKind } from './parts';
 import { PedalRun, type PedalEvent, type PedalResult } from './pedal';
+import { StinkRun, type StinkEvent, type StinkResult } from './stink';
 import { RaceRun, type RaceEvent, type RaceResult } from './race';
 import { payFor, type Answer, type Pay } from './pay';
 import { BreakthroughRun, EmancipatorRun, FrvRun, IncineratorRun, LumbererRun, MechRun, SupplyFrvRun, MAKES, type PelicanRun } from './pelican';
@@ -89,7 +90,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | RaceEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -110,6 +111,7 @@ export class Game {
     clone: (g, diver, requestId) => g.startClone(diver, requestId),
     pack: (g, diver, requestId) => g.startPack(diver, requestId),
     pedal: (g, diver, requestId) => g.startPedal(diver, requestId),
+    stink: (g, diver, requestId) => g.startStink(diver, requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
   };
   /** Whether a stratagem has a mini-game yet. */
@@ -148,6 +150,9 @@ export class Game {
   /** The shield being charged, if any. */
   pedal: PedalRun | null = null;
   lastPedal: (PedalResult & { requestId: number }) | null = null;
+  /** The gas shell being filled, if any. */
+  stink: StinkRun | null = null;
+  lastStink: (StinkResult & { requestId: number }) | null = null;
   /** The Guard Dog in training, if any. */
   race: RaceRun | null = null;
   lastRace: (RaceResult & { requestId: number }) | null = null;
@@ -222,7 +227,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.race ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.frank); }
 
   /** What wants to come between two calls: the squad that is done, or the Eagle with empty wings. Never both in a row. */
   private get due(): 'frank' | 'rearm' | null {
@@ -254,6 +259,7 @@ export class Game {
       else if (this.clone) this.stepClone(this.clone);
       else if (this.pack) this.stepPack(this.pack);
       else if (this.pedal) this.stepPedal(this.pedal);
+      else if (this.stink) this.stepStink(this.stink);
       else if (this.race) this.stepRace(this.race);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.timeToGo) this.takeBreak();
@@ -490,6 +496,21 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastPedal.score);
+  }
+
+  private startStink(diver: string, requestId: number): void {
+    this.lastStink = null;
+    this.runFor = requestId;
+    this.stink = new StinkRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepStink(stink: StinkRun): void {
+    for (const e of stink.step()) this.changed(e);
+    if (!stink.over) return;
+    this.lastStink = { ...stink.result, requestId: this.runFor };
+    this.stink = null;
+    this.changed('run-done');
+    this.settle(this.lastStink.score);
   }
 
   private startRace(dog: DogId, diver: string, requestId: number): void {

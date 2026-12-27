@@ -14,6 +14,7 @@ import { MinesRun } from '../game/mines';
 import { CloneRun } from '../game/clone';
 import { PackRun } from '../game/pack';
 import { PedalRun } from '../game/pedal';
+import { StinkRun } from '../game/stink';
 import { RaceRun } from '../game/race';
 import { FrankRun } from '../game/frank';
 import { Bay } from './bay';
@@ -27,13 +28,14 @@ import { Workshop } from './workshop';
 import { Silo } from './silo';
 import { Vat } from './vat';
 import { Packing } from './packing';
+import { Den } from './den';
 import { Gym } from './gym';
 import { Raceway } from './raceway';
 import { Drop, SHOTS } from './drop';
 
 /** Whichever mini-game is being played. */
-type Job = Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | RaceRun | FrankRun | null;
-export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'race' | 'frank' | 'drop';
+type Job = Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | StinkRun | RaceRun | FrankRun | null;
+export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'den' | 'race' | 'frank' | 'drop';
 
 /**
  * Draws the places in the game with one renderer: the bridge, the ground as
@@ -52,6 +54,7 @@ export class Stage {
   readonly vat = new Vat();
   readonly packing = new Packing();
   readonly gym = new Gym();
+  readonly den = new Den();
   readonly race = new Raceway();
   readonly frank = new Cutaway();
   private roomView: T.RenderPipeline;
@@ -65,12 +68,13 @@ export class Stage {
   private vatView: T.RenderPipeline;
   private packingView: T.RenderPipeline;
   private gymView: T.RenderPipeline;
+  private denView: T.RenderPipeline;
   private raceView: T.RenderPipeline;
   /** The squad's way down, there only until it has been seen. */
   private squad: { drop: Drop; view: T.RenderPipeline } | null = null;
   private frankView: T.RenderPipeline;
   /** Which one the crew monitor shows while the camera is on its way. */
-  private place: 'field' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'race' | 'frank' = 'field';
+  private place: 'field' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'den' | 'race' | 'frank' = 'field';
   /** What the crew monitor shows while the camera flies up to it. */
   private feed = new T.RenderTarget(738, 504, { type: T.HalfFloatType, samples: 4 });
   private size = { w: 1, h: 1, ratio: 1 };
@@ -90,7 +94,7 @@ export class Stage {
   /** The next place to build before this mini-game can be shown, or null when it can. */
   missing(run: NonNullable<Job>): Place | null {
     const needs: Place[] = run instanceof CartRun ? ['hall', 'bay'] : run instanceof LoadRun ? ['bay'] : run instanceof DrillRun ? ['range'] : run instanceof RearmRun ? ['hangar'] : run instanceof WireRun ? ['workshop'] : run instanceof MinesRun ? ['silo']
-      : run instanceof CloneRun ? ['vat'] : run instanceof PackRun ? ['packing'] : run instanceof PedalRun ? ['gym'] : run instanceof RaceRun ? ['race'] : run instanceof FrankRun ? ['frank'] : [run instanceof EagleRun || run instanceof PelicanRun ? 'daylight' : 'heat'];
+      : run instanceof CloneRun ? ['vat'] : run instanceof PackRun ? ['packing'] : run instanceof PedalRun ? ['gym'] : run instanceof StinkRun ? ['den'] : run instanceof RaceRun ? ['race'] : run instanceof FrankRun ? ['frank'] : [run instanceof EagleRun || run instanceof PelicanRun ? 'daylight' : 'heat'];
     if (run instanceof RaceRun && this.rehearsed !== run) return 'race'; // every race has a course of its own
     return needs.find((p) => !this.built.has(p)) ?? null;
   }
@@ -234,6 +238,7 @@ export class Stage {
     this.vatView = this.film(vec4(indoors(this.vat.scene, this.vat.camera, 0.26), 1));
     this.packingView = this.film(vec4(indoors(this.packing.scene, this.packing.camera, 0.3), 1));
     this.gymView = this.film(vec4(indoors(this.gym.scene, this.gym.camera, 0.36), 1));
+    this.denView = this.film(vec4(indoors(this.den.scene, this.den.camera, 0.36), 1));
     this.raceView = this.film(vec4(indoors(this.race.scene, this.race.camera, 0.34), 1));
     const both = texture(this.frank.picture.texture); this.making.push(this.frank.picture);
     this.frankView = this.film(vec4(both.rgb.add(this.bloom(both, 0.3, 0.45, 1.15).rgb), 1));
@@ -305,6 +310,11 @@ export class Stage {
       this.gym.resize(this.size.w, this.size.h);
       this.gym.update(ride, 0, true);
       this.gym.showEverything();
+    } else if (place === 'den') {
+      const visit = new StinkRun('veteran', 1, '');
+      this.den.resize(this.size.w, this.size.h);
+      this.den.update(visit, 0, true);
+      this.den.showEverything();
     } else if (place === 'race') {
       const race = new RaceRun('veteran', 1, '');
       this.race.resize(this.size.w, this.size.h);
@@ -332,18 +342,18 @@ export class Stage {
     this.range.hide();
     this.workshop.hide();
   }
-  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, hangar: this.hangarView, workshop: this.workshopView, silo: this.siloView, vat: this.vatView, packing: this.packingView, gym: this.gymView, race: this.raceView, frank: this.frankView }[this.place]; }
+  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, hangar: this.hangarView, workshop: this.workshopView, silo: this.siloView, vat: this.vatView, packing: this.packingView, gym: this.gymView, den: this.denView, race: this.raceView, frank: this.frankView }[this.place]; }
 
   /**
    * Draws one frame: the ground, the hall, the pod bay, the range or the hangar while a run fills the screen, and the bridge otherwise.
    * `still` is for people who asked for less motion.
    */
   draw(dt: number, still: boolean, paused: boolean, run: Job): void {
-    const { room, field, bay, hall, range, hangar, workshop, silo, vat, packing, gym, race, frank, renderer } = this;
+    const { room, field, bay, hall, range, hangar, workshop, silo, vat, packing, gym, den, race, frank, renderer } = this;
     room.zoom(!!run, dt, still, this.feedMap, run instanceof RearmRun);
     if (run) {
       const pod = run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
-      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof RaceRun ? 'race' : run instanceof FrankRun ? 'frank' : 'field';
+      this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof StinkRun ? 'den' : run instanceof RaceRun ? 'race' : run instanceof FrankRun ? 'frank' : 'field';
       if (pod) { bay.resize(this.size.w, this.size.h, pod); bay.update(pod, dt, still); }
       else if (run instanceof CartRun) { hall.resize(this.size.w, this.size.h); hall.update(run, dt, still); }
       else if (run instanceof DrillRun) { range.resize(this.size.w, this.size.h, run); range.update(run, dt, still); }
@@ -353,6 +363,7 @@ export class Stage {
       else if (run instanceof CloneRun) { vat.resize(this.size.w, this.size.h, run); vat.update(run, dt, still); }
       else if (run instanceof PackRun) { packing.resize(this.size.w, this.size.h); packing.update(run, dt, still); }
       else if (run instanceof PedalRun) { gym.resize(this.size.w, this.size.h); gym.update(run, dt, still); }
+      else if (run instanceof StinkRun) { den.resize(this.size.w, this.size.h); den.update(run, dt, still); }
       else if (run instanceof RaceRun) { race.resize(this.size.w, this.size.h); race.update(run, dt, still); }
       else if (run instanceof FrankRun) { frank.resize(this.size.w, this.size.h, this.size.ratio); frank.update(run, still); }
       else if (!(run instanceof LoadRun)) { field.resize(this.size.w, this.size.h, run); field.update(run, still); }

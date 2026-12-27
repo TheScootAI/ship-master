@@ -9,6 +9,7 @@
   { "id": "laser", "name": "Orbital Laser", "beam": "red", "code": ["right", "down", "up", "right", "down"], "cooldown": 300, "fallTime": 3, "blastRadius": 0.1, "minigame": "laser", "icon": "orbital-laser.svg" },
   { "id": "railcannon", "name": "Orbital Railcannon Strike", "beam": "red", "code": ["right", "up", "down", "down", "right"], "cooldown": 180, "fallTime": 3, "blastRadius": 0.05, "minigame": "rail", "icon": "orbital-railcannon-strike.svg" },
   { "id": "precision", "name": "Orbital Precision Strike", "beam": "red", "code": ["right", "right", "up"], "cooldown": 80, "fallTime": 3, "blastRadius": 0.08, "minigame": "precision", "icon": "orbital-precision-strike.svg" },
+  { "id": "orbitalgas", "name": "Orbital Gas Strike", "beam": "red", "code": ["right", "right", "down", "right"], "cooldown": 75, "fallTime": 3, "blastRadius": 0.14, "minigame": "stink", "icon": "orbital-gas-strike.svg" },
   { "id": "ems", "name": "Orbital EMS Strike", "beam": "red", "code": ["right", "right", "left", "down"], "cooldown": 75, "fallTime": 3, "blastRadius": 0.14, "minigame": "ems", "icon": "orbital-ems-strike.svg" },
   { "id": "airstrike", "name": "Eagle Airstrike", "beam": "red", "code": ["up", "right", "down", "right"], "cooldown": 15, "fallTime": 3, "blastRadius": 0.12, "minigame": "eagle", "icon": "eagle-airstrike.svg" },
   { "id": "cluster", "name": "Eagle Cluster Bomb", "beam": "red", "code": ["up", "right", "down", "down", "right"], "cooldown": 15, "fallTime": 3, "blastRadius": 0.16, "minigame": "cluster", "icon": "eagle-cluster-bomb.svg" },

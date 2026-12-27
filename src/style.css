@@ -568,6 +568,18 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .cycling-on.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
 @media (max-width: 350px) { .cycling .top strong { font-size: 17px; } .bench.cycling .bottom { grid-template-columns: minmax(0, 1fr) 128px minmax(0, 1fr); gap: 4px 8px; } .treadle { height: 82px; } .bench.cycling .tempo { height: 88px; } .cycling .tempo b { font-size: 33px; } }
 
+/* The stinky charger: what to do, and how much gas is in the shell. */
+.console > .stinking, .stinking:active { cursor: grab; } .stinking.sealing { cursor: pointer !important; }
+.bench.stinking .bottom { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 12px; align-items: center; max-width: 520px; margin-inline: auto; user-select: none; -webkit-user-select: none; transition: opacity .3s; } .stinking.parked .bottom { opacity: 0; }
+.stinking .advice { grid-column: 1 / -1; justify-self: center; margin: 0; padding: 1px 12px 2px; background: #0a0d0dd9; min-height: 1.2em; text-align: center; font-size: 21px; line-height: 1.2; font-weight: 700; } .stinking .advice.oops { color: #fff; background: #a52617; } .stinking .advice:empty { visibility: hidden; }
+.stinking.sealing .advice { font-size: 28px; color: #14110a; text-shadow: none; background: var(--lit); animation: sealing .3s ease-in-out infinite alternate; } @keyframes sealing { to { scale: 1.06; } }
+.brew { height: 20px; border-radius: 10px; overflow: hidden; background: #0a0d0dd9; border: 2px solid #59635f; } .brew i { display: block; height: 100%; background: linear-gradient(#e2ee5a, #a9b81f); transform-origin: 0 50%; } .stinking.drawing .brew { border-color: #d8e84a; box-shadow: 0 0 12px #c8dc2a99; }
+.bench.stinking .worth { white-space: nowrap; font-size: 16px; } .stinking .worth b { font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.bench.stinking .verdict { border-color: #6fd65a; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 8px); margin-inline: auto; translate: none; max-width: calc(100% - 40px); padding-block: 10px; } .bench.stinking .verdict.bad { border-color: #ff6a4d; } .stinking .verdict p { text-wrap: balance; }
+.stinking-on.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
+@media (max-width: 350px) { .stinking .top strong { font-size: 17px; } .stinking .advice { font-size: 19px; } .bench.stinking .bottom { gap: 5px 10px; } }
+@media (prefers-reduced-motion: reduce) { .stinking .advice { animation: none !important; } }
+
 /* The Orbital EMS Strike: the map above, and the tuning console in your lap. */
 .console { --scope: clamp(236px, 44vh, 350px); } .strike.ems { cursor: default; }
 .tuning.console > .caption { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--scope) + 6px); width: auto; margin-inline: 10px; max-width: none; background: #0a0d0d; } /* over the hint, not over the squad */
