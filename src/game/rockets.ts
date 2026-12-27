@@ -72,7 +72,7 @@ export class RocketRun extends EagleRun {
       this.marks.push(this.thing(kind, BOTS[kind].name, at, BOTS[kind].size, bot.face, bot));
       if (!beside) return;
       // Off to one side of her way, and near enough that both fit in the ring.
-      const { name, size } = JUNK[beside], large = Math.max(size, BOTS[kind].size * 1.14), far = Math.max(plan.near * plan.ring, BOTS[kind].size + large + 1.2), side = rng.next() < 0.5 ? 1 : -1, tilt = (rng.next() - 0.5) * 1.1;
+      const { name, size } = JUNK[beside], large = Math.max(size, BOTS[kind].size * 1.35), far = Math.max(plan.near * plan.ring, BOTS[kind].size + large + 1.2), side = rng.next() < 0.5 ? 1 : -1, tilt = (rng.next() - 0.5) * 1.1;
       const p = { x: at.x + side * Math.cos(tilt) * far, y: at.y + Math.sin(tilt) * far }, face = rng.next() * 6.28;
       this.junk.push(this.thing(beside, name, p, beside === 'mech' ? size : large, face, null));
       if (beside === 'wreck') this.wrecks.add(this.put({ kind: 'factory', ...p, face, scale: large / BOTS.factory.size }));

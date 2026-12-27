@@ -72,7 +72,7 @@ export function drawCockpit(run: EagleRun, el: HTMLElement, field: Battlefield, 
   range.textContent = `${Math.round(Math.hypot(run.mark.x - run.plane.x, run.mark.y - run.plane.y) / 5) * 5} m`;
   range.style.transform = `translate(${at.x + 16}px, ${Math.max(top + 14, at.y)}px)`;
   tell.textContent = leg === 'turn' && !seen && Math.abs(bearing) > 0.5 ? `Drag ${bearing < 0 ? 'left' : 'right'} to turn onto the red light.` : order(run);
-  const fleeing = leg === 'pull' || leg === 'punch', word = run instanceof HeavyRun && run.release ? 'Punch it' : run instanceof ClusterRun ? 'Hold' : rockets ? 'Fire' : 'Drop';
+  const fleeing = leg === 'pull' || leg === 'punch', word = run instanceof HeavyRun && run.release ? 'Punch it' : run instanceof ClusterRun ? 'Hold' : rockets ? (leg === 'mind' ? 'Wait' : 'Fire') : 'Drop';
   if (drop.textContent !== word) drop.textContent = word;
   drop.style.visibility = flying || fleeing ? '' : 'hidden';
   drop.classList.toggle('now', leg === 'drop' || leg === 'punch');

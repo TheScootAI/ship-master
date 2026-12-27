@@ -441,7 +441,7 @@ export class Battlefield {
 
   /** Page position of the top of each diver's box, for their tags. */
   tagsAt(run: Strike): { x: number; y: number }[] {
-    const far = run instanceof ClusterRun ? !run.release : run instanceof SmokeRun ? run.dashAt === null : run instanceof GasRun && run.release ? false : run instanceof EagleRun && (run.range > 240 || (run instanceof RocketRun && Math.hypot(run.divers[0].x - run.pip.x, run.divers[0].y - run.pip.y) > 70) || (run instanceof HeavyRun && run.blownAt !== null)); // from there they would only cover each other
+    const far = run instanceof ClusterRun ? !run.release : run instanceof SmokeRun ? run.dashAt === null : run instanceof GasRun && run.release ? false : run instanceof EagleRun && (run.range > 240 || (run instanceof RocketRun && (!run.release || run.time < run.droppedAt! + 1.5)) || (run instanceof HeavyRun && run.blownAt !== null)); // from there they would only cover each other
     return run.divers.map((d) => (far || d.aboard ? { x: -999, y: -999 } : this.labelAt(run, d.x, d.y, this.flying ? (run instanceof EagleRun ? 4 : 3.4) : 2.1)));
   }
 
@@ -1137,7 +1137,7 @@ export class Battlefield {
     });
     for (; this.craters < run.hits; this.craters++) {
       const r = run.rockets[this.craters], { to } = r, at = place(to.x + r.dx, to.y + r.dy, Math.min(2, to.size * 0.4));
-      this.explode(at, 1.35, 0.4);
+      this.explode(at, 1.35);
       this.shake = Math.max(this.shake, 0.5);
       this.flash.value = Math.max(this.flash.value, 0.13);
       this.terrain.laserAt.value.set(at.x, at.z); this.terrain.laserOn.value = 2.6;
@@ -1148,7 +1148,7 @@ export class Battlefield {
     for (const j of run.junk) if (j.brokenAt !== null && !this.gone.has(j)) {
       this.gone.add(j);
       const at = place(j.x, j.y, j.size * 0.4);
-      if (j.what === 'rock') { this.shatter(at, 60, j.size); this.shake = 0.9; this.terrain.blast(at.x, at.z, j.size * 1.3, true); } else this.destroy(at.setY(at.y - j.size * 0.4), 2.6, t);
+      if (j.what === 'rock') { this.shatter(at, 26, j.size); this.shake = 0.9; this.terrain.blast(at.x, at.z, j.size * 1.3, true); } else this.destroy(at.setY(at.y - j.size * 0.4), 2.6, t);
     }
     if (dt > 0) for (const q of [...run.marks, ...run.junk]) if (q.brokenAt !== null && q.what !== 'rock' && d.next() < dt * 26) { // what is left of it burns
       const p = place(q.x + (d.next() - 0.5) * q.size * 1.2, q.y + (d.next() - 0.5) * q.size * 1.2, 0.8), hot = d.next();
@@ -1162,9 +1162,9 @@ export class Battlefield {
     const d = this.dice;
     for (let i = 0; i < bits; i++) {
       const a = d.next() * 6.283, s = 4 + d.next() * 17, out = d.next() * wide * 0.8;
-      this.chunks.add({ x: at.x + Math.cos(a) * out, y: at.y + d.next() * wide * 0.6, z: at.z + Math.sin(a) * out, vx: Math.cos(a) * s, vy: 7 + d.next() * 17, vz: Math.sin(a) * s, life: 60, size: wide > 1 ? 0.3 + d.next() ** 2 * 1.5 : 0.2 + d.next() * 0.3, heat: 0.05, r: 0.5, g: 0.42, b: 0.35, spin: 3 + d.next() * 8, fall: 26 });
+      this.chunks.add({ x: at.x + Math.cos(a) * out, y: at.y + d.next() * wide * 0.6, z: at.z + Math.sin(a) * out, vx: Math.cos(a) * s, vy: 7 + d.next() * 17, vz: Math.sin(a) * s, life: 60, size: 0.2 + d.next() * 0.35, heat: 0.05, r: 0.9, g: 0.84, b: 0.76, spin: 3 + d.next() * 8, fall: 26 });
     }
-    for (let i = 0; i < bits * 0.6; i++) {
+    for (let i = 0; i < bits * (wide > 1 ? 1.4 : 0.6); i++) {
       const a = d.next() * 6.283, s = 4 + d.next() * 15, q = 0.24 + d.next() * 0.1;
       this.smoke.add({ x: at.x + Math.cos(a) * wide * 0.4, y: at.y + d.next() * wide * 0.4, z: at.z + Math.sin(a) * wide * 0.4, vx: Math.cos(a) * s, vy: 1 + d.next() * 8, vz: Math.sin(a) * s, life: 1.1 + d.next() * 1.4, size: 1.6, grow: 5.5, drag: 2.6, r: q * 1.12, g: q, b: q * 0.85 });
     }
@@ -1406,7 +1406,7 @@ export class Battlefield {
     for (let i = 0; i < 2; i++) { const q = 0.1 + d.next() * 0.07; this.smoke.add({ x: at.x, y: at.y + 0.4, z: at.z, vx: (d.next() - 0.5) * 3, vy: 3 + d.next() * 3, vz: (d.next() - 0.5) * 3, life: 0.6 + d.next() * 0.6, size: 0.7, grow: 2.6, drag: 2.6, r: q * 1.2, g: q, b: q * 0.8 }); }
   }
 
-  private explode(at: T.Vector3, size: number, smoky = 1): void {
+  private explode(at: T.Vector3, size: number): void {
     const d = this.dice, big = size > 1.5;
     this.shake = Math.max(this.shake, size * 0.17);
     this.flash.value = Math.max(this.flash.value, big ? size * 0.12 : 0.05);
@@ -1425,7 +1425,10 @@ export class Battlefield {
       const a = d.next() * 6.283, s = 2 + d.next() * 5 * Math.sqrt(size);
       this.chunks.add({ x: at.x, y: at.y + size * 0.8, z: at.z, vx: Math.cos(a) * s, vy: 5 + d.next() * 8, vz: Math.sin(a) * s, life: 60, size: size ** 0.7 * (0.08 + d.next() ** 2 * 0.22) * (this.flying ? 0.55 : 1), heat: 1 + d.next() * 1.6, ...this.ember(), spin: 5 + d.next() * 9, fall: 22 });
     }
-    for (let i = 0; i < (5 + size * 4) * smoky; i++) { // smoke: warm at first, then thin and grey, drifting off
+    if (this.junk.group.visible) for (let i = 0; i < 7 + size * 5; i++) { // for the rockets, which see it from further off: many small ones, climbing at their own pace
+      const v = 0.035 + d.next() * 0.12, a = d.next() * 6.283, out = size * d.next() * 1.3;
+      this.smoke.add({ x: at.x + Math.cos(a) * out, y: at.y + size * (0.4 + d.next()), z: at.z + Math.sin(a) * out, vx: 1 + d.next() * 2.4, vy: 2 + d.next() * 7, vz: -1.6 + d.next() * 1.6, life: 0.8 + d.next() ** 2 * 2.8, size: size * (0.45 + d.next() * 0.5), grow: size * (0.7 + d.next() * 1.1), drag: 0.6, r: v * 1.12, g: v * 0.96, b: v * 0.86 });
+    } else for (let i = 0; i < 5 + size * 4; i++) { // smoke: warm at first, then thin and grey, drifting off
       const v = (0.1 + d.next() * 0.08) * (this.flying ? 0.45 + d.next() * 0.55 : 1); // by day, black smoke among the dust
       this.smoke.add({ x: at.x + (d.next() - 0.5) * size * 2, y: at.y + size, z: at.z + (d.next() - 0.5) * size * 2, vx: 1.2 + d.next() * 1.6, vy: 1.5 + d.next() * 3, vz: -1.4 + d.next(), life: 1.4 + d.next() * 2.2, size: size * 1.1, grow: size * 4, drag: 0.4, r: v * 1.15, g: v * 0.95, b: v * 0.85 });
     }

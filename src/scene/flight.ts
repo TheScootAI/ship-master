@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, float, mix, mx_noise_float, positionLocal, smoothstep, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, float, mix, mx_noise_float, positionLocal, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CANISTERS, ClusterRun } from '../game/cluster';
 import { FALL, type EagleRun } from '../game/eagle';
@@ -204,7 +204,7 @@ export class Flight {
     pillar.fragmentNode = Fn(() => {
       const off = uv().x.sub(0.5).abs().mul(2), up = uv().y, pulse = up.mul(26).sub(time.mul(5)).sin().mul(0.16).add(0.9);
       const body = off.oneMinus().max(0); // hides the bright sky behind it, or it would wash out to pink
-      return vec4(vec3(2.4, 0.07, 0.03).add(vec3(2.4, 1.1, 0.7).mul(body.pow(6))).mul(pulse), smoothstep(0, 0.55, body).mul(up.oneMinus().max(0).pow(1.1)).mul(0.95));
+      return vec4(vec3(2.4, 0.07, 0.03).add(vec3(2.4, 1.1, 0.7).mul(body.pow(6))).mul(pulse), smoothstep(0, 0.55, body).mul(up.oneMinus().max(0).pow(1.1)).mul(up.mul(190).div(this.tip.max(0.01)).clamp(0, 1)).mul(0.95));
     })();
     this.beam = new T.Mesh(new T.PlaneGeometry(1, 190).translate(0, 95, 0), pillar);
     const pool = new T.MeshBasicNodeMaterial({ ...adding, depthTest: false });
@@ -321,16 +321,18 @@ export class Flight {
     this.big.visible = !!heavy && heavy.blownAt === null;
 
     const letGo = run.letGoAt === null ? -1 : t - run.letGoAt, lands = run instanceof ClusterRun ? 0.2 : FALL;
-    const base = place(mark.x, mark.y, 0.5), far = base.distanceTo(this.at), gone = letGo > lands ? Math.max(0, 1 - (letGo - lands) * 2.5) : 1;
+    const pods = run instanceof RocketRun, base = place(mark.x, mark.y, 0.5), far = base.distanceTo(this.at), gone = pods ? (run.release || run.leg === 'past' ? 0 : 1) : letGo > lands ? Math.max(0, 1 - (letGo - lands) * 2.5) : 1;
     this.beam.visible = this.light.visible = gone > 0;
     this.beam.position.copy(base);
+    this.tip.value = pods ? 14 : 0;
+    if (pods) this.beam.position.y += 6; // it ends above their heads: what is under it is the whole point
     this.beam.scale.set(Math.min(9, Math.max(1.6, far / 42)) * gone, 1, 1); // never thinner than a few pixels, however far off
     this.beam.rotation.y = Math.atan2(this.at.x - base.x, this.at.z - base.z);
     this.light.position.copy(base);
-    this.light.scale.setScalar((22 + 2 * Math.sin(t * 6)) * gone);
+    this.light.scale.setScalar(((pods ? 12 : 22) + 2 * Math.sin(t * 6)) * gone);
     const beat = (t * 0.8) % 1;
     this.rings.forEach((o, i) => {
-      o.visible = letGo < 0;
+      o.visible = letGo < 0 && !pods; // the pods have a ring of their own, and one is enough
       o.position.copy(base);
       const q = i ? 3 + 13 * beat : 3;
       o.scale.set(q, 1, q);
@@ -366,6 +368,7 @@ export class Flight {
     // They spread a little as they leave, and close in on it.
     return (k) => new T.Vector3().lerpVectors(from, to, k ** 1.25).addScaledVector(side, (2.2 + r.volley * 0.7) * Math.sin(Math.PI * Math.min(1, k)) * (1 - k * 0.5)).add(new T.Vector3(0, 1.6 * Math.sin(Math.PI * Math.min(1, k)), 0));
   }
+  private tip = uniform(0); // meters over which the foot of the beam fades in
   private left = new Map<object, T.Vector3>(); // where each of them left the wing
   private launch(run: EagleRun, t: number, place: Place): void {
     let n = 0;
@@ -396,7 +399,8 @@ export class Flight {
         here.set(p.x + Math.sin(run_ * 0.33 + odd) * curl, p.y + age * 0.7 + Math.sin(run_ * 0.21 + odd * 2) * curl, p.z + Math.cos(run_ * 0.27 + odd) * curl);
         const wide = 0.24 + 0.95 * Math.sqrt(age), v = n * (LINKS + 1) * 2 + k * 2;
         position.setXYZ(v, here.x - across.x * wide, here.y - across.y * wide, here.z - across.z * wide); position.setXYZ(v + 1, here.x + across.x * wide, here.y + across.y * wide, here.z + across.z * wide);
-        puff.setXYZW(v, -1, run_, age / TRAIL, odd); puff.setXYZW(v + 1, 1, run_, age / TRAIL, odd);
+        const old = age / TRAIL + Math.max(0, since - lasts) * 3 * q * q; // the end goes first, or it would hang in front of the fire
+        puff.setXYZW(v, -1, run_, old, odd); puff.setXYZW(v + 1, 1, run_, old, odd);
       }
       n++;
     }

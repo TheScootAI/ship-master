@@ -7,13 +7,14 @@ import { enamel, light, noise, rock } from './daylight';
 import { JOINT, walker } from './vehicles';
 
 const ROCKS = 2; // different ones
+const LUMPS = 22; // that one of them breaks into
 type Place = (x: number, y: number, up: number) => T.Vector3;
 
 /** A boulder the size of a house: a ball with flat faces broken off it, then cracked and weathered. About one meter around, standing on zero. */
-function boulder(seed: number): T.BufferGeometry {
+function boulder(seed: number, fine = 24): T.BufferGeometry {
   const r = new Rng(seed), cuts = Array.from({ length: 15 }, (_, i) => ({ n: new T.Vector3(r.next() - 0.5, i < 3 ? 0.55 + r.next() * 0.4 : r.next() * 0.8 - 0.25, r.next() - 0.5).normalize(), at: 0.62 + r.next() * 0.26 }));
   const waves = Array.from({ length: 26 }, (_, i) => ({ n: new T.Vector3(r.next() - 0.5, r.next() - 0.5, r.next() - 0.5).normalize().multiplyScalar(3 + i * 1.25), at: r.next() * 6.28, big: 0.055 / (1 + i * 0.32) }));
-  const ball = new T.IcosahedronGeometry(1, 24);
+  const ball = new T.IcosahedronGeometry(1, fine);
   ball.deleteAttribute('normal'); ball.deleteAttribute('uv');
   const g = mergeVertices(ball), p = g.attributes.position, v = new T.Vector3(), temp = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
@@ -45,17 +46,19 @@ function mech(): T.BufferGeometry {
 export class Junk {
   readonly group = new T.Group();
   private rocks: T.InstancedMesh[];
+  private rubble: T.InstancedMesh[]; // what is left of each
   private suit: T.Mesh;
   private charred: T.Mesh;
   private o = new T.Object3D();
 
   constructor() {
     this.rocks = Array.from({ length: ROCKS }, (_, i) => { const m = new T.InstancedMesh(boulder(31 + i * 8), rock(), 1); m.setColorAt(0, new T.Color().setScalar(0.085)); return m; });
+    this.rubble = this.rocks.map((r, i) => { const m = new T.InstancedMesh(boulder(70 + i, 5), r.material, LUMPS); for (let k = 0; k < LUMPS; k++) m.setColorAt(k, new T.Color().setScalar(0.085)); return m; });
     const shape = mech(), burnt = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
     burnt.fragmentNode = Fn(() => { const soot = noise(positionWorld.xz.add(positionWorld.y), 3).r; return vec4(vec3(0.05, 0.042, 0.038).mul(soot.add(0.5)).mul(light()).add(vec3(1.6, 0.34, 0.04).mul(soot.sub(0.62).max(0)).mul(float(1.6))), 1); })();
     this.suit = new T.Mesh(shape, enamel(1)); this.charred = new T.Mesh(shape, burnt);
     this.suit.renderOrder = 8;
-    this.group.add(...this.rocks, this.suit, this.charred);
+    this.group.add(...this.rocks, ...this.rubble, this.suit, this.charred);
     this.group.traverse((q) => { q.frustumCulled = false; });
     this.group.visible = false;
   }
@@ -66,7 +69,7 @@ export class Junk {
   update(run: RocketRun, t: number, place: Place): void {
     const { o } = this;
     let n = 0;
-    for (const r of this.rocks) r.visible = false;
+    for (const r of [...this.rocks, ...this.rubble]) r.visible = false;
     this.suit.visible = this.charred.visible = false;
     for (const j of run.junk) {
       if (j.what === 'rock' && n < ROCKS) {
@@ -74,9 +77,24 @@ export class Junk {
         m.visible = j.brokenAt === null; // after that it is gravel
         o.position.copy(place(j.x, j.y, 0)); o.rotation.set(0, j.face, 0); o.scale.set(j.size * 1.18, j.size * 1.12, j.size * 1.02); o.updateMatrix();
         m.setMatrixAt(0, o.matrix); m.instanceMatrix.needsUpdate = true;
+        if (j.brokenAt !== null) this.crumble(this.rubble[n - 1], j, t - j.brokenAt, place);
       }
       if (j.what === 'mech') this.stand(j, t, place);
     }
+  }
+
+  /** Lumps of it, thrown up and coming down around where it stood. Each one stops where it lands. */
+  private crumble(m: T.InstancedMesh, j: Thing, since: number, place: Place): void {
+    const { o } = this, r = new Rng(Math.round(j.x * 97 + j.y * 31));
+    m.visible = true;
+    for (let i = 0; i < LUMPS; i++) {
+      const a = r.next() * 6.283, from = r.next() * j.size * 0.7, up = 5 + r.next() * 13, out = 1.5 + r.next() * 8, high = r.next() * j.size * 0.7, size = j.size * (0.09 + r.next() ** 2 * 0.24), spin = (2 + r.next() * 5) * (r.next() < 0.5 ? -1 : 1);
+      const lands = (up + Math.sqrt(up * up + 2 * 26 * high)) / 26, s = Math.min(since, lands), away = from + out * s;
+      o.position.copy(place(j.x + Math.cos(a) * away, j.y + Math.sin(a) * away, Math.max(0, high + up * s - 13 * s * s) - size * 0.12));
+      o.rotation.set(spin * s, a * 3, spin * 0.6 * s); o.scale.setScalar(size); o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+    }
+    m.instanceMatrix.needsUpdate = true;
   }
 
   /** It looks around until something lands on it. Then it sits down. */
