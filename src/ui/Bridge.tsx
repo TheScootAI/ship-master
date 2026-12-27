@@ -74,18 +74,24 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onOpen
           return s.drawDrop(film.time, Math.min(0.1, gap / 1000));
         }
         const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.frank;
-        const next = run && s.missing(run);
-        if (next || s.opening) {
+        if (run && (s.opening || s.missing(run))) {
+          if (s.waiting) return; // the bridge stays as it is under the animation
           // The desk drops away and the animation comes up first, because the page can do nothing else while it builds.
           if (!s.opening) { s.opening = true; openAt = now + (still ? 100 : OPEN_AFTER); onOpening(true); }
           else if (now >= openAt) {
             openAt = now + 80; // a few frames for the graphics chip between two places
-            if (next) s.warmUp(next); else { s.opening = false; onOpening(false); }
+            if (s.prepare(run)) {
+              // Too much for this phone? Then a softer picture from the start, because a new size on the way there would stop the camera.
+              if (s.cost > 34 && ratio > 0.7) { ratio = Math.max(0.7, ratio * Math.sqrt(28 / s.cost)); layout(); s.draw(0, still, p, null); }
+              s.cost = slow = 0;
+              s.opening = false; onOpening(false);
+            }
           }
           seen = '';
           s.draw(Math.min(0.1, gap / 1000), still, p, null);
           return;
         }
+        if (s.opening) { s.opening = false; onOpening(false); }
         const state = `${g.seed}.${g.version}.${g.activeId}.${up}`;
         const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p);
         if (resting && seen === state) return;
@@ -100,7 +106,7 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onOpen
         if (warmAt === Infinity && !warmed) { warmed = true; if (cold.length) warmAt = now + 120; onBuilt(1 / rooms); } // the bridge first, then the shaders it will need
         // Struggling phones get a softer picture instead of a slower one. A new size wipes the canvas, so draw right after.
         slow = gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);
-        if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
+        if (slow > 14 && ratio > 0.7 && !(s.room.turned && s.room.zooming)) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
         s.draw(Math.min(0.1, gap / 1000), still, p, run);
       };
       const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.room.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
