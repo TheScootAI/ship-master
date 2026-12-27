@@ -1,6 +1,7 @@
 import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, EXTRACT_AFTER, HOME_AFTER, LOADED_FOR, SHARED, SQUAD, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind } from './config';
 import { ClusterRun } from './cluster';
 import { CartRun, type CartEvent } from './cart';
+import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
 import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
@@ -89,7 +90,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | RaceEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | RaceEvent | ConfettiEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -111,6 +112,7 @@ export class Game {
     pack: (g, diver, requestId) => g.startPack(diver, requestId),
     pedal: (g, diver, requestId) => g.startPedal(diver, requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
+    confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
   };
   /** Whether a stratagem has a mini-game yet. */
   static playable(s: Stratagem): boolean { return s.minigame in Game.MINIGAMES; }
@@ -151,6 +153,9 @@ export class Game {
   /** The Guard Dog in training, if any. */
   race: RaceRun | null = null;
   lastRace: (RaceResult & { requestId: number }) | null = null;
+  /** The voting cards being cut up, if any. */
+  confetti: ConfettiRun | null = null;
+  lastConfetti: (ConfettiResult & { requestId: number }) | null = null;
   /** The Pelican on its way to pick the squad up, if any. */
   frank: FrankRun | null = null;
   lastFlight: FlightResult | null = null;
@@ -222,7 +227,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.race ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.race ?? this.confetti ?? this.frank); }
 
   /** What wants to come between two calls: the squad that is done, or the Eagle with empty wings. Never both in a row. */
   private get due(): 'frank' | 'rearm' | null {
@@ -255,6 +260,7 @@ export class Game {
       else if (this.pack) this.stepPack(this.pack);
       else if (this.pedal) this.stepPedal(this.pedal);
       else if (this.race) this.stepRace(this.race);
+      else if (this.confetti) this.stepConfetti(this.confetti);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.timeToGo) this.takeBreak();
       else {
@@ -507,6 +513,21 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastRace.score);
+  }
+
+  private startConfetti(diver: string, requestId: number): void {
+    this.lastConfetti = null;
+    this.runFor = requestId;
+    this.confetti = new ConfettiRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+  }
+
+  private stepConfetti(confetti: ConfettiRun): void {
+    for (const e of confetti.step()) this.changed(e);
+    if (!confetti.over) return;
+    this.lastConfetti = { ...confetti.result, requestId: this.runFor };
+    this.confetti = null;
+    this.changed('run-done');
+    this.settle(this.lastConfetti.score);
   }
 
   private startLoad(cargo: CargoId, diver: string, requestId: number): void {

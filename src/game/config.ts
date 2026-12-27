@@ -408,6 +408,18 @@ export const DOGS: Record<DogId, { name: string; gun: 'rifle' | 'laser' | 'flame
   dogbreath: { name: 'Dog Breath', gun: 'gas', reach: 8.5, wide: 1.4, aims: 0.05, chain: 0, pace: 0.98, grip: 1.06 },
 };
 
+/**
+ * Orbital Confetti: seconds until the shell has to be lit (Recruit has no clock), how many old voting cards go in and how
+ * many of those nobody has counted yet, how small a piece has to be (a share of the card), how fast a match has to
+ * move to catch (meters a second) and how long it burns, how many seconds the fuse takes, and which part of it is the
+ * right moment to send the shell.
+ */
+export const CONFETTI: Record<DifficultyId, { seconds: number; cards: number; uncounted: number; fine: number; strike: number; match: number; fuse: number; green: [number, number] }> = {
+  recruit: { seconds: Infinity, cards: 3, uncounted: 1, fine: 1 / 7, strike: 0.7, match: Infinity, fuse: 6.4, green: [0.62, 0.86] },
+  standard: { seconds: 30, cards: 4, uncounted: 1, fine: 1 / 9, strike: 1.1, match: 6, fuse: 4.8, green: [0.68, 0.84] },
+  veteran: { seconds: 27, cards: 5, uncounted: 2, fine: 1 / 12, strike: 1.4, match: 4, fuse: 3.8, green: [0.74, 0.85] },
+};
+
 /** A squad has done its job, and wants to go home, after this many calls. */
 export const EXTRACT_AFTER = 8;
 /** Which ammunition a stratagem uses up when the Eagle flies it. */
