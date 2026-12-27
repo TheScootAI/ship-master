@@ -1316,7 +1316,7 @@ for (const [w, h, well] of [[390, 763, true], [320, 568, false]].filter(([w]) =>
   const settle = async () => { await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
   const go = async (what) => { await page.evaluate((a) => window.go(a), what); await settle(); };
   const give = async (n) => { await page.evaluate((a) => window.give(a), n); await settle(); };
-  const state = () => page.evaluate(() => { const { run: r } = window.office; return { phase: r.phase, at: r.at, stamps: r.card?.stamps, left: r.left.length, fine: r.pieces.filter((p) => p.fine).length, lost: r.lost, lit: r.lit, burst: r.burst, hint: document.querySelector('.confetti .advice').textContent }; });
+  const state = () => page.evaluate(() => { const { run: r } = window.office; return { phase: r.phase, at: r.at, stamps: r.card?.stamps, cut: r.card?.cut, left: r.left.length, fine: r.pieces.filter((p) => p.fine).length, lost: r.lost, lit: r.lit, burst: r.burst, hint: document.querySelector('.confetti .advice').textContent }; });
   /** A real finger, from one place on the table to another, with time going by. */
   const stroke = async (path, ticks = 2, keep = false) => {
     const at = await page.evaluate((path) => path.map(([x, y]) => { const p = window.office.office.toPage(x, y); return [p.x, p.y]; }), path);
@@ -1345,7 +1345,7 @@ for (const [w, h, well] of [[390, 763, true], [320, 568, false]].filter(([w]) =>
     await go('open');
     const now = await state();
     if (now.phase !== 'cut') break;
-    if (!now.stamps && now.left === 1) {
+    if (!now.stamps && !now.cut) {
       assert.match(now.hint, /No stamp/); await page.screenshot({ path: `${name}-uncounted.png` });
       if (well) { await page.locator('.deed').tap(); await give(8); assert.equal((await state()).stamps, 1); await page.screenshot({ path: `${name}-stamped.png` }); await give(30); }
     }
