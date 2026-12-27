@@ -86,14 +86,36 @@ export const LASER: Record<DifficultyId, { seconds: number; radius: number; bots
   veteran: { seconds: 14, radius: 2, bots: { trooper: 10, berserker: 3, devastator: 2, strider: 2, hulk: 1, tank: 1, fabricator: 1 } },
 };
 
-/** Orbital 380mm: seconds from one shell to the next. */
-export const SALVO_RELOAD = 1.5;
-/** Orbital 380mm: seconds of firing, or how many shells where there is no time limit (as many as fit in the 15 seconds), how wide each blast is (meters), and what is waiting below. */
+/**
+ * The barrages. The two HE ones are told apart the way Scott put it: the 380 reaches further and
+ * hits wider but loads slowly, the 120 has a small circle and quick hands.
+ * The napalm is slower than either, and its fire is the point. `reload` is
+ * seconds from one shell to the next, `flight` from the tap to the bang, and `reach`
+ * how far from the middle of the circle a shell can go (meters, half the real barrage area).
+ */
+export const GUNS = {
+  salvo: { reload: 1.5, flight: 1.1, reach: 18 },
+  salvo120: { reload: 0.9, flight: 0.8, reach: 13 },
+  napalm: { reload: 2, flight: 1.2, reach: 15 },
+};
+/** All barrages: seconds of firing, or how many shells where there is no time limit (as many as fit in the 15 seconds), how wide each blast is (meters), and what is waiting below. */
 export const SALVO: Record<DifficultyId, { seconds: number; shells: number; radius: number; bots: Partial<Record<BotKind, number>> }> = {
   recruit: { seconds: Infinity, shells: 10, radius: 7.5, bots: { trooper: 12, berserker: 3, devastator: 3, strider: 1, hulk: 1 } },
-  standard: { seconds: 15, shells: Infinity, radius: 7, bots: { trooper: 14, berserker: 4, devastator: 3, strider: 2, hulk: 2, tank: 1 } },
-  veteran: { seconds: 13, shells: Infinity, radius: 6.5, bots: { trooper: 16, berserker: 5, devastator: 4, strider: 2, hulk: 2, tank: 2, fabricator: 1 } },
+  standard: { seconds: 15, shells: Infinity, radius: 7, bots: { trooper: 17, berserker: 5, devastator: 4, strider: 2, hulk: 2, tank: 1 } },
+  veteran: { seconds: 13, shells: Infinity, radius: 6.5, bots: { trooper: 19, berserker: 6, devastator: 5, strider: 3, hulk: 2, tank: 2, fabricator: 1 } },
 };
+export const SALVO120: typeof SALVO = {
+  recruit: { seconds: Infinity, shells: 16, radius: 5.8, bots: { trooper: 13, berserker: 3, devastator: 2, strider: 1, hulk: 1 } },
+  standard: { seconds: 13, shells: Infinity, radius: 5.4, bots: { trooper: 18, berserker: 5, devastator: 4, strider: 2, hulk: 2, tank: 1 } },
+  veteran: { seconds: 11, shells: Infinity, radius: 5, bots: { trooper: 20, berserker: 6, devastator: 5, strider: 3, hulk: 2, tank: 1 } },
+};
+/** Here `radius` is how far the fire from one shell runs. */
+export const NAPALM: typeof SALVO = {
+  recruit: { seconds: Infinity, shells: 13, radius: 7, bots: { trooper: 12, berserker: 3, devastator: 2, strider: 1 } },
+  standard: { seconds: 22, shells: Infinity, radius: 6.8, bots: { trooper: 14, berserker: 4, devastator: 3, strider: 1, hulk: 1 } },
+  veteran: { seconds: 19, shells: Infinity, radius: 6.6, bots: { trooper: 16, berserker: 5, devastator: 4, strider: 2, hulk: 1 } },
+};
+export const BARRAGES: Record<keyof typeof GUNS, typeof SALVO> = { salvo: SALVO, salvo120: SALVO120, napalm: NAPALM };
 
 /** Orbital Railcannon: seconds to choose. After that it takes the smallest target by itself. Scott chose the 0.75. */
 export const RAIL_SECONDS: Record<DifficultyId, number> = { recruit: Infinity, standard: 0.75, veteran: 0.6 };

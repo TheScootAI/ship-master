@@ -44,8 +44,8 @@ export interface Diver {
   goal: { x: number; y: number }; thinkAt: number;
 }
 
-export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm' | 'gatling' | 'eagle' | 'precision' | 'heavy' | 'mech' | 'frv';
-export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'sighted' | 'precision-fire' | 'precision-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'bomb-stuck' | 'warn' | 'pulled' | 'punched' | 'scraped' | 'big-blast' | 'wave-hit' | 'wave-past' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict' | 'hovering' | 'winch-on' | 'winch-off' | 'cargo-down' | 'cargo-up' | 'cargo-free' | 'cargo-cut' | 'cargo-crash' | 'cannon' | 'hull-hit' | 'aboard' | 'minigun';
+export type StrikeKind = 'laser' | 'salvo' | 'salvo120' | 'napalm' | 'rail' | 'rhythm' | 'gatling' | 'eagle' | 'precision' | 'heavy' | 'mech' | 'frv';
+export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'light-away' | 'light-hit' | 'napalm-away' | 'napalm-hit' | 'ablaze' | 'out-of-reach' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'sighted' | 'precision-fire' | 'precision-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'bomb-stuck' | 'warn' | 'pulled' | 'punched' | 'scraped' | 'big-blast' | 'wave-hit' | 'wave-past' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict' | 'hovering' | 'winch-on' | 'winch-off' | 'cargo-down' | 'cargo-up' | 'cargo-free' | 'cargo-cut' | 'cargo-crash' | 'cannon' | 'hull-hit' | 'aboard' | 'minigun';
 
 export interface RunResult {
   strike: StrikeKind; diver: string; destroyed: number; total: number;
@@ -54,6 +54,8 @@ export interface RunResult {
   score: number;
   /** Airburst and Gatling only: taps on the beat, and the longest run of them. */
   rhythm?: { hits: number; notes: number; streak: number };
+  /** Napalm only: how much of the circle was on fire at the end, 0 to 1. */
+  napalm?: { covered: number };
   /** Eagle only: meters from the beacon to the middle of the bombs. Nothing if they were never let go. */
   eagle?: { off: number | null };
   /** Precision Strike only: what it was meant for, how many meters off the shell landed, and whether anyone said when. */
@@ -66,8 +68,8 @@ export interface RunResult {
   rail?: { hit: string; largest: string; right: boolean; seconds: number | null };
 }
 
-/** What a kind of strike asks of the map. `after` is the quiet time between the last shot and the verdict. */
-export interface Setup { seconds: number; bots: Partial<Record<BotKind, number>>; groups: number; after?: number }
+/** What a kind of strike asks of the map. `after` is the quiet time between the last shot and the verdict. With a `reach`, everything happens in a circle that wide around some spot, and if it `evacuates`, the divers have already left that. */
+export interface Setup { seconds: number; bots: Partial<Record<BotKind, number>>; groups: number; after?: number; reach?: number; evacuates?: boolean }
 
 export const INTRO = 1.5;
 const OUTRO = 2.2;
@@ -96,6 +98,8 @@ export abstract class Skirmish {
   /** Keyboard steering, -1 to 1 each way. */
   push = { x: 0, y: 0 };
   time = 0;
+  /** The only part of the map this gun can hit, if it has one. */
+  readonly circle: { x: number; y: number; reach: number } | null = null;
   readonly seconds: number;
   /** Places to run away from right now. */
   protected dangers: { x: number; y: number; reach: number }[] = [];
@@ -124,17 +128,21 @@ export abstract class Skirmish {
       const [qx, qy] = quarters[i], home = { x: w * (0.13 + qx * 0.52 + rng.next() * 0.22), y: h * (0.1 + qy * 0.6 + rng.next() * 0.2) };
       this.divers.push({ name, tag: `${name[0]}${i + 1}`, ...home, face: rng.next() * 6.28, walked: rng.next() * 3, heat: 0, burnedAt: null, home, goal: home, thinkAt: 0 });
     });
+    const { reach } = setup, within = (size: number) => reach! + 1 + rng.next() * Math.max(0, size - 2 * reach! - 2);
+    if (reach) this.circle = { x: within(w), y: within(h), reach };
+    if (setup.evacuates) this.evacuate();
     // The bots come in groups, kept apart, and never on top of a diver.
     const { groups } = this;
     for (let tries = 0; groups.length < setup.groups; tries++) {
       const p = { x: w * (0.14 + rng.next() * 0.72), y: h * (0.12 + rng.next() * 0.76) };
-      const apart = tries < 200 ? 17 : tries < 400 ? 12 : 8, clear = tries < 600 ? 11 : 9;
+      const apart = tries < 200 ? 17 : tries < 400 ? 12 : tries < 900 ? 8 : 5, clear = tries < 600 ? 11 : tries < 900 ? 9 : tries < 1500 ? 6 : 0; // a small circle can be a tight fit
+      if (this.circle && Math.hypot(p.x - this.circle.x, p.y - this.circle.y) > this.circle.reach - 2) continue;
       if (this.divers.every((d) => Math.hypot(p.x - d.x, p.y - d.y) > clear) && groups.every((g) => Math.hypot(p.x - g.x, p.y - g.y) > apart)) groups.push(p);
     }
     let n = 0;
     for (const kind of ['factory', 'fabricator', 'tank', 'hulk', 'devastator', 'strider', 'berserker', 'trooper'] as const) {
       for (let i = 0; i < (setup.bots[kind] ?? 0); i++) {
-        const g = groups[n++ % groups.length], a = rng.next() * Math.PI * 2, out = kind === 'fabricator' ? 0 : 2.5 + rng.next() * 6;
+        const g = groups[n++ % groups.length], a = rng.next() * Math.PI * 2, out = kind === 'fabricator' ? 0 : 2.5 + rng.next() * (reach ? Math.min(6, reach - Math.hypot(g.x - this.circle!.x, g.y - this.circle!.y)) : 6);
         this.bots.push({ kind, ...this.inside(g.x + Math.cos(a) * out, g.y + Math.sin(a) * out, 2), face: rng.next() * 6.28, walked: rng.next() * 3, scale: 1, hurt: 0, diedAt: null });
       }
     }
@@ -145,6 +153,7 @@ export abstract class Skirmish {
   get firing(): boolean { return this.time >= INTRO && this.time < this.offAt; }
   /** All done, and the verdict is up. */
   get ended(): boolean { return this.time >= this.offAt + this.after; }
+  get endedAt(): number { return this.offAt + this.after; }
   get over(): boolean { return this.time >= this.offAt + this.after + OUTRO; }
   /** Whether there is a clock to show. */
   get timed(): boolean { return this.seconds < Infinity; }
@@ -198,6 +207,26 @@ export abstract class Skirmish {
     this.events.push('diver-burned');
   }
 
+  /** Everyone's corner moves to the closest free spot outside the circle. */
+  private evacuate(): void {
+    const { x, y, reach } = this.circle!, taken: { x: number; y: number }[] = [];
+    for (const d of this.divers) {
+      let best = d.home, least = Infinity;
+      for (let i = 3; i <= this.width - 3; i++) for (let j = 3; j <= this.height - 3; j++) {
+        if (Math.hypot(i - x, j - y) < reach + 2.5) continue;
+        const cost = Math.hypot(i - d.home.x, j - d.home.y) + taken.reduce((sum, q) => sum + Math.max(0, 14 - Math.hypot(i - q.x, j - q.y)) * 3, 0);
+        if (cost < least) { best = { x: i, y: j }; least = cost; }
+      }
+      taken.push(best);
+      Object.assign(d, best, { home: best, goal: best });
+    }
+  }
+
+  /** How much a diver would rather not run to this spot. */
+  protected shy(_p: { x: number; y: number }): number { return 0; }
+  /** Whether something stops a diver from taking this step. */
+  protected blocks(_from: { x: number; y: number }, _to: { x: number; y: number }): boolean { return false; }
+
   /** The danger closest to swallowing this spot, if it is in reach of any. */
   private scare(p: { x: number; y: number }): { x: number; y: number } | null {
     return nearest(this.dangers.filter((q) => Math.hypot(p.x - q.x, p.y - q.y) < q.reach), p);
@@ -208,7 +237,8 @@ export abstract class Skirmish {
     for (const [i, b] of this.bots.entries()) {
       const { speed, scatters } = BOTS[b.kind];
       if (b.diedAt !== null || !speed || this.waits(i)) continue;
-      const target = nearest(targets, b) ?? { x: this.width / 2, y: this.height / 2 };
+      const lost = !!this.circle && this.strays(b, -1.5);
+      const target = (!lost && nearest(targets, b)) || this.circle || { x: this.width / 2, y: this.height / 2 };
       let dx = target.x - b.x, dy = target.y - b.y, pace = speed;
       const range = Math.hypot(dx, dy);
       if (!this.onMap(b)) pace = Math.max(3.4, speed * 1.5);
@@ -219,9 +249,20 @@ export abstract class Skirmish {
       const turn = Math.atan2(Math.sin(want - b.face), Math.cos(want - b.face));
       b.face += turn * Math.min(1, dt * (b.kind === 'tank' || b.kind === 'factory' ? 1.2 : 5));
       const to = { x: b.x + Math.sin(b.face) * pace * dt, y: b.y - Math.cos(b.face) * pace * dt };
+      if (this.circle && this.strays(to) && !this.strays(b)) continue; // they hold their ground and shoot from there
       Object.assign(b, this.onMap(b) ? this.inside(to.x, to.y, 1) : to); // late arrivals walk in from outside
       b.walked += pace * dt;
     }
+  }
+
+  /** Outside the circle, where no shell can reach. */
+  private strays(p: { x: number; y: number }, by = 0.5): boolean { return Math.hypot(p.x - this.circle!.x, p.y - this.circle!.y) > this.circle!.reach - by; }
+
+  /** Nobody is shoved further out than a shell on the edge can hit. */
+  private held(p: { x: number; y: number }): { x: number; y: number } {
+    if (!this.circle || !this.strays(p, -2.5)) return p;
+    const { x, y, reach } = this.circle, k = (reach + 2.5) / Math.hypot(p.x - x, p.y - y);
+    return { x: x + (p.x - x) * k, y: y + (p.y - y) * k };
   }
 
   /** Bots push past each other instead of standing in one spot. */
@@ -232,8 +273,8 @@ export abstract class Skirmish {
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
       if (d >= gap || !this.onMap(a) || !this.onMap(b)) continue;
       const move = (gap - d) * 0.25, still = (k: BotKind) => BOTS[k].speed === 0;
-      if (!still(a.kind)) Object.assign(a, this.inside(a.x - (dx / d) * move, a.y - (dy / d) * move, 1));
-      if (!still(b.kind)) Object.assign(b, this.inside(b.x + (dx / d) * move, b.y + (dy / d) * move, 1));
+      if (!still(a.kind)) Object.assign(a, this.held(this.inside(a.x - (dx / d) * move, a.y - (dy / d) * move, 1)));
+      if (!still(b.kind)) Object.assign(b, this.held(this.inside(b.x + (dx / d) * move, b.y + (dy / d) * move, 1)));
     }
   }
 
@@ -252,7 +293,9 @@ export abstract class Skirmish {
     d.face += Math.atan2(Math.sin(want - d.face), Math.cos(want - d.face)) * Math.min(1, dt * 11);
     if (!running) { d.thinkAt = Math.min(d.thinkAt, this.time + 0.3); return; }
     const step = Math.min(left, DIVER_SPEED * (scared ? 1.15 : 1) * dt);
-    d.x += (dx / left) * step; d.y += (dy / left) * step;
+    const to = { x: d.x + (dx / left) * step, y: d.y + (dy / left) * step };
+    if (this.blocks(d, to)) { d.thinkAt = this.time; return; }
+    d.x = to.x; d.y = to.y;
     d.walked += step;
   }
 
@@ -264,7 +307,7 @@ export abstract class Skirmish {
       const a = this.rng.next() * 6.283, far = 3.5 + this.rng.next() * 6.5;
       const p = this.inside(d.x + Math.cos(a) * far, d.y + Math.sin(a) * far, 2.5);
       const threat = nearest(bots, p);
-      let cost = this.rng.next() * 2 + Math.max(0, Math.hypot(p.x - home.x, p.y - home.y) - DIVER_ROAM) * 3;
+      let cost = this.rng.next() * 2 + Math.max(0, Math.hypot(p.x - home.x, p.y - home.y) - DIVER_ROAM) * 3 + this.shy(p);
       if (threat) cost += Math.max(0, 5.5 - Math.hypot(p.x - threat.x, p.y - threat.y)) * 1.2;
       for (const q of this.dangers) cost += Math.max(0, q.reach + 3 - Math.hypot(p.x - q.x, p.y - q.y)) * (scared ? 5 : 2);
       for (const o of this.divers) if (o !== d && o.burnedAt === null) cost += Math.max(0, DIVER_GAP - Math.min(Math.hypot(p.x - o.x, p.y - o.y), Math.hypot(p.x - o.goal.x, p.y - o.goal.y))) * 2;

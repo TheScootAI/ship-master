@@ -16,7 +16,9 @@ import { EagleRun } from '../src/game/eagle';
 import { HeavyRun } from '../src/game/heavy';
 import { GatlingRun } from '../src/game/gatling';
 import { RhythmRun } from '../src/game/rhythm';
-import { SalvoRun } from '../src/game/salvo';
+import { NapalmRun } from '../src/game/napalm';
+import { LightSalvoRun, SalvoRun } from '../src/game/salvo';
+import { coldest } from './pilot';
 import type { StrikeKind } from '../src/game/skirmish';
 import { HORNS } from '../src/game/horns';
 import { FrvRun, MechRun, PelicanRun } from '../src/game/pelican';
@@ -101,6 +103,7 @@ const FIRE_AT = 4; // the Precision Strike lets a pass or two go by, to be looke
 function steer(run: Strike): void {
   if (run instanceof RhythmRun || run instanceof GatlingRun) { for (const n of run.notes) if (!n.judged && run.time >= n.at) run.tap(n.lane); return; }
   if (run instanceof RailRun) { if (run.time > 2.3) { run.aimAt(run.largest.x, run.largest.y); run.fire(); } return; }
+  if (run instanceof NapalmRun) { if (run.loaded === 1 && !run.shells.length && run.firing) { const p = coldest(run); run.aimAt(p.x, p.y); run.fire(); } return; }
   if (run instanceof SalvoRun) {
     const near = (b: { x: number; y: number }) => run.bots.filter((q) => q.diedAt === null && Math.hypot(q.x - b.x, q.y - b.y) < run.radius).length;
     const best = run.bots.filter((b) => b.diedAt === null).sort((a, b) => near(b) - near(a))[0];
@@ -131,7 +134,7 @@ async function shoot(s: Shot): Promise<string[]> {
     for (const t of s.times) { for (let i = 0; i < 3; i++) { await new Promise(requestAnimationFrame); stage.drawDrop(t, 1 / 60); } shots.push(canvas.toDataURL('image/png')); }
     return shots;
   }
-  const run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | FrankRun = s.strike === 'pack' ? new PackRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'frank' ? new FrankRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'clone' ? new CloneRun(s.level, s.seed, 'Axeboy', land, 47) : s.strike === 'rearm' ? new RearmRun(s.level, s.seed, land) : s.strike === 'wire' ? new WireRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'mines' ? new MinesRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
+  const run: Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | FrankRun = s.strike === 'pack' ? new PackRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'frank' ? new FrankRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'clone' ? new CloneRun(s.level, s.seed, 'Axeboy', land, 47) : s.strike === 'rearm' ? new RearmRun(s.level, s.seed, land) : s.strike === 'wire' ? new WireRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'mines' ? new MinesRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'drill' ? new DrillRun(s.level, s.seed, 'Axeboy', land) : s.strike === 'cart' ? new CartRun(s.level, s.seed, 'Axeboy', land) : s.strike in CARGO ? new LoadRun(s.level, s.seed, 'Axeboy', land, s.strike as CargoId) : new { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun }[s.strike as StrikeKind](s.level, s.seed, 'Axeboy', land), out: string[] = [];
   if (run instanceof CartRun) stage.warmUp('hall');
   const packer = run instanceof PackRun ? new Packer(run, 0.15, s.steer === 'rough' ? () => 0.97 : undefined, s.steer !== 'none') : null;
   const hand = run instanceof WireRun ? new Hand(run, 5.5, 0.6) : null;

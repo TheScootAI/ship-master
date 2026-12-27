@@ -7,6 +7,7 @@ import { LaserRun } from '../game/laser';
 import { PelicanRun } from '../game/pelican';
 import { PrecisionRun, hitReach } from '../game/precision';
 import { RailRun } from '../game/rail';
+import { NapalmRun } from '../game/napalm';
 import { SalvoRun } from '../game/salvo';
 import { BOTS, type Diver, type StrikeKind } from '../game/skirmish';
 import type { Battlefield } from '../scene/battlefield';
@@ -15,7 +16,7 @@ import { showClock } from './clock';
 import { Cockpit, TUG, drawCockpit, stickFrom } from './cockpit';
 import { Helm, drawHelm } from './Helm';
 import { hum, jet, pelican, winch } from './sound';
-import { STRIKES, burnedLine } from './strikes';
+import { STRIKES, burnedLine, percent } from './strikes';
 
 const SLIDE_GAIN = 1.5; // the aim point moves further than the thumb, so you never run out of screen
 const TAP_PX = 10;
@@ -30,6 +31,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const tags = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const load = useRef<HTMLSpanElement>(null);
+  const ablaze = useRef<HTMLElement>(null);
   const answer = useRef<HTMLSpanElement>(null);
   const quarry = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -76,6 +78,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
         load.current.style.transform = `scaleX(${run.loaded})`;
         load.current.classList.toggle('ready', run.loaded === 1);
       }
+      if (ablaze.current && run instanceof NapalmRun) ablaze.current.textContent = percent(run.covered);
       if (run instanceof BeatRun && beats.current) { if (run.kind === 'rhythm') drawLanes(run, beats.current, top.current!.getBoundingClientRect().bottom); else drawBelt(run, beats.current); }
       if (!g.run) return;
       if (cockpit.current && g.run instanceof EagleRun) drawCockpit(g.run, cockpit.current, field, top.current!.getBoundingClientRect().bottom);
@@ -165,6 +168,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const fire = () => { if (game.run instanceof PrecisionRun && !paused) game.run.fire(); };
   const single = kind === 'rail' || kind === 'precision'; // one shot, so nothing to count
   const notes = shownNotes.current = run instanceof BeatRun ? run.notes : shownNotes.current;
+  const barrage = kind === 'salvo' || kind === 'salvo120' || kind === 'napalm';
   const flown = kind === 'mech' || kind === 'frv';
   const words = STRIKES[kind], verdict = r && done ? words.verdict(r) : null;
   return (
@@ -190,9 +194,10 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       </div>
       <div className="bottom" ref={bottom}>
         {flown && <strong>{r?.destroyed ?? 0}<small> shot down</small></strong>}
-        {!single && !flown && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
+        {kind === 'napalm' && <strong><b ref={ablaze}>0%</b><small> on fire</small></strong>}
+        {!single && !flown && kind !== 'napalm' && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
         {r && !done && <span className={single ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : (run && !run.timed && words.calm) || words.hint}</span>}
-        {kind === 'salvo' && <span className="load"><span ref={load} /></span>}
+        {barrage && <span className="load"><span ref={load} /></span>}
       </div>
       {verdict && (
         <div className={`verdict${single || kind === 'eagle' || kind === 'heavy' || flown ? ' low' : ''}`} role="status">

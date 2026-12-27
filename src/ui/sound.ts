@@ -434,9 +434,15 @@ export function play(e: GameEvent, step = 0): void {
     case 'diver-burned': return tone(760, 180, 0, 0.6, 'sawtooth', 0.16);
     case 'loaded': tone(210, 120, 0, 0.07, 'square', 0.12); return tone(330, 300, 0.07, 0.05, 'square', 0.1);
     case 'computer-back': return tone(520, 780, 0, 0.12, 'triangle', 0.16);
+    case 'out-of-reach': [0, 0.09].forEach((at) => tone(190, 170, at, 0.06, 'square', 0.09)); return;
     case 'dead-key': case 'not-ready': return tone(150, 140, 0, 0.06, 'square', 0.08);
     case 'shell-away': rush(700, 60, 0, 0.5, 0.45); tone(80, 36, 0, 0.3, 'square', 0.2); return tone(1500, 420, 0.35, 0.75, 'sine', 0.06); // the gun, then the whistle
     case 'shell-hit': rush(2600, 50, 0, 1.3, 0.75); return tone(90, 26, 0, 0.8, 'square', 0.3);
+    case 'light-away': rush(1500, 140, 0, 0.22, 0.38); tone(140, 58, 0, 0.16, 'square', 0.17); return tone(2300, 900, 0.2, 0.55, 'sine', 0.045); // a lighter gun, and a shorter whistle
+    case 'light-hit': rush(4200, 90, 0, 0.7, 0.6); return tone(150, 40, 0, 0.36, 'square', 0.22);
+    case 'napalm-away': rush(520, 50, 0, 0.6, 0.45); tone(66, 30, 0, 0.36, 'square', 0.2); return tone(1000, 260, 0.4, 0.8, 'sine', 0.06);
+    case 'napalm-hit': rush(900, 60, 0, 0.5, 0.6); tone(74, 28, 0, 0.5, 'square', 0.22); rush(300, 1500, 0.08, 0.9, 0.5); return rush(1500, 260, 0.7, 2.6, 0.28); // a thump, the whoosh as it catches, and then it burns
+    case 'ablaze': rush(400, 3000, 0, 1.4, 0.5); [392, 523, 659].forEach((f, i) => tone(f, f, 0.1 + i * 0.09, 0.3, 'triangle', 0.16)); return;
     case 'lined-up': [880, 1174].forEach((f, i) => tone(f, f, i * 0.08, 0.1, 'triangle', 0.14)); return;
     case 'sighted': [0, 0.06].forEach((t) => tone(1760, 1760, t, 0.045, 'square', 0.075)); return;
     case 'precision-fire': rush(12000, 2500, 0, 0.09, 0.7); return tone(3200, 300, 0, 0.08, 'sawtooth', 0.14); // no whistle: the crack of it, and then it is there

@@ -205,6 +205,10 @@ export function comment(e: GameEvent, game: Game): void {
         if (r.escape && !r.burned.length && off! < 16) return; // she has already said how it went
         return say('eagle', off === null ? 'late' : r.burned.length ? 'burned' : off < 6 ? 'perfect' : off < 16 ? 'near' : 'miss', off === null || off < 16 ? Rank.Alert : Rank.Talk);
       }
+      if (r.napalm) {
+        if (r.napalm.covered === 1) return say('ship', 'ablaze', Rank.Alert);
+        if (r.napalm.covered < 0.75 && !r.burned.length) return say('ship', 'unlit', Rank.Alert);
+      }
       if (all) return say('ship', 'clear');
       if (r.precision && !r.precision.hit && !r.burned.length) return say('ship', 'missed', Rank.Alert);
       if (r.score >= 0.7 && !r.burned.includes(r.diver)) say(by(r.diver), 'cheer');

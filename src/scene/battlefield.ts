@@ -12,7 +12,8 @@ import { EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
 import { noteAt } from '../game/horns';
 import { PelicanRun } from '../game/pelican';
-import { FLIGHT, SalvoRun } from '../game/salvo';
+import { NapalmRun } from '../game/napalm';
+import { SalvoRun } from '../game/salvo';
 import { BOTS, INTRO, type Bot, type BotKind } from '../game/skirmish';
 import { Rng } from '../game/rng';
 import { DIVER, MODELS, bodyMaterial, sunward, type BotModel } from './bots3d';
@@ -23,6 +24,7 @@ import { paintGlow } from './displays';
 import { Delivery } from './delivery';
 import { Flight } from './flight';
 import { Terrain, type Track } from './terrain';
+import { Wildfire } from './wildfire';
 
 const FORESEEN = 45; // seconds
 const FOV = 26;
@@ -144,6 +146,11 @@ export class Battlefield {
   private shells: { mark: T.Group; closing: T.Mesh; body: T.Mesh }[] = [];
   private rings: { mesh: T.Mesh; age: { value: number }; born: number; size: number }[] = [];
   private reach: T.Mesh; // how wide a shell would hit, around the pointer
+  private limit = new T.Group(); // the circle a barrage can reach, and the dark outside it
+  private limitEdge!: T.Mesh;
+  private limitColor = new T.MeshBasicMaterial({ color: RED.clone(), transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, fog: false });
+  private outside = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, depthTest: false, depthWrite: false, fog: false });
+  private wildfire = new Wildfire();
   private bolt: T.Mesh;
   private boltPower = uniform(0);
   private sight = new T.Group(); // the Precision Strike's floating sight, and the brackets on what it is for
@@ -329,6 +336,11 @@ export class Battlefield {
     this.burst.renderOrder = 7;
     scene.add(this.burst);
     this.reach = flat(dashes(12, 0.965), mark(RED, 0.55));
+    const beyond = flat(new T.RingGeometry(1, 9, 72), this.outside), ticks = Array.from({ length: 24 }, (_, i) => new T.PlaneGeometry(0.008, i % 6 ? 0.026 : 0.06).translate(0, i % 6 ? 1.019 : 1.036, 0).rotateZ((i / 24) * 6.283));
+    beyond.renderOrder = 2; // over the ground and the smoke, under every mark
+    this.limitEdge = flat(mergeGeometries(ticks)!, this.limitColor);
+    this.limit.add(beyond, flat(new T.RingGeometry(0.988, 1.002, 96), this.limitColor), this.limitEdge);
+    scene.add(this.limit, this.wildfire.mesh);
     // The railcannon: a line of light from the ship to the target, there and gone.
     const streak = new T.MeshBasicNodeMaterial(adding);
     streak.colorNode = Fn(() => {
@@ -417,7 +429,7 @@ export class Battlefield {
     this.flight.group.visible = this.terrain.outlands.group.visible = this.blast.group.visible = true;
     this.delivery.showEverything();
     for (const c of this.crowds.values()) this.show(c, 1);
-    for (const o of [this.beam, this.spot, this.burst, this.bolt, this.reach, this.answer, this.sight, this.quarry, this.leash, this.charge, this.aim, this.tracers, ...this.rings.map((q) => q.mesh), ...this.shells.flatMap((q) => [q.mark, q.closing, q.body])]) o.visible = true;
+    for (const o of [this.beam, this.spot, this.burst, this.bolt, this.reach, this.limit, this.wildfire.mesh, this.answer, this.sight, this.quarry, this.leash, this.charge, this.aim, this.tracers, ...this.rings.map((q) => q.mesh), ...this.shells.flatMap((q) => [q.mark, q.closing, q.body])]) o.visible = true;
   }
 
   update(run: Strike, still: boolean): void {
@@ -441,6 +453,7 @@ export class Battlefield {
       else for (; this.craters < run.landed; this.craters++) this.bang(run, run.bombs[this.craters].x, run.bombs[this.craters].y, run.radius, t);
     }
     if (run instanceof PelicanRun) this.deliver(run, t, dt);
+    if (run instanceof NapalmRun && dt > 0) this.blaze(run, dt);
     if (run instanceof RhythmRun) for (; this.incoming < run.bursts.length; this.incoming++) { // the shell itself, straight down past the camera
       const { x, y, at: lands } = run.bursts[this.incoming], to = this.place(run, x, y, 4), life = Math.max(0.05, lands - t);
       this.sparks.add({ x: to.x + 3, y: to.y + 24, z: to.z - 5, vx: -3 / life, vy: -24 / life, vz: 5 / life, life, size: 1.1, r: 3, g: 2.4, b: 1.6, streak: true });
@@ -515,7 +528,7 @@ export class Battlefield {
   /** The 380's marks, falling shells and shock rings. */
   private poseShells(run: Strike, t: number): void {
     const one = run instanceof PrecisionRun ? run : null, falling: { x: number; y: number; landsAt: number }[] = run instanceof SalvoRun ? run.shells : one?.shot && !one.landed ? [one.shot] : [];
-    const radius = run instanceof SalvoRun || run instanceof PrecisionRun ? run.radius : 0, flight = one ? FALL : FLIGHT;
+    const radius = run instanceof SalvoRun || run instanceof PrecisionRun ? run.radius : 0, flight = run instanceof SalvoRun ? run.gun.flight : FALL, light = run.kind === 'salvo120';
     const lean = new T.Vector3(0, 1, 0).applyEuler(this.beam.rotation);
     this.shells.forEach(({ mark, closing, body }, i) => {
       const s = falling[i];
@@ -531,9 +544,10 @@ export class Battlefield {
       closing.scale.set(c, 1, c);
       const up = left * (one ? 1100 : 135);
       body.visible = up < 95;
-      body.scale.set(one ? 2.6 : 1, one ? 14 : 1, one ? 2.6 : 1); // the big one is only ever a line of light
+      const thick = one ? 2.6 : light ? 0.6 : 1;
+      body.scale.set(thick, one ? 14 : light ? 0.7 : 1, thick); // the big one is only ever a line of light
       body.position.copy(at).addScaledVector(lean, up);
-      if (body.visible && !one) for (let k = 0; k < 2; k++) this.sparks.add({ x: body.position.x + lean.x * (5 + k * 1.2), y: body.position.y + lean.y * (5 + k * 1.2), z: body.position.z + lean.z * (5 + k * 1.2), life: 0.28, size: 1.5, grow: -0.6, r: 1.5, g: 0.62, b: 0.2 });
+      if (body.visible && !one) for (let k = 0; k < 2; k++) this.sparks.add({ x: body.position.x + lean.x * (5 + k * 1.2), y: body.position.y + lean.y * (5 + k * 1.2), z: body.position.z + lean.z * (5 + k * 1.2), life: 0.28, size: light ? 0.9 : 1.5, grow: -0.6, r: 1.5, g: 0.62, b: 0.2 });
     });
     this.burst.visible = !!one?.landed && t - one.shot!.landsAt < 0.9;
     if (one?.landed) {
@@ -545,18 +559,22 @@ export class Battlefield {
       if (thin > 0) { body.visible = true; body.position.copy(at); body.scale.set(2.6 * thin, 18, 2.6 * thin); }
       this.crater(one, t);
     }
-    if (run instanceof SalvoRun) for (; this.craters < run.landed.length; this.craters++) this.bang(run, run.landed[this.craters].x, run.landed[this.craters].y, run.radius, t);
+    if (run instanceof SalvoRun) for (; this.craters < run.landed.length; this.craters++) {
+      const s = run.landed[this.craters];
+      if (run instanceof NapalmRun) this.splash(run, s.x, s.y, t); else this.bang(run, s.x, s.y, run.radius, t, light ? 0.5 : 1);
+    }
+    if (run instanceof NapalmRun) this.wildfire.update(run); else this.wildfire.mesh.visible = false;
     for (const q of this.rings) { q.age.value = Math.min(1, (t - q.born) / 0.75); q.mesh.visible = q.age.value < 1; }
   }
 
   /** A naval shell going off: fire in the middle, a ring racing out, and dirt thrown everywhere. */
-  private bang(run: Strike, x: number, y: number, radius: number, t: number): void {
+  private bang(run: Strike, x: number, y: number, radius: number, t: number, force = 1): void {
     const at = this.place(run, x, y, 0), d = this.dice;
     this.explode(at, radius * (this.flying ? 0.38 : 0.5)); // the fire fills the dashed circle and no more
-    this.shake = 0.95;
-    this.flash.value = 0.55;
+    this.shake = 0.95 * force;
+    this.flash.value = 0.55 * force;
     this.terrain.laserAt.value.set(at.x, at.z);
-    this.terrain.laserOn.value = 4;
+    this.terrain.laserOn.value = 4 * force;
     this.terrain.blast(at.x, at.z, radius, this.flying);
     if (!this.flying) this.ring(at, radius * 2.1, t);
     for (let i = 0; i < 30; i++) { // dust rolling out along the ground
@@ -566,6 +584,38 @@ export class Battlefield {
     for (let i = 0; i < 16; i++) { // clods
       const a = d.next() * 6.283, s = 5 + d.next() * 11;
       this.chunks.add({ x: at.x, y: at.y + 0.6, z: at.z, vx: Math.cos(a) * s, vy: 9 + d.next() * 14, vz: Math.sin(a) * s, life: 60, size: (0.16 + d.next() ** 2 * 0.4) * (this.flying ? 0.6 : 1), heat: d.next() < 0.3 ? 1.4 : 0.12, ...this.ember(), spin: 6 + d.next() * 9, fall: 26 });
+    }
+  }
+
+  /** A napalm shell: a dull thump, then burning jelly thrown out all around, which is what does the work. */
+  private splash(run: NapalmRun, x: number, y: number, t: number): void {
+    const at = this.place(run, x, y, 0), d = this.dice, r = run.radius;
+    this.explode(at, r * 0.3);
+    this.shake = 0.6;
+    this.flash.value = 0.3;
+    this.terrain.laserAt.value.set(at.x, at.z);
+    this.terrain.laserOn.value = 5;
+    this.terrain.blast(at.x, at.z, r * 0.6);
+    for (let i = 0; i < 30; i++) { // gobs of it, in arcs that come down where the fire will be
+      const a = d.next() * 6.283, out = r * Math.sqrt(0.08 + d.next() * 0.9), air = 0.35 + d.next() * 0.55, hot = d.next();
+      this.sparks.add({ x: at.x, y: at.y + 1, z: at.z, vx: (Math.cos(a) * out) / air, vy: 13 * air, vz: (Math.sin(a) * out) / air, life: air * 1.25, size: 0.7 + d.next() * 1.3, grow: 0.8, fall: 26, r: 1.7 + hot, g: 0.38 + hot * 0.4, b: 0.05 + hot * 0.1, streak: true });
+    }
+    for (let i = 0; i < 26; i++) { // a wall of flame rolling outward
+      const a = (i / 26) * 6.283 + d.next() * 0.2, v = r * (1.5 + d.next() * 0.8);
+      this.sparks.add({ x: at.x + Math.cos(a) * r * 0.2, y: at.y + 0.8, z: at.z + Math.sin(a) * r * 0.2, vx: Math.cos(a) * v, vy: 2 + d.next() * 3, vz: Math.sin(a) * v, life: 0.55 + d.next() * 0.5, size: 1.5 + d.next(), grow: 3.4, drag: 1.4, r: 1.1, g: 0.24 + d.next() * 0.16, b: 0.03 });
+    }
+  }
+
+  /** Flames that stand up out of the fire, embers and thin smoke. The same few however much of it burns. */
+  private blaze(run: NapalmRun, dt: number): void {
+    const d = this.dice, { side, corner, lit } = run;
+    for (let n = 80 * dt + d.next(); n > 1; n--) {
+      const i = Math.floor(d.next() * side), j = Math.floor(d.next() * side), since = run.time - lit[j * side + i];
+      if (!(since > 0)) continue;
+      const p = this.place(run, corner.x + i + d.next(), corner.y + j + d.next(), 0.5), hot = d.next();
+      if (hot < 0.62) this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: d.next() - 0.5, vy: 4 + d.next() * 4, vz: -1 - d.next(), life: 0.4 + d.next() * 0.4, size: 1.1 + d.next() * 1.6, grow: -0.9, r: 0.7 + hot * 0.6, g: 0.16 + hot * 0.3, b: 0.02 });
+      else if (hot < 0.8) this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: d.next() * 3, vy: 9 + d.next() * 9, vz: -2 - d.next() * 3, life: 0.8 + d.next() * 0.9, size: 0.24, r: 2.6, g: 1.1, b: 0.3 });
+      else this.smoke.add({ x: p.x, y: p.y + 2, z: p.z, vx: 1.4, vy: 5 + d.next() * 3, vz: -1.6, life: 1.6 + d.next(), size: 1.8, grow: 4, drag: 0.3, r: 0.16, g: 0.1, b: 0.075 });
     }
   }
 
@@ -698,6 +748,7 @@ export class Battlefield {
     this.blast.group.visible = false;
     glare.power.value = 0;
     if (run instanceof HeavyRun) this.smoke.mesh.renderOrder = this.sparks.mesh.renderOrder = 13; // in front of the blast, and of the jet when it is on fire
+    if (run instanceof NapalmRun) this.wildfire.begin(run, (x, z) => this.terrain.heightAt(x, z));
     if (run instanceof EagleRun) this.flight.begin(run);
     if (run instanceof PelicanRun) { this.delivery.begin(run); this.shots = this.hits = this.stung = 0; this.touched = false; this.tooted = -1; }
   }
@@ -869,6 +920,17 @@ export class Battlefield {
     this.aim.scale.set(snap, 1, snap);
     this.reach.visible = run instanceof SalvoRun && this.pointer && !run.ended;
     if (run instanceof SalvoRun) { this.reach.position.copy(this.aim.position); this.reach.scale.set(run.radius, 1, run.radius); }
+    const round = run.circle;
+    this.limit.visible = !!round;
+    if (round && run instanceof SalvoRun) { // it closes in from the edges, and lights up when someone taps outside it
+      const near = Math.min(1, t / INTRO), wide = round.reach * (1 + 1.1 * (1 - near) ** 2.4), no = Math.max(0, 1 - (t - run.refusedAt) / 0.45), gone = run.ended ? Math.max(0, 1 - (t - run.endedAt) / 0.4) : 1;
+      this.limit.position.copy(this.place(run, round.x, round.y, 0)).y = 0.4;
+      this.limit.scale.set(wide, 1, wide);
+      this.limitEdge.rotation.y = t * 0.05;
+      this.limitColor.color.copy(RED).lerp(QUARRY, no).multiplyScalar(1 + no);
+      this.limitColor.opacity = 0.85 * gone;
+      this.outside.opacity = (0.46 + 0.2 * no) * near * gone;
+    }
     this.answer.visible = !!rail && !!picked && picked !== rail.largest && t > rail.hitAt + 0.5;
     if (rail) { this.answer.position.copy(this.place(run, rail.largest.x, rail.largest.y, 0.4)); this.answer.scale.setScalar(sizeOf(rail.largest) * 1.05); }
     const one = run instanceof PrecisionRun && !run.landed ? run : null;

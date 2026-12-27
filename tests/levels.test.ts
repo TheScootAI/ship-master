@@ -12,14 +12,15 @@ import { FrvRun, MechRun } from '../src/game/pelican';
 import { PrecisionRun } from '../src/game/precision';
 import { RailRun } from '../src/game/rail';
 import { COMES, fromPlane, RearmRun } from '../src/game/rearm';
-import { SalvoRun } from '../src/game/salvo';
+import { NapalmRun } from '../src/game/napalm';
+import { LightSalvoRun, SalvoRun } from '../src/game/salvo';
 import { WireRun } from '../src/game/wire';
 import { drive } from './drive';
-import { deliver, shellAt } from './pilot';
+import { coldest, deliver, shellAt } from './pilot';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { FLIGHT, PACK, LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, RAIL_SECONDS, CLONE } = config;
+const { FLIGHT, PACK, LASER, SALVO, SALVO120, NAPALM, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, RAIL_SECONDS, CLONE } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -33,7 +34,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, FLIGHT, PACK, CLONE }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, FLIGHT, PACK, CLONE }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
@@ -45,6 +46,8 @@ describe('the three levels', () => {
 const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   laser: (seed) => { const r = new LaserRun('recruit', seed, 'Almo'); return [r, () => { const b = clearOf(r, 1.5); if (b) r.aimAt(b.x, b.y); }]; },
   salvo: (seed) => { const r = new SalvoRun('recruit', seed, 'Almo'); return [r, () => { const b = r.loaded === 1 && shellAt(r); if (b) { r.aimAt(b.x, b.y); r.fire(); } }]; },
+  salvo120: (seed) => { const r = new LightSalvoRun('recruit', seed, 'Almo'); return [r, () => { const b = r.loaded === 1 && shellAt(r); if (b) { r.aimAt(b.x, b.y); r.fire(); } }]; },
+  napalm: (seed) => { const r = new NapalmRun('recruit', seed, 'Almo'); return [r, () => { if (r.loaded < 1 || r.shells.length) return; const p = coldest(r); r.aimAt(p.x, p.y); r.fire(); }]; },
   rail: (seed) => { const r = new RailRun('recruit', seed, 'Almo'); return [r, () => { r.aimAt(r.largest.x, r.largest.y); r.fire(); }]; },
   precision: (seed) => { const r = new PrecisionRun('recruit', seed, 'Almo'); return [r, () => { if (r.on) r.fire(); }]; },
   eagle: (seed) => { const r = new EagleRun('recruit', seed, 'Almo'); return [r, () => { r.stick = Math.max(-1, Math.min(1, r.bearing * 2.5)); if (r.miss < 3) r.drop(); }]; },
@@ -129,7 +132,7 @@ describe('no time limits on Recruit', () => {
   });
   it('the 380 has ten shells, for as long as you want to think about them', () => {
     const r = new SalvoRun('recruit', 3, 'Almo');
-    run(r, 100, () => { if (r.time > 40) { r.aimAt(1, 1); r.fire(); } }); // into an empty corner
+    run(r, 100, () => { if (r.time > 40) { r.aimAt(r.circle!.x, r.circle!.y); r.fire(); } });
     expect(r.landed).toHaveLength(10);
     expect(r.over).toBe(true);
   });

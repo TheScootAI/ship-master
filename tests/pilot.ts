@@ -1,4 +1,5 @@
 import type { PelicanRun } from '../src/game/pelican';
+import type { NapalmRun } from '../src/game/napalm';
 import type { SalvoRun } from '../src/game/salvo';
 import { nearest } from '../src/game/skirmish';
 
@@ -22,7 +23,22 @@ export function deliver(run: PelicanRun, guns = true, skill = 0.55): void {
 export function shellAt(run: SalvoRun): { x: number; y: number } | undefined {
   const bots = run.bots.filter((b) => b.diedAt === null), squad = run.divers.filter((d) => d.burnedAt === null), room = run.radius + 1;
   const near = (p: { x: number; y: number }) => bots.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < run.radius).length;
-  const clear = (p: { x: number; y: number }) => squad.every((d) => Math.hypot(p.x - d.x, p.y - d.y) > room - 0.01);
+  const { circle } = run;
+  const clear = (p: { x: number; y: number }) => Math.hypot(p.x - circle!.x, p.y - circle!.y) <= circle!.reach && squad.every((d) => Math.hypot(p.x - d.x, p.y - d.y) > room - 0.01);
   const best = (spots: { x: number; y: number }[]) => spots.filter(clear).sort((a, b) => near(b) - near(a))[0];
   return best(bots) ?? best(bots.flatMap((b) => squad.map((d) => { const far = Math.hypot(b.x - d.x, b.y - d.y) || 1; return { x: d.x + ((b.x - d.x) / far) * room, y: d.y + ((b.y - d.y) / far) * room }; })));
+}
+
+/** Where one more napalm shell sets the most new ground on fire, without a diver in it. */
+export function coldest(run: NapalmRun): { x: number; y: number } {
+  const { x, y, reach } = run.circle!, { side, corner, lit } = run, spots = 60;
+  const cold = Array.from(lit, (at, i) => ({ at, x: corner.x + (i % side) + 0.5, y: corner.y + Math.floor(i / side) + 0.5 })).filter((c) => c.at === Infinity && Math.hypot(c.x - x, c.y - y) <= reach);
+  let best = { x, y }, most = -1;
+  for (let i = 0; i < spots; i++) {
+    const a = i * 2.4, out = Math.sqrt((i + 0.5) / spots) * reach, p = { x: x + Math.cos(a) * out, y: y + Math.sin(a) * out };
+    if (run.divers.some((d) => d.burnedAt === null && Math.hypot(d.x - p.x, d.y - p.y) < run.radius)) continue;
+    const n = cold.filter((c) => Math.hypot(c.x - p.x, c.y - p.y) < run.radius).length;
+    if (n > most) { most = n; best = p; }
+  }
+  return best;
 }

@@ -2,6 +2,8 @@ import type { RunResult, StrikeKind } from '../game/skirmish';
 
 /** "Almo", "Almo and Axeboy", "Almo, UncleBob and Axeboy". */
 const names = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]);
+/** Never says 100% for less than all of it. */
+export const percent = (share: number) => `${Math.floor(share * 100)}%`;
 const secs = (s: number) => `${s.toFixed(1)} s`;
 
 interface Words {
@@ -39,8 +41,19 @@ export const STRIKES: Record<StrikeKind, Words> = {
     verdict: (r) => swept(r, 'Good burn', 'Nice light show', `${r.diver} thinks it aims itself.`),
   },
   salvo: {
-    title: 'Orbital 380mm', hint: 'Tap where each shell goes. Mind the divers.', burned: 'You shelled',
+    title: 'Orbital 380mm', hint: 'Tap inside the circle. Mind the divers.', burned: 'You shelled',
     verdict: (r) => swept(r, 'Good shooting', 'Nice craters', `${r.diver} was sure it would miss.`),
+  },
+  salvo120: {
+    title: 'Orbital 120mm', hint: 'Small circle, quick gun. Keep tapping.', calm: 'Tap inside the small circle.', burned: 'You shelled',
+    verdict: (r) => swept(r, 'Quick hands', 'Nice small craters', `${r.diver} lost count of the shells.`),
+  },
+  napalm: {
+    title: 'Orbital Napalm', hint: 'Tap until the whole circle burns.', burned: 'You burned',
+    verdict: (r) => {
+      const share = r.napalm!.covered;
+      return { title: share === 1 ? 'All of it is on fire' : share >= 0.8 ? 'Nearly all on fire' : share >= 0.5 ? 'Partly on fire' : 'A nice campfire', line: r.burned.length ? swept(r, '', '', '').line : share === 1 ? `${r.diver} can feel it from here.` : `${percent(share)} of the circle. Bots like it cold.` };
+    },
   },
   gatling: {
     title: 'Orbital Gatling', hint: 'Tap when it\'s in the box.', burned: 'You hit',
@@ -95,6 +108,7 @@ export const burnedLine = (r: RunResult) => `${STRIKES[r.strike].burned} ${r.bur
 export function report(r: RunResult): [string, string] {
   if (r.rail) return [`${r.rail.hit} destroyed`, r.rail.right ? ` for ${r.diver}, ${secs(r.rail.seconds!)}` : `, but the largest got away`];
   if (r.precision) return r.precision.hit ? [`${r.precision.target} destroyed`, r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}, one shell`] : [`${r.precision.target} missed`, ` by ${Math.round(r.precision.off)} m`];
+  if (r.napalm) return [`${percent(r.napalm.covered)} on fire`, r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}, ${r.destroyed} bots in it`];
   if (r.delivery) return r.delivery.smashed ? ['Dropped it', ` on ${r.diver}'s position`] : [r.strike === 'mech' ? 'Exosuit delivered' : 'FRV delivered', ` to ${r.diver}, ${r.destroyed} bots shot down`];
   return [`${r.destroyed} of ${r.total}`, ` destroyed${r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}`}`];
 }

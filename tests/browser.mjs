@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'resupply', 'reinforce']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'resupply', 'reinforce']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true, chrome = browser, level = null) {
@@ -408,7 +408,7 @@ for (const [w, h, touch] of laser) {
   await page.context().close();
 }
 
-// 3b. The tapped strikes: shells land where they are tapped, one a second, and the railcannon takes one shot.
+// 3b. The tapped strikes: shells land where they are tapped, one at a time, and the railcannon takes one shot.
 for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('strikes') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch);
   const tap = async (x, y) => { if (touch) { await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []); } else await page.mouse.click(x, y); };
@@ -426,6 +426,20 @@ for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filte
   assert.ok(+killed > 0, 'shelling the whole field hit nothing');
   await page.locator('.last-run').waitFor({ timeout: 20000 });
   assert.match(await page.locator('.last-run').innerText(), new RegExp(`${killed} of `));
+  // Its two sisters: the small quick one, and the one that has to set the whole circle on fire.
+  for (const [id, line] of [['barrage120', /destroyed/], ['napalm', /[1-9]\d*% on fire/]]) {
+    await page.play(id);
+    await shown();
+    for (let i = 0; !(await page.locator('.console.away .verdict').count()); i++) {
+      const a = i * 2.4, out = 0.3 * Math.sqrt((i % 14) / 14);
+      await tap((0.5 + Math.cos(a) * out) * w, 0.46 * h + Math.sin(a) * out * Math.min(w, h));
+      if (i === 30) await page.screenshot({ path: `${shots}${id}-${w}x${h}.png` });
+      await wait(150);
+    }
+    await page.screenshot({ path: `${shots}${id}-${w}x${h}-end.png` });
+    await page.locator('.sheet.codes').waitFor({ timeout: 20000 });
+    assert.match(await page.locator('.last-run').innerText(), line);
+  }
   // A slow computer can miss the two seconds the verdict is up, so the page writes it down.
   await page.evaluate(() => new MutationObserver(() => { const v = document.querySelector('.console.away .verdict'); if (v) window.verdict = v.textContent; }).observe(document.body, { childList: true, subtree: true, attributes: true }));
   await page.play('railcannon');

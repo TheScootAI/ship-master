@@ -6,11 +6,12 @@ import { LaserRun } from '../src/game/laser';
 import { FALL as SHELL_FALL, PrecisionRun, hitReach } from '../src/game/precision';
 import { RailRun, sizeOf } from '../src/game/rail';
 import { RhythmRun } from '../src/game/rhythm';
-import { SalvoRun } from '../src/game/salvo';
+import { NapalmRun } from '../src/game/napalm';
+import { LightSalvoRun, SalvoRun } from '../src/game/salvo';
 import { FALL, EagleRun } from '../src/game/eagle';
 import { HeavyRun } from '../src/game/heavy';
 import { GatlingRun } from '../src/game/gatling';
-import { shellAt } from './pilot';
+import { coldest, shellAt } from './pilot';
 import { INTRO, type Bot, type RunEvent, type Skirmish } from '../src/game/skirmish';
 
 const TIMED = ['standard', 'veteran'] as const; // on Recruit nothing ends by itself: tests/levels.test.ts
@@ -26,12 +27,13 @@ const shell = (r: SalvoRun) => {
   if (r.loaded < 1) return;
   const best = shellAt(r);
   if (best) { r.aimAt(best.x, best.y); r.fire(); }
+  else if (r.time > 30) r.fire(); // no safe shot left, and on Recruit nothing else ends it
 };
 
 describe('the 380', () => {
   it('waits 1.5 seconds between shells, however fast you tap', () => {
     const run = new SalvoRun('veteran', 3, 'Almo');
-    const events = play(run, (r) => { r.aimAt(1, 1); r.fire(); }); // tapping every tick, into an empty corner
+    const events = play(run, (r) => { r.aimAt(r.circle!.x, r.circle!.y); r.fire(); }); // tapping every tick
     expect(run.landed).toHaveLength(9);
     for (let i = 1; i < run.landed.length; i++) expect(run.landed[i].firedAt - run.landed[i - 1].firedAt).toBeGreaterThan(1.49);
     expect(events).toContain('not-ready');
@@ -41,9 +43,10 @@ describe('the 380', () => {
   it('lands each shell where it was tapped, even if the next tap comes first', () => {
     const run = new SalvoRun('recruit', 3, 'Almo');
     while (run.time < INTRO + 0.1) run.step();
-    run.aimAt(12, 9); run.fire(); run.aimAt(30, 30);
+    const { x, y } = run.circle!;
+    run.aimAt(x - 5, y - 9); run.fire(); run.aimAt(x + 4, y + 6);
     while (!run.landed.length) run.step();
-    expect(run.landed[0]).toMatchObject({ x: 12, y: 9 });
+    expect(run.landed[0]).toMatchObject({ x: x - 5, y: y - 9 });
   });
   it.each(LEVELS)('%s: good shooting clears most of it', (level) => {
     let score = 0;
@@ -57,9 +60,71 @@ describe('the 380', () => {
   });
   it('a shell on the squad costs score', () => {
     const run = new SalvoRun('standard', 4, 'Almo');
-    play(run, (r) => { const d = r.divers.find((q) => q.burnedAt === null); if (d) { r.aimAt(d.x, d.y); r.fire(); } });
+    play(run, (r) => { const d = r.divers.find((q) => q.burnedAt === null && Math.hypot(q.x - r.circle!.x, q.y - r.circle!.y) < r.circle!.reach); if (d) { r.aimAt(d.x, d.y); r.fire(); } });
     expect(run.result.burned.length).toBeGreaterThan(0);
     expect(run.result.score).toBeLessThan(0.5);
+  });
+});
+
+describe('the barrages', () => {
+  const BARRAGES = [SalvoRun, LightSalvoRun, NapalmRun];
+  it.each(LEVELS)('%s: the 380 reaches further, hits wider and loads slower than the 120, and the napalm is slower still', (level) => {
+    const [heavy, light, napalm] = BARRAGES.map((Run) => new Run(level, 1, 'Almo'));
+    expect(heavy.gun.reach).toBeGreaterThan(light.gun.reach * 1.3);
+    expect(heavy.radius).toBeGreaterThan(light.radius * 1.2);
+    expect(heavy.gun.reload).toBeGreaterThan(light.gun.reload * 1.5);
+    expect(napalm.gun.reload).toBeGreaterThan(heavy.gun.reload);
+  });
+  it('keep to a circle on the map: just outside counts as its edge, and further off nothing is fired', () => {
+    for (const Run of BARRAGES) for (let seed = 1; seed <= 20; seed++) {
+      const run = new Run('standard', seed, 'Almo'), { x, y, reach } = run.circle!, events: RunEvent[] = [];
+      expect(Math.min(x, y, run.width - x, run.height - y)).toBeGreaterThanOrEqual(reach);
+      while (run.time < INTRO + 0.1) run.step();
+      const up = y > run.height / 2 ? -1 : 1; // where there is more room
+      run.aimAt(x, y + up * (reach + 4)); run.fire(); events.push(...run.step());
+      expect(run.shells).toHaveLength(0);
+      expect(events).toContain('out-of-reach');
+      run.aimAt(x, y + up * (reach + 1)); run.fire();
+      expect(Math.abs(run.shells[0].y - y)).toBeCloseTo(reach);
+    }
+  });
+  it('no bot ever gets away from the guns', () => {
+    for (const Run of BARRAGES) for (const level of LEVELS) for (let seed = 1; seed <= 12; seed++) {
+      const run = new Run(level, seed, 'Almo'), { x, y, reach } = run.circle!;
+      while (run.time < 16) { run.step(); for (const b of run.bots) expect(Math.hypot(b.x - x, b.y - y)).toBeLessThan(reach + 3); }
+    }
+  });
+  it.each(LEVELS)('%s: quick hands clear most of the small circle', (level) => {
+    let score = 0;
+    for (let seed = 1; seed <= 40; seed++) { const run = new LightSalvoRun(level, seed, 'Almo'); play(run, shell); score += run.result.score / 40; }
+    expect(score).toBeGreaterThan(0.7);
+  });
+});
+
+describe('the napalm', () => {
+  const light = (r: NapalmRun) => { if (r.loaded < 1 || r.shells.length || !r.firing) return; const p = coldest(r); r.aimAt(p.x, p.y); r.fire(); };
+  it.each(LEVELS)('%s: shells put where it is not burning yet set the whole circle on fire, and that ends it', (level) => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const run = new NapalmRun(level, seed, 'Almo'), events = play(run, light), { x, y, reach } = run.circle!;
+      expect(run.covered).toBe(1);
+      expect(events).toContain('ablaze');
+      expect(run.result.score).toBeGreaterThan(0.85);
+      for (let a = 0; a < 6.28; a += 0.3) for (const out of [0, 0.4, 0.75, 0.93]) expect(run.burning({ x: x + Math.cos(a) * reach * out, y: y + Math.sin(a) * reach * out })).toBe(true);
+    }
+  });
+  it('shells all in one place leave most of it cold', () => {
+    const run = new NapalmRun('standard', 2, 'Almo');
+    play(run, (r) => { r.aimAt(r.circle!.x, r.circle!.y); r.fire(); });
+    expect(run.covered).toBeLessThan(0.35);
+    expect(run.result.score).toBeLessThan(0.45);
+  });
+  it('the squad starts outside the circle and does not walk into the fire', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const run = new NapalmRun('veteran', seed, 'Almo');
+      for (const d of run.divers) expect(Math.hypot(d.x - run.circle!.x, d.y - run.circle!.y)).toBeGreaterThan(run.gun.reach + 2);
+      play(run, light);
+      expect(run.result.burned.length).toBeLessThan(2);
+    }
   });
 });
 
@@ -249,7 +314,7 @@ describe('the Precision Strike', () => {
 });
 
 describe('strikes inside a shift', () => {
-  it.each([['barrage380', 'salvo'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
+  it.each([['barrage120', 'salvo120'], ['barrage380', 'salvo'], ['napalm', 'napalm'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
     const g = new Game('standard', 7), diver = g.active.diver;
     g.lock(id);
     expect(g.run?.kind).toBe(kind);
@@ -260,7 +325,7 @@ describe('strikes inside a shift', () => {
 
 describe('the squad', () => {
   it('is spread over the whole map in every strike, one diver to a quarter, and they keep to their corners', () => {
-    for (const Run of [LaserRun, SalvoRun, RailRun, PrecisionRun, RhythmRun, GatlingRun]) for (let seed = 1; seed <= 20; seed++) {
+    for (const Run of [LaserRun, SalvoRun, LightSalvoRun, RailRun, PrecisionRun, RhythmRun, GatlingRun]) for (let seed = 1; seed <= 20; seed++) {
       const run = new Run('standard', seed, 'Almo', seed % 2 === 0);
       const quarters = () => new Set(run.divers.map((d) => `${d.x > run.width / 2}${d.y > run.height / 2}`)).size;
       expect(quarters()).toBe(4);
