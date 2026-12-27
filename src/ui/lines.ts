@@ -96,7 +96,7 @@ const DIVERS = {
 type Intro = Record<StrikeKind, string[]>;
 const intros: Intro = {
   laser: ['Orbital laser online. You have control.'], salvo: ['380 barrage ready. Pick your spots.'], salvo120: ['120 barrage ready. Small circle. Quick hands.'], napalm: ['Napalm barrage ready. Leave nothing unlit.'], rail: ['Railcannon charged.'],
-  gatling: ['Gatling loaded. Keep the beat.'], rhythm: ['Airburst ready. Keep time.'], precision: ['Precision strike ready. One shell. Make it count.'], ems: ['EMS ready. Match their wave, and they will comply.'], eagle: ['Connecting you to Eagle One.'], heavy: ['Five hundred kilogram bomb. Please stand well back.'], cluster: ['Cluster bombs. Sixty four of them. Please share.'], smoke: ['Smoke strike. Nobody will see this coming. Or going.'], gas: ['Gas strike. Mind the wind. The ship\'s windows are closed.'], mech: ['Exosuit on the hook. You have the Pelican.'], frv: ['Vehicle on the hook. You have the Pelican.'],
+  gatling: ['Gatling loaded. Keep the beat.'], rhythm: ['Airburst ready. Keep time.'], precision: ['Precision strike ready. One shell. Make it count.'], ems: ['EMS ready. Match their wave, and they will comply.'], eagle: ['Connecting you to Eagle One.'], heavy: ['Five hundred kilogram bomb. Please stand well back.'], cluster: ['Cluster bombs. Sixty four of them. Please share.'], smoke: ['Smoke strike. Nobody will see this coming. Or going.'], rockets: ['Rocket pods. Please do not be the largest thing in the area.'], gas: ['Gas strike. Mind the wind. The ship\'s windows are closed.'], mech: ['Exosuit on the hook. You have the Pelican.'], frv: ['Vehicle on the hook. You have the Pelican.'],
   emancipator: ['Emancipator on the hook. Four cannons. Gently, please.'], lumberer: ['Lumberer on the hook. Mind the big gun.'], breakthrough: ['Breakthrough on the hook. The shield goes toward the enemy.'],
   supplyfrv: ['Supply vehicle on the hook. Please do not drop the ammunition.'], incinerator: ['Incinerator on the hook. It is full of fuel. Fly gently.'],
 };
@@ -214,6 +214,13 @@ export const LINES = {
     gasaway: ['Special air mail!', 'Breathe in that freedom!'],
     gasgood: ['Look at them! They\'re holding a debate!', 'Tyranny always turns on itself!'],
     gaspoor: ['That\'s what the wind thinks of my aim.'],
+    rocketsorder: ['Eagle One! Show me the biggest thing you\'ve got!', 'Rocket pods, hot! They only have eyes for the big ones!'],
+    rocketsaway: ['Rockets away! Go find something large!', 'Six rockets for one very big problem!'],
+    rocketsrock: ['That was a rock! A big, undemocratic rock!', 'In my defense, it was the largest thing there!'],
+    rocketswreck: ['That one was already dead! Now it\'s extra dead!'],
+    rocketsmech: ['Uh, that was our mech. It was very large!'],
+    rocketsgood: ['The bigger they are, the better I aim!', 'Nothing big left! Who\'s the largest now?'],
+    rocketspoor: ['The big one\'s still there. I think it waved at me.'],
     nest: ['The Eagle has returned to the nest!', 'Eagle One, back on the perch. Feed me!', 'Home sweet destroyer. My wings are empty!', 'The Eagle has landed. The Eagle is hungry!'],
     nestno: ['Not that one! I\'m an Eagle, not a pigeon!', 'Wrong one! That tickles!'],
     nestfull: ['The Eagle has left the nest!', 'Talons sharp! Back to the hunt!', 'Fed, fueled, and full of freedom!'],

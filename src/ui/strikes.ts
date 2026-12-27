@@ -117,6 +117,15 @@ export const STRIKES: Record<StrikeKind, Words> = {
         line: r.burned.length ? `The wind blew it over ${names(r.burned)}.` : friendly ? `${friendly} of them ${friendly === 1 ? 'was' : 'were'} shot by a friend.` : 'The wind had other plans.' };
     },
   },
+  rockets: {
+    title: 'Eagle 110mm Rockets', hint: '', burned: 'You rocketed',
+    verdict: (r) => {
+      const { got, marks, used, junk } = r.rockets!, all = got === marks, rocks = junk.filter((j) => j === 'rock').length;
+      if (!used) return { title: 'Never fired', line: 'Eagle-1 took the rockets home.' };
+      const line = junk.includes('mech') ? `The largest thing was ${r.burned[0] ? `${r.burned[0]}'s` : 'our'} mech.` : rocks ? (rocks > 1 ? 'Those were rocks. Very large ones.' : 'One of them was a rock. A very large one.') : junk.length ? 'One of them was dead before you got there.' : r.burned.length ? swept(r, '', '', '').line : all ? `${marks} salvos, and nothing large is left.` : used > got ? 'The rest was spent on something small.' : `${marks - got === 1 ? 'One is' : `${marks - got} are`} still standing.`;
+      return { title: all ? (used === marks ? 'Biggest ones down' : 'All the big ones') : got ? `${got} of ${marks} big ones` : junk.length ? (rocks ? 'Geology' : 'Size isn\'t everything') : 'Small stuff', line: junk.length && !junk.includes('mech') && all ? 'And something that was not a bot.' : line };
+    },
+  },
   ems: {
     title: 'Orbital EMS Strike', hint: 'Drag to fit your yellow wave to the red one.', burned: 'You stunned',
     verdict: (r) => {
@@ -155,6 +164,7 @@ export function report(r: RunResult): [string, string] {
   if (r.napalm) return [`${percent(r.napalm.covered)} on fire`, r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}, ${r.destroyed} bots in it`];
   if (r.eagle?.off === null) return ['Never dropped', `, and ${r.diver} noticed`];
   if (r.smoke) return [`${r.smoke.across} of ${r.smoke.squad} across`, r.smoke.unseen ? ', and nobody saw them' : r.burned.length ? `, without ${names(r.burned)}` : ', but they were seen'];
+  if (r.rockets) return [`${r.rockets.got} of ${r.rockets.marks} big ones`, r.burned.length ? `, and ${names(r.burned)}` : r.rockets.junk.includes('rock') ? ', and a rock' : ` destroyed for ${r.diver}`];
   if (r.gas) return [`${r.gas.gassed} of ${r.total} gassed`, r.burned.length ? `, and ${names(r.burned)}` : `, ${r.gas.friendly} shot by a friend`];
   if (r.delivery) return r.delivery.smashed ? ['Dropped it', ` on ${r.diver}'s position`] : [MAKES[r.delivery.vehicle].walks ? 'Exosuit delivered' : 'FRV delivered', ` to ${r.diver}, ${r.destroyed} bots shot down`];
   return [`${r.destroyed} of ${r.total}`, ` destroyed${r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}`}`];

@@ -46,10 +46,10 @@ export interface Diver {
 
 /** What a Pelican brings. */
 export type VehicleKind = 'mech' | 'emancipator' | 'lumberer' | 'breakthrough' | 'frv' | 'supplyfrv' | 'incinerator';
-export type StrikeKind = 'laser' | 'salvo' | 'salvo120' | 'napalm' | 'rail' | 'rhythm' | 'gatling' | 'eagle' | 'precision' | 'heavy' | 'cluster' | 'smoke' | 'gas' | VehicleKind | 'ems';
+export type StrikeKind = 'laser' | 'salvo' | 'salvo120' | 'napalm' | 'rail' | 'rhythm' | 'gatling' | 'eagle' | 'precision' | 'heavy' | 'cluster' | 'smoke' | 'gas' | 'rockets' | VehicleKind | 'ems';
 /** The guns on those, by the noise they make. */
 export type Gun = 'minigun' | 'autocannon' | 'tank-gun' | 'flamer' | 'flak' | 'rifle';
-export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'light-away' | 'light-hit' | 'napalm-away' | 'napalm-hit' | 'ablaze' | 'out-of-reach' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'sighted' | 'precision-fire' | 'precision-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'bomb-stuck' | 'warn' | 'pulled' | 'punched' | 'scraped' | 'big-blast' | 'wave-hit' | 'wave-past' | 'canister' | 'canister-open' | 'bomblet' | 'mind-divers' | 'smoke-hit' | 'dash' | 'across' | 'gas-hit' | 'gone-mad' | 'diver-gassed' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict' | 'hovering' | 'winch-on' | 'winch-off' | 'cargo-down' | 'cargo-up' | 'cargo-free' | 'cargo-cut' | 'cargo-crash' | 'cannon' | 'hull-hit' | 'aboard' | Gun | 'deflect' | 'wave-locked' | 'wave-loose' | 'wave-next' | 'ems-away' | 'ems-hit';
+export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'light-away' | 'light-hit' | 'napalm-away' | 'napalm-hit' | 'ablaze' | 'out-of-reach' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'sighted' | 'precision-fire' | 'precision-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'bomb-stuck' | 'warn' | 'pulled' | 'punched' | 'scraped' | 'big-blast' | 'wave-hit' | 'wave-past' | 'canister' | 'canister-open' | 'bomblet' | 'mind-divers' | 'smoke-hit' | 'dash' | 'across' | 'gas-hit' | 'gone-mad' | 'diver-gassed' | 'lock' | 'lock-junk' | 'rocket-hit' | 'junk-hit' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict' | 'hovering' | 'winch-on' | 'winch-off' | 'cargo-down' | 'cargo-up' | 'cargo-free' | 'cargo-cut' | 'cargo-crash' | 'cannon' | 'hull-hit' | 'aboard' | Gun | 'deflect' | 'wave-locked' | 'wave-loose' | 'wave-next' | 'ems-away' | 'ems-hit';
 
 export interface RunResult {
   strike: StrikeKind; diver: string; destroyed: number; total: number;
@@ -70,6 +70,8 @@ export interface RunResult {
   smoke?: { across: number; squad: number; unseen: boolean };
   /** Gas only: how many bots breathed it, and how many of those were shot by their own side. */
   gas?: { gassed: number; friendly: number };
+  /** Rocket Pods only: how many of the big ones it got, salvos fired, and what else was the largest thing around. */
+  rockets?: { got: number; marks: number; used: number; junk: ('rock' | 'wreck' | 'mech')[] };
   /** 500kg only: how Eagle-1 got away from the blast. */
   escape?: 'clean' | 'singed' | 'caught';
   /** Pelican only: which vehicle, meters from the beacon to where it stands, how much of the Pelican is left, and whether it was dropped. */

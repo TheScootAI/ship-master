@@ -1,12 +1,13 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, float, mix, mx_noise_float, positionLocal, smoothstep, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, float, mix, mx_noise_float, positionLocal, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CANISTERS, ClusterRun } from '../game/cluster';
 import { FALL, type EagleRun } from '../game/eagle';
 import { GasRun } from '../game/gas';
 import { SmokeRun } from '../game/smoke';
 import { HeavyRun } from '../game/heavy';
-import { burnt, jetPaint, light, paint } from './daylight';
+import { EACH, RocketRun, VOLLEYS, type Rocket } from '../game/rockets';
+import { burnt, jetPaint, light, noise, paint } from './daylight';
 import { eagle1Shape, MOUNTS, NOZZLE, SHADOW, WING, worn } from './eagle1';
 import { smooth } from './planet';
 
@@ -17,6 +18,9 @@ const BANK = 0.95; // radians over at full stick
 const PITCH = [-0.36, -0.52]; // the camera looks down more as the beacon gets close
 const RED = new T.Color(1.9, 0.16, 0.08), PALE = new T.Color(0.95, 0.95, 0.85), READY = new T.Color(1.9, 1.5, 0.2), MIND = new T.Color(2.2, 0.12, 0.05), LANE = new T.Color(1.7, 1.35, 0.25), BREEZE = new T.Color(0.75, 1.5, 0.12);
 const MOST = CANISTERS; // bombs in one go
+const PODS = 4; // of rockets, under the wings
+const LINKS = 26, TRAIL = 1.5; // pieces in the smoke behind a rocket, and seconds until it is gone
+const LENS = 1.4; // for the rockets: a longer one, from further back, because what they are for is a long way ahead
 const CHEVRONS = 22, APART = 14; // along the lane for the smoke, and meters from one to the next
 
 type Place = (x: number, y: number, up: number) => T.Vector3;
@@ -57,6 +61,18 @@ const bomb = () => mergeGeometries([
   ...[0, 1].map((k) => heat(new T.BoxGeometry(0.8, 0.06, 0.5).rotateZ(Math.PI / 4 + (k * Math.PI) / 2).translate(0, 0, 1.1), 0.32)),
 ])!;
 
+/** A pod of seven rockets: a blue honeycomb with their noses looking out, as it lies in the bay. */
+const pod = () => {
+  const seats: [number, number][] = [[0, 0], ...Array.from({ length: 6 }, (_, i): [number, number] => [Math.cos((i * Math.PI) / 3) * 0.27, Math.sin((i * Math.PI) / 3) * 0.27])];
+  const drum = (r: number, long: number, z: number, temp: number, sides = 6) => heat(new T.CylinderGeometry(r, r, long, sides).rotateX(Math.PI / 2).translate(0, 0, z), temp);
+  return mergeGeometries([drum(0.47, 2.1, 0, 0.6), drum(0.5, 0.14, -0.72, 0.9), drum(0.5, 0.14, 0.72, 0.9), drum(0.36, 0.2, 1.1, 0.3), ...seats.flatMap(([x, y]) => [drum(0.115, 0.06, -1.06, 0.3, 10).translate(x, y, 0), heat(new T.ConeGeometry(0.085, 0.3, 8).rotateX(-Math.PI / 2).translate(x, y, -1.18), 1.3)])])!;
+};
+/** One of them on its way, nose to -z. */
+const rocket = () => mergeGeometries([
+  heat(new T.CylinderGeometry(0.13, 0.13, 1.5, 8).rotateX(Math.PI / 2), 0.9), heat(new T.ConeGeometry(0.13, 0.45, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.97), 1.3),
+  ...[0, 1].map((k) => heat(new T.BoxGeometry(0.72, 0.03, 0.34).rotateZ(Math.PI / 4 + (k * Math.PI) / 2).translate(0, 0, 0.66), 0.3)),
+])!;
+
 /** The 500kg: as long as a car, with a blunt nose, yellow bands and four fins that spring open. The nose is at the front, the middle at zero. */
 const bigBomb = () => mergeGeometries([
   loft([[-2.5, 0.08, 0.08, -0.08], [-2.3, 0.3, 0.3, -0.3], [-1.7, 0.52, 0.52, -0.52], [-0.9, 0.62, 0.62, -0.62]], 0.32),
@@ -68,6 +84,23 @@ const bigBomb = () => mergeGeometries([
 /** One fin, hinged where it meets the tail. */
 const fin = () => slab([[0, 0], [1.05, 0.55], [1.05, 1.15], [0, 1]], 0.09, 0.34);
 
+/** Blue steel, with bands and noses in the colors they have in the bay. */
+const tubes = () => { const m = new T.MeshBasicNodeMaterial(); m.fragmentNode = Fn(() => { const k = attribute<'float'>('temp', 'float'); return vec4(mix(mix(mix(vec3(0.04, 0.042, 0.046), vec3(0.05, 0.15, 0.27), smoothstep(0.4, 0.5, k)), vec3(0.42, 0.42, 0.4), smoothstep(0.7, 0.8, k)), vec3(0.8, 0.24, 0.03), smoothstep(1.1, 1.2, k)).mul(light(1, 0.3)), 1); })(); return m; };
+
+/** Smoke for that many rockets. `puff` is how far across, meters along, how old (0 to 1), and something different for each. */
+const wakes = (many: number) => {
+  const g = new T.BufferGeometry(), corners = many * (LINKS + 1) * 2, index: number[] = [], m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
+  for (const [name, size] of [['position', 3], ['puff', 4]] as const) g.setAttribute(name, new T.BufferAttribute(new Float32Array(corners * size), size).setUsage(T.DynamicDrawUsage));
+  for (let i = 0; i < many; i++) for (let k = 0; k < LINKS; k++) { const v = i * (LINKS + 1) * 2 + k * 2; index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
+  g.setIndex(index);
+  const p = attribute<'vec4'>('puff', 'vec4'), lump = noise(vec2(p.y.mul(0.5).add(p.w), p.x.mul(0.5).add(p.w)), 5).r, body = float(1).sub(p.x.abs()), hot = smoothstep(0, 0.07, p.z).oneMinus();
+  m.colorNode = mix(vec3(0.62, 0.6, 0.57).mul(lump.mul(0.5).add(0.6)), vec3(2.4, 1.05, 0.28), hot);
+  m.opacityNode = smoothstep(0, 9, p.y).mul(smoothstep(lump.mul(0.8).mul(p.z.mul(0.6).add(0.5)), 0.9, body)).mul(float(1).sub(p.z).max(0).pow(1.4)).mul(0.85); // and it thins out toward the wing, so it has no cut end
+  const mesh = new T.Mesh(g, m);
+  mesh.frustumCulled = false; mesh.renderOrder = 7;
+  return mesh;
+};
+
 /** Everything only the Eagle run needs: the jet, its bombs, the beacon, the sight on the ground, and the camera behind it all. */
 export class Flight {
   readonly group = new T.Group();
@@ -75,7 +108,9 @@ export class Flight {
   private shadow: T.Mesh;
   private flames: T.Mesh[] = [];
   private bombs: T.Mesh[];
-  private shapes: Record<'bomb' | 'cluster' | 'smoke' | 'gas', [T.BufferGeometry, T.Material]>;
+  private shapes: Record<'bomb' | 'cluster' | 'smoke' | 'gas' | 'pod', [T.BufferGeometry, T.Material]>;
+  private rockets: T.Mesh[];
+  private wakes: T.Mesh;
   private lane: T.Mesh[]; // the way to fly for the smoke
   private laneMat: T.MeshBasicMaterial;
   private trail: T.Mesh[]; // where the wind will take the gas
@@ -151,7 +186,10 @@ export class Flight {
     // Fat steel drums, with a band and a tail in the color they lie in the bay in: cream, pale and green.
     const drum = () => mergeGeometries([heat(new T.CapsuleGeometry(0.34, 1.5, 4, 14).rotateX(Math.PI / 2), 0.32), heat(new T.CylinderGeometry(0.2, 0.33, 0.5, 14).rotateX(Math.PI / 2).translate(0, 0, 1.05), 0.32), ...[0, 1].map((k) => heat(new T.BoxGeometry(0.72, 0.04, 0.3).rotateZ(Math.PI / 4 + (k * Math.PI) / 2).translate(0, 0, 1.2), 0.32))])!;
     const tin = (r: number, g: number, b: number) => { const m = new T.MeshBasicNodeMaterial(); m.fragmentNode = Fn(() => { const z = positionLocal.z, band = smoothstep(0.52, 0.56, z).add(smoothstep(-0.5, -0.46, z).mul(smoothstep(-0.12, -0.16, z))).min(1); return vec4(mix(vec3(0.075, 0.08, 0.085), vec3(r, g, b), band).mul(light(1, 0.3)), 1); })(); return m; }, can = drum();
-    this.shapes = { bomb: [bomb(), casing], cluster: [can, tin(0.36, 0.31, 0.2)], smoke: [can, tin(0.3, 0.33, 0.34)], gas: [can, tin(0.1, 0.23, 0.05)] };
+    this.shapes = { bomb: [bomb(), casing], cluster: [can, tin(0.36, 0.31, 0.2)], smoke: [can, tin(0.3, 0.33, 0.34)], gas: [can, tin(0.1, 0.23, 0.05)], pod: [pod(), tubes()] };
+    const dart = rocket(), coat = tubes();
+    this.rockets = Array.from({ length: VOLLEYS * EACH * 3 }, () => new T.Mesh(dart, coat)); // three salvos can be on their way at once
+    this.wakes = wakes(this.rockets.length);
     this.bombs = Array.from({ length: MOST }, () => { const m = new T.Mesh(...this.shapes.bomb); m.scale.setScalar(0.85); return m; });
     const blade = fin();
     this.big.add(new T.Mesh(bigBomb(), casing), ...[0, 1, 2, 3].map((k) => {
@@ -166,7 +204,7 @@ export class Flight {
     pillar.fragmentNode = Fn(() => {
       const off = uv().x.sub(0.5).abs().mul(2), up = uv().y, pulse = up.mul(26).sub(time.mul(5)).sin().mul(0.16).add(0.9);
       const body = off.oneMinus().max(0); // hides the bright sky behind it, or it would wash out to pink
-      return vec4(vec3(2.4, 0.07, 0.03).add(vec3(2.4, 1.1, 0.7).mul(body.pow(6))).mul(pulse), smoothstep(0, 0.55, body).mul(up.oneMinus().max(0).pow(1.1)).mul(0.95));
+      return vec4(vec3(2.4, 0.07, 0.03).add(vec3(2.4, 1.1, 0.7).mul(body.pow(6))).mul(pulse), smoothstep(0, 0.55, body).mul(up.oneMinus().max(0).pow(1.1)).mul(up.mul(190).div(this.tip.max(0.01)).clamp(0, 1)).mul(0.95));
     })();
     this.beam = new T.Mesh(new T.PlaneGeometry(1, 190).translate(0, 95, 0), pillar);
     const pool = new T.MeshBasicNodeMaterial({ ...adding, depthTest: false });
@@ -186,7 +224,7 @@ export class Flight {
     const blue = (o: number) => mark(new T.Color(0.22, 0.6, 1.5), o);
     this.ours = [flat(new T.RingGeometry(0.94, 1, 56), blue(0.95)), flat(new T.CircleGeometry(0.94, 40), blue(0.13))];
     this.trail = Array.from({ length: 9 }, () => new T.Mesh(chevron, this.trailMat));
-    this.group.add(this.jet, this.shadow, ...this.bombs, this.big, this.beam, this.light, ...this.rings, this.sight, ...this.lane, ...this.trail, this.ghost, ...this.ours);
+    this.group.add(this.jet, this.shadow, ...this.bombs, this.big, ...this.rockets, this.wakes, this.beam, this.light, ...this.rings, this.sight, ...this.lane, ...this.trail, this.ghost, ...this.ours);
     this.beam.renderOrder = 5; this.light.renderOrder = 4;
     for (const o of [...this.rings, this.frame, ...this.ticks, ...this.lane, ...this.trail, this.ghost, ...this.ours]) o.renderOrder = 6;
     hull.renderOrder = 11;
@@ -209,15 +247,16 @@ export class Flight {
     for (const v of this.vapor) v.visible = false;
     this.cut = false;
     this.hang = 0;
-    const [shape, coat] = this.shapes[run instanceof ClusterRun ? 'cluster' : run instanceof SmokeRun ? 'smoke' : run instanceof GasRun ? 'gas' : 'bomb'];
+    this.left.clear();
+    const [shape, coat] = this.shapes[run instanceof ClusterRun ? 'cluster' : run instanceof SmokeRun ? 'smoke' : run instanceof GasRun ? 'gas' : run instanceof RocketRun ? 'pod' : 'bomb'];
     for (const o of this.bombs) { o.geometry = shape; o.material = coat; }
     for (const o of [...this.lane, ...this.trail, this.ghost, ...this.ours]) o.visible = false;
     // The sight is the shape of what will be hit: six circles run together.
     const outline = (r: number) => { const s = new T.Shape(); s.absarc(0, run.half, r, 0, Math.PI, false); s.absarc(0, -run.half, r, Math.PI, 2 * Math.PI, false); return s; };
-    const wide = run instanceof ClusterRun ? 7.5 : run.radius, s = outline(wide);
-    s.holes.push(new T.Path(outline(wide - 0.45).getPoints(24)));
+    const wide = run instanceof ClusterRun ? 7.5 : run instanceof RocketRun ? run.ring : run.radius, s = outline(wide);
+    s.holes.push(new T.Path(outline(wide - 0.45).getPoints(run instanceof RocketRun ? 48 : 24)));
     this.frame.geometry.dispose();
-    this.frame.geometry = new T.ShapeGeometry(s, 24).rotateX(-Math.PI / 2);
+    this.frame.geometry = new T.ShapeGeometry(s, run instanceof RocketRun ? 48 : 24).rotateX(-Math.PI / 2);
     this.ghost.geometry = this.frame.geometry;
     this.ticks.forEach((o, i) => { o.visible = i < (run instanceof ClusterRun ? 1 : run.count); o.position.set(0, 0, run.half ? (i / (run.count - 1) - 0.5) * run.half * 2 : 0); });
   }
@@ -259,7 +298,7 @@ export class Flight {
 
     this.bombs.forEach((o, i) => {
       const b = run.bombs[i];
-      o.visible = !heavy && i < run.count && (!b || t < b.at);
+      o.visible = run instanceof RocketRun ? i < PODS : !heavy && i < run.count && (!b || t < b.at);
       if (!o.visible && !(heavy && !i)) return;
       const shape = heavy ? this.big : o;
       const [x, y, z] = MOUNTS[heavy ? 1 : Math.floor(i / 2) % MOUNTS.length], hung = new T.Vector3((i % 2 ? 1 : -1) * x, y - (heavy ? 1.15 : 0.5), z).multiplyScalar(SCALE);
@@ -278,19 +317,22 @@ export class Flight {
       this.open(smooth(0.12, 0.45, since));
     });
 
+    this.launch(run, t, place);
     this.big.visible = !!heavy && heavy.blownAt === null;
 
     const letGo = run.letGoAt === null ? -1 : t - run.letGoAt, lands = run instanceof ClusterRun ? 0.2 : FALL;
-    const base = place(mark.x, mark.y, 0.5), far = base.distanceTo(this.at), gone = letGo > lands ? Math.max(0, 1 - (letGo - lands) * 2.5) : 1;
+    const pods = run instanceof RocketRun, base = place(mark.x, mark.y, 0.5), far = base.distanceTo(this.at), gone = pods ? (run.release || run.leg === 'past' ? 0 : 1) : letGo > lands ? Math.max(0, 1 - (letGo - lands) * 2.5) : 1;
     this.beam.visible = this.light.visible = gone > 0;
     this.beam.position.copy(base);
+    this.tip.value = pods ? 14 : 0;
+    if (pods) this.beam.position.y += 6; // it ends above their heads: what is under it is the whole point
     this.beam.scale.set(Math.min(9, Math.max(1.6, far / 42)) * gone, 1, 1); // never thinner than a few pixels, however far off
     this.beam.rotation.y = Math.atan2(this.at.x - base.x, this.at.z - base.z);
     this.light.position.copy(base);
-    this.light.scale.setScalar((22 + 2 * Math.sin(t * 6)) * gone);
+    this.light.scale.setScalar(((pods ? 12 : 22) + 2 * Math.sin(t * 6)) * gone);
     const beat = (t * 0.8) % 1;
     this.rings.forEach((o, i) => {
-      o.visible = letGo < 0;
+      o.visible = letGo < 0 && !pods; // the pods have a ring of their own, and one is enough
       o.position.copy(base);
       const q = i ? 3 + 13 * beat : 3;
       o.scale.set(q, 1, q);
@@ -298,10 +340,10 @@ export class Flight {
     });
 
     this.sight.visible = !run.ended && since < 0.6 && run.leg !== 'home' && t > 1;
-    const p = run instanceof ClusterRun ? run.pip : run.release ? { x: (run.bombs[0].x + run.bombs.at(-1)!.x) / 2, y: (run.bombs[0].y + run.bombs.at(-1)!.y) / 2 } : run.pip;
+    const p = run instanceof ClusterRun || run instanceof RocketRun ? run.pip : run.release ? { x: (run.bombs[0].x + run.bombs.at(-1)!.x) / 2, y: (run.bombs[0].y + run.bombs.at(-1)!.y) / 2 } : run.pip;
     this.sight.position.copy(place(p.x, p.y, 0.6));
     this.sight.rotation.y = -(run.release ?? plane).heading;
-    if (run instanceof ClusterRun && run.release) this.sight.visible = false;
+    if ((run instanceof ClusterRun || run instanceof RocketRun) && run.release) this.sight.visible = false;
     const near = run.ripe, mind = run.leg === 'mind';
     this.sightMat.color.copy(PALE).lerp(READY, near);
     if (mind) this.sightMat.color.copy(MIND);
@@ -309,6 +351,63 @@ export class Flight {
     this.mind(run, t, place);
     if (run instanceof SmokeRun) this.guide(run, t, place, since);
     if (run instanceof GasRun) this.windward(run, t, place, near);
+  }
+
+  /** Where a rocket is, and which way it points: out from under the wing, then straight at what it was sent to. Nothing before it leaves or after it hits. */
+  rocketAt(run: RocketRun, i: number, t: number, place: Place): { at: T.Vector3; way: T.Vector3 } | null {
+    const r = run.rockets[i], q = r ? (t - r.firedAt) / (r.at - r.firedAt) : -1;
+    if (!(q >= 0 && q < 1)) return null;
+    const spot = this.way(r, place), at = spot(q);
+    return { at, way: spot(q + 0.02).sub(at).normalize() };
+  }
+  /** The way one of them flies, from 0 at the wing to 1 where it hits. */
+  private way(r: Rocket, place: Place): (k: number) => T.Vector3 {
+    let from = this.left.get(r);
+    if (!from) { const [x, y, z] = MOUNTS[r.volley % 2]; this.left.set(r, from = this.onJet(r.side * x, y - 0.5, z - 1.2)); }
+    const to = place(r.to.x + r.dx, r.to.y + r.dy, Math.min(3, r.to.size * 0.6)), side = new T.Vector3(to.z - from.z, 0, from.x - to.x).normalize().multiplyScalar(-r.side);
+    // They spread a little as they leave, and close in on it.
+    return (k) => new T.Vector3().lerpVectors(from, to, k ** 1.25).addScaledVector(side, (2.2 + r.volley * 0.7) * Math.sin(Math.PI * Math.min(1, k)) * (1 - k * 0.5)).add(new T.Vector3(0, 1.6 * Math.sin(Math.PI * Math.min(1, k)), 0));
+  }
+  private tip = uniform(0); // meters over which the foot of the beam fades in
+  private left = new Map<object, T.Vector3>(); // where each of them left the wing
+  private launch(run: EagleRun, t: number, place: Place): void {
+    let n = 0;
+    if (run instanceof RocketRun) for (let i = 0; i < run.rockets.length && n < this.rockets.length; i++) {
+      const p = this.rocketAt(run, i, t, place);
+      if (!p) continue;
+      const o = this.rockets[n++];
+      o.visible = true;
+      o.position.copy(p.at); o.lookAt(p.at.clone().sub(p.way));
+    }
+    for (; n < this.rockets.length; n++) this.rockets[n].visible = false;
+    this.wake(run, t, place);
+  }
+  /** The smoke behind them: one long strip each, turned to the camera, wider and thinner as it gets older. */
+  private wake(run: EagleRun, t: number, place: Place): void {
+    const { position, puff } = this.wakes.geometry.attributes as Record<string, T.BufferAttribute>, across = new T.Vector3(), here = new T.Vector3();
+    let n = 0;
+    if (run instanceof RocketRun) for (const r of run.rockets) {
+      const lasts = r.at - r.firedAt, since = t - r.firedAt, reach = Math.min(1, since / lasts);
+      if (since <= 0 || since > lasts + TRAIL || n >= this.rockets.length) continue;
+      const spot = this.way(r, place), odd = r.firedAt * 7 + r.side;
+      let last = spot(0), run_ = 0;
+      for (let k = 0; k <= LINKS; k++) {
+        const q = (reach * k) / LINKS, age = Math.max(0, since - q * lasts), p = spot(q);
+        across.subVectors(spot(q + 0.02), p).cross(here.subVectors(p, this.at)).normalize();
+        run_ += p.distanceTo(last); last = p;
+        const curl = Math.min(1, age) * 0.35;
+        here.set(p.x + Math.sin(run_ * 0.33 + odd) * curl, p.y + age * 0.7 + Math.sin(run_ * 0.21 + odd * 2) * curl, p.z + Math.cos(run_ * 0.27 + odd) * curl);
+        const wide = 0.24 + 0.95 * Math.sqrt(age), v = n * (LINKS + 1) * 2 + k * 2;
+        position.setXYZ(v, here.x - across.x * wide, here.y - across.y * wide, here.z - across.z * wide); position.setXYZ(v + 1, here.x + across.x * wide, here.y + across.y * wide, here.z + across.z * wide);
+        const old = age / TRAIL + Math.max(0, since - lasts) * 3 * q * q; // the end goes first, or it would hang in front of the fire
+        puff.setXYZW(v, -1, run_, old, odd); puff.setXYZW(v + 1, 1, run_, old, odd);
+      }
+      n++;
+    }
+    this.wakes.visible = n > 0;
+    if (!n) return;
+    this.wakes.geometry.setDrawRange(0, n * LINKS * 6);
+    position.needsUpdate = puff.needsUpdate = true;
   }
 
   /** Arrows along the lane that the smoke belongs on, running the way she is going. */
@@ -416,28 +515,32 @@ export class Flight {
   fly(cameras: T.PerspectiveCamera[], run: EagleRun, t: number, dt: number, shake: number, still: boolean, tall: boolean, place: Place): void {
     if (this.run !== run) return;
     let near = 0;
-    const { plane, release } = run, [back, above] = tall ? [13, 13.5] : [13, 11.5];
+    const { plane, release } = run, far = run instanceof RocketRun ? LENS : 1, [back, above] = tall ? [13 * far, 13.5 * far] : [13 * far, 11.5 * far];
     if (!release) {
       this.yaw += Math.atan2(Math.sin(plane.heading - this.yaw), Math.cos(plane.heading - this.yaw)) * Math.min(1, dt * 6);
       const close = smooth(run.speed * 5, run.lead * 1.1, run.range) * smooth(1.2, 0.3, Math.abs(run.bearing));
       const { up } = this.climb(run, t);
-      if (run.letGoAt !== null) this.hang += (1 - this.hang) * Math.min(1, dt * 1.6); // back a little, to see what is landing under her
+      if (run.letGoAt !== null && !(run instanceof RocketRun)) this.hang += (1 - this.hang) * Math.min(1, dt * 1.6); // back a little, to see what is landing under her
       const behind = back + 26 * this.hang;
       this.at.copy(place(plane.x, plane.y, 0)).setY(up + above).add(new T.Vector3(-Math.sin(this.yaw) * behind, 0, Math.cos(this.yaw) * behind));
-      this.look.set(PITCH[0] + (PITCH[1] - PITCH[0]) * close - (tall ? 0 : 0.03), -this.yaw, still ? 0 : -plane.bank * 0.32);
+      this.look.set(PITCH[0] + (PITCH[1] - PITCH[0]) * (far > 1 ? 0.6 : close) - (tall ? 0 : 0.03), -this.yaw, still ? 0 : -plane.bank * 0.32);
       this.from.copy(this.at);
     } else if (run instanceof HeavyRun) near = this.flee(run, t, dt, still, tall);
     else if (this.lingers(run)) this.linger(run, t, dt, tall, place);
     else {
       const s = t - run.droppedAt!, reach = 42, k = 1 - Math.exp((-s * run.speed) / reach), ahead = reach * k; // slows down without a jolt
-      this.yaw += Math.atan2(Math.sin(release.heading - this.yaw), Math.cos(release.heading - this.yaw)) * Math.min(1, dt * 6);
+      // Toward the bombs, or whatever the last salvo went for, which can be well to one side.
+      const last = run instanceof RocketRun ? run.rockets.at(-1)!.to : null, face = last ? Math.atan2(last.x - release.x + Math.sin(release.heading) * (back - ahead), release.y + Math.cos(release.heading) * (back - ahead) - last.y) : release.heading;
+      this.yaw += Math.atan2(Math.sin(face - this.yaw), Math.cos(face - this.yaw)) * Math.min(1, dt * (last ? 2.6 : 6));
       this.at.set(this.from.x + Math.sin(release.heading) * ahead, this.from.y - 25 * smooth(0, 1.6, s), this.from.z - Math.cos(release.heading) * ahead);
-      this.look.x += ((tall ? -0.56 : -0.5) - this.look.x) * Math.min(1, dt * 2.5);
+      // The rockets go a long way: down on what they went for, a little above the middle of the picture.
+      const aim = last && place(last.x, last.y, 2), down = aim ? -Math.atan2(this.at.y - aim.y, Math.hypot(aim.x - this.at.x, aim.z - this.at.z)) - 0.05 : tall ? -0.56 : -0.5;
+      this.look.x += (down - this.look.x) * Math.min(1, dt * 2.5);
       this.look.y = -this.yaw;
       this.look.z *= Math.exp(-dt * 4);
     }
     const s = still ? 0 : shake, hum = still ? 0 : 0.05;
-    const zoom = near || (release && !this.lingers(run) ? 1 + (run instanceof ClusterRun ? 0.18 : 0.45) * smooth(0.5, 1.7, t - run.droppedAt!) : 1); // leans in to watch
+    const zoom = near || (release && !this.lingers(run) ? 1 + (run instanceof ClusterRun ? 0.18 : 0.45) * smooth(0.5, 1.7, t - run.droppedAt!) : 1) * far; // leans in to watch
     for (const c of cameras) {
       if (c.zoom !== zoom) { c.zoom = zoom; c.updateProjectionMatrix(); }
       c.position.copy(this.at).add(new T.Vector3(s * 0.7 * Math.sin(t * 83) + hum * Math.sin(t * 31), s * 0.7 * Math.sin(t * 71) + hum * Math.sin(t * 37), 0));

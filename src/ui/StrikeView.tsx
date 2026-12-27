@@ -179,7 +179,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const notes = shownNotes.current = run instanceof BeatRun ? run.notes : shownNotes.current;
   const barrage = kind === 'salvo' || kind === 'salvo120' || kind === 'napalm';
   const flown = kind in MAKES;
-  const sky = kind === 'eagle' || kind === 'heavy' || kind === 'cluster' || kind === 'smoke' || kind === 'gas';
+  const sky = kind === 'eagle' || kind === 'heavy' || kind === 'cluster' || kind === 'smoke' || kind === 'gas' || kind === 'rockets';
   const words = STRIKES[kind], verdict = r && done ? words.verdict(r) : null;
   return (
     <div className={`strike ${kind}${sky && kind !== 'eagle' ? ' eagle' : ''}${flown ? ' lift' : ''}`} ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label={words.title}
@@ -209,7 +209,8 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
         {kind === 'napalm' && <strong><b ref={ablaze}>0%</b><small> on fire</small></strong>}
         {kind === 'smoke' && <strong>{r?.smoke?.across ?? 0}<small> of {r?.smoke?.squad ?? 4} across</small></strong>}
         {kind === 'gas' && <strong>{r?.gas?.gassed ?? 0}<small> of {r?.total ?? 0} gassed</small></strong>}
-        {!single && !flown && kind !== 'ems' && kind !== 'napalm' && kind !== 'smoke' && kind !== 'gas' && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
+        {kind === 'rockets' && <strong>{r?.rockets?.got ?? 0}<small> of {r?.rockets?.marks ?? 3} big ones</small></strong>}
+        {!single && !flown && kind !== 'ems' && kind !== 'napalm' && kind !== 'smoke' && kind !== 'gas' && kind !== 'rockets' && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
         {r && !done && !(run instanceof EmsRun && run.sentAt !== null) && <span className={single ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : (run && !run.timed && words.calm) || words.hint}</span>}
         {barrage && <span className="load"><span ref={load} /></span>}
       </div>

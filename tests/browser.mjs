@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
+const STRIKES = ['laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -796,8 +796,8 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
   await page.context().close();
 }
 
-// 3e4. The cluster bomb, smoke and gas: one thumb steers, and the other holds the button down for as long as it should.
-for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]) => run('eagles') && (!process.argv[3] || +process.argv[3] === w)).flatMap((size) => [['cluster', 'mid'], ['smoke', 'dash'], ['gas', 'mad']].filter(([c]) => !process.argv[4] || process.argv[4] === c).map((c) => [...size, ...c]))) {
+// 3e4. The cluster bomb, smoke, gas and rockets: one thumb steers, and the other holds the button down for as long as it should.
+for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]) => run('eagles') && (!process.argv[3] || +process.argv[3] === w)).flatMap((size) => [['cluster', 'mid'], ['smoke', 'dash'], ['gas', 'mad'], ['rocketpods', 'lock']].filter(([c]) => !process.argv[4] || process.argv[4] === c).map((c) => [...size, ...c]))) {
   const page = await open(w, h, !!touch);
   await page.evaluate(() => {
     const send = (el, type, x, y, id) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, button: 0, pointerType: 'touch', clientX: x, clientY: y }));
@@ -815,9 +815,13 @@ for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]
       view.setPointerCapture = () => {};
       if (!down) { send(view, 'pointerdown', 150, 400, 7); down = true; }
       send(view, 'pointermove', 150 + 64 * Math.max(-1, Math.min(1, r.bearing * 2)), 400, 7);
-      const want = r.kind === 'cluster' ? leg === 'drop' : held || r.miss < 4 || (r.miss > was && was < 14);
+      const want = r.kind === 'rockets' ? r.worthIt && !!window.held?.done && !held : r.kind === 'cluster' ? leg === 'drop' : held || r.miss < 4 || (r.miss > was && was < 14);
       if (want !== held) { send(drop, want ? 'pointerdown' : 'pointerup', w - 60, h - 120, 8); held = want; }
       was = r.miss;
+      if (r.kind !== 'rockets') return;
+      const prey = c.querySelector('.prey');
+      if (r.worthIt && !window.held) { const step = r.step; r.step = () => []; window.held = { go: () => { r.step = step; window.held.done = true; } }; } // time stands still
+      else if (window.held && !window.held.half && prey.style.display === '' && prey.innerText.toLowerCase() === r.lock?.name.toLowerCase()) { const b = prey.getBoundingClientRect(); Object.assign(window.held, { half: parseFloat(prey.style.getPropertyValue('--half')), mid: [b.x, b.y] }); }
     };
     const { innerWidth: w, innerHeight: h } = window;
     hands();
@@ -825,14 +829,21 @@ for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]
   await page.play(id);
   await page.waitForFunction(() => window.legs.has('in'), null, { timeout: 90000 });
   await page.screenshot({ path: `${shots}${id}-${w}-in.png` });
-  const bad = await page.evaluate(() => {
-    const box = (q) => { const e = document.querySelector(q); return e && getComputedStyle(e).display !== 'none' ? e.getBoundingClientRect() : null; }, hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const bad = await page.evaluate((m) => {
+    const r = window.strike, box = (q) => { const e = document.querySelector(q); return e && getComputedStyle(e).display !== 'none' ? e.getBoundingClientRect() : null; }, hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     const drop = box('.drop'), tell = box('.tell'), low = box('.strike .bottom strong'), said = box('.caption'), racks = box('.racks'), breeze = box('.breeze'), top = box('.strike .top');
-    return [drop.width < 80 && 'small button', hit(drop, low) && 'button over the count', hit(drop, tell) && 'button over the order', hit(tell, low) && 'order over the count', hit(said, tell) && 'caption over the order', (hit(racks, tell) || hit(racks, drop) || hit(racks, low)) && 'canisters over something', (hit(breeze, tell) || hit(breeze, drop) || hit(breeze, said) || hit(breeze, top)) && 'wind over something',
+    return [drop.width < 80 && 'small button', hit(drop, low) && 'button over the count', hit(drop, tell) && 'button over the order', hit(tell, low) && 'order over the count', hit(said, tell) && 'caption over the order', (hit(racks, tell) || hit(racks, drop) || hit(racks, low)) && 'canisters over something', m === 'lock' && document.querySelectorAll('.racks > :not([style*=none])').length !== r.loads && 'wrong number of salvos', (hit(breeze, tell) || hit(breeze, drop) || hit(breeze, said) || hit(breeze, top)) && 'wind over something',
       (drop.right > innerWidth || low.bottom > innerHeight) && 'off the screen', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
-  });
+  }, most);
   assert.deepEqual(bad, []);
-  await page.waitForFunction((m) => { const r = window.strike; return m === 'mid' ? r.burst > 16 : m === 'dash' ? r.arrived.size > 0 || r.over : r.bots.filter((b) => r.mad(b)).length > 2 || r.over; }, most, { timeout: 90000 });
+  if (most === 'lock') {
+    // Corners around whatever they have found, on the thing itself and with its name. Everything holds still for the picture.
+    await page.waitForFunction(() => window.held?.half, null, { timeout: 90000 });
+    await page.screenshot({ path: `${shots}${id}-${w}-found.png` });
+    const { half, mid } = await page.evaluate(() => { const { held } = window; held.go(); return { half: held.half, mid: held.mid }; });
+    assert.ok(half >= 17 && mid[0] > 0 && mid[0] < w && mid[1] > 60 && mid[1] < h - 150, `corners of ${half} at ${mid}`);
+  }
+  await page.waitForFunction((m) => { const r = window.strike; return m === 'lock' ? r.hits > 1 || r.over : m === 'mid' ? r.burst > 16 : m === 'dash' ? r.arrived.size > 0 || r.over : r.bots.filter((b) => r.mad(b)).length > 2 || r.over; }, most, { timeout: 90000 });
   await page.screenshot({ path: `${shots}${id}-${w}-${most}.png` });
   await page.waitForFunction(() => window.verdict, null, { timeout: 90000 });
   await page.screenshot({ path: `${shots}${id}-${w}-end.png` });

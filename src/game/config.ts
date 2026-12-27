@@ -201,6 +201,24 @@ export const GAS: Record<DifficultyId, Flown & { from: number; gap: number; drif
 };
 
 /**
+ * Eagle 110mm Rocket Pods: `ring` is how wide the area is that the pods look at, `loads` how many salvos of
+ * six rockets she has (3 in Helldivers 2, and 4 with the bigger weapons bay), `swing` how far to the side of each
+ * other the three marks stand (meters). `lines` are the marks she comes to and what stands beside each, which is
+ * larger; `near` is how close, in parts of the ring: below 1 the two fit in it together.
+ */
+export const ROCKETS: Record<DifficultyId, Flown & { ring: number; loads: number; swing: number; near: number; lines: [BotKind, 'rock' | 'wreck' | 'mech' | null][][] }> = {
+  recruit: { seconds: Infinity, speed: 34, turn: 1, radius: 5, ring: 12.5, loads: 4, swing: 6, near: 0.95, bots: { trooper: 11, berserker: 2, devastator: 2, hulk: 1, tank: 2 }, lines: [
+    [['tank', null], ['hulk', 'mech'], ['tank', 'rock']], [['tank', null], ['tank', 'rock'], ['hulk', 'mech']], [['tank', null], ['hulk', 'rock'], ['tank', 'wreck']],
+  ] },
+  standard: { seconds: 21, speed: 39, turn: 1.1, radius: 4.8, ring: 12, loads: 3, swing: 7.5, near: 0.78, bots: { trooper: 12, berserker: 3, devastator: 3, hulk: 1, tank: 1, factory: 1 }, lines: [
+    [['tank', 'rock'], ['hulk', 'mech'], ['factory', null]], [['hulk', 'mech'], ['tank', 'wreck'], ['factory', 'rock']], [['tank', 'wreck'], ['factory', 'rock'], ['hulk', 'mech']],
+  ] },
+  veteran: { seconds: 18, speed: 46, turn: 1.25, radius: 4.5, ring: 11.5, loads: 3, swing: 9, near: 0.68, bots: { trooper: 13, berserker: 4, devastator: 4, hulk: 1, tank: 1, factory: 1 }, lines: [
+    [['hulk', 'mech'], ['tank', 'rock'], ['factory', 'rock']], [['tank', 'wreck'], ['hulk', 'mech'], ['factory', 'rock']], [['factory', 'rock'], ['tank', 'wreck'], ['hulk', 'mech']],
+  ] },
+};
+
+/**
  * Orbital Railcannon: who is down there, on each level. `closest` is
  * how near in size the runner-up may come to the largest (1 would be the same).
  */
@@ -457,7 +475,7 @@ export const FLYBY: Record<DifficultyId, { seconds: number; speed: number; takes
 /** A squad has done its job, and wants to go home, after this many calls. */
 export const EXTRACT_AFTER = 8;
 /** Which ammunition a stratagem uses up when the Eagle flies it. */
-export const EAGLES: Record<string, AmmoId> = { airstrike: 'airstrike', cluster: 'cluster', smoke: 'smoke', gas: 'gas', bomb500: 'heavy' };
+export const EAGLES: Record<string, AmmoId> = { airstrike: 'airstrike', cluster: 'cluster', smoke: 'smoke', gas: 'gas', rocketpods: 'rockets', bomb500: 'heavy' };
 /** Calls after the Eagle's last flight that she comes home to be loaded again. */
 export const HOME_AFTER = 1;
 /** And at least this many calls after she was last loaded, however often she flies. She remembers all she dropped. */

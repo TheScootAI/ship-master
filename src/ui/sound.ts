@@ -626,6 +626,10 @@ export function play(e: GameEvent, step = 0): void {
     case 'canister': tone(190, 80, 0, 0.07, 'square', 0.16); return rush(3200, 1200, 0, 0.05, 0.16);
     case 'canister-open': rush(9000, 2600, 0, 0.06, 0.4); return tone(720, 240, 0, 0.05, 'square', 0.08); // a crack in the air
     case 'bomblet': { const k = 0.8 + Math.random() * 0.5; rush(3600 * k, 120, 0, 0.2, 0.26); return tone(150 * k, 46, 0, 0.1, 'square', 0.12); }
+    case 'lock': return tone(1180, 1180, 0, 0.045, 'square', 0.05);
+    case 'lock-junk': [0, 0.11].forEach((t) => tone(247, 233, t, 0.085, 'square', 0.13)); return; // the pods are happy, nobody else is
+    case 'rocket-hit': { const k = 0.85 + Math.random() * 0.35; rush(4200 * k, 60, 0, 0.75, 0.5); return tone(120 * k, 30, 0, 0.35, 'square', 0.2); }
+    case 'junk-hit': rush(1500, 90, 0.02, 1.5, 0.5); return [0.12, 0.27, 0.36, 0.55, 0.8].forEach((t) => rush(900, 200, t, 0.09, 0.28)); // and then it all comes down
     case 'mind-divers': [0, 0.1, 0.2].forEach((t) => tone(330, 330, t, 0.07, 'square', 0.16)); return;
     case 'smoke-hit': rush(700, 70, 0, 0.22, 0.4); tone(120, 45, 0, 0.16, 'square', 0.16); return rush(3800, 1400, 0.05, 2.2, 0.12); // a thump, and a long hiss
     case 'gas-hit': rush(900, 70, 0, 0.3, 0.5); tone(105, 38, 0, 0.25, 'square', 0.2); rush(5600, 2100, 0.05, 3.4, 0.16); return tone(240, 90, 0.1, 1.2, 'sine', 0.08);
