@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal or frank a screen width (390, 844, 1440) to run only that one.
+// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -747,6 +747,55 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
   assert.ok(said.some((s) => s.startsWith('Eagle-1')), 'Eagle-1 never spoke');
   assert.deepEqual(page.errors, []);
   console.log(`ok  eagle ${w}x${h}: ${await page.evaluate(() => window.verdict)} ${said.join(' | ')}`);
+  await page.context().close();
+}
+
+// 3e4. The cluster bomb, smoke and gas: one thumb steers, and the other holds the button down for as long as it should.
+for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]) => run('eagles') && (!process.argv[3] || +process.argv[3] === w)).flatMap((size) => [['cluster', 'mid'], ['smoke', 'dash'], ['gas', 'mad']].filter(([c]) => !process.argv[4] || process.argv[4] === c).map((c) => [...size, ...c]))) {
+  const page = await open(w, h, !!touch);
+  await page.evaluate(() => {
+    const send = (el, type, x, y, id) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, button: 0, pointerType: 'touch', clientX: x, clientY: y }));
+    window.legs = new Set(); window.said = new Set(); window.tells = new Set();
+    let down = false, held = false, was = Infinity;
+    const hands = () => {
+      requestAnimationFrame(hands);
+      const c = document.querySelector('.console.away .cockpit'), v = document.querySelector('.console.away .verdict'), caption = document.querySelector('.caption'), r = window.strike;
+      if (caption) window.said.add(caption.textContent);
+      if (v) window.verdict = v.innerText.replace(/\s+/g, ' ');
+      if (v && r) window.score = r.result.score;
+      if (!c?.dataset.leg || !r) return;
+      const view = document.querySelector('.strike'), drop = c.querySelector('.drop'), { leg } = c.dataset;
+      window.legs.add(leg); window.tells.add(c.querySelector('.tell').textContent);
+      view.setPointerCapture = () => {};
+      if (!down) { send(view, 'pointerdown', 150, 400, 7); down = true; }
+      send(view, 'pointermove', 150 + 64 * Math.max(-1, Math.min(1, r.bearing * 2)), 400, 7);
+      const want = r.kind === 'cluster' ? leg === 'drop' : held || r.miss < 4 || (r.miss > was && was < 14);
+      if (want !== held) { send(drop, want ? 'pointerdown' : 'pointerup', w - 60, h - 120, 8); held = want; }
+      was = r.miss;
+    };
+    const { innerWidth: w, innerHeight: h } = window;
+    hands();
+  });
+  await page.play(id);
+  await page.waitForFunction(() => window.legs.has('in'), null, { timeout: 90000 });
+  await page.screenshot({ path: `${shots}${id}-${w}-in.png` });
+  const bad = await page.evaluate(() => {
+    const box = (q) => { const e = document.querySelector(q); return e && getComputedStyle(e).display !== 'none' ? e.getBoundingClientRect() : null; }, hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const drop = box('.drop'), tell = box('.tell'), low = box('.strike .bottom strong'), said = box('.caption'), racks = box('.racks'), breeze = box('.breeze'), top = box('.strike .top');
+    return [drop.width < 80 && 'small button', hit(drop, low) && 'button over the count', hit(drop, tell) && 'button over the order', hit(tell, low) && 'order over the count', hit(said, tell) && 'caption over the order', (hit(racks, tell) || hit(racks, drop) || hit(racks, low)) && 'canisters over something', (hit(breeze, tell) || hit(breeze, drop) || hit(breeze, said) || hit(breeze, top)) && 'wind over something',
+      (drop.right > innerWidth || low.bottom > innerHeight) && 'off the screen', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  await page.waitForFunction((m) => { const r = window.strike; return m === 'mid' ? r.burst > 16 : m === 'dash' ? r.arrived.size > 0 || r.over : r.bots.filter((b) => r.mad(b)).length > 2 || r.over; }, most, { timeout: 90000 });
+  await page.screenshot({ path: `${shots}${id}-${w}-${most}.png` });
+  await page.waitForFunction(() => window.verdict, null, { timeout: 90000 });
+  await page.screenshot({ path: `${shots}${id}-${w}-end.png` });
+  await page.locator('.last-run').waitFor({ timeout: 30000 });
+  const said = await page.evaluate(() => [...window.said]), score = await page.evaluate(() => window.score);
+  assert.ok(said.some((s) => s.startsWith('Eagle-1')), 'Eagle-1 never spoke');
+  assert.ok(score > 0.25, `${id} scored ${score}`);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  ${id} ${w}x${h}: ${await page.evaluate(() => window.verdict)} (${score.toFixed(2)}) ${said.join(' | ')} / ${(await page.evaluate(() => [...window.tells])).join(' | ')}`);
   await page.context().close();
 }
 

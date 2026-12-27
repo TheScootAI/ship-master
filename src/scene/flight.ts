@@ -112,9 +112,9 @@ export class Flight {
     const hull = new T.Mesh(eagle1Shape({ racks: true }), skin);
     this.jet.add(hull);
     const flame = new T.MeshBasicNodeMaterial({ ...adding, side: T.DoubleSide });
-    flame.colorNode = Fn(() => { // hot at the nozzle, thinning out behind, with the bright knots of a jet exhaust
-      const back = uv().y.oneMinus(), off = uv().x.sub(0.5).abs().mul(2), wide = back.mul(0.5).add(0.32);
-      const body = float(1).sub(smoothstep(0, 1, off.div(wide))).mul(back.oneMinus().pow(2.6)), knots = back.mul(34).sub(time.mul(3)).sin().mul(0.22).add(0.9);
+    flame.colorNode = Fn(() => { // hot at the nozzle, thinning out behind, with the bright knots of a jet exhaust. Seen edge-on its corners can lie far outside 0 to 1, which once lit up the whole picture for a frame
+      const back = uv().y.oneMinus().clamp(0, 1), off = uv().x.sub(0.5).abs().mul(2), wide = back.mul(0.5).add(0.32);
+      const body = float(1).sub(smoothstep(0, 1, off.div(wide))).mul(back.oneMinus().max(0).pow(2.6)), knots = back.mul(34).sub(time.mul(3)).sin().mul(0.22).add(0.9);
       return vec3(2.6, 0.95, 0.28).mul(body).mul(knots).add(vec3(2, 1.8, 1.5).mul(body.pow(5))).mul(mx_noise_float(vec2(time.mul(22), back.mul(3))).mul(0.25).add(1));
     })();
     const plume = new T.PlaneGeometry(1.35, 7).translate(0, -3.5, 0).rotateX(-Math.PI / 2); // uv.y 1 at the nozzle
@@ -126,8 +126,8 @@ export class Flight {
     }
     const mist = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
     mist.fragmentNode = Fn(() => {
-      const back = uv().y.oneMinus(), off = uv().x.sub(0.5).abs().mul(2);
-      return vec4(vec3(1.15, 1.1, 1.05), float(1).sub(smoothstep(0.1, 1, off)).mul(back.oneMinus().pow(1.7)).mul(smoothstep(0, 0.03, back)).mul(0.6));
+      const back = uv().y.oneMinus().clamp(0, 1), off = uv().x.sub(0.5).abs().mul(2);
+      return vec4(vec3(1.15, 1.1, 1.05), float(1).sub(smoothstep(0.1, 1, off)).mul(back.oneMinus().max(0).pow(1.7)).mul(smoothstep(0, 0.03, back)).mul(0.6));
     })();
     const line = new T.PlaneGeometry(0.55, 34).translate(0, -17, 0).rotateX(-Math.PI / 2);
     for (const x of [WING.tip.x, -WING.tip.x]) for (const roll of [0, Math.PI / 2]) {
@@ -164,7 +164,7 @@ export class Flight {
     pillar.fragmentNode = Fn(() => {
       const off = uv().x.sub(0.5).abs().mul(2), up = uv().y, pulse = up.mul(26).sub(time.mul(5)).sin().mul(0.16).add(0.9);
       const body = off.oneMinus().max(0); // hides the bright sky behind it, or it would wash out to pink
-      return vec4(vec3(2.4, 0.07, 0.03).add(vec3(2.4, 1.1, 0.7).mul(body.pow(6))).mul(pulse), smoothstep(0, 0.55, body).mul(up.oneMinus().pow(1.1)).mul(0.95));
+      return vec4(vec3(2.4, 0.07, 0.03).add(vec3(2.4, 1.1, 0.7).mul(body.pow(6))).mul(pulse), smoothstep(0, 0.55, body).mul(up.oneMinus().max(0).pow(1.1)).mul(0.95));
     })();
     this.beam = new T.Mesh(new T.PlaneGeometry(1, 190).translate(0, 95, 0), pillar);
     const pool = new T.MeshBasicNodeMaterial({ ...adding, depthTest: false });

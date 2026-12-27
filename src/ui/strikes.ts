@@ -111,7 +111,7 @@ export const STRIKES: Record<StrikeKind, Words> = {
     verdict: (r) => {
       const { gassed, friendly } = r.gas!, off = r.eagle!.off;
       if (off === null) return { title: 'Never dropped', line: 'Eagle-1 is flying home with the windows open.' };
-      return { title: gassed >= r.total * 0.9 ? 'Total confusion' : gassed >= r.total * 0.5 ? 'Mostly confused' : gassed ? 'A bit of a smell' : 'Fresh air',
+      return { title: gassed >= r.total * 0.65 ? 'Total confusion' : gassed >= r.total * 0.4 ? 'Mostly confused' : gassed ? 'A bit of a smell' : 'Fresh air',
         line: r.burned.length ? `The wind blew it over ${names(r.burned)}.` : friendly ? `${friendly} of them ${friendly === 1 ? 'was' : 'were'} shot by a friend.` : 'The wind had other plans.' };
     },
   },

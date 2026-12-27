@@ -27,6 +27,7 @@ interface Props { game: Game; field: Battlefield; paused: boolean; onPause: () =
 
 /** The gunship monitor, filling the screen. Slide to steer the laser; tap for everything else. */
 export function StrikeView({ game, field, paused, onPause }: Props) {
+  Object.assign(window, { strike: game.run }); // for tests/browser.mjs, which has to know where to fly
   const root = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);

@@ -100,7 +100,7 @@ export class Hangar {
 
     const burn = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
     burn.colorNode = Fn(() => { // white at the nozzle, orange below, never still
-      const down = uv().y.oneMinus(), off = uv().x.sub(0.5).abs().mul(2), rush = mx_noise_float(vec2(uv().x.mul(5), down.mul(4).sub(time.mul(11)))).mul(0.35);
+      const down = uv().y.oneMinus().clamp(0, 1), off = uv().x.sub(0.5).abs().mul(2), rush = mx_noise_float(vec2(uv().x.mul(5), down.mul(4).sub(time.mul(11)))).mul(0.35);
       const body = smoothstep(down.mul(0.45).add(0.36), 0, off.add(rush.mul(down))).mul(down.oneMinus().max(0).pow(1.5));
       return vec3(2.6, 0.85, 0.2).mul(body).add(vec3(2.6, 2.3, 1.9).mul(body.pow(3)));
     })();

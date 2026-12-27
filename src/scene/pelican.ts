@@ -257,7 +257,7 @@ export class Pelican {
     this.group.add(this.gun);
     const flame = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide });
     flame.colorNode = Fn(() => { // orange at the mouth, then a thin violet jet
-      const down = uv().y.oneMinus(), off = uv().x.sub(0.5).abs().mul(2), wide = down.mul(-0.55).add(0.8);
+      const down = uv().y.oneMinus().clamp(0, 1), off = uv().x.sub(0.5).abs().mul(2), wide = down.mul(-0.55).add(0.8);
       const body = float(1).sub(smoothstep(0, 1, off.div(wide))).mul(down.oneMinus().pow(1.5)), knots = down.mul(30).sub(time.mul(4)).sin().mul(0.25).add(0.9);
       const flicker = mx_noise_float(vec2(time.mul(24), down.mul(3))).mul(0.3).add(1);
       return vec3(2.8, 1.15, 0.35).mul(body.pow(1.4)).mul(down.mul(-3.4).exp()).add(vec3(0.62, 0.42, 1.7).mul(body.pow(2.2)).mul(knots)).add(vec3(1.6, 1.4, 1.7).mul(body.pow(7))).mul(flicker).mul(this.thrust);
