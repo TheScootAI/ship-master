@@ -30,12 +30,15 @@ const PLAN: [string, string, string, number][] = [
   ['A/MG-43 Machine Gun Sentry', 'blue', '↓↑→→↑', 90], // not in the plan: from the Helldivers Wiki
   ['A/ARC-3 Tesla Tower', 'blue', '↓↑→↑←→', 120], // the same
   ['MD-6 Anti-Personnel Minefield', 'blue', '↓←↑→', 120], // the same
+  ['MD-I4 Incendiary Mines', 'blue', '↓←←↓', 120],
+  ['MD-8 Gas Mines', 'blue', '↓←←→', 120],
+  ['MD-17 Anti-Tank Mines', 'blue', '↓←↑↑', 120],
 ];
 
 /** Plays until the wanted stratagem is the active request. */
 function gameAsking(id: string): Game {
   const g = new Game('standard', 7);
-  for (let i = 0; i < 24 && g.active.stratagemId !== id; i++) finish(g);
+  for (let i = 0; i < 60 && g.active.stratagemId !== id; i++) finish(g);
   expect(g.active.stratagemId).toBe(id);
   return g;
 }
@@ -55,7 +58,7 @@ describe('stratagem data', () => {
     'reinforce', 'resupply',
     'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'ems', 'airstrike', 'bomb500',
     'machinegun', 'eat', 'supplypack', 'mech', 'frv',
-    'shield', 'sentry', 'tesla', 'mines',
+    'shield', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
     const s = decode([...code].map((c) => A[c]))!;

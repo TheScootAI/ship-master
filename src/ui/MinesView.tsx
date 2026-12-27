@@ -1,5 +1,6 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import type { Game } from '../game/game';
+import type { MineKind } from '../game/config';
 import type { MinesRun } from '../game/mines';
 import type { Silo } from '../scene/silo';
 import { tallyOf } from './mines';
@@ -7,6 +8,14 @@ import { whir } from './sound';
 import { showClock } from './clock';
 
 const SHOWN = 1.1; // seconds a word stays where a mine hit the steel
+
+/** What the monitor calls the job, and what it says about the ones on the floor. */
+const WORDS: Record<MineKind, { title: string; mind: string }> = {
+  mines: { title: 'Fill the mine pod', mind: 'Mind your feet.' },
+  incendiary: { title: 'Load fire mines', mind: 'Nobody smoke.' },
+  gasmines: { title: 'Load gas mines', mind: 'Hold your breath.' },
+  tankmines: { title: 'Load tank mines', mind: 'Mind your toes.' },
+};
 
 interface Props { game: Game; silo: Silo; paused: boolean; onPause: () => void }
 
@@ -59,15 +68,15 @@ export function MinesView({ game, silo, paused, onPause }: Props) {
   };
 
   const run = kept.current = game.mines ?? kept.current; // stays up while the view fades
-  const r = run?.result, said = run?.ended ? tallyOf(run.result) : null, fell = run?.dropped.at(-1);
+  const words = WORDS[run?.what ?? 'mines'], r = run?.result, said = run?.ended ? tallyOf(run.result) : null, fell = run?.dropped.at(-1);
   const oops = !!run && !!fell && run.time - fell.time < SHOWN, m = missed.current;
-  const hint = !run || run.shutAt < Infinity ? '' : r!.dropped ? `${r!.dropped} loose on the floor. Mind your feet.` : 'Tap the empty holes as they come by.';
+  const hint = !run || run.shutAt < Infinity ? '' : r!.dropped ? `${r!.dropped} loose on the floor. ${words.mind}` : 'Tap the empty holes as they come by.';
   return (
-    <div className="bench mines" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Fill the mine pod" onPointerDown={tap}>
+    <div className="bench mines" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label={words.title} onPointerDown={tap}>
       <div className="glass" aria-hidden="true" />
       {oops && m && !said && <span key={m.n} className="call bad" aria-hidden="true" style={{ left: `${Math.max(56, Math.min(innerWidth - 56, m.x))}px`, top: `${m.y - 60}px` }}>Dropped it!</span>}
       <div className="top" ref={top}>
-        <strong>Fill the mine pod</strong>
+        <strong>{words.title}</strong>
         <span className="clock"><b ref={clock}>0.0</b> s</span>
         <button type="button" onClick={onPause}>Pause</button>
         <span className="time"><span ref={bar} /></span>

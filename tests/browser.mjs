@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
 // Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal or frank a screen width (390, 844, 1440) to run only that one.
+// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'ems', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'ems', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true, chrome = browser, level = null) {
@@ -1042,10 +1042,12 @@ for (const [w, h, oops] of [[390, 763, 0], [320, 568, 1]].filter(([w]) => run('w
 }
 
 // 3j. Filling the mine pod: every empty hole is tapped where it is on the picture, and on the small phone the steel once too.
-for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 1], [1440, 900, 0, 0]].filter(([w]) => run('mines') && (!process.argv[3] || +process.argv[3] === w))) {
-  const page = await open(w, h, !!touch), name = `${shots}mines-${w}x${h}`;
-  await page.play('mines');
+const minefields = [['mines', 48, 390, 763, 1, 0], ['mines', 48, 320, 568, 1, 1], ['mines', 48, 844, 390, 1, 1], ['mines', 48, 1440, 900, 0, 0], ['incendiary', 48, 390, 763, 1, 1], ['gasmines', 48, 390, 763, 1, 1], ['tankmines', 18, 390, 763, 1, 1], ['tankmines', 18, 320, 568, 1, 0]];
+for (const [kind, all, w, h, touch, oops] of minefields.filter(([k, , w]) => run('mines') && (!process.argv[3] || +process.argv[3] === w) && (!process.argv[4] || process.argv[4] === k))) {
+  const page = await open(w, h, !!touch), name = `${shots}${kind}-${w}x${h}`;
+  await page.play(kind);
   await page.waitForFunction(() => window.mineroom?.mines?.open && getComputedStyle(document.querySelector('.bench.mines')).opacity === '1', null, { timeout: 60000 });
+  assert.ok(Math.abs((await page.mid('.bench.mines .top strong'))[1] - (await page.mid('.bench.mines .top button'))[1]) < 12, 'the title pushes Pause to a second line');
   const bad = await page.evaluate(() => {
     const low = document.querySelector('.bench.mines .bottom').getBoundingClientRect();
     return [low.bottom > innerHeight && 'count off the screen', low.height > 60 && 'hint too tall', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
@@ -1084,10 +1086,10 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
   await page.screenshot({ path: `${name}-end.png` });
   await page.locator('.last-run').waitFor({ timeout: 30000 });
   const said = await page.locator('.last-run').innerText();
-  assert.match(said, /48 of 48 mines/);
+  assert.ok(said.includes(`${all} of ${all} mines`), said);
   assert.deepEqual(page.errors, []);
   await page.screenshot({ path: `${name}-sheet.png` });
-  console.log(`ok  mines ${w}x${h}: ${verdict}. ${said} ${taps} taps, holes from ${Math.round(smallest)} pixels`);
+  console.log(`ok  ${kind} ${w}x${h}: ${verdict}. ${said} ${taps} taps, holes from ${Math.round(smallest)} pixels`);
   await page.context().close();
 }
 

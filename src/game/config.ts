@@ -306,6 +306,20 @@ export const MINES: Record<DifficultyId, { seconds: number; turn: number; empty:
   standard: { seconds: 24, turn: 7.5, empty: 6, backs: 0 },
   veteran: { seconds: 22, turn: 6.2, empty: 7, backs: 2 },
 };
+/** Eighteen big ones instead of forty-eight, three to a panel, so everything goes faster. */
+export const TANK_MINES: typeof MINES = {
+  recruit: { seconds: Infinity, turn: 7.5, empty: 2, backs: 0 },
+  standard: { seconds: 15, turn: 5.6, empty: 3, backs: 0 },
+  veteran: { seconds: 12, turn: 4.4, empty: 3, backs: 1 },
+};
+export type MineKind = 'mines' | 'incendiary' | 'gasmines' | 'tankmines';
+/** The minefields, by the id of their stratagem: how many holes across and down in a panel. The counts are those of Helldivers 2. */
+export const MINE_PODS: Record<MineKind, { columns: number; rows: number; rules: typeof MINES }> = {
+  mines: { columns: 2, rows: 4, rules: MINES },
+  incendiary: { columns: 2, rows: 4, rules: MINES },
+  gasmines: { columns: 2, rows: 4, rules: MINES },
+  tankmines: { columns: 1, rows: 3, rules: TANK_MINES },
+};
 
 /**
  * Loading a fresh clone's memories: seconds the clone will hold still (they only run while a memory

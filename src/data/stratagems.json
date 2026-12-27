@@ -20,5 +20,8 @@
   { "id": "shield", "name": "FX-12 Shield Generator Relay", "beam": "blue", "pod": "green", "code": ["down", "down", "left", "right", "left", "right"], "cooldown": 90, "fallTime": 4, "blastRadius": 0.02, "minigame": "pedal", "icon": "shield-generator-relay.svg" },
   { "id": "sentry", "name": "A/MG-43 Machine Gun Sentry", "beam": "blue", "pod": "green", "code": ["down", "up", "right", "right", "up"], "cooldown": 90, "fallTime": 4, "blastRadius": 0.02, "minigame": "drill", "icon": "machine-gun-sentry.svg" },
   { "id": "tesla", "name": "A/ARC-3 Tesla Tower", "beam": "blue", "pod": "green", "code": ["down", "up", "right", "up", "left", "right"], "cooldown": 120, "fallTime": 4, "blastRadius": 0.02, "minigame": "wire", "icon": "tesla-tower.svg" },
-  { "id": "mines", "name": "MD-6 Anti-Personnel Minefield", "beam": "blue", "pod": "green", "code": ["down", "left", "up", "right"], "cooldown": 120, "fallTime": 4, "blastRadius": 0.12, "minigame": "mines", "icon": "anti-personnel-minefield.svg" }
+  { "id": "mines", "name": "MD-6 Anti-Personnel Minefield", "beam": "blue", "pod": "green", "code": ["down", "left", "up", "right"], "cooldown": 120, "fallTime": 4, "blastRadius": 0.12, "minigame": "mines", "icon": "anti-personnel-minefield.svg" },
+  { "id": "incendiary", "name": "MD-I4 Incendiary Mines", "beam": "blue", "pod": "green", "code": ["down", "left", "left", "down"], "cooldown": 120, "fallTime": 4, "blastRadius": 0.12, "minigame": "mines", "icon": "incendiary-mines.svg" },
+  { "id": "gasmines", "name": "MD-8 Gas Mines", "beam": "blue", "pod": "green", "code": ["down", "left", "left", "right"], "cooldown": 120, "fallTime": 4, "blastRadius": 0.12, "minigame": "mines", "icon": "gas-mines.svg" },
+  { "id": "tankmines", "name": "MD-17 Anti-Tank Mines", "beam": "blue", "pod": "green", "code": ["down", "left", "up", "up"], "cooldown": 120, "fallTime": 4, "blastRadius": 0.12, "minigame": "mines", "icon": "anti-tank-mines.svg" }
 ]
