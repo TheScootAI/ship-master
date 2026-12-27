@@ -182,7 +182,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'relay-away': { const { charge } = game.pedal!.result; return say('ship', !charge ? 'noshield' : charge < LASTS ? 'halfshield' : 'shielded'); }
     case 'gary-up': return soon(game, game.stash!, 0.55, () => { say('gary', 'wake', Rank.Alert); say('gary', 'hunt'); });
     case 'label-cloud': return say('gary', 'cloud', Rank.Alert);
-    case 'label-read': return say('gary', `see${game.stash!.held!.filling!}`, Rank.Alert);
+    case 'label-read': { const s = game.stash!.held; return s ? say('gary', `see${s.filling!}`, Rank.Alert) : undefined; } // a quick thumb has it in the gun by now
     case 'label-bare': return say('gary', 'seebare', Rank.Alert);
     case 'misfire': { const { stash } = game, what = stash!.went.at(-1)!, first = stash!.went.length === stash!.carried; return soon(game, stash!, 0.75, () => { say('gary', `boom${what}`, Rank.Alert); if (first) say('gary', 'oops'); }); }
     case 'right-one': return say('gary', 'right', Rank.Alert);

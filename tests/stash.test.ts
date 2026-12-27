@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { LABEL, LEGIBLE, OPENS, StashRun, type StashEvent } from '../src/game/stash';
 import { STASH, type DifficultyId } from '../src/game/config';
 import { Finder } from './finder';
+import { Game } from '../src/game/game';
+import { comment } from '../src/ui/voice';
 
 const LEVELS: DifficultyId[] = ['recruit', 'standard', 'veteran'];
 const play = (r: StashRun, careless = false, seconds = 120): StashEvent[] => { const f = new Finder(r, careless), seen: StashEvent[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { f.step(); seen.push(...r.step()); } return seen; };
@@ -64,6 +66,15 @@ describe('the smoke desk', () => {
     if (r.held?.filling !== 'smoke') { r.take(smoke()!); tick(r, 0.6); }
     r.load(); expect(tick(r, 1)).toContain('right-one'); tick(r, 60); expect(r.fired).toBeNull();
     r.press(); expect(tick(r, 9)).toEqual(expect.arrayContaining(['smoke-fired', 'smoke-lands', 'smoke-told'])); expect(r.over).toBe(true); expect(r.result.fired).toBe('smoke');
+  });
+  it('goes on when a quick thumb loads or puts back a shell in the moment its label is clean', () => {
+    for (const quick of ['load', 'putBack'] as const) {
+      const r = ready('recruit', 3), g = new Game('recruit', 3); g.stash = r;
+      r.take(r.shells.find((s) => s.is === 'shelf')!); tick(r, 0.6); clean(r); r[quick]();
+      const events = r.step();
+      expect(events).toContain('label-read'); expect(r.held).toBeNull();
+      expect(() => events.forEach((e) => comment(e, g))).not.toThrow();
+    }
   });
   it('ends on time, whatever nobody does', () => {
     for (const level of ['standard', 'veteran'] as const) for (let seed = 1; seed <= 20; seed++) {
