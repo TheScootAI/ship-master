@@ -1,0 +1,9 @@
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2">
+  <desc>Eagle Fly-By. Drawn for Ship Master; the jet and frame are after the Eagle Airstrike icon traced by Dogo314</desc>
+  <g transform="translate(-276 -306)">
+    <path style="fill:#190301" d="M276 306h256v256H276z"/>
+    <path d="M302 506C366 492 440 440 424 378C410 328 334 330 328 382C324 424 376 444 424 480" style="fill:none;stroke:#ffe;stroke-width:14;stroke-linecap:round"/>
+    <g transform="translate(448 480) scale(.62) translate(-420 -452)"><path d="M327 490l-15-27 85-36 36-85 27 15v112l29 29 7 28-28-7-29-29zM360 390l16-48 12 12v64h-64l-12-12z" style="fill:#dc6455;stroke:#190301;stroke-width:14;paint-order:stroke"/></g>
+    <path d="M276 306h256v256H276zM290 320v228h228V320z" style="fill:#dc6455"/>
+  </g>
+</svg>

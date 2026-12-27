@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SHARED, SQUAD } from '../src/game/config';
 import { FLEETS, Game } from '../src/game/game';
 import { MAKES } from '../src/game/pelican';
+import { Ace } from './ace';
 import { Clerk } from './clerk';
 import { Packer } from './packer';
 import { STRATAGEMS, byId, decode, type Arrow } from '../src/game/stratagems';
@@ -22,6 +23,7 @@ const PLAN: [string, string, string, number][] = [
   ['Orbital EMS Strike', 'red', '→→←↓', 75], // not in the plan: from the Helldivers Wiki
   ['Orbital Confetti', 'red', '→↓↓↑↑↓↓↑↑', 80], // the same
   ['Orbital Smoke Strike', 'red', '→→↓↑', 75],
+  ['Eagle Fly-By', 'red', '↑↓↓↑↑↓↓↑', 15],
   ['Eagle Airstrike', 'red', '↑→↓→', 15], // not in the plan: the first Eagle, added later
   ['Eagle Cluster Bomb', 'red', '↑→↓↓→', 15], // these three are not in the plan: from the Helldivers Wiki
   ['Eagle Smoke Strike', 'red', '↑→↑↓', 15],
@@ -70,6 +72,7 @@ function finish(g: Game, pick = g.active.stratagemId) {
   byId.get(g.active.stratagemId)!.code.forEach((a) => g.arrow(a));
   g.lock(pick);
   if (g.pack) for (const bot = new Packer(g.pack); g.pack;) { bot.step(); g.advance(1 / 60); } // without a clock it is over when it is packed
+  if (g.flyby) for (const ace = new Ace(g.flyby); g.flyby;) { ace.step(); g.advance(1 / 60); }
   if (g.confetti) for (const clerk = new Clerk(g.confetti); g.confetti;) { clerk.step(); g.advance(1 / 60); }
   while (g.away || g.errorLeft) {
     if (g.clone) { g.clone.grab(0); g.clone.turn(9); g.clone.forget(); } // a recruit has all day, so it waits for you
@@ -81,7 +84,7 @@ describe('stratagem data', () => {
   it('has exactly the ones in the list above', () => expect(STRATAGEMS.length).toBe(PLAN.length));
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply',
-    'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
+    'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
     'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator',
     'shield', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines',
   ]));

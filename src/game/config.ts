@@ -462,6 +462,16 @@ export const CONFETTI: Record<DifficultyId, { seconds: number; cards: number; un
   veteran: { seconds: 27, cards: 5, uncounted: 2, fine: 1 / 12, strike: 1.4, match: 4, fuse: 3.8, green: [0.74, 0.85] },
 };
 
+/**
+ * Eagle Fly-By: seconds until the big finish (Recruit has no clock), how fast she flies (meters a second), how much
+ * morale the squad can take, and how many seconds somebody goes on asking for the same thing.
+ */
+export const FLYBY: Record<DifficultyId, { seconds: number; speed: number; takes: number; waits: number }> = {
+  recruit: { seconds: Infinity, speed: 25, takes: 125, waits: Infinity },
+  standard: { seconds: 32, speed: 27, takes: 205, waits: 8 },
+  veteran: { seconds: 28, speed: 30, takes: 205, waits: 6 },
+};
+
 /** A squad has done its job, and wants to go home, after this many calls. */
 export const EXTRACT_AFTER = 8;
 /** Which ammunition a stratagem uses up when the Eagle flies it. */

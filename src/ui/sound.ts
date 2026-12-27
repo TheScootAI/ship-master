@@ -69,6 +69,11 @@ function tone(freq: number, to: number, at: number, len: number, type: Oscillato
   o.stop(t + len + 0.02);
 }
 
+/** Four divers in gloves: single claps, never quite together. */
+function applause(at: number, len: number, level: number) {
+  for (let t = 0; t < len; t += 0.045 + Math.random() * 0.05) { const from = 900 + Math.random() * 1500; rush(from, from * 0.6, at + t, 0.05, level * (0.5 + Math.random() * 0.5) * Math.min(1, (len - t) * 2.2)); }
+}
+
 /** A rush of air or a rumble: noise through a filter that slides from one pitch to another. */
 function rush(from: number, to: number, at: number, len: number, level: number) {
   if (!ctx || muted) return;
@@ -750,6 +755,21 @@ export function play(e: GameEvent, step = 0): void {
       for (let i = 0; i < 22; i++) { const at = 0.2 + i * 0.1 + Math.random() * 0.08; tone(2100 + Math.random() * 3200, 2000, at, 0.12, 'sine', 0.05 * (1 - i / 26)); }
       return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.24 + i * 0.09, 0.3, 'triangle', 0.15));
     }
+    case 'show-in': case 'finale-in': rush(240, 5200, 0, 0.75, 0.5); rush(7000, 70, 0.7, 1.5, 1); tone(150, 46, 0.72, 1.1, 'sawtooth', 0.12); return tone(1500, 420, 0.6, 1.1, 'triangle', 0.07); // from behind, over your head, and away
+    case 'roll-start': rush(700, 4200, 0, 0.36, 0.3); return rush(4200, 500, 0.36, 0.4, 0.3);
+    case 'too-low': return rush(5200, 90, 0, 0.8, 0.75);
+    case 'fig-roll': case 'fig-loop': case 'fig-eight': case 'fig-climb': case 'fig-buzz': { // a small fanfare that climbs with every different figure in a row, and the squad
+      const base = 392 * 2 ** ([0, 2, 4, 7, 9][Math.min(4, step)] / 12);
+      (e === 'fig-eight' ? [0, 4, 7, 12, 16] : [0, 4, 7]).forEach((n, i, all) => { const f = base * 2 ** (n / 12), last = i === all.length - 1; tone(f, f, i * 0.075, last ? 0.3 : 0.1, 'triangle', 0.15); tone(f, f, i * 0.075, last ? 0.2 : 0.08, 'sawtooth', 0.03); });
+      return applause(0.15, e === 'fig-eight' || e === 'fig-buzz' ? 1.3 : 0.7, 0.16);
+    }
+    case 'fig-again': [0, 0.17].forEach((t, i) => tone(330 - i * 50, 300 - i * 60, t, 0.16, 'sawtooth', 0.05)); return;
+    case 'request': [0, 0.1].forEach((t, i) => tone(740 + i * 250, 800 + i * 260, t, 0.09, 'square', 0.05)); return;
+    case 'request-done': [784, 988, 1175].forEach((f, i) => tone(f, f, 0.24 + i * 0.07, 0.22, 'triangle', 0.13)); return applause(0.2, 1.5, 0.24);
+    case 'show-full': [523, 659, 784, 1047].forEach((f, i) => { tone(f, f, i * 0.09, 0.36, 'triangle', 0.17); tone(f / 2, f / 2, i * 0.09, 0.3, 'sawtooth', 0.04); }); return applause(0.1, 2.2, 0.3);
+    case 'boom': rush(9000, 40, 0, 1.5, 1.2); tone(95, 24, 0, 0.9, 'square', 0.36); return rush(500, 60, 0.35, 1.2, 0.4);
+    case 'flare': rush(1200, 7000, 0, 0.16, 0.34); tone(500, 1500, 0, 0.14, 'sine', 0.06); for (let i = 0; i < 5; i++) tone(2400 + Math.random() * 2600, 2200, 0.16 + i * 0.07, 0.08, 'sine', 0.035); return;
+    case 'show-told': return applause(0, 2.6, step < 0 ? 0.05 : 0.3);
     case 'plates-up': rush(2600, 700, 0, 0.1, 0.22); tone(140, 90, 0.02, 0.08, 'square', 0.12); return tone(1250, 1180, 0.13, 0.06, 'triangle', 0.09); // springs, and the stop
     case 'drill-hit': chatter(4); return clang(430, 0.05, 0.13);
     case 'drill-friend': chatter(4); clang(330, 0.05, 0.13); [0.24, 0.42].forEach((t) => tone(185, 170, t, 0.15, 'sawtooth', 0.15)); return;

@@ -130,6 +130,15 @@ export class Person {
     this.arms[1].top.rotation.set(1.1, 0, 1.15); this.arms[1].low.rotation.set(1.2, 0, -1.9);
   }
 
+  /** A salute to somebody up there, one that reads from behind: the elbow out, and the hand at the helmet. */
+  hail(k = 1): void {
+    this.squat(0, 0.05);
+    this.chest.rotation.set(0.03, 0, 0);
+    this.arms[0].top.rotation.set(0.03, 0, -0.08); this.arms[0].low.rotation.set(0.08, 0, 0);
+    this.arms[1].top.rotation.set(0.25 * k, 0, 0.1 + 1.45 * k); this.arms[1].low.rotation.set(0.15 * k, 0, 2.25 * k);
+    this.head.rotation.set(0, 0, 0);
+  }
+
   /** On a bicycle. `crank` is in half turns, with the left foot down on the odd ones; `effort` 0 to 1; `hurt` 0 to 1 just after a knock on the head; `spent` 0 to 1, over the handlebar. */
   ride(crank: number, effort: number, hurt: number, spent: number, t: number): void {
     const { hips: [up, back], crank: [cy, cz], arm, bar: [by, bz], wide } = BIKE, a = crank * Math.PI, rock = Math.sin(a) * 0.05 * effort, bob = Math.abs(Math.cos(a)) * 0.018 * effort;
@@ -163,6 +172,19 @@ export class Person {
     this.chest.rotation.set(-0.12, Math.sin(t * 3) * 0.1, 0);
     this.arms.forEach((a, i) => { a.top.rotation.set(0.2, 0, (i ? 1 : -1) * (high + 0.3 * up)); a.low.rotation.set(0.35, 0, 0); });
     this.head.rotation.set(-0.12, 0, Math.sin(t * 6) * 0.06);
+  }
+
+  /** Eyes on the sky, and easy. `point` 0 to 1 brings the right arm up at it, and `wave` both of them, so that somebody up there sees it. */
+  watch(t: number, point: number, wave: number): void {
+    const up = Math.abs(Math.sin(t * 5)) * wave, sway = Math.sin(t * 1.3);
+    this.squat(0.02 + 0.05 * (wave - up), 0.11);
+    this.chest.rotation.set(0.04 + 0.05 * point, 0.06 * sway - 0.16 * point, 0.02 * sway);
+    this.arms.forEach((a, i) => {
+      const s = i ? 1 : -1, high = i ? Math.max(point * 0.72, wave) : wave;
+      a.top.rotation.set(0.1 + (i ? 1.9 * point * (1 - wave) : 0), 0, s * (0.13 + 2.45 * wave * high + 0.35 * up + (i ? 0.1 * point : 0)));
+      a.low.rotation.set(0.28 * (1 - high), 0, s * 0.45 * wave * Math.sin(t * 10));
+    });
+    this.head.rotation.set(0, 0, 0.03 * sway);
   }
 
   /** At a table: watching what happens on it, with the hands on the edge. `ears` 0 to 1 puts them over the ears instead, and `duck` 0 to 1 is how far down that goes. */

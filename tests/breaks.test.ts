@@ -9,7 +9,7 @@ const go = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 60; i++
 /** Answers with this stratagem, and its mini-game is over at once: this is about what comes between the calls. */
 function call(g: Game, id: string): void {
   g.lock(id);
-  Object.assign(g, { run: null, load: null, cart: null, drill: null, wire: null, mines: null, clone: null, pack: null, pedal: null, stink: null, race: null, confetti: null, stash: null, waiting: null, unpaid: null, errorLeft: 0 });
+  Object.assign(g, { run: null, load: null, cart: null, drill: null, wire: null, mines: null, clone: null, pack: null, pedal: null, stink: null, race: null, confetti: null, stash: null, flyby: null, waiting: null, unpaid: null, errorLeft: 0 });
 }
 /** What comes now, and it is over at once too. */
 function next(g: Game): 'frank' | 'rearm' | null {
@@ -19,8 +19,8 @@ function next(g: Game): 'frank' | 'rearm' | null {
   return what;
 }
 
-it('knows what every Eagle in the game drops', () => {
-  expect(STRATAGEMS.filter((s) => s.name.startsWith('Eagle')).map((s) => s.id).sort()).toEqual(Object.keys(EAGLES).sort());
+it('knows what every Eagle in the game drops', () => { // which at the Fly-By is nothing
+  expect(STRATAGEMS.filter((s) => s.name.startsWith('Eagle') && s.id !== 'flyby').map((s) => s.id).sort()).toEqual(Object.keys(EAGLES).sort());
 });
 
 describe('the Eagle comes home', () => {
