@@ -516,6 +516,12 @@ export function play(e: GameEvent, step = 0): void {
     case 'cargo-cut': [0, 0.4].forEach((t) => tone(520, 380, t, 0.3, 'square', 0.1)); rush(5200, 900, 0, 0.08, 0.5); return tone(900, 260, 0.1, 1, 'sine', 0.09);
     case 'cargo-crash': rush(2600, 50, 0, 1.4, 0.8); tone(80, 25, 0, 0.8, 'square', 0.32); return [0.2, 0.42, 0.58, 0.68].forEach((t, i) => { rush(4200, 600, t, 0.07, 0.4 - i * 0.07); tone(340 - i * 40, 190, t, 0.07, 'square', 0.12); });
     case 'aboard': [180, 270, 405].forEach((f, i) => tone(f, f * 1.5, i * 0.12, 0.35, 'sawtooth', 0.06)); return rush(300, 1600, 0, 0.6, 0.16); // it wakes up
+    case 'autocannon': rush(3400, 130, 0, 0.12, 0.4); return tone(170, 52, 0, 0.1, 'square', 0.2);
+    case 'tank-gun': rush(6800, 60, 0, 0.75, 0.85); rush(500, 50, 0.05, 0.9, 0.45); tone(120, 26, 0, 0.5, 'square', 0.36); return tone(900, 340, 0.34, 0.07, 'square', 0.05); // the crack, the roll, and the breech
+    case 'flak': rush(5200, 190, 0, 0.2, 0.5); tone(140, 44, 0, 0.16, 'square', 0.22); return rush(2600, 300, 0.24, 0.16, 0.24);
+    case 'flamer': if (Math.random() > 0.3) return; return rush(760 + Math.random() * 300, 260, 0, 0.34, 0.2); // many small breaths make one long roar
+    case 'rifle': rush(5600, 700, 0, 0.045, 0.3); return tone(320, 120, 0, 0.035, 'square', 0.1);
+    case 'deflect': if (Math.random() > 0.6) return; [1, 2.32, 3.9].forEach((k) => tone(520 * k * (0.9 + Math.random() * 0.2), 500 * k, 0.2, 0.2 / k, 'sine', 0.1 / k)); return;
     case 'minigun': rush(4800, 420, 0, 0.055, 0.34); return tone(205, 85, 0, 0.045, 'square', 0.14);
     case 'beat': { // a march: drum on every beat, snare on two and four, and a bass line that turns every eight
       tone(170, 48, 0, 0.16, 'triangle', 0.4);

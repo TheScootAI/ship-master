@@ -10,7 +10,7 @@ import { LaserRun } from '../src/game/laser';
 import { LoadRun } from '../src/game/load';
 import { MinesRun } from '../src/game/mines';
 import { PedalRun } from '../src/game/pedal';
-import { FrvRun, MechRun } from '../src/game/pelican';
+import { BreakthroughRun, EmancipatorRun, FrvRun, IncineratorRun, LumbererRun, MechRun, SupplyFrvRun } from '../src/game/pelican';
 import { PrecisionRun } from '../src/game/precision';
 import { RailRun } from '../src/game/rail';
 import { COMES, fromPlane, RearmRun } from '../src/game/rearm';
@@ -58,6 +58,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   heavy: (seed) => { const r = new HeavyRun('recruit', seed, 'Almo'); return [r, () => { r.stick = Math.max(-1, Math.min(1, r.bearing * 2.5)); if (!r.release) { if (r.miss < 3) r.press(); } else { r.pull(); r.punch(); } }]; },
   ems: (seed) => { const r = new EmsRun('recruit', seed, 'Almo'); return [r, () => tuneIn(r)]; },
   mech: (seed) => { const r = new MechRun('recruit', seed, 'Almo'); return [r, () => deliver(r)]; },
+  ...Object.fromEntries([EmancipatorRun, LumbererRun, BreakthroughRun, SupplyFrvRun, IncineratorRun].map((Run) => [Run.name, (seed: number): [Playable, () => void] => { const r = new Run('recruit', seed, 'Almo'); return [r, () => deliver(r)]; }])),
   frv: (seed) => { const r = new FrvRun('recruit', seed, 'Almo'); return [r, () => deliver(r)]; },
   drill: (seed) => { const r = new DrillRun('recruit', seed, 'Almo'); return [r, () => { const t = r.up.find((q) => !q.diver); if (t) r.shoot(t); }]; },
   mines: (seed) => { const r = new MinesRun('recruit', seed, 'Almo'); return [r, () => { const [h] = r.reachable; if (h) r.place(h); }]; },

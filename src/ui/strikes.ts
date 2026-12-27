@@ -1,4 +1,5 @@
 import type { RunResult, StrikeKind } from '../game/skirmish';
+import { MAKES } from '../game/pelican';
 
 /** "Almo", "Almo and Axeboy", "Almo, UncleBob and Axeboy". */
 const names = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]);
@@ -26,13 +27,14 @@ const kept = (r: RunResult, what: string, good: string, fair: string, poor: stri
   return { ...swept(r, '', '', `${hits} of ${notes} ${what}, best streak ${streak}.`), title: hits >= notes * 0.8 || r.destroyed === r.total ? good : hits >= notes * 0.5 ? fair : poor };
 };
 
-const dropped = (kind: 'mech' | 'frv'): Words['verdict'] => (r) => {
-  const { off, hull, smashed, cut, shotDown } = r.delivery!, m = Math.round(off), mech = kind === 'mech', shot = `${r.destroyed} ${r.destroyed === 1 ? 'bot' : 'bots'} shot down`;
+/** A vehicle and what its new owner is up to, once it stands where it should. */
+const dropped = (title: string, busy: string, mech = false): Words => ({ title, hint: '', burned: 'You flattened', verdict: (r) => {
+  const { off, hull, smashed, cut, shotDown } = r.delivery!, m = Math.round(off), shot = `${r.destroyed} ${r.destroyed === 1 ? 'bot' : 'bots'} shot down`;
   if (smashed) return { title: shotDown ? 'Pelican hit too hard' : 'Out of time', line: mech ? `Frank let go. ${r.diver} got a mech, in several pieces.` : `Frank let go. ${r.diver} got the FRV upside down.` };
   if (r.burned.length) return { title: 'Special delivery', line: `${names(r.burned)} did not look up.` };
   if (cut) return { title: 'Rough landing', line: `${r.diver} says it still ${mech ? 'walks' : 'drives'}.` };
-  return { title: off < 1 ? 'Right on the light' : off < 2.4 ? 'Delivered' : 'Close enough', line: hull < 0.35 ? `${shot}. The Pelican needs a new coat of paint.` : off < 1 ? `${shot}. ${r.diver} is already ${mech ? 'pressing buttons' : 'honking'}.` : `${shot}, ${Math.max(1, m)} m off the light.` };
-};
+  return { title: off < 1 ? 'Right on the light' : off < 2.4 ? 'Delivered' : 'Close enough', line: hull < 0.35 ? `${shot}. The Pelican needs a new coat of paint.` : off < 1 ? `${shot}. ${r.diver} ${busy}.` : `${shot}, ${Math.max(1, m)} m off the light.` };
+} });
 
 /** Everything the screen says about each red strike, and each Pelican delivery. */
 export const STRIKES: Record<StrikeKind, Words> = {
@@ -99,8 +101,13 @@ export const STRIKES: Record<StrikeKind, Words> = {
       return { title, line: missed.length ? `The ${names(them)} did not get the memo.` : `${n} waves, ${Math.round((matches.reduce((a, b) => a + b, 0) / n) * 100)}% on average.` };
     },
   },
-  mech: { title: 'Patriot Exosuit', hint: '', burned: 'You flattened', verdict: dropped('mech') },
-  frv: { title: 'Gunner FRV', hint: '', burned: 'You flattened', verdict: dropped('frv') },
+  mech: dropped('Patriot Exosuit', 'is already pressing buttons', true),
+  emancipator: dropped('Emancipator Exosuit', 'found all four triggers', true),
+  lumberer: dropped('Lumberer Exosuit', 'would like some trees', true),
+  breakthrough: dropped('Breakthrough Exosuit', 'feels very safe on one side', true),
+  frv: dropped('Gunner FRV', 'is already honking'),
+  supplyfrv: dropped('Supply FRV', 'is not sharing'),
+  incinerator: dropped('Incinerator FRV', 'smells like gasoline'),
   rail: {
     title: 'Orbital Railcannon', hint: 'Quick, tap the largest one.', calm: 'Tap the largest one. Take your time.', burned: 'You hit',
     verdict: ({ rail }) => {
@@ -120,6 +127,6 @@ export function report(r: RunResult): [string, string] {
   if (r.ems) return [`${r.ems.stopped} of ${r.total}`, ` stopped${r.ems.caught.length ? `, and ${names(r.ems.caught)}` : ` for ${r.diver}`}`];
   if (r.precision) return r.precision.hit ? [`${r.precision.target} destroyed`, r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}, one shell`] : [`${r.precision.target} missed`, ` by ${Math.round(r.precision.off)} m`];
   if (r.napalm) return [`${percent(r.napalm.covered)} on fire`, r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}, ${r.destroyed} bots in it`];
-  if (r.delivery) return r.delivery.smashed ? ['Dropped it', ` on ${r.diver}'s position`] : [r.strike === 'mech' ? 'Exosuit delivered' : 'FRV delivered', ` to ${r.diver}, ${r.destroyed} bots shot down`];
+  if (r.delivery) return r.delivery.smashed ? ['Dropped it', ` on ${r.diver}'s position`] : [MAKES[r.delivery.vehicle].walks ? 'Exosuit delivered' : 'FRV delivered', ` to ${r.diver}, ${r.destroyed} bots shot down`];
   return [`${r.destroyed} of ${r.total}`, ` destroyed${r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}`}`];
 }
