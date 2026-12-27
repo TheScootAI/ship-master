@@ -1374,7 +1374,7 @@ for (const [w, h, well] of [[390, 763, true], [320, 568, false]].filter(([w]) =>
     if (now.phase !== 'cut') break;
     if (!now.stamps && !now.cut) {
       assert.match(now.hint, /No stamp/); await page.screenshot({ path: `${name}-uncounted.png` });
-      if (well) { await page.locator('.deed').tap(); await give(8); assert.equal((await state()).stamps, 1); await page.screenshot({ path: `${name}-stamped.png` }); await give(30); }
+      if (well) { await page.locator('.confetti .deed').tap(); await give(8); assert.equal((await state()).stamps, 1); await page.screenshot({ path: `${name}-stamped.png` }); await give(30); }
     }
     await stroke(await swipe()); await give(12);
     if (!shown && now.at > 0 && now.left > 2) { shown = true; await page.screenshot({ path: `${name}-cutting.png` }); }
@@ -1393,7 +1393,7 @@ for (const [w, h, well] of [[390, 763, true], [320, 568, false]].filter(([w]) =>
   await go(well ? 'green' : 'half');
   await page.screenshot({ path: `${name}-fuse.png` });
   assert.equal((await state()).hint, well ? 'Now! Send it!' : 'Wait for the green.');
-  await page.locator('.deed').tap();
+  await page.locator('.confetti .deed').tap();
   await go('party'); assert.equal((await state()).burst, well ? 'good' : 'low');
   await go('burst'); await page.screenshot({ path: `${name}-burst.png` });
   await go('told'); await page.waitForSelector('.confetti .verdict', { timeout: 60000 });

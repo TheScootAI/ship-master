@@ -255,7 +255,7 @@ export class Airshow {
 
     // Smoke comes out of her in three colors, as long as there is somebody to see it.
     if (since > 0 && !run.gone) {
-      const off = run.finaleAt !== null && run.behind === 0 && run.boomAt === null && t < run.finaleAt + 1.6, much = (off ? smooth(0.5, 0, t - run.finaleAt!) : 1) * (run.behind > 0 ? 0 : run.finaleAt === null ? smooth(INTRO - 0.05, INTRO + 0.45, t) : 1) * (run.boomAt !== null ? smooth(5, 3, t - run.boomAt) : 1);
+      const off = run.finaleAt !== null && run.behind === 0 && run.boomAt === null && t < run.finaleAt + 1.6, much = (off ? smooth(0.5, 0, t - run.finaleAt!) : 1) * (run.behind > 0 ? 0 : run.finaleAt === null ? smooth(INTRO - 0.05, INTRO + 0.45, t) : 1) * (run.boomAt !== null ? smooth(2.4, 1.2, t - run.boomAt) : 1);
       const jump = !was || was.at.distanceTo(at) > 16 + since * 220, n = jump ? 1 : Math.max(1, Math.round(since * 60));
       // On a slow phone she comes a long way from one picture to the next, so the smoke bends the way she did.
       const long = jump ? 0 : was!.at.distanceTo(at), out = way.clone().multiplyScalar(long), into = jump ? out : new T.Vector3(0, 0, -long).applyQuaternion(was!.turn);
