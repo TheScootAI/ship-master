@@ -9,6 +9,7 @@ import { landing } from './FrankView';
 import { iconFor } from './icons';
 import { packing } from './loading';
 import { Purse } from './PaySlip';
+import { PLACES } from './race';
 import { stocked } from './rearm';
 import { report } from './strikes';
 
@@ -36,6 +37,7 @@ function outcome(g: Game): [string, string] | null {
   if (g.lastClone) return [`${g.lastClone.right} of ${g.lastClone.total} memories`, `. ${wokenAs(g.lastClone)}`];
   if (g.lastPack) return [`${g.lastPack.boxes} of 4 boxes`, `, ${g.lastPack.things} of ${g.lastPack.total} things${g.lastPack.stowaway ? ', 1 packer' : ''}`];
   if (g.lastPedal) return [`${g.lastPedal.charge} of ${g.lastPedal.full} s of shield`, `, stopped ${g.lastPedal.stopped} of ${g.lastPedal.thrown}${g.lastPedal.pops ? `, popped ${g.lastPedal.pops === 1 ? 'once' : `${g.lastPedal.pops} times`}` : ''}`];
+  if (g.lastRace) return [g.lastRace.late ? 'Out of time' : `${PLACES[g.lastRace.place - 1]} of 5`, `, ${g.lastRace.hoops} of ${g.lastRace.total} hoops, ${g.lastRace.shot} of ${g.lastRace.dummies} targets`];
   if (g.lastRearm) return [`${g.lastRearm.loaded} of ${g.lastRearm.total} loads`, `, ${stocked(g.lastRearm)}`];
   if (g.lastFlight) return [landing(g.lastFlight).title.replace(/\.$/, ''), ''];
   return null;

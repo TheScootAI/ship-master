@@ -145,9 +145,9 @@ export class Shipway {
     k.add([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => new T.Vector3(x + (a * w) / 2, y + (b * h) / 2, -s)), [0, 0, 1, 1], c.r * power, c.g * power, c.b * power);
   }
   /** A picture on the wall at x, facing the middle, or across the way when x is null. */
-  private hang(s: number, x: number, y: number, w: number, h: number, what: Picture, bright = 1, facing = false): void {
+  private hang(s: number, x: number, y: number, w: number, h: number, what: Picture, bright = 1, facing: false | 1 | -1 = false): void {
     const i = Math.max(0, Math.floor(s / LONG)), [px, py, pw, ph] = PICTURE[what]; let k = this.pictures.get(i); if (!k) this.pictures.set(i, k = new Cards());
-    const q = facing ? 0 : Math.sign(x), at = (a: number, b: number) => (q ? new T.Vector3(x, y + (b * h) / 2, -s + (a * w * q) / 2) : new T.Vector3(x + (a * w) / 2, y + (b * h) / 2, -s));
+    const q = facing ? 0 : Math.sign(x), at = (a: number, b: number) => (q ? new T.Vector3(x, y + (b * h) / 2, -s + (a * w * q) / 2) : new T.Vector3(x + (a * w * (facing || 1)) / 2, y + (b * h) / 2, -s));
     k.add([at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], [px / 512, 1 - (py + ph) / 512, (px + pw) / 512, 1 - py / 512], bright, bright, bright);
   }
   /** Pulls an outline along the way. The side to the left of the outline's direction is the one you see. */
@@ -214,11 +214,11 @@ export class Shipway {
   private gates(): void {
     DECKS.slice(1).forEach((b, i) => {
       const a = DECKS[i], s = b.from, h = Math.min(a.half, b.half), f = Math.max(a.floor, b.floor), c = Math.min(a.ceil, b.ceil), round = b.id === 'duct' || a.id === 'duct', k = round ? 0.42 : 0.34;
-      const close = (d: Deck, at: number, back: boolean) => { const w: Coat = d.id === 'mess' ? { ...HULL, hex: 0x8b7a5c } : d.id === 'hangar' ? { ...HULL, hex: 0x566069 } : d.id === 'reactor' ? { ...HULL, hex: 0x3f5468 } : HULL; this.wall(w, at, -d.half, -h, d.floor, d.ceil, back); this.wall(w, at, h, d.half, d.floor, d.ceil, back); this.wall(w, at, -h, h, c, d.ceil, back); this.wall(w, at, -h, h, d.floor, f, back); };
+      const close = (d: Deck, at: number, back: boolean) => { const w: Coat = d.id === 'mess' ? { ...HULL, hex: 0x8b7a5c } : d.id === 'hangar' ? { ...HULL, hex: 0x566069, scale: 2.4 } : d.id === 'reactor' ? { ...HULL, hex: 0x3f5468, scale: 1.8 } : HULL; this.wall(w, at, -d.half, -h, d.floor, d.ceil, back); this.wall(w, at, h, d.half, d.floor, d.ceil, back); this.wall(w, at, -h, h, c, d.ceil, back); this.wall(w, at, -h, h, d.floor, f, back); };
       close(a, s - 0.02, false); close(b, s + 0.02, true);
       const inner = cut(h - 0.12, f + (round ? 0.05 : 0.02), c - 0.08, k), outer = cut(h + 0.35, f - 0.3, c + 0.32, k + 0.12);
       this.put(s, FRAME, arch(outer, inner, 0.7, 0.05)); this.put(s, { ...HAZARD, worn: 0 }, arch(cut(h + 0.1, f - 0.14, c + 0.12, k + 0.04), cut(h - 0.1, f + 0.03, c - 0.06, k), 0.76, 0.01));
-      this.put(s, glow(0xffb02a, 3.2), arch(cut(h + 0.02, f - 0.02, c + 0.02, k), cut(h - 0.05, f + 0.05, c - 0.03, k), 0.8, 0));
+      this.put(s, glow(0xffb02a, 2.6), arch(cut(h + 0.02, f - 0.5, c + 0.02, k), cut(h - 0.045, f - 0.4, c - 0.025, k), 0.8, 0));
       this.lamp(s - 0.9, 0, c - 0.5, 0xffb540, 0.7, 3); this.lamp(s + 0.9, 0, c - 0.5, 0xffb540, 0.5, 3);
       // A board for the name, with its own arms.
       const top = c + (a.ceil - c > 0.6 ? 0.42 : -0.3); this.put(s - 0.44, BLACK, block(0, top, -0.02, 2.0, 0.32, 0.06, 0.012)); this.put(s - 0.42, FRAME, ...[-0.8, 0.8].map((x) => block(x, top + 0.2, -0.08, 0.06, 0.4, 0.08, 0.01)));
@@ -226,6 +226,14 @@ export class Shipway {
     // The first wall, and the last one.
     const [first] = DECKS, last = DECKS[DECKS.length - 1];
     this.wall({ ...HULL, hex: 0x57503f }, 0.05, -first.half, first.half, first.floor, first.ceil, true); this.wall({ ...HULL, hex: 0x5c5648 }, last.to, -last.half, last.half, last.floor, last.ceil);
+  }
+
+  /** What runs along under the ceiling: pipes, a tray of cables and an air duct, `mix` says which where. */
+  private overhead(d: Deck, from: number, to: number, mix: number, tone: number): void {
+    const c = d.ceil, x = d.half - 0.95, plain: Coat = { hex: tone, rough: 0.55, metal: 0.35, tile: 'ribs', scale: 0.5 }, q = mix % 2 ? 1 : -1;
+    this.beam(plain, Math.min(q * x, q * (x - 0.62)), Math.max(q * x, q * (x - 0.62)), c - 0.4, c - 0.06, from, to, 1.5);
+    this.pipe(STEEL, -q * x, c - 0.16, 0.07, from, to); this.pipe({ hex: 0x8e3a1a, rough: 0.5, metal: 0.2 }, -q * (x - 0.2), c - 0.13, 0.05, from, to); this.pipe({ hex: 0xb08a1c, rough: 0.5, metal: 0.2 }, -q * (x - 0.34), c - 0.12, 0.035, from, to);
+    for (let s = from + 1.2; s < to; s += 2.4) { this.put(s, FRAME, block(-q * (x - 0.16), c - 0.14, 0, 0.62, 0.2, 0.07, 0.012), block(q * (x - 0.31), c - 0.23, 0, 0.7, 0.42, 0.09, 0.015)); if (Math.round((s - from) / 2.4) % 3 === 1) this.put(s + 0.9, glow([0xff4a2a, 0x58ff6a, 0xffb02a][mix % 3], 4), block(q * (x - 0.31), c - 0.405, 0, 0.05, 0.02, 0.05, 0)); }
   }
 
   /** Ribs that stand out from the walls and cross the ceiling. */
@@ -239,6 +247,7 @@ export class Shipway {
     const { half: h, ceil: c } = d;
     this.ribs(d, 3, 22, 4, { ...FRAME, hex: 0x4c453a }, YELLOW);
     for (let s = 5; s < 23; s += 4) { this.put(s, glow(0xffe3b0, 7), block(-1.3, c - 0.06, 0, 0.9, 0.06, 0.22, 0.01), block(1.3, c - 0.06, 0, 0.9, 0.06, 0.22, 0.01)); for (const x of [-1.3, 1.3]) { this.lamp(s, x, c - 0.3, 0xffdba0, 1.5, 3.2); this.halo(s, x, c - 0.1, 2, 0.9, 0xffcf80, 0.22); } }
+    this.overhead(d, 0.3, 23.6, 1, 0x554c3c);
     // Racks of drones at rest, two high, on both sides.
     for (let s = 1.2; s < 22; s += 2) for (const q of [-1, 1]) {
       if (s > 9.5 && s < 14.5) continue; // the crew stands here
@@ -247,7 +256,7 @@ export class Shipway {
       const lights = [0xffb02a, 0x58ff6a, 0x58ff6a, 0xff4a2a];
       [-0.4, 0.4].forEach((z, i) => [0.5, 1.65].forEach((y, j) => this.put(s, glow(lights[(i + j * 2 + Math.floor(s)) % 4], 4), block(q * (h - 0.455), y + 0.22, z + 0.16, 0.02, 0.05, 0.05, 0.004))));
     }
-    for (const q of [-1, 1]) { this.hang(1.6, q * 1.9, 3.1, 1.2, 1.55, 'dog', 0.6, true); this.hang(12, q * (h - 0.03), 3.0, 1.1, 1.45, 'dog', 0.75); this.beam(YELLOW, q > 0 ? h - 1.12 : -h + 1.06, q > 0 ? h - 1.06 : -h + 1.12, 1.0, 1.06, 9.6, 14.6); this.put(12, YELLOW, ...[-2.3, 0, 2.3].map((z) => block(q * (h - 1.09), 0.5, z, 0.05, 1, 0.05, 0.008))); }
+    for (const q of [-1, 1]) { this.hang(1.6, q * 1.9, 3.1, 1.2, 1.55, 'dog', 0.6, -1); this.hang(12, q * (h - 0.03), 2.15, 1.1, 1.45, 'dog', 0.75); this.beam(YELLOW, q > 0 ? h - 1.12 : -h + 1.06, q > 0 ? h - 1.06 : -h + 1.12, 1.0, 1.06, 9.6, 14.6); this.put(12, YELLOW, ...[-2.3, 0, 2.3].map((z) => block(q * (h - 1.09), 0.5, z, 0.05, 1, 0.05, 0.008))); }
     // The line: squares across the deck, and the lamps over it.
     const line = START + 0.9; for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) this.put(line, { hex: 0xe8e4d8, rough: 0.5, metal: 0 }, block(-2.2 + (i + 0.5) * (4.4 / 12), 0.006, 0.18 - j * 0.36, 4.4 / 12, 0.008, 0.36, 0)); this.put(line, { hex: 0x101112, rough: 0.5, metal: 0 }, block(0, 0.002, 0, 4.4, 0.006, 0.72, 0));
     for (let i = 0; i < 5; i++) { const x = (i - 2) * 1.1; this.put(START - 0.2, { hex: 0xe8e4d8, rough: 0.6, metal: 0 }, block(x, 0.006, 0, 0.8, 0.008, 0.05, 0), block(x - 0.4, 0.006, 0.4, 0.05, 0.008, 0.8, 0), block(x + 0.4, 0.006, 0.4, 0.05, 0.008, 0.8, 0)); }
@@ -256,6 +265,7 @@ export class Shipway {
   private hall(d: Deck): void {
     const { from, to, half: h, ceil: c } = d;
     this.ribs(d, from + 3, to - 2, 4, FRAME, BLUE);
+    this.overhead(d, from + 0.4, to - 0.4, 2, 0x4a545b);
     // The blue runner with its gold edges, and a line of light along each wall.
     this.loft({ hex: 0x17305f, rough: 0.9, metal: 0, tile: 'cloth' }, [[-0.95, 0.012], [0.95, 0.012]], from + 0.5, to - 0.5); for (const q of [-1, 1]) { this.loft({ hex: 0xc0943a, rough: 0.7, metal: 0.1, tile: 'cloth' }, [[q * 0.87 - 0.035, 0.018], [q * 0.87 + 0.035, 0.018]], from + 0.5, to - 0.5); this.beam(glow(0x54b4ff, 3), q > 0 ? h - 0.09 : -h + 0.03, q > 0 ? h - 0.03 : -h + 0.09, 0.05, 0.1, from + 0.6, to - 0.6); }
     for (let s = from + 5; s < to; s += 8) { this.put(s, glow(0xe8f4ff, 8), block(0, c - 0.09, 0, 2.2, 0.06, 0.2, 0.01)); this.lamp(s, -0.7, c - 0.3, 0xdcecff, 1.7, 3.6); this.lamp(s, 0.7, c - 0.3, 0xdcecff, 1.7, 3.6); this.halo(s, 0, c - 0.12, 3.6, 1.1, 0x9fcfff, 0.25); }
@@ -282,9 +292,10 @@ export class Shipway {
   private mess(d: Deck): void {
     const { from, to, half: h, ceil: c } = d, r = this.rng;
     this.ribs(d, from + 6, to - 4, 6, { ...FRAME, hex: 0x5a4c39 }, { ...YELLOW, hex: 0xa06a1c });
+    this.overhead(d, from + 0.4, to - 0.4, 3, 0x6d5c43);
     // Cream and rust tiles down the middle.
     for (let s = from + 1; s < to - 1; s += 0.9) for (let i = 0; i < 6; i++) if ((i + Math.round((s - from - 1) / 0.9)) % 2) this.put(s, { hex: 0xb9a582, rough: 0.35, metal: 0 }, block(-2.25 + i * 0.9, 0.004, 0, 0.88, 0.006, 0.88, 0));
-    for (let s = from + 3; s < to - 2; s += 6) for (const q of [-1, 1]) { this.put(s, BLACK, post(q * 2.1, 0, 3.2, c, 0.015, 6), turned([[3.0, 0.36], [3.02, 0.37], [3.2, 0.12], [3.24, 0]], 0, 0, 18).rotateZ(Math.PI / 2).translate(q * 2.1, 0, 0)); this.put(s, glow(0xffc46a, 8), turned([[2.98, 0], [2.98, 0.3], [3.02, 0.3]], 0, 0, 16).rotateZ(Math.PI / 2).translate(q * 2.1, 0, 0)); this.lamp(s, q * 2.1, 2.9, 0xffb760, 2.6, 2.6); this.halo(s, q * 2.1, 2.98, 2.2, 1.6, 0xffa848, 0.35); }
+    for (let s = from + 3; s < to - 2; s += 6) for (const q of [-1, 1]) { this.put(s, BLACK, post(q * 2.75, 0, 2.9, c, 0.012, 6), turned([[2.62, 0.3], [2.64, 0.31], [2.82, 0.1], [2.86, 0]], 0, 0, 18).rotateZ(Math.PI / 2).translate(q * 2.75, 0, 0)); this.put(s, glow(0xffc46a, 8), turned([[2.6, 0], [2.6, 0.25], [2.64, 0.25]], 0, 0, 16).rotateZ(Math.PI / 2).translate(q * 2.75, 0, 0)); this.lamp(s, q * 2.6, 2.5, 0xffb760, 2.6, 2.6); this.halo(s, q * 2.75, 2.6, 2, 1.5, 0xffa848, 0.35); }
     // The counter on the left, with pots on it; long tables and benches on the right, and further on on both sides.
     const table = (s: number, q: number) => {
       this.put(s, { hex: 0x9a7b52, rough: 0.5, metal: 0, worn: 0.6 }, block(q * 2.75, 0.76, 0, 0.8, 0.06, 2.9, 0.02), ...[-0.62, 0.62].map((x) => block(q * 2.75 + x, 0.45, 0, 0.26, 0.05, 2.8, 0.016))); this.put(s, FRAME, ...[-1.1, 1.1].flatMap((z) => [block(q * 2.75, 0.37, z, 0.08, 0.74, 0.3, 0.012), block(q * 2.75, 0.4, z, 1.4, 0.06, 0.08, 0.01)]));
@@ -302,12 +313,12 @@ export class Shipway {
     this.ribs(d, from + 2, to - 1, 3, { hex: 0x565b5d, rough: 0.4, metal: 0.7, worn: 0.8 }, null, 0.1);
     for (let i = 0, s = from + 3.5; s < to - 1; s += 6, i++) { const q = i % 2 ? 1 : -1; // grilles with the deck next door shining through
       this.put(s, BLACK, block(q * (h - 0.04), 2.4, 0, 0.08, 0.9, 1.5, 0.02)); this.put(s, glow(0xff8a2c, 4.5), ...[0, 1, 2, 3, 4].map((k) => block(q * (h - 0.085), 2.08 + k * 0.16, 0, 0.012, 0.07, 1.3, 0))); this.lamp(s, q * (h - 0.35), 2.4, 0xff8a3a, 2.2, 1.9); this.halo(s, q * (h - 0.12), 2.4, 1.2, 1.8, 0xff7a24, 0.3); this.lamp(s + 3, 0, c - 0.3, 0x9cc4e8, 0.9, 1.7); this.put(s + 3, glow(0xbfe0ff, 5), block(0, c - 0.03, 0, 0.5, 0.05, 0.16, 0.005)); }
-    this.pipe({ hex: 0x2a2c2e, rough: 0.6, metal: 0.3 }, -h + 0.4, f + 0.12, 0.05, from, to); this.pipe({ hex: 0xa8431c, rough: 0.5, metal: 0.2 }, -h + 0.52, f + 0.1, 0.03, from, to); this.hang(from - 1.2, 2.6, 2.3, 1.05, 1.4, 'duct', 0.9, true);
+    this.pipe({ hex: 0x2a2c2e, rough: 0.6, metal: 0.3 }, -h + 0.4, f + 0.12, 0.05, from, to); this.pipe({ hex: 0xa8431c, rough: 0.5, metal: 0.2 }, -h + 0.52, f + 0.1, 0.03, from, to); this.hang(from - 1.2, 2.6, 2.3, 1.05, 1.4, 'duct', 0.9, 1);
   }
 
   private hangar(d: Deck): void {
-    const { from, to, half: h, floor: f, ceil: c } = d, skin: Coat = { ...HULL, hex: 0x566069 }, dark: Coat = { ...DEEP, hex: 0x2b333a }, open = [from + 12, to - 16] as const, sill = f + 1.1, lintel = c - 2.2;
-    this.loft({ hex: 0x596066, rough: 0.36, metal: 0.45, tile: 'floor' }, [[-h, f], [h, f]], from, to); this.loft(dark, [[h - 2, c], [-h + 2, c]], from, to); this.loft(skin, [[-h, c - 2], [-h, f]], from, to); for (const q of [-1, 1]) this.loft(dark, q > 0 ? [[h, c - 2], [h - 2, c]] : [[-h + 2, c], [-h, c - 2]], from, to);
+    const { from, to, half: h, floor: f, ceil: c } = d, skin: Coat = { ...HULL, hex: 0x566069, scale: 2.4 }, dark: Coat = { ...DEEP, hex: 0x2b333a, scale: 2.4 }, open = [from + 12, to - 16] as const, sill = f + 1.1, lintel = c - 2.2;
+    this.loft({ hex: 0x596066, rough: 0.36, metal: 0.45, tile: 'floor', scale: 2 }, [[-h, f], [h, f]], from, to); this.loft(dark, [[h - 2, c], [-h + 2, c]], from, to); this.loft(skin, [[-h, c - 2], [-h, f]], from, to); for (const q of [-1, 1]) this.loft(dark, q > 0 ? [[h, c - 2], [h - 2, c]] : [[-h + 2, c], [-h, c - 2]], from, to);
     for (const [a, b] of [[from, open[0]], [open[1], to]]) this.loft(skin, [[h, f], [h, c - 2]], a, b); this.loft(skin, [[h, f], [h, sill]], ...open); this.loft(skin, [[h, lintel], [h, c - 2]], ...open);
     // The bay door: striped edges, blue light all around, and space behind it.
     for (const y of [sill, lintel]) { this.beam(HAZARD, h - 0.25, h + 0.3, y - 0.14, y + 0.14, ...open); this.beam(glow(0x4fb8ff, 6), h - 0.3, h - 0.25, y - 0.05, y + 0.05, ...open); } for (const s of open) { this.put(s, HAZARD, block(h, (sill + lintel) / 2, 0, 0.55, lintel - sill + 0.28, 0.4, 0.03)); this.put(s, glow(0x4fb8ff, 6), block(h - 0.3, (sill + lintel) / 2, 0, 0.05, lintel - sill, 0.08, 0)); }
@@ -330,7 +341,7 @@ export class Shipway {
 
   private bunks(d: Deck): void {
     const { from, to, half: h, ceil: c } = d, r = this.rng, sheets = [0x7c7f8c, 0x59658c, 0x8c6a5c, 0x6c7a68];
-    this.ribs(d, from + 2.6, to - 2, 5, { ...FRAME, hex: 0x3a394c }, null);
+    this.ribs(d, from + 2.6, to - 2, 5, { ...FRAME, hex: 0x3a394c }, null); this.overhead(d, from + 0.4, to - 0.4, 4, 0x47445c);
     for (let s = from + 0.6 + 4.5; s < to; s += 5) { this.put(s, glow(0xb9a8ff, 5), block(0, c - 0.05, 0, 1.3, 0.05, 0.14, 0.01)); this.lamp(s, 0, c - 0.4, 0xb4a4f4, 1.5, 3); this.halo(s, 0, c - 0.1, 2.4, 0.9, 0x9a86ff, 0.22); }
     for (let i = 0, s = from + 5.1; s < to - 1.5; s += 5, i++) for (const q of [-1, 1]) {
       const x = q * (h - 0.42);
@@ -348,17 +359,17 @@ export class Shipway {
   }
 
   private reactor(d: Deck): void {
-    const { from, to, half: h, floor: f, ceil: c } = d, skin: Coat = { ...HULL, hex: 0x33485c }, dark: Coat = { ...DEEP, hex: 0x1e2c3a }, hole = [from + 9, from + 35] as const;
+    const { from, to, half: h, floor: f, ceil: c } = d, skin: Coat = { ...HULL, hex: 0x33485c, scale: 1.8 }, dark: Coat = { ...DEEP, hex: 0x1e2c3a, scale: 1.8 }, hole = [from + 9, from + 35] as const;
     this.loft({ hex: 0x38424c, rough: 0.5, metal: 0.5, tile: 'grate' }, [[-h, f], [h, f]], from, to); this.loft(dark, [[h - 1.6, c], [-h + 1.6, c]], from, to); this.loft(skin, [[h, f], [h, c - 1.6]], from, to); for (const [a, b] of [[from, hole[0]], [hole[1], to]]) this.loft(skin, [[-h, c - 1.6], [-h, f]], a, b);
     for (const q of [-1, 1]) this.loft(dark, q > 0 ? [[h, c - 1.6], [h - 1.6, c]] : [[-h + 1.6, c], [-h, c - 1.6]], from, to);
     // The left wall is open to the core, with a rail along the edge.
     for (const y of [f + 0.55, f + 1.05]) this.beam(YELLOW, -h - 0.03, -h + 0.03, y, y + 0.06, ...hole); for (const s of hole) this.put(s, HAZARD, block(-h, (f + c) / 2 - 0.8, 0, 0.5, c - f - 1.6, 0.4, 0.03)); for (let s = hole[0] + 2; s < hole[1]; s += 2) this.put(s, YELLOW, block(-h, f + 0.55, 0, 0.06, 1.1, 0.06, 0.008));
-    for (let s = hole[0] + 1.5; s < hole[1]; s += 3) this.lamp(s, -h - 1, 2, 0x5cc8ff, 3.4, 5.5);
+    for (let s = hole[0] + 1.5; s < hole[1]; s += 3) this.lamp(s, -h - 1, 2, 0x5cc8ff, 1.3, 5.5);
     // The coils: rings as wide as the room, with light in them.
-    const ring = (r0: number, r1: number, thick: number) => plate(Array.from({ length: 32 }, (_, i) => { const a = (i / 32) * TAU; return { x: Math.cos(a) * r1, y: 1.5 + Math.sin(a) * r1 }; }), thick, 0, 0.05, [Array.from({ length: 32 }, (_, i) => { const a = (i / 32) * TAU; return { x: Math.cos(a) * r0, y: 1.5 + Math.sin(a) * r0 }; })]);
-    for (let s = from + 6; s < to - 3; s += 7.5) { this.put(s, FRAME, ring(4.75, 5.5, 0.9)); this.put(s, { hex: 0xa85a26, rough: 0.32, metal: 0.9, worn: 0.5 }, ring(4.66, 5.4, 0.5)); this.put(s, glow(0x55d0ff, 6), ring(4.6, 5.3, 0.1), ring(4.72, 5.3, 0.94)); this.put(s, BLACK, ...Array.from({ length: 12 }, (_, i) => block(4.72, 0, 0, 0.34, 0.5, 1.1, 0.04).rotateZ((i / 12) * TAU + 0.26).translate(0, 1.5, 0))); for (const [x, y] of [[0, 5.6], [-3.6, 4], [3.6, 4], [3.8, -1], [-3.8, -1]]) this.lamp(s, x, y, 0x62ccff, 1.15, 2.8); this.halo(s, 0, 1.5, 13, 13, 0x2a90d8, 0.12); }
+    const ring = (r0: number, r1: number, thick: number, bevel = 0.05) => plate(Array.from({ length: 32 }, (_, i) => { const a = (i / 32) * TAU; return { x: Math.cos(a) * r1, y: 1.5 + Math.sin(a) * r1 }; }), thick, 0, bevel, [Array.from({ length: 32 }, (_, i) => { const a = (i / 32) * TAU; return { x: Math.cos(a) * r0, y: 1.5 + Math.sin(a) * r0 }; })]);
+    for (let s = from + 6; s < to - 3; s += 7.5) { this.put(s, FRAME, ring(4.75, 5.5, 0.9)); this.put(s, { hex: 0xa85a26, rough: 0.32, metal: 0.9, worn: 0.5 }, ring(4.66, 5.4, 0.5)); this.put(s, glow(0x3cb4f0, 2.2), ring(4.62, 4.9, 0.1, 0), ring(4.735, 4.83, 0.94, 0)); this.put(s, BLACK, ...Array.from({ length: 12 }, (_, i) => block(4.72, 0, 0, 0.34, 0.5, 1.1, 0.04).rotateZ((i / 12) * TAU + 0.26).translate(0, 1.5, 0))); for (const [x, y] of [[0, 5.6], [-3.6, 4], [3.6, 4], [3.8, -1], [-3.8, -1]]) this.lamp(s, x, y, 0x62ccff, 0.42, 2.8); }
     for (const [x, y, r, hex] of [[4.4, 3.4, 0.16, 0x9a4b22], [4.5, 2.9, 0.1, 0x6d767c], [4.55, -1.6, 0.22, 0x46525c], [4.3, -2.2, 0.12, 0xb58a18]] as const) this.pipe({ hex, rough: 0.4, metal: 0.6, worn: 0.5 }, x, y, r, from, to, 10);
-    this.beam(glow(0x7fe0ff, 4), h - 0.06, h - 0.02, 0.4, 0.5, from + 1, to - 1); this.beam(glow(0x7fe0ff, 4), h - 0.06, h - 0.02, 0.62, 0.66, from + 1, to - 1);
+    this.beam(glow(0x7fe0ff, 2), h - 0.06, h - 0.02, 0.4, 0.5, from + 1, to - 1); this.beam(glow(0x7fe0ff, 2), h - 0.06, h - 0.02, 0.62, 0.66, from + 1, to - 1);
     for (let s = from + 9.7; s < to - 4; s += 7.5) { this.put(s, BLACK, block(h - 0.3, f + 1.3, 0, 0.6, 2.2, 2.4, 0.06)); this.hang(s, h - 0.62, f + 1.7, 1.5, 0.95, 'bars', 1.4); this.put(s, HAZARD, block(h - 0.31, f + 0.25, 0, 0.62, 0.3, 2.42, 0.02)); }
   }
 
@@ -366,12 +377,14 @@ export class Shipway {
     const { from, half: h, ceil: c } = d;
     this.ribs(d, from + 4, 398, 4, { ...FRAME, hex: 0x4c453a }, { ...YELLOW, hex: 0xb8861a });
     for (let s = from + 6; s < 401; s += 4) { this.put(s, glow(0xfff0cc, 8), block(-1.4, c - 0.06, 0, 1.0, 0.06, 0.24, 0.01), block(1.4, c - 0.06, 0, 1.0, 0.06, 0.24, 0.01)); for (const x of [-1.4, 1.4]) { this.lamp(s, x, c - 0.3, 0xffe4b0, 2, 3.3); this.halo(s, x, c - 0.1, 2.2, 1, 0xffd890, 0.25); } }
+    this.overhead(d, from + 0.4, 401, 5, 0x5a513f);
     // The finish: squares on the deck and a board overhead.
     this.put(FINISH, { hex: 0x101112, rough: 0.5, metal: 0 }, block(0, 0.002, 0, 2 * h, 0.006, 1.2, 0)); for (let i = 0; i < 16; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2) this.put(FINISH, { hex: 0xe8e4d8, rough: 0.5, metal: 0 }, block(-h + (i + 0.5) * ((2 * h) / 16), 0.007, 0.4 - j * 0.4, (2 * h) / 16, 0.008, 0.4, 0));
     this.put(FINISH, BLACK, block(0, 3.72, 0, 2 * h - 0.6, 0.5, 0.12, 0.02), ...[-1, 1].map((q) => block(q * (h - 0.4), 2, 0, 0.16, 4, 0.16, 0.02))); for (let i = 0; i < 24; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) this.put(FINISH, { hex: 0xf0ecdf, rough: 0.5, metal: 0, glow: 0.35 }, block(-2.7 + (i + 0.5) * (5.4 / 24), 3.6 + j * 0.23, 0.065, 5.4 / 24, 0.23, 0.01, 0));
     // Five stands for five backpacks, on a low stage.
     this.put(DOCK, { hex: 0x3a3c3e, rough: 0.45, metal: 0.5, tile: 'tread' }, block(0, 0.1, -0.1, 2 * h - 0.4, 0.2, 2.6, 0.04)); this.put(DOCK, HAZARD, block(0, 0.1, 1.215, 2 * h - 0.38, 0.12, 0.02, 0.004)); for (const x of [-2.3, -1.15, 0, 1.15, 2.3]) { this.put(DOCK, FRAME, block(x, 0.5, -0.02, 0.5, 0.62, 0.36, 0.04)); this.put(DOCK, STEEL, block(x, 0.82, 0, 0.56, 0.04, 0.42, 0.01)); this.put(DOCK, glow(0xffc65a, 4), block(x, 0.62, 0.17, 0.3, 0.03, 0.01, 0)); this.lamp(DOCK - 0.6, x, 2.6, 0xffe6b8, 0.8, 1.7); }
     for (const q of [-1, 1]) { this.hang(from + 8, q * (h - 0.03), 2.2, 1.3, 1.7, 'dog', 0.85); this.hang(from + 16, q * (h - 0.03), 2.2, 1.3, 1.7, 'eat', 0.8); this.beam(YELLOW, q > 0 ? h - 0.96 : -h + 0.9, q > 0 ? h - 0.9 : -h + 0.96, 1.0, 1.06, from + 19, 390); this.put(382, YELLOW, ...[-6, -3, 0, 3, 6].map((z) => block(q * (h - 0.93), 0.5, z, 0.05, 1, 0.05, 0.008))); }
-    this.put(401.6, { ...BLUE, hex: 0x14264c, tile: 'cloth', worn: 0, metal: 0, rough: 1 }, block(0, 2.4, 0, 5.4, 2.9, 0.04, 0));
+    this.put(401.6, { ...BLUE, hex: 0x14264c, tile: 'cloth', worn: 0, metal: 0, rough: 1 }, block(-2.1, 2.35, 0, 0.9, 3, 0.04, 0), block(2.1, 2.35, 0, 0.9, 3, 0.04, 0)); this.put(401.6, { ...YELLOW, tile: 'cloth', metal: 0, rough: 1, worn: 0 }, ...[-2.45, -1.75, 1.75, 2.45].map((x) => block(x, 2.35, 0.01, 0.07, 3, 0.04, 0)));
+    this.hang(401.5, 0, 2.55, 1.95, 2.59, 'dog', 1.15, 1);
   }
 }

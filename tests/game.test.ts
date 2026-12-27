@@ -42,7 +42,7 @@ const PLAN: [string, string, string, number][] = [
 ];
 
 /** How many calls it takes until everything was asked for, with only one of the exosuits and one of the FRVs. */
-const ROUND = STRATAGEMS.length - FLEETS.flat().length + 2;
+const ROUND = STRATAGEMS.length - FLEETS.flat().length + FLEETS.length;
 
 /** Plays until the wanted stratagem is the active request. */
 function gameAsking(id: string): Game {
@@ -222,7 +222,7 @@ describe('sessions', () => {
     const seen = new Set<string>();
     for (let i = 0; i < ROUND; i++) { seen.add(g.active.stratagemId); finish(g); }
     expect(seen.size).toBe(ROUND);
-    expect([...seen].filter((id) => FLEETS.flat().includes(id))).toHaveLength(2);
+    expect([...seen].filter((id) => FLEETS.flat().includes(id))).toHaveLength(FLEETS.length);
   });
   it('replays the same from the same seed', () => {
     const play = () => {

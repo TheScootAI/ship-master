@@ -6,7 +6,7 @@ import { Rng } from '../game/rng';
 
 export type Tile = 'plain' | 'floor' | 'grate' | 'wall' | 'ribs' | 'tread' | 'hazard' | 'cloth';
 const TILES: Tile[] = ['plain', 'floor', 'grate', 'wall', 'ribs', 'tread', 'hazard', 'cloth'];
-export interface Coat { hex: number; rough?: number; metal?: number; /** How brightly it shines by itself. */ glow?: number; tile?: Tile; /** How far the paint is rubbed off its edges. */ worn?: number }
+export interface Coat { hex: number; rough?: number; metal?: number; /** How brightly it shines by itself. */ glow?: number; tile?: Tile; /** How big the pattern is, 1 for two meters. */ scale?: number; /** How far the paint is rubbed off its edges. */ worn?: number }
 /** How many meters one pattern covers. */
 const COVERS = 2, N = 512;
 /** The brightest a lamp and a lit corner can be: they are kept in one byte each. */
@@ -90,7 +90,7 @@ export class Batch {
   private at: number[] = []; private normals: number[] = []; private hue: number[] = []; private surf: number[] = []; private wear: number[] = []; private across: number[] = [];
   get empty(): boolean { return !this.at.length; }
   add(coat: Coat, ...pieces: T.BufferGeometry[]): this {
-    const { hex, rough = 0.6, metal = 0.2, glow = 0, tile = 'plain', worn = 0.6 } = coat, layer = TILES.indexOf(tile), c = tint.setHex(hex);
+    const { hex, rough = 0.6, metal = 0.2, glow = 0, tile = 'plain', worn = 0.6, scale = 1 } = coat, layer = TILES.indexOf(tile), span = COVERS * scale, c = tint.setHex(hex);
     for (const piece of pieces) {
       const g = piece.index ? piece.toNonIndexed() : piece, p = g.attributes.position;
       if (!g.attributes.normal) g.computeVertexNormals();
@@ -106,7 +106,7 @@ export class Batch {
           const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
           this.at.push(x, y, z); this.normals.push(n.getX(k), n.getY(k), n.getZ(k)); this.hue.push(c.r, c.g, c.b); this.surf.push(rough, metal, glow, layer);
           this.wear.push(bevel ? worn : 0);
-          if (fy >= fx && fy >= fz) this.across.push(x / COVERS, z / COVERS); else if (fx >= fz) this.across.push(z / COVERS, y / COVERS); else this.across.push(x / COVERS, y / COVERS);
+          if (fy >= fx && fy >= fz) this.across.push(x / span, z / span); else if (fx >= fz) this.across.push(z / span, y / span); else this.across.push(x / span, y / span);
         }
       }
     }

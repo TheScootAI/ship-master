@@ -29,10 +29,10 @@ interface Fan { person: Person; s: number; x: number; y: number; turn: number; m
 
 /** The planet under the open bay door, and the stars over it. */
 function paintOutside(): HTMLCanvasElement {
-  const W = 1024, H = 640, c = document.createElement('canvas'), g = c.getContext('2d')!, r = new Rng(77);
+  const W = 1536, H = 512, c = document.createElement('canvas'), g = c.getContext('2d')!, r = new Rng(77);
   c.width = W; c.height = H; g.fillStyle = '#04070c'; g.fillRect(0, 0, W, H);
   for (let i = 0; i < 900; i++) { const v = r.next() ** 3; g.fillStyle = `rgba(${200 + r.next() * 55},${215 + r.next() * 30},255,${0.15 + v * 0.85})`; const q = 0.5 + v * 1.3; g.fillRect(r.next() * W, r.next() * H, q, q); }
-  const R = 1150, cx = W * 0.6, cy = H * 0.42 + R, disc = () => { g.beginPath(); g.arc(cx, cy, R, 0, TAU); };
+  const R = 1500, cx = W * 0.5, cy = H * 0.5 + R, disc = () => { g.beginPath(); g.arc(cx, cy, R, 0, TAU); };
   const air = g.createRadialGradient(cx, cy, R - 6, cx, cy, R + 90); air.addColorStop(0, 'rgba(120,190,255,.95)'); air.addColorStop(0.15, 'rgba(80,150,255,.45)'); air.addColorStop(1, 'rgba(40,90,200,0)'); g.fillStyle = air; g.beginPath(); g.arc(cx, cy, R + 90, 0, TAU); g.fill();
   g.save(); disc(); g.clip(); g.fillStyle = '#3f4c58'; g.fillRect(0, 0, W, H);
   // Land, sea and cloud from soft noise, squeezed toward the edge as on a ball.
@@ -75,13 +75,13 @@ export class Raceway {
   private stands = new T.Group();
   private sky = new T.HemisphereLight(0xffffff, 0x444444, 1.5);
   private key = new T.DirectionalLight(0xffffff, 2);
-  private jets = new T.PointLight(0x9a6bff, 0, 4, 1.6);
+  private jets = new T.PointLight(0x9a6bff, 0, 2.8, 1.6);
   private flash = new T.PointLight(0xffffff, 0, 12, 1.6);
   private haze = new T.Fog(0x14171a, 12, 95);
   private things: Thing[] = []; private rings: Ring[] = []; private bots: Bot[] = [];
   private walkers: { person: Person; h: Hazard | null }[] = []; private crowd: Fan[] = [];
   private targets: Targets | null = null;
-  private lights = { next: this.ink(4.6, 2.1, 0.32), far: this.ink(1.5, 0.62, 0.1), gone: this.ink(0.5, 0.05, 0.03), took: this.ink(1.4, 4.4, 2.2) };
+  private lights = { next: this.ink(4.6, 2.1, 0.32), far: this.ink(1.5, 0.62, 0.1), gone: this.ink(0.5, 0.05, 0.03), took: this.ink(0.5, 1.7, 0.85) };
   private lamps: T.Mesh[] = []; private lampInk = { off: this.ink(0.06, 0.02, 0.02), red: this.ink(5, 0.35, 0.15), green: this.ink(0.5, 5, 0.9) };
   private streaks = new Streaks(220); private puffs = new Puffs(260);
   private hot = new Map<DogId, T.Color>([['guarddog', new T.Color(2.6, 1.7, 0.7)], ['rover', new T.Color(4.5, 2.6, 0.3)], ['hotdog', new T.Color(3, 1.1, 0.2)], ['k9', new T.Color(1.2, 2.6, 4.6)], ['dogbreath', new T.Color(0.35, 1.7, 0.35)]]);
@@ -129,9 +129,10 @@ export class Raceway {
     this.ship = new Shipway(scene);
     // Space, seen through the bay door.
     const map = new T.CanvasTexture(paintOutside()); map.colorSpace = T.SRGBColorSpace;
-    const view = new T.Mesh(new T.PlaneGeometry(300, 187), new T.MeshBasicMaterial({ map, fog: false, color: new T.Color(1.5, 1.5, 1.5) }));
+    map.generateMipmaps = false; map.minFilter = T.LinearFilter;
+    const view = new T.Mesh(new T.CylinderGeometry(150, 150, 150, 40, 1, true, -Math.PI * 0.62, Math.PI * 1.24), new T.MeshBasicMaterial({ map, fog: false, side: T.BackSide, color: new T.Color(1.5, 1.5, 1.5) })); // half of a drum around the bay
     this.outside.add(view);
-    stand(this.outside, 208, 118, 8); view.rotation.y = -Math.PI / 2;
+    stand(this.outside, 210, 0, -6); view.rotation.y = Math.PI / 2;
     const { group, fold } = eagle1(undefined, { stores: false, racks: true });
     fold(0.98); this.jet = group; stand(group, 203, -6.1, -1.7); scene.add(group);
     this.reactor();
@@ -210,7 +211,7 @@ export class Raceway {
         b.add({ hex: d.id === 'hangar' ? 0xa6481d : 0x2f5a78, rough: 0.55, metal: 0.25, tile: 'ribs', worn: 1 }, box(-4.4, 4.4, y0 + 0.16, y0 + 2.7, -D - 0.7, D + 0.7, 0.05)); b.add(STRIPE, box(-4.42, 4.42, y0, y0 + 0.2, -D - 0.72, D + 0.72, 0.02)); b.add(STEEL, ...[-3.6, 3.6].flatMap((x) => [block(x, (y0 + 2.7 + d.ceil) / 2, 0, 0.05, d.ceil - y0 - 2.7, 0.05, 0)])); b.add(lamp(0xff3a1c, 5), ...[-3, -1, 1, 3].map((x) => block(x, y0 + 0.02, D + 0.735, 0.4, 0.05, 0.02, 0)));
       } else { b.add(PLATE, box(L, R, y0 + 0.2, y1, -D, D, 0.03)); for (let y = y0 + 0.45; y < y1 - 0.2; y += 0.36) b.add(RUBBER, box(L + 0.1, R - 0.1, y, y + 0.06, D - 0.01, D + 0.03, 0.01)); b.add(STRIPE, box(L, R, y0, y0 + 0.22, -D - 0.03, D + 0.03, 0.02)); b.add(lamp(0xff3a1c, 5), ...[-0.6, 0, 0.6].map((k) => block(k * d.half, y0 + 0.02, D + 0.045, 0.34, 0.05, 0.02, 0))); }
     } else if (h.kind === 'stack') { // crates, as high as they go
-      const wide = R - L, n = Math.max(3, Math.round(wide / 1.15)), w = wide / n, tall = y1 - y0, rows = Math.max(1, Math.round(tall / 0.85)), t = tall / rows, tones = [0x4d5338, 0xc99a14, 0x5b6468, 0x4d5338, 0x7b3a20];
+      const wide = R - L, size = big ? 1.75 : 1.15, n = Math.max(3, Math.round(wide / size)), w = wide / n, tall = y1 - y0, rows = Math.max(1, Math.round(tall / (size * 0.74))), t = tall / rows, tones = [0x4d5338, 0xc99a14, 0x5b6468, 0x4d5338, 0x7b3a20];
       for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const c = L + (i + 0.5) * w, y = y0 + (j + 0.5) * t, hex = tones[r.int(tones.length)]; b.add({ hex, rough: 0.6, metal: 0.15, worn: 1 }, block(c, y, (r.next() - 0.5) * 0.08, w * 0.95, t * 0.96, 2 * D, 0.045)); b.add(RUBBER, ...[-0.3, 0.3].map((k) => block(c + k * w, y, 0, 0.07, t * 0.98, 2 * D + 0.03, 0.01))); b.add({ hex: 0xd8d4c4, rough: 0.7, metal: 0 }, block(c, y + t * 0.12, D + 0.045, w * 0.3, t * 0.14, 0.012, 0.002)); }
       b.add(lamp(0xff3a1c, 5), box(L + 0.1, R - 0.1, y1 - 0.045, y1 + 0.005, D - 0.02, D + 0.02, 0));
     } else if (h.kind === 'crate') {
@@ -250,7 +251,7 @@ export class Raceway {
     // Drones: they lean into where they go, nose down when they are fast.
     this.fly(this.own!, s, x, y, run.vx, run.vy, run.speed, t, 0, still);
     this.wear(run, t);
-    for (const r of run.rivals) { const o = this.pack.get(r.dog)!, near = r.s - s; o.group.visible = near > -7 && near < FAR; if (!o.group.visible) continue; const v = (o.group.userData.v ??= { x: r.x, y: r.y, vx: 0, vy: 0 }) as { x: number; y: number; vx: number; vy: number }; if (step > 0) { v.vx = mix1(v.vx, (r.x - v.x) / step, 0.2); v.vy = mix1(v.vy, (r.y - v.y) / step, 0.2); v.x = r.x; v.y = r.y; } this.fly(o, r.s, r.x, r.y, v.vx, v.vy, r.speed, t, r.phase + 1, still); if (t < r.slippedAt + 0.7) this.crash(r.s, r.x, r.y, t - r.slippedAt, r.phase); }
+    for (const r of run.rivals) { const o = this.pack.get(r.dog)!, near = r.s - s; o.group.visible = near > -7 && near < FAR && this.at(this.a, r.s, r.x, r.y).distanceTo(this.camera.position) > 1.35; if (!o.group.visible) continue; const v = (o.group.userData.v ??= { x: r.x, y: r.y, vx: 0, vy: 0 }) as { x: number; y: number; vx: number; vy: number }; if (step > 0) { v.vx = mix1(v.vx, (r.x - v.x) / step, 0.2); v.vy = mix1(v.vy, (r.y - v.y) / step, 0.2); v.x = r.x; v.y = r.y; } this.fly(o, r.s, r.x, r.y, v.vx, v.vy, r.speed, t, r.phase + 1, still); if (t < r.slippedAt + 0.7) this.crash(r.s, r.x, r.y, t - r.slippedAt, r.phase); }
     this.showRings(run, t); this.showThings(run, t, still); this.showBots(run, t); this.showPeople(run, t);
     for (const o of this.fixed) o.visible = Math.abs((o.userData.s as number) - s) < 40;
     this.lamps.forEach((m, i) => { const lit = t >= GO ? 'green' : t >= LAMPS[[0, 1, 2, 1, 0][i]] ? 'red' : 'off'; m.material = this.lampInk[lit]; });
@@ -293,8 +294,8 @@ export class Raceway {
       const ahead = h.s - run.s, since = t - h.at, flash = h.took !== null && h.took !== 'missed'; group.visible = ahead > -6 && ahead < FAR && !(flash && since > 0.4);
       if (!group.visible) continue;
       light.material = flash ? this.lights.took : h.took ? this.lights.gone : h === next ? this.lights.next : this.lights.far;
-      group.scale.setScalar(flash ? 1 + since * 1.6 : h === next ? 1 + 0.018 * Math.sin(t * 9) : 1); (group.children[0] as T.Mesh).visible = !flash;
-      if (flash && since < 0.4) { const k = 1 - since / 0.4, n = h.took === 'perfect' ? 18 : 10; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + h.id, r0 = 0.9 + since * 3, r1 = r0 + 0.5; this.at(this.a, h.s + since * 4, h.x + Math.cos(a) * r0, h.y + Math.sin(a) * r0); this.at(this.b, h.s + since * 4 - 0.6, h.x + Math.cos(a) * r1, h.y + Math.sin(a) * r1); this.streaks.add(this.a, this.b, 0.05, this.camera.position, 1.2 * k, 4 * k, 2 * k); } }
+      group.scale.setScalar(flash ? 1 + since * 0.9 : h === next ? 1 + 0.018 * Math.sin(t * 9) : 1); (group.children[0] as T.Mesh).visible = !flash;
+      if (flash && since < 0.4) { const k = 1 - since / 0.4, n = h.took === 'perfect' ? 16 : 7; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + h.id, r0 = 0.9 + since * 3, r1 = r0 + 0.5; this.at(this.a, h.s + since * 4, h.x + Math.cos(a) * r0, h.y + Math.sin(a) * r0); this.at(this.b, h.s + since * 4 - 0.6, h.x + Math.cos(a) * r1, h.y + Math.sin(a) * r1); this.streaks.add(this.a, this.b, 0.03, this.camera.position, 0.7 * k, 2.3 * k, 1.2 * k); } }
       if (h === next && ahead > 0) { this.at(this.a, h.s, h.x, h.y); this.puffs.add(this.a, 3.4, this.camera.quaternion, 0.2, 0.085, 0.012); }
     }
   }
@@ -349,12 +350,12 @@ export class Raceway {
     const back = 2.75 + rush * 0.35, wall = d.half - 0.35, cx = Math.max(-wall, Math.min(wall, look.x * 0.86)), cy = Math.max(d.floor + 0.5, Math.min(d.ceil - 0.3, look.y + 0.78));
     let eye = { s: run.s - back, x: cx, y: Math.min(cy, r.high + 0.6) }, to = { s: run.s + 6.5, x: look.x * 0.93, y: look.y + 0.12 };
     const ends = run.finishedAt === null ? 0 : smooth(0, 1.5, t - run.finishedAt); // it lands on its backpack, and that is what you look at
-    if (ends) { eye = { s: mix1(eye.s, DOCK - 3.1, ends), x: mix1(eye.x, -0.75, ends), y: mix1(eye.y, 2.15, ends) }; to = { s: mix1(to.s, DOCK, ends), x: mix1(to.x, 0, ends), y: mix1(to.y, 1.42, ends) }; }
+    if (ends) { eye = { s: mix1(eye.s, DOCK - 2.55, ends), x: mix1(eye.x, -0.85, ends), y: mix1(eye.y, 1.95, ends) }; to = { s: mix1(to.s, DOCK, ends), x: mix1(to.x, 0, ends), y: mix1(to.y, 1.36, ends) }; }
     const intro = still ? (t < 1.3 ? 1 : 0) : 1 - smooth(1.15, 2.75, t);
     if (intro) { // from one face to the next, then up and over
       const w = still ? 0.5 : smooth(-0.6, 1.9, t), side = mix1(-2.5, 1.7, w), front = { s: START + 2.6 - (1 - intro) * 0.6, x: side, y: 1.62 }, k = 1 - intro, over = Math.sin(k * Math.PI);
       const a = k * Math.PI, rs = (START + 2.4 + eye.s) / 2, rr = (START + 2.4 - eye.s) / 2; // half a circle around the line
-      eye = { s: k > 0 ? rs + Math.cos(a) * rr : front.s, x: mix1(side, eye.x, k) + over * 2.35, y: mix1(front.y, eye.y, k) + over * 0.75 };
+      eye = { s: k > 0 ? rs + Math.cos(a) * rr : front.s, x: mix1(side, eye.x, smooth(0, 0.8, k)) + over * 2.35 * (1 - smooth(0.45, 0.9, k)), y: mix1(front.y, eye.y, k) + over * 0.75 };
       eye.x = Math.max(-2.75, Math.min(2.75, eye.x));
       to = { s: mix1(START - 0.2, to.s, smooth(0.35, 1, k)), x: mix1(side * 0.72, to.x, k), y: mix1(1.5, to.y, k) };
     }
@@ -363,7 +364,7 @@ export class Raceway {
       this.at(c.position, eye.s, eye.x + shake * Math.sin(t * 71), eye.y + shake * Math.sin(t * 93)); this.at(this.a, to.s, to.x, to.y);
       const q = spot(run.s); c.up.set(-Math.sin(q.yaw) * Math.sin(q.pitch), Math.cos(q.pitch), Math.cos(q.yaw) * Math.sin(q.pitch)); c.lookAt(this.a); c.rotateZ(look.roll + shake * 0.4 * Math.sin(t * 57)); c.updateMatrixWorld();
     }
-    this.at(this.jets.position, run.s + 0.1, run.x, run.y - 0.45); this.jets.intensity = 1.6 + rush * 2.2;
+    this.at(this.jets.position, run.s + 0.1, run.x, run.y - 0.45); this.jets.intensity = 0.5 + rush * 0.7;
   }
 
   /** Whatever it shoots with. */
