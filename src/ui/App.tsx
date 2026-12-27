@@ -36,6 +36,9 @@ import { packedUp } from './pack';
 import { PedalView } from './PedalView';
 import { lasting } from './pedal';
 import { RaceView } from './RaceView';
+import { StashView } from './StashView';
+import { sentAs } from './stash';
+import { FILLINGS } from '../game/stash';
 import { trainedAs } from './race';
 import { packing } from './loading';
 import { Captions } from './Captions';
@@ -147,10 +150,10 @@ export function App() {
 
   useEffect(() => {
     game.onEvent = (e) => {
-      play(e, e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
+      play(e, e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
       comment(e, game);
       if (!practice.current && !game.away && underway(game)) keepShift(game);
-      if (e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green') return; // nothing on the screen waits for it
+      if (e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust') return; // nothing on the screen waits for it
       if (e === 'paid' || e === 'unpaid') { // its own slip, so the console does not blink for it
         const pay = game.lastPay!;
         setSlip(pay);
@@ -294,6 +297,20 @@ export function App() {
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
+      if (game.stash) { // left and right rub or look along the shelves, Enter takes, loads and fires, S shakes, Backspace puts back
+        const { stash } = game, { held: shell, phase } = stash;
+        if (dir) {
+          e.preventDefault();
+          if (phase === 'wake' || shell) { if (dir === 'left' || dir === 'right') stash.sweep(dir === 'left' ? -1 : 1); } else stash.look(+(dir === 'right') - +(dir === 'left'), +(dir === 'up') - +(dir === 'down'));
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (e.repeat) return;
+          if (phase === 'ready') stash.press(); else if (shell) stash.load(); else { const s = stash.shells.find((q) => q.id === stash.eye); if (s) stash.take(s); else stash.look(0, 0); }
+        } else if (/^s$/i.test(e.key)) { if (!e.repeat) stash.shake(); }
+        else if (e.key === 'Backspace') { e.preventDefault(); stash.putBack(); }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
       if (game.run instanceof PelicanRun) { // fly with the arrows, hold Enter for the winch and F for the cannon
         const { run } = game;
         if (dir) { e.preventDefault(); held.add(dir); steer(); }
@@ -373,7 +390,7 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'home'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -411,7 +428,7 @@ export function App() {
             {game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
               : pick.correct
-              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : `${pick.seconds.toFixed(1)} s`}</>
+              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : `${pick.seconds.toFixed(1)} s`}</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}
@@ -473,6 +490,8 @@ export function App() {
       {stage && <ConfettiView game={game} office={stage.office} paused={!running} onPause={() => setSheet('paused')} />}
 
       {stage && <RaceView game={game} raceway={stage.race} paused={!running} onPause={() => setSheet('paused')} />}
+
+      {stage && <StashView game={game} room={stage.stash} paused={!running} onPause={() => setSheet('paused')} />}
 
       {stage && <RearmView game={game} hangar={stage.hangar} paused={!running} onPause={() => setSheet('paused')} />}
 

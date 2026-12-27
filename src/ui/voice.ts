@@ -10,6 +10,7 @@ import { BOXES } from '../game/pack';
 import { LASTS } from '../game/pedal';
 import { PelicanRun } from '../game/pelican';
 import { SmokeRun } from '../game/smoke';
+import type { StashRun } from '../game/stash';
 import { CAST, LINES, NAMES, type Cast } from './lines';
 import { honk, playVoice, voiceSeconds, warmHorns } from './sound';
 
@@ -70,6 +71,10 @@ let turned = 0; // the Eagle run in which she has already lined up on the beacon
 let hurt = 0; // the delivery in which Frank has already complained about the holes
 let explained: Game | null = null; // the game in which the ship has already said what the port is for
 let flown: Game | null = null; // the game in which she has already flown
+
+let checked = 0; // how often the ship has had to look up whether it has smoke
+/** For the smoke desk: says something a moment later, if it is still about the same thing. */
+function soon(game: Game, stash: StashRun, seconds: number, f: () => void): void { const before = hushes; setTimeout(() => { if (hushes === before && game.stash === stash) f(); }, seconds * 1000); }
 
 const met = new Set<string>(); // the dogs that the ship has already introduced
 
@@ -183,6 +188,20 @@ export function comment(e: GameEvent, game: Game): void {
     case 'party-burst': return game.confetti!.burst === 'high' ? undefined : say(by(game.confetti!.diver), 'confetti', Rank.Alert);
     case 'party-room': return say('crew', 'broom', Rank.Alert);
     case 'party-told': return say('ship', { good: 'partyup', low: 'partyup', high: 'partyhigh', room: 'partyroom' }[game.confetti!.burst!]);
+    case 'gary-up': return soon(game, game.stash!, 0.55, () => { say('gary', 'wake', Rank.Alert); say('gary', 'hunt'); });
+    case 'label-cloud': return say('gary', 'cloud', Rank.Alert);
+    case 'label-read': { const s = game.stash!.held; return s ? say('gary', `see${s.filling!}`, Rank.Alert) : undefined; } // a quick thumb has it in the gun by now
+    case 'label-bare': return say('gary', 'seebare', Rank.Alert);
+    case 'misfire': { const { stash } = game, what = stash!.went.at(-1)!, first = stash!.went.length === stash!.carried; return soon(game, stash!, 0.75, () => { say('gary', `boom${what}`, Rank.Alert); if (first) say('gary', 'oops'); }); }
+    case 'right-one': return say('gary', 'right', Rank.Alert);
+    case 'no-time': return say('gary', 'notime', Rank.Alert);
+    case 'smoke-fired': return soon(game, game.stash!, 0.5, () => say('gary', game.stash!.fired === 'smoke' ? 'away' : 'wrongaway', Rank.Alert));
+    case 'gary-sleeps': return say('ship', 'dozed', Rank.Alert);
+    case 'smoke-told': { // whoever asks, it is not the one who called it in
+      const { diver, fired } = game.stash!, others = LANDING.filter((d) => d.name !== diver), asks = others[Math.floor(Math.random() * others.length)];
+      say(by(asks.name), fired === 'smoke' ? 'whosmoke' : 'notsmoke', Rank.Alert);
+      return fired === 'smoke' ? say('gary', 'noticed') : undefined;
+    }
     case 'cart-in': return say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return say('crew', 'crash');
@@ -288,6 +307,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.cart) return say('ship', 'supplypack', rank);
   if (game.pack) return say('ship', 'resupply', rank);
   if (game.race) { if (met.has(game.race.dog)) return; met.add(game.race.dog); return say('ship', game.race.dog, rank); } // the second time the trainer talks
+  if (game.stash) return say('ship', 'smokedesk', rank, Math.min(1, checked++));
   if (game.pedal) return say('ship', 'relay', rank);
   if (game.confetti) return say('ship', 'confetti', rank);
   if (game.wire) return say('ship', 'tesla', rank);

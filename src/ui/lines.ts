@@ -13,6 +13,7 @@ const DIVERS = {
     plunge: ['Next stop, democracy! Hold on to your helmets!'], ride: ['I\'m in! Everybody get out of my way!'],
     wait: ['Pelican One! Where are you?'], caught: ['Are you serious right now?'],
     frozen: ['They stopped! Free target practice, everybody!'], stuck: ['I can\'t move my legs! My legs!'],
+    whosmoke: ['Who called in smoke? I can\'t see anything to shoot!'], notsmoke: ['That is not smoke! What is that?!'],
   },
   almo: {
     call: ['Ship Master, bit of a situation down here!', 'Sending the code! Please be quick!', 'Whenever you\'re ready! Preferably now!'],
@@ -25,6 +26,7 @@ const DIVERS = {
     plunge: ['I say, is it supposed to be this warm in here?'], ride: ['Oh, splendid! It has buttons!'],
     wait: ['Hello? Is the shuttle still coming?'], caught: ['Oh. Um. Should I call back?'],
     frozen: ['Oh! They\'ve all gone terribly quiet.'], stuck: ['Um, I appear to be a statue. Is that normal?'],
+    whosmoke: ['I say, who called in smoke? Is anyone there?'], notsmoke: ['Um, whatever that was, it wasn\'t smoke.'],
   },
   unclebob: {
     call: ['Ship Master, it\'s Bob. I could use a hand.', 'More robots. Always more robots. Send it down!', 'My knees can\'t outrun these things. Hurry!'],
@@ -37,6 +39,7 @@ const DIVERS = {
     plunge: ['I\'m too old for this ride. I was too old for it last time.'], ride: ['Well, finally! Something I can sit down in!'],
     wait: ['I was young when I called this shuttle.'], caught: ['Well. Now I\'ve seen everything.'],
     frozen: ['Well now. Finally, some robots who move at my speed.'], stuck: ['There goes my back again. Oh. No, that was you.'],
+    whosmoke: ['Who called in smoke? Didn\'t know we had any.'], notsmoke: ['Smoke don\'t look like that where I come from.'],
   },
   ballgame: {
     call: ['Bottom of the ninth, Ship Master! I need that call!', 'Code coming in! Swing for the fences!', 'Bases are loaded with bots! Send it!'],
@@ -49,6 +52,7 @@ const DIVERS = {
     plunge: ['Coming in for home plate! Nobody call me out!'], ride: ['Batter up! And I brought a bigger bat!'],
     wait: ['We\'re in extra innings down here!'], caught: ['You\'re asleep at the plate, Frank!'],
     frozen: ['They\'re frozen at the plate! Strike \'em out!'], stuck: ['I\'m stuck on base! Somebody wave me home!'],
+    whosmoke: ['Who called in smoke? I lost the ball in the fog!'], notsmoke: ['Ball four! That was way outside! And that ain\'t smoke!'],
   },
   firo: {
     call: ['Firo-Argent, requesting assistance. Urgently.', 'Code sent. Clock\'s ticking.', 'I\'m surrounded. It\'s fine. Send it anyway.'],
@@ -61,6 +65,7 @@ const DIVERS = {
     plunge: ['It\'s hot. It\'s loud. I\'ve had worse taxis.'], ride: ['Mine now. Nobody touch the radio.'],
     wait: ['Pelican One. Status. Now.'], caught: ['I\'m writing this down. In pen.'],
     frozen: ['Nobody move. Good. They listened.'], stuck: ['I can\'t move. I\'m not naming names, Ship Master.'],
+    whosmoke: ['Who called in smoke? Nobody ever calls in smoke.'], notsmoke: ['I was promised smoke.'],
   },
   fibi: {
     call: ['Fibi here! It\'s loud, it\'s on fire, and I need that pod!', 'A dozen bots, one of me. Hardly fair on them. Send it!', 'Sending the code! I typed it with one hand!'],
@@ -73,6 +78,7 @@ const DIVERS = {
     plunge: ['Ooh, my pod\'s on fire! It\'s supposed to be, right? Right?'], ride: ['Ooh, this one\'s mine! Which button is the loud one?'],
     wait: ['Take your time, Pelican! I love it here!'], caught: ['Oh, this is going on the group channel!'],
     frozen: ['Ooh, statues! My favorite kind of robot!'], stuck: ['I can\'t feel my legs! Or my gun! Is that my gun?'],
+    whosmoke: ['Okay, who called in smoke? Was it you?'], notsmoke: ['Ooh! Not smoke! But I kind of like it!'],
   },
 };
 type Intro = Record<StrikeKind, string[]>;
@@ -90,6 +96,7 @@ export const LINES = {
     confetti: ['Orbital Confetti. Cut up the old votes. Only the counted ones.', 'Reminder: confetti has no strategic value. Proceed.'],
     uncounted: ['That vote was never counted. It was for democracy. Probably.'], twice: ['Counted twice. Democracy is popular today.'],
     partyup: ['Confetti delivered. Enemy losses: none. Morale: up.'], partyhigh: ['Confetti delivered. To the clouds.'], partyroom: ['Party detected. Wrong floor.'], partylow: ['The confetti has landed. It will now explode.'],
+    smokedesk: ['Orbital smoke? Let me check. Yes. We do have that.', 'Orbital smoke, again? I will wake him.'], dozed: ['The smoke officer has chosen to remain asleep.'],
     relay: ['Shield relay. The ship will not be sharing any power. Please pedal.'], shielded: ['Shield charged. The crewman needs a chair.'], halfshield: ['Shield partly charged. So is the crewman.'], noshield: ['The relay is empty. It will look very nice down there.'], comply: ['Compliance achieved. Please be quick.', 'They have stopped. I find that very polite.'], declined: ['The robots have declined.', 'No compliance detected.'], podsaway: ['Hellpods away. Gravity will do the rest.', 'Hellpods away. Aim for the planet.'], landed: ['We have four voters on the ground. Let freedom start ringing!', 'Four ballots, cast from orbit. Every one of them counts!', 'The polls are now open. The robots were not invited.', 'Democracy has landed. Please form an orderly line!'], wrong: ['Incorrect stratagem. Computer error.', 'That is not what they asked for. Restarting.'], back: ['Computer restored.'], missed: ['Shell delivered. Location: elsewhere.', 'The ground has been neutralized.'], machinegun: ['Pod open. Load the machine gun.'], eat: ['Pod open. Load both launchers.'], supplypack: ['Backpack requested. Fetch the hand cart.'], confirm: ['Please confirm intent to launch.'], cancelled: ['Launch cancelled. Please start again.'], sentry: ['Sentry on the range. Teach it who to shoot.'], mines: ['Mine pod open. Fill every hole.'], incendiary: ['Incendiary mine pod open. No smoking.'], gasmines: ['Gas mine pod open. Please hold your breath.'], tankmines: ['Anti-tank mine pod open. Lift with your knees.'], clone: ['Reinforcement on the table. Please connect the oxygen.', 'Reminder. There are no clones. Please wake the next one.'], oxygen: ['That is oxygen. It has always been oxygen.'], secret: ['That memory was classified.'], useful: ['That one was useful.'], woken: ['Memories loaded. Happy birthday, diver.'], patchy: ['Some memories are missing. Nobody will notice.'], remembers: ['This diver remembers things. Deny everything.'], solo: ['Weapons free. Let us see what it learned.'], trained: ['Sentry trained. Launching.'], dunce: ['The sentry is confused. Sending it anyway.'], grudge: ['Warning. The sentry has formed an opinion about a diver.'], tesla: ['Tesla Tower on the bench. Connect the coils in order.'], live: ['Please do not touch the live wires.'], relive: ['That one was also live.'], charged: ['Tower charged. It does not know who its friends are.'], lowpower: ['Tower at low power. Sending it anyway.'], smoking: ['Tower ready. Ship Master, you are smoking.'], packed: ['Pod packed. Launching.'], resupply: ['Resupply requested. Four boxes. Please make it fit.'], podded: ['Resupply packed. Please do not ask how.'], stowaway: ['Resupply away. We are also missing one crew member.'], unpacked: ['Hatch closed. Pod incomplete.'], ablaze: ['Coverage complete. The planet is now warmer.'], unlit: ['Some of it is still not on fire.'], clear: ['Area clear. Well done, Ship Master.'] },
   frank: { // the pilot of Pelican-1
     dropmech: ['Pelican One, inbound with one walking argument for democracy.', 'One exosuit, coming down. I only scratched it a little.'],
@@ -154,6 +161,13 @@ export const LINES = {
     toasted: ['Test complete. Can somebody put me out?'],
     fuselit: ['It\'s lit! It\'s lit! Send it on the green!'], election: ['And there goes the election.'], broom: ['Well. I\'ll get the broom.'],
   },
+  gary: { // the smoke officer: nobody has called him for thirty one years
+    wake: ['Smoke? Somebody ordered smoke? Thirty one years, and somebody ordered smoke!'], hunt: ['It is one of these. I never wrote down which one.'],
+    cloud: ['A cloud! That\'s my smoke! In it goes!'], oops: ['Hm. They all have a cloud on them. Who did that? Oh. I did that.'],
+    seesmoke: ['That is just a cloud. Just a cloud!'], seesheep: ['That cloud has legs.'], seesoup: ['That cloud is in a bowl. I was hungry that year.'], seepopcorn: ['That cloud smells like butter.'], seelaundry: ['That cloud has a sock in it.'], seeparty: ['That cloud has confetti in it.'], seecandy: ['A cloud on a stick. Is that smoke?'], seebare: ['The label is gone. Give it a shake!'],
+    boomsheep: ['Beatrice! There you are!'], boomsoup: ['Tomato. A very old tomato.'], boompopcorn: ['So that\'s where movie night went.'], boomlaundry: ['My good socks!'], boomparty: ['That was for my retirement party.'], boomcandy: ['It\'s in my beard. It\'s pink.'],
+    right: ['It\'s in! Real smoke! I can\'t do it. My hands are shaking. You press it!'], away: ['Go, my smoke! Go!'], wrongaway: ['That was not smoke. Nobody say anything.'], notime: ['No time! Any of them will do!'], noticed: ['They noticed! They actually noticed it!'],
+  },
   eagle: {
     order: ['Eagle One here. Point me at something ugly.', 'Copy, Ship Master. Engines are already hot!', 'Eagle One! Freedom has wings, and they\'re mine!', 'Democracy called. I\'m on my way!', 'Eagle One, loaded with liberty!'],
     again: ['Fresh bombs, same great democracy!', 'Eagle One, restocked on freedom!', 'Back for round two, for Super Earth!'],
@@ -191,4 +205,4 @@ export const LINES = {
 export type Cast = keyof typeof LINES;
 /** Which recordings belong to which diver. */
 export const CAST: Record<string, keyof typeof DIVERS> = { Axeboy: 'axeboy', Almo: 'almo', UncleBob: 'unclebob', Ballgame68: 'ballgame', 'Firo-Argent': 'firo', Fibi: 'fibi' };
-export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Argent', fibi: 'Fibi', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1', frank: 'Pelican-1' };
+export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Argent', fibi: 'Fibi', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1', frank: 'Pelican-1', gary: 'Gary' };

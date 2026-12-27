@@ -9,7 +9,7 @@ const go = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 60; i++
 /** Answers with this stratagem, and its mini-game is over at once: this is about what comes between the calls. */
 function call(g: Game, id: string): void {
   g.lock(id);
-  Object.assign(g, { run: null, load: null, cart: null, drill: null, wire: null, mines: null, clone: null, pack: null, pedal: null, race: null, confetti: null, waiting: null, unpaid: null, errorLeft: 0 });
+  Object.assign(g, { run: null, load: null, cart: null, drill: null, wire: null, mines: null, clone: null, pack: null, pedal: null, race: null, confetti: null, stash: null, waiting: null, unpaid: null, errorLeft: 0 });
 }
 /** What comes now, and it is over at once too. */
 function next(g: Game): 'frank' | 'rearm' | null {
