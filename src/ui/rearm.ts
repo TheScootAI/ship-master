@@ -7,6 +7,12 @@ function short(r: RearmResult): string {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
 }
 
+/** Why she is here, if she has flown in this shift. */
+export function usedUp(spent: readonly AmmoId[]): string {
+  const gone = spent.map((kind) => (kind === 'heavy' ? '500kg bombs' : `${AMMO[kind].name.toLowerCase()}s`)); // she carries one of the big one
+  return gone.length ? `Eagle-1 is out of ${gone.join(' and ')}` : '';
+}
+
 /** What the monitor says once the Eagle is done being loaded. */
 export function verdictOn(r: RearmResult): { title: string; line: string } {
   const { loaded, total, wrong, seconds } = r, oops = wrong ? ` ${wrong} wrong ${wrong === 1 ? 'one' : 'ones'} turned down.` : '';

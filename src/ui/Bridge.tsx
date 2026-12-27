@@ -78,7 +78,7 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onOpen
           if (s.waiting) return; // the bridge stays as it is under the animation
           // The desk drops away and the animation comes up first, because the page can do nothing else while it builds.
           if (!s.opening) { s.opening = true; openAt = now + (still ? 100 : OPEN_AFTER); onOpening(true); }
-          else if (now >= openAt) {
+          else if (now >= openAt && !s.room.zooming) { // first all the way back from the game before it
             openAt = now + 80; // a few frames for the graphics chip between two places
             if (s.prepare(run)) {
               // Too much for this phone? Then a softer picture from the start, because a new size on the way there would stop the camera.

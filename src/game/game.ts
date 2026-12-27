@@ -1,4 +1,4 @@
-import { COPIES, DIFFICULTIES, EXTRACT_AFTER, SHARED, SQUAD, type CargoId, type DifficultyId } from './config';
+import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, EXTRACT_AFTER, HOME_AFTER, SHARED, SQUAD, type AmmoId, type CargoId, type DifficultyId } from './config';
 import { CartRun, type CartEvent } from './cart';
 import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
@@ -79,7 +79,7 @@ export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | Ea
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, mech: MechRun, frv: FrvRun, ems: EmsRun };
 
 /** Enough of a shift to go on with it after the page has had to start over. */
-export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; call: { diver: string; stratagemId: string } }
+export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
 
 export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | FrankEvent | RunEvent;
 
@@ -120,7 +120,7 @@ export class Game {
   /** The sentry being taught, if any. Its pod launches when that is done. */
   drill: DrillRun | null = null;
   lastDrill: (DrillResult & { requestId: number }) | null = null;
-  /** The Eagle being reloaded, if any. A bonus round: nothing in a shift starts it yet. */
+  /** The Eagle being reloaded, if any. In a shift she comes home after her flights. */
   rearm: RearmRun | null = null;
   lastRearm: RearmResult | null = null;
   /** The Tesla Tower being wired, if any. Its pod launches when that is done. */
@@ -144,9 +144,15 @@ export class Game {
   lastFlight: FlightResult | null = null;
   /** The squad has done what it came for, and wants to go home. */
   leaving = false;
-  /** They had to wait for a call that was already being worked on, so they go right after it. */
+  /** What the Eagle has dropped since she was last loaded, and after which call she comes home for more. */
+  spent: AmmoId[] = [];
+  private homeAt = 0;
+  /** The last thing that came between two calls, and after which call. */
+  lastBreak: 'frank' | 'rearm' | null = null;
+  private breakAt = -BREAK_GAP;
+  /** It had to wait for a call that was already being worked on, so it comes right after that one. */
   private overdue = false;
-  private flightPractice = false;
+  private breakPractice = false;
   /** The pod that has just landed. */
   landed: Drop | null = null;
   /** Off where there is nothing to show them on. */
@@ -186,13 +192,16 @@ export class Game {
   }
 
   /** What to keep of this shift. During a mini-game it is too late: keep what there was before that call. */
-  keep(): KeptShift { const { diver, stratagemId } = this.active; return { level: this.difficulty, stats: { ...this.stats }, leaving: this.leaving, call: { diver, stratagemId } }; }
+  keep(): KeptShift { const { diver, stratagemId } = this.active; return { level: this.difficulty, stats: { ...this.stats }, leaving: this.leaving, spent: [...this.spent], homeAt: this.homeAt, breakAt: this.breakAt, call: { diver, stratagemId } }; }
 
   /** The shift goes on where it was kept, with the same diver still waiting. */
   static resume(kept: KeptShift, seed: number): Game {
     const game = new Game(kept.level, seed);
     Object.assign(game.stats, kept.stats);
     game.leaving = kept.leaving;
+    game.spent = [...kept.spent ?? []];
+    game.homeAt = kept.homeAt ?? 0;
+    game.breakAt = kept.breakAt ?? -BREAK_GAP;
     Object.assign(game.active, kept.call);
     return game;
   }
@@ -200,10 +209,18 @@ export class Game {
   /** Busy on a monitor, so the console waits. */
   get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.frank); }
 
+  /** What wants to come between two calls: the squad that is done, or the Eagle with empty wings. Never both in a row. */
+  private get due(): 'frank' | 'rearm' | null {
+    const { calls } = this.stats;
+    if (!this.miniGames || calls < this.breakAt + BREAK_GAP) return null;
+    if (this.leaving) return 'frank';
+    return this.spent.length && calls >= this.homeAt ? 'rearm' : null;
+  }
+
   /** Between two calls, once the last pod is down. Never in the middle of a call: you would come back to a code that is half in, or all in with the arrows off. */
   private get timeToGo(): boolean {
     const { entered, decodedId } = this.active;
-    return this.leaving && this.miniGames && !this.errorLeft && !entered.length && !decodedId && (this.overdue || !this.drops.length);
+    return !!this.due && !this.errorLeft && !entered.length && !decodedId && (this.overdue || !this.drops.length);
   }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
@@ -223,7 +240,7 @@ export class Game {
       else if (this.pack) this.stepPack(this.pack);
       else if (this.pedal) this.stepPedal(this.pedal);
       else if (this.frank) this.stepFrank(this.frank);
-      else if (this.timeToGo) { this.leaving = this.overdue = false; this.sendFrank(false); }
+      else if (this.timeToGo) this.takeBreak();
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
@@ -273,14 +290,16 @@ export class Game {
       requestId: r.id, diver: r.diver, askedId: r.stratagemId, pickedId: stratagemId,
       correct, seconds: r.workSeconds, at: this.seconds,
     };
+    this.overdue = !!this.due;
     this.stats.calls++;
-    this.overdue = this.leaving;
     if (this.miniGames && this.stats.calls % EXTRACT_AFTER === 0) this.leaving = true;
     this.stats.totalSeconds += r.workSeconds;
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
     if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null };
+    const bomb = EAGLES[stratagemId];
+    if (this.miniGames && bomb) { this.spent = [...this.spent.filter((b) => b !== bomb), bomb]; this.homeAt = this.stats.calls + HOME_AFTER; }
     if (this.miniGames && Game.playable(sent)) Game.MINIGAMES[sent.minigame](this, r.diver, r.id, stratagemId);
     else this.launch();
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
@@ -296,10 +315,27 @@ export class Game {
     this.changed('switch');
   }
 
-  /** The bonus round: an Eagle comes home and has to be loaded again. */
+  private takeBreak(): void {
+    const { due } = this;
+    this.overdue = false;
+    this.breakAt = this.stats.calls;
+    this.lastBreak = due;
+    if (due === 'frank') { this.leaving = false; return this.sendFrank(false); }
+    const { spent } = this;
+    this.spent = [];
+    this.callHome(false, spent);
+  }
+
+  /** An Eagle comes home with nothing left, and it does not matter what she had. */
   practiceRearm(): void {
+    this.callHome(true, []);
+  }
+
+  /** The bonus round: an Eagle comes home and has to be loaded again. */
+  private callHome(practice: boolean, spent: AmmoId[]): void {
     this.lastRearm = null;
-    this.rearm = new RearmRun(this.difficulty, this.rng.int(2 ** 31), this.wide);
+    this.breakPractice = practice;
+    this.rearm = new RearmRun(this.difficulty, this.rng.int(2 ** 31), this.wide, spent);
     this.changed('switch');
   }
 
@@ -309,7 +345,7 @@ export class Game {
     this.lastRearm = rearm.result;
     this.rearm = null;
     this.changed('run-done');
-    this.settle(this.lastRearm.score);
+    this.settle(this.lastRearm.score, this.breakPractice);
   }
 
   private startWire(diver: string, requestId: number): void {
@@ -337,7 +373,7 @@ export class Game {
   /** Fly a Pelican down to a squad that has had enough. */
   private sendFrank(practice: boolean): void {
     this.lastFlight = null;
-    this.flightPractice = practice;
+    this.breakPractice = practice;
     this.frank = new FrankRun(this.difficulty, this.rng.int(2 ** 31), this.active.diver, this.wide);
     this.changed('switch');
   }
@@ -348,7 +384,7 @@ export class Game {
     this.lastFlight = frank.result;
     this.frank = null;
     this.changed('run-done');
-    this.settle(this.lastFlight.score, this.flightPractice);
+    this.settle(this.lastFlight.score, this.breakPractice);
   }
 
   private startDrill(diver: string, requestId: number): void {
