@@ -266,6 +266,30 @@ export function winch(on: boolean): void {
   reeling.level.gain.setTargetAtTime(on && !muted ? 0.07 : 0, ctx.currentTime, 0.04);
 }
 
+let tuning: { ctx: AudioContext; level: GainNode; parts: { osc: OscillatorNode; gain: GainNode }[] } | null = null;
+
+/**
+ * Two waves at once, each a tone: the further apart they are stretched, the more they grate, and when they
+ * fit it goes calm. Call it all the time, as with `hum`.
+ */
+export function waves(on: boolean, yours?: { tall: number; long: number }, theirs?: { tall: number; long: number }): void {
+  if (!ctx || (!on && !tuning)) return;
+  if (!tuning || tuning.ctx !== ctx) {
+    const level = ctx.createGain(), filter = ctx.createBiquadFilter(), here = ctx;
+    level.gain.value = 0; filter.type = 'lowpass'; filter.frequency.value = 2200;
+    const parts = (['triangle', 'sawtooth'] as const).map((type) => { const osc = here.createOscillator(), gain = here.createGain(); osc.type = type; gain.gain.value = 0; osc.connect(gain).connect(filter); osc.start(); return { osc, gain }; });
+    filter.connect(level).connect(out);
+    tuning = { ctx, level, parts };
+  }
+  const t = ctx.currentTime;
+  tuning.level.gain.setTargetAtTime(on && !muted ? 0.075 : 0, t, on ? 0.08 : 0.03);
+  if (!yours || !theirs) return;
+  [theirs, yours].forEach((w, i) => {
+    tuning!.parts[i].osc.frequency.setTargetAtTime(190 * 2 ** ((1 - w.long) * 1.5), t, 0.02);
+    tuning!.parts[i].gain.gain.setTargetAtTime((0.25 + 0.75 * w.tall) * (i ? 0.42 : 1), t, 0.03);
+  });
+}
+
 let rolling: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode; shake: OscillatorNode } | null = null;
 
 /** The cart's wheels on the deck. Call it all the time, as with `hum`. `pace` is 0 to 1. */
@@ -444,6 +468,11 @@ export function play(e: GameEvent, step = 0): void {
     case 'napalm-hit': rush(900, 60, 0, 0.5, 0.6); tone(74, 28, 0, 0.5, 'square', 0.22); rush(300, 1500, 0.08, 0.9, 0.5); return rush(1500, 260, 0.7, 2.6, 0.28); // a thump, the whoosh as it catches, and then it burns
     case 'ablaze': rush(400, 3000, 0, 1.4, 0.5); [392, 523, 659].forEach((f, i) => tone(f, f, 0.1 + i * 0.09, 0.3, 'triangle', 0.16)); return;
     case 'lined-up': [880, 1174].forEach((f, i) => tone(f, f, i * 0.08, 0.1, 'triangle', 0.14)); return;
+    case 'wave-locked': tone(660, 660, 0, 0.09, 'square', 0.12); tone(990, 990, 0.08, 0.3, 'triangle', 0.3); return buzz(0.02, 0.22, 0.16, 120);
+    case 'wave-loose': tone(300, 150, 0, 0.3, 'square', 0.16); return tone(311, 140, 0, 0.3, 'square', 0.12);
+    case 'wave-next': return tone(520, 640, 0, 0.06, 'triangle', 0.14);
+    case 'ems-away': rush(300, 3600, 0, 0.75, 0.4); return tone(1500, 260, 0, 0.75, 'sine', 0.13);
+    case 'ems-hit': rush(9000, 90, 0, 1.5, 0.9); tone(150, 26, 0, 1.1, 'square', 0.36); buzz(0.03, 0.9, 0.55, 100); buzz(0.85, 0.5, 0.26, 82); return tone(1300, 40, 0.05, 1.7, 'sawtooth', 0.1); // everything winds down
     case 'sighted': [0, 0.06].forEach((t) => tone(1760, 1760, t, 0.045, 'square', 0.075)); return;
     case 'precision-fire': rush(12000, 2500, 0, 0.09, 0.7); return tone(3200, 300, 0, 0.08, 'sawtooth', 0.14); // no whistle: the crack of it, and then it is there
     case 'precision-hit': rush(14000, 700, 0, 0.12, 1); rush(4200, 34, 0, 2.6, 1); rush(420, 45, 0.1, 2.8, 0.75); tone(110, 18, 0, 1.5, 'square', 0.42); tone(52, 24, 0, 1.9, 'sine', 0.6); return tone(260, 28, 0, 0.3, 'sawtooth', 0.28); // slap, blast, and a long roll of thunder

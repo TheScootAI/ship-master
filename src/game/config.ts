@@ -200,6 +200,16 @@ export const PRECISION: Record<DifficultyId, { seconds: number; leg: number; fei
 };
 
 /**
+ * Orbital EMS Strike: seconds to tune in all of its waves (one for each kind of bot down there), how far
+ * off a wave may be before it counts for nothing, how far yours strays from where you put it, and how fast.
+ */
+export const EMS: Record<DifficultyId, { seconds: number; fit: number; drift: number; pace: number; bots: Partial<Record<BotKind, number>> }> = {
+  recruit: { seconds: Infinity, fit: 0.36, drift: 0.045, pace: 0.7, bots: { trooper: 9, devastator: 3, hulk: 1 } },
+  standard: { seconds: 20, fit: 0.28, drift: 0.075, pace: 1.1, bots: { trooper: 10, devastator: 3, hulk: 2 } },
+  veteran: { seconds: 18, fit: 0.24, drift: 0.085, pace: 1.5, bots: { trooper: 10, berserker: 4, devastator: 3, hulk: 2 } },
+};
+
+/**
  * Loading a pod: seconds before the hatch shuts, how close a part must be to lock in
  * (the inside of a pod is 2.8 wide), and the most turns any small part needs.
  */

@@ -193,6 +193,13 @@ export function comment(e: GameEvent, game: Game): void {
     case 'touchdown': return say('frank', 'landed', Rank.Alert);
     case 'aboard': if (run!.kind === 'frv') return; // after the horn
       return say(by(run!.divers.find((d) => d.aboard)!.name), 'ride');
+    case 'ems-hit': { // the diver who was in the way first, then whoever has something to shoot at
+      const { stopped, caught, missed } = run!.result.ems!;
+      if (caught.length) return say(by(caught[0]), 'stuck', Rank.Alert);
+      if (!stopped) return say('ship', 'declined', Rank.Alert);
+      if (!missed.length) say('ship', 'comply', Rank.Alert);
+      return say(by(run!.diver), 'frozen');
+    }
     case 'verdict': {
       const r = run!.result, all = r.destroyed === r.total;
       if (r.delivery) {
@@ -209,6 +216,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (r.napalm.covered === 1) return say('ship', 'ablaze', Rank.Alert);
         if (r.napalm.covered < 0.75 && !r.burned.length) return say('ship', 'unlit', Rank.Alert);
       }
+      if (r.ems) return; // all said when it landed
       if (all) return say('ship', 'clear');
       if (r.precision && !r.precision.hit && !r.burned.length) return say('ship', 'missed', Rank.Alert);
       if (r.score >= 0.7 && !r.burned.includes(r.diver)) say(by(r.diver), 'cheer');

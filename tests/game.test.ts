@@ -16,6 +16,7 @@ const PLAN: [string, string, string, number][] = [
   ['Orbital 120mm HE Barrage', 'red', '→→↓←→↓', 180], // these two are not in the plan: from the Helldivers Wiki
   ['Orbital Napalm Barrage', 'red', '→→↓←→↑', 240],
   ['Orbital 380mm HE Barrage', 'red', '→↓↑↑←↓↓', 240],
+  ['Orbital EMS Strike', 'red', '→→←↓', 75], // not in the plan: from the Helldivers Wiki
   ['Eagle Airstrike', 'red', '↑→↓→', 15], // not in the plan: the first Eagle, added later
   ['Eagle 500kg Bomb', 'red', '↑→↓↓↓', 15], // not in the plan: from the Helldivers Wiki
   ['Resupply', 'blue', '↓↓↑→', 180],
@@ -52,7 +53,7 @@ describe('stratagem data', () => {
   it('has exactly the ones in the list above', () => expect(STRATAGEMS.length).toBe(PLAN.length));
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply',
-    'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'airstrike', 'bomb500',
+    'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'ems', 'airstrike', 'bomb500',
     'machinegun', 'eat', 'supplypack', 'mech', 'frv',
     'shield', 'sentry', 'tesla', 'mines',
   ]));
@@ -206,5 +207,22 @@ describe('sessions', () => {
       return JSON.stringify([g.requests, g.stats, g.seconds]);
     };
     expect(play()).toBe(play());
+  });
+});
+
+describe('a page that starts over', () => {
+  it('goes on with the shift: same tally, same diver waiting', () => {
+    const g = new Game('veteran', 11);
+    g.miniGames = false;
+    for (let i = 0; i < 4; i++) { g.advance(0.25); g.advance(0.25); g.lock(g.active.stratagemId); for (let t = 0; t < 12; t++) g.advance(0.25); }
+    const kept = JSON.parse(JSON.stringify(g.keep())), back = Game.resume(kept, 999);
+    expect(back.difficulty).toBe('veteran');
+    expect(back.stats).toEqual(g.stats);
+    expect(back.stats.calls).toBe(4);
+    expect([back.active.diver, back.active.stratagemId]).toEqual([g.active.diver, g.active.stratagemId]);
+    g.arrow('up'); g.lock(g.active.stratagemId); // what happens later does not reach into what was kept
+    expect(kept.stats.calls).toBe(4);
+    back.lock(back.active.stratagemId);
+    expect(back.stats.correct).toBe(5);
   });
 });
