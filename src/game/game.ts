@@ -136,6 +136,8 @@ export class Game {
   lastFlight: FlightResult | null = null;
   /** The squad has done what it came for, and wants to go home. */
   leaving = false;
+  /** They had to wait for a call that was already being worked on, so they go right after it. */
+  private overdue = false;
   private flightPractice = false;
   /** The pod that has just landed. */
   landed: Drop | null = null;
@@ -190,6 +192,12 @@ export class Game {
   /** Busy on a monitor, so the console waits. */
   get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.frank); }
 
+  /** Between two calls, once the last pod is down. Never in the middle of a call: you would come back to a code that is half in, or all in with the arrows off. */
+  private get timeToGo(): boolean {
+    const { entered, decodedId } = this.active;
+    return this.leaving && this.miniGames && !this.errorLeft && !entered.length && !decodedId && (this.overdue || !this.drops.length);
+  }
+
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
     this.carry += Math.min(elapsed, 0.25);
@@ -206,7 +214,7 @@ export class Game {
       else if (this.clone) this.stepClone(this.clone);
       else if (this.pack) this.stepPack(this.pack);
       else if (this.frank) this.stepFrank(this.frank);
-      else if (this.leaving && !this.errorLeft && !this.drops.length && this.miniGames) { this.leaving = false; this.sendFrank(false); }
+      else if (this.timeToGo) { this.leaving = this.overdue = false; this.sendFrank(false); }
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
@@ -257,6 +265,7 @@ export class Game {
       correct, seconds: r.workSeconds, at: this.seconds,
     };
     this.stats.calls++;
+    this.overdue = this.leaving;
     if (this.miniGames && this.stats.calls % EXTRACT_AFTER === 0) this.leaving = true;
     this.stats.totalSeconds += r.workSeconds;
     this.stats.correct += correct ? 1 : 0;
