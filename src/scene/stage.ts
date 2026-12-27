@@ -91,13 +91,14 @@ export class Stage {
   missing(run: NonNullable<Job>): Place | null {
     const needs: Place[] = run instanceof CartRun ? ['hall', 'bay'] : run instanceof LoadRun ? ['bay'] : run instanceof DrillRun ? ['range'] : run instanceof RearmRun ? ['hangar'] : run instanceof WireRun ? ['workshop'] : run instanceof MinesRun ? ['silo']
       : run instanceof CloneRun ? ['vat'] : run instanceof PackRun ? ['packing'] : run instanceof PedalRun ? ['gym'] : run instanceof RaceRun ? ['race'] : run instanceof FrankRun ? ['frank'] : [run instanceof EagleRun || run instanceof PelicanRun ? 'daylight' : 'heat'];
+    if (run instanceof RaceRun && this.rehearsed !== run) return 'race'; // every race has a course of its own
     return needs.find((p) => !this.built.has(p)) ?? null;
   }
 
   /** The graphics chip is still at work on what `prepare` gave it. Give it nothing else, or it takes longer. */
   waiting = false;
   private rehearsed: Job = null;
-  /** How long the graphics chip takes for one frame of the way to the Eagle's bay, in ms. Known once `prepare` is done. */
+  /** How long the graphics chip takes for one frame of the way to the Eagle's bay, or of a race, in ms. Known once `prepare` is done. */
   cost = 0;
 
   /**
@@ -106,6 +107,7 @@ export class Stage {
    */
   prepare(run: NonNullable<Job>): boolean {
     if (this.waiting) return false;
+    if (run instanceof RaceRun && this.rehearsed !== run) { this.tour(run); return false; }
     const next = this.missing(run);
     if (next) { this.warmUp(next); this.wait(); return false; }
     if (run instanceof RearmRun && this.rehearsed !== run) { // a trip through two places, and nothing on it may be new
@@ -115,6 +117,19 @@ export class Stage {
       return false;
     }
     return true;
+  }
+
+  private looked = 0; private touring: RaceRun | null = null;
+  /** Has a look at the whole course of this race before it starts, a piece at a time, or it would stop for every new room. */
+  private tour(run: RaceRun): void {
+    const { race } = this;
+    this.place = 'race';
+    if (this.touring !== run) { this.touring = run; this.looked = 0; race.resize(this.size.w, this.size.h); }
+    race.update(run, 0, false);
+    if (this.looked < race.looks) { race.lookAt(this.looked++); this.whole(() => this.show(this.raceView)); this.wait(); return; }
+    this.touring = null; this.rehearsed = run; this.built.add('race');
+    this.show(this.raceView);
+    this.wait(() => { const from = performance.now(); for (let i = 0; i < 4; i++) this.show(this.raceView); this.wait(() => { this.cost = (performance.now() - from) / 4; }); });
   }
 
   /** Goes the way to the Eagle's bay without showing it: past the seat, through the door, and the bay itself. */
@@ -140,7 +155,7 @@ export class Stage {
   /** Draws with nothing left out, so that what is out of sight gets built too. */
   private whole(draw: () => void): void {
     const all: T.Object3D[] = [];
-    for (const scene of [this.room.scene, this.hangar.scene]) scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; all.push(o); } });
+    for (const scene of this.place === 'race' ? [this.race.scene] : [this.room.scene, this.hangar.scene]) scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; all.push(o); } });
     draw();
     for (const o of all) o.frustumCulled = true;
   }

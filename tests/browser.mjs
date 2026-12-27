@@ -1294,6 +1294,12 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pedal') && (!
 // 3m. The drone race: one real thumb, sliding all the way through the ship. On the small phone with another drone.
 for (const [w, h, dog] of [[390, 763, 'guarddog'], [320, 568, 'k9']].filter(([w]) => run('race') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}race-${w}x${h}`;
+  await page.evaluate(() => { // nothing on the course may be new to the graphics chip once the race is on
+    window.late = { shaders: 0, bytes: 0 };
+    const racing = () => window.derby?.race?.time > 0, watch = (on, name, seen) => { const make = on?.prototype[name]; if (make) on.prototype[name] = function (...a) { if (racing()) seen(a); return make.apply(this, a); }; };
+    watch(window.WebGL2RenderingContext, 'linkProgram', () => { window.late.shaders++; }); watch(window.GPUDevice, 'createRenderPipeline', () => { window.late.shaders++; });
+    watch(window.WebGL2RenderingContext, 'bufferData', ([, data]) => { window.late.bytes += data?.byteLength ?? data ?? 0; });
+  });
   await page.play(process.argv[4] ?? dog);
   await page.waitForFunction(() => window.derby?.race, null, { timeout: 60000 });
   // Pages are slow to draw here, so the race waits for the thumb: a few ticks go by after each move.
@@ -1331,6 +1337,10 @@ for (const [w, h, dog] of [[390, 763, 'guarddog'], [320, 568, 'k9']].filter(([w]
   await wait(700);
   await page.screenshot({ path: `${name}-end.png` });
   assert.deepEqual(await fits(), []);
+  const late = await page.evaluate(() => window.late);
+  assert.equal(late.shaders, 0, `${late.shaders} shaders were still made during the race`);
+  assert.ok(late.bytes < 1e6, `${(late.bytes / 1e6).toFixed(1)} MB of the course came during the race`);
+  assert.equal(await page.evaluate(() => { const { own } = window.derby.raceway; return Math.abs(own.frame.position.y) + Math.abs(own.gun.rotation.x) < 0.02 ? 0 : own.frame.position.y; }), 0, 'a parked drone stands still');
   const r = await page.evaluate(() => window.derby.race.result), verdict = await page.locator('.race .verdict').innerText();
   await page.evaluate(() => { window.ticks = 900; });
   await page.locator('.last-run').waitFor({ timeout: 60000 });
