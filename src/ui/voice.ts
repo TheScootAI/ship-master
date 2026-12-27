@@ -1,4 +1,4 @@
-import { SQUAD } from '../game/config';
+import { LANDING } from '../game/squad';
 import type { Game, GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
@@ -193,6 +193,13 @@ export function comment(e: GameEvent, game: Game): void {
     case 'touchdown': return say('frank', 'landed', Rank.Alert);
     case 'aboard': if (run!.kind === 'frv') return; // after the horn
       return say(by(run!.divers.find((d) => d.aboard)!.name), 'ride');
+    case 'ems-hit': { // the diver who was in the way first, then whoever has something to shoot at
+      const { stopped, caught, missed } = run!.result.ems!;
+      if (caught.length) return say(by(caught[0]), 'stuck', Rank.Alert);
+      if (!stopped) return say('ship', 'declined', Rank.Alert);
+      if (!missed.length) say('ship', 'comply', Rank.Alert);
+      return say(by(run!.diver), 'frozen');
+    }
     case 'verdict': {
       const r = run!.result, all = r.destroyed === r.total;
       if (r.delivery) {
@@ -205,6 +212,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (r.escape && !r.burned.length && off! < 16) return; // she has already said how it went
         return say('eagle', off === null ? 'late' : r.burned.length ? 'burned' : off < 6 ? 'perfect' : off < 16 ? 'near' : 'miss', off === null || off < 16 ? Rank.Alert : Rank.Talk);
       }
+      if (r.ems) return; // all said when it landed
       if (all) return say('ship', 'clear');
       if (r.precision && !r.precision.hit && !r.burned.length) return say('ship', 'missed', Rank.Alert);
       if (r.score >= 0.7 && !r.burned.includes(r.diver)) say(by(r.diver), 'cheer');
@@ -214,7 +222,7 @@ export function comment(e: GameEvent, game: Game): void {
 
 /** Before the shift: the squad leaves, burns through the sky, and is down. */
 export function announce(what: 'podsaway' | 'plunge' | 'landed'): void {
-  if (what === 'plunge') return say(by(SQUAD[Math.floor(Math.random() * 4)]), 'plunge');
+  if (what === 'plunge') return say(by(LANDING[Math.floor(Math.random() * 4)].name), 'plunge');
   say('ship', what, Rank.Alert);
 }
 

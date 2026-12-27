@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { SQUAD } from '../game/config';
+import { LANDING } from '../game/squad';
 import { LEAVES, SHOTS } from '../scene/drop';
 import { hushDrop, playDrop, type DropCue } from './sound';
 import { announce } from './voice';
 
-export const IDS = ['A1', 'A2', 'U3', 'B4'];
 const CUES: [number, DropCue][] = [[0, 'press'], ...LEAVES.map((at) => [at, 'pod'] as [number, DropCue]), [SHOTS.burn, 'burn'], [SHOTS.burn + 2.9, 'cloud'], [SHOTS.brake, 'fall'], [SHOTS.fins, 'brake'], [SHOTS.hit - 0.62, 'near'], [SHOTS.hit - 0.42, 'near'], [SHOTS.hit - 0.28, 'near'], [SHOTS.hit, 'hit']];
 const TIPS = [
   'If a shadow under your feet is growing, it is a hellpod. Step aside.',
@@ -51,7 +50,7 @@ export function DropView({ clip, onDone }: Props) {
     <button type="button" className={`plunge ${shot}`} onClick={() => { if (clip.time > 0.4) onDone(true); }} aria-label="Skip the drop">
       <span className="skip">Tap to skip</span>
       <span className="pods">
-        {SQUAD.slice(0, 4).map((name, i) => (
+        {LANDING.map(({ name }, i) => (
           <span key={name} className={`tag p${i + 1}`}><b>{name}</b><small>{shot === 'fall' ? (past(SHOTS.hit) ? 'Down' : past(SHOTS.fins) ? 'Braking' : 'Falling') : shot === 'burn' ? 'Burning up, as planned' : past(LEAVES[i]) ? 'Away' : 'Sealed'}</small></span>
         ))}
       </span>

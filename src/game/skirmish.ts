@@ -44,8 +44,8 @@ export interface Diver {
   goal: { x: number; y: number }; thinkAt: number;
 }
 
-export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm' | 'gatling' | 'eagle' | 'precision' | 'heavy' | 'mech' | 'frv';
-export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'sighted' | 'precision-fire' | 'precision-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'bomb-stuck' | 'warn' | 'pulled' | 'punched' | 'scraped' | 'big-blast' | 'wave-hit' | 'wave-past' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict' | 'hovering' | 'winch-on' | 'winch-off' | 'cargo-down' | 'cargo-up' | 'cargo-free' | 'cargo-cut' | 'cargo-crash' | 'cannon' | 'hull-hit' | 'aboard' | 'minigun';
+export type StrikeKind = 'laser' | 'salvo' | 'rail' | 'rhythm' | 'gatling' | 'eagle' | 'precision' | 'heavy' | 'mech' | 'frv' | 'ems';
+export type RunEvent = 'laser-on' | 'laser-off' | 'loaded' | 'shell-away' | 'shell-hit' | 'not-ready' | 'rail-ready' | 'rail-fire' | 'rail-hit' | 'sighted' | 'precision-fire' | 'precision-hit' | 'beat' | 'note-hit' | 'airburst' | 'airburst-weak' | 'volley' | 'volley-weak' | 'stray' | 'note-missed' | 'lined-up' | 'over-mark' | 'bombs-away' | 'bomb-hit' | 'bomb-stuck' | 'warn' | 'pulled' | 'punched' | 'scraped' | 'big-blast' | 'wave-hit' | 'wave-past' | 'kill' | 'big-kill' | 'diver-burned' | 'verdict' | 'hovering' | 'winch-on' | 'winch-off' | 'cargo-down' | 'cargo-up' | 'cargo-free' | 'cargo-cut' | 'cargo-crash' | 'cannon' | 'hull-hit' | 'aboard' | 'minigun' | 'wave-locked' | 'wave-loose' | 'wave-next' | 'ems-away' | 'ems-hit';
 
 export interface RunResult {
   strike: StrikeKind; diver: string; destroyed: number; total: number;
@@ -62,12 +62,16 @@ export interface RunResult {
   escape?: 'clean' | 'singed' | 'caught';
   /** Pelican only: which vehicle, meters from the beacon to where it stands, how much of the Pelican is left, and whether it was dropped. */
   delivery?: { vehicle: 'mech' | 'frv'; off: number; hull: number; smashed: boolean; cut: boolean; shotDown: boolean };
+  /** EMS only: how many bots stopped, how well each wave fitted (0 to 1), the kinds that kept going, and the divers that stopped instead. */
+  ems?: { matched: number; stopped: number; matches: number[]; missed: string[]; caught: string[]; byItself: boolean };
   /** Railcannon only: what it hit, what it should have hit, and how long the choice took. No seconds: nobody chose. */
   rail?: { hit: string; largest: string; right: boolean; seconds: number | null };
 }
 
 /** What a kind of strike asks of the map. `after` is the quiet time between the last shot and the verdict. */
-export interface Setup { seconds: number; bots: Partial<Record<BotKind, number>>; groups: number; after?: number }
+export interface Setup { seconds: number; bots: Partial<Record<BotKind, number>>; groups: number; after?: number;
+  /** Meters across and down, where the usual map leaves no room for a console. */
+  size?: [number, number] }
 
 export const INTRO = 1.5;
 const OUTRO = 2.2;
@@ -112,7 +116,7 @@ export abstract class Skirmish {
     this.seconds = setup.seconds;
     this.after = setup.after ?? 0;
     this.offAt = INTRO + setup.seconds;
-    [this.width, this.height] = wide ? [66, 38] : [40, 62];
+    [this.width, this.height] = setup.size ?? (wide ? [66, 38] : [40, 62]);
     const { width: w, height: h } = this;
     const rng = this.rng = new Rng(seed);
     // Four to a squad. When someone else calls, they have taken the last place.
@@ -172,7 +176,7 @@ export abstract class Skirmish {
     if (this.push.x || this.push.y) this.slide(this.push.x * AIM_SPEED * dt, this.push.y * AIM_SPEED * dt);
     this.strike(dt);
     if (this.time > INTRO * 0.6) { this.moveBots(dt); this.shoulder(); }
-    for (const d of this.divers) if (d.burnedAt === null && !d.aboard) this.moveDiver(d, dt);
+    for (const d of this.divers) if (d.burnedAt === null && !d.aboard && !this.stunned(d)) this.moveDiver(d, dt);
     if (this.ended && !wasEnded) this.events.push('verdict');
     const happened = this.events; // including what a tap did since the last tick
     this.events = [];
@@ -184,6 +188,9 @@ export abstract class Skirmish {
 
   /** True for a bot that has not set out yet. */
   protected waits(_bot: number): boolean { return false; }
+
+  /** Cannot move or shoot right now. */
+  stunned(_who: Bot | Diver): boolean { return false; }
 
   protected kill(b: Bot): void {
     b.hurt = 1;
@@ -207,7 +214,7 @@ export abstract class Skirmish {
     const targets = this.divers.filter((d) => d.burnedAt === null && !d.aboard);
     for (const [i, b] of this.bots.entries()) {
       const { speed, scatters } = BOTS[b.kind];
-      if (b.diedAt !== null || !speed || this.waits(i)) continue;
+      if (b.diedAt !== null || !speed || this.waits(i) || this.stunned(b)) continue;
       const target = nearest(targets, b) ?? { x: this.width / 2, y: this.height / 2 };
       let dx = target.x - b.x, dy = target.y - b.y, pace = speed;
       const range = Math.hypot(dx, dy);
@@ -231,9 +238,9 @@ export abstract class Skirmish {
       const a = live[i], b = live[j], gap = (BOTS[a.kind].size * a.scale + BOTS[b.kind].size * b.scale) * 1.2;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
       if (d >= gap || !this.onMap(a) || !this.onMap(b)) continue;
-      const move = (gap - d) * 0.25, still = (k: BotKind) => BOTS[k].speed === 0;
-      if (!still(a.kind)) Object.assign(a, this.inside(a.x - (dx / d) * move, a.y - (dy / d) * move, 1));
-      if (!still(b.kind)) Object.assign(b, this.inside(b.x + (dx / d) * move, b.y + (dy / d) * move, 1));
+      const move = (gap - d) * 0.25, still = (q: Bot) => BOTS[q.kind].speed === 0 || this.stunned(q);
+      if (!still(a)) Object.assign(a, this.inside(a.x - (dx / d) * move, a.y - (dy / d) * move, 1));
+      if (!still(b)) Object.assign(b, this.inside(b.x + (dx / d) * move, b.y + (dy / d) * move, 1));
     }
   }
 
