@@ -607,6 +607,24 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 @media (max-width: 480px) { .scope ol:has(li:nth-child(4)) { gap: 4px; } .scope ol:has(li:nth-child(4)) li { font-size: clamp(12px, 3.6vw, 14px); padding-inline: 4px; letter-spacing: -.01em; } }
 @media (orientation: landscape) and (max-height: 559px) { .console { --scope: calc(100% - 84px); } .tuning.console > .caption { bottom: 12px; right: 52%; } .strike.ems .bottom { padding-bottom: 0; right: auto; } .scope { left: auto; width: 46%; } .strike.ems .verdict { left: auto; width: 46%; } }
 
+/* Orbital Confetti: the table is the whole screen, and the one button is for the other thumb. */
+.console > .confetti, .confetti:active { cursor: crosshair; }
+.bench.confetti .bottom { left: 14px; right: 14px; display: flex; flex-direction: column; align-items: center; gap: 9px; max-width: 520px; margin-inline: auto; user-select: none; -webkit-user-select: none; transition: opacity .25s; }
+.confetti .advice { margin: 0; padding: 2px 13px 4px; background: #0a0d0dd6; min-height: 1.2em; text-align: center; font-size: 21px; line-height: 1.2; font-weight: 700; } .confetti .advice.oops { color: #fff; background: #a52617; } .confetti .advice:empty { visibility: hidden; }
+.bench .deed { width: 100%; min-height: 68px; font-size: 27px; font-weight: 800; color: #cfd4cb; text-shadow: 0 1px 2px #000; border-radius: 11px; border: 2px solid #59635f; background: linear-gradient(#2d3234, #171a1b); box-shadow: 0 6px 0 #08090a, 0 9px 14px #000a; transition: opacity .2s; }
+.bench .deed:active { translate: 0 5px; box-shadow: 0 1px 0 #08090a, 0 3px 6px #000a; } .bench .deed:disabled { opacity: .4; } .bench .deed:not(.wanted, .send) { color: #cfd4cb99; border-color: #59635f77; }
+.trace { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .trace polyline { fill: none; stroke: #fff; stroke-width: 4; stroke-dasharray: 11 9; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px #000); opacity: .85; } .trace circle { fill: #ffffff59; stroke: #fff; stroke-width: 3; filter: drop-shadow(0 1px 3px #000a); }
+.bench .deed.wanted { color: #14110a; text-shadow: none; border-color: #fff3a6; background: linear-gradient(#fbea7c, var(--lit) 45%, #dcc23a); box-shadow: 0 6px 0 #6d5f12, 0 9px 18px #000a; }
+.bench .deed.send { color: #ffd9cf; border-color: #ff6a4d; background: linear-gradient(#7a2416, #3f130b); box-shadow: 0 6px 0 #240a05, 0 9px 18px #000a; }
+.bench .deed.now { color: #06210a; text-shadow: none; border-color: #dcffd0; background: linear-gradient(#c9ffb4, #6fe052 50%, #43b32b); box-shadow: 0 6px 0 #1c5a10, 0 0 34px #6fe052aa; animation: urge .2s steps(2) infinite; } @keyframes urge { to { filter: brightness(1.18); } }
+.confetti:is([data-phase=nose], [data-phase=fall], [data-phase=party], [data-phase=room]) .deed { display: none; } .confetti:is([data-phase=fall], [data-phase=party], [data-phase=room]) .bottom { opacity: 0; } .confetti:not([data-phase=cut]) .count { visibility: hidden; }
+.confetti.lit :is(.clock, .time) { visibility: hidden; }
+.bench.confetti .verdict { border-color: #6fd65a; inset: max(17%, 122px) 0 auto; margin-inline: auto; translate: none; width: max-content; max-width: calc(100% - 40px); animation: rise .25s ease-out backwards; } .bench.confetti .verdict.bad { border-color: #ff6a4d; } .confetti .verdict p { text-wrap: balance; }
+.snipping.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
+@media (max-width: 350px) { .confetti .top strong { font-size: 17px; } .confetti[data-phase=cut] .top strong { display: none; } .bench.confetti[data-phase=cut] .top .count { margin-right: auto; } .confetti .top .count { font-size: 15px; } .confetti .top .clock b { font-size: 24px; } .bench.confetti .top { column-gap: 9px; } .confetti .verdict h2 { font-size: 27px; } }
+@media (max-width: 350px), (max-height: 600px) { .confetti .advice { font-size: 18px; } .bench .deed { min-height: 56px; font-size: 23px; } .bench.confetti .bottom { gap: 7px; } }
+@media (prefers-reduced-motion: reduce) { .bench .deed.now, .bench.confetti .verdict { animation: none; } }
+
 /* The drone race: slide anywhere, so there is nothing under your thumb but numbers. */
 .console > .race, .race:active { cursor: move; }
 .bench.race .bottom { flex-wrap: wrap; gap: 2px 14px; } .bench.race .spot b { font-size: 40px; line-height: .95; font-variant-numeric: tabular-nums; display: inline-block; transform-origin: 0 80%; } .race .taken { font-variant-numeric: tabular-nums; }

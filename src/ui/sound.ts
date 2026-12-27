@@ -352,6 +352,23 @@ export function dynamo(on: boolean, pace: number, bubble: number, heat: number):
   pedalling.wail.gain.setTargetAtTime(loud * Math.max(0, heat - 0.4) * 0.11, t, 0.05);
 }
 
+let fizzing: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode } | null = null;
+/** The burning fuse. Call it all the time. `burned` goes from 0 to 1, and it hisses higher and louder as it gets near. */
+export function fizz(on: boolean, burned: number): void {
+  if (!ctx || (!on && !fizzing)) return;
+  if (!fizzing || fizzing.ctx !== ctx) {
+    const src = ctx.createBufferSource(), level = ctx.createGain(), filter = ctx.createBiquadFilter(), buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0);
+    let spit = 0;
+    for (let i = 0; i < data.length; i++) { if (Math.random() < 0.0009) spit = 1 + Math.random() * 2; spit *= 0.994; data[i] = (Math.random() * 2 - 1) * (0.28 + spit * 0.3); } // a hiss that crackles
+    src.buffer = buffer; src.loop = true; level.gain.value = 0; filter.type = 'bandpass'; filter.Q.value = 0.6; filter.frequency.value = 3000;
+    src.connect(filter).connect(level).connect(out); src.start();
+    fizzing = { ctx, level, filter };
+  }
+  const t = ctx.currentTime;
+  fizzing.level.gain.setTargetAtTime(on && !muted ? 0.1 + burned * 0.12 : 0, t, 0.05);
+  fizzing.filter.frequency.setTargetAtTime(2600 + burned * 3600, t, 0.1);
+}
+
 let drawing: { ctx: AudioContext; pump: GainNode; motor: OscillatorNode; air: GainNode; filter: BiquadFilterNode; wet: GainNode } | null = null;
 
 /** The pump on the hose, and what goes up it. Call it all the time. `draw` is how much gas (1 is an ordinary puff), and `haze` how much of it is in the room instead. */
@@ -707,6 +724,28 @@ export function play(e: GameEvent, step = 0): void {
     case 'blast-in': rush(8000, 36, 0, 1.6, 1.1); tone(88, 22, 0, 1.1, 'square', 0.42); return tone(3300, 3300, 0.15, 1.5, 'sine', 0.05); // and then the ears do
     case 'shield-full': return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.26, 'triangle', 0.17));
     case 'last-seconds': [0, 0.5, 1, 1.5, 2, 2.25, 2.5, 2.75].forEach((t) => tone(740, 740, t, 0.09, 'square', 0.07)); return;
+    case 'card-in': rush(3400, 900, 0, 0.16, 0.24); return rush(1500, 300, 0.13, 0.05, 0.26); // paper slides over the mat
+    case 'snip': rush(9000, 3200, 0, 0.05, 0.3); tone(3900, 3000, 0.01, 0.05, 'triangle', 0.1); return rush(5200, 1500, 0.04, 0.09, 0.24); // two blades, and the paper
+    case 'into-shell': return tone(720 + step * 70 + Math.random() * 60, 980 + step * 70, 0, 0.05, 'triangle', 0.07);
+    case 'card-done': return [784, 1175].forEach((f, i) => tone(f, f, i * 0.07, 0.16, 'triangle', 0.13));
+    case 'vote-counted': rush(900, 120, 0, 0.09, 0.8); tone(150, 62, 0, 0.12, 'square', 0.24); return tone(1319, 1319, 0.12, 0.3, 'sine', 0.13); // thump, and the ballot box rings
+    case 'vote-twice': rush(900, 120, 0, 0.09, 0.8); tone(150, 62, 0, 0.12, 'square', 0.24); return tone(330, 247, 0.12, 0.26, 'triangle', 0.15);
+    case 'vote-lost': return [392, 311, 233].forEach((f, i) => tone(f, f * 0.96, i * 0.13, 0.2, 'sawtooth', 0.1));
+    case 'nose-on': rush(1800, 160, 0, 0.12, 0.6); tone(120, 60, 0, 0.16, 'square', 0.2); return clang(520, 0.03, 0.2);
+    case 'match-scrape': return rush(5200, 2600, 0, 0.13, 0.32);
+    case 'match-lit': rush(3000, 8000, 0, 0.3, 0.5); return rush(2600, 700, 0.2, 0.5, 0.2);
+    case 'match-out': return rush(2200, 300, 0, 0.35, 0.22);
+    case 'fuse-lit': rush(2600, 9000, 0, 0.35, 0.55); return tone(420, 900, 0, 0.2, 'triangle', 0.1);
+    case 'fuse-green': return [1047, 1568].forEach((f, i) => tone(f, f, i * 0.08, 0.2, 'triangle', 0.2));
+    case 'fuse-dead': rush(3400, 180, 0, 0.6, 0.36); return tone(300, 120, 0.05, 0.4, 'sine', 0.08);
+    case 'party-away': rush(1600, 60, 0, 0.7, 0.9); return tone(110, 34, 0, 0.5, 'square', 0.3);
+    case 'party-low': rush(900, 50, 0, 0.35, 0.9); tone(90, 30, 0, 0.3, 'square', 0.3); return clang(300, 0.02, 0.12); // it only sits there
+    case 'party-burst': case 'party-room': { // a bang, a paper horn, and a great deal of tinkling
+      rush(6000, 60, 0, 0.7, e === 'party-room' ? 1.1 : 0.8); tone(130, 40, 0, 0.4, 'square', 0.3);
+      [0, 0.03].forEach((t) => tone(466, 311, 0.3 + t, 0.55, 'sawtooth', 0.08));
+      for (let i = 0; i < 22; i++) { const at = 0.2 + i * 0.1 + Math.random() * 0.08; tone(2100 + Math.random() * 3200, 2000, at, 0.12, 'sine', 0.05 * (1 - i / 26)); }
+      return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.24 + i * 0.09, 0.3, 'triangle', 0.15));
+    }
     case 'plates-up': rush(2600, 700, 0, 0.1, 0.22); tone(140, 90, 0.02, 0.08, 'square', 0.12); return tone(1250, 1180, 0.13, 0.06, 'triangle', 0.09); // springs, and the stop
     case 'drill-hit': chatter(4); return clang(430, 0.05, 0.13);
     case 'drill-friend': chatter(4); clang(330, 0.05, 0.13); [0.24, 0.42].forEach((t) => tone(185, 170, t, 0.15, 'sawtooth', 0.15)); return;

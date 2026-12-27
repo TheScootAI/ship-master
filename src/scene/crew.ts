@@ -68,6 +68,12 @@ export class Person {
     this.body.add(this.hips);
   }
 
+  /** Gloves, for hands that have to be seen from far away. */
+  glove(m: T.Material, cuff?: T.Material): void {
+    this.arms.forEach(({ low }, i) => {
+      for (const [g, k] of [[mergeGeometries([ball(0.058, 0, -0.285, -0.004, 0.88, 1.12, 1.02), ball(0.024, i ? -0.044 : 0.044, -0.275, -0.026, 1, 1.7, 1)])!, m], ...(cuff ? [[tube(0.06, 0.056, 0.035, 0, -0.215, 0), cuff] as const] : [])] as const) { const o = new T.Mesh(g, k); o.castShadow = true; low.add(o); }
+    });
+  }
   /** What the right hand holds goes in here. */
   readonly grip = new T.Group();
   private clean = new Map<T.Mesh, T.Material>();
@@ -150,13 +156,22 @@ export class Person {
     this.arms[0].top.rotation.set(0.82 - 0.3 * back + 1.6 * down, 0, -0.2); this.arms[0].low.rotation.set(0.55 + 0.7 * down, 0, 0);
     this.head.rotation.set(-0.02 - 0.3 * back + 0.05 * Math.sin(t * 2.1), 0, 0.05 * Math.sin(t * 1.3));
   }
-  /** Very pleased with what they see down there: both fists up. */
-  cheer(t: number): void {
+  /** Very pleased with what they see down there: both fists up, `high` from straight down. */
+  cheer(t: number, high = 2.45): void {
     const up = Math.abs(Math.sin(t * 6));
     this.squat(0.03 + 0.07 * (1 - up), 0.12);
     this.chest.rotation.set(-0.12, Math.sin(t * 3) * 0.1, 0);
-    this.arms.forEach((a, i) => { a.top.rotation.set(0.2, 0, (i ? 1 : -1) * (2.45 + 0.3 * up)); a.low.rotation.set(0.35, 0, 0); });
+    this.arms.forEach((a, i) => { a.top.rotation.set(0.2, 0, (i ? 1 : -1) * (high + 0.3 * up)); a.low.rotation.set(0.35, 0, 0); });
     this.head.rotation.set(-0.12, 0, Math.sin(t * 6) * 0.06);
+  }
+
+  /** At a table: watching what happens on it, with the hands on the edge. `ears` 0 to 1 puts them over the ears instead, and `duck` 0 to 1 is how far down that goes. */
+  attend(t: number, ears: number, duck: number): void {
+    this.squat(0.02 + 0.3 * duck, 0.12);
+    const nod = Math.sin(t * 1.7) * 0.03;
+    this.chest.rotation.set(-0.2 - 0.16 * duck + nod, Math.sin(t * 0.9) * 0.05 * (1 - ears), 0);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.12 * (1 - ears) + 0.12 * ears, 0, s * (0.16 + 2.42 * ears)); a.low.rotation.set(1.9 * (1 - ears), 0, s * (-0.12 * (1 - ears) + 2.16 * ears)); });
+    this.head.rotation.set(0.05 + nod - 0.1 * duck, Math.sin(t * 1.3) * 0.12 * (1 - ears), Math.sin(t * 2.3) * 0.03);
   }
 
   /** In a chair, fast asleep: the chin has dropped to one side, and only the breath moves. */

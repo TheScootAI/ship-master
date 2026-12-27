@@ -1,6 +1,7 @@
 [
   { "id": "reinforce", "name": "Reinforce", "beam": "blue", "pod": "yellow", "code": ["up", "down", "right", "left", "up"], "cooldown": 0, "fallTime": 4, "blastRadius": 0.02, "minigame": "clone", "icon": "reinforce.svg" },
   { "id": "resupply", "name": "Resupply", "beam": "blue", "pod": "yellow", "code": ["down", "down", "up", "right"], "cooldown": 180, "fallTime": 4, "blastRadius": 0.02, "minigame": "pack", "icon": "resupply.svg" },
+  { "id": "confetti", "name": "Orbital Confetti", "beam": "red", "code": ["right", "down", "down", "up", "up", "down", "down", "up", "up"], "cooldown": 80, "fallTime": 6, "blastRadius": 0.14, "minigame": "confetti", "icon": "orbital-confetti.svg" },
   { "id": "gatling", "name": "Orbital Gatling Barrage", "beam": "red", "code": ["right", "down", "left", "up", "up"], "cooldown": 70, "fallTime": 3, "blastRadius": 0.12, "minigame": "gatling", "icon": "orbital-gatling-barrage.svg" },
   { "id": "airburst", "name": "Orbital Airburst Strike", "beam": "red", "code": ["right", "right", "right"], "cooldown": 90, "fallTime": 3, "blastRadius": 0.14, "minigame": "rhythm", "icon": "orbital-airburst-strike.svg" },
   { "id": "barrage120", "name": "Orbital 120mm HE Barrage", "beam": "red", "code": ["right", "right", "down", "left", "right", "down"], "cooldown": 180, "fallTime": 3, "blastRadius": 0.16, "minigame": "salvo120", "icon": "orbital-120mm-he-barrage.svg" },

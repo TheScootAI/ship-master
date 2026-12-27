@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, stink, stash, race, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, stink, stash, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
+// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, race, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
+const STRIKES = ['laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -112,8 +112,17 @@ async function race(page) {
   await page.waitForFunction(() => window.derby?.race);
   await page.evaluate(() => { const { race } = window.derby, step = race.step.bind(race); race.step = () => Array.from({ length: 6 }, () => (race.over ? [] : step())).flat(); });
 }
+/** Cuts up all the cards by itself and sends the shell on the green. That waits for you on Recruit too. */
+async function party(page) {
+  await page.waitForFunction(() => window.office?.run);
+  await page.evaluate(() => {
+    const { run } = window.office, step = run.step.bind(run);
+    const play = () => { if (!run.card?.stamps) run.stamp(); else run.chop(run.pieces.length % 2 > 0); run.ignite(); if (run.green) run.send(); return step(); };
+    run.step = () => Array.from({ length: 6 }, play).flat();
+  });
+}
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -1307,6 +1316,87 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pedal') && (!
   assert.deepEqual(page.errors, []);
   await page.screenshot({ path: `${name}-sheet.png` });
   console.log(`ok  pedal ${w}x${h}: ${verdict}. ${said}`);
+  await page.context().close();
+}
+// 3l. Orbital Confetti: real swipes, the stamp, a real match, and the button on the green. On the small phone nothing is counted and it goes too early.
+for (const [w, h, well] of [[390, 763, true], [320, 568, false]].filter(([w]) => run('confetti') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true, browser, well ? 'recruit' : 'veteran'), name = `${shots}confetti-${w}x${h}`;
+  await page.play('confetti');
+  await page.waitForFunction(() => window.office?.run, null, { timeout: 60000 });
+  await page.evaluate(() => { // the test hands out the time. tests/confetti.test.ts covers the clock
+    const { run } = window.office, step = run.step.bind(run);
+    let ticks = 0, until = null;
+    run.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 30 && !until?.(run); n++, ticks--) seen.push(...step()); if (until?.(run)) ticks = 0; return seen; };
+    window.give = (n) => { until = null; ticks = n; };
+    window.go = (what) => { until = { open: (r) => (r.open && r.left.length > 0) || r.phase !== 'cut', match: (r) => r.phase === 'match', half: (r) => r.burned > 0.4, green: (r) => r.green && r.burned > r.rules.green[0] + 0.03, party: (r) => r.party > 0.4, burst: (r) => r.sinceBurst > 0.9, told: (r) => r.told && r.sinceBurst > 2.6, gone: (r) => r.over }[what]; ticks = 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const settle = async () => { await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await settle(); };
+  const give = async (n) => { await page.evaluate((a) => window.give(a), n); await settle(); };
+  const state = () => page.evaluate(() => { const { run: r } = window.office; return { phase: r.phase, at: r.at, stamps: r.card?.stamps, cut: r.card?.cut, left: r.left.length, fine: r.pieces.filter((p) => p.fine).length, lost: r.lost, lit: r.lit, burst: r.burst, hint: document.querySelector('.confetti .advice').textContent }; });
+  /** A real finger, from one place on the table to another, with time going by. */
+  const stroke = async (path, ticks = 2, keep = false) => {
+    const at = await page.evaluate((path) => path.map(([x, y]) => { const p = window.office.office.toPage(x, y); return [p.x, p.y]; }), path);
+    await page.touch('touchStart', [at[0]]); await give(1);
+    for (let i = 1; i < at.length; i++) for (const k of [0.25, 0.5, 0.75, 1]) { await page.touch('touchMove', [[at[i - 1][0] + (at[i][0] - at[i - 1][0]) * k, at[i - 1][1] + (at[i][1] - at[i - 1][1]) * k]]); await give(ticks); }
+    if (!keep) await page.touch('touchEnd', []);
+  };
+  /** Across the longer side of the largest piece, right past its edges. */
+  const swipe = () => page.evaluate(() => {
+    const p = window.office.run.left.sort((a, b) => b.area - a.area)[0], wide = (k) => Math.max(...p.outline.map((q) => q[k])) - Math.min(...p.outline.map((q) => q[k])), a = p.turn + (wide('y') > wide('x') ? 0 : Math.PI / 2) + 0.1, far = Math.min(wide('x'), wide('y')) * 0.75;
+    return [[p.x - Math.cos(a) * far, p.y - Math.sin(a) * far], [p.x + Math.cos(a) * far, p.y + Math.sin(a) * far]];
+  });
+  await go('open');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.confetti')).opacity === '1', null, { timeout: 60000 });
+  await give(1);
+  await page.screenshot({ path: `${name}.png` });
+  const bad = await page.evaluate(() => {
+    const box = (s) => document.querySelector(`.bench.confetti ${s}`).getBoundingClientRect(), low = box('.bottom'), deed = box('.deed'), top = box('.top'), pause = box('.top button'), { office, run } = window.office, corners = run.left[0].outline.map((p) => office.toPage(p.x * 1.08, p.y * 1.08));
+    return [deed.bottom > innerHeight && 'button off the screen', deed.height < 52 && 'button too small', pause.right > innerWidth && 'pause off the screen', corners.some((c) => c.x < 0 || c.x > innerWidth) && 'card off the sides', corners.some((c) => c.y > low.top) && 'card under the button', corners.some((c) => c.y < top.bottom) && 'card under the top',
+      document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.confetti .clock')).display === 'none') === run.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  assert.equal((await state()).hint, 'Swipe across the card to cut it.');
+  for (let shown = false, cuts = 0; (await state()).phase === 'cut'; cuts++) {
+    assert.ok(cuts < 90, 'the cards never get smaller');
+    await go('open');
+    const now = await state();
+    if (now.phase !== 'cut') break;
+    if (!now.stamps && !now.cut) {
+      assert.match(now.hint, /No stamp/); await page.screenshot({ path: `${name}-uncounted.png` });
+      if (well) { await page.locator('.deed').tap(); await give(8); assert.equal((await state()).stamps, 1); await page.screenshot({ path: `${name}-stamped.png` }); await give(30); }
+    }
+    await stroke(await swipe()); await give(12);
+    if (!shown && now.at > 0 && now.left > 2) { shown = true; await page.screenshot({ path: `${name}-cutting.png` }); }
+  }
+  assert.equal((await state()).lost > 0, !well);
+  await go('match'); await give(20); await page.screenshot({ path: `${name}-match.png` });
+  assert.match((await state()).hint, /Strike the match/);
+  const spots = await page.evaluate(() => window.office.spots), [bx, by] = spots.box, [fx, fy] = spots.fuse, off = ([x, y]) => [x + 0.1, y - 0.08]; // the head sticks out from under the thumb
+  await stroke([off([bx - 0.35, by]), off([bx + 0.35, by])], 2, true);
+  for (let i = 0; i < 3 && !(await state()).lit; i++) { await page.touch('touchEnd', []); await stroke([off([bx - 0.35, by]), off([bx + 0.35, by])], 2, true); }
+  assert.ok((await state()).lit, 'the match does not light');
+  await page.screenshot({ path: `${name}-lit.png` });
+  await page.touch('touchEnd', []);
+  await stroke([off([bx + 0.35, by]), off([fx, fy])], 3, true); await give(14); await page.touch('touchEnd', []);
+  assert.equal((await state()).phase, 'fuse');
+  await go(well ? 'green' : 'half');
+  await page.screenshot({ path: `${name}-fuse.png` });
+  assert.equal((await state()).hint, well ? 'Now! Send it!' : 'Wait for the green.');
+  await page.locator('.deed').tap();
+  await go('party'); assert.equal((await state()).burst, well ? 'good' : 'low');
+  await go('burst'); await page.screenshot({ path: `${name}-burst.png` });
+  await go('told'); await page.waitForSelector('.confetti .verdict', { timeout: 60000 });
+  const verdict = await page.locator('.confetti .verdict h2').innerText();
+  await wait(400); await page.screenshot({ path: `${name}-end.png` });
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, well ? /pieces, over the squad/ : /in the grass, \d votes lost/);
+  assert.deepEqual(page.errors, []);
+  await page.screenshot({ path: `${name}-sheet.png` });
+  console.log(`ok  confetti ${w}x${h}: ${verdict}. ${said}`);
   await page.context().close();
 }
 // 3m. The stinky charger: a real finger pulls the hood, a tap sends it, it ducks under the cage, and real taps screw the lid on.

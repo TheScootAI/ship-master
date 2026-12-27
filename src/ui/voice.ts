@@ -180,6 +180,14 @@ export function comment(e: GameEvent, game: Game): void {
     case 'blast-held': return say('crew', 'unhurt', Rank.Alert);
     case 'blast-in': return say('crew', 'toasted', Rank.Alert);
     case 'relay-away': { const { charge } = game.pedal!.result; return say('ship', !charge ? 'noshield' : charge < LASTS ? 'halfshield' : 'shielded'); }
+    case 'vote-lost': return game.confetti!.lost === 1 ? say('ship', 'uncounted', Rank.Alert) : undefined;
+    case 'vote-twice': return game.confetti!.twice === 1 ? say('ship', 'twice') : undefined;
+    case 'fuse-lit': return say('crew', 'fuselit', Rank.Alert);
+    case 'party-away': return say('crew', 'election', Rank.Alert);
+    case 'party-low': return say('ship', 'partylow', Rank.Alert);
+    case 'party-burst': return game.confetti!.burst === 'high' ? undefined : say(by(game.confetti!.diver), 'confetti', Rank.Alert);
+    case 'party-room': return say('crew', 'broom', Rank.Alert);
+    case 'party-told': return say('ship', { good: 'partyup', low: 'partyup', high: 'partyhigh', room: 'partyroom' }[game.confetti!.burst!]);
     case 'gas-caught': return game.stink!.puffs.length < 3 ? say('crew', 'stinkfirst', Rank.Chatter) : undefined;
     case 'gas-missed': return say('crew', 'stinkleak', Rank.Chatter);
     case 'ram-coming': return say('crew', 'stinkram', Rank.Alert);
@@ -313,6 +321,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.race) { if (met.has(game.race.dog)) return; met.add(game.race.dog); return say('ship', game.race.dog, rank); } // the second time the trainer talks
   if (game.stash) return say('ship', 'smokedesk', rank, Math.min(1, checked++));
   if (game.pedal) return say('ship', 'relay', rank);
+  if (game.confetti) return say('ship', 'confetti', rank);
   if (game.stink) return say('ship', 'orbitalgas', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
