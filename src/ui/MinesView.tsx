@@ -12,9 +12,9 @@ const SHOWN = 1.1; // seconds a word stays where a mine hit the steel
 /** What the monitor calls the job, and what it says about the ones on the floor. */
 const WORDS: Record<MineKind, { title: string; mind: string }> = {
   mines: { title: 'Fill the mine pod', mind: 'Mind your feet.' },
-  incendiary: { title: 'Load the fire mines', mind: 'Nobody smoke.' },
-  gasmines: { title: 'Load the gas mines', mind: 'Hold your breath.' },
-  tankmines: { title: 'Load the tank mines', mind: 'Mind your toes.' },
+  incendiary: { title: 'Load fire mines', mind: 'Nobody smoke.' },
+  gasmines: { title: 'Load gas mines', mind: 'Hold your breath.' },
+  tankmines: { title: 'Load tank mines', mind: 'Mind your toes.' },
 };
 
 interface Props { game: Game; silo: Silo; paused: boolean; onPause: () => void }

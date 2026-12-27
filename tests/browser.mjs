@@ -1047,6 +1047,7 @@ for (const [kind, all, w, h, touch, oops] of minefields.filter(([k, , w]) => run
   const page = await open(w, h, !!touch), name = `${shots}${kind}-${w}x${h}`;
   await page.play(kind);
   await page.waitForFunction(() => window.mineroom?.mines?.open && getComputedStyle(document.querySelector('.bench.mines')).opacity === '1', null, { timeout: 60000 });
+  assert.ok(Math.abs((await page.mid('.bench.mines .top strong'))[1] - (await page.mid('.bench.mines .top button'))[1]) < 12, 'the title pushes Pause to a second line');
   const bad = await page.evaluate(() => {
     const low = document.querySelector('.bench.mines .bottom').getBoundingClientRect();
     return [low.bottom > innerHeight && 'count off the screen', low.height > 60 && 'hint too tall', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
