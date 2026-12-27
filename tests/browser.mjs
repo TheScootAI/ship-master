@@ -227,14 +227,16 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     assert.equal(await page.locator('.tile.lit').count(), level === 'Recruit' && !known ? 1 : 0);
     if (n === 1) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-decoded.png` }); }
     // One deliberate wrong pick, then bring the right tile in and tap it.
-    const wrong = !crashed && n >= 2 && data.find((s) => s.id !== want.id && !STRIKES.includes(s.id)); // one that opens no mini-game over the crashed computer
+    const wrong = !crashed && n >= 2 && data.find((s) => s.id === (want.id === 'railcannon' ? 'laser' : 'railcannon'));
     const pick = wrong ? wrong.id : want.id;
     await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), pick);
     await wait(160);
     const [x, y] = await page.mid(`[data-id=${pick}] .face`);
     await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
-    if (wrong) { // the computer crashes, ignores the pad, and comes back by itself
+    const played = async () => { await page.waitForSelector('.console.away'); await finish(page, pick); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); };
+    if (wrong) { // the computer crashes (after the mini-game, if there is one), ignores the pad, and comes back by itself
       crashed = true;
+      if (level === 'Standard') await played();
       await page.waitForSelector('.crashed .error');
       await page.touch('touchStart', [await page.mid('.key.up')]); await page.touch('touchEnd', []);
       await page.screenshot({ path: `${shots}phone-${level}-error.png` });
@@ -248,7 +250,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
       await page.waitForFunction(() => document.querySelector('.slip h2')?.textContent === 'Extraction', null, { timeout: 60000 });
       await page.screenshot({ path: `${shots}phone-${level}-extraction.png` });
       await page.waitForSelector('.console:not(.away)'); await wait(500);
-    } else if (STRIKES.includes(pick) && level === 'Standard') { await page.waitForSelector('.console.away'); await finish(page, pick); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); await wait(500); }
+    } else if (!wrong && level === 'Standard') { await played(); await wait(500); }
     await page.waitForFunction((k) => document.querySelector('.picks dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
