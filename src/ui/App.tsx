@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DIFFICULTIES, SHARED, SQUAD, type DifficultyId } from '../game/config';
+import { DIFFICULTIES, SHARED, type DifficultyId } from '../game/config';
 import { Game, type GameEvent, type KeptShift } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { LaserRun } from '../game/laser';
@@ -36,7 +36,8 @@ import { packing } from './loading';
 import { Captions } from './Captions';
 import { StrikeView } from './StrikeView';
 import { report } from './strikes';
-import { DropView, IDS } from './DropView';
+import { DropView } from './DropView';
+import { LANDING } from '../game/squad';
 import { FETCHED, ftl } from '../boot/ftl';
 import { listenForTaps, play, playJump, playLaunch, playMarch, readyMarch, setMuted } from './sound';
 import { announce, begin as speak, comment, hush } from './voice';
@@ -361,7 +362,7 @@ export function App() {
 
       {(trip === 'ready' || trip === 'dropping') && (
         <section className="launch" aria-label="Launch">
-          <ul>{SQUAD.slice(0, 4).map((name, i) => <li key={name} className={`p${i + 1}`}><b>{IDS[i]}</b><span>{name}</span></li>)}</ul>
+          <ul>{LANDING.map(({ name, id }, i) => <li key={name} className={`p${i + 1}`}><b>{id}</b><span>{name}</span></li>)}</ul>
           <button type="button" autoFocus onClick={launch} disabled={trip !== 'ready'}>Launch</button>
         </section>
       )}
