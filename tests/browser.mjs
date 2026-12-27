@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, stink, race, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, stink, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
+// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, stink, stash, race, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, stink, stash, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -98,13 +98,22 @@ async function sniff(page) {
     stink.step = () => Array.from({ length: 8 }, play).flat();
   });
 }
+/** Sends the smoke off by itself: cobwebs off, and whatever it picks up goes into the gun. */
+async function smoke(page) {
+  await page.waitForFunction(() => window.smokedesk?.stash);
+  await page.evaluate(() => {
+    const { stash } = window.smokedesk, step = stash.step.bind(stash);
+    const play = () => { if (stash.phase === 'wake') stash.sweep(1); else if (stash.phase === 'ready') stash.press(); else if (stash.held) stash.load(); else stash.take(stash.shells.find((s) => s.is === 'shelf')); return stash.over ? [] : step(); };
+    stash.step = () => Array.from({ length: 6 }, play).flat();
+  });
+}
 /** A race gets to its end by itself, but not soon on a page that draws slowly. */
 async function race(page) {
   await page.waitForFunction(() => window.derby?.race);
   await page.evaluate(() => { const { race } = window.derby, step = race.step.bind(race); race.step = () => Array.from({ length: 6 }, () => (race.over ? [] : step())).flat(); });
 }
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'orbitalgas') await sniff(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -1372,7 +1381,65 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('stink') && (!
   console.log(`ok  stink ${w}x${h}: ${verdict}. ${said}`);
   await page.context().close();
 }
-// 3n. The drone race: one real thumb, sliding all the way through the ship. On the small phone with another drone.
+// 3n. The smoke desk: a real thumb rubs off the cobwebs and the dust, takes a wrong one down, puts it back, shakes one, and fires the smoke.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('stash') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}stash-${w}x${h}`;
+  await page.play('orbitalsmoke');
+  await page.waitForFunction(() => window.smokedesk?.stash, null, { timeout: 60000 });
+  // Pages are slow to draw here, so the smoke desk waits for the thumb: its clock only runs on while the test waits or rubs.
+  await page.evaluate(() => { const { stash } = window.smokedesk, step = stash.step.bind(stash); window.ticks = 0; stash.step = () => (window.ticks > 0 ? (window.ticks--, step()) : []); });
+  const give = (n) => page.evaluate((k) => { window.ticks = Math.max(window.ticks, k); }, n);
+  const see = () => page.evaluate(() => { const { stash: s, room } = window.smokedesk, web = s?.webs.find((q) => q.goneAt === null); return s && { phase: s.phase, time: s.time, held: s.held && { filling: s.held.filling, read: s.held.read, clean: s.held.clean, worn: s.held.worn, shaken: s.held.shaken }, settled: s.settled, webs: s.webs.filter((q) => q.goneAt === null).length, went: s.went.length, web: web && room.chestPage(web.x, web.y), hint: document.querySelector('.smokedesk .advice')?.textContent ?? '', shells: s.shells.filter((q) => q.is === 'shelf').map((q) => ({ id: q.id, fresh: q.filling === null, ...room.shellPage(q) })), label: [[-0.55, 0.2], [0.55, 0.2], [0.55, 0], [-0.55, 0], [-0.55, -0.2], [0.55, -0.2]].map(([u, v]) => room.labelPage(u, v)) }; });
+  const until = async (f, what) => { const end = Date.now() + 90000; for (;;) { const s = await see(); if (f(s)) return s; await give(20); assert.ok(Date.now() < end, `waited too long for ${what}: ${page.errors.join(" | ")} ${JSON.stringify(s)}`); await wait(120); } };
+  /** One thumb, along these points. */
+  const rub = async (points) => { await give(12); await page.touch('touchStart', [[points[0].x, points[0].y, 0]]); for (let i = 1; i < points.length; i++) for (let k = 1; k <= 4; k++) await page.touch('touchMove', [[points[i - 1].x + (points[i].x - points[i - 1].x) * k / 4, points[i - 1].y + (points[i].y - points[i - 1].y) * k / 4, 0]]); await page.touch('touchEnd', []); };
+  const tap = async (p) => { await page.touch('touchStart', [[p.x, p.y, 0]]); await page.touch('touchEnd', []); };
+  const button = async (words) => { const b = await page.getByRole('button', { name: words, exact: true }).boundingBox(); await tap({ x: b.x + b.width / 2, y: b.y + b.height / 2 }); };
+  await until((s) => s.time > 1.2, 'the room');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.smokedesk')).opacity === '1', null, { timeout: 60000 });
+  await wait(900); await page.screenshot({ path: `${name}.png` });
+  const bad = await page.evaluate(() => {
+    const box = (s) => document.querySelector(`.bench.smokedesk ${s}`).getBoundingClientRect(), low = box('.bottom'), keys = [...document.querySelectorAll('.smokedesk .choose button')].map((b) => b.getBoundingClientRect()), pause = box('.top button');
+    return [low.bottom > innerHeight && 'buttons off the screen', keys.some((k) => k.width < 80 || k.height < 48 || k.right > innerWidth) && 'buttons too small', pause.right > innerWidth && 'pause off the screen', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways',
+      (getComputedStyle(document.querySelector('.bench.smokedesk .clock')).display === 'none') === window.smokedesk.stash.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  for (let i = 0, s; i < 30 && (s = await see()).webs; i++) { const { x, y } = s.web, r = w * 0.13; await rub([{ x: x - r, y }, { x: x + r, y }, { x: x - r, y: y + 9 }, { x: x + r, y: y - 9 }]); if (i === 2) await page.screenshot({ path: `${name}-webs.png` }); }
+  await until((s) => s.phase !== 'wake', 'him to wake up'); await give(60); await wait(1500); await page.screenshot({ path: `${name}-awake.png` });
+  await until((s) => s.phase === 'hunt', 'the shelves');
+  const done = {};
+  for (let turn = 0; turn < 16; turn++) {
+    const s = await until((q) => q.phase === 'hunt' || q.phase === 'ready', 'the next turn');
+    if (s.phase === 'ready') break;
+    const next = s.shells.find((q) => q.fresh) ?? s.shells[0];
+    for (const q of s.shells) assert.ok(q.x > 10 && q.x < w - 10 && q.w > 44 && q.h > 44, `a shell is hard to hit: ${JSON.stringify(q)}`);
+    await tap(next);
+    await until((q) => q.settled, 'the shell in the tray');
+    if (!done.took) { done.took = true; await wait(900); await page.screenshot({ path: `${name}-dusty.png` }); }
+    for (let i = 0; i < 8; i++) { const q = await see(); if (q.phase !== 'hunt' || !q.held || q.held.read) break; await rub(q.label); }
+    const q = await see();
+    if (q.phase !== 'hunt' || !q.held) { done.grabbed = true; await until((p) => p.went === 1, 'the first bang'); await give(24); await wait(900); await page.screenshot({ path: `${name}-bang.png` }); continue; }
+    assert.ok(q.held.read, 'the label is not clean yet');
+    if (!done.read) { done.read = q.held.filling; await page.screenshot({ path: `${name}-label.png` }); }
+    if (!done.shook) { done.shook = true; await button('Shake'); await until((p) => p.held.shaken, 'the shake'); await page.locator('.heard b').waitFor(); await page.screenshot({ path: `${name}-shake.png` }); await wait(300); }
+    if (q.held.filling === 'smoke') { await button('Load it'); await until((p) => p.phase !== 'hunt', 'the gun'); } else { await button('Put back'); await until((p) => !p.held, 'an empty tray'); done.back = true; }
+  }
+  assert.ok(done.grabbed && done.read && done.back, `something was left out: ${JSON.stringify(done)}`);
+  await until((s) => s.phase === 'ready' && s.hint.includes('press'), 'the button'); await page.screenshot({ path: `${name}-ready.png` });
+  await button('Fire the smoke');
+  await until((s) => s.phase === 'away', 'the shot'); await give(24); await wait(900); await page.screenshot({ path: `${name}-fired.png` });
+  await give(1e9); await page.waitForSelector('.smokedesk .verdict', { timeout: 60000 }); await wait(700);
+  const verdict = await page.locator('.smokedesk .verdict').innerText();
+  assert.match(verdict, /Smoke delivered/);
+  await page.screenshot({ path: `${name}-end.png` });
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /Smoke delivered/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  stash ${w}x${h}: ${verdict.replace(/\n+/g, ' ')} ${said}`);
+  await page.context().close();
+}
+// 3o. The drone race: one real thumb, sliding all the way through the ship. On the small phone with another drone.
 for (const [w, h, dog] of [[390, 763, 'guarddog'], [320, 568, 'k9']].filter(([w]) => run('race') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}race-${w}x${h}`;
   await page.evaluate(() => { // nothing on the course may be new to the graphics chip once the race is on

@@ -159,6 +159,48 @@ export class Person {
     this.head.rotation.set(-0.12, 0, Math.sin(t * 6) * 0.06);
   }
 
+  /** In a chair, fast asleep: the chin has dropped to one side, and only the breath moves. */
+  doze(t: number, twitch = 0): void {
+    const breath = 0.5 + 0.5 * Math.sin(t * 1.7);
+    this.squat(0.3, 0.14);
+    this.chest.rotation.set(0.08 + 0.05 * breath, 0, -0.07);
+    this.arms.forEach((a, i) => { a.top.rotation.set(0.45, 0, (i ? 1 : -1) * 0.16); a.low.rotation.set(1.05, 0, (i ? -1 : 1) * 0.5); });
+    this.head.rotation.set(-0.16 + 0.12 * breath, 0.12, 0.3 + twitch * 0.2 * Math.sin(t * 31));
+  }
+  /** Beside himself. Both hands wring in front of the chest, and he bounces. `lean` 0 to 1 is over the desk, `turn` which way he looks. */
+  fidget(t: number, lean: number, turn: number, joy: number): void {
+    const hop = Math.abs(Math.sin(t * 7)) * joy;
+    this.squat(0.03 + 0.05 * hop, 0.1);
+    this.chest.rotation.set(-0.08 - 0.5 * lean, turn * 0.5, 0);
+    const wring = Math.sin(t * 9) * 0.1;
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.62 + 0.3 * lean + wring * s, 0, s * 0.12); a.low.rotation.set(1.45 - 0.75 * lean - wring * s, 0, -s * 0.72 * (1 - lean * 0.6)); });
+    this.head.rotation.set(-0.02 + 0.12 * lean, turn * 0.7, 0.07 * Math.sin(t * 3.1));
+  }
+  /** It goes off: arms over the head, and then slowly down again. */
+  flinch(k: number, t: number): void {
+    const up = Math.max(0, 1 - Math.max(0, k - 0.45) * 2.2);
+    this.squat(0.02 + 0.3 * up, 0.14);
+    this.chest.rotation.set(-0.3 * up - 0.02, 0.3 * up, 0.12 * up);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.1 + 1.6 * up, 0, s * (0.12 + 0.75 * up)); a.low.rotation.set(0.25 + 1.75 * up, 0, -s * 0.5 * up); });
+    this.head.rotation.set(-0.2 * up, 0.3 * up, 0.12 * up + 0.05 * Math.sin(t * 2) * (1 - up));
+  }
+  /** The left hand is over the button, and cannot do it. */
+  dither(t: number): void {
+    this.squat(0.03, 0.1);
+    this.chest.rotation.set(-0.2, 0.18, 0);
+    const shake = Math.sin(t * 38) * 0.05 + Math.sin(t * 53) * 0.03;
+    this.arms[0].top.rotation.set(1.05 + shake, 0, -0.45); this.arms[0].low.rotation.set(0.55 - shake, 0, 0);
+    this.arms[1].top.rotation.set(0.7, 0, 0.1); this.arms[1].low.rotation.set(1.95, 0, -0.35); // the other one is on his heart
+    this.head.rotation.set(0.04, 0.22 + shake * 0.6, 0.1);
+  }
+  /** Over the top of a screen, with both hands on it. `joy` 0 to 1, and then they go up. */
+  behold(t: number, joy: number): void {
+    this.squat(0.04 + 0.05 * joy * Math.abs(Math.sin(t * 7)), 0.1);
+    this.chest.rotation.set(-0.34 + 0.24 * joy, 0, 0.05 * Math.sin(t * 6) * joy);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.75 - 0.5 * joy, 0, s * (0.35 + 1.95 * joy + 0.2 * joy * Math.sin(t * 13))); a.low.rotation.set(0.55, 0, -s * 0.35 * (1 - joy)); });
+    this.head.rotation.set(0.1 + 0.12 * joy, 0.05 * Math.sin(t * 1.7), 0.08 * Math.sin(t * 2.3));
+  }
+
   // The packer, who jumps on things for a living. `sink` is how far the hips are down, in meters, with the feet where they are.
   private squat(sink: number, apart = 0.1): void {
     const tilt = 0.32, high = (b: number) => 0.0475 + 0.42 * Math.cos(b) + 0.4325 * Math.cos(b * tilt);
@@ -236,7 +278,7 @@ export class Face {
   private mouth: T.Mesh;
   private brows: T.Mesh[] = [];
   private lids: T.Mesh[] = [];
-  constructor(hair: number, moustache = true, skin = 1) {
+  constructor(hair: number, moustache = true, skin = 1, /** How big a mouth. */ private wide = 1) {
     const add = (g: T.BufferGeometry, m: T.Material) => { const o = new T.Mesh(g, m); this.group.add(o); return o; };
     const white = cloth(0xf3efe4, 0.4), ink = cloth(0x17120f, 0.35), fur = cloth(hair, 0.9), inside = cloth(0x3a0f0c, 0.7), pink = SKIN[skin], bare = pink.color.clone().multiplyScalar(0.35);
     add(mergeGeometries([-1, 1].map((s) => ball(0.021, s * 0.037, 0.117, -0.092, 1, 1.15, 0.6)))!, white).userData.eye = true;
@@ -249,12 +291,12 @@ export class Face {
     this.mouth = add(ball(0.024, 0, 0, 0, 1, 1, 0.5), inside); this.mouth.position.set(0, 0.033, -0.094);
     for (const s of [-1, 1]) {
       const b = add(flat(new T.CapsuleGeometry(0.0075, 0.03, 4, 8).rotateZ(Math.PI / 2)), fur); b.position.set(s * 0.038, 0.147, -0.102); this.brows.push(b);
-      const l = add(ball(0.0225, 0, 0, 0, 1, 1.15, 0.6), pink); l.position.set(s * 0.037, 0.117, -0.0925); this.lids.push(l);
+      const l = add(ball(0.0228, 0, 0, 0, 1, 1.15, 0.68), pink); l.position.set(s * 0.037, 0.117, -0.0955); this.lids.push(l);
     }
   }
   /** `open` is the mouth, `worry` -1 (determined) to 1 (alarmed), `shut` the eyes. */
   set(open: number, worry: number, shut = 0): void {
-    this.mouth.scale.set(0.75 + 0.35 * open, Math.max(0.12, open), 1); this.mouth.position.y = 0.036 - 0.012 * open;
+    this.mouth.scale.set((0.75 + 0.35 * open) * (1 + (this.wide - 1) * open), Math.max(0.12, open) * this.wide, 1); this.mouth.position.y = 0.036 - 0.012 * open * this.wide;
     this.brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * -0.42 * worry; b.position.y = 0.148 + 0.011 * Math.max(0, worry) - 0.008 * Math.max(0, -worry); });
     this.lids.forEach((l) => { l.visible = shut > 0.5; });
   }

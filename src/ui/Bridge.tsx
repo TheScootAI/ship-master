@@ -73,7 +73,7 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onOpen
           if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
           return s.drawDrop(film.time, Math.min(0.1, gap / 1000));
         }
-        const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.frank;
+        const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.stash ?? g.frank;
         if (run && (s.opening || s.missing(run))) {
           if (s.waiting) return; // the bridge stays as it is under the animation
           // The desk drops away and the animation comes up first, because the page can do nothing else while it builds.
