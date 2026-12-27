@@ -1,12 +1,12 @@
 import { HORNS, SAD_HORN, hornSeconds, noteAt } from '../src/game/horns';
 import { LINES } from '../src/ui/lines';
 import { describe, expect, it } from 'vitest';
-import { FrvRun, HOVER, MechRun, type PelicanRun } from '../src/game/pelican';
+import { BreakthroughRun, EmancipatorRun, FrvRun, HOVER, IncineratorRun, LumbererRun, MechRun, SupplyFrvRun, type PelicanRun } from '../src/game/pelican';
 import type { RunEvent } from '../src/game/skirmish';
 import { deliver } from './pilot';
 
 const TIMED = ['standard', 'veteran'] as const; // on Recruit nothing ends by itself: tests/levels.test.ts
-const LEVELS = ['recruit', 'standard', 'veteran'] as const, BOTH = [MechRun, FrvRun];
+const LEVELS = ['recruit', 'standard', 'veteran'] as const, ALL = [MechRun, EmancipatorRun, LumbererRun, BreakthroughRun, FrvRun, SupplyFrvRun, IncineratorRun];
 function play(run: PelicanRun, hand: (r: PelicanRun) => void = () => {}): RunEvent[] {
   const all: RunEvent[] = [];
   for (let i = 0; !run.over; i++) { if (i > 60 * 90) throw new Error('never ended'); hand(run); all.push(...run.step()); }
@@ -18,12 +18,13 @@ function until(run: PelicanRun, done: (r: PelicanRun) => boolean, hand: (r: Peli
 }
 
 describe('the Pelican delivery', () => {
-  it.each(LEVELS)('%s: a decent pilot gets both there', (level) => {
-    for (const Run of BOTH) {
+  it.each(LEVELS)('%s: a decent pilot gets every vehicle there', (level) => {
+    for (const Run of ALL) {
       let score = 0;
       for (let seed = 1; seed <= 12; seed++) {
         const run = new Run(level, seed, 'Almo'), events = play(run, deliver), { delivery } = run.result;
-        for (const e of ['hovering', 'winch-on', 'cargo-down', 'cargo-free', 'aboard', 'minigun', 'cannon', 'verdict'] as const) expect(events, `seed ${seed}`).toContain(e);
+        for (const e of ['hovering', 'winch-on', 'cargo-down', 'cargo-free', 'aboard', 'cannon', 'verdict'] as const) expect(events, `seed ${seed}`).toContain(e);
+        expect(run.parting.length, `${run.kind} never fired`).toBeGreaterThan(0);
         expect(delivery).toMatchObject({ smashed: false, cut: false, vehicle: run.kind });
         score += run.result.score / 12;
       }
@@ -31,11 +32,36 @@ describe('the Pelican delivery', () => {
     }
   });
   it.each(TIMED)('%s: doing nothing smashes them', (level) => {
-    for (const Run of BOTH) {
+    for (const Run of ALL) {
       const idle = new Run(level, 1, 'Almo'), events = play(idle);
       expect(events).toContain('cargo-crash');
       expect(idle.result.delivery!.smashed).toBe(true);
       expect(idle.result.score).toBeLessThan(0.1);
+    }
+  });
+  it('every gun on every vehicle gets used, and only what has a shield shrugs shots off', () => {
+    for (const Run of ALL) {
+      const guns = new Set<number>();
+      let bounced = 0;
+      for (let seed = 1; seed <= 12; seed++) { const run = new Run('standard', seed, 'Almo'); play(run, deliver); run.parting.forEach((p) => guns.add(p.arm!)); bounced += run.bounced.length; }
+      const { make } = new Run('standard', 1, 'Almo');
+      expect(guns.size, make.arms.map((a) => a.gun).join()).toBe(make.arms.length);
+      expect(bounced > 0).toBe(!!make.shield);
+    }
+  });
+  it('the gun on the Supply FRV starts before anyone is in it', () => {
+    const run = new SupplyFrvRun('standard', 5, 'Almo');
+    until(run, (r) => r.parting.length > 0);
+    expect(run.aboardAt).toBeNull();
+    expect(run.releasedAt).not.toBeNull();
+  });
+  it('what goes on after the job is done never hurts a diver or the score', () => {
+    for (const Run of ALL) for (let seed = 1; seed <= 8; seed++) {
+      const run = new Run('standard', seed, 'Almo');
+      until(run, (r) => r.releasedAt !== null);
+      const { score, burned } = run.result;
+      play(run, deliver);
+      expect(run.result).toMatchObject({ score, burned });
     }
   });
   it('the winch only runs over the light, and holds still when the button is let go', () => {

@@ -1,6 +1,6 @@
 import type { Horn } from './horns';
 import { PELICAN, type DifficultyId } from './config';
-import { BOTS, INTRO, Skirmish, nearest, type Bot, type BotKind, type RunResult } from './skirmish';
+import { BOTS, INTRO, Skirmish, nearest, type Bot, type BotKind, type Gun, type RunResult, type VehicleKind } from './skirmish';
 
 /** Meters from the clamps to the ground while it hovers, and how much higher it comes in. */
 export const HOVER = 17;
@@ -24,12 +24,29 @@ const BOARDING = 1.15; // the longest anyone takes to climb in
 const TOUGH: Record<BotKind, number> = { trooper: 1, berserker: 2, devastator: 3, strider: 3, hulk: 6, tank: 9, fabricator: 20, factory: 40 };
 const STING: Partial<Record<BotKind, number>> = { trooper: 0.018, devastator: 0.035, strider: 0.035, hulk: 0.06, tank: 0.1 };
 
-export type VehicleKind = 'mech' | 'frv';
-/** How tall each one is, as it hangs. */
-export const TALL: Record<VehicleKind, number> = { mech: 5, frv: 3 };
+export type { VehicleKind };
+/** One gun on a vehicle: seconds from one shot to the next, meters it carries, meters a second its rounds fly, how hard one hits, and how wide. */
+export interface Arm { gun: Gun; every: number; wait: number; reach: number; speed: number; power: number; splash?: number; barrels?: number }
+/**
+ * What tells the vehicles apart. `walks` or drives, the `arms` it has, whether the guns
+ * need nobody inside (`auto`), how much wider than its own body it runs bots over
+ * (`rams`), and whether shots bounce off it (`shield`).
+ */
+export interface Make { walks: boolean; arms: Arm[]; auto?: true; rams?: number; shield?: true }
+export const MAKES: Record<VehicleKind, Make> = {
+  mech: { walks: true, arms: [{ gun: 'minigun', every: 0.085, wait: 0.7, reach: 60, speed: 260, power: 0.75 }] },
+  emancipator: { walks: true, arms: [{ gun: 'autocannon', every: 0.14, wait: 0.65, reach: 64, speed: 150, power: 1.1, splash: 1.8, barrels: 4 }] },
+  lumberer: { walks: true, arms: [{ gun: 'tank-gun', every: 1.05, wait: 0.75, reach: 70, speed: 170, power: 9, splash: 4.2 }, { gun: 'flamer', every: 0.05, wait: 1.1, reach: 21, speed: 46, power: 0.16, splash: 1.4 }] },
+  breakthrough: { walks: true, shield: true, arms: [{ gun: 'flak', every: 0.42, wait: 0.7, reach: 46, speed: 110, power: 1.6, splash: 4.6 }] },
+  frv: { walks: false, arms: [{ gun: 'minigun', every: 0.085, wait: 0.7, reach: 60, speed: 260, power: 0.75 }] },
+  supplyfrv: { walks: false, auto: true, arms: [{ gun: 'rifle', every: 0.11, wait: 0.35, reach: 56, speed: 230, power: 0.55 }] },
+  incinerator: { walks: false, rams: 0.9, arms: [{ gun: 'flamer', every: 0.04, wait: 0.55, reach: 27, speed: 52, power: 0.22, splash: 1.7 }] },
+};
+/** How tall one is, as it hangs. */
+export const tallness = (kind: VehicleKind): number => (MAKES[kind].walks ? 5 : 3);
 
 /** One round, from the nose cannon, from a bot, or from what was delivered. */
-export interface Round { x: number; y: number; toX: number; toY: number; at: number; lands: number; hit: boolean }
+export interface Round { x: number; y: number; toX: number; toY: number; at: number; lands: number; hit: boolean; arm?: number }
 /** Where the player is in the job, for what the screen tells them to do. */
 export type Task = 'in' | 'over' | 'lower' | 'release' | 'away' | 'cut';
 
@@ -74,9 +91,14 @@ export abstract class PelicanRun extends Skirmish {
   readonly incoming: Round[] = [];
   /** What the vehicle itself shoots, once someone is in it. */
   readonly parting: Round[] = [];
+  /** What bots shoot at a vehicle they can not hurt. */
+  readonly bounced: Round[] = [];
   /** Which way the cannon points: 0 is straight ahead. */
   gun = 0;
   wind = { x: 0, y: 0 };
+  private readonly loaded: number[] = [];
+  private idle: number | null = null; // which way it shoots when there is nothing to shoot
+  private flying: Round[] = []; // rounds of its own that are still on their way
   private stands: { x: number; y: number } | null = null;
   private winching = false;
   private readonly rules: (typeof PELICAN)[DifficultyId];
@@ -111,7 +133,8 @@ export abstract class PelicanRun extends Skirmish {
     this.next = this.bots.map(() => INTRO + 1 + rng.next() * 2.5);
   }
 
-  get tall(): number { return TALL[this.kind]; }
+  get make(): Make { return MAKES[this.kind]; }
+  get tall(): number { return tallness(this.kind); }
   /** How much cable it takes to set the cargo down. */
   get reach(): number { return HOVER - this.tall; }
   /** Meters from the Pelican to a point right over the beacon. */
@@ -311,7 +334,8 @@ export abstract class PelicanRun extends Skirmish {
 
   /** Whoever called climbs in, and the bots find out what was in the box. */
   private board(dt: number): void {
-    const { cargo: g } = this, since = this.time - this.releasedAt!;
+    const { cargo: g, make } = this, since = this.time - this.releasedAt!;
+    if (make.auto) this.fight(this.releasedAt!);
     if (this.aboardAt === null) {
       const d = this.divers.find((q) => q.name === this.diver && q.burnedAt === null) ?? nearest(this.divers.filter((q) => q.burnedAt === null), g);
       if (!d) return;
@@ -325,22 +349,64 @@ export abstract class PelicanRun extends Skirmish {
       return;
     }
     const up = this.time - this.aboardAt;
-    if (this.kind === 'frv' && up > 0.45) { // foot down
+    if (!make.walks && up > 0.45) { // foot down
       const v = 15 * smooth(0.45, 1.6, up), prey = nearest(this.bots.filter((b) => b.diedAt === null && b.y < g.y - 2), g);
       const want = prey ? Math.max(-0.5, Math.min(0.5, Math.atan2(prey.x - g.x, g.y - prey.y))) : 0;
       g.face += (want - g.face) * Math.min(1, dt * 2.6);
       g.x += Math.sin(g.face) * v * dt; g.y -= Math.cos(g.face) * v * dt;
-      for (const b of this.bots) if (b.diedAt === null && Math.hypot(b.x - g.x, b.y - g.y) < 2 + BOTS[b.kind].size * 0.5) this.kill(b);
+      for (const b of this.bots) if (b.diedAt === null && Math.hypot(b.x - g.x, b.y - g.y) < 2 + (make.rams ?? 0) + BOTS[b.kind].size * 0.5) this.kill(b);
     }
-    const last = this.parting.at(-1);
-    if (up < 0.7 || (last && this.time - last.at < 0.085) || this.ended) return;
-    const prey = nearest(this.bots.filter((b) => b.diedAt === null && Math.hypot(b.x - g.x, b.y - g.y) < 60), g);
-    if (!prey) return;
-    if (this.kind === 'mech') g.face += Math.atan2(Math.sin(Math.atan2(prey.x - g.x, g.y - prey.y) - g.face), Math.cos(Math.atan2(prey.x - g.x, g.y - prey.y) - g.face)) * 0.5;
-    this.parting.push({ x: g.x, y: g.y, toX: prey.x, toY: prey.y, at: this.time, lands: this.time + 0.12, hit: true });
-    this.events.push('minigun');
-    prey.hurt += 0.75 / Math.sqrt(TOUGH[prey.kind]);
-    if (prey.hurt >= 1) this.kill(prey);
+    if (!make.auto) this.fight(this.aboardAt);
+    if (make.shield) this.bounce(up);
+  }
+
+  /** Its guns, each at its own pace. The big ones look for something worth it, and the rest take whoever is closest. */
+  private fight(from: number): void {
+    const { cargo: g, make } = this, up = this.time - from;
+    for (const r of this.flying) if (r.lands <= this.time) this.strikes(r, make.arms[r.arm!]);
+    this.flying = this.flying.filter((r) => r.lands > this.time);
+    if (this.ended) return;
+    make.arms.forEach((a, i) => {
+      if (up < a.wait || this.time < (this.loaded[i] ?? 0)) return;
+      const close = this.bots.filter((b) => b.diedAt === null && Math.hypot(b.x - g.x, b.y - g.y) < a.reach);
+      const prey = (a.power > 5 ? close.sort((p, q) => TOUGH[q.kind] - TOUGH[p.kind])[0] : nearest(close, g)) ?? this.nothing(up);
+      if (!prey) return;
+      const turn = Math.atan2(prey.x - g.x, g.y - prey.y) - g.face;
+      if (make.walks && i === 0) g.face += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.5;
+      this.loaded[i] = this.time + a.every;
+      const r = { x: g.x, y: g.y, toX: prey.x, toY: prey.y, at: this.time, lands: this.time + Math.hypot(prey.x - g.x, prey.y - g.y) / a.speed, hit: true, arm: i };
+      this.parting.push(r); this.flying.push(r);
+      this.events.push(a.gun);
+    });
+  }
+  /** Nobody left to shoot at, and all those buttons. So they shoot at nothing, somewhere off to the side where it is in nobody's way. */
+  private nothing(up: number): { x: number; y: number } | null {
+    const { cargo: g, make } = this;
+    if (make.auto || (!make.walks && !make.rams)) return null;
+    if (!make.walks) return { x: g.x + Math.sin(g.face + 0.35 * Math.sin(up * 3)) * 17, y: g.y - Math.cos(g.face + 0.35 * Math.sin(up * 3)) * 17 };
+    if (this.idle === null) {
+      const side = make.shield ? -1 : 1, room = (a: number) => Math.min(3, ...this.divers.filter((d) => d.burnedAt === null && !d.aboard).map((d) => Math.abs(Math.atan2(Math.sin(Math.atan2(d.x - g.x, g.y - d.y) - a), Math.cos(Math.atan2(d.x - g.x, g.y - d.y) - a)))));
+      this.idle = [1.2, 1, 0.8, 1.4].map((a) => a * side).reduce((best, a) => (room(a) > room(best) + 0.12 ? a : best));
+    }
+    const a = this.idle + 0.1 * Math.sin(up * 2.3);
+    return { x: g.x + Math.sin(a) * 19.5, y: g.y - Math.cos(a) * 19.5 };
+  }
+  private strikes(r: Round, a: Arm): void {
+    for (const b of this.bots) {
+      if (b.diedAt !== null || Math.hypot(b.x - r.toX, b.y - r.toY) > (a.splash ?? 1) + BOTS[b.kind].size * 0.4) continue;
+      b.hurt += a.power / Math.sqrt(TOUGH[b.kind]);
+      if (b.hurt >= 1) this.kill(b);
+    }
+  }
+  /** The bots try, and it does not work. */
+  private bounce(up: number): void {
+    const { cargo: g } = this;
+    if (up < 0.6 || this.ended || this.time < (this.next[0] ?? 0)) return;
+    const who = this.rng.shuffle(this.bots.filter((b) => b.diedAt === null && STING[b.kind] && Math.hypot(b.x - g.x, b.y - g.y) < 50))[0];
+    if (!who) return;
+    this.next[0] = this.time + 0.16 + this.rng.next() * 0.2;
+    this.bounced.push({ x: who.x, y: who.y, toX: g.x, toY: g.y, at: this.time, lands: this.time + Math.hypot(who.x - g.x, who.y - g.y) / 90, hit: true });
+    this.events.push('deflect');
   }
 
   override get result(): RunResult {
@@ -355,3 +421,8 @@ export abstract class PelicanRun extends Skirmish {
 
 export class MechRun extends PelicanRun { readonly kind = 'mech'; }
 export class FrvRun extends PelicanRun { readonly kind = 'frv'; }
+export class EmancipatorRun extends PelicanRun { readonly kind = 'emancipator'; }
+export class LumbererRun extends PelicanRun { readonly kind = 'lumberer'; }
+export class BreakthroughRun extends PelicanRun { readonly kind = 'breakthrough'; }
+export class SupplyFrvRun extends PelicanRun { readonly kind = 'supplyfrv'; }
+export class IncineratorRun extends PelicanRun { readonly kind = 'incinerator'; }
