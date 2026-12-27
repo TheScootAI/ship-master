@@ -80,7 +80,9 @@ describe('an empty Pelican, and why it takes three minutes', () => {
     const go = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) { if (g.run) g.run.over || (g.run.time < 0); g.advance(1 / 60); } };
     for (let i = 0; i < EXTRACT_AFTER; i++) {
       expect(g.frank).toBeNull();
-      g.miniGames = i === EXTRACT_AFTER - 1; g.lock('shield'); go(2.5); // a pod with nothing to play first
+      g.miniGames = i === EXTRACT_AFTER - 1; g.lock('shield'); // calls without anything to play, and one where nobody pedals
+      while (g.pedal) go(0.1);
+      go(2.5);
     }
     go(15);
     expect(g.frank).not.toBeNull();
@@ -97,8 +99,9 @@ describe('an empty Pelican, and why it takes three minutes', () => {
 
 it.each(['all of it', 'one arrow'])('waits for a call that is already being worked on: %s', (typed) => {
   const g = new Game('standard', 7), go = (s: number) => { for (let i = 0; i < s * 60; i++) g.advance(1 / 60); };
+  const relay = () => { g.lock('shield'); while (g.pedal) g.advance(1 / 60); g.errorLeft = 0; }; // nobody pedals, and it goes down as it is
   g.stats.calls = EXTRACT_AFTER - 1;
-  g.miniGames = true; g.lock('shield'); g.errorLeft = 0; // its pod is on the way down, and the next diver is calling
+  g.miniGames = true; relay(); // its pod is on the way down, and the next diver is calling
   expect(g.drops).toHaveLength(1);
   const id = g.activeId, { code } = byId.get(g.active.stratagemId)!;
   for (const a of typed === 'all of it' ? code : code.slice(0, 1)) g.arrow(a);
@@ -106,7 +109,7 @@ it.each(['all of it', 'one arrow'])('waits for a call that is already being work
   expect(g.drops).toHaveLength(0);
   expect(g.frank).toBeNull();
   expect(g.activeId).toBe(id);
-  g.errorLeft = 0; g.lock('shield'); g.errorLeft = 0; go(0.1);
+  g.errorLeft = 0; relay(); go(0.1);
   expect(g.frank).not.toBeNull(); // straight after it, before another call can be started
   while (g.frank) { g.frank.step(); g.advance(1 / 60); }
   expect(g.active.entered).toHaveLength(0);

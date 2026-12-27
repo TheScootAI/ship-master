@@ -117,6 +117,7 @@ describe('locking a tile', () => {
   it('crashes the computer for two seconds after a wrong tile, and only then', () => {
     const g = new Game('standard', 1), { active: first } = g;
     const wrong = first.stratagemId === 'shield' ? 'reinforce' : 'shield';
+    g.miniGames = false; // nothing to play in between
     g.lock(wrong);
     expect(g.drops).toHaveLength(1); // the wrong pod still goes
     const code = byId.get(g.active.stratagemId)!.code, right = g.active.stratagemId, on = g.activeId;
@@ -167,6 +168,7 @@ describe('pods', () => {
     const g = new Game('standard', 7);
     while (byId.get(g.active.stratagemId)!.beam !== 'red') finish(g);
     const before = g.drops.length;
+    g.miniGames = false; // every pod has something to play first
     g.lock('shield');
     expect(g.drops.at(-1)).toMatchObject({ stratagemId: 'shield', beam: 'red' });
     expect(g.drops.length).toBe(before + 1);
