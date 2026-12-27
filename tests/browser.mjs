@@ -827,8 +827,18 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
 // The bonus round: an Eagle to reload. One wrong load first, and then all the right ones, dragged by hand.
 for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('rearm') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}rearm-${w}x${h}`;
+  await page.evaluate(() => { // every shader is there before the camera leaves the seat
+    window.shaders = { all: 0, late: 0 };
+    for (const [on, name] of [[window.WebGL2RenderingContext, 'linkProgram'], [window.GPUDevice, 'createRenderPipeline']]) if (on) {
+      const make = on.prototype[name];
+      on.prototype[name] = function (...a) { window.shaders.all++; if (window.deck?.rearm?.time > 0) window.shaders.late++; return make.apply(this, a); };
+    }
+  });
   await page.play('rearm');
-  await page.waitForFunction(() => window.deck?.rearm?.open && getComputedStyle(document.querySelector('.bench.rearm')).opacity === '1', null, { timeout: 60000 });
+  await page.waitForFunction(() => window.deck?.rearm?.open && getComputedStyle(document.querySelector('.bench.rearm')).opacity === '1', null, { timeout: 90000 });
+  const shaders = await page.evaluate(() => window.shaders);
+  assert.ok(shaders.all > 20, 'the shaders were not counted');
+  assert.equal(shaders.late, 0, `${shaders.late} shaders were still made on the way to the bay`);
   await page.screenshot({ path: `${name}-start.png` });
   /** Something to drag, and where to. The clock is held, because a page without a graphics chip draws too slowly for it. */
   const next = (right) => page.evaluate((right) => {
