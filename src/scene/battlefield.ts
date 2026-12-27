@@ -1172,7 +1172,7 @@ export class Battlefield {
     this.touched = down;
     const note = run.horn ? noteAt(run.horn.is, t - run.horn.at) : -1;
     if (note >= 0 && note !== this.tooted) { // a horn so loud that it blows the dust away
-      const force = run.horn!.broken || (run.horn!.is.soft && !note) ? 0.15 : Math.min(1, 0.35 + run.horn!.is.notes[note][1]), p = place(g.x, g.y, 0);
+      const force = run.horn!.is.broken || (run.horn!.is.soft && !note) ? 0.15 : Math.min(1, 0.35 + run.horn!.is.notes[note][1]), p = place(g.x, g.y, 0);
       this.shake = Math.max(this.shake, 0.5 * force);
       for (let i = 0; i < 26 * force; i++) { const a = (i / (26 * force)) * 6.283 + d.next() * 0.2, s = 9 + 9 * force + d.next() * 2, q = 0.15 + d.next() * 0.06; this.smoke.add({ x: p.x + Math.cos(a) * 2.6, y: p.y + 0.4, z: p.z + Math.sin(a) * 2.6, vx: Math.cos(a) * s, vy: 0.5 + d.next() * 0.5, vz: Math.sin(a) * s, life: 0.45 + d.next() * 0.4, size: 0.6, grow: 2.6, drag: 2.2, heat: 0.4, r: q, g: q, b: q * 0.86 }); }
     }
