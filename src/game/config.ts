@@ -41,10 +41,10 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
 };
 
 /** The divers on the surface. Squad size is however many names are here (keep it above SHARED.calls). */
-export const SQUAD = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Agent', 'Fibi'];
+export const SQUAD = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Argent', 'Fibi'];
 
 /** How many of each diver there have been, before you came along. */
-export const COPIES: Record<string, number> = { Axeboy: 112, Almo: 23, UncleBob: 47, Ballgame68: 67, 'Firo-Agent': 6, Fibi: 31 };
+export const COPIES: Record<string, number> = { Axeboy: 112, Almo: 23, UncleBob: 47, Ballgame68: 67, 'Firo-Argent': 6, Fibi: 31 };
 
 export const SHARED = {
   /** How many divers call at once, on every level. */

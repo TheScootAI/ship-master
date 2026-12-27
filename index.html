@@ -29,8 +29,20 @@
     <p id="ftl-line"></p>
   </div>
   <button type="button" id="ftl-go" disabled><span>Charging FTL drive</span></button>
+  <button type="button" id="ftl-home" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Play full screen: add to Home Screen</span></button>
+  <div id="home-steps" role="dialog" aria-modal="true" aria-labelledby="home-title" hidden>
+    <div>
+      <img src="./icon-180.png" width="60" height="60" alt="">
+      <h2 id="home-title">Play full screen</h2>
+      <p>Put Ship Master on your Home Screen and start it from there.</p>
+      <ol></ol>
+      <p class="kept" hidden>Slips you have earned here stay in this browser.</p>
+      <button type="button">Back</button>
+    </div>
+  </div>
 </section>
 <script>/* early.js */</script>
+<script>/* home.js */</script>
 <div id="root"></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>

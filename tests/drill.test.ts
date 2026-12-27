@@ -57,7 +57,7 @@ describe('teaching the sentry', () => {
   });
 
   it.each(EACH)('%s, wide %s: the line-up fills the range, with every diver in it once', (level, wide) => {
-    const run = new DrillRun(level, 5, 'Firo-Agent', wide);
+    const run = new DrillRun(level, 5, 'Firo-Argent', wide);
     play(run, bots);
     const all = lineUp(run), spots = wide ? RANGE.wide : RANGE.tall;
     expect(new Set(all.map((t) => t.spot)).size).toBe(spots.length);
@@ -76,7 +76,7 @@ describe('teaching the sentry', () => {
   });
 
   it('puts the diver who called in the squad', () => {
-    expect(new DrillRun('standard', 1, 'Firo-Agent').squad).toEqual([...SQUAD.slice(0, 3), 'Firo-Agent']);
+    expect(new DrillRun('standard', 1, 'Firo-Argent').squad).toEqual([...SQUAD.slice(0, 3), 'Firo-Argent']);
     expect(new DrillRun('standard', 1, 'Almo').squad).toEqual(SQUAD.slice(0, 4));
   });
 

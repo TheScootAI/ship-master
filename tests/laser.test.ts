@@ -55,7 +55,7 @@ describe('the orbital laser', () => {
   it('puts the squad down as A1, A2, U3 and B4, and a caller from outside it takes the last place', () => {
     const tags = (caller: string) => new LaserRun('standard', 1, caller).divers.map((d) => d.tag);
     expect(tags('UncleBob')).toEqual(['A1', 'A2', 'U3', 'B4']);
-    expect(tags('Firo-Agent')).toEqual(['A1', 'A2', 'U3', 'F4']);
+    expect(tags('Firo-Argent')).toEqual(['A1', 'A2', 'U3', 'F4']);
   });
   it('keeps the divers running, and apart enough to tell their boxes from each other', () => {
     let close = 0, looks = 0;
