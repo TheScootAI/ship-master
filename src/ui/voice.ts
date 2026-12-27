@@ -4,6 +4,7 @@ import { EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
 import { HORNS, hornSeconds } from '../game/horns';
 import { BOXES } from '../game/pack';
+import { LASTS } from '../game/pedal';
 import { PelicanRun } from '../game/pelican';
 import { CAST, LINES, NAMES, type Cast } from './lines';
 import { honk, playVoice, voiceSeconds } from './sound';
@@ -110,6 +111,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (fresh) return say(by(fresh.name), fresh.mind === 'fine' ? 'reborn' : fresh.mind);
       if (pick?.correct && game.landed?.requestId === pick.requestId) {
         if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
+        if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
@@ -143,6 +145,17 @@ export function comment(e: GameEvent, game: Game): void {
       if (stowaway) { say('crew', 'aboard', Rank.Alert); return say('ship', 'stowaway'); }
       return say('ship', boxes < BOXES ? 'unpacked' : 'podded', Rank.Alert);
     }
+    case 'wind-up': return game.pedal!.throws.length === 1 ? say('crew', 'wrench') : undefined;
+    case 'blocked': { // now and then, and always if he was still complaining about the last one
+      const stale = ['clonk', 'popped'].includes(current?.line.what ?? '');
+      return stale || game.pedal!.result.stopped % 2 === 0 ? say('crew', 'blocked', Rank.Alert) : undefined;
+    }
+    case 'clonk': return say('crew', 'clonk', Rank.Alert);
+    case 'bubble-pop': return say('crew', 'popped', Rank.Alert);
+    case 'pin-out': return say('crew', 'grenade', Rank.Alert);
+    case 'blast-held': return say('crew', 'unhurt', Rank.Alert);
+    case 'blast-in': return say('crew', 'toasted', Rank.Alert);
+    case 'relay-away': { const { charge } = game.pedal!.result; return say('ship', !charge ? 'noshield' : charge < LASTS ? 'halfshield' : 'shielded'); }
     case 'cart-in': return say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return say('crew', 'crash');
@@ -229,6 +242,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.clone) return say('ship', 'clone', rank);
   if (game.cart) return say('ship', 'supplypack', rank);
   if (game.pack) return say('ship', 'resupply', rank);
+  if (game.pedal) return say('ship', 'relay', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);

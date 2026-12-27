@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack or frank a screen width (390, 844, 1440) to run only that one.
+// Add one of loading, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal or frank a screen width (390, 844, 1440) to run only that one.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'resupply', 'reinforce']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage380', 'railcannon', 'precision', 'airburst', 'gatling', 'airstrike', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true, chrome = browser, level = null) {
@@ -78,8 +78,18 @@ async function wake(page) {
   await page.waitForFunction(() => window.cloneroom?.clone);
   await page.evaluate(() => { const { clone } = window.cloneroom, step = clone.step.bind(clone); clone.step = () => { clone.grab(0); clone.turn(9); clone.forget(); return step(); }; });
 }
+/** Rides the shield full by itself, for the same reason. */
+async function ride(page) {
+  await page.waitForFunction(() => window.bike?.pedal);
+  await page.evaluate(() => {
+    const { pedal } = window.bike, step = pedal.step.bind(pedal);
+    let foot = 0, wait = 0;
+    const play = () => { if (pedal.open && !pedal.stunned && (wait -= 1 / 60) <= 0) { const [low, high] = pedal.green; pedal.push(foot); foot = 1 - foot; wait += 2 / (low + high); } return step(); };
+    pedal.step = () => Array.from({ length: 8 }, play).flat();
+  });
+}
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); }
+async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); }
 const same = (code) => data.find((s) => s.code.join() === code.join());
 
 const only = process.argv[2];
@@ -981,6 +991,73 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
   await page.context().close();
 }
 
+// 3l. Charging the shield: real thumbs on both halves of the screen, too fast once, and a sprint for the grenade.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pedal') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}pedal-${w}x${h}`;
+  await page.play('shield');
+  // The test hands out the time here too, a push at a time. tests/pedal.test.ts covers the clock.
+  await page.waitForFunction(() => window.bike?.pedal, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const { pedal } = window.bike, step = pedal.step.bind(pedal);
+    let ticks = 90, foot = null, wait = 0, until = null;
+    pedal.step = () => { // a few ticks at most in one picture, and none that nobody asked for
+      const seen = [];
+      for (let n = 0; ticks > 0 && n < 60 && !until?.(pedal); n++, ticks--) {
+        if (foot !== null && pedal.open && !pedal.stunned && (wait -= 1 / 60) <= 0) { const [low, high] = pedal.green; pedal.push(foot); foot = 1 - foot; wait += 2 / (low + high); }
+        seen.push(...step());
+      }
+      if (until?.(pedal)) ticks = 0;
+      return seen;
+    };
+    window.give = (n) => { until = null; foot = null; ticks = n; };
+    window.go = (what, rides) => { until = { coming: (p) => p.throws.some((m) => m.held === null && p.time > m.leavesAt + 0.25), stopped: (p) => p.throws.some((m) => m.held && p.time > m.landsAt + 0.06), hit: (p) => p.hurtAt > 0 && p.time > p.hurtAt + 0.2, final: (p) => p.phase === 'final' && p.time > p.throws.at(-1).windsAt + 0.7, told: (p) => p.time > p.doneAt + 1.7, gone: (p) => p.over }[what]; foot = rides ? (pedal.next ?? 0) : null; wait = 0; ticks = 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const settle = async () => { await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const go = async (what, rides) => { await page.evaluate(([a, b]) => window.go(a, b), [what, rides]); await settle(); };
+  const state = () => page.evaluate(() => { const { pedal: p } = window.bike; return { pace: p.pace, charge: p.charge, bubble: p.bubble, pops: p.pops, last: p.last, time: p.time, slip: p.slipAt, hint: document.querySelector('.advice').textContent, green: p.green, timed: p.timed }; });
+  /** One thumb after the other, `ticks` apart. */
+  let side = 0;
+  const pedalling = async (pushes, ticks) => { for (let i = 0; i < pushes; i++) { await page.touch('touchStart', [[w * (side ? 0.8 : 0.2), h - 60 - 90 * (i % 3), side]]); await page.touch('touchEnd', []); await page.evaluate((n) => window.give(n), ticks); await page.waitForFunction(() => window.still()); side = 1 - side; } await frames(); };
+  await settle();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.cycling')).opacity === '1', null, { timeout: 60000 });
+  await page.screenshot({ path: `${name}.png` });
+  const bad = await page.evaluate(() => {
+    const box = (s) => document.querySelector(`.bench.cycling ${s}`).getBoundingClientRect(), low = box('.bottom'), dial = box('.dial'), feet = [...document.querySelectorAll('.treadle')].map((f) => f.getBoundingClientRect()), pause = box('.top button');
+    return [low.bottom > innerHeight && 'pedals off the screen', low.height > 175 && 'too tall below', feet.some((f) => f.width < 70 || f.height < 70) && 'pedals too small', (feet[0].right > dial.left || feet[1].left < dial.right) && 'dial under a pedal', pause.right > innerWidth && 'pause off the screen',
+      document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.cycling .clock')).display === 'none') === window.bike.pedal.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  assert.equal((await state()).hint, 'Tap left and right to pedal.');
+  await pedalling(9, 17); // 3.5 a second
+  const good = await state();
+  assert.ok(good.pace > good.green[0] && good.pace < good.green[1], `a pace of ${good.pace} is not in the green`);
+  assert.ok(good.bubble > 0.3 && good.charge > 0, 'no bubble');
+  await page.screenshot({ path: `${name}-ride.png` });
+  side = 1 - side; await pedalling(1, 1);
+  assert.ok((await state()).slip > good.time - 0.1, 'the same side twice should slip');
+  side = (await state()).last ? 0 : 1;
+  await pedalling(14, 5); // 12 a second
+  const hot = await state();
+  assert.ok(hot.pace > hot.green[1], 'not too fast'); assert.match(hot.hint, /Too hot|too fast|popped/);
+  await page.screenshot({ path: `${name}-hot.png` });
+  await go('coming', true); await page.screenshot({ path: `${name}-coming.png` });
+  await go('stopped', true); await page.screenshot({ path: `${name}-stopped.png` });
+  await go('final', true); await page.screenshot({ path: `${name}-final.png` });
+  await go('told', true);
+  await page.waitForSelector('.cycling .verdict', { timeout: 60000 });
+  const verdict = await page.locator('.cycling .verdict h2').innerText();
+  await page.screenshot({ path: `${name}-end.png` });
+  await page.evaluate(() => window.go('gone', false));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /40 of 40 s of shield/);
+  assert.deepEqual(page.errors, []);
+  await page.screenshot({ path: `${name}-sheet.png` });
+  console.log(`ok  pedal ${w}x${h}: ${verdict}. ${said}`);
+  await page.context().close();
+}
 // 3l. Waking a clone: the plug and every ring are turned with a real finger, and bad memories go with the button. On the small phone they all go in.
 for (const [w, h, touch, all] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 0], [1440, 900, 0, 0]].filter(([w]) => run('clone') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}clone-${w}x${h}`;

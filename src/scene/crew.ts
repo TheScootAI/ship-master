@@ -9,6 +9,7 @@ const MAT = { suit: cloth(0x8b887c), dark: cloth(0x1d1f20, 0.6), trim: cloth(0xc
 const SKIN = [0x8d5a3b, 0xc98f6b, 0x5b3a28, 0xe0ac86].map((c) => cloth(c, 0.7));
 /** The cart's handlebar, from whoever pushes it. */
 const BAR = { y: 1.06, ahead: 0.49 }, ARM = 0.28; // and half of an arm
+const SOOT = cloth(0x45423f, 1);
 type Cloth = keyof typeof MAT | 'skin';
 
 const pill = (r: number, long: number, x: number, y: number, z: number, sx = 1, sz = 1) => flat(new T.CapsuleGeometry(r, long, 4, 14).scale(sx, 1, sz).translate(x, y, z));
@@ -55,6 +56,7 @@ export class Person {
       low.add(limb({ suit: [pill(0.047, 0.17, 0, -0.11, 0)], dark: [ball(0.052, 0, -0.27, -0.005, 0.85, 1.25, 1), tube(0.047, 0.052, 0.06, 0, -0.2, 0)] }, skin));
       low.position.y = -0.28; top.position.set(s * 0.245, 0.4, 0);
       top.add(low); this.chest.add(top); this.arms.push({ top, low });
+      if (s > 0) { this.grip.position.set(0, -0.31, -0.02); low.add(this.grip); }
       const thigh = new T.Group(), shin = new T.Group();
       thigh.add(limb({ suit: [pill(0.078, 0.28, 0, -0.2, 0)] }, skin));
       shin.add(limb({ suit: [pill(0.06, 0.2, 0, -0.13, 0)], dark: [tube(0.066, 0.07, 0.2, 0, -0.29, 0), lump(0.11, 0.075, 0.25, 0, -0.395, -0.04)] }, skin));
@@ -64,6 +66,17 @@ export class Person {
     this.hips.add(this.chest);
     this.hips.position.y = 0.9;
     this.body.add(this.hips);
+  }
+
+  /** What the right hand holds goes in here. */
+  readonly grip = new T.Group();
+  private clean = new Map<T.Mesh, T.Material>();
+  /** After an explosion: black all over, except for the eyes and where the goggles were. */
+  soot(on: boolean): void {
+    if (on === this.clean.size > 0) return;
+    this.body.traverse((o) => { if (o.userData.goggles) o.visible = on; });
+    if (!on) { for (const [m, was] of this.clean) m.material = was; this.clean.clear(); return; }
+    this.body.traverse((o) => { if (o instanceof T.Mesh && !o.userData.eye) { this.clean.set(o, o.material as T.Material); o.material = SOOT; } });
   }
 
   private walk(phase: number, effort: number, lean: number): void {
@@ -109,6 +122,41 @@ export class Person {
     this.legs.forEach((l, i) => { l.top.rotation.set(0, 0, (i ? 1 : -1) * 0.02); l.low.rotation.x = 0; }); this.hips.position.y = 0.9; this.hips.rotation.y = this.chest.rotation.y = 0;
     this.arms[0].top.rotation.set(0.03, 0, -0.06); this.arms[0].low.rotation.x = 0.08;
     this.arms[1].top.rotation.set(1.1, 0, 1.15); this.arms[1].low.rotation.set(1.2, 0, -1.9);
+  }
+
+  /** On a bicycle. `crank` is in half turns, with the left foot down on the odd ones; `effort` 0 to 1; `hurt` 0 to 1 just after a knock on the head; `spent` 0 to 1, over the handlebar. */
+  ride(crank: number, effort: number, hurt: number, spent: number, t: number): void {
+    const { hips: [up, back], crank: [cy, cz], arm, bar: [by, bz], wide } = BIKE, a = crank * Math.PI, rock = Math.sin(a) * 0.05 * effort, bob = Math.abs(Math.cos(a)) * 0.018 * effort;
+    this.hips.position.set(rock * 0.4, up + bob + 0.05 * effort * effort, back - 0.05 * effort);
+    this.hips.rotation.set(0, 0, rock);
+    this.legs.forEach((l, i) => {
+      const s = i ? -1 : 1, fy = cy + s * arm * Math.cos(a) + 0.02, fz = cz - s * arm * Math.sin(a) + 0.03, dy = this.hips.position.y - 0.04 - fy, ahead = this.hips.position.z - fz, A = 0.42, B = 0.4325;
+      const far = Math.min(A + B - 0.004, Math.hypot(dy, ahead)), open = Math.acos((A * A + far * far - B * B) / (2 * A * far)), knee = Math.PI - Math.acos((A * A + B * B - far * far) / (2 * A * B));
+      l.top.rotation.set(Math.atan2(ahead, dy) + open, 0, (i ? 1 : -1) * 0.03); l.low.rotation.set(-knee, 0, 0);
+    });
+    const breath = Math.sin(t * (spent ? 5 : 3)) * 0.02, lean = 0.42 + 0.2 * effort + 0.42 * spent - 0.3 * hurt + breath;
+    this.chest.rotation.set(-lean, -rock * 1.6, -rock * 1.2 + 0.16 * hurt * Math.sin(t * 19));
+    // Both hands stay on the bar.
+    const down = this.hips.position.y + 0.1 + 0.4 * Math.cos(lean) - by, ahead = this.hips.position.z - 0.4 * Math.sin(lean) - bz, far = Math.max(0.12, Math.min(0.55, Math.hypot(down, ahead))), open = Math.acos(far / 2 / ARM);
+    this.arms.forEach((m, i) => { m.top.rotation.set(Math.atan2(ahead, down) - open + lean, 0, (i ? 1 : -1) * (wide - 0.245 + 0.14 * open)); m.low.rotation.set(2 * open, 0, 0); });
+    this.head.rotation.set(lean * 0.72 - 0.05 - 0.6 * spent - 0.35 * hurt, 0.1 * Math.sin(a * 0.5) * effort - 0.22 * (1 - spent), 0.4 * hurt * Math.sin(t * 13));
+  }
+  /** Behind a railing with something in the right hand. `back` 0 to 1 is the arm going back, `through` 0 to 1 the throw, `down` 0 to 1 is ducking. */
+  hurl(back: number, through: number, down: number, t: number): void {
+    this.squat(0.02 + 0.5 * down, 0.12);
+    this.hips.rotation.set(0, 0, 0);
+    this.chest.rotation.set(-0.34 + 0.5 * back * (1 - through) - 0.55 * through - 0.3 * down, 0.55 * back * (1 - through) * -1 + 0.4 * through, 0);
+    this.arms[1].top.rotation.set(0.35 + 2.9 * back - 2.1 * through, 0, 0.12 + 0.2 * back); this.arms[1].low.rotation.set(0.5 + 0.9 * back * (1 - through), 0, 0);
+    this.arms[0].top.rotation.set(0.82 - 0.3 * back + 1.6 * down, 0, -0.2); this.arms[0].low.rotation.set(0.55 + 0.7 * down, 0, 0);
+    this.head.rotation.set(-0.02 - 0.3 * back + 0.05 * Math.sin(t * 2.1), 0, 0.05 * Math.sin(t * 1.3));
+  }
+  /** Very pleased with what they see down there: both fists up. */
+  cheer(t: number): void {
+    const up = Math.abs(Math.sin(t * 6));
+    this.squat(0.03 + 0.07 * (1 - up), 0.12);
+    this.chest.rotation.set(-0.12, Math.sin(t * 3) * 0.1, 0);
+    this.arms.forEach((a, i) => { a.top.rotation.set(0.2, 0, (i ? 1 : -1) * (2.45 + 0.3 * up)); a.low.rotation.set(0.35, 0, 0); });
+    this.head.rotation.set(-0.12, 0, Math.sin(t * 6) * 0.06);
   }
 
   // The packer, who jumps on things for a living. `sink` is how far the hips are down, in meters, with the feet where they are.
@@ -169,6 +217,8 @@ export class Person {
     this.head.rotation.set(0.42, Math.sin(t * 9) * 0.25, 0);
   }
 }
+/** Where everything on the bicycle is that somebody has to reach, for a rider who faces -z. */
+export const BIKE = { hips: [0.99, 0.13], crank: [0.36, -0.09], arm: 0.165, bar: [1.2, -0.43], wide: 0.23 } as const; // [up, back]
 /** How far over a hanging person's soles the bar is. */
 export const HANG = 1.98;
 
@@ -178,14 +228,16 @@ export class Face {
   private mouth: T.Mesh;
   private brows: T.Mesh[] = [];
   private lids: T.Mesh[] = [];
-  constructor(hair: number) {
+  constructor(hair: number, moustache = true, skin = 1) {
     const add = (g: T.BufferGeometry, m: T.Material) => { const o = new T.Mesh(g, m); this.group.add(o); return o; };
-    const white = cloth(0xf3efe4, 0.4), ink = cloth(0x17120f, 0.35), fur = cloth(hair, 0.9), inside = cloth(0x3a0f0c, 0.7), pink = SKIN[1];
-    add(mergeGeometries([-1, 1].map((s) => ball(0.021, s * 0.037, 0.117, -0.092, 1, 1.15, 0.6)))!, white);
-    add(mergeGeometries([-1, 1].map((s) => ball(0.0105, s * 0.035, 0.117, -0.1035, 1, 1.15, 0.5)))!, ink);
+    const white = cloth(0xf3efe4, 0.4), ink = cloth(0x17120f, 0.35), fur = cloth(hair, 0.9), inside = cloth(0x3a0f0c, 0.7), pink = SKIN[skin], bare = pink.color.clone().multiplyScalar(0.35);
+    add(mergeGeometries([-1, 1].map((s) => ball(0.021, s * 0.037, 0.117, -0.092, 1, 1.15, 0.6)))!, white).userData.eye = true;
+    add(mergeGeometries([-1, 1].map((s) => ball(0.0105, s * 0.035, 0.117, -0.1035, 1, 1.15, 0.5)))!, ink).userData.eye = true;
+    const goggles = add(mergeGeometries([-1, 1].map((s) => ball(0.044, s * 0.04, 0.11, -0.079, 1, 1, 0.62)))!, new T.MeshStandardMaterial({ color: pink.color, roughness: 0.7, emissive: bare }));
+    goggles.userData.eye = goggles.userData.goggles = true; goggles.visible = false;
     add(ball(0.021, 0, 0.089, -0.112, 0.95, 1, 1.05), pink);
     // The moustache, which arrives a little before he does.
-    add(mergeGeometries([-1, 1].flatMap((s) => [flat(new T.CapsuleGeometry(0.0155, 0.044, 4, 10).rotateZ(Math.PI / 2 - s * 0.28).translate(s * 0.03, 0.061, -0.112)), flat(new T.CapsuleGeometry(0.0095, 0.026, 4, 8).rotateZ(Math.PI / 2 + s * 0.55).translate(s * 0.066, 0.058, -0.098))]))!, fur);
+    if (moustache) add(mergeGeometries([-1, 1].flatMap((s) => [flat(new T.CapsuleGeometry(0.0155, 0.044, 4, 10).rotateZ(Math.PI / 2 - s * 0.28).translate(s * 0.03, 0.061, -0.112)), flat(new T.CapsuleGeometry(0.0095, 0.026, 4, 8).rotateZ(Math.PI / 2 + s * 0.55).translate(s * 0.066, 0.058, -0.098))]))!, fur);
     this.mouth = add(ball(0.024, 0, 0, 0, 1, 1, 0.5), inside); this.mouth.position.set(0, 0.033, -0.094);
     for (const s of [-1, 1]) {
       const b = add(flat(new T.CapsuleGeometry(0.0075, 0.03, 4, 8).rotateZ(Math.PI / 2)), fur); b.position.set(s * 0.038, 0.147, -0.102); this.brows.push(b);
