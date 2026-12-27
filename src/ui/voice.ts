@@ -76,6 +76,9 @@ let stopHorn: () => void = () => {};
 let hushes = 0; // so that nothing planned before a pause goes off after it
 let horn = Math.floor(Math.random() * HORNS.length);
 
+/** Whether the Pelican brings something with a horn. */
+const drives = (run: Game['run']): run is PelicanRun => run instanceof PelicanRun && !run.make.walks;
+
 /** Does something later, unless the game was paused or this strike is over by then. */
 function later(game: Game, seconds: number, f: () => void): void {
   const { run } = game, before = hushes;
@@ -184,16 +187,16 @@ export function comment(e: GameEvent, game: Game): void {
     case 'wave-hit': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigcaught', Rank.Alert);
     case 'lined-up': turned = run!.seed; return say('eagle', 'lined', Rank.Alert);
     case 'hovering':
-      if (run!.kind === 'frv') warmHorns();
-      return say('frank', run!.kind === 'frv' ? 'drophorn' : 'droplight');
+      if (drives(run)) warmHorns();
+      return say('frank', drives(run) ? 'drophorn' : 'droplight');
     case 'cargo-down': if (current?.line.what === 'drophorn') return; // the button says it too, and this is a good story
       return say('frank', 'dropdown', Rank.Alert);
-    case 'cargo-free': if (run!.kind === 'frv') { queue = []; cut(); show(null); return toot(game, 0.3); }
+    case 'cargo-free': if (drives(run)) { queue = []; cut(); show(null); return toot(game, 0.3); }
       return say('frank', run!.result.delivery!.off < 1 ? 'dropperfect' : 'dropaway', Rank.Alert);
     case 'cargo-cut': say('frank', 'dropcut', Rank.Alert);
-      if (run!.kind === 'frv' && (run as PelicanRun).releasedAt !== null) toot(game, 1.4); // it was as good as down
+      if (drives(run) && (run as PelicanRun).releasedAt !== null) toot(game, 1.4); // it was as good as down
       return;
-    case 'cargo-crash': if (run!.kind === 'frv') toot(game, 0.8, run!.result.delivery!.smashed);
+    case 'cargo-crash': if (drives(run)) toot(game, 0.8, run!.result.delivery!.smashed);
       return;
     case 'hull-hit':
       if (hurt === run!.seed || (run as PelicanRun).hull > 0.5) return;
@@ -213,7 +216,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'list-done': return say('frank', 'done', Rank.Alert);
     case 'time-up': return say('frank', 'late', Rank.Alert);
     case 'touchdown': return say('frank', 'landed', Rank.Alert);
-    case 'aboard': if (run!.kind === 'frv') return; // after the horn
+    case 'aboard': if (drives(run)) return; // after the horn
       return say(by(run!.divers.find((d) => d.aboard)!.name), 'ride');
     case 'ems-hit': { // the diver who was in the way first, then whoever has something to shoot at
       const { stopped, caught, missed } = run!.result.ems!;
@@ -226,7 +229,7 @@ export function comment(e: GameEvent, game: Game): void {
       const r = run!.result, all = r.destroyed === r.total;
       if (r.delivery) {
         if (r.burned.length) say('frank', 'dropflat', Rank.Alert);
-        else if (r.delivery.smashed && r.delivery.vehicle === 'mech') say('frank', 'dropsmashed', Rank.Alert); // about the FRV he has better news
+        else if (r.delivery.smashed && !drives(run)) say('frank', 'dropsmashed', Rank.Alert); // about the FRV he has better news
         return;
       }
       if (r.eagle) {

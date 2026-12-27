@@ -173,7 +173,7 @@ export class Battlefield {
   private answer = new T.Group(); // around the one the railcannon should have hit
   private craters = 0;
   private flying = false; // behind Eagle-1 or the Pelican, much closer to it all than the gunship
-  private shots = 0; private hits = 0; private stung = 0; private touched = false; private tooted = -1; // how much of a delivery's shooting has been drawn
+  private shots = 0; private hits = 0; private stung = 0; private parted = 0; private arrived = 0; private bounces = 0; private touched = false; private tooted = -1; // how much of a delivery's shooting has been drawn
   private lit = 0; // time not yet spent on flames in the bomb craters
   private ringColor = uniform(DUST.clone());
   private live = uniform(0); // 1 when the ring is a spark, not dust
@@ -851,7 +851,7 @@ export class Battlefield {
     if (run instanceof HeavyRun) this.smoke.mesh.renderOrder = this.sparks.mesh.renderOrder = 13; // in front of the blast, and of the jet when it is on fire
     if (run instanceof NapalmRun) this.wildfire.begin(run, (x, z) => this.terrain.heightAt(x, z));
     if (run instanceof EagleRun) this.flight.begin(run);
-    if (run instanceof PelicanRun) { this.delivery.begin(run); this.shots = this.hits = this.stung = 0; this.touched = false; this.tooted = -1; }
+    if (run instanceof PelicanRun) { this.delivery.begin(run); this.shots = this.hits = this.stung = this.parted = this.arrived = this.bounces = 0; this.touched = false; this.tooted = -1; }
   }
 
   /** Where everyone will walk if nobody stops them, found by playing the run through ahead of time. Without a time limit nothing would end it, and by then they have all arrived. */
@@ -1267,16 +1267,72 @@ export class Battlefield {
       for (let i = 0; i < 26 * force; i++) { const a = (i / (26 * force)) * 6.283 + d.next() * 0.2, s = 9 + 9 * force + d.next() * 2, q = 0.15 + d.next() * 0.06; this.smoke.add({ x: p.x + Math.cos(a) * 2.6, y: p.y + 0.4, z: p.z + Math.sin(a) * 2.6, vx: Math.cos(a) * s, vy: 0.5 + d.next() * 0.5, vz: Math.sin(a) * s, life: 0.45 + d.next() * 0.4, size: 0.6, grow: 2.6, drag: 2.2, heat: 0.4, r: q, g: q, b: q * 0.86 }); }
     }
     this.tooted = note;
-    if (run.kind === 'frv' && run.aboardAt !== null && t - run.aboardAt > 0.45) for (const s of [-1, 1]) { // wheels throwing dirt
+    if (!run.make.walks && run.aboardAt !== null && t - run.aboardAt > 0.45) for (const s of [-1, 1]) { // wheels throwing dirt
       const a = g.face, q = 0.13 + d.next() * 0.06, p = place(g.x - Math.sin(a) * 2 + Math.cos(a) * s * 1.2, g.y + Math.cos(a) * 2 + Math.sin(a) * s * 1.2, 0.3);
       if (d.next() < 0.7) this.smoke.add({ x: p.x, y: p.y, z: p.z, vx: -Math.sin(a) * 4, vy: 1.6 + d.next(), vz: Math.cos(a) * 4, life: 0.7 + d.next() * 0.6, size: 0.6, grow: 2.6, drag: 1.5, r: q * 1.2, g: q, b: q * 0.8 });
     }
-    if (run.parting.length && t - run.parting.at(-1)!.at < dt * 1.5) {
-      const m = v.barrel(), to = run.parting.at(-1)!;
-      this.shake = Math.max(this.shake, 0.12);
-      this.sparks.add({ x: m.x, y: m.y, z: m.z, life: 0.06, size: 1.3, grow: 1, r: 2.6, g: 1.8, b: 0.9 });
-      this.pop(place(to.toX + d.next() - 0.5, to.toY + d.next() - 0.5, 0.3), true);
+    this.gunfire(run, t);
+  }
+
+  /** What the vehicle does to the bots: flashes at its own guns, and whatever its rounds do where they land. */
+  private gunfire(run: PelicanRun, t: number): void {
+    const { delivery: v, dice: d } = this, place = (x: number, y: number, up: number) => this.place(run, x, y, up);
+    for (; this.parted < run.parting.length; this.parted++) {
+      const s = run.parting[this.parted], { gun } = run.make.arms[s.arm!], m = v.barrel(s.arm, this.parted), to = place(s.toX, s.toY, 0.9), way = to.clone().sub(m).normalize();
+      if (gun === 'flamer') { // burning fuel: a tight jet that opens up and rolls
+        const life = s.lands - s.at + 0.16, far = m.distanceTo(to);
+        const gap = (far / (life - 0.12)) * run.make.arms[s.arm!].every; // how far the last bit got meanwhile
+        for (let i = 0; i < 5; i++) {
+          const v0 = (far / (life - 0.12)) * (0.85 + d.next() * 0.25), wild = 2.4, hot = d.next(), k = ((i + d.next()) / 5) * gap;
+          this.sparks.add({ x: m.x + way.x * k, y: m.y + way.y * k, z: m.z + way.z * k, vx: way.x * v0 + (d.next() - 0.5) * wild, vy: way.y * v0 + (d.next() - 0.35) * wild, vz: way.z * v0 + (d.next() - 0.5) * wild, life: life * (0.8 + d.next() * 0.35), size: 0.62, grow: 3.2 + d.next() * 2, r: 1.7 + hot, g: 0.62 + hot * 0.6, b: 0.1 + hot * 0.2 });
+        }
+        this.sparks.add({ x: m.x, y: m.y, z: m.z, vx: way.x * 9, vy: way.y * 9, vz: way.z * 9, life: 0.07, size: 0.7, grow: 1, r: 2.4, g: 1.5, b: 0.7 });
+        if (d.next() < 0.3) { const q = 0.05 + d.next() * 0.04, k = 0.5 + d.next() * 0.5; this.smoke.add({ x: m.x + (to.x - m.x) * k, y: m.y + (to.y - m.y) * k + 1, z: m.z + (to.z - m.z) * k, vx: 0.6, vy: 3 + d.next() * 2, vz: 0, life: 1 + d.next() * 0.8, size: 1, grow: 2.6, drag: 0.8, r: q, g: q, b: q }); }
+        this.shake = Math.max(this.shake, 0.06);
+        continue;
+      }
+      const big = gun === 'tank-gun' ? 3 : gun === 'flak' ? 1.8 : gun === 'autocannon' ? 1.25 : 1;
+      this.shake = Math.max(this.shake, gun === 'tank-gun' ? 0.7 : 0.12 * big);
+      this.sparks.add({ x: m.x, y: m.y, z: m.z, life: 0.05 + 0.015 * big, size: 1.3 * big, grow: big, r: 2.6, g: 1.8, b: 0.9 });
+      if (big > 1.5) for (let i = 0; i < 5 * big; i++) { // a long tongue of fire and a cloud of smoke
+        const sp = (4 + d.next() * 16) * big * 0.6, q = 0.09 + d.next() * 0.05;
+        this.sparks.add({ x: m.x, y: m.y, z: m.z, vx: way.x * sp + (d.next() - 0.5) * 3, vy: way.y * sp + (d.next() - 0.5) * 3, vz: way.z * sp + (d.next() - 0.5) * 3, life: 0.09 + d.next() * 0.1, size: 0.3 * big, grow: 3, r: 2.2, g: 1, b: 0.3 });
+        if (i % 2) this.smoke.add({ x: m.x, y: m.y, z: m.z, vx: way.x * sp + (d.next() - 0.5) * 5, vy: 0.6 + d.next() * 2, vz: way.z * sp + (d.next() - 0.5) * 5, life: 0.35 + d.next() * 0.5, size: 0.26 * big, grow: 2.6, drag: 2.6, r: q, g: q, b: q * 0.94 });
+      }
     }
+    for (; this.arrived < run.parting.length && run.parting[this.arrived].lands <= t; this.arrived++) {
+      const s = run.parting[this.arrived], { gun } = run.make.arms[s.arm!], p = place(s.toX + d.next() - 0.5, s.toY + d.next() - 0.5, 0.3);
+      if (gun === 'tank-gun') { this.explode(p, 2.1); this.terrain.blast(p.x, p.z, 3.4, true); }
+      else if (gun === 'flak') this.shrapnel(p);
+      else if (gun === 'flamer') this.lick(p);
+      else this.pop(p, true);
+    }
+    for (; this.bounces < run.bounced.length && run.bounced[this.bounces].lands <= t; this.bounces++) {
+      const p = v.shield(run.bounced[this.bounces].at);
+      this.sparks.add({ x: p.x, y: p.y, z: p.z, life: 0.08, size: 1.3, grow: 1.4, r: 2.6, g: 1.7, b: 1 });
+      for (let i = 0; i < 9; i++) { const a = d.next() * 6.283, sp = 5 + d.next() * 8; this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + 3, vz: -2 - d.next() * 5, life: 0.25 + d.next() * 0.3, size: 0.2, fall: 20, r: 2.8, g: 1.6, b: 0.5, streak: true }); }
+    }
+  }
+
+  /** A flak shell goes off just above their heads: a hard black puff with hot splinters, and a carpet of small hits under it. */
+  private shrapnel(at: T.Vector3): void {
+    const d = this.dice, y = at.y + 2.6;
+    this.shake = Math.max(this.shake, 0.22);
+    this.terrain.laserAt.value.set(at.x, at.z); this.terrain.laserOn.value = Math.max(this.terrain.laserOn.value, 1.2);
+    this.sparks.add({ x: at.x, y, z: at.z, life: 0.09, size: 4.4, grow: 3, r: 2.6, g: 1.9, b: 1.1 });
+    this.sparks.add({ x: at.x, y, z: at.z, life: 0.24, size: 2.4, grow: 3, r: 1.8, g: 0.6, b: 0.14 });
+    for (let i = 0; i < 22; i++) { const a = d.next() * 6.283, s = 6 + d.next() * 12; this.sparks.add({ x: at.x, y, z: at.z, vx: Math.cos(a) * s, vy: 3 - d.next() * 11, vz: Math.sin(a) * s, life: 0.22 + d.next() * 0.25, size: 0.26, fall: 14, r: 2.7, g: 1.3, b: 0.4, streak: true }); }
+    for (let i = 0; i < 6; i++) { const a = i * 1.047, q = 0.045 + d.next() * 0.03; this.smoke.add({ x: at.x + Math.cos(a) * 0.8, y: y + d.next() - 0.5, z: at.z + Math.sin(a) * 0.8, vx: Math.cos(a) * 3, vy: 0.8, vz: Math.sin(a) * 3, life: 0.8 + d.next() * 0.6, size: 1.1, grow: 2, drag: 3.4, r: q, g: q, b: q }); }
+    for (let i = 0; i < 7; i++) { const a = d.next() * 6.283, s = d.next() * 3.8, q = 0.13 + d.next() * 0.06; this.smoke.add({ x: at.x + Math.cos(a) * s, y: at.y + 0.2, z: at.z + Math.sin(a) * s, vx: 0, vy: 2.4 + d.next() * 2, vz: 0, life: 0.35 + d.next() * 0.35, size: 0.4, grow: 1.4, drag: 3, r: q * 1.2, g: q, b: q * 0.8 }); }
+  }
+
+  /** Where the jet of a flamethrower ends up: fire that stays for a moment. */
+  private lick(at: T.Vector3): void {
+    const d = this.dice;
+    this.terrain.laserAt.value.set(at.x, at.z); this.terrain.laserOn.value = Math.max(this.terrain.laserOn.value, 0.8);
+    if (d.next() < 0.25) this.terrain.blast(at.x, at.z, 1.1, true);
+    for (let i = 0; i < 2; i++) { const hot = d.next(), a = d.next() * 6.283, s = d.next() * 1.5; this.sparks.add({ x: at.x + Math.cos(a) * s, y: at.y + 0.3, z: at.z + Math.sin(a) * s, vx: Math.cos(a) * 1.4, vy: 2 + d.next() * 3.4, vz: Math.sin(a) * 1.4, life: 0.4 + d.next() * 0.65, size: 0.9 + d.next() * 0.6, grow: 0.7, drag: 1, r: 1.1 + hot * 0.5, g: 0.3 + hot * 0.3, b: 0.05 }); }
+    if (d.next() < 0.22) { const q = 0.04 + d.next() * 0.03; this.smoke.add({ x: at.x, y: at.y + 1.6, z: at.z, vx: 0.6, vy: 3 + d.next() * 1.5, vz: 0, life: 1.2 + d.next(), size: 1, grow: 2.4, drag: 0.5, r: q, g: q, b: q }); }
   }
 
   /** One cannon shell going off: a snap of fire, sparks, and a spurt of dirt. */

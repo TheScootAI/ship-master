@@ -16,7 +16,7 @@ import { PackRun, type PackEvent, type PackResult } from './pack';
 import type { PartKind } from './parts';
 import { PedalRun, type PedalEvent, type PedalResult } from './pedal';
 import { payFor, type Answer, type Pay } from './pay';
-import { FrvRun, MechRun, type PelicanRun } from './pelican';
+import { BreakthroughRun, EmancipatorRun, FrvRun, IncineratorRun, LumbererRun, MechRun, SupplyFrvRun, MAKES, type PelicanRun } from './pelican';
 import { PrecisionRun } from './precision';
 import { RailRun } from './rail';
 import { RearmRun, type RearmEvent, type RearmResult } from './rearm';
@@ -77,9 +77,11 @@ export interface Drop {
   shield: PedalResult | null;
 }
 
+/** The vehicles that take turns: one with legs and one with wheels in every round of calls, or every fourth call would be for Frank. */
+export const FLEETS = [true, false].map((walks) => STRATAGEMS.map((s) => s.id).filter((id) => id in MAKES && MAKES[id as keyof typeof MAKES].walks === walks));
 /** The mini-game for a red strike, or for a vehicle that a Pelican brings. */
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun | EmsRun;
-const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, cluster: ClusterRun, smoke: SmokeRun, gas: GasRun, mech: MechRun, frv: FrvRun, ems: EmsRun };
+const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, cluster: ClusterRun, smoke: SmokeRun, gas: GasRun, mech: MechRun, emancipator: EmancipatorRun, lumberer: LumbererRun, breakthrough: BreakthroughRun, frv: FrvRun, supplyfrv: SupplyFrvRun, incinerator: IncineratorRun, ems: EmsRun };
 
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
@@ -176,6 +178,7 @@ export class Game {
 
   private rng: Rng;
   private bag: string[] = [];
+  private round: number; // how many times the bag was filled, from a random start
   private nextId = 1;
   private carry = 0;
   private runFor = 0;
@@ -186,6 +189,7 @@ export class Game {
   constructor(readonly difficulty: DifficultyId, readonly seed: number) {
     this.rules = DIFFICULTIES[difficulty];
     this.rng = new Rng(seed);
+    this.round = seed % 97;
     for (let i = 0; i < SHARED.calls; i++) this.requests.push(this.spawn());
     this.activeId = this.requests[0].id;
   }
@@ -542,7 +546,8 @@ export class Game {
   private spawn(): Request {
     const waiting = new Set(this.requests.map((r) => r.stratagemId));
     if (this.bag.length === 0) {
-      const ids = this.rng.shuffle(STRATAGEMS.map((s) => s.id));
+      const ids = this.rng.shuffle(STRATAGEMS.map((s) => s.id).filter((id) => FLEETS.every((f) => !f.includes(id) || f[this.round % f.length] === id)));
+      this.round++;
       this.bag = [...ids.filter((id) => !waiting.has(id)), ...ids.filter((id) => waiting.has(id))];
     }
     const taken = new Set(this.requests.map((r) => r.diver));

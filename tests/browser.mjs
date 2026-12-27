@@ -1,7 +1,7 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
 // Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, frank, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
-// After load and a width, add machinegun or eat to load only that pod.
+// After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'ems', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'frv', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
+const STRIKES = ['laser', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'ems', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(w, h, touch = true, chrome = browser, level = null) {
@@ -230,13 +230,14 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   await page.locator('.level', { hasText: level }).tap();
   const seen = new Set();
   const start = await page.scrolled();
-  const calls = level === 'Standard' ? data.length : data.length + 12; // Standard also draws the 3D bridge, slow without a graphics chip
+  const round = data.length - 5; // seven vehicles, and only one exosuit and one FRV in each round of calls
+  const calls = level === 'Standard' ? round : round + 12; // Standard also draws the 3D bridge, slow without a graphics chip
   const came = [];
   let crashed = false;
   for (let n = 0; n < calls; n++) {
     const code = await page.code();
     const want = same(code);
-    seen.add(want.id);
+    if (n < round) seen.add(want.id);
     const rackBefore = await page.scrolled();
     assert.equal(await page.locator('.chip').count(), 1, 'more than one call at a time');
     const known = n % 4 === 0; // every fourth call: recognize it and tap, no arrows
@@ -283,7 +284,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     });
     if (n === 2 || n === 3) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-result${n}.png` }); }
   }
-  assert.equal(seen.size, data.length);
+  assert.equal(seen.size, round);
   if (level === 'Standard') { // an extraction every eight calls (EXTRACT_AFTER), where the last may still be waiting its turn, and the Eagle after each flight, unless the last one was only just now
     const due = Math.floor(calls / 8), left = came.filter((c) => c === 'frank').length;
     assert.ok(left === due || (left === due - 1 && calls % 8 < 3), `${calls} calls, came: ${came}`);
@@ -292,7 +293,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   }
   assert.match(await page.locator('.picks dd').innerText(), new RegExp(`${calls - 1}\\s*of ${calls}`));
   assert.deepEqual(page.errors, []);
-  console.log(`ok  ${level}: all ${data.length} codes locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
+  console.log(`ok  ${level}: all ${round} codes of a round locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
   await page.context().close();
 }
 
@@ -1438,7 +1439,7 @@ for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 
 }
 
 // 3l. The Pelican, with two real thumbs: the left one flies to the light, the right one shoots bots and holds the winch.
-for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv']].filter(([w]) => run('pelican') && (!process.argv[3] || +process.argv[3] === w))) {
+for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv'], ...['emancipator', 'lumberer', 'breakthrough', 'supplyfrv', 'incinerator'].map((k) => [390, 763, k])].filter(([w, , kind]) => run('pelican') && (process.argv[3] ? process.argv[3] === `${w}` || process.argv[3] === kind : ['mech', 'frv'].includes(kind)))) {
   const page = await open(w, h);
   await page.evaluate(() => {
     window.said = new Set(); window.tasks = new Set(); window.tells = new Set(); window.bad = new Set();
@@ -1501,8 +1502,9 @@ for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv']].filter(([w]) 
   for (const t of ['in', 'lower']) assert.ok(r.tasks.includes(t), `never got to ${t}`);
   assert.ok(r.shells > 5 && r.hits > 1, 'the cannon hit nothing');
   assert.equal(r.cut, null, 'the cargo was cut loose');
-  assert.equal(r.horns, kind === 'frv' ? 1 : 0, 'only the FRV has a horn');
-  if (kind === 'frv') assert.ok(r.said.filter((s) => /horn|honk|trumpets|antique|a train|hear it now/i.test(s)).length >= 2, 'Frank did not talk about his horn');
+  const drives = /frv|incinerator/.test(kind);
+  assert.equal(r.horns, drives ? 1 : 0, 'only an FRV has a horn');
+  if (drives) assert.ok(r.said.filter((s) => /horn|honk|trumpets|antique|a train|hear it now/i.test(s)).length >= 2, 'Frank did not talk about his horn');
   await page.locator('.last-run').waitFor({ timeout: 30000 });
   assert.deepEqual(page.errors, []);
   console.log(`ok  pelican ${kind} ${w}x${h}: ${r.verdict}`);

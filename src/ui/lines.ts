@@ -67,6 +67,8 @@ type Intro = Record<StrikeKind, string[]>;
 const intros: Intro = {
   laser: ['Orbital laser online. You have control.'], salvo: ['380 barrage ready. Pick your spots.'], salvo120: ['120 barrage ready. Small circle. Quick hands.'], napalm: ['Napalm barrage ready. Leave nothing unlit.'], rail: ['Railcannon charged.'],
   gatling: ['Gatling loaded. Keep the beat.'], rhythm: ['Airburst ready. Keep time.'], precision: ['Precision strike ready. One shell. Make it count.'], ems: ['EMS ready. Match their wave, and they will comply.'], eagle: ['Connecting you to Eagle One.'], heavy: ['Five hundred kilogram bomb. Please stand well back.'], cluster: ['Cluster bombs. Sixty four of them. Please share.'], smoke: ['Smoke strike. Nobody will see this coming. Or going.'], gas: ['Gas strike. Mind the wind. The ship\'s windows are closed.'], mech: ['Exosuit on the hook. You have the Pelican.'], frv: ['Vehicle on the hook. You have the Pelican.'],
+  emancipator: ['Emancipator on the hook. Four cannons. Gently, please.'], lumberer: ['Lumberer on the hook. Mind the big gun.'], breakthrough: ['Breakthrough on the hook. The shield goes toward the enemy.'],
+  supplyfrv: ['Supply vehicle on the hook. Please do not drop the ammunition.'], incinerator: ['Incinerator on the hook. It is full of fuel. Fly gently.'],
 };
 export const LINES = {
   ...DIVERS,
@@ -74,6 +76,11 @@ export const LINES = {
   frank: { // the pilot of Pelican-1
     dropmech: ['Pelican One, inbound with one walking argument for democracy.', 'One exosuit, coming down. I only scratched it a little.'],
     dropfrv: ['Pelican One, inbound. One vehicle, full tank, no seat belts.', 'Somebody order a ride? Frank delivers.'],
+    dropemancipator: ['Pelican One, inbound with four cannons and zero patience.', 'Two barrels on each arm. One for liberty, three for emphasis.'],
+    droplumberer: ['One Lumberer, coming down. There are no trees here. I checked.', 'Somebody put legs on a tank. I love this job.'],
+    dropbreakthrough: ['Big fella, big shield. I\'ve been hiding behind it all morning.', 'This one brings its own front door. Do not knock.'],
+    dropsupplyfrv: ['One truck full of ammo, inbound. I only borrowed a little.', 'The gun on the roof works all by itself. It\'s been looking at me funny.'],
+    dropincinerator: ['One flamethrower on wheels, inbound. Nobody smoke near it.', 'It\'s got spikes on the front. My idea. You\'re welcome.'],
     dropguns: ['Robots down there! The nose gun is all yours.', 'Tyranny, straight ahead! Use the cannon!'],
     droplight: ['That\'s the light. Keep her steady for me.', 'Right above it. Down she goes, nice and gentle.', 'Hovering. My coffee hasn\'t moved an inch.'],
     dropdown: ['It\'s down! Let go!', 'Touchdown! Open the clamps!'],

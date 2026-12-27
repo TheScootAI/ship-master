@@ -5,7 +5,7 @@ import { EagleRun } from '../game/eagle';
 import { EmsRun } from '../game/ems';
 import { HeavyRun } from '../game/heavy';
 import { LaserRun } from '../game/laser';
-import { PelicanRun } from '../game/pelican';
+import { MAKES, PelicanRun } from '../game/pelican';
 import { PrecisionRun, hitReach } from '../game/precision';
 import { RailRun } from '../game/rail';
 import { NapalmRun } from '../game/napalm';
@@ -178,7 +178,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const single = kind === 'rail' || kind === 'precision'; // one shot, so nothing to count
   const notes = shownNotes.current = run instanceof BeatRun ? run.notes : shownNotes.current;
   const barrage = kind === 'salvo' || kind === 'salvo120' || kind === 'napalm';
-  const flown = kind === 'mech' || kind === 'frv';
+  const flown = kind in MAKES;
   const sky = kind === 'eagle' || kind === 'heavy' || kind === 'cluster' || kind === 'smoke' || kind === 'gas';
   const words = STRIKES[kind], verdict = r && done ? words.verdict(r) : null;
   return (
