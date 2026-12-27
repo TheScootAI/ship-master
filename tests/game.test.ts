@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHARED, SQUAD } from '../src/game/config';
-import { Game } from '../src/game/game';
+import { FLEETS, Game } from '../src/game/game';
+import { MAKES } from '../src/game/pelican';
 import { Packer } from './packer';
 import { STRATAGEMS, byId, decode, type Arrow } from '../src/game/stratagems';
 
@@ -26,6 +27,11 @@ const PLAN: [string, string, string, number][] = [
   ['B-1 Supply Pack', 'blue', '↓←↓↑↑↓', 480],
   ['EXO-45 Patriot Exosuit', 'blue', '←↓→↑←↓↓', 420], // these two are not in the plan: from the Helldivers Wiki
   ['M-102 Gunner FRV', 'blue', '←↓→↓→↓↑', 480],
+  ['EXO-49 Emancipator Exosuit', 'blue', '←↓→↑←↓↑', 420], // the same, and the next four
+  ['EXO-51 Lumberer Exosuit', 'blue', '←↓→↑→←↑', 420],
+  ['EXO-55 Breakthrough Exosuit', 'blue', '←↓→←→↓↑', 420],
+  ['M-103 Supply FRV', 'blue', '←↓←←↓↑→', 480],
+  ['M-104 Incinerator FRV', 'blue', '←↓→←↓↑↑', 480],
   ['FX-12 Shield Generator Relay', 'blue', '↓↓←→←→', 90],
   ['A/MG-43 Machine Gun Sentry', 'blue', '↓↑→→↑', 90], // not in the plan: from the Helldivers Wiki
   ['A/ARC-3 Tesla Tower', 'blue', '↓↑→↑←→', 120], // the same
@@ -35,10 +41,13 @@ const PLAN: [string, string, string, number][] = [
   ['MD-17 Anti-Tank Mines', 'blue', '↓←↑↑', 120],
 ];
 
+/** How many calls it takes until everything was asked for, with only one of the exosuits and one of the FRVs. */
+const ROUND = STRATAGEMS.length - FLEETS.flat().length + 2;
+
 /** Plays until the wanted stratagem is the active request. */
 function gameAsking(id: string): Game {
   const g = new Game('standard', 7);
-  for (let i = 0; i < 60 && g.active.stratagemId !== id; i++) finish(g);
+  for (let i = 0; i < 120 && g.active.stratagemId !== id; i++) finish(g);
   expect(g.active.stratagemId).toBe(id);
   return g;
 }
@@ -57,7 +66,7 @@ describe('stratagem data', () => {
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply',
     'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'ems', 'airstrike', 'bomb500',
-    'machinegun', 'eat', 'supplypack', 'mech', 'frv',
+    'machinegun', 'eat', 'supplypack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator',
     'shield', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
@@ -183,8 +192,17 @@ describe('pods', () => {
     expect(strike.stats.calls).toBe(1);
     expect(strike.drops).toEqual([]);
   });
+  it('asks for one exosuit and one FRV in every round of calls, and for all of them in time', () => {
+    for (let seed = 0; seed < 8; seed++) {
+      const g = new Game('recruit', seed), asked: string[] = [];
+      g.miniGames = false;
+      for (let i = 0; i < ROUND * 4; i++) { asked.push(g.active.stratagemId); finish(g); }
+      for (let r = 0; r < 4; r++) for (const fleet of FLEETS) expect(asked.slice(r * ROUND, (r + 1) * ROUND).filter((id) => fleet.includes(id))).toHaveLength(1);
+      expect(new Set(asked)).toEqual(new Set(STRATAGEMS.map((s) => s.id)));
+    }
+  });
   it('gives every supply a pod, and no strike and nothing a Pelican carries', () => {
-    for (const s of STRATAGEMS) expect(!!s.pod).toBe(s.beam === 'blue' && s.id !== 'mech' && s.id !== 'frv');
+    for (const s of STRATAGEMS) expect(!!s.pod).toBe(s.beam === 'blue' && !(s.minigame in MAKES));
   });
 });
 
@@ -199,11 +217,12 @@ describe('sessions', () => {
       }
     }
   });
-  it('deals every one before any repeats', () => {
+  it('deals every one of a round before any repeats: all of them, with one exosuit and one FRV', () => {
     const g = new Game('standard', 99);
     const seen = new Set<string>();
-    for (let i = 0; i < STRATAGEMS.length; i++) { seen.add(g.active.stratagemId); finish(g); }
-    expect(seen.size).toBe(STRATAGEMS.length);
+    for (let i = 0; i < ROUND; i++) { seen.add(g.active.stratagemId); finish(g); }
+    expect(seen.size).toBe(ROUND);
+    expect([...seen].filter((id) => FLEETS.flat().includes(id))).toHaveLength(2);
   });
   it('replays the same from the same seed', () => {
     const play = () => {

@@ -4,12 +4,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hornSeconds, noteAt } from '../game/horns';
 import { type PelicanRun, type VehicleKind } from '../game/pelican';
 import { enamel } from './daylight';
-import { JOINT, Pelican, WHEEL, clamp, frame, frv, patriot, roofGun, wheel } from './pelican';
+import { Pelican, clamp, frame } from './pelican';
 import { smooth } from './planet';
+import { JOINT, WHEEL, car, walker, wheel, type Mount } from './vehicles';
 
 const PALE = new T.Color(1.1, 1.1, 1.05), READY = new T.Color(1.9, 1.5, 0.2), BLUE = new T.Color(0.2, 0.75, 1.9);
 /** The frame around each cargo: how wide and long, how far above its feet it sits, and how far its plates reach down. */
-const GRIP: Record<VehicleKind, { wide: number; long: number; up: number }> = { mech: { wide: 2.9, long: 2, up: 5 }, frv: { wide: 2.7, long: 3, up: 3 } };
+type Hold = 'walks' | 'drives'; // everything on legs hangs the same way, and so does everything on wheels
+const GRIP: Record<Hold, { wide: number; long: number; up: number }> = { walks: { wide: 2.9, long: 2, up: 5 }, drives: { wide: 2.7, long: 3, up: 3 } };
 const CABLES = 4;
 const ROUNDS = 40; // in the air at once
 const OURS = new T.Color(4, 2.7, 0.9), THEIRS = new T.Color(4, 0.35, 0.12);
@@ -53,7 +55,18 @@ export function castBy(model: T.Object3D, sun: T.Vector3, soft: number): { canva
     }
   }) };
 }
-interface Cast { mesh: T.Mesh; x: number; z: number }
+interface Cast { mesh: T.Mesh; x: number; z: number; sun: T.Vector3 }
+/** A vehicle, in the parts that move. The gun mounts sit on the body, and `kicks` is how far each has jumped back. */
+interface Vehicle { group: T.Group; body: T.Group; legs: { hip: T.Group; knee: T.Group; foot: T.Mesh }[]; wheels: T.Mesh[]; mounts: (Mount & { mesh: T.Mesh; kicked: number; turned: number })[]; shadow: Cast }
+
+// Shadows fall away from a low sun. The cargo's one runs in to meet it as it comes down.
+const dark = (opacity: number, map: T.Texture) => {
+  const mesh = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity, depthWrite: false, depthTest: false, color: 0x05070b, map }));
+  mesh.renderOrder = 4;
+  mesh.frustumCulled = false;
+  return mesh;
+};
+const cast = (opacity: number): Cast => ({ mesh: dark(opacity, new T.CanvasTexture(soften(1, 0, () => {}))), x: 0, z: 0, sun: new T.Vector3() });
 
 type Place = (x: number, y: number, up: number) => T.Vector3;
 
@@ -62,15 +75,9 @@ export class Delivery {
   readonly group = new T.Group();
   readonly pelican = new Pelican();
   private power = uniform(0); // the lamps of the vehicle
-  private mech = new T.Group();
-  private torso = new T.Group();
-  private barrels: T.Mesh;
-  private legs: { hip: T.Group; knee: T.Group; foot: T.Mesh }[] = [];
-  private car = new T.Group();
-  private body = new T.Group();
-  private roof: T.Mesh;
-  private wheels: T.Mesh[] = [];
-  private frames: Record<VehicleKind, { group: T.Group; plates: T.Mesh[] }>;
+  private readonly made = new Map<VehicleKind, Vehicle>(); // each is built the first time it is asked for
+  private readonly paint: T.Material;
+  private frames: Record<Hold, { group: T.Group; plates: T.Mesh[] }>;
   private cables: T.Mesh[];
   private beam: T.Mesh;
   private beamPower = uniform(1);
@@ -82,9 +89,8 @@ export class Delivery {
   private footMat: T.MeshBasicMaterial;
   private plumb: T.Mesh;
   private plumbMat: T.MeshBasicMaterial;
-  private shadows: Record<'craft' | VehicleKind, Cast>;
-  private shone = new T.Vector3(); // the sun they were drawn for
-  private under: Record<VehicleKind, T.Mesh>; // the dark right below it, once it is near the ground
+  private shadow: Cast; // of the Pelican
+  private under: Record<Hold, T.Mesh>; // the dark right below it, once it is near the ground
   private rounds: T.InstancedMesh;
   private run: PelicanRun | null = null;
   private at = new T.Vector3();
@@ -93,42 +99,23 @@ export class Delivery {
   private lean = { x: 0, z: 0 };
   private kick = 0;
   private spin = 0;
+  private shot = 0; // how many of its rounds have made a gun jump
+  private jolted = 0;
   private rolled = 0;
   private closeness = 0;
   private ended = 0;
 
   constructor(glow: T.Texture) {
-    const paint = enamel(this.power), add = (o: T.Object3D, g: T.BufferGeometry, m: T.Material = paint) => { const mesh = new T.Mesh(g, m); o.add(mesh); return mesh; };
-    // The exosuit, joint by joint, so it can hang limp and then stand up.
-    const p = patriot();
-    this.mech.add(this.torso);
-    add(this.torso, p.hips); add(this.torso, p.torso);
-    this.barrels = add(this.torso, p.barrels);
-    this.barrels.position.set(2.14, 0.85, -0.8);
-    for (const s of [1, -1]) {
-      const hip = new T.Group(), knee = new T.Group();
-      hip.position.x = s * JOINT.out; knee.position.y = -JOINT.thigh;
-      add(hip, p.thigh); hip.add(knee); add(knee, p.shin);
-      const foot = add(knee, p.foot);
-      foot.position.y = -JOINT.shin;
-      this.legs.push({ hip, knee, foot });
-      this.mech.add(hip);
-    }
-    add(this.body, frv());
-    this.roof = add(this.body, roofGun());
-    this.roof.position.set(0, 2.5, 0.42);
-    this.car.add(this.body);
-    const tire = wheel();
-    for (const z of [WHEEL.front, WHEEL.back]) for (const s of [1, -1]) { const w = add(this.car, tire); w.position.set(s * WHEEL.out, WHEEL.r, z); this.wheels.push(w); }
-
+    this.paint = enamel(this.power);
+    const add = (o: T.Object3D, g: T.BufferGeometry, m: T.Material) => { const mesh = new T.Mesh(g, m); o.add(mesh); return mesh; };
     const steel = enamel(this.pelican.lamps), plate = clamp();
-    const grip = (kind: VehicleKind) => {
+    const grip = (kind: Hold) => {
       const { wide, long } = GRIP[kind], group = new T.Group(), plates: T.Mesh[] = [];
       add(group, frame(wide, long), steel);
-      for (const s of [1, -1]) for (const f of [1, -1]) { const c = add(group, plate, steel); c.position.set(s * (wide / 2 + 0.06), -0.1, f * (long / 2 - 0.55)); if (kind === 'frv') c.scale.set(1, 0.62, 1); plates.push(c); }
+      for (const s of [1, -1]) for (const f of [1, -1]) { const c = add(group, plate, steel); c.position.set(s * (wide / 2 + 0.06), -0.1, f * (long / 2 - 0.55)); if (kind === 'drives') c.scale.set(1, 0.62, 1); plates.push(c); }
       return { group, plates };
     };
-    this.frames = { mech: grip('mech'), frv: grip('frv') };
+    this.frames = { walks: grip('walks'), drives: grip('drives') };
     const line = new T.CylinderGeometry(0.045, 0.045, 1, 6).translate(0, -0.5, 0);
     const wire = new T.MeshBasicMaterial({ color: 0x0c0d0f });
     this.cables = Array.from({ length: CABLES }, () => new T.Mesh(line, wire));
@@ -155,26 +142,51 @@ export class Delivery {
     this.plumbMat = mark(PALE, 0.4);
     this.plumbMat.depthTest = true;
     this.plumb = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 1, 5).translate(0, 0.5, 0), this.plumbMat);
-    // Shadows fall away from a low sun. The cargo's one runs in to meet it as it comes down.
-    const dark = (opacity: number, map: T.Texture) => {
-      const mesh = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity, depthWrite: false, depthTest: false, color: 0x05070b, map }));
-      mesh.renderOrder = 4;
-      return mesh;
-    };
-    const cast = (opacity: number): Cast => ({ mesh: dark(opacity, new T.CanvasTexture(soften(1, 0, () => {}))), x: 0, z: 0 });
-    this.shadows = { craft: cast(0.55), mech: cast(0.74), frv: cast(0.74) };
-    this.under = { mech: dark(1, boxes(6, 0.55, [[0.86, -0.1, 1.1, 1.7], [-0.86, -0.1, 1.1, 1.7]])), frv: dark(1, boxes(9, 0.7, [[0, -0.1, 2.5, 4.6], [1.28, WHEEL.front, 0.7, 1.2], [-1.28, WHEEL.front, 0.7, 1.2], [1.28, WHEEL.back, 0.7, 1.2], [-1.28, WHEEL.back, 0.7, 1.2]])) };
-    this.under.mech.scale.setScalar(6); this.under.frv.scale.setScalar(9);
+    this.shadow = cast(0.55);
+    this.under = { walks: dark(1, boxes(6, 0.55, [[0.86, -0.1, 1.1, 1.7], [-0.86, -0.1, 1.1, 1.7]])), drives: dark(1, boxes(9, 0.7, [[0, -0.1, 2.5, 4.6], [1.28, WHEEL.front, 0.7, 1.2], [-1.28, WHEEL.front, 0.7, 1.2], [1.28, WHEEL.back, 0.7, 1.2], [-1.28, WHEEL.back, 0.7, 1.2]])) };
+    this.under.walks.scale.setScalar(6); this.under.drives.scale.setScalar(9);
     this.rounds = new T.InstancedMesh(new T.CylinderGeometry(0.075, 0.012, 1, 6).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ fog: false }), ROUNDS);
     for (let i = 0; i < ROUNDS; i++) this.rounds.setColorAt(i, OURS);
-    this.group.add(this.rounds, ...Object.values(this.shadows).map((q) => q.mesh), ...Object.values(this.under), this.pelican.group, this.mech, this.car, this.frames.mech.group, this.frames.frv.group, ...this.cables, this.beam, this.light, this.ring, this.pulse, this.foot, this.plumb);
+    this.group.add(this.rounds, this.shadow.mesh, ...Object.values(this.under), this.pelican.group, this.frames.walks.group, this.frames.drives.group, ...this.cables, this.beam, this.light, this.ring, this.pulse, this.foot, this.plumb);
     this.light.renderOrder = 3;
     for (const o of [this.ring, this.pulse, ...this.foot.children]) o.renderOrder = 5;
     this.beam.renderOrder = 6; this.plumb.renderOrder = 6;
-    for (const o of [this.mech, this.car, this.frames.mech.group, this.frames.frv.group]) o.traverse((q) => { q.renderOrder = 8; });
+    for (const o of [this.frames.walks.group, this.frames.drives.group]) o.traverse((q) => { q.renderOrder = 8; });
     this.pelican.group.traverse((q) => { q.renderOrder = 9; });
     this.group.traverse((o) => { o.frustumCulled = false; });
     this.group.visible = false;
+    this.vehicle('mech'); this.vehicle('frv'); // the shaders are the same for all of them
+  }
+
+  private vehicle(kind: VehicleKind): Vehicle {
+    const known = this.made.get(kind);
+    if (known) return known;
+    const add = (o: T.Object3D, g: T.BufferGeometry) => { const mesh = new T.Mesh(g, this.paint); o.add(mesh); return mesh; };
+    const group = new T.Group(), body = new T.Group(), legs: Vehicle['legs'] = [], wheels: T.Mesh[] = [];
+    group.add(body);
+    const p = walker(kind), c = car(kind);
+    if (p) { // joint by joint, so it can hang limp and then stand up
+      add(body, p.hips); add(body, p.torso);
+      for (const s of [1, -1]) {
+        const hip = new T.Group(), knee = new T.Group();
+        hip.position.x = s * JOINT.out; knee.position.y = -JOINT.thigh;
+        add(hip, p.thigh); hip.add(knee); add(knee, p.shin);
+        const foot = add(knee, p.foot);
+        foot.position.y = -JOINT.shin;
+        legs.push({ hip, knee, foot });
+        group.add(hip);
+      }
+    } else {
+      add(body, c!.body);
+      const tire = wheel();
+      for (const z of [WHEEL.front, WHEEL.back]) for (const s of [1, -1]) { const w = add(group, tire); w.position.set(s * WHEEL.out, WHEEL.r, z); wheels.push(w); }
+    }
+    const mounts = (p?.mounts ?? [c!.mount]).map((m) => { const mesh = add(body, m.model); mesh.position.set(...m.at); return { ...m, mesh, kicked: 0, turned: 0 }; });
+    group.traverse((q) => { q.renderOrder = 8; q.frustumCulled = false; });
+    const made = { group, body, legs, wheels, mounts, shadow: cast(0.74) };
+    this.group.add(group, made.shadow.mesh);
+    this.made.set(kind, made);
+    return made;
   }
 
   /** Puts all of it in the picture, so its shaders are ready before it is needed. */
@@ -184,14 +196,18 @@ export class Delivery {
     this.run = run;
     this.at.set(0, 0, 0);
     this.lean = { x: 0, z: 0 };
-    this.kick = this.spin = this.rolled = this.closeness = this.ended = 0;
+    this.kick = this.spin = this.rolled = this.closeness = this.ended = this.shot = this.jolted = 0;
+    this.vehicle(run.kind).mounts.forEach((m) => { m.kicked = 0; m.mesh.rotation.set(0, 0, 0); });
     this.power.value = 0;
   }
 
   /** Where the muzzle is, for flashes and shells. */
   muzzle(): T.Vector3 { return this.pelican.gun.localToWorld(new T.Vector3(0, -0.22, -2.9)); }
-  /** Where the vehicle's own gun ends. */
-  barrel(): T.Vector3 { return this.run!.kind === 'mech' ? this.barrels.localToWorld(new T.Vector3(0, 0, -1.8)) : this.roof.localToWorld(new T.Vector3(0, 0.58, -2.1)); }
+  /** Where one of the vehicle's own guns ends. It has several: `shot` counts the rounds, and they take turns. */
+  barrel(arm = 0, shot = 0): T.Vector3 {
+    const guns = this.vehicle(this.run!.kind).mounts.filter((m) => m.arm === arm), m = guns[shot % guns.length];
+    return m.mesh.localToWorld(new T.Vector3(...m.end));
+  }
   get craftAt(): T.Vector3 { return this.pelican.group.position; }
   /** The two streams of an engine. */
   exhaust(side: number): T.Vector3 { return this.pelican.group.localToWorld(new T.Vector3(side * 4.75, -2, 0.6)); }
@@ -199,7 +215,7 @@ export class Delivery {
   recoil(): void { this.kick = 1; }
 
   update(run: PelicanRun, t: number, dt: number, place: Place, sun: T.Vector3): void {
-    const { craft: c, cargo: g, mark } = run, kind = run.kind, ease = (k: number) => 1 - Math.exp(-dt * k);
+    const { craft: c, cargo: g, mark } = run, walks = run.make.walks, hold: Hold = walks ? 'walks' : 'drives', v = this.vehicle(run.kind), ease = (k: number) => 1 - Math.exp(-dt * k);
     this.base = place(mark.x, mark.y, 0).y;
     // The body: tips the way it speeds up, like anything that hangs from its engines.
     const at = place(c.x, c.y, 0).setY(this.base + c.up + (run.hovering ? 0.16 * Math.sin(t * 1.7) : 0));
@@ -219,22 +235,23 @@ export class Delivery {
     body.updateMatrixWorld(true);
 
     // The cargo. Its height eases from the level of the light to the ground right under it.
-    const ground = place(g.x, g.y, 0).y, feet = g.low + this.base + over + (ground - this.base) * smooth(7, 0, g.low), box = GRIP[kind], stands = run.grounded || run.releasedAt !== null || run.crashedAt !== null;
-    const thing = kind === 'mech' ? this.mech : this.car, other = kind === 'mech' ? this.car : this.mech;
-    thing.visible = true; other.visible = false;
+    const ground = place(g.x, g.y, 0).y, feet = g.low + this.base + over + (ground - this.base) * smooth(7, 0, g.low), box = GRIP[hold], stands = run.grounded || run.releasedAt !== null || run.crashedAt !== null;
+    const thing = v.group;
+    for (const [k, q] of this.made) q.group.visible = q.shadow.mesh.visible = k === run.kind;
     thing.position.set(at.x + (g.x - c.x), feet, at.z + (g.y - c.y));
     thing.rotation.set(0, 0, 0, 'YXZ');
     const smashed = run.result.delivery!.smashed && run.crashedAt !== null, tumble = smashed ? smooth(0, 0.35, t - run.crashedAt!) : 0;
     const sway = stands ? 0 : 1 / Math.max(4, run.cable + 3);
-    thing.rotation.set(g.sy * sway * -0.8, -g.face, -g.sx * sway * 0.8 + tumble * (kind === 'mech' ? 1.42 : 2.7), 'YXZ');
-    if (tumble) thing.position.y += tumble * (kind === 'mech' ? 1.1 : 2.3);
+    thing.rotation.set(g.sy * sway * -0.8, -g.face, -g.sx * sway * 0.8 + tumble * (walks ? 1.42 : 2.7), 'YXZ');
+    if (tumble) thing.position.y += tumble * (walks ? 1.1 : 2.3);
     this.power.value = smashed ? 0.12 * +(Math.sin(t * 37) > 0.4) : run.aboardAt !== null ? 1 : run.grounded || run.releasedAt !== null ? 0.35 : 0.12;
     if (run.horn && t - run.horn.at < hornSeconds(run.horn.is)) this.power.value = noteAt(run.horn.is, t - run.horn.at) < 0 ? 0.05 : run.horn.is.broken ? 0.7 : 2.6; // the lamps blink along
-    if (kind === 'mech') this.stand(run, t, dt, stands && !smashed, smashed); else this.drive(run, t, dt, stands, smashed);
+    if (walks) this.stand(v, run, t, dt, stands && !smashed, smashed); else this.drive(v, run, t, dt, stands, smashed);
+    this.recoils(v, run, t, dt);
 
     // Frame, plates and cables. Once it lets go, they run back up to the belly.
-    for (const k of ['mech', 'frv'] as const) this.frames[k].group.visible = k === kind;
-    const { group: grip, plates } = this.frames[kind], free = run.releasedAt ?? run.cutAt, open = free === null ? 0 : smooth(0, 0.3, t - free);
+    for (const k of ['walks', 'drives'] as const) this.frames[k].group.visible = k === hold;
+    const { group: grip, plates } = this.frames[hold], free = run.releasedAt ?? run.cutAt, open = free === null ? 0 : smooth(0, 0.3, t - free);
     if (free === null) { grip.position.copy(thing.position).setY(feet + box.up); grip.rotation.copy(thing.rotation); }
     else { const hung = body.localToWorld(new T.Vector3(0, -0.25 - run.cable, 0)); if (t - free < 0.3) hung.y = Math.max(hung.y, grip.position.y); grip.position.lerp(hung, Math.min(1, dt * 14)); grip.rotation.set(0, -c.face, 0); }
     plates.forEach((q, i) => { q.rotation.z = (i < 2 ? 1 : -1) * open * 0.75; });
@@ -264,40 +281,40 @@ export class Delivery {
     this.footMat.opacity = smooth(0.35, 0.8, run.tilt);
     this.plumb.position.copy(this.foot.position); this.plumb.scale.set(1, Math.max(0.01, feet - this.foot.position.y), 1); this.plumbMat.opacity = 0.42 * this.footMat.opacity;
     // Shadows fall away from the sun, further the higher the thing is.
-    if (this.shone.distanceToSquared(sun) > 1e-4) this.shine(sun);
+    this.shine(v, sun);
     const world = place(0, 0, 0), lay = (o: T.Mesh, x: number, z: number) => { o.position.set(x, place(x - world.x, z - world.z, 0.06).y, z); };
-    const cast = ({ mesh, x, z }: Cast, from: T.Vector3, high: number, face: number) => {
+    const lands = ({ mesh, x, z }: Cast, from: T.Vector3, high: number, face: number) => {
       const k = high / sun.y, a = Math.cos(face), b = Math.sin(face);
       lay(mesh, from.x - sun.x * k + x * a - z * b, from.z - sun.z * k + x * b + z * a);
       mesh.rotation.y = -face;
     };
-    cast(this.shadows.craft, at, at.y - this.base, c.face * 0.5);
-    for (const k of ['mech', 'frv'] as const) {
-      const long = this.shadows[k], below = this.under[k];
-      long.mesh.visible = below.visible = k === kind;
-      cast(long, thing.position, Math.max(0, g.low), g.face * 0.5);
-      lay(below, thing.position.x, thing.position.z);
-      below.rotation.y = -g.face;
-      (below.material as T.MeshBasicMaterial).opacity = 0.9 * smooth(6, 0, g.low);
-      (long.mesh.material as T.MeshBasicMaterial).opacity = 0.74 * (1 - 0.8 * tumble);
-    }
+    lands(this.shadow, at, at.y - this.base, c.face * 0.5);
+    lands(v.shadow, thing.position, Math.max(0, g.low), g.face * 0.5);
+    (v.shadow.mesh.material as T.MeshBasicMaterial).opacity = 0.74 * (1 - 0.8 * tumble);
+    for (const k of ['walks', 'drives'] as const) this.under[k].visible = k === hold;
+    const below = this.under[hold];
+    lay(below, thing.position.x, thing.position.z);
+    below.rotation.y = -g.face;
+    (below.material as T.MeshBasicMaterial).opacity = 0.9 * smooth(6, 0, g.low);
   }
 
-  /** Draws the shadows again for where the sun stands over this battlefield. */
-  private shine(sun: T.Vector3): void {
-    this.shone.copy(sun);
-    const draw = (q: Cast, model: T.Object3D, soft: number) => {
+  /** Draws the shadows again if the sun stands somewhere else over this battlefield, or if this vehicle never had one. */
+  private shine(v: Vehicle, sun: T.Vector3): void {
+    const draw = (q: Cast, model: T.Object3D, soft: number, pose?: () => void) => {
+      if (q.sun.distanceToSquared(sun) < 1e-4) return;
+      q.sun.copy(sun);
+      pose?.();
       const { x, z, across, canvas } = castBy(model, sun, soft), m = q.mesh.material as T.MeshBasicMaterial;
       q.x = x; q.z = z; q.mesh.scale.setScalar(across);
       const old = m.map!;
       old.image = canvas; old.needsUpdate = true;
     };
-    draw(this.shadows.craft, this.pelican.group, 1.3);
-    // The exosuit stands up straight for its picture.
-    this.torso.position.y = JOINT.thigh + JOINT.shin;
-    for (const { hip, knee, foot } of this.legs) { hip.position.y = this.torso.position.y; hip.rotation.x = 0.25; knee.rotation.x = -0.5; foot.rotation.x = 0.25; }
-    draw(this.shadows.mech, this.mech, 0.5);
-    draw(this.shadows.frv, this.car, 0.5);
+    draw(this.shadow, this.pelican.group, 1.3);
+    draw(v.shadow, v.group, 0.5, () => { // an exosuit stands up straight for its picture
+      if (!v.legs.length) return;
+      v.body.position.y = JOINT.thigh + JOINT.shin;
+      for (const { hip, knee, foot } of v.legs) { hip.position.y = v.body.position.y; hip.rotation.x = 0.25; knee.rotation.x = -0.5; foot.rotation.x = 0.25; }
+    });
   }
 
   /** Every shot in the air, as a line of light. */
@@ -310,10 +327,14 @@ export class Delivery {
       o.position.lerpVectors(from, to, Math.min(1, p + l / 2 / far)); o.lookAt(to); o.scale.set(thick, thick, l); o.updateMatrix();
       this.rounds.setMatrixAt(n, o.matrix); this.rounds.setColorAt(n++, color);
     };
-    const muzzle = this.muzzle(), barrel = this.barrel();
+    const muzzle = this.muzzle();
     for (const s of run.fired.slice(-10)) draw(muzzle, place(s.toX, s.toY, 1), s.at, s.lands, 6, 1.3, OURS);
     for (const s of run.incoming.slice(-22)) draw(a.copy(place(s.x, s.y, 1.9)), b.copy(this.craftAt).add(new T.Vector3(s.toX - run.craft.x, s.hit ? 0.2 : 2.5, s.hit ? 0 : -3)), s.at, s.hit ? s.lands : s.lands + 0.1, 4, 1.4, THEIRS);
-    for (const s of run.parting.slice(-8)) draw(barrel, place(s.toX, s.toY, 1.2), s.at, s.lands, 7, 1.1, OURS);
+    for (let i = Math.max(0, run.parting.length - 14); i < run.parting.length; i++) {
+      const s = run.parting[i], { gun } = run.make.arms[s.arm!];
+      if (gun !== 'flamer') draw(this.barrel(s.arm, i), place(s.toX, s.toY, 1.2), s.at, s.lands, gun === 'tank-gun' ? 9 : 7, gun === 'tank-gun' ? 2.6 : gun === 'autocannon' ? 1.5 : 1.1, OURS);
+    }
+    for (const s of run.bounced.slice(-12)) draw(a.copy(place(s.x, s.y, 1.7)), this.shield(s.at), s.at, s.lands, 4, 1.2, THEIRS);
     this.rounds.count = n;
     this.rounds.visible = n > 0;
     this.rounds.instanceMatrix.needsUpdate = true;
@@ -321,32 +342,53 @@ export class Delivery {
   }
 
   /** The exosuit's knees: folded while it hangs, down in a crouch as it lands, and up when the pilot wakes it. */
-  private stand(run: PelicanRun, t: number, dt: number, stands: boolean, smashed: boolean): void {
+  private stand(v: Vehicle, run: PelicanRun, t: number, dt: number, stands: boolean, smashed: boolean): void {
     const hit = run.crashedAt ?? (run.grounded ? this.ended || (this.ended = t) : null), awake = run.aboardAt === null ? 0 : smooth(0, 0.5, t - run.aboardAt);
     const squat = smashed ? 0.9 : stands ? 0.62 * (1 - awake) + 0.25 * Math.exp(-(t - (hit ?? t)) * 5) + 0.1 : 0.34 + 0.05 * Math.sin(t * 1.4);
     const bend = squat, hip = JOINT.thigh * Math.cos(bend) + JOINT.shin * Math.cos(bend * 0.95) + 0.2;
-    this.torso.position.y = stands ? hip : 2.2; // it hangs by its body, so there only the legs move
-    for (const [i, { hip: h, knee, foot }] of this.legs.entries()) {
+    v.body.position.y = stands ? hip : 2.2; // it hangs by its body, so there only the legs move
+    for (const [i, { hip: h, knee, foot }] of v.legs.entries()) {
       const odd = smashed ? (i ? 0.5 : -0.3) : 0;
-      h.position.y = this.torso.position.y; h.rotation.x = bend + odd; knee.rotation.x = -bend * 1.95; foot.rotation.x = bend * 0.95;
+      h.position.y = v.body.position.y; h.rotation.x = bend + odd; knee.rotation.x = -bend * 1.95; foot.rotation.x = bend * 0.95;
     }
     const firing = run.parting.length > 0 && t - run.parting.at(-1)!.at < 0.2;
-    this.spin += ((run.aboardAt !== null && t - run.aboardAt > 0.35 ? 34 : 0) - this.spin) * (1 - Math.exp(-dt * 5));
-    this.barrels.rotation.z += this.spin * dt;
-    this.torso.rotation.x = stands ? 0.06 * (1 - awake) + (firing ? 0.012 * Math.sin(t * 90) : 0) : 0.05;
+    v.body.rotation.x = stands ? 0.06 * (1 - awake) + (firing ? 0.012 * Math.sin(t * 90) : 0) : 0.05;
+  }
+
+  /** Where a shot hits the shield: anywhere on it, and the same place every time it is asked about the same shot. */
+  shield(at: number): T.Vector3 {
+    const m = this.vehicle(this.run!.kind).mounts.find((q) => q.arm < 0)!;
+    return m.mesh.localToWorld(new T.Vector3(1.2 * Math.sin(at * 91.7), 0.4 + 1.6 * Math.sin(at * 57.3), -0.25));
+  }
+
+  /** Guns jump back when they fire, and barrels turn. The shield jumps when it is hit. */
+  private recoils(v: Vehicle, run: PelicanRun, t: number, dt: number): void {
+    for (; this.shot < run.parting.length; this.shot++) {
+      const { arm } = run.parting[this.shot], guns = v.mounts.filter((m) => m.arm === arm), m = guns[this.shot % guns.length];
+      m.kicked = 1; m.turned++;
+    }
+    for (; this.jolted < run.bounced.length && run.bounced[this.jolted].lands <= t; this.jolted++) for (const m of v.mounts) if (m.arm < 0) m.kicked = 1;
+    const awake = run.aboardAt !== null && t - run.aboardAt > 0.35;
+    this.spin += ((awake ? 34 : 0) - this.spin) * (1 - Math.exp(-dt * 5));
+    for (const m of v.mounts) {
+      m.kicked *= Math.exp(-dt * (m.kick > 0.6 ? 5 : 11));
+      m.mesh.position.z = m.at[2] + m.kicked * m.kick;
+      if (m.spins === 'steady') m.mesh.rotation.z += this.spin * dt;
+      if (m.spins === 'steps') m.mesh.rotation.z += (m.turned * (Math.PI / 3) - m.mesh.rotation.z) * (1 - Math.exp(-dt * 14));
+    }
   }
 
   /** The FRV settles on its springs, and its wheels turn as far as it rolls. */
-  private drive(run: PelicanRun, t: number, dt: number, stands: boolean, smashed: boolean): void {
+  private drive(car: Vehicle, run: PelicanRun, t: number, dt: number, stands: boolean, smashed: boolean): void {
     if (run.grounded && !this.ended) this.ended = t;
     const since = this.ended ? t - this.ended : 9, last = run.parting.at(-1), up = run.aboardAt === null ? 0 : t - run.aboardAt;
     const v = up > 0.45 ? 15 * smooth(0.45, 1.6, up) : 0;
     this.rolled += (smashed ? 3 * Math.exp(-(t - run.crashedAt!) * 0.5) : v) * dt;
-    this.body.position.y = stands ? -0.2 * Math.exp(-since * 4) * Math.cos(since * 13) + (v ? 0.05 * Math.sin(t * 23) : 0) : 0.16;
-    this.body.rotation.x = v && up < 1.8 ? 0.07 * smooth(0.45, 0.8, up) * smooth(1.8, 1.2, up) : 0;
-    this.wheels.forEach((w, i) => { w.position.y = WHEEL.r - (stands ? 0 : 0.2); w.rotation.set(-this.rolled / WHEEL.r, 0, 0); if (i < 2) w.rotation.y = 0; });
-    if (last) this.roof.rotation.y = -(Math.atan2(last.toX - run.cargo.x, run.cargo.y - last.toY) - run.cargo.face);
-    else this.roof.rotation.y = 0;
+    car.body.position.y = stands ? -0.2 * Math.exp(-since * 4) * Math.cos(since * 13) + (v ? 0.05 * Math.sin(t * 23) : 0) : 0.16;
+    car.body.rotation.x = v && up < 1.8 ? 0.07 * smooth(0.45, 0.8, up) * smooth(1.8, 1.2, up) : 0;
+    car.wheels.forEach((w, i) => { w.position.y = WHEEL.r - (stands ? 0 : 0.2); w.rotation.set(-this.rolled / WHEEL.r, 0, 0); if (i < 2) w.rotation.y = 0; });
+    const roof = car.mounts[0].mesh, want = last ? -(Math.atan2(last.toX - run.cargo.x, run.cargo.y - last.toY) - run.cargo.face) : 0;
+    roof.rotation.y += Math.atan2(Math.sin(want - roof.rotation.y), Math.cos(want - roof.rotation.y)) * (1 - Math.exp(-dt * 22));
   }
 
   /** Behind and a little below, so the Pelican, its cargo and the spot stand one above the other. */
@@ -356,8 +398,8 @@ export class Delivery {
     const near = smooth(70, 8, c.y - mark.y), free = run.releasedAt ?? run.cutAt;
     this.closeness += (near - this.closeness) * ease(3);
     const k = this.closeness, hold = (v: number) => 0.5 * Math.max(-12, Math.min(12, v)), wide = run.flown ? 0 : Math.min(12, run.drift) * k, mid = run.flown ? place(g.x, g.y, 0) : place(c.x - hold(c.x - mark.x) * k, c.y - hold(c.y - mark.y) * k, 0);
-    const after = free === null ? 0 : smooth(0.7, 2.7, t - free), chase = run.kind === 'frv' && run.aboardAt !== null ? smooth(0.4, 1.6, t - run.aboardAt) : 0;
-    const back = (tall ? 25 : 23) + 4 * k + Math.max(0, wide - 2) * 0.8 - after * (tall ? 9 : 10), side = (tall ? 4.5 : 6) * k * (1 + after * (run.kind === 'mech' ? 1.5 : 0.4)), high = c.up + 7.5 - k * (tall ? 12 : 13) - after * 4;
+    const after = free === null ? 0 : smooth(0.7, 2.7, t - free), chase = !run.make.walks && run.aboardAt !== null ? smooth(0.4, 1.6, t - run.aboardAt) : 0;
+    const back = (tall ? 25 : 23) + 4 * k + Math.max(0, wide - 2) * 0.8 - after * (tall ? 9 : 10), side = (tall ? 4.5 : 6) * k * (1 + after * (run.make.shield ? 1.5 : run.make.walks ? 2.8 : 0.4)), high = c.up + 7.5 - k * (tall ? 12 : 13) - after * 4;
     const want = new T.Vector3(mid.x + side, spot.y + (run.flown ? (tall ? 12.5 : 11.5) - after * 4 : high), mid.z + back - chase * 4);
     want.y = Math.max(want.y, place(want.x + run.width / 2, want.z + run.height / 2, 0).y + 5);
     if (first) this.at.copy(want); else { this.at.x += (want.x - this.at.x) * ease(3.4); this.at.y += (want.y - this.at.y) * ease(3.2); this.at.z += (want.z - this.at.z) * ease(run.hovering ? 3.4 : 9); }
