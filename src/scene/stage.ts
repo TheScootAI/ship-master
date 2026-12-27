@@ -16,7 +16,7 @@ import { PackRun } from '../game/pack';
 import { FrankRun } from '../game/frank';
 import { Bay } from './bay';
 import { Battlefield } from './battlefield';
-import { BridgeScene, LEDGE, type ViewRect } from './bridge';
+import { BridgeScene, LEDGE, TURN_SECONDS, type ViewRect } from './bridge';
 import { Cutaway } from './cutaway';
 import { Hall } from './hall';
 import { Hangar } from './hangar';
@@ -84,6 +84,70 @@ export class Stage {
     const needs: Place[] = run instanceof CartRun ? ['hall', 'bay'] : run instanceof LoadRun ? ['bay'] : run instanceof DrillRun ? ['range'] : run instanceof RearmRun ? ['hangar'] : run instanceof WireRun ? ['workshop'] : run instanceof MinesRun ? ['silo']
       : run instanceof CloneRun ? ['vat'] : run instanceof PackRun ? ['packing'] : run instanceof FrankRun ? ['frank'] : [run instanceof EagleRun || run instanceof PelicanRun ? 'daylight' : 'heat'];
     return needs.find((p) => !this.built.has(p)) ?? null;
+  }
+
+  /** The graphics chip is still at work on what `prepare` gave it. Give it nothing else, or it takes longer. */
+  waiting = false;
+  private rehearsed: Job = null;
+  /** How long the graphics chip takes for one frame of the way to the Eagle's bay, in ms. Known once `prepare` is done. */
+  cost = 0;
+
+  /**
+   * Gets everything ready for this mini-game, a piece at a time: call it on separate frames until it says yes.
+   * Draws over the page, so draw the bridge again right after.
+   */
+  prepare(run: NonNullable<Job>): boolean {
+    if (this.waiting) return false;
+    const next = this.missing(run);
+    if (next) { this.warmUp(next); this.wait(); return false; }
+    if (run instanceof RearmRun && this.rehearsed !== run) { // a trip through two places, and nothing on it may be new
+      this.rehearsed = run;
+      this.whole(() => this.rehearse(run, [0.45, 0.7, 0.95], true));
+      this.wait(() => { const from = performance.now(); this.rehearse(run, [0.8, 0.85, 0.9, 0.95]); this.wait(() => { this.cost = (performance.now() - from) / 4; }); });
+      return false;
+    }
+    return true;
+  }
+
+  /** Goes the way to the Eagle's bay without showing it: past the seat, through the door, and the bay itself. */
+  private rehearse(run: RearmRun, stops: number[], first = false): void {
+    const { room, hangar } = this, { time: now } = run;
+    this.place = 'hangar';
+    hangar.resize(this.size.w, this.size.h);
+    const look = (at: number) => { run.time = at; hangar.update(run, 0, false); };
+    if (first) { look(COMES); this.show(this.hangarView); }
+    for (const near of stops) {
+      look(near * TURN_SECONDS);
+      room.zoom(false, 9, false, this.feedMap);
+      room.zoom(true, near * TURN_SECONDS, false, this.feedMap, true);
+      room.bay = hangar.gaze;
+      room.update(0, true);
+      this.drawBeyond();
+      this.show(this.roomView);
+    }
+    room.zoom(false, 9, false, this.feedMap);
+    look(now);
+  }
+
+  /** Draws with nothing left out, so that what is out of sight gets built too. */
+  private whole(draw: () => void): void {
+    const all: T.Object3D[] = [];
+    for (const scene of [this.room.scene, this.hangar.scene]) scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; all.push(o); } });
+    draw();
+    for (const o of all) o.frustumCulled = true;
+  }
+
+  /** Until the graphics chip has caught up. A shader that was only just made still has to be translated there, and the picture stops until it is. */
+  private wait(then?: () => void): void {
+    const { device, gl } = this.renderer.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
+    this.waiting = true;
+    const done = () => { this.waiting = false; then?.(); };
+    if (device) { device.queue.onSubmittedWorkDone().then(done, done); return; }
+    const fence = gl?.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!gl || !fence) return done();
+    gl.flush();
+    const look = () => { if (gl.isContextLost() || gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(fence); done(); } else setTimeout(look, 4); };
+    setTimeout(look, 0);
   }
 
   get feedMap(): T.Texture { return this.feed.texture; }
@@ -184,9 +248,13 @@ export class Stage {
       this.hangar.update(visit, 0, true);
       this.hangar.showEverything();
       // The bridge from behind too, with its door open.
-      this.room.zoom(true, 0.8, false, this.feedMap, true); this.room.bay = this.hangar.gaze; this.room.update(0, true);
-      this.drawBeyond(); this.renderer.setRenderTarget(null); this.show(this.roomView);
-      this.room.zoom(false, 9, false, this.feedMap); this.forgetBeyond();
+      this.whole(() => {
+        this.room.zoom(true, 0.8, false, this.feedMap, true); this.room.bay = this.hangar.gaze; this.room.update(0, true);
+        this.drawBeyond(); this.show(this.roomView);
+        this.show(this.hangarView);
+      });
+      this.room.zoom(false, 9, false, this.feedMap);
+      return;
     } else if (place === 'workshop') {
       const tower = new WireRun('veteran', 1, '');
       this.workshop.resize(this.size.w, this.size.h, tower);
@@ -224,7 +292,7 @@ export class Stage {
       this.field.update(trial, true);
       this.field.showEverything();
     }
-    if (place !== 'hangar') this.drawFeed();
+    this.drawFeed();
     this.show(this.view);
     this.range.hide();
     this.workshop.hide();
@@ -315,7 +383,7 @@ export class Stage {
   }
 
   private seen = false;
-  private forgetBeyond(): void { if (this.seen) { this.seen = false; this.room.beyond.dispose(); } }
+  private forgetBeyond(): void { if (this.seen && !this.opening) { this.seen = false; this.room.beyond.dispose(); } }
 
   private drawFeed(): void {
     this.renderer.setRenderTarget(this.feed);
