@@ -33,10 +33,11 @@ const ENTERS = 0.7, ENTRY = 1.45; // seconds until she comes over from behind yo
 /** She is yours from here on. */
 export const INTRO = ENTERS + ENTRY;
 export const ROLL = 0.75; // seconds for one barrel roll
-export const FLOOR = 3.4, LOW = 8.5; // meters: as low as she goes, and low enough to be felt
+export const FLOOR = 4.2, LOW = 8.5; // meters: as low as she goes, and low enough to be felt
 const TURN = 6; // radians a second, as hard as she turns
 const EASY = 2.4; // and when nobody asks her to
 const SLOW = 0.5; // and as slow, for a tight corner
+const SWOOP = 1.7;
 const RUSH = 2.1; // times as fast, at most, when the line runs ahead of her
 const STEP = 0.7; // meters from one point of the line to the next
 const LONGEST = 170; // meters of line she keeps in mind
@@ -95,7 +96,9 @@ export class FlybyRun {
   route: Point[] = [];
   /** How she gets onto it, so that she flies all of it and in the direction it was drawn. */
   lead: Point[] = [];
-  private aiming = false;
+  /** When she got to the beginning of the line she is on. */
+  begunAt: number | null = null;
+  private aiming = false; private fresh = false;
   holding = false;
   /** Keys: a stick instead of a line. */
   push: Point = { x: 0, y: 0 };
@@ -165,7 +168,7 @@ export class FlybyRun {
     this.holding = true;
     this.route = [this.inside({ x, y })];
     this.lead = [];
-    this.aiming = true;
+    this.aiming = this.fresh = true;
   }
   drag(x: number, y: number): void {
     if (!this.holding || !this.open) return;
@@ -225,7 +228,7 @@ export class FlybyRun {
     // She looks a little ahead along the line, and lets go of what she could only circle around.
     const past = (q: Point) => { const far = at(q), a = Math.abs(off(q)); return far < reach || far < (2 * speed * SLOW / TURN) * (a > Math.PI / 2 ? 1 : Math.sin(a)); };
     if (this.lead.length) { while (this.lead.length && past(this.lead[0])) this.lead.shift(); }
-    if (!this.lead.length && !(this.aiming && this.holding)) while (route.length && past(route[0])) route.shift();
+    if (!this.lead.length && !(this.aiming && this.holding)) while (route.length && past(route[0])) { route.shift(); if (this.fresh) { this.fresh = false; this.begunAt = this.time; } }
     if (this.push.x || this.push.y) this.route.length = this.lead.length = 0;
     const next = this.lead[0] ?? route[0];
     let want: number, turn = TURN, fast = speed;
@@ -243,6 +246,7 @@ export class FlybyRun {
       want = Math.atan2(this.top * 0.45 - p.y, this.side * (this.half + 26) - p.x);
       if (p.y < 6 && Math.sin(p.heading) < 0.1) turn = TURN;
     }
+    if (p.y < LOW + 1 && Math.abs(p.turning) < 1.6) fast = Math.max(fast, speed * SWOOP); // low is for fast
     p.speed += (fast - p.speed) * Math.min(1, dt * 7);
     const rate = Math.max(-turn, Math.min(turn, wrap(want - p.heading) / 0.09));
     p.turning += (rate - p.turning) * Math.min(1, dt * 16);

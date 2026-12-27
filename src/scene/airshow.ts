@@ -111,7 +111,8 @@ class Puffs {
 }
 
 interface Flown { at: T.Vector3; turn: T.Quaternion; time: number; much: number }
-const TIPS = [new T.Vector3(-WING.tip.x, WING.y, WING.tip.back), new T.Vector3(0, NOZZLE.y, NOZZLE.z), new T.Vector3(WING.tip.x, WING.y, WING.tip.back)];
+// From under her wings and not from the tips: three colors close together read as one line, the one that was drawn.
+const TIPS = [new T.Vector3(-2.5, WING.y, WING.root.back), new T.Vector3(0, NOZZLE.y, NOZZLE.z), new T.Vector3(2.5, WING.y, WING.root.back)];
 const UP = new T.Vector3(0, 1, 0);
 
 export class Airshow {
@@ -130,7 +131,7 @@ export class Airshow {
   private flown: Flown[] = []; private trails: Band[];
   private flares: Band[]; private lights: Puffs; private dust: Puffs;
   private beam: T.Mesh; private beamUp = uniform(1);
-  private ring: T.Mesh; private ringAge = uniform(9);
+  private ring: Puffs;
   private shade = { at: uniform(new T.Vector2()), way: uniform(new T.Vector2(0, 1)), much: uniform(0) };
   private up = new T.Vector3(0, 1, 0); private leans = new T.Vector3(0, 1, 0); private run: FlybyRun | null = null; private seen = 0; private flicker = 0;
   private boomFrom = new T.Vector3(); private flareFrom: T.Vector3[] = []; private puffs: { at: T.Vector3; born: number; seed: number }[] = [];
@@ -158,7 +159,7 @@ export class Airshow {
     this.flares = Array.from({ length: FLARES }, () => new Band(26, smoke([1, 0.95, 0.86], 4.4, 0.8)));
 
     const light = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }), r = uv().sub(0.5).length().mul(2), i2 = attribute<'vec2'>('info', 'vec2');
-    light.colorNode = vec3(3.6, 2.1, 0.75).mul(smoothstep(1, 0, r).pow(3).mul(0.8)).add(vec3(12, 10, 7).mul(smoothstep(0.2, 0.08, r))).mul(i2.x);
+    light.colorNode = vec3(3.2, 1.35, 0.3).mul(smoothstep(1, 0, r).pow(2.4).mul(0.75)).add(vec3(9, 6.4, 3.2).mul(smoothstep(0.13, 0.05, r))).mul(i2.x);
     this.lights = new Puffs(FLARES, light); this.lights.mesh.renderOrder = 7;
     const dirt = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), d = uv().sub(0.5).mul(2), lump = texture(mottle, d.mul(0.2).add(i2.y)).r.mul(0.6).add(texture(mottle, d.mul(0.55).add(i2.y)).g.mul(0.4));
     dirt.colorNode = mix(vec3(0.3, 0.25, 0.17), vec3(0.8, 0.7, 0.5), lump.add(d.y.mul(0.25))); dirt.opacityNode = smoothstep(1, 0.2, d.length().add(lump.oneMinus().mul(0.7))).mul(i2.x);
@@ -170,10 +171,10 @@ export class Airshow {
     ray.colorNode = vec3(0.12, 0.7, 2.6).mul(smoothstep(1, 0, o).pow(3).mul(0.55).add(smoothstep(0.22, 0.05, o).mul(1.3))).mul(this.beamUp);
     this.beam = new T.Mesh(new T.PlaneGeometry(0.7, 160).translate(0, 80, 0), ray); this.beam.position.set(0.1, 0, -21); this.beam.renderOrder = 3;
     // The ring of cloud where she breaks through.
-    const cloud = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false }), c = uv().sub(0.5).mul(2), rr = c.length(), wisp = texture(mottle, c.mul(0.7)).r, a = this.ringAge;
-    cloud.colorNode = vec3(1.1, 1.12, 1.15); cloud.opacityNode = smoothstep(0.34, 0, rr.sub(0.66).abs().add(wisp.sub(0.5).abs().mul(0.5))).mul(a.mul(-1.7).exp()).mul(0.9);
-    this.ring = new T.Mesh(new T.PlaneGeometry(2, 2), cloud); this.ring.renderOrder = 6;
-    scene.add(this.beam, this.ring);
+    const cloud = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), c = uv().sub(0.5).mul(2), wisp = texture(mottle, c.mul(0.17).add(i2.y)).r.mul(0.6).add(texture(mottle, c.mul(0.5).add(i2.y)).g.mul(0.4));
+    cloud.colorNode = mix(vec3(0.62, 0.7, 0.84), vec3(1.16, 1.15, 1.12), c.y.mul(0.5).add(wisp).clamp(0, 1)); cloud.opacityNode = smoothstep(1, 0.25, c.length().add(wisp.oneMinus().mul(0.75))).mul(i2.x);
+    this.ring = new Puffs(HEAPS, cloud); this.ring.mesh.renderOrder = 5;
+    scene.add(this.beam, this.ring.mesh);
   }
 
   private buildLand(): void {
@@ -223,7 +224,7 @@ export class Airshow {
 
   /** Where she is, and which way she goes. */
   private whereabouts(run: FlybyRun, at: T.Vector3, ahead: T.Vector3): void {
-    const { plane: p } = run, k = 1 - run.behind, away = run.boomAt === null ? 0 : 26 * (run.time - run.boomAt) ** 1.3;
+    const { plane: p } = run, k = 1 - run.behind, away = run.boomAt === null ? 0 : 15 * (run.time - run.boomAt) ** 1.2;
     if (k < 1) { // over your head, and then up in front of you
       const on = (s: number, to: T.Vector3) => { const q = 1 - s, end = this.place(0, 12); return to.set(-7, 26, 82).multiplyScalar(q * q * q).addScaledVector(new T.Vector3(-0.5, 7, 12), 3 * q * q * s).addScaledVector(new T.Vector3(0, 5.2, end.z + 4), 3 * q * s * s).addScaledVector(end, s * s * s); };
       on(k, at); on(Math.min(1, k + 0.01), ahead).sub(at).normalize(); if (!Number.isFinite(ahead.x) || ahead.lengthSq() < 0.5) ahead.copy(UP);
@@ -262,9 +263,10 @@ export class Airshow {
       for (let i = 1; i <= n; i++) { const k = i / n; this.flown.push({ at: jump ? at.clone() : between(k), turn: jump ? jet.quaternion.clone() : was!.turn.clone().slerp(jet.quaternion, k), time: t - since * (1 - k), much: jump ? 0 : much }); }
     }
     while (this.flown.length && t - this.flown[0].time > LIFE) this.flown.shift();
+    const stale = run.begunAt === null ? 1 : 1 - 0.68 * smooth(0, 0.7, t - run.begunAt); // a new figure gets the sky
     this.trails.forEach((band, i) => {
       const tip = TIPS[i], v = new T.Vector3();
-      band.lay(this.flown.map((f) => { v.copy(tip).multiplyScalar(SIZE).applyQuaternion(f.turn).add(f.at); const age = t - f.time; return [v.x + age * 0.35, v.y + age * 0.12, v.z, age, f.much * smooth(0, 0.05, age)]; }), camera.position, (age) => (i === 1 ? 0.34 : 0.2) + 0.95 * (1 - Math.exp(-age * 0.8)), Math.floor((this.flown[0]?.time ?? 0) * 60) * 0.4);
+      band.lay(this.flown.map((f) => { v.copy(tip).multiplyScalar(SIZE).applyQuaternion(f.turn).add(f.at); const age = t - f.time; return [v.x + age * 0.35, v.y + age * 0.12, v.z, age, f.much * smooth(0, 0.05, age) * (f.time < run.begunAt! ? stale : 1)]; }), camera.position, (age) => (i === 1 ? 0.34 : 0.2) + 0.95 * (1 - Math.exp(-age * 0.8)), Math.floor((this.flown[0]?.time ?? 0) * 60) * 0.4);
     });
 
     this.poseShow(run, t, at);
@@ -276,7 +278,10 @@ export class Airshow {
   private poseShow(run: FlybyRun, t: number, at: T.Vector3): void {
     const { ring, lights, camera } = this, right = new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), high = new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), since = run.boomAt === null ? 9 : t - run.boomAt;
     if (run.boomAt !== null && !this.boomFrom.lengthSq()) this.boomFrom.copy(at);
-    ring.visible = since < 3; this.ringAge.value = since; ring.position.copy(this.boomFrom); ring.rotation.set(-1.1, 0, 0); ring.scale.setScalar(2 + 17 * (1 - Math.exp(-since * 3.2)));
+    ring.clear();
+    const wide = 1.5 + 14 * (1 - Math.exp(-since * 3)), much = 0.8 * smooth(0, 0.06, since) * smooth(3.2, 0.4, since);
+    if (much > 0) for (let i = 0; i < HEAPS; i++) { const a = (i / HEAPS) * Math.PI * 2, far = wide * (1 + 0.07 * Math.sin(i * 5.3)); ring.add(new T.Vector3(this.boomFrom.x + Math.cos(a) * far, this.boomFrom.y + Math.sin(a) * far * 0.3 + 0.4 * Math.sin(i * 2.9), this.boomFrom.z - Math.sin(a) * far * 0.9), 1.1 + 2.5 * (1 - Math.exp(-since * 1.5)), much, (i * 0.37) % 1, right, high); }
+    ring.done();
     lights.clear();
     this.flares.forEach((band, i) => {
       const from = run.flares[i];
@@ -314,6 +319,7 @@ export class Airshow {
       who.body.position.y = hill(x, z); who.body.rotation.y = turn + yaw * 0.45;
       if (end) who.hail(still ? 1 : smooth(0, 0.22, t - run.boomAt! - 0.35 - id * 0.09));
       else if (this.ducked > 0.12) who.windUp(0.6 * this.ducked, 0.2 * this.ducked, clock);
+      else if (glad && !still && (id * 3 + run.done.length) % 4 === 0) who.watch(clock * 1.2, 0, smooth(0, 0.2, since - id * 0.07)); // one of them only waves
       else if (glad || (run.told && !run.showers)) who.cheer(clock * 0.95 + (still ? 0.26 : 0), 2.6);
       else who.watch(clock, smooth(0.35, 0.8, Math.sin(beat * 0.55 + id * 2.1)), request?.diver === id ? smooth(0, 0.25, t - request.at) : 0);
       const nod = this.ducked > 0.12 && !end ? 0.25 : 1;
@@ -339,9 +345,10 @@ export class Airshow {
   showEverything(): void {
     const line = [[0, 20, -50, 0.1, 1], [3, 22, -50, 0, 1]], v = new T.Vector3(0, 3, -30), x = new T.Vector3(1, 0, 0);
     for (const b of [...this.trails, ...this.flares]) b.lay(line, this.camera.position, () => 1);
-    for (const q of [this.lights, this.dust]) { q.clear(); q.add(v, 0.1, 0.1, 0.3, x, UP); q.done(); }
-    for (const o of [this.beam, this.ring, this.jet]) o.visible = true;
+    for (const q of [this.lights, this.dust, this.ring]) { q.clear(); q.add(v, 0.1, 0.1, 0.3, x, UP); q.done(); }
+    for (const o of [this.beam, this.jet]) o.visible = true;
     this.run = null;
   }
 }
 const LOW_AT = 9.5;
+const HEAPS = 40; // of cloud in the ring where she breaks through

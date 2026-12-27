@@ -16,7 +16,7 @@ function advice(run: FlybyRun, drawn: boolean): [string, boolean] {
   const { last, time } = run;
   if (!drawn && !run.done.length) return ['Draw in the sky. She flies your line.', false];
   if (last?.again && time < last.at + 2.2) return ['They have seen that. Try another.', true];
-  if (last?.links && time < last.at + 1.6) return [`${last.links + 1} different ones in a row!`, false];
+  if (last?.links && time < last.at + 1.6) return [`${last.links + 1} different tricks in a row!`, false];
   if (last?.wished && time < last.at + 1.6) return ['That is what they wanted!', false];
   if (run.request) return [`${run.squad[run.request.diver]} wants to see something.`, false];
   if (!run.done.length) return ['Loops, eights, straight up, down low.', false];
@@ -101,12 +101,13 @@ export function FlybyView({ game, airshow, paused, onPause }: Props) {
         s.style.setProperty('--left', run.rules.waits < Infinity ? String(Math.max(0, 1 - (run.time - ask.at) / run.rules.waits)) : '0');
       }
       s.classList.toggle('up', !!ask);
+      s.classList.toggle('aside', run.holding || run.route.length > 0); // not over the line
 
       // And the sky names what she did.
       const did = run.last, q = pop.current!;
       if (did && run.done.length !== popped && !run.told) {
         popped = run.done.length;
-        q.textContent = did.again ? `${FIGURE[did.is].name} again` : `${FIGURE[did.is].name}!`;
+        q.innerHTML = `${FIGURE[did.is].name}${did.again ? ' again' : '!'}<small>+${Math.max(1, Math.round((did.gain / run.rules.takes) * 100))}%</small>`;
         q.className = `figure up${did.again ? ' again' : did.wished ? ' wished' : ''}`;
         const at = airshow.toJet(), c = airshow.clear, room = q.offsetWidth / 2 + 10;
         q.style.left = `${Math.max(room, Math.min(innerWidth - room, at.x)).toFixed(0)}px`;
