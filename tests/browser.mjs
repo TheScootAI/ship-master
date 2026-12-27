@@ -471,13 +471,17 @@ for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filte
   const page = await open(w, h, !!touch);
   const tap = async (x, y) => { if (touch) { await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []); } else await page.mouse.click(x, y); };
   const shown = () => page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 20000 });
+  // A slow computer can miss the two seconds the verdict is up, so the page writes it down.
+  await page.evaluate(() => new MutationObserver(() => { const v = document.querySelector('.console.away .verdict'); if (v) window.verdict = v.textContent; }).observe(document.body, { childList: true, subtree: true, attributes: true }));
   await page.play('barrage380');
   await shown();
-  const spots = [[0.3, 0.3], [0.7, 0.35], [0.5, 0.5], [0.25, 0.55], [0.75, 0.6], [0.5, 0.25]];
-  for (let i = 0; !(await page.locator('.console.away .verdict').count()); i++) {
+  // The circle and the crowds in it are somewhere else every time, so every shell goes to a new place: a tap on an empty gun would waste one.
+  const spots = [[0.3, 0.3], [0.7, 0.35], [0.5, 0.62], [0.25, 0.55], [0.75, 0.6], [0.5, 0.25], [0.2, 0.42], [0.8, 0.47], [0.35, 0.7], [0.65, 0.7], [0.5, 0.45]];
+  for (let i = 0; !(await page.evaluate(() => window.verdict)); i++) {
+    await page.waitForFunction(() => window.verdict || document.querySelector('.load .ready'));
     const [x, y] = spots[i % spots.length];
     await tap(x * w, y * h);
-    if (i === 9) await page.screenshot({ path: `${shots}salvo-${w}x${h}.png` });
+    if (i === 5) await page.screenshot({ path: `${shots}salvo-${w}x${h}.png` });
     await wait(150);
   }
   const [, killed] = (await page.locator('.strike .bottom strong').textContent()).match(/(\d+)\s*of/);
@@ -486,9 +490,10 @@ for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filte
   assert.match(await page.locator('.last-run').innerText(), new RegExp(`${killed} of `));
   // Its two sisters: the small quick one, and the one that has to set the whole circle on fire.
   for (const [id, line] of [['barrage120', /destroyed/], ['napalm', /[1-9]\d*% on fire/]]) {
+    await page.evaluate(() => { window.verdict = ''; });
     await page.play(id);
     await shown();
-    for (let i = 0; !(await page.locator('.console.away .verdict').count()); i++) {
+    for (let i = 0; !(await page.evaluate(() => window.verdict)); i++) {
       const a = i * 2.4, out = 0.3 * Math.sqrt((i % 14) / 14);
       await tap((0.5 + Math.cos(a) * out) * w, 0.46 * h + Math.sin(a) * out * Math.min(w, h));
       if (i === 30) await page.screenshot({ path: `${shots}${id}-${w}x${h}.png` });
@@ -498,8 +503,7 @@ for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filte
     await page.locator('.sheet.codes').waitFor({ timeout: 20000 });
     assert.match(await page.locator('.last-run').innerText(), line);
   }
-  // A slow computer can miss the two seconds the verdict is up, so the page writes it down.
-  await page.evaluate(() => new MutationObserver(() => { const v = document.querySelector('.console.away .verdict'); if (v) window.verdict = v.textContent; }).observe(document.body, { childList: true, subtree: true, attributes: true }));
+  await page.evaluate(() => { window.verdict = ''; });
   await page.play('railcannon');
   await shown();
   await page.waitForFunction(() => +document.querySelector('.strike .clock b').innerText > 0);
