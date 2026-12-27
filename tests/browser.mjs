@@ -236,7 +236,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   await page.locator('.level', { hasText: level }).tap();
   const seen = new Set();
   const start = await page.scrolled();
-  const round = data.length - 5; // seven vehicles, and only one exosuit and one FRV in each round of calls
+  const round = data.length - 5 - (DOGS.length - 1); // seven vehicles, and only one exosuit, one FRV and one Guard Dog in each round of calls
   const calls = level === 'Standard' ? round : round + 12; // Standard also draws the 3D bridge, slow without a graphics chip
   const came = [];
   let crashed = false;
@@ -1585,7 +1585,7 @@ if (run('keyboard')) {
       await page.waitForSelector('.decoded');
     }
     const want = data.indexOf(same(code));
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < data.length * 2; i++) {
       const at = await page.evaluate(() => [...document.querySelectorAll('.tile')].findIndex((t) => t.classList.contains('center')));
       if (at === want) break;
       await page.keyboard.press(at < want ? (known ? 'e' : 'ArrowRight') : (known ? 'q' : 'ArrowLeft'));
@@ -1595,6 +1595,7 @@ if (run('keyboard')) {
     await page.keyboard.press('Enter');
     if (STRIKES.includes(data[want].id)) { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); await finish(page, data[want].id); }
     await back(page, data[want].id);
+    await between(page); // the Eagle comes home the call after she flew
     await page.waitForSelector('.arrows');
     await wait(100);
   }
