@@ -169,6 +169,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (!whole) say('crew', 'unready', Rank.Alert);
       return say('eagle', whole ? 'nestfull' : 'nesthalf');
     }
+    case 'switch': return game.rearm ? begin(game) : undefined; // she comes home by herself in a shift
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': stopHorn(); return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'diver-burned': if (run instanceof HeavyRun) return; // not in the middle of getting away: Eagle-1 owns up afterwards

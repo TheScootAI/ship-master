@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, frank, slips, sizes, keyboard to run only that part,
+// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, frank, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
 // After load and a width, add machinegun or eat to load only that pod.
 import { chromium } from 'playwright-core';
@@ -97,6 +97,23 @@ async function back(page, job) {
     await page.screenshot({ path: `${shots}stuck.png` });
     throw new Error(`${job} never ended: ${await page.locator('.bench, .strike').first().innerText()}`, { cause: e });
   });
+}
+/** Between two calls Frank or the Eagle may come. Neither gets any help here, and time flies. Ends when a new call can be answered, and says who came. */
+async function between(page) {
+  const came = [];
+  for (;;) {
+    const now = await page.evaluate(() => {
+      const { shift } = window, { frank, rearm } = shift;
+      if (frank) while (frank.phase !== 'land' && !frank.over) frank.step();
+      if (rearm?.open && rearm.secondsLeft > 0.1) rearm.time += rearm.secondsLeft - 0.05;
+      return { what: frank ? 'frank' : rearm ? 'rearm' : null, free: !shift.away && !shift.due && !shift.drops.length };
+    });
+    if (now.what && came.at(-1) !== now.what) came.push(now.what);
+    if (now.free) break;
+    await wait(150);
+  }
+  await page.waitForSelector('.console:not(.away) .arrows');
+  return came;
 }
 const same = (code) => data.find((s) => s.code.join() === code.join());
 
@@ -214,6 +231,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   const seen = new Set();
   const start = await page.scrolled();
   const calls = level === 'Standard' ? data.length : data.length + 12; // Standard also draws the 3D bridge, slow without a graphics chip
+  const came = [];
   let crashed = false;
   for (let n = 0; n < calls; n++) {
     const code = await page.code();
@@ -241,24 +259,23 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     await wait(160);
     const [x, y] = await page.mid(`[data-id=${pick}] .face`);
     await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
-    const played = async () => { await page.waitForSelector('.console.away'); await finish(page, pick); await back(page, pick); };
+    const played = async () => { await page.waitForSelector('.console.away'); await finish(page, pick); if (level !== 'Standard') return back(page, pick); await page.waitForFunction(() => { const s = window.shift; return !s.away || s.frank || s.rearm; }, null, { timeout: 150000 }); };
     if (wrong) { // the computer crashes (after the mini-game, if there is one), ignores the pad, and comes back by itself
       crashed = true;
       if (level === 'Standard') await played();
       await page.waitForSelector('.crashed .error');
-      await page.touch('touchStart', [await page.mid('.key.up')]); await page.touch('touchEnd', []);
+      const up = await page.mid('.key.up');
+      await page.evaluate(() => { window.shift.errorLeft = 2; }); // a slow page can take longer than the crash to get here
+      await page.touch('touchStart', [up]); await page.touch('touchEnd', []);
       await page.screenshot({ path: `${shots}phone-${level}-error.png` });
       await page.waitForSelector('.console:not(.crashed) .arrows', { timeout: 20000 });
       assert.equal(await page.entered(), 0, 'the pad worked while the computer was down');
     }
-    if (n % 8 === 7 && level === 'Standard') { // after every eight calls the squad wants to go home. Left alone, he is late.
-      await finish(page, pick);
-      await page.waitForFunction(() => window.flight && document.querySelector('.bench.frank'), null, { timeout: 120000 });
-      await page.evaluate(() => { while (window.flight.phase !== 'land') window.flight.step(); });
-      await page.waitForFunction(() => document.querySelector('.slip h2')?.textContent === 'Extraction', null, { timeout: 60000 });
-      await page.screenshot({ path: `${shots}phone-${level}-extraction.png` });
-      await page.waitForSelector('.console:not(.away)'); await wait(500);
-    } else if (!wrong && level === 'Standard') { await played(); await wait(500); }
+    if (level === 'Standard') { // sooner or later the squad wants to go home, and the Eagle to be loaded
+      if (!wrong) await played();
+      for (const what of await between(page)) { came.push(what); await page.screenshot({ path: `${shots}phone-${level}-after-${what}.png` }); }
+      await wait(300);
+    }
     await page.waitForFunction((k) => document.querySelector('.picks dd').innerText.replace(/\s+/g, ' ').endsWith(`of ${k}`) && document.querySelector('.arrows'), n + 1).catch(async (e) => {
       console.log('stuck', { level, n, pick, x, y, now: await page.mid(`[data-id=${pick}] .face`), left: await page.scrolled() });
       await page.screenshot({ path: `${shots}stuck.png` });
@@ -267,6 +284,11 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     if (n === 2 || n === 3) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-result${n}.png` }); }
   }
   assert.equal(seen.size, data.length);
+  if (level === 'Standard') { // two extractions in 22 calls, and the Eagle after each flight, unless the last one was only just now
+    assert.equal(came.filter((c) => c === 'frank').length, 2, `came: ${came}`);
+    assert.ok(came.filter((c) => c === 'rearm').length >= 1, `came: ${came}`);
+    console.log(`    in between: ${came.join(', ')}`);
+  }
   assert.match(await page.locator('.picks dd').innerText(), new RegExp(`${calls - 1}\\s*of ${calls}`));
   assert.deepEqual(page.errors, []);
   console.log(`ok  ${level}: all ${data.length} codes locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
@@ -885,6 +907,42 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
   assert.match(await page.locator('.last-run').innerText(), /\d of \d loads/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  rearm ${w}x${h}: ${said.replace(/\n+/g, '. ')}`);
+  await page.context().close();
+}
+
+// 3g2. The Eagle comes home by herself in a shift, one call after her flight, and afterwards the console works again.
+if (run('breaks')) {
+  const page = await open(390, 763), name = `${shots}breaks`;
+  await page.locator('.level', { hasText: 'Standard' }).tap();
+  const lock = async (id) => { await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), id); await wait(300); await page.locator(`[data-id=${id}] .face`).tap(); await page.waitForSelector('.console.away'); };
+  await page.evaluate(() => { // every line on the way in, and what the loading animation said
+    window.notes = [];
+    const note = () => { const o = document.querySelector('.opening.on'), c = document.querySelector('.caption, .captions'); for (const t of [o?.innerText, c?.innerText]) if (t && !window.notes.includes(t)) window.notes.push(t); requestAnimationFrame(note); };
+    note();
+  });
+  await lock('bomb500');
+  await page.waitForFunction(() => !window.shift.away, null, { timeout: 150000 });
+  assert.equal(await page.evaluate(() => window.shift.due), null, 'she comes home before anything else has happened');
+  await page.waitForFunction(() => !window.shift.errorLeft, null, { timeout: 60000 }); await page.waitForSelector('.arrows');
+  await lock('laser');
+  await page.waitForFunction(() => window.shift.rearm, null, { timeout: 150000 });
+  await page.waitForSelector('.opening.on'); await wait(600);
+  await page.screenshot({ path: `${name}-opening.png` });
+  await page.waitForFunction(() => window.shift.rearm?.open && getComputedStyle(document.querySelector('.bench.rearm')).opacity === '1', null, { timeout: 90000 });
+  await page.screenshot({ path: `${name}-bay.png` });
+  assert.equal(await page.locator('.wants li b').first().innerText(), '500kg');
+  assert.deepEqual(await between(page), ['rearm']);
+  await page.waitForFunction(() => document.querySelector('.slip h2')?.textContent === 'Eagle reload' || window.shift.lastPay.requestId === 0);
+  await wait(900);
+  await page.screenshot({ path: `${name}-after.png` });
+  assert.equal(await page.evaluate(() => window.shift.lastPay.practice), false);
+  const [first] = await page.code();
+  await page.locator(`.key.${first}`).tap();
+  assert.equal(await page.entered(), 1, 'the arrows are dead after the reload');
+  const notes = await page.evaluate(() => window.notes);
+  assert.ok(notes.some((n) => /Eagle reload\s+Eagle-1 is out of 500kg bombs/.test(n)), notes.join(' | '));
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  breaks: ${notes.map((n) => n.replace(/\s+/g, ' ')).join(' | ')}`);
   await page.context().close();
 }
 
