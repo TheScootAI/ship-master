@@ -385,6 +385,16 @@ export const PEDAL: Record<DifficultyId, { seconds: number; gears: [number, numb
 };
 
 /**
+ * Looking for the smoke: seconds until something has to go down there (Recruit has no clock), how many shells are on
+ * the shelves, which one of those you look at is the smoke, and how many of the labels up to it have lost their paint.
+ */
+export const STASH: Record<DifficultyId, { seconds: number; shells: number; smokeAt: number[]; worn: number }> = {
+  recruit: { seconds: Infinity, shells: 6, smokeAt: [3], worn: 0 },
+  standard: { seconds: 40, shells: 7, smokeAt: [3, 4], worn: 1 },
+  veteran: { seconds: 33, shells: 8, smokeAt: [4, 5], worn: 2 },
+};
+
+/**
  * Racing the drones through the ship: seconds until the pods leave (Recruit has no clock), how fast they fly with no
  * wind behind them (meters a second), how wide the hoops are, how much room there is beside things in the way, how far
  * apart everything comes, how much of it is in the way, and how fast each of the four others is next to that speed.
