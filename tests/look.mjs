@@ -1,4 +1,4 @@
-// Saves pictures of a laser run: node tests/look.mjs <laser|salvo|salvo120|napalm|rail|rhythm|gatling|eagle|heavy|cluster|smoke|gas|machinegun|eat|supplypack|cart|drill|rearm|wire|mines|incendiary|gasmines|tankmines|clone|pack|pedal|stash|guarddog|rover|hotdog|k9|dogbreath|mech|frv|frank|drop> <name> <phone|small|land|desk> <level> <seed> <t,t,t> [webgl]
+// Saves pictures of a laser run: node tests/look.mjs <laser|salvo|salvo120|napalm|rail|rhythm|gatling|eagle|heavy|cluster|smoke|gas|machinegun|eat|supplypack|cart|drill|rearm|wire|mines|incendiary|gasmines|tankmines|clone|pack|pedal|stink|stash|guarddog|rover|hotdog|k9|dogbreath|mech|frv|frank|drop> <name> <phone|small|land|desk> <level> <seed> <t,t,t> [webgl]
 // Needs the development server (npm run dev -- --port 4602). STEER=rough or none flies badly, and with AFTER=1 the times of an Eagle run count from the drop, and of a clone from the last memory. LEAVE=1 goes back to your seat when the run is over. Software drawing: right picture, wrong speed.
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';

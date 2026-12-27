@@ -14,6 +14,7 @@ import { MinesRun } from '../src/game/mines';
 import { PedalRun } from '../src/game/pedal';
 import { BreakthroughRun, EmancipatorRun, FrvRun, IncineratorRun, LumbererRun, MechRun, SupplyFrvRun } from '../src/game/pelican';
 import { PrecisionRun } from '../src/game/precision';
+import { StinkRun } from '../src/game/stink';
 import { RaceRun } from '../src/game/race';
 import { RailRun } from '../src/game/rail';
 import { COMES, fromPlane, RearmRun } from '../src/game/rearm';
@@ -24,6 +25,7 @@ import { WireRun } from '../src/game/wire';
 import { drive } from './drive';
 import { Flyer } from './flyer';
 import { coldest, deliver, pilot, shellAt } from './pilot';
+import { Nose } from './nose';
 import { Rider } from './rider';
 import { StashRun } from '../src/game/stash';
 import { Finder } from './finder';
@@ -31,7 +33,7 @@ import { tuneIn } from './tuner';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, STASH } = config;
+const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, STINK, STASH } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -45,7 +47,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, STASH }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, STINK, STASH }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
@@ -75,6 +77,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   wire: (seed) => { const r = new WireRun('recruit', seed, 'Almo'); let hand: Hand | null = null; return [r, () => (hand ??= new Hand(r, 5, 0.5)).step()]; },
   stash: (seed) => { const r = new StashRun('recruit', seed, 'Almo'), finder = new Finder(r); return [r, () => finder.step()]; },
   pedal: (seed) => { const r = new PedalRun('recruit', seed, 'Almo'), rider = new Rider(r); return [r, () => rider.step()]; },
+  stink: (seed) => { const r = new StinkRun('recruit', seed, 'Almo'), nose = new Nose(r); return [r, () => nose.step()]; },
   machinegun: (seed) => { const r = new LoadRun('recruit', seed, 'Almo'); return [r, () => { const p = r.next; if (!p) return; const s = r.slots.find((q) => q.kind === p.kind && !q.part)!; if ((((s.turn - p.turn) % 4) + 4) % 4) r.turn(p); r.push = { x: Math.sign(Math.round((s.x - p.x) * 8)), y: Math.sign(Math.round((s.y - p.y) * 8)) }; }]; },
   rearm: (seed) => {
     const r = new RearmRun('recruit', seed);

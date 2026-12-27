@@ -385,6 +385,20 @@ export const PEDAL: Record<DifficultyId, { seconds: number; gears: [number, numb
 };
 
 /**
+ * Filling a gas shell at the stinky charger's cage: seconds until the lid goes on by itself (Recruit has no clock),
+ * how long a sac swells before it blows and how long it blows, how long he rests between two, how much gas a full
+ * shell takes (one ordinary puff is 1), and how often there are two at once. When he has had enough of it and rams the
+ * bars: seconds from the start, or on Recruit after how many puffs; and how long he warns first. Then the last big
+ * one: how much it is, how long it blows, and how far his rear end swings meanwhile (1 is all the way). And how many
+ * turns the lid takes, and how much of the gas gets out a second until then.
+ */
+export const STINK: Record<DifficultyId, { seconds: number; swells: number; blows: number; rests: number; takes: number; pairs: number; rams: number[]; warns: number; big: number; bigBlows: number; swing: number; turns: number; leaks: number }> = {
+  recruit: { seconds: Infinity, swells: 1.25, blows: 1.7, rests: 0.3, takes: 11, pairs: 0, rams: [3], warns: 2.2, big: 3.5, bigBlows: 3, swing: 0.55, turns: 3, leaks: 0.02 },
+  standard: { seconds: 33, swells: 0.8, blows: 1.15, rests: 0.05, takes: 15.5, pairs: 0.2, rams: [6.5, 15.5], warns: 1.35, big: 4, bigBlows: 2.8, swing: 0.85, turns: 4, leaks: 0.05 },
+  veteran: { seconds: 28, swells: 0.64, blows: 0.95, rests: 0, takes: 14.2, pairs: 0.45, rams: [4.5, 11, 16], warns: 1.1, big: 4, bigBlows: 2.6, swing: 1, turns: 5, leaks: 0.08 },
+};
+
+/**
  * Looking for the smoke: seconds until something has to go down there (Recruit has no clock), how many shells are on
  * the shelves, which one of those you look at is the smoke, and how many of the labels up to it have lost their paint.
  */
