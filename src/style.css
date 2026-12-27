@@ -609,7 +609,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .confetti.lit :is(.clock, .time) { visibility: hidden; }
 .bench.confetti .verdict { border-color: #6fd65a; inset: max(17%, 122px) 0 auto; margin-inline: auto; translate: none; width: max-content; max-width: calc(100% - 40px); animation: rise .25s ease-out backwards; } .bench.confetti .verdict.bad { border-color: #ff6a4d; } .confetti .verdict p { text-wrap: balance; }
 .snipping.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
-@media (max-width: 350px) { .confetti .top strong { font-size: 17px; } .confetti .top .count { font-size: 15px; } .confetti .top .clock b { font-size: 24px; } .bench.confetti .top { column-gap: 9px; } .confetti .verdict h2 { font-size: 27px; } }
+@media (max-width: 350px) { .confetti .top strong { font-size: 17px; } .confetti[data-phase=cut] .top strong { display: none; } .confetti .top .count { font-size: 15px; } .confetti .top .clock b { font-size: 24px; } .bench.confetti .top { column-gap: 9px; } .confetti .verdict h2 { font-size: 27px; } }
 @media (max-width: 350px), (max-height: 600px) { .confetti .advice { font-size: 18px; } .bench .deed { min-height: 56px; font-size: 23px; } .bench.confetti .bottom { gap: 7px; } }
 @media (prefers-reduced-motion: reduce) { .bench .deed.now, .bench.confetti .verdict { animation: none; } }
 
