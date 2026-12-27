@@ -330,6 +330,18 @@ export const PACK: Record<DifficultyId, { seconds: number; jumps: [number, numbe
   veteran: { seconds: 29, jumps: [2, 3, 4, 4], crouch: 0.8, zone: [0.58, 0.81], spills: 3, holds: 1.5 },
 };
 
+/**
+ * Charging the shield by bicycle: seconds until the grenade (Recruit has no clock), how many pushes a second
+ * are right in each of the three gears and in the sprint for the grenade, how fast the bubble grows and sinks (of all of it, a second), how fast it
+ * overheats, how many seconds a whole bubble takes to fill the relay, and when the crew throws something: seconds
+ * from the start, or on Recruit seconds after the last one, once the bubble is well up.
+ */
+export const PEDAL: Record<DifficultyId, { seconds: number; gears: [number, number][]; sprint: [number, number]; grows: number; sinks: number; heats: number; fills: number; throws: number[] }> = {
+  recruit: { seconds: Infinity, gears: [[1.8, 4.6], [2.2, 5], [2.6, 5.4]], sprint: [3.4, 8.5], grows: 0.36, sinks: 0.28, heats: 0.3, fills: 13, throws: [2.5, 3.5] },
+  standard: { seconds: 27, gears: [[2.4, 4.6], [3, 5.2], [3.6, 5.8]], sprint: [4.8, 9], grows: 0.3, sinks: 0.42, heats: 0.4, fills: 14, throws: [5.5, 10, 14, 18] },
+  veteran: { seconds: 24, gears: [[2.9, 4.5], [3.7, 5.3], [4.5, 6.1]], sprint: [5.8, 9.5], grows: 0.28, sinks: 0.55, heats: 0.55, fills: 13, throws: [4.5, 8, 11.5, 12, 15.5, 18] },
+};
+
 /** A squad has done its job, and wants to go home, after this many calls. */
 export const EXTRACT_AFTER = 8;
 /** What the clock says when a Pelican is called for an extraction. */

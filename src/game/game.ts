@@ -12,6 +12,7 @@ import { LoadRun, type LoadEvent, type LoadResult } from './load';
 import { MinesRun, type MinesEvent, type MinesResult } from './mines';
 import { PackRun, type PackEvent, type PackResult } from './pack';
 import type { PartKind } from './parts';
+import { PedalRun, type PedalEvent, type PedalResult } from './pedal';
 import { payFor, type Answer, type Pay } from './pay';
 import { FrvRun, MechRun, type PelicanRun } from './pelican';
 import { PrecisionRun } from './precision';
@@ -69,6 +70,8 @@ export interface Drop {
   fresh: { name: string; mind: Mind } | null;
   /** A resupply: how its packing went. */
   packing: PackResult | null;
+  /** A shield: how it was charged. */
+  shield: PedalResult | null;
 }
 
 /** The mini-game for a red strike, or for a vehicle that a Pelican brings. */
@@ -78,7 +81,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -98,6 +101,7 @@ export class Game {
     mines: (g, diver, requestId) => g.startMines(diver, requestId),
     clone: (g, diver, requestId) => g.startClone(diver, requestId),
     pack: (g, diver, requestId) => g.startPack(diver, requestId),
+    pedal: (g, diver, requestId) => g.startPedal(diver, requestId),
   };
   /** Whether a stratagem has a mini-game yet. */
   static playable(s: Stratagem): boolean { return s.minigame in Game.MINIGAMES; }
@@ -132,11 +136,16 @@ export class Game {
   /** The resupply being packed, if any. */
   pack: PackRun | null = null;
   lastPack: (PackResult & { requestId: number }) | null = null;
+  /** The shield being charged, if any. */
+  pedal: PedalRun | null = null;
+  lastPedal: (PedalResult & { requestId: number }) | null = null;
   /** The Pelican on its way to pick the squad up, if any. */
   frank: FrankRun | null = null;
   lastFlight: FlightResult | null = null;
   /** The squad has done what it came for, and wants to go home. */
   leaving = false;
+  /** They had to wait for a call that was already being worked on, so they go right after it. */
+  private overdue = false;
   private flightPractice = false;
   /** The pod that has just landed. */
   landed: Drop | null = null;
@@ -189,7 +198,13 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.frank); }
+
+  /** Between two calls, once the last pod is down. Never in the middle of a call: you would come back to a code that is half in, or all in with the arrows off. */
+  private get timeToGo(): boolean {
+    const { entered, decodedId } = this.active;
+    return this.leaving && this.miniGames && !this.errorLeft && !entered.length && !decodedId && (this.overdue || !this.drops.length);
+  }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
   advance(elapsed: number): void {
@@ -206,8 +221,9 @@ export class Game {
       else if (this.mines) this.stepMines(this.mines);
       else if (this.clone) this.stepClone(this.clone);
       else if (this.pack) this.stepPack(this.pack);
+      else if (this.pedal) this.stepPedal(this.pedal);
       else if (this.frank) this.stepFrank(this.frank);
-      else if (this.leaving && !this.errorLeft && !this.drops.length && this.miniGames) { this.leaving = false; this.sendFrank(false); }
+      else if (this.timeToGo) { this.leaving = this.overdue = false; this.sendFrank(false); }
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
@@ -258,12 +274,13 @@ export class Game {
       correct, seconds: r.workSeconds, at: this.seconds,
     };
     this.stats.calls++;
+    this.overdue = this.leaving;
     if (this.miniGames && this.stats.calls % EXTRACT_AFTER === 0) this.leaving = true;
     this.stats.totalSeconds += r.workSeconds;
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null };
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null };
     if (this.miniGames && Game.playable(sent)) Game.MINIGAMES[sent.minigame](this, r.diver, r.id, stratagemId);
     else this.launch();
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
@@ -403,6 +420,23 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastPack.score);
+  }
+
+  private startPedal(diver: string, requestId: number): void {
+    this.lastPedal = null;
+    this.runFor = requestId;
+    this.pedal = new PedalRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+  }
+
+  private stepPedal(pedal: PedalRun): void {
+    for (const e of pedal.step()) this.changed(e);
+    if (!pedal.over) return;
+    this.lastPedal = { ...pedal.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.shield = this.lastPedal;
+    this.pedal = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastPedal.score);
   }
 
   private startLoad(cargo: CargoId, diver: string, requestId: number): void {

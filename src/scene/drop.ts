@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import { Fn, atan, attribute, cameraPosition, float, fwidth, instanceColor, mix, normalLocal, normalWorld, positionLocal, positionView, positionWorld, rand, smoothstep, step, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
+import { LANDING } from '../game/squad';
 import { mottle } from './daylight';
 import { JETS, SLOTS, destroyer } from './destroyer';
 import { bar, block, join, tube, type Skin } from './pelican';
@@ -256,9 +257,9 @@ function cumulus(seed: number): T.CanvasTexture {
   return t;
 }
 
-const TAGS = [['A1', '#ff4a54'], ['A2', '#52a0ff'], ['U3', '#5cd65c'], ['B4', '#be68ff']] as const;
+const COLORS = ['#ff4a54', '#52a0ff', '#5cd65c', '#be68ff'];
 function tagSprite(i: number): T.Sprite {
-  const c = document.createElement('canvas'), g = c.getContext('2d')!, [name, color] = TAGS[i];
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, name = LANDING[i].id, color = COLORS[i];
   c.width = 96; c.height = 56;
   g.fillStyle = '#0a0b0c'; g.fillRect(3, 3, 90, 50); g.fillStyle = color; g.globalAlpha = 0.34; g.fillRect(3, 3, 90, 50); g.globalAlpha = 1; g.fillRect(3, 3, 9, 50); g.strokeStyle = color; g.lineWidth = 3; g.strokeRect(3, 3, 90, 50);
   g.fillStyle = '#fff'; g.font = '700 38px Console, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 52, 30);

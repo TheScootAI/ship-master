@@ -65,6 +65,7 @@ describe('requisition slips', () => {
 describe('getting paid', () => {
   it('pays at once when there is no mini-game', () => {
     const g = asking('shield'), before = g.stats.earned, events: string[] = [];
+    g.miniGames = false;
     g.onEvent = (e) => events.push(e);
     g.lock('shield');
     expect(events).toEqual(['locked-right', 'paid']);
@@ -86,6 +87,7 @@ describe('getting paid', () => {
   });
   it('a wrong pick is settled at nothing', () => {
     const g = asking('reinforce'), before = g.stats.earned, events: string[] = [];
+    g.miniGames = false;
     g.onEvent = (e) => events.push(e);
     g.lock('shield');
     expect(events).toEqual(['locked-wrong', 'unpaid']);
