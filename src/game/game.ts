@@ -26,6 +26,7 @@ import { RhythmRun } from './rhythm';
 import { NapalmRun } from './napalm';
 import { LightSalvoRun, SalvoRun } from './salvo';
 import { SmokeRun } from './smoke';
+import { StashRun, type StashEvent, type StashResult } from './stash';
 import { WireRun, type WireEvent, type WireResult } from './wire';
 import type { RunEvent, RunResult, StrikeKind } from './skirmish';
 import { STRATAGEMS, byId, decode, type Arrow, type Beam, type Stratagem } from './stratagems';
@@ -89,7 +90,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | RaceEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | RaceEvent | StashEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -110,6 +111,7 @@ export class Game {
     clone: (g, diver, requestId) => g.startClone(diver, requestId),
     pack: (g, diver, requestId) => g.startPack(diver, requestId),
     pedal: (g, diver, requestId) => g.startPedal(diver, requestId),
+    stash: (g, diver, requestId) => g.startStash(diver, requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
   };
   /** Whether a stratagem has a mini-game yet. */
@@ -151,6 +153,9 @@ export class Game {
   /** The Guard Dog in training, if any. */
   race: RaceRun | null = null;
   lastRace: (RaceResult & { requestId: number }) | null = null;
+  /** The hunt for the smoke, if any. */
+  stash: StashRun | null = null;
+  lastStash: (StashResult & { requestId: number }) | null = null;
   /** The Pelican on its way to pick the squad up, if any. */
   frank: FrankRun | null = null;
   lastFlight: FlightResult | null = null;
@@ -222,7 +227,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.race ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.race ?? this.stash ?? this.frank); }
 
   /** What wants to come between two calls: the squad that is done, or the Eagle with empty wings. Never both in a row. */
   private get due(): 'frank' | 'rearm' | null {
@@ -255,6 +260,7 @@ export class Game {
       else if (this.pack) this.stepPack(this.pack);
       else if (this.pedal) this.stepPedal(this.pedal);
       else if (this.race) this.stepRace(this.race);
+      else if (this.stash) this.stepStash(this.stash);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.timeToGo) this.takeBreak();
       else {
@@ -507,6 +513,21 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastRace.score);
+  }
+
+  private startStash(diver: string, requestId: number): void {
+    this.lastStash = null;
+    this.runFor = requestId;
+    this.stash = new StashRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+  }
+
+  private stepStash(stash: StashRun): void {
+    for (const e of stash.step()) this.changed(e);
+    if (!stash.over) return;
+    this.lastStash = { ...stash.result, requestId: this.runFor };
+    this.stash = null; // no pod: a shell has no need of one
+    this.changed('run-done');
+    this.settle(this.lastStash.score);
   }
 
   private startLoad(cargo: CargoId, diver: string, requestId: number): void {

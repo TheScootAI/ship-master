@@ -425,6 +425,36 @@ function chime(lane: number, level: number): void {
 }
 
 /** A bullet on a steel plate: a few tones that do not belong together. `f` is how big the plate sounds. */
+/** Asleep for thirty one years: in, and out again. */
+export function snore(): void {
+  if (!ctx || muted) return;
+  for (let i = 0; i < 15; i++) { const k = i / 14; tone(62 + 34 * k, 54 + 30 * k, i * 0.075, 0.07, 'sawtooth', 0.035 + 0.05 * Math.sin(k * Math.PI)); rush(500 + 700 * k, 300, i * 0.075, 0.06, 0.05 + 0.07 * k); }
+  tone(760, 420, 1.5, 0.75, 'sine', 0.022); rush(1500, 500, 1.45, 0.9, 0.07);
+}
+/** A sheep, `far` away or not. */
+function bleat(at: number, level: number, f = 430): void { for (let i = 0; i < 9; i++) { tone(f * (1 - i * 0.012), f * 0.86, at + i * 0.062, 0.058, 'sawtooth', level * (1 - i * 0.07)); tone(f * 2.6, f * 2.3, at + i * 0.062, 0.05, 'square', level * 0.28); } }
+const pops = (n: number, over: number, level: number) => { for (let i = 0; i < n; i++) { const t = over * Math.random(); tone(500 + 900 * Math.random(), 1500, t, 0.035, 'sine', level); rush(6000, 2500, t, 0.025, level * 1.8); } };
+/** What a shell sounds like when you shake it. `what` counts like FILLINGS. */
+function rattle(what: number): void {
+  clang(190, 0, 0.05); clang(210, 0.28, 0.04);
+  if (what === 0) { rush(5200, 1500, 0.02, 0.32, 0.3); return rush(4600, 1200, 0.36, 0.5, 0.26); } // like a very old cushion
+  if (what === 1) return bleat(0.12, 0.09, 350);
+  if (what === 2) return [0, 0.17, 0.34, 0.5].forEach((t, i) => { tone(150 + 60 * (i % 2), 320, t, 0.15, 'sine', 0.22); rush(900, 300, t, 0.13, 0.26); });
+  if (what === 3) return pops(16, 0.6, 0.1);
+  if (what === 4) return [0, 0.22, 0.42].forEach((t) => { rush(700, 160, t, 0.12, 0.5); tone(105, 60, t, 0.1, 'sine', 0.2); });
+  if (what === 5) { tone(440, 400, 0.1, 0.32, 'sawtooth', 0.1); tone(660, 610, 0.1, 0.32, 'square', 0.04); return pops(8, 0.5, 0.05); }
+  [0, 0.24, 0.45].forEach((t) => { tone(420, 210, t, 0.17, 'sine', 0.12); tone(700, 300, t + 0.03, 0.12, 'triangle', 0.05); });
+}
+/** The wrong one goes off. */
+function misfire(what: number, level = 1): void {
+  rush(4200, 60, 0, 0.7, 0.95 * level); tone(120, 32, 0, 0.5, 'square', 0.34 * level);
+  if (what === 1) { bleat(0.42, 0.14 * level); return bleat(1.35, 0.1 * level, 400); }
+  if (what === 2) { rush(800, 110, 0.06, 0.6, 0.7 * level); return [0.4, 0.62, 0.75, 1.0, 1.3].forEach((t) => { tone(260, 90, t, 0.09, 'sine', 0.16 * level); rush(1500, 400, t, 0.06, 0.2 * level); }); }
+  if (what === 3) return pops(46, 1.3, 0.09 * level);
+  if (what === 4) { [0.3, 0.5, 0.64, 0.9].forEach((t) => rush(600, 140, t, 0.12, 0.45 * level)); return pops(9, 1.6, 0.045 * level); }
+  if (what === 5) { [523, 659, 784].forEach((f, i) => tone(f, f, 0.12 + i * 0.09, 0.22, 'square', 0.07 * level)); tone(420, 880, 0.5, 0.5, 'sawtooth', 0.07 * level); return pops(22, 1, 0.05 * level); }
+  tone(300, 90, 0.05, 0.5, 'sine', 0.3 * level); [0.4, 0.55, 0.8].forEach((t) => tone(520, 240, t, 0.16, 'sine', 0.1 * level));
+}
 function clang(f: number, at: number, level: number): void {
   [[1, 0.5], [2.76, 0.34], [5.4, 0.2], [8.9, 0.1]].forEach(([k, len], i) => tone(f * k, f * k * 0.995, at, len, 'sine', level / (1 + i * 0.7)));
   rush(7000, 2500, at, 0.05, level * 1.4);
@@ -606,6 +636,24 @@ export function play(e: GameEvent, step = 0): void {
     case 'box-shut': [660, 880, 1175].forEach((f, i) => tone(f, f, i * 0.07, 0.16, 'triangle', 0.17)); return rush(700, 1500, 0.2, 0.5, 0.14);
     case 'to-pod': return tone(240, 900, 0, 0.5, 'sine', 0.14);
     case 'rammed': rush(2600, 40, 0, 0.9, 1); tone(74, 24, 0, 0.7, 'square', 0.4); return [1, 2.3, 3.9].forEach((k) => tone(140 * k, 136 * k, 0, 0.9 / k, 'sine', 0.2 / k));
+    case 'web-rub': return rush(5200, 2600, 0, 0.09, 0.09);
+    case 'web-off': rush(7600, 1400, 0, 0.2, 0.3); return [0.02, 0.06, 0.09].forEach((t) => tone(1500 + 900 * Math.random(), 700, t, 0.03, 'triangle', 0.05)); // it tears, thread by thread
+    case 'gary-up': tone(120, 190, 0, 0.3, 'sawtooth', 0.09); [0.55, 0.62, 0.86, 0.94].forEach((t) => { tone(2400, 1700, t, 0.03, 'square', 0.06); rush(6000, 2400, t, 0.05, 0.16); }); return rush(1300, 160, 0.42, 1.1, 0.5); // a snort, the lamp, and years of dust
+    case 'shelf-open': rush(900, 260, 0, 0.7, 0.2); tone(70, 105, 0, 0.62, 'sawtooth', 0.07); return clang(300, 0.66, 0.12);
+    case 'shell-take': clang(520, 0, 0.05); rush(1700, 420, 0.03, 0.3, 0.14); return tone(130, 62, 0.4, 0.14, 'square', 0.16);
+    case 'shell-back': rush(1700, 420, 0, 0.3, 0.12); return clang(430, 0.38, 0.09);
+    case 'dust': return rush(3400, 1700, 0, 0.09, 0.13);
+    case 'label-cloud': return [784, 988, 1319].forEach((f, i) => tone(f, f, i * 0.06, 0.2, 'triangle', 0.13));
+    case 'label-read': case 'label-bare': return tone(988, 988, 0, 0.09, 'triangle', 0.12);
+    case 'shell-shake': return rattle(step);
+    case 'shell-load': rush(1200, 260, 0, 0.6, 0.28); tone(80, 120, 0, 0.55, 'sawtooth', 0.06); clang(210, 0.68, 0.24); return tone(105, 40, 0.68, 0.22, 'square', 0.28);
+    case 'misfire': return misfire(step);
+    case 'right-one': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.34, 'triangle', 0.17)); return tone(1568, 1568, 0.36, 0.5, 'sine', 0.08);
+    case 'no-time': return [0, 0.14, 0.28].forEach((t) => tone(620, 620, t, 0.09, 'square', 0.1));
+    case 'smoke-fired': rush(5200, 30, 0, 1.7, 1.1); tone(94, 21, 0, 1.2, 'square', 0.42); rush(900, 140, 0.35, 1.8, 0.3); return [0.5, 0.8, 1.3].forEach((t) => clang(260 + 200 * Math.random(), t, 0.04)); // and everything on the shelves
+    case 'smoke-lands': if (step) return misfire(step, 0.6); rush(2100, 70, 0, 0.5, 0.6); return rush(3000, 700, 0.12, 2.6, 0.32); // pfffff
+    case 'smoke-told': return [0, 0.11].forEach((t, i) => tone(520 + i * 170, 720 + i * 230, t, 0.13, 'triangle', 0.12)); // "hm?"
+    case 'gary-sleeps': return [392, 330, 262, 196].forEach((f, i) => tone(f, f * 0.98, i * 0.26, 0.3, 'triangle', 0.15));
     case 'pedal': rush(2600, 700, 0, 0.035, 0.16); return tone(150 + step * 34, 96 + step * 20, 0, 0.06, 'square', 0.09); // `step` is the gear
     case 'foot-slip': return tone(118, 96, 0, 0.07, 'square', 0.08);
     case 'gear-up': [0, 0.06].forEach((t) => { tone(1500, 900, t, 0.03, 'square', 0.1); rush(5200, 1800, t, 0.03, 0.3); }); return [523, 659, 784].forEach((f, i) => tone(f, f, 0.12 + i * 0.06, 0.12, 'triangle', 0.12));
