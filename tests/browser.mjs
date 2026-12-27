@@ -126,9 +126,12 @@ if (run('loading')) {
   assert.ok(a.y <= b.y + 1 && a.y + a.height >= c.y + c.height - 8, 'the launch button is not where the codes go');
   assert.equal(await page.locator('.caption').count(), 0, 'someone talks on the bridge before the launch');
   await page.screenshot({ path: `${shots}launch.png` });
+  const crew = await page.locator('.launch li span').allInnerTexts(), ids = await page.locator('.launch li b').allInnerTexts();
+  assert.deepEqual(ids, crew.map((name, i) => name[0] + (i + 1)), 'the numbers do not fit the names');
   await page.locator('.launch button').tap();
   page.setDefaultTimeout(110000); // all of the drop, drawn in software
   for (const shot of ['away', 'burn', 'fall']) { await page.waitForSelector(`.plunge.${shot}`); await page.screenshot({ path: `${shots}drop-${shot}.png` }); assert.equal(await page.locator('.card').count(), 0, 'the menu came up over the drop'); }
+  assert.deepEqual(await page.locator('.plunge .tag b').allInnerTexts(), crew, 'others go down than were in the pods');
   await page.waitForFunction(() => [...document.querySelectorAll('.plunge small')].every((s) => s.textContent === 'Down') && document.querySelector('.plunge'));
   await page.waitForSelector('.home'); // back on the bridge, where the ship says so before the menu comes
   assert.match(await page.locator('.caption').innerText(), /voters|ballots|polls|Democracy/);

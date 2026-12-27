@@ -1,4 +1,4 @@
-import { SQUAD } from '../game/config';
+import { LANDING } from '../game/squad';
 import type { Game, GameEvent } from '../game/game';
 import { EagleRun } from '../game/eagle';
 import { HeavyRun } from '../game/heavy';
@@ -222,7 +222,7 @@ export function comment(e: GameEvent, game: Game): void {
 
 /** Before the shift: the squad leaves, burns through the sky, and is down. */
 export function announce(what: 'podsaway' | 'plunge' | 'landed'): void {
-  if (what === 'plunge') return say(by(SQUAD[Math.floor(Math.random() * 4)]), 'plunge');
+  if (what === 'plunge') return say(by(LANDING[Math.floor(Math.random() * 4)].name), 'plunge');
   say('ship', what, Rank.Alert);
 }
 
