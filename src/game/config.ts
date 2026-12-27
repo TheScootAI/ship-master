@@ -348,6 +348,8 @@ export const EXTRACT_AFTER = 8;
 export const EAGLES: Record<string, AmmoId> = { airstrike: 'airstrike', bomb500: 'heavy' };
 /** Calls after the Eagle's last flight that she comes home to be loaded again. */
 export const HOME_AFTER = 1;
+/** And at least this many calls after she was last loaded, however often she flies. She remembers all she dropped. */
+export const LOADED_FOR = 8;
 /** An extraction and a reload never follow each other: at least this many calls in between. */
 export const BREAK_GAP = 2;
 /** What the clock says when a Pelican is called for an extraction. */

@@ -7,10 +7,11 @@ function short(r: RearmResult): string {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
 }
 
+const LOTS: Record<AmmoId, string> = { strafing: 'rounds', airstrike: 'airstrikes', cluster: 'cluster bombs', napalm: 'napalm', smoke: 'smoke', gas: 'gas', rockets: 'rocket pods', heavy: '500kg bombs' };
 /** Why she is here, if she has flown in this shift. */
 export function usedUp(spent: readonly AmmoId[]): string {
-  const gone = spent.map((kind) => (kind === 'heavy' ? '500kg bombs' : `${AMMO[kind].name.toLowerCase()}s`)); // she carries one of the big one
-  return gone.length ? `Eagle-1 is out of ${gone.join(' and ')}` : '';
+  const gone = spent.map((kind) => LOTS[kind]);
+  return gone.length ? `Eagle-1 is out of ${gone.length > 1 ? `${gone.slice(0, -1).join(', ')} and ${gone.at(-1)}` : gone[0]}` : '';
 }
 
 /** What the monitor says once the Eagle is done being loaded. */

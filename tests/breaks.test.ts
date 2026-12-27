@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BREAK_GAP, EAGLES, EXTRACT_AFTER, HOME_AFTER, REARM, type AmmoId, type DifficultyId } from '../src/game/config';
+import { AMMO, BREAK_GAP, EAGLES, EXTRACT_AFTER, HOME_AFTER, LOADED_FOR, REARM, type AmmoId, type DifficultyId } from '../src/game/config';
 import { Game } from '../src/game/game';
 import { RearmRun } from '../src/game/rearm';
 import { STRATAGEMS, byId } from '../src/game/stratagems';
@@ -40,6 +40,12 @@ describe('the Eagle comes home', () => {
     call(g, 'bomb500'); expect(next(g)).toBeNull(); // still out there
     call(g, 'laser'); go(g, 0.1);
     expect(g.rearm!.order.slice(0, 2).map((w) => w.kind)).toEqual(['airstrike', 'heavy']);
+  });
+  it('not again for a while, however often she flies, but then for all of it', () => {
+    const g = new Game('standard', 3), at: number[] = [];
+    for (let n = 1; n <= 40; n++) { call(g, n % 3 ? 'laser' : n % 2 ? 'airstrike' : 'bomb500'); if (next(g) === 'rearm') at.push(n); }
+    expect(at.length).toBeGreaterThan(2);
+    at.slice(1).forEach((n, i) => expect(n - at[i]).toBeGreaterThanOrEqual(LOADED_FOR));
   });
   it('waits for a call that is already being worked on, and the arrows work afterwards', () => {
     const g = new Game('standard', 3);
@@ -106,7 +112,7 @@ it('extractions and reloads take turns in a long shift: both keep coming, never 
       at[what].push(n);
     }
     first += at.rearm[0] / 60;
-    expect(at.rearm.length).toBeGreaterThanOrEqual(6); expect(at.rearm.length).toBeLessThanOrEqual(10); // two flights in every 22 calls
+    expect(at.rearm.length).toBeGreaterThanOrEqual(4); expect(at.rearm.length).toBeLessThanOrEqual(Math.ceil(110 / LOADED_FOR));
     expect(at.frank.length).toBe(Math.floor(110 / EXTRACT_AFTER));
     at.frank.forEach((n, i) => expect(n - (i + 1) * EXTRACT_AFTER).toBeLessThan(BREAK_GAP));
   }
@@ -114,6 +120,15 @@ it('extractions and reloads take turns in a long shift: both keep coming, never 
 });
 
 describe('the order of an Eagle that has flown', () => {
+  it.each(LEVELS)('%s: whatever she has dropped there is an order, with the last thing in it', (level) => {
+    const all = Object.keys(AMMO) as AmmoId[], { loads } = REARM[level];
+    for (const a of all) for (const b of all) for (const c of all) {
+      const { order } = new RearmRun(level, 5, false, [...new Set([a, b, c])]), total = order.reduce((n, w) => n + w.loads, 0);
+      expect(order.map((w) => w.kind)).toContain(c === a && c !== b ? b : c);
+      expect(total).toBeGreaterThanOrEqual(loads[0]); expect(total).toBeLessThanOrEqual(loads[1]);
+    }
+    expect(new RearmRun(level, 5, false, all).order.length).toBeGreaterThan(0);
+  });
   const flown: AmmoId[][] = [['airstrike'], ['heavy'], ['airstrike', 'heavy']];
   for (const level of LEVELS) it.each(flown)(`${level}: what she used first, within the same limits (%s %s)`, (...spent) => {
     const { loads, kinds } = REARM[level], others = new Set<string>();

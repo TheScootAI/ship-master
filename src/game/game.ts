@@ -1,4 +1,4 @@
-import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, EXTRACT_AFTER, HOME_AFTER, SHARED, SQUAD, type AmmoId, type CargoId, type DifficultyId } from './config';
+import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, EXTRACT_AFTER, HOME_AFTER, LOADED_FOR, SHARED, SQUAD, type AmmoId, type CargoId, type DifficultyId } from './config';
 import { CartRun, type CartEvent } from './cart';
 import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
@@ -299,7 +299,7 @@ export class Game {
     const sent = byId.get(stratagemId)!;
     if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null };
     const bomb = EAGLES[stratagemId];
-    if (this.miniGames && bomb) { this.spent = [...this.spent.filter((b) => b !== bomb), bomb]; this.homeAt = this.stats.calls + HOME_AFTER; }
+    if (this.miniGames && bomb) { this.spent = [...this.spent.filter((b) => b !== bomb), bomb]; this.homeAt = Math.max(this.homeAt, this.stats.calls + HOME_AFTER); }
     if (this.miniGames && Game.playable(sent)) Game.MINIGAMES[sent.minigame](this, r.diver, r.id, stratagemId);
     else this.launch();
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
@@ -323,6 +323,7 @@ export class Game {
     if (due === 'frank') { this.leaving = false; return this.sendFrank(false); }
     const { spent } = this;
     this.spent = [];
+    this.homeAt = this.breakAt + LOADED_FOR;
     this.callHome(false, spent);
   }
 
