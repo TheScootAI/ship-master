@@ -120,7 +120,7 @@ export function PedalView({ game, gym, paused, onPause }: Props) {
       <div className="bottom" ref={bottom}>
         <p className="advice" ref={hint} />
         <i className="treadle" ref={(e) => { feet.current[0] = e; }}>Left</i>
-        <div className="dial">
+        <div className="tempo">
           <svg viewBox="0 0 148 84" aria-hidden="true">
             <path className="track" d={ARC} pathLength={100} />
             <path className="good" ref={good} d={ARC} pathLength={100} />

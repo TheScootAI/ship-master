@@ -543,13 +543,13 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .treadle { height: 92px; display: grid; place-items: center; font-style: normal; font-size: 21px; font-weight: 700; color: #cfd4cb; text-shadow: 0 1px 2px #000; border-radius: 9px; border: 2px solid #59635f; background: repeating-linear-gradient(0deg, #0004 0 3px, #0000 3px 13px), linear-gradient(#2d3234, #171a1b); box-shadow: 0 6px 0 #08090a, 0 9px 14px #000a; }
 .treadle.down { translate: 0 5px; box-shadow: 0 1px 0 #08090a, 0 3px 6px #000a; } .treadle.off { opacity: .45; }
 .treadle.now { color: #14110a; text-shadow: none; border-color: #fff3a6; background: repeating-linear-gradient(0deg, #0002 0 3px, #0000 3px 13px), linear-gradient(#fbea7c, var(--lit) 45%, #dcc23a); box-shadow: 0 6px 0 #6d5f12, 0 9px 18px #000a; }
-.bench.cycling .dial { position: relative; height: 98px; } .cycling .dial svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 1px 3px #000); }
-.cycling .dial path { fill: none; stroke-width: 15; } .cycling .dial .track { stroke: #20262a; stroke-width: 19; } .cycling .dial .good { stroke: #55b544; } .cycling .dial .hot { stroke: #a5331c; }
-.cycling .dial .needle { fill: #f3f1e6; stroke: #0a0d0d; stroke-width: 2; paint-order: stroke; }
-.cycling.fine .dial .good { stroke: #86f06c; filter: drop-shadow(0 0 5px #86f06c); } .cycling.over .dial .hot { stroke: #ff6a4d; filter: drop-shadow(0 0 6px #ff6a4d); }
-.cycling.sprint .dial .good { animation: sprint .22s steps(2) infinite; } @keyframes sprint { to { stroke: #e9ffd9; } }
-.bench.cycling .dial span { position: absolute; inset: auto 0 0; text-align: center; white-space: nowrap; } .cycling .dial b { font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums; } .cycling .dial small { font-size: 16px; }
+.bench.cycling .tempo { position: relative; height: 98px; } .cycling .tempo svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 1px 3px #000); }
+.cycling .tempo path { fill: none; stroke-width: 15; } .cycling .tempo .track { stroke: #20262a; stroke-width: 19; } .cycling .tempo .good { stroke: #55b544; } .cycling .tempo .hot { stroke: #a5331c; }
+.cycling .tempo .needle { fill: #f3f1e6; stroke: #0a0d0d; stroke-width: 2; paint-order: stroke; }
+.cycling.fine .tempo .good { stroke: #86f06c; filter: drop-shadow(0 0 5px #86f06c); } .cycling.over .tempo .hot { stroke: #ff6a4d; filter: drop-shadow(0 0 6px #ff6a4d); }
+.cycling.sprint .tempo .good { animation: sprint .22s steps(2) infinite; } @keyframes sprint { to { stroke: #e9ffd9; } }
+.bench.cycling .tempo span { position: absolute; inset: auto 0 0; text-align: center; white-space: nowrap; } .cycling .tempo b { font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums; } .cycling .tempo small { font-size: 16px; }
 .bench.cycling .verdict { border-color: #6fd65a; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 12px); margin-inline: auto; translate: none; max-width: calc(100% - 40px); } .bench.cycling .verdict.bad { border-color: #ff6a4d; }
 .cycling .bottom { transition: opacity .3s; } .cycling.parked .bottom { opacity: 0; } .cycling .verdict p { text-wrap: balance; }
 .cycling-on.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
-@media (max-width: 350px) { .cycling .top strong { font-size: 17px; } .bench.cycling .bottom { grid-template-columns: minmax(0, 1fr) 128px minmax(0, 1fr); gap: 4px 8px; } .treadle { height: 82px; } .bench.cycling .dial { height: 88px; } .cycling .dial b { font-size: 33px; } }
+@media (max-width: 350px) { .cycling .top strong { font-size: 17px; } .bench.cycling .bottom { grid-template-columns: minmax(0, 1fr) 128px minmax(0, 1fr); gap: 4px 8px; } .treadle { height: 82px; } .bench.cycling .tempo { height: 88px; } .cycling .tempo b { font-size: 33px; } }

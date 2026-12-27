@@ -168,10 +168,11 @@ if (run('restart')) {
   });
   await page.locator('.level', { hasText: 'Standard' }).tap();
   const lock = async (id) => { await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), id); await wait(300); await page.locator(`[data-id=${id}] .face`).tap(); };
-  const first = same(await page.code()), sent = data.find((s) => !STRIKES.includes(s.id) && s.id !== first.id);
-  await lock(sent.id); // a wrong pick, to have something on the tally
+  const first = same(await page.code()), sent = first.id === 'shield' ? 'reinforce' : 'shield';
+  await lock(sent); await finish(page, sent); // a wrong pick, to have something on the tally
   await page.waitForFunction(() => /of 1/.test(document.querySelector('.picks').innerText));
-  await page.waitForSelector('.arrows', { timeout: 20000 });
+  await page.waitForSelector('.console:not(.away) .arrows', { timeout: 60000 });
+  await page.evaluate(() => { window.seen.shown = 0; });
   const who = await page.locator('.chip .who').innerText(), code = (await page.code()).join();
   await lock('laser');
   await page.waitForSelector('.console.away');
@@ -1058,7 +1059,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pedal') && (!
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.cycling')).opacity === '1', null, { timeout: 60000 });
   await page.screenshot({ path: `${name}.png` });
   const bad = await page.evaluate(() => {
-    const box = (s) => document.querySelector(`.bench.cycling ${s}`).getBoundingClientRect(), low = box('.bottom'), dial = box('.dial'), feet = [...document.querySelectorAll('.treadle')].map((f) => f.getBoundingClientRect()), pause = box('.top button');
+    const box = (s) => document.querySelector(`.bench.cycling ${s}`).getBoundingClientRect(), low = box('.bottom'), dial = box('.tempo'), feet = [...document.querySelectorAll('.treadle')].map((f) => f.getBoundingClientRect()), pause = box('.top button');
     return [low.bottom > innerHeight && 'pedals off the screen', low.height > 175 && 'too tall below', feet.some((f) => f.width < 70 || f.height < 70) && 'pedals too small', (feet[0].right > dial.left || feet[1].left < dial.right) && 'dial under a pedal', pause.right > innerWidth && 'pause off the screen',
       document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.cycling .clock')).display === 'none') === window.bike.pedal.timed && 'clock is wrong for this level'].filter(Boolean);
   });

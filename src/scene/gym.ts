@@ -246,7 +246,7 @@ export class Gym {
     }
     if (!this.hits.has(m.id)) { // the moment it gets there
       this.hits.add(m.id);
-      if (m.held) this.shield.struck(w.at, m.kind === 'grenade' ? 3 : m.kind === 'toolbox' ? 2.2 : 1.7);
+      if (m.held) this.shield.struck(w.at, m.kind === 'grenade' ? 3 : m.kind === 'toolbox' ? 1.8 : 1.35);
       this.jolt = Math.max(this.jolt, m.kind === 'grenade' ? 2.6 : m.held ? 0.5 : 0.9);
       if (m.kind === 'grenade') { this.ball.position.copy(w.at).setZ(w.at.z + 0.35); this.bang.position.copy(w.at).setZ(w.at.z + 0.8); }
     }
