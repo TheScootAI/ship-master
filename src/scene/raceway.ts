@@ -71,6 +71,9 @@ function boxers(w: number, h: number): T.BufferGeometry {
   return g;
 }
 
+/** The ship is shown to the graphics chip in this many pieces, so that no single one takes long. */
+const TOUR = 6;
+
 /** The race through the ship, seen from right behind your drone. */
 export class Raceway {
   readonly scene = new T.Scene();
@@ -287,10 +290,11 @@ export class Raceway {
     this.at(this.key.position, s + 1.5 + turned * 5, x * 0.5 - 1.6, y * 0.4 + 9 - turned * 2.5); this.at(this.key.target.position, s + 3 - turned * 3, x * 0.5, y * 0.4 - 1);
   }
 
+  /** It hangs a little loose while it waits, buzzes when it is fast, and stands perfectly still over its backpack. */
   private fly(o: Drone, s: number, x: number, y: number, vx: number, vy: number, speed: number, t: number, phase: number, still: boolean): void {
-    stand(o.group, s, x, y); const { frame, gun } = o, k = Math.min(1, speed / 12), idle = still ? 0 : 1 - k, bend = spot(s).bend * speed * 0.09;
+    stand(o.group, s, x, y); const { frame, gun } = o, k = Math.min(1, speed / 12), parked = smooth(2, 0.3, DOCK - s), idle = still ? 0 : (1 - k) * (1 - parked), buzz = still ? 0 : k * (1 - parked), bend = spot(s).bend * speed * 0.09;
     const roll = Math.max(-0.75, Math.min(0.75, -vx * 0.105 - bend)), pitch = -0.3 * k + Math.max(-0.35, Math.min(0.35, vy * 0.05)), yaw = Math.max(-0.3, Math.min(0.3, -vx * 0.045));
-    frame.rotation.set(pitch, yaw, roll, 'YXZ'); frame.position.set(0, idle * 0.03 * Math.sin(t * 2.7 + phase) + (still ? 0 : 0.008 * Math.sin(t * 43 + phase)), 0);
+    frame.rotation.set(pitch, yaw, roll, 'YXZ'); frame.position.set(0, idle * 0.03 * Math.sin(t * 2.7 + phase) + buzz * 0.008 * Math.sin(t * 43 + phase), 0);
     gun.rotation.set(-pitch * 0.8, (o === this.own ? this.look.gun : 0) - yaw * 0.6 + idle * 0.12 * Math.sin(t * 1.3 + phase), -roll * 0.35);
     o.thrust = 0.55 + 0.55 * k + (o === this.own ? this.run!.rush * 0.5 : 0.1);
   }
@@ -424,5 +428,17 @@ export class Raceway {
     this.outside.visible = this.core.visible = this.stands.visible = this.jet!.visible = this.pants.visible = true;
     for (const o of [...this.things.map((t) => t.mesh), ...this.rings.map((r) => r.group), ...this.bots.map((b) => b.group), ...this.walkers.map((w) => w.person.body), ...this.folk.map((p) => p.body), ...[...this.pack.values()].map((p) => p.group), ...this.fixed]) o.visible = true;
     for (const q of this.ship!.stretches) q.group.visible = true;
+  }
+
+  private toured = false;
+  /** How many looks it takes to have seen everything: what is new in this race, and the ship itself only once. */
+  get looks(): number { return this.toured ? 1 : 1 + TOUR; }
+  /** One of those looks. Draw it with nothing left out, and nothing on the way will be new to the graphics chip. */
+  lookAt(i: number): void {
+    this.showEverything();
+    this.rings.forEach(({ light }, k) => { light.visible = true; light.material = Object.values(this.lights)[k % 4]; }); this.lamps.forEach((m, k) => { m.material = Object.values(this.lampInk)[k % 3]; });
+    const { stretches } = this.ship!;
+    stretches.forEach((q, k) => { q.group.visible = Math.floor((k / stretches.length) * TOUR) === i - 1; });
+    if (i === TOUR) this.toured = true;
   }
 }
