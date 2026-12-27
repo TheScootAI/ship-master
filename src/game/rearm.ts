@@ -78,7 +78,8 @@ export class RearmRun {
   private layers = 0;
   private events: RearmEvent[] = [];
 
-  constructor(readonly level: DifficultyId, readonly seed: number, readonly wide = false) {
+  /** `spent` is what this Eagle has used up in the shift. She wants that back, whatever else she asks for. */
+  constructor(readonly level: DifficultyId, readonly seed: number, readonly wide = false, readonly spent: readonly AmmoId[] = []) {
     const rules = REARM[level], rng = new Rng(seed);
     this.seconds = rules.seconds;
     this.pictures = rules.pictures;
@@ -90,9 +91,9 @@ export class RearmRun {
   }
 
   private choose(rng: Rng): Want[] {
-    const { kinds, loads, extra } = REARM[this.level], all = Object.keys(AMMO) as AmmoId[], many = kinds[0] + rng.int(kinds[1] - kinds[0] + 1);
+    const { kinds, loads, extra } = REARM[this.level], all = Object.keys(AMMO) as AmmoId[], many = Math.max(this.spent.length, kinds[0] + rng.int(kinds[1] - kinds[0] + 1));
     for (let tries = 0; ; tries++) {
-      const picked = rng.shuffle([...all]).slice(0, tries < 200 ? many : 2), order = picked.map((kind) => ({ kind, loads: AMMO[kind].loads + extra, in: 0 }));
+      const picked = [...this.spent, ...rng.shuffle(all.filter((kind) => !this.spent.includes(kind)))].slice(0, tries < 200 ? many : kinds[1]), order = picked.map((kind) => ({ kind, loads: AMMO[kind].loads + extra, in: 0 }));
       const total = order.reduce((n, w) => n + w.loads, 0);
       if (total >= loads[0] && total <= loads[1]) return order;
     }

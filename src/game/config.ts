@@ -344,6 +344,12 @@ export const PEDAL: Record<DifficultyId, { seconds: number; gears: [number, numb
 
 /** A squad has done its job, and wants to go home, after this many calls. */
 export const EXTRACT_AFTER = 8;
+/** Which ammunition a stratagem uses up when the Eagle flies it. */
+export const EAGLES: Record<string, AmmoId> = { airstrike: 'airstrike', bomb500: 'heavy' };
+/** Calls after the Eagle's last flight that she comes home to be loaded again. */
+export const HOME_AFTER = 1;
+/** An extraction and a reload never follow each other: at least this many calls in between. */
+export const BREAK_GAP = 2;
 /** What the clock says when a Pelican is called for an extraction. */
 export const EXTRACT_CLOCK = 180;
 /**

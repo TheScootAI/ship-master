@@ -13,6 +13,7 @@ import { byId, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
 import { Bridge } from './Bridge';
 import { Codes, artOf, nameOf, playOne } from './Codes';
+import { usedUp } from './rearm';
 import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
@@ -347,9 +348,10 @@ export function App() {
     n: flash.n,
   }), [flash]);
   const { stats } = game;
+  Object.assign(window, { shift: game }); // for tests/browser.mjs, which has to know what comes next
   const paper = slip && !game.away && (
     <PaySlip key={`${game.seed}.${slip.requestId}`} pay={slip} onFiled={() => setSlip(null)}
-      title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : 'Extraction'} excuse={slip.grade === 'rejected' ? 'Wrong order.' : 'Nothing to pay for.'} />
+      title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : game.lastBreak === 'rearm' ? 'Eagle reload' : 'Extraction'} excuse={slip.grade === 'rejected' ? 'Wrong order.' : 'Nothing to pay for.'} />
   );
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
@@ -459,7 +461,7 @@ export function App() {
       {trip === 'home' && <button type="button" className="home" autoFocus aria-label="Open the menu" onClick={() => setTrip('done')} />}
       {landed && (trip === 'home' || trip === 'done') && <div className="touchdown" aria-hidden="true" />}
       <div className={`opening${opening && game.away ? ' on' : ''}`} role="status">
-        {opening && game.away && <OpeningCard id={practice.current ? played.current! : game.frank ? 'frank' : pick!.pickedId} />}
+        {opening && game.away && <OpeningCard id={practice.current ? played.current! : game.frank ? 'frank' : game.rearm ? 'rearm' : pick!.pickedId} why={game.rearm && usedUp(game.rearm.spent)} />}
       </div>
       <Captions />
       {slip?.practice && paper}
@@ -496,7 +498,7 @@ export function App() {
 }
 
 /** Shown while the room of a mini-game is being built. Its parts only turn and fade, which phones keep doing while the page itself is busy. */
-function OpeningCard({ id }: { id: string }) {
+function OpeningCard({ id, why }: { id: string; why?: string | null }) {
   return (
     <>
       <div className="dial" aria-hidden="true">
@@ -505,7 +507,7 @@ function OpeningCard({ id }: { id: string }) {
         <img src={artOf(id)} alt="" />
       </div>
       <b>{nameOf(id)}</b>
-      <span>Warming up the monitor</span>
+      <span>{why || 'Warming up the monitor'}</span>
     </>
   );
 }
