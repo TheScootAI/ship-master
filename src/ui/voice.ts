@@ -1,12 +1,15 @@
 import { MINE_PODS } from '../game/config';
 import { LANDING } from '../game/squad';
 import type { Game, GameEvent } from '../game/game';
+import { ClusterRun } from '../game/cluster';
 import { EagleRun } from '../game/eagle';
+import { GasRun } from '../game/gas';
 import { HeavyRun } from '../game/heavy';
 import { HORNS, SAD_HORN, hornSeconds } from '../game/horns';
 import { BOXES } from '../game/pack';
 import { LASTS } from '../game/pedal';
 import { PelicanRun } from '../game/pelican';
+import { SmokeRun } from '../game/smoke';
 import { CAST, LINES, NAMES, type Cast } from './lines';
 import { honk, playVoice, voiceSeconds, warmHorns } from './sound';
 
@@ -177,7 +180,9 @@ export function comment(e: GameEvent, game: Game): void {
     case 'run-done': stopHorn(); return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'diver-burned': if (run instanceof HeavyRun) return; // not in the middle of getting away: Eagle-1 owns up afterwards
       return say(by(run!.divers.find((d) => d.burnedAt === run!.time)!.name), 'hit', Rank.Alert);
-    case 'bombs-away': return say('eagle', run instanceof HeavyRun ? 'bigaway' : 'away', Rank.Alert);
+    case 'bombs-away': return say('eagle', run instanceof HeavyRun ? 'bigaway' : run instanceof SmokeRun ? 'smokeaway' : run instanceof GasRun ? 'gasaway' : 'away', Rank.Alert, run instanceof ClusterRun ? Math.floor(Math.random() * 4) : undefined); // the last one counts six bombs
+    case 'mind-divers': return say('eagle', 'mind', Rank.Alert);
+    case 'diver-gassed': return say(by([...(run as GasRun).choked].at(-1)!.name), 'hit', Rank.Alert);
     case 'wave-past': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigclean', Rank.Alert);
     case 'wave-hit': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigcaught', Rank.Alert);
     case 'lined-up': turned = run!.seed; return say('eagle', 'lined', Rank.Alert);
@@ -230,6 +235,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (r.eagle) {
         const { off } = r.eagle;
         if (r.escape && !r.burned.length && off! < 16) return; // she has already said how it went
+        if (off !== null && !r.burned.length && (r.cluster || r.smoke || r.gas)) return say('eagle', `${r.strike}${r.score >= 0.6 ? 'good' : 'poor'}`, Rank.Alert);
         return say('eagle', off === null ? 'late' : r.burned.length ? 'burned' : off < 6 ? 'perfect' : off < 16 ? 'near' : 'miss', off === null || off < 16 ? Rank.Alert : Rank.Talk);
       }
       if (r.napalm) {
@@ -271,7 +277,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
     return;
   }
   if (!(run instanceof EagleRun)) return;
-  say('eagle', run instanceof HeavyRun ? 'bigorder' : flown === game ? 'again' : 'order');
+  say('eagle', run instanceof HeavyRun ? 'bigorder' : run.kind !== 'eagle' ? `${run.kind}order` : flown === game ? 'again' : 'order');
   flown = game;
   const { seed } = run;
   setTimeout(() => { if (game.run === run && turned !== seed && !run.release) say('eagle', 'turn', Rank.Chatter); }, 6500);

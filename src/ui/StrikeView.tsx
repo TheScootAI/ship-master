@@ -27,6 +27,7 @@ interface Props { game: Game; field: Battlefield; paused: boolean; onPause: () =
 
 /** The gunship monitor, filling the screen. Slide to steer the laser; tap for everything else. */
 export function StrikeView({ game, field, paused, onPause }: Props) {
+  Object.assign(window, { strike: game.run }); // for tests/browser.mjs, which has to know where to fly
   const root = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -65,6 +66,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       const beam = g.run instanceof LaserRun ? g.run : null;
       hum(!!beam?.firing && !p, !!beam?.biting);
       const plane = g.run instanceof EagleRun ? g.run : null;
+      if (p) plane?.lift();
       jet(!!plane && !p, Math.abs(plane?.plane.bank ?? 0) + (plane instanceof HeavyRun && plane.punchedAt !== null ? 2.4 * Math.max(0, 1 - Math.max(0, plane.time - plane.blowsAt - 1.2) / 1.8) : 0));
       const lift = g.run instanceof PelicanRun ? g.run : null, leaving = lift?.flown ? lift.time - (lift.releasedAt ?? lift.cutAt)! : 0;
       pelican(!!lift && !p && leaving < 2.6, lift ? 1 - lift.tilt + Math.hypot(lift.helm.x, lift.helm.y) * 0.3 : 0, leaving);
@@ -127,7 +129,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
     const { run } = game;
     if (run instanceof PelicanRun || run instanceof EmsRun) return; // the helm and the console have their own hands
     heights.current.set(e.pointerId, e.clientY);
-    if (run instanceof EagleRun) { if (e.pointerType === 'mouse' && e.button === 0 && !paused && !(e.target as Element).closest('button')) { run.press(); return; } }
+    if (run instanceof EagleRun) { if (e.pointerType === 'mouse' && e.button === 0 && !paused && !(e.target as Element).closest('button')) { e.currentTarget.setPointerCapture(e.pointerId); run.press(); return; } }
     else if (run && run.kind !== 'laser') return shoot(e);
     if (finger.current || e.button !== 0 || (e.target as Element).closest('button')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -156,6 +158,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
     run.slide(dx * k, dy * k);
   };
   const end = (e: PointerEvent) => {
+    if (game.run instanceof EagleRun && e.pointerType === 'mouse') game.run.lift();
     const f = finger.current;
     if (!f || f.id !== e.pointerId) return;
     finger.current = null;
@@ -176,9 +179,10 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const notes = shownNotes.current = run instanceof BeatRun ? run.notes : shownNotes.current;
   const barrage = kind === 'salvo' || kind === 'salvo120' || kind === 'napalm';
   const flown = kind in MAKES;
+  const sky = kind === 'eagle' || kind === 'heavy' || kind === 'cluster' || kind === 'smoke' || kind === 'gas';
   const words = STRIKES[kind], verdict = r && done ? words.verdict(r) : null;
   return (
-    <div className={`strike ${kind}${kind === 'heavy' ? ' eagle' : ''}${flown ? ' lift' : ''}`} ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label={words.title}
+    <div className={`strike ${kind}${sky && kind !== 'eagle' ? ' eagle' : ''}${flown ? ' lift' : ''}`} ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label={words.title}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
       <div className="glass" aria-hidden="true" />
       <div ref={tags} aria-hidden="true">
@@ -189,7 +193,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       {kind === 'precision' && <button type="button" className="drop fire" ref={trigger} onPointerDown={(e) => { e.preventDefault(); fire(); }} onClick={fire}>Fire</button>}
       {kind === 'rhythm' && <Lanes ref={beats} notes={notes} />}
       {kind === 'gatling' && <Belt ref={beats} notes={notes} />}
-      {(kind === 'eagle' || kind === 'heavy') && <Cockpit ref={cockpit} onPress={() => { if (game.run instanceof EagleRun && !paused) game.run.press(); }} />}
+      {sky && <Cockpit ref={cockpit} onPress={() => { if (game.run instanceof EagleRun && !paused) game.run.press(); }} onLift={() => { if (game.run instanceof EagleRun) game.run.lift(); }} />}
       {kind === 'ems' && <Scope ref={scope} game={game} paused={paused} />}
       {flown && <Helm ref={helm} game={game} field={field} paused={paused} />}
       <div className="top" ref={top}>
@@ -203,12 +207,14 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
         {flown && <strong>{r?.destroyed ?? 0}<small> shot down</small></strong>}
         {kind === 'ems' && <strong>{(r?.ems?.stopped || r?.ems?.matched) ?? 0}<small> of {r?.total ?? 0} {run instanceof EmsRun && run.time < run.landsAt ? 'matched' : 'stopped'}</small></strong>}
         {kind === 'napalm' && <strong><b ref={ablaze}>0%</b><small> on fire</small></strong>}
-        {!single && !flown && kind !== 'ems' && kind !== 'napalm' && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
+        {kind === 'smoke' && <strong>{r?.smoke?.across ?? 0}<small> of {r?.smoke?.squad ?? 4} across</small></strong>}
+        {kind === 'gas' && <strong>{r?.gas?.gassed ?? 0}<small> of {r?.total ?? 0} gassed</small></strong>}
+        {!single && !flown && kind !== 'ems' && kind !== 'napalm' && kind !== 'smoke' && kind !== 'gas' && <strong>{r?.destroyed ?? 0}<small> of {r?.total ?? 0} destroyed</small></strong>}
         {r && !done && !(run instanceof EmsRun && run.sentAt !== null) && <span className={single ? 'order' : ''}>{r.burned.length ? burnedLine(r) : run instanceof BeatRun && run.streak > 3 ? `${run.streak} in a row` : (run && !run.timed && words.calm) || words.hint}</span>}
         {barrage && <span className="load"><span ref={load} /></span>}
       </div>
       {verdict && (
-        <div className={`verdict${single || kind === 'eagle' || kind === 'heavy' || flown ? ' low' : ''}`} role="status">
+        <div className={`verdict${single || sky || flown ? ' low' : ''}`} role="status">
           <h2>{verdict.title}</h2>
           <p>{verdict.line}</p>
         </div>

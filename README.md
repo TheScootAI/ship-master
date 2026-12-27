@@ -16,6 +16,8 @@ Backpacks take longer, as they do in Helldivers 2: the Supply Pack comes from st
 
 The Eagle 500kg Bomb is one very large bomb that goes off a moment after it lands. Dive in and drop it like the Airstrike, then swipe to pull up and hit the burners before the shock wave catches Eagle-1.
 
+Three more Eagles share her jet and the daylight, and each asks for something else (`src/game/cluster.ts`, `smoke.ts`, `gas.ts`, all on top of `EagleRun`). The Cluster Bomb is a column on the march: hold the button to pour, follow the bends, and let go over the blue ring where the squad stands. The Smoke Strike hurts nobody: lay a wall of smoke along the arrows, and the squad runs behind it from one wall to the next, as long as no bot has a clear line to them. The Gas Strike drifts with the wind, so it is the green ring that belongs on the light and not the white one; bots that breathe it shoot each other. Smoke and gas are drawn by `src/scene/clouds.ts`.
+
 Eagle-1 herself is one shared model (`src/scene/eagle1.ts`), shaped after the picture of the Eagle-1A on the Helldivers Wiki.
 
 The Patriot Exosuit and the Gunner FRV come by Pelican, and you fly it. Steer to the blue light with your left thumb, hold it over the ring in the wind, hold Lower until the vehicle stands, and then Release. Your right thumb shoots the bots with the cannon under the nose, but it cannot shoot and lower at once. Then the diver climbs in and uses what you brought.

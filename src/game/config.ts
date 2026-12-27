@@ -172,6 +172,34 @@ export const HEAVY: Record<DifficultyId, (typeof EAGLE)[DifficultyId] & { fuse: 
   veteran: { seconds: 16, speed: 68, turn: 0.9, from: 1.7, radius: 12, gap: 0, fuse: 0.85, reach: 250, bots: { trooper: 10, berserker: 3, devastator: 2, hulk: 2, tank: 1, factory: 1 } },
 };
 
+type Flown = Omit<(typeof EAGLE)[DifficultyId], 'from' | 'gap'>;
+/**
+ * Eagle Cluster Bomb: a column of bots `length` meters long that bends `swing` meters to either side,
+ * with the squad in a `gap` in the middle of it. `radius` is how wide each of the 64 bomblets hits.
+ */
+export const CLUSTER: Record<DifficultyId, Flown & { length: number; gap: number; swing: number }> = {
+  recruit: { seconds: Infinity, speed: 38, turn: 1, radius: 2.9, length: 70, gap: 0, swing: 3, bots: { trooper: 20, berserker: 4, devastator: 3 } },
+  standard: { seconds: 15, speed: 42, turn: 1.1, radius: 2.8, length: 100, gap: 30, swing: 4.5, bots: { trooper: 22, berserker: 5, devastator: 4, strider: 1 } },
+  veteran: { seconds: 13, speed: 48, turn: 1.25, radius: 2.7, length: 104, gap: 29, swing: 6, bots: { trooper: 24, berserker: 7, devastator: 5, strider: 2 } },
+};
+
+/**
+ * Eagle Smoke Strike: `radius` is how wide one cloud gets, `gap` how far apart they stand, and
+ * `off` how far to the side of the lane she starts (meters).
+ */
+export const SMOKE: Record<DifficultyId, Flown & { gap: number; off: number }> = {
+  recruit: { seconds: Infinity, speed: 48, turn: 0.9, radius: 6.4, gap: 6, off: 50, bots: { trooper: 9, devastator: 3 } },
+  standard: { seconds: 17, speed: 54, turn: 0.9, radius: 5.8, gap: 6, off: 70, bots: { trooper: 10, devastator: 4, strider: 1 } },
+  veteran: { seconds: 14, speed: 64, turn: 1, radius: 5.2, gap: 6, off: 90, bots: { trooper: 11, devastator: 5, strider: 2, hulk: 1 } },
+};
+
+/** Eagle Gas Strike: `drift` is how far the wind carries a cloud while it is any use, `radius` how wide it gets and `gap` how far apart the three land (meters). */
+export const GAS: Record<DifficultyId, Flown & { from: number; gap: number; drift: number }> = {
+  recruit: { seconds: Infinity, speed: 48, turn: 0.85, from: 0.7, radius: 7.6, gap: 9, drift: 12, bots: { trooper: 12, devastator: 3, hulk: 1 } },
+  standard: { seconds: 18, speed: 56, turn: 0.85, from: 1, radius: 7.2, gap: 9, drift: 17, bots: { trooper: 12, berserker: 3, devastator: 3, hulk: 1 } },
+  veteran: { seconds: 15, speed: 66, turn: 0.95, from: 1.3, radius: 6.8, gap: 9, drift: 21, bots: { trooper: 13, berserker: 4, devastator: 4, hulk: 2 } },
+};
+
 /**
  * Orbital Railcannon: who is down there, on each level. `closest` is
  * how near in size the runner-up may come to the largest (1 would be the same).
@@ -359,7 +387,7 @@ export const PEDAL: Record<DifficultyId, { seconds: number; gears: [number, numb
 /** A squad has done its job, and wants to go home, after this many calls. */
 export const EXTRACT_AFTER = 8;
 /** Which ammunition a stratagem uses up when the Eagle flies it. */
-export const EAGLES: Record<string, AmmoId> = { airstrike: 'airstrike', bomb500: 'heavy' };
+export const EAGLES: Record<string, AmmoId> = { airstrike: 'airstrike', cluster: 'cluster', smoke: 'smoke', gas: 'gas', bomb500: 'heavy' };
 /** Calls after the Eagle's last flight that she comes home to be loaded again. */
 export const HOME_AFTER = 1;
 /** And at least this many calls after she was last loaded, however often she flies. She remembers all she dropped. */

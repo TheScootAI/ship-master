@@ -142,8 +142,8 @@ export const metal = () => made('metal', () => {
   const bone = smoothstep(1.07, 1.1, warm).mul(smoothstep(1.2, 1.25, warm).oneMinus()); // a bare steel skull
   const paint = mix(mix(plate, rust, smoothstep(0.5, 0.62, worn.r).mul(0.75)), vec3(0.4, 0.375, 0.34), bone).mul(whole.mul(0.72).add(0.28));
   const vent = smoothstep(1.25, 1.45, warm).mul(whole), eyes = vent.mul(smoothstep(-0.16, -0.05, positionLocal.z).oneMinus().mul(0.94).add(0.06));
-  const rim = normalWorld.dot(toEye()).abs().oneMinus().pow(3);
-  return paint.mul(light()).add(shine(28, 0.5).mul(whole)).add(vec3(0.3, 0.36, 0.44).mul(rim).mul(whole.mul(0.3))).mul(eyes.mul(0.9).oneMinus()).add(vec3(2.1, 0.07, 0.025).mul(eyes)).add(vec3(0.75, 0.12, 0.012).mul(alive.sub(1.1).max(0)).mul(smoothstep(0.46, 0.66, patches(3).g).mul(1.5).add(0.12)));
+  const rim = normalWorld.dot(toEye()).abs().oneMinus().max(0).pow(3);
+  return paint.mul(light()).add(shine(28, 0.5).mul(whole)).add(vec3(0.3, 0.36, 0.44).mul(rim).mul(whole.mul(0.3))).mul(eyes.mul(0.9).oneMinus()).add(vec3(2.1, 0.07, 0.025).mul(eyes)).add(vec3(0.3, 0.75, 0.03).mul(instanceColor.g.sub(instanceColor.r).max(0)).mul(rim.mul(1.5).add(0.45))).add(vec3(0.75, 0.12, 0.012).mul(alive.sub(1.1).max(0)).mul(smoothstep(0.46, 0.66, patches(3).g).mul(1.5).add(0.12)));
 });
 /** Black armor with yellow on it, and a cape in the player's own color. */
 export const armor = () => made('armor', () => {
@@ -151,7 +151,7 @@ export const armor = () => made('armor', () => {
   const cape = float(1).sub(smoothstep(0.46, 0.5, warm)), helmet = smoothstep(1.4, 1.5, warm);
   const plate = smoothstep(0.68, 0.72, warm), trim = smoothstep(0.84, 0.87, warm).mul(smoothstep(1.2, 1.3, warm).oneMinus()), visor = smoothstep(1.58, 1.62, warm);
   const kit = mix(mix(mix(vec3(0.035, 0.036, 0.04), vec3(0.1, 0.1, 0.105), plate), vec3(0.62, 0.4, 0.035), trim), vec3(0.12, 0.12, 0.125), helmet);
-  const eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().pow(3);
+  const eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().max(0).pow(3);
   const lit = mix(kit, own.mul(0.75).add(0.04), cape).mul(light(1, 0.3)).add(shine(24, 0.3).mul(cape.oneMinus())).add(vec3(0.3, 0.36, 0.44).mul(rim).mul(0.35));
   return mix(lit, vec3(0.9, 0.5, 0.06).mul(rim.add(0.25)), visor).mul(alive.mul(0.85).add(0.15));
 });
@@ -176,7 +176,7 @@ export const paint = Fn(() => {
   const worn = texture(mottle, vec2(p.x.mul(0.16), p.z.mul(0.028))).r.mul(0.5).add(texture(mottle, p.xz.mul(0.045)).g.mul(0.3)).add(0.6);
   const warm = temp(), band = smoothstep(0.86, 0.9, warm), hot = smoothstep(1.3, 1.5, warm), canopy = float(1).sub(smoothstep(0.24, 0.3, warm)).mul(smoothstep(0.15, 0.2, warm));
   const grey = mix(vec3(0.05, 0.057, 0.068), vec3(0.155, 0.17, 0.185), smoothstep(0.3, 0.72, warm)), coat = mix(grey, vec3(0.5, 0.31, 0.045), band.mul(smoothstep(0.62, 0.7, texture(mottle, p.xz.mul(0.13)).g).mul(0.8).oneMinus())).mul(seams).mul(worn).mul(smoothstep(1.5, 5.6, p.z).mul(smoothstep(2.6, 1.2, p.x.abs())).mul(0.5).oneMinus());
-  const eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().pow(4);
+  const eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().max(0).pow(4);
   const glass = vec3(0.015, 0.02, 0.028).add(vec3(0.5, 0.62, 0.8).mul(rim.mul(0.8).add(0.1)));
   const soot = smoothstep(0.62, 0.3, texture(mottle, p.xz.mul(0.09)).r.add(p.z.mul(-0.022))).mul(0.85).mul(burnt).oneMinus(); // worst at the back
   // Against the flash it is a dark shape, with orange only on what faces the fire.
@@ -186,7 +186,7 @@ export const paint = Fn(() => {
 });
 /** Eagle-1's jet: `coat` is her paint, chips and all, and `skin` how glossy it is or how it glows. */
 export const jetPaint = (coat: T.Node<'vec4'>, skin: T.Node<'vec4'>) => Fn(() => {
-  const p = positionLocal, eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().pow(4), gloss = skin.a.min(1), glow = smoothstep(1.2, 1.6, skin.a), blaze = glare.power.div(26).min(1);
+  const p = positionLocal, eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().max(0).pow(4), gloss = skin.a.min(1), glow = smoothstep(1.2, 1.6, skin.a), blaze = glare.power.div(26).min(1);
   const soot = smoothstep(0.62, 0.3, texture(mottle, p.xz.mul(0.09)).r.add(p.z.mul(-0.022))).mul(0.85).mul(burnt).oneMinus();
   const to = glare.at.sub(positionWorld), away = to.length(), fire = vec3(1, 0.4, 0.09).mul(blaze.mul(3).div(away.mul(0.006).add(1))).mul(normalWorld.dot(to.div(away.max(1))).add(0.12).max(0));
   const sky = mix(vec3(0.17, 0.14, 0.1), vec3(0.62, 0.7, 0.8), smoothstep(-0.25, 0.45, eye.negate().reflect(normalWorld).y));
@@ -210,7 +210,7 @@ export const enamel = (power: Float | number = 1) => {
     const seams = line(face.x.add(0.31), 1.24).max(line(face.y.add(0.17), 0.93)).mul(0.42).oneMinus();
     const grime = patch.r.mul(0.34).add(streak.mul(0.42)).add(speck.mul(0.16)).add(0.52), bare = smoothstep(0.63, 0.7, patch.g.mul(0.6).add(speck.mul(0.42)));
     const coat = mix(skin.rgb.mul(grime), vec3(0.24, 0.235, 0.225), bare.mul(0.3).mul(smoothstep(0.02, 0.08, skin.g))).mul(seams);
-    const eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().pow(4), gloss = skin.a.min(1), sky = mix(vec3(0.16, 0.13, 0.1), vec3(0.5, 0.56, 0.64), smoothstep(-0.25, 0.4, eye.negate().reflect(normalWorld).y));
+    const eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().max(0).pow(4), gloss = skin.a.min(1), sky = mix(vec3(0.16, 0.13, 0.1), vec3(0.5, 0.56, 0.64), smoothstep(-0.25, 0.4, eye.negate().reflect(normalWorld).y));
     const lit = coat.mul(light()).add(shine(30, 0.3).mul(gloss)).add(sky.mul(rim.mul(0.7).add(0.045)).mul(gloss));
     return vec4(mix(lit, skin.rgb.mul(skin.a).mul(power), smoothstep(1.2, 1.6, skin.a)), 1);
   })();

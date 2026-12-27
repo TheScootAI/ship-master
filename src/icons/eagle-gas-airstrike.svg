@@ -1,0 +1,10 @@
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2">
+  <desc>Eagle Gas Airstrike. Drawn for Ship Master; the jet and frame are after the Eagle Airstrike icon traced by Dogo314</desc>
+  <g transform="translate(-276 -306)">
+    <path style="fill:#190301" d="M276 306h256v256H276z"/>
+    <path d="M327 490l-15-27 85-36 36-85 27 15v112l29 29 7 28-28-7-29-29zM360 390l16-48 12 12v64h-64l-12-12z" style="fill:#dc6455"/>
+    <g transform="translate(418 470) scale(.8) translate(-408 -466)"><g style="fill:#190301;stroke:#190301;stroke-width:15"><path d="M352 440a56 52 0 0 1 112 0c0 17-8 29-20 37v25h-72v-25c-12-8-20-20-20-37z"/></g><path d="M340 520q17-14 34 0t34 0t34 0t34 0" style="fill:none;stroke:#190301;stroke-width:25;stroke-linecap:round"/>
+    <g style="fill:#ffe"><path d="M352 440a56 52 0 0 1 112 0c0 17-8 29-20 37v25h-72v-25c-12-8-20-20-20-37zM372 446a14 14 0 1 0 28 0a14 14 0 1 0-28 0zM416 446a14 14 0 1 0 28 0a14 14 0 1 0-28 0zM402 474l6-12 6 12zM388 486v16h7v-16zM405 486v16h7v-16zM422 486v16h7v-16z"/></g><path d="M340 520q17-14 34 0t34 0t34 0t34 0" style="fill:none;stroke:#ffe;stroke-width:10;stroke-linecap:round"/></g>
+    <path d="M276 306h256v256H276zM290 320v228h228V320z" style="fill:#dc6455"/>
+  </g>
+</svg>
