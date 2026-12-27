@@ -1,6 +1,6 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { DOGS, type DogId } from '../game/config';
-import { FINISH, START } from '../game/decks';
+import { deckAt, FINISH, START } from '../game/decks';
 import type { Game } from '../game/game';
 import { GO, type RaceRun } from '../game/race';
 import type { Raceway } from '../scene/raceway';
@@ -31,6 +31,7 @@ export function RaceView({ game, raceway, paused, onPause }: Props) {
   const bottom = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const clock = useRef<HTMLElement>(null);
+  const room = useRef<HTMLElement>(null);
   const place = useRef<HTMLElement>(null);
   const hoops = useRef<HTMLElement>(null);
   const word = useRef<HTMLParagraphElement>(null);
@@ -63,6 +64,8 @@ export function RaceView({ game, raceway, paused, onPause }: Props) {
       const [text, mood] = shout(run), w = word.current!;
       if (w.textContent !== text) { w.textContent = text; w.className = `shout ${mood}`; if (text && !still) w.animate([{ scale: 0.6, opacity: 0 }, { scale: 1.08, opacity: 1, offset: 0.6 }, { scale: 1 }], { duration: 180 }); }
       const tip = run.phase === 'done' ? '' : run.time < GO + 4 ? 'Slide anywhere to steer. Hoops make it faster.' : run.time < GO + 9 ? 'Line up with a target and it shoots by itself.' : '';
+      const where = run.time < GO + 2 ? `Train the ${DOGS[run.dog].name}` : deckAt(run.s).name;
+      if (room.current!.textContent !== where) room.current!.textContent = where;
       if (hint.current!.textContent !== tip) hint.current!.textContent = tip;
       const share = (s: number) => `${Math.max(0, Math.min(1, (s - START) / (FINISH - START))) * 100}%`;
       for (const dot of pack.current!.children as Iterable<HTMLElement> & HTMLCollection) { const dog = dot.dataset.dog as DogId; dot.style.left = share(dog === run.dog ? run.s : run.rivals.find((r) => r.dog === dog)!.s); dot.classList.toggle('you', dog === run.dog); }
@@ -98,11 +101,11 @@ export function RaceView({ game, raceway, paused, onPause }: Props) {
   const run = kept.current = game.race ?? kept.current; // stays up while the view fades
   const said = run?.ended ? rosette(run.result) : null;
   return (
-    <div className="bench race" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label={`Race the ${run ? DOGS[run.dog].name : 'Guard Dog'} through the ship. The arrow keys steer.`}
+    <div className={`bench race${run?.ended ? ' over' : ''}`} ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label={`Race the ${run ? DOGS[run.dog].name : 'Guard Dog'} through the ship. The arrow keys steer.`}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
       <div className="glass" aria-hidden="true" />
       <div className="top" ref={top}>
-        <strong>Train the {run ? DOGS[run.dog].name : 'Guard Dog'}</strong>
+        <strong ref={room} />
         <span className="clock"><b ref={clock}>0.0</b> s</span>
         <button type="button" onClick={onPause}>Pause</button>
         <span className="time"><span ref={bar} /></span>

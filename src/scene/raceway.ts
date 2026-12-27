@@ -23,7 +23,7 @@ const mix1 = (a: number, b: number, k: number) => a + (b - a) * k;
 const v3 = () => new T.Vector3();
 
 interface Thing { h: Hazard; mesh: T.Object3D; /** What moves in it. */ part: T.Object3D | null }
-interface Ring { h: Hoop; group: T.Group; light: T.Mesh }
+interface Ring { h: Hoop; group: T.Group; light: T.Mesh; ghost: T.Mesh }
 interface Bot { d: Dummy; group: T.Object3D }
 interface Fan { person: Person; s: number; x: number; y: number; turn: number; mood: 'salute' | 'cheer' | 'watch' }
 
@@ -59,6 +59,18 @@ function shorts(w = 0.72, h = 0.62): T.BufferGeometry {
   return g;
 }
 
+/** The same with somebody in them: a waist, and two legs that stand open. Down is where the feet go. */
+function boxers(w: number, h: number): T.BufferGeometry {
+  const at: number[] = [], uv: number[] = [], N = 20, M = 7, corner = (leg: number, i: number, j: number) => {
+    const a = (i / N) * TAU, d = j / M, split = smooth(0.38, 0.62, d), wide = mix1(1, 1.12, d), x = Math.cos(a), z = Math.sin(a) * 0.46;
+    const whole = { x: x * w * 0.5 * wide, z: z * w * 0.5 * wide }, one = { x: leg * w * 0.3 + x * w * 0.29, z: Math.sin(a) * w * 0.25 };
+    at.push(mix1(whole.x, one.x, split), -d * h, mix1(whole.z, one.z, split)); uv.push(((i / N) * 2.2 * w * 2.6) / 1.4, d * h * 2.6);
+  };
+  for (const leg of [-1, 1]) for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { if (j < 3 && (leg > 0 ? i >= N / 4 && i < (N * 3) / 4 : i < N / 4 || i >= (N * 3) / 4)) continue; corner(leg, i, j); corner(leg, i, j + 1); corner(leg, i + 1, j + 1); corner(leg, i, j); corner(leg, i + 1, j + 1); corner(leg, i + 1, j); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  return g;
+}
+
 /** The race through the ship, seen from right behind your drone. */
 export class Raceway {
   readonly scene = new T.Scene();
@@ -81,7 +93,9 @@ export class Raceway {
   private things: Thing[] = []; private rings: Ring[] = []; private bots: Bot[] = [];
   private walkers: { person: Person; h: Hazard | null }[] = []; private crowd: Fan[] = [];
   private targets: Targets | null = null;
-  private lights = { next: this.ink(4.6, 2.1, 0.32), far: this.ink(1.5, 0.62, 0.1), gone: this.ink(0.5, 0.05, 0.03), took: this.ink(0.24, 0.8, 0.42) };
+  private lights = { next: this.ink(4.6, 2.1, 0.32), far: this.ink(1.5, 0.62, 0.1), gone: this.ink(0.5, 0.05, 0.03), took: new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }) };
+  /** The next hoop shows through whatever is in front of it. */
+  private faint = new T.MeshBasicMaterial({ color: new T.Color(0.5, 0.22, 0.03), transparent: true, blending: T.AdditiveBlending, depthTest: false, depthWrite: false, fog: false });
   private lamps: T.Mesh[] = []; private lampInk = { off: this.ink(0.06, 0.02, 0.02), red: this.ink(5, 0.35, 0.15), green: this.ink(0.5, 5, 0.9) };
   private streaks = new Streaks(220); private puffs = new Puffs(260);
   private hot = new Map<DogId, T.Color>([['guarddog', new T.Color(2.6, 1.7, 0.7)], ['rover', new T.Color(4.5, 2.6, 0.3)], ['hotdog', new T.Color(3, 1.1, 0.2)], ['k9', new T.Color(1.2, 2.6, 4.6)], ['dogbreath', new T.Color(0.35, 1.7, 0.35)]]);
@@ -90,7 +104,7 @@ export class Raceway {
   private pulse = uniform(0);
   private run: RaceRun | null = null;
   private lastTime = 0;
-  private look = { x: 0, y: 1.5, roll: 0, fov: 74, jolt: 0, wobble: 0 };
+  private look = { x: 0, y: 1.5, roll: 0, fov: 74, jolt: 0, way: 0, gun: 0 };
   private dust = Array.from({ length: 46 }, (_, i) => { const r = new Rng(300 + i); return { x: r.next() * 2 - 1, y: r.next() * 2 - 1, s: r.next() * 46 }; });
 
   constructor() {
@@ -100,7 +114,7 @@ export class Raceway {
     Object.assign(key.shadow.camera, { left: -5, right: 5, top: 9, bottom: -5, near: 0.5, far: 22 });
     scene.add(this.sky, key, key.target, this.jets, this.flash, this.streaks.mesh, this.puffs.mesh, this.stands, this.outside, this.core);
     this.fabric = [new T.MeshStandardMaterial({ map: paintUndies(), side: T.DoubleSide, roughness: 1, emissive: 0x40352c }), ...[0xe8e4da, 0x5f6f8f, 0x8a8472].map((c) => new T.MeshStandardMaterial({ color: c, side: T.DoubleSide, roughness: 1, emissive: new T.Color(c).multiplyScalar(0.12) }))];
-    this.pants = new T.Mesh(shorts(0.86, 0.6), this.fabric[0]); this.pants.castShadow = true;
+    this.pants = new T.Mesh(boxers(0.62, 0.6), this.fabric[0]); this.pants.castShadow = true;
   }
 
   private ink(r: number, g: number, b: number): T.MeshBasicMaterial { return new T.MeshBasicMaterial({ color: new T.Color(r, g, b) }); }
@@ -174,14 +188,14 @@ export class Raceway {
 
   private begin(run: RaceRun): void {
     this.furnish();
-    this.run = run; this.lastTime = run.time; Object.assign(this.look, { x: 0, y: 1.5, roll: 0, jolt: 0, wobble: 0 });
+    this.run = run; this.lastTime = run.time; Object.assign(this.look, { x: 0, y: 1.5, roll: 0, jolt: 0, way: 0, gun: 0 });
     for (const t of [...this.things, ...this.rings.map((r) => ({ mesh: r.group }))]) { t.mesh.removeFromParent(); t.mesh.traverse((o) => { if (o instanceof T.Mesh && o.userData.mine) o.geometry.dispose(); }); }
     for (const b of this.bots) b.group.removeFromParent();
     this.own?.group.removeFromParent();
     for (const d of this.pack.values()) d.group.removeFromParent();
     this.own = this.kennel.drone(run.dog); this.scene.add(this.own.group); this.own.frame.add(this.pants); this.pants.visible = false;
     this.pack = new Map(run.rivals.map((r) => { const d = this.kennel.drone(r.dog); this.scene.add(d.group); return [r.dog, d]; }));
-    for (const [dog, m] of this.packs) stand(m, DOCK, run.slotOf(dog), 0.84);
+    for (const [dog, m] of this.packs) { stand(m, DOCK, run.slotOf(dog), 0.84); m.rotateY(Math.PI); } // their good side toward the photographer
     this.rings = run.hoops.map((h) => this.ring(h, RACE[run.level].hoop));
     for (const w of this.walkers) { w.h = null; w.person.body.visible = false; }
     this.things = run.hazards.filter((h) => h.kind !== 'crew').map((h) => this.thing(h));
@@ -190,11 +204,11 @@ export class Raceway {
   }
 
   private ring(h: Hoop, wide: number): Ring {
-    const group = new T.Group(), r = wide + 0.2, light = new T.Mesh(new T.TorusGeometry(r, 0.035, 8, 56), this.lights.far), b = new Batch(), arc = (r0: number, r1: number, a0: number, a1: number, thick: number) => plate([...Array.from({ length: 6 }, (_, i) => { const a = mix1(a0, a1, i / 5); return { x: Math.cos(a) * r1, y: Math.sin(a) * r1 }; }), ...Array.from({ length: 6 }, (_, i) => { const a = mix1(a1, a0, i / 5); return { x: Math.cos(a) * r0, y: Math.sin(a) * r0 }; })], thick, 0, 0.012);
+    const group = new T.Group(), r = wide + 0.12, light = new T.Mesh(new T.TorusGeometry(r, 0.035, 8, 72), this.lights.far), ghost = new T.Mesh(light.geometry, this.faint), b = new Batch(), arc = (r0: number, r1: number, a0: number, a1: number, thick: number) => plate([...Array.from({ length: 6 }, (_, i) => { const a = mix1(a0, a1, i / 5); return { x: Math.cos(a) * r1, y: Math.sin(a) * r1 }; }), ...Array.from({ length: 6 }, (_, i) => { const a = mix1(a1, a0, i / 5); return { x: Math.cos(a) * r0, y: Math.sin(a) * r0 }; })], thick, 0, 0.012);
     for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + TAU / 8; b.add(RUBBER, arc(r - 0.02, r + 0.13, a - 0.34, a + 0.34, 0.16)); b.add(STRIPE, arc(r + 0.13, r + 0.17, a - 0.2, a + 0.2, 0.12)); b.add(STEEL, arc(r - 0.05, r + 0.02, a - 0.08, a + 0.08, 0.2)); }
     const body = this.solid(b); body.userData.mine = light.userData.mine = true; body.castShadow = false;
-    group.add(body, light); stand(group, h.s, h.x, h.y); this.scene.add(group);
-    return { h, group, light };
+    ghost.renderOrder = 7; group.add(body, light, ghost); stand(group, h.s, h.x, h.y); this.scene.add(group);
+    return { h, group, light, ghost };
   }
 
   /** What is in the way, built to the size it has in this race. */
@@ -244,14 +258,14 @@ export class Raceway {
     if (run !== this.run) this.begin(run);
     const t = run.time, step = Math.max(0, t - this.lastTime), { s, x, y } = run;
     this.lastTime = t;
-    this.ship!.show(s, FAR + 4);
+    this.ship!.show(s, FAR + 4, run.finishedAt === null ? 9 : 80);
     this.streaks.clear(); this.puffs.clear();
     this.mood(s, x, y);
     this.pulse.value = Math.sin(t * 3.1) * 0.5 + 0.5;
     // Drones: they lean into where they go, nose down when they are fast.
     this.fly(this.own!, s, x, y, run.vx, run.vy, run.speed, t, 0, still);
     this.wear(run, t);
-    for (const r of run.rivals) { const o = this.pack.get(r.dog)!, near = r.s - s; o.group.visible = near > -7 && near < FAR && this.at(this.a, r.s, r.x, r.y).distanceTo(this.camera.position) > 1.35; if (!o.group.visible) continue; const v = (o.group.userData.v ??= { x: r.x, y: r.y, vx: 0, vy: 0 }) as { x: number; y: number; vx: number; vy: number }; if (step > 0) { v.vx = mix1(v.vx, (r.x - v.x) / step, 0.2); v.vy = mix1(v.vy, (r.y - v.y) / step, 0.2); v.x = r.x; v.y = r.y; } this.fly(o, r.s, r.x, r.y, v.vx, v.vy, r.speed, t, r.phase + 1, still); if (t < r.slippedAt + 0.7) this.crash(r.s, r.x, r.y, t - r.slippedAt, r.phase); }
+    for (const r of run.rivals) { const o = this.pack.get(r.dog)!, near = r.s - s; o.group.visible = near > (run.finishedAt === null ? -7 : -40) && near < FAR && this.at(this.a, r.s, r.x, r.y).distanceTo(this.camera.position) > 1.35; if (!o.group.visible) continue; const lane = this.aside(run, r, near); if (lane === null) { o.group.visible = false; continue; } const v = (o.group.userData.v ??= { x: r.x, y: r.y, vx: 0, vy: 0 }) as { x: number; y: number; vx: number; vy: number }; if (step > 0) { v.vx = mix1(v.vx, (r.x - v.x) / step, 0.2); v.vy = mix1(v.vy, (r.y - v.y) / step, 0.2); v.x = r.x; v.y = r.y; } this.fly(o, r.s, lane, r.y, v.vx, v.vy, r.speed, t, r.phase + 1, still); if (t < r.slippedAt + 0.7) this.crash(r.s, r.x, r.y, t - r.slippedAt, r.phase); }
     this.showRings(run, t); this.showThings(run, t, still); this.showBots(run, t); this.showPeople(run, t);
     for (const o of this.fixed) o.visible = Math.abs((o.userData.s as number) - s) < 40;
     this.lamps.forEach((m, i) => { const lit = t >= GO ? 'green' : t >= LAMPS[[0, 1, 2, 1, 0][i]] ? 'red' : 'off'; m.material = this.lampInk[lit]; });
@@ -269,15 +283,24 @@ export class Raceway {
     const here = deckAt(s), i = DECKS.indexOf(here), ahead = s > here.to - 5 && DECKS[i + 1] ? DECKS[i + 1] : null, behind = s < here.from + 5 && DECKS[i - 1] ? DECKS[i - 1] : null, other = ahead ?? behind, k = other ? 0.5 * (1 - Math.min(1, (ahead ? here.to - s : s - here.from) / 5)) : 0, a = MOODS[here.id], b = other ? MOODS[other.id] : a, c = new T.Color();
     this.sky.color.setHex(a.sky).lerp(c.setHex(b.sky), k); this.sky.groundColor.setHex(a.ground).lerp(c.setHex(b.ground), k); this.sky.intensity = mix1(a.soft, b.soft, k);
     this.key.color.setHex(a.key).lerp(c.setHex(b.key), k); this.key.intensity = mix1(a.hard, b.hard, k) * 0.55; this.haze.color.setHex(a.fog).lerp(c.setHex(b.fog), k); (this.scene.background as T.Color).copy(this.haze.color).multiplyScalar(0.5);
-    this.at(this.key.position, s + 1.5, x * 0.5 - 1.6, y * 0.4 + 9); this.at(this.key.target.position, s + 3, x * 0.5, y * 0.4 - 1);
+    const turned = this.run && this.run.finishedAt !== null ? smooth(0, 1.2, this.run.time - this.run.finishedAt) : 0; // at the finish the light comes from the camera's side
+    this.at(this.key.position, s + 1.5 + turned * 5, x * 0.5 - 1.6, y * 0.4 + 9 - turned * 2.5); this.at(this.key.target.position, s + 3 - turned * 3, x * 0.5, y * 0.4 - 1);
   }
 
   private fly(o: Drone, s: number, x: number, y: number, vx: number, vy: number, speed: number, t: number, phase: number, still: boolean): void {
     stand(o.group, s, x, y); const { frame, gun } = o, k = Math.min(1, speed / 12), idle = still ? 0 : 1 - k, bend = spot(s).bend * speed * 0.09;
     const roll = Math.max(-0.75, Math.min(0.75, -vx * 0.105 - bend)), pitch = -0.3 * k + Math.max(-0.35, Math.min(0.35, vy * 0.05)), yaw = Math.max(-0.3, Math.min(0.3, -vx * 0.045));
     frame.rotation.set(pitch, yaw, roll, 'YXZ'); frame.position.set(0, idle * 0.03 * Math.sin(t * 2.7 + phase) + (still ? 0 : 0.008 * Math.sin(t * 43 + phase)), 0);
-    gun.rotation.set(-pitch * 0.8, -yaw * 0.6 + idle * 0.12 * Math.sin(t * 1.3 + phase), -roll * 0.35);
+    gun.rotation.set(-pitch * 0.8, (o === this.own ? this.look.gun : 0) - yaw * 0.6 + idle * 0.12 * Math.sin(t * 1.3 + phase), -roll * 0.35);
     o.thrust = 0.55 + 0.55 * k + (o === this.own ? this.run!.rush * 0.5 : 0.1);
+  }
+
+  /** Where a rival is shown. Nobody flies between you and the camera: they pass beside you, or are not there for a moment. */
+  private aside(run: RaceRun, r: { x: number; s: number }, near: number): number | null {
+    const k = run.flying ? smooth(-3.6, -2.6, near) * (1 - smooth(-0.3, 0.7, near)) : 0, dx = r.x - run.x;
+    if (!k || Math.abs(dx) > 1.3) return r.x;
+    const wall = deckAt(r.s).half - 0.5, x = Math.max(-wall, Math.min(wall, r.x + (Math.sign(dx) || 1) * (1.3 - Math.abs(dx)) * k));
+    return k > 0.5 && Math.abs(x - run.x) < 0.8 ? null : x;
   }
 
   /** Somebody's underpants. */
@@ -285,17 +308,18 @@ export class Raceway {
     const on = !run.undressed, since = run.dressedUntil - t, { pants } = this; pants.visible = on;
     if (!on) return;
     const off = smooth(0.45, 0, since); // the wind gets under them at last
-    pants.position.set(off * 0.5, 0.17 + off * 1.3, -0.24 + off * 2.2); pants.rotation.set(-1.18 + Math.sin(t * 17) * 0.07 + off * 2.4, Math.sin(t * 11) * 0.05, Math.PI + 0.12 + off * 1.5);
+    const flap = Math.sin(t * 19) * 0.06; pants.scale.set(1 + flap, 1 + flap * 0.7, 1 - flap * 1.5);
+    pants.position.set(off * 0.5, 0.03 + off * 1.3, -0.3 + off * 2.2); pants.rotation.set(-1.4 + Math.sin(t * 13) * 0.06 + off * 2.4, Math.sin(t * 11) * 0.06, 0.06 + off * 1.5);
   }
 
   private showRings(run: RaceRun, t: number): void {
     const next = run.hoops.find((h) => h.took === null);
-    for (const { h, group, light } of this.rings) {
-      const ahead = h.s - run.s, since = t - h.at, flash = h.took !== null && h.took !== 'missed'; group.visible = ahead > -6 && ahead < FAR && !(flash && since > 0.4);
+    for (const { h, group, light, ghost } of this.rings) {
+      const ahead = h.s - run.s, since = t - h.at, flash = h.took !== null && h.took !== 'missed'; group.visible = ahead > -6 && ahead < FAR && !(flash && since > 0.3); ghost.visible = h === next && ahead < 34;
       if (!group.visible) continue;
       light.material = flash ? this.lights.took : h.took ? this.lights.gone : h === next ? this.lights.next : this.lights.far;
-      group.scale.setScalar(flash ? 1 + since * 0.9 : h === next ? 1 + 0.018 * Math.sin(t * 9) : 1); (group.children[0] as T.Mesh).visible = !flash;
-      if (flash && since < 0.4) { const k = 1 - since / 0.4, n = h.took === 'perfect' ? 16 : 7; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + h.id, r0 = 0.9 + since * 3, r1 = r0 + 0.5; this.at(this.a, h.s + since * 4, h.x + Math.cos(a) * r0, h.y + Math.sin(a) * r0); this.at(this.b, h.s + since * 4 - 0.6, h.x + Math.cos(a) * r1, h.y + Math.sin(a) * r1); this.streaks.add(this.a, this.b, 0.03, this.camera.position, 0.35 * k, 1.15 * k, 0.6 * k); } }
+      group.scale.setScalar(flash ? 1 + since * 0.9 : h === next ? 1 + 0.018 * Math.sin(t * 9) : 1); (group.children[0] as T.Mesh).visible = !flash; if (flash) this.lights.took.color.setRGB(0.1, 0.75, 0.32).multiplyScalar(Math.max(0, 1 - since / 0.2) ** 1.5); light.visible = !flash || since < 0.2;
+      if (flash && since < 0.3) { const k = 1 - since / 0.3, n = h.took === 'perfect' ? 16 : 7; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + h.id, r0 = 0.9 + since * 3, r1 = r0 + 0.5; this.at(this.a, h.s + since * 4, h.x + Math.cos(a) * r0, h.y + Math.sin(a) * r0); this.at(this.b, h.s + since * 4 - 0.6, h.x + Math.cos(a) * r1, h.y + Math.sin(a) * r1); this.streaks.add(this.a, this.b, 0.03, this.camera.position, 0.35 * k, 1.15 * k, 0.6 * k); } }
       if (h === next && ahead > 0) { this.at(this.a, h.s, h.x, h.y); this.puffs.add(this.a, 3.4, this.camera.quaternion, 0.2, 0.085, 0.012); }
     }
   }
@@ -321,8 +345,8 @@ export class Raceway {
   }
   /** Four corners that close around the bot it takes aim at. */
   private sight(d: Dummy, k: number): void {
-    const w = mix1(1.1, 0.5, k), h = mix1(1.5, 1.05, k), blink = k > 0.95 ? 1.4 : 1, m = 1;
-    for (const [q, p] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.at(this.a, d.s - 0.4, d.x + q * w, d.y + m + p * h); this.at(this.b, d.s - 0.4, d.x + q * (w - 0.28), d.y + m + p * h); this.at(this.c, d.s - 0.4, d.x + q * w, d.y + m + p * (h - 0.28)); this.streaks.add(this.a, this.b, 0.06, this.camera.position, 4 * blink, 0.5, 0.2); this.streaks.add(this.a, this.c, 0.06, this.camera.position, 4 * blink, 0.5, 0.2); }
+    const w = mix1(1.1, 0.5, k), h = mix1(1.5, 1.05, k), blink = 1 - k * 0.9, m = 1;
+    for (const [q, p] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.at(this.a, d.s - 0.4, d.x + q * w, d.y + m + p * h); this.at(this.b, d.s - 0.4, d.x + q * (w - 0.28), d.y + m + p * h); this.at(this.c, d.s - 0.4, d.x + q * w, d.y + m + p * (h - 0.28)); this.streaks.add(this.a, this.b, 0.09, this.camera.position, 3.2, blink * 2.6, blink * 2.4); this.streaks.add(this.a, this.c, 0.09, this.camera.position, 3.2, blink * 2.6, blink * 2.4); }
   }
 
   private showPeople(run: RaceRun, t: number): void {
@@ -334,7 +358,7 @@ export class Raceway {
     const taken = new Set<Person>();
     for (const p of this.folk) p.body.visible = false;
     for (const f of this.crowd) {
-      const ahead = f.s - run.s; if (ahead < -7 || ahead > 46 || taken.has(f.person)) continue; taken.add(f.person);
+      const ahead = f.s - run.s; if (ahead < (run.finishedAt === null ? -7 : -20) || ahead > 46 || taken.has(f.person)) continue; taken.add(f.person);
       const { person } = f; person.body.visible = true; stand(person.body, f.s, f.x, f.y); person.body.rotateY(-f.turn + (f.mood === 'salute' ? 0 : Math.max(-0.7, Math.min(0.7, ahead * 0.06)) * -Math.sign(f.x)));
       const wild = f.mood === 'cheer' || (f.mood === 'watch' && Math.abs(ahead) < 7 && run.opened); if (f.mood === 'salute' && !(run.phase === 'done' && f.s > DOCK)) person.salute(); else if (wild || f.s > DOCK) person.cheer(t * 0.8 + f.s); else { person.salute(); person.stroll(Math.PI / 2, false); }
     }
@@ -344,13 +368,14 @@ export class Raceway {
   private film(run: RaceRun, dt: number, step: number, still: boolean): void {
     const { look } = this, t = run.time, r = room(run.s), d = deckAt(run.s), follow = (k: number) => 1 - Math.exp(-(step || 0) * k);
     if (step === 0 && dt === 0) { look.x = run.x; look.y = run.y; }
-    look.x = mix1(look.x, run.x, follow(9)); look.y = mix1(look.y, run.y, follow(8)); look.jolt *= Math.exp(-dt * 6); if (run.bumpedAt > t - step - 1e-6 && step > 0) look.jolt = 1;
+    look.x = mix1(look.x, run.x, follow(9)); look.y = mix1(look.y, run.y, follow(8)); look.way = mix1(look.way, run.lineAt(run.s + 11).x, follow(3.5)); look.jolt *= Math.exp(-dt * 6); if (run.bumpedAt > t - step - 1e-6 && step > 0) look.jolt = 1;
     look.roll = mix1(look.roll, still ? 0 : Math.max(-0.12, Math.min(0.12, -run.vx * 0.012 - spot(run.s).bend * run.speed * 0.022)), follow(5));
-    const rush = run.flying ? run.rush : 0; look.fov = mix1(look.fov, 74 + (still ? 0 : rush * 13), follow(3.5) || (t < 0.1 ? 1 : 0)); this.aim();
+    const rush = run.flying ? run.rush : 0; look.gun = mix1(look.gun, run.flying && !run.mark && t > (run.shots.at(-1)?.at ?? -9) + 0.7 ? 0.42 : 0, follow(7)); // at ease, you see what it carries
+    look.fov = mix1(look.fov, 74 + (still ? 0 : rush * 13), follow(3.5) || (t < 0.1 ? 1 : 0)); this.aim();
     const back = 2.75 + rush * 0.35, wall = d.half - 0.35, cx = Math.max(-wall, Math.min(wall, look.x * 0.86)), cy = Math.max(d.floor + 0.5, Math.min(d.ceil - 0.3, look.y + 0.78));
-    let eye = { s: run.s - back, x: cx, y: Math.min(cy, r.high + 0.6) }, to = { s: run.s + 6.5, x: look.x * 0.93, y: look.y + 0.12 };
-    const ends = run.finishedAt === null ? 0 : smooth(0, 1.5, t - run.finishedAt); // it lands on its backpack, and that is what you look at
-    if (ends) { eye = { s: mix1(eye.s, DOCK - 2.55, ends), x: mix1(eye.x, -0.85, ends), y: mix1(eye.y, 1.95, ends) }; to = { s: mix1(to.s, DOCK, ends), x: mix1(to.x, 0, ends), y: mix1(to.y, 1.36, ends) }; }
+    let eye = { s: run.s - back, x: cx, y: Math.min(cy, r.high + 0.6) }, to = { s: run.s + 6.5, x: mix1(look.x * 0.93, look.way, 0.3), y: look.y - 0.32 };
+    const ends = run.finishedAt === null ? 0 : smooth(0, 1.7, t - run.finishedAt); // it lands on its backpack, and that is what you look at
+    if (ends) { const arc = Math.sin(ends * Math.PI); eye = { s: mix1(eye.s, DOCK + 2.5, ends), x: mix1(eye.x, 0.75, ends) + arc * 1.9, y: mix1(eye.y, 1.98, ends) + arc * 1.2 }; const see = Math.min(1, ends * 4); to = { s: mix1(to.s, run.s, see), x: mix1(to.x, run.x, see), y: mix1(to.y, run.y - 0.36, see) }; } // around it, to look it in the face
     const intro = still ? (t < 1.3 ? 1 : 0) : 1 - smooth(1.15, 2.75, t);
     if (intro) { // from one face to the next, then up and over
       const w = still ? 0.5 : smooth(-0.6, 1.9, t), side = mix1(-2.5, 1.7, w), front = { s: START + 2.6 - (1 - intro) * 0.6, x: side, y: 1.62 }, k = 1 - intro, over = Math.sin(k * Math.PI);
@@ -362,7 +387,7 @@ export class Raceway {
     const shake = still ? 0 : look.jolt * 0.09 + rush * 0.006;
     for (const c of [this.camera, this.monitorCamera]) {
       this.at(c.position, eye.s, eye.x + shake * Math.sin(t * 71), eye.y + shake * Math.sin(t * 93)); this.at(this.a, to.s, to.x, to.y);
-      const q = spot(run.s); c.up.set(-Math.sin(q.yaw) * Math.sin(q.pitch), Math.cos(q.pitch), Math.cos(q.yaw) * Math.sin(q.pitch)); c.lookAt(this.a); c.rotateZ(look.roll + shake * 0.4 * Math.sin(t * 57)); c.updateMatrixWorld();
+      const q = spot(run.s); c.up.set(-Math.sin(q.yaw) * Math.sin(q.pitch), Math.cos(q.pitch), Math.cos(q.yaw) * Math.sin(q.pitch)); c.lookAt(this.a); if (!intro && !ends) { c.updateMatrixWorld(); const at = this.at(this.b, run.s, run.x, run.y).project(c).x, tan = Math.tan((c.fov * Math.PI) / 360) * c.aspect, out = Math.max(0, Math.abs(at) - 0.44); if (out && Math.abs(at) < 4) c.rotateY(-Math.sign(at) * (Math.atan(Math.abs(at) * tan) - Math.atan(0.44 * tan))); } c.rotateZ(look.roll + shake * 0.4 * Math.sin(t * 57)); c.updateMatrixWorld();
     }
     this.at(this.jets.position, run.s + 0.1, run.x, run.y - 0.45); this.jets.intensity = 0.5 + rush * 0.7;
   }
@@ -375,9 +400,9 @@ export class Raceway {
     const aim = (i: number, out: T.Vector3) => this.at(out, shot.to[i].s - 0.15, shot.to[i].x, shot.to[i].y + 1.15), lit = Math.max(0, 1 - k / 0.3);
     if (lit) { this.flash.color.copy(hot); this.flash.position.copy(from); this.flash.intensity = 5 * lit; }
     if (dog === 'guarddog' && k < 0.34) for (let i = 0; i < 4; i++) { const q = (k - i * 0.055) / 0.11; if (q < 0 || q > 1.1) continue; aim(0, this.b); this.b.x += (r.next() - 0.5) * 0.5; this.b.y += (r.next() - 0.5) * 0.7; this.a.lerpVectors(from, this.b, Math.max(0, q - 0.35)); this.c.lerpVectors(from, this.b, Math.min(1, q)); this.streaks.add(this.a, this.c, 0.07, eye, 5, 3.2, 1.2); this.puffs.add(from, 0.4 + r.next() * 0.35, face, 3, 1.7, 0.6); if (q > 0.85) this.puffs.add(this.b, 0.5, face, 3, 1.8, 0.8); }
-    else if (dog === 'rover' && k < 0.36) { aim(0, this.b); const p = 1 - (k / 0.36) ** 2; this.streaks.add(from, this.b, 0.09, eye, 6 * p, 4.6 * p, 2 * p); this.streaks.add(from, this.b, 0.4, eye, 1.1 * p, 0.55 * p, 0.05 * p); this.puffs.add(this.b, 1.2 * p, face, 5, 2.8, 0.5); this.puffs.add(from, 0.5, face, 4 * p, 2.4 * p, 0.4 * p); }
+    else if (dog === 'rover' && k < 0.36) { aim(0, this.b); const p = 1 - (k / 0.36) ** 2; this.streaks.add(from, this.b, 0.09, eye, 6 * p, 4.6 * p, 2 * p); this.streaks.add(from, this.b, 0.4, eye, 1.1 * p, 0.55 * p, 0.05 * p); this.puffs.add(this.b, 0.7 * p, face, 4, 2.2, 0.4); this.puffs.add(from, 0.16, face, 3 * p, 1.8 * p, 0.3 * p); }
     else if (dog === 'hotdog' && k < 0.85) { aim(0, this.b); for (let i = 0; i < 46; i++) { const born = (i / 46) * 0.4, age = k - born, a = r.next(), b = r.next(), q = age / 0.32; if (age < 0 || q > 1.15) continue; this.a.lerpVectors(from, this.b, q); const w = 0.1 + q * 0.75; this.a.x += (a - 0.5) * w; this.a.y += (b - 0.4) * w; const p = (1.15 - q) * 0.8; this.puffs.add(this.a, 0.22 + q * 0.95, face, 2.6 * p, (1.25 - q * 0.75) * p, (0.4 - q * 0.36) * p); } if (k > 0.2) for (let i = 0; i < 10; i++) { const q = (k * 1.8 + r.next()) % 1; this.puffs.add(this.a.set(this.b.x + (r.next() - 0.5) * 0.7, this.b.y - 0.9 + q * 1.7, this.b.z + (r.next() - 0.5) * 0.3), 0.7 * (1 - q * 0.6), face, 1.8 * (1 - q), 0.65 * (1 - q), 0.08 * (1 - q)); } }
-    else if (dog === 'k9' && k < 0.4) { const p = (1 - k / 0.4) * (0.75 + 0.25 * Math.sin(k * 160)), jump = new Rng(Math.floor(t * 24) + 5); let last = from.clone(); shot.to.forEach((_, i) => { const end = aim(i, v3()), n = 9; for (let j = 1; j <= n; j++) { const q = last.clone().lerp(end, 1 / (n - j + 1)); if (j < n) q.add(this.c.set(jump.next() - 0.5, jump.next() - 0.5, jump.next() - 0.5).multiplyScalar(0.55)); this.streaks.add(last, q, 0.07, eye, 3 * p, 5 * p, 8 * p); this.streaks.add(last, q, 0.42, eye, 0.12 * p, 0.45 * p, 1.2 * p); if (j % 3 === 1) this.streaks.add(q, this.a.copy(q).add(this.c.set(jump.next() - 0.5, jump.next() - 0.5, jump.next() - 0.5).multiplyScalar(1.1)), 0.035, eye, 1.5 * p, 3 * p, 5 * p); last = q; } this.puffs.add(end, 1.5, face, 0.6 * p, 1.6 * p, 3 * p); }); }
+    else if (dog === 'k9' && k < 0.4) { const p = (1 - k / 0.4) * (0.75 + 0.25 * Math.sin(k * 160)), jump = new Rng(Math.floor(t * 24) + 5); let last = from.clone(); shot.to.forEach((_, i) => { const end = aim(i, v3()), n = 9; for (let j = 1; j <= n; j++) { const q = last.clone().lerp(end, 1 / (n - j + 1)); if (j < n) q.add(this.c.set(jump.next() - 0.5, jump.next() - 0.5, jump.next() - 0.5).multiplyScalar(0.55)); this.streaks.add(last, q, 0.07, eye, 3 * p, 5 * p, 8 * p); this.streaks.add(last, q, 0.42, eye, 0.12 * p, 0.45 * p, 1.2 * p); if (j % 3 === 1) this.streaks.add(q, this.a.copy(q).add(this.c.set(jump.next() - 0.5, jump.next() - 0.5, jump.next() - 0.5).multiplyScalar(1.1)), 0.035, eye, 1.5 * p, 3 * p, 5 * p); last = q; } this.puffs.add(end, 0.9, face, 0.4 * p, 1 * p, 2 * p); }); }
     else if (dog === 'dogbreath') { aim(0, this.b); for (let i = 0; i < 40; i++) { const born = (i / 40) * 0.35, age = k - born, a = r.next(), b = r.next(), q = Math.min(1, age / 0.4), late = age / 0.95; if (age < 0 || late > 1) continue; this.a.lerpVectors(from, this.b, 1 - (1 - q) ** 2); const w = 0.12 + q * 1.3 + late * 0.8; this.a.x += (a - 0.5) * w; this.a.y += (b - 0.45) * w; const p = (1 - late) * 0.3; this.puffs.add(this.a, 0.3 + q * 1.3 + late, face, 0.28 * p, 1.1 * p, 0.22 * p); } }
   }
 

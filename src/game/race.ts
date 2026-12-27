@@ -69,6 +69,15 @@ const KINDS: Record<DeckId, HazardKind[]> = {
   kennel: [], ready: [], hall: ['crew', 'panel', 'shutter', 'crew'], mess: ['crew', 'stack', 'crew', 'crate'], duct: ['fan', 'shutter', 'fan', 'panel'],
   hangar: ['crate', 'stack', 'crate', 'shutter'], bunks: ['laundry', 'crew', 'laundry', 'stack'], reactor: ['panel', 'shutter', 'stack', 'panel'],
 };
+/** How much of each deck is taken by what stands along its walls: beds, tables. */
+const CLUTTER: Partial<Record<DeckId, { side: number; low: number }>> = { kennel: { side: 0.6, low: 0 }, hall: { side: 0.35, low: 0 }, mess: { side: 0.7, low: 0.3 }, bunks: { side: 0.7, low: 0 } };
+/** Where the middle of a ring of that size can be. */
+function fit(s: number, r: number): { x: number; low: number; high: number } {
+  let x = 9, low = -9, high = 9;
+  for (const d of [deckAt(s - 1.2), deckAt(s + 1.2)]) { const c = CLUTTER[d.id]; x = Math.min(x, d.half - (c?.side ?? 0) - r); low = Math.max(low, d.floor + (c?.low ?? 0) + r); high = Math.min(high, d.ceil - 0.25 - r); }
+  const mid = (low + high) / 2;
+  return { x: Math.max(0, x), low: Math.min(low, mid), high: Math.max(high, mid) };
+}
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const ease = (k: number) => k * k * (3 - 2 * k);
 
@@ -357,9 +366,10 @@ export class RaceRun {
     if (kind === 'stack') y = Math.max(y, mid + 0.1);
     if (kind === 'panel' || kind === 'laundry') { const side = Math.sign(x) || 1; x = side * Math.max(Math.abs(x), Math.min(inside.x, 0.55)); }
     if (kind === 'fan') { x = 0; y = BLADE.middle; }
+    if (kind === null) { const f = fit(s, RACE[this.level].hoop + 0.36); x = clamp(x, -f.x, f.x); y = clamp(y, f.low, f.high); } // the whole ring, and not half of it in a wall
     return { kind, x, y };
   }
 }
 
 /** How high a drone sits on its backpack. */
-export const DOCKED = 1.62;
+export const DOCKED = 1.88;

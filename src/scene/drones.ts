@@ -7,7 +7,7 @@ import { Batch, coating, type Coat } from './paint';
 // The five Guard Dogs and their backpacks. One meter is one unit, nose toward -z, and zero is the middle of the drone.
 
 type P3 = [number, number, number];
-const CHAR: Coat = { hex: 0x2c2e31, rough: 0.5, metal: 0.35, worn: 0.75 }, DARK: Coat = { hex: 0x17181a, rough: 0.55, metal: 0.3, worn: 0.5 }, PIT: Coat = { hex: 0x050506, rough: 0.8, metal: 0, worn: 0 };
+const CHAR: Coat = { hex: 0x3a3d41, rough: 0.5, metal: 0.35, worn: 0.75 }, DARK: Coat = { hex: 0x17181a, rough: 0.55, metal: 0.3, worn: 0.5 }, PIT: Coat = { hex: 0x050506, rough: 0.8, metal: 0, worn: 0 };
 const PALE: Coat = { hex: 0xb9bcb8, rough: 0.42, metal: 0.5, worn: 0.3 }, STEEL: Coat = { hex: 0x9a9f9f, rough: 0.28, metal: 0.95, worn: 0.2 }, GOLD: Coat = { hex: 0xc28a2e, rough: 0.28, metal: 0.95, worn: 0.3 }, AMBER: Coat = { hex: 0xb8761a, rough: 0.55, metal: 0.1, worn: 0.4 }, GLASS: Coat = { hex: 0x04060a, rough: 0.08, metal: 0.2, worn: 0 };
 const lamp = (hex: number, glow: number): Coat => ({ hex, glow, rough: 0.6, metal: 0, worn: 0 });
 
@@ -45,9 +45,9 @@ function airframe(b: Batch, dog: DogId): void {
   b.add(color, block(0, 0.103, -0.2, 0.2, 0.012, 0.045, 0.004), ...both((s) => [slab(flip(s, [[0.055, -0.13], [0.1, -0.13], [0.1, 0], [0.055, 0.05]]), 0.103, 0.012, 0.004)]));
   b.add(CHAR, block(0, 0.105, 0.17, 0.13, 0.03, 0.13, 0.012)); // where the backpack takes hold of it
   b.add(STEEL, ...both((s) => [block(s * 0.045, 0.125, 0.17, 0.02, 0.02, 0.09, 0.005)]));
-  // The back: vents, two lamps in its own color, and a plate for its number.
+  // The back: vents, a bar of light in its own color, and a plate for its number.
   b.add(DARK, block(0, 0.02, 0.335, 0.2, 0.085, 0.03, 0.01)); b.add(PIT, ...[-0.012, 0.012, 0.036].map((y) => block(0, 0.004 + y, 0.352, 0.1, 0.01, 0.006, 0.001)));
-  b.add(lamp(own.lamp, 4.5), ...both((s) => [block(s * 0.075, 0.02, 0.353, 0.026, 0.05, 0.01, 0.003)]));
+  b.add(lamp(own.lamp, 3.4), block(0, 0.052, 0.352, 0.17, 0.013, 0.01, 0.003));
   // The face.
   const face = (o: [number, number][], z: number, thick: number, bevel: number) => plate(o.map(([x, y]) => ({ x: -x, y })), thick, 0, bevel).rotateY(Math.PI).translate(0, 0, z);
   b.add(CHAR, face([[-0.215, -0.035], [-0.165, -0.075], [0.165, -0.075], [0.215, -0.035], [0.215, 0.045], [0.165, 0.09], [-0.165, 0.09], [-0.215, 0.045]], -0.33, 0.05, 0.014));
@@ -140,7 +140,7 @@ function flame(): T.MeshBasicNodeMaterial {
 function flames(): T.BufferGeometry {
   const at: number[] = [], strip: number[] = [], SIDES = 14, RINGS = 5, LONG = 0.19;
   for (const [x, y, z] of ENGINES) for (let j = 0; j < RINGS; j++) for (let i = 0; i < SIDES; i++) {
-    const c = (a: number, d: number) => { const w = (a / SIDES) * 2 * Math.PI, r = 0.036 * (1 + 0.25 * Math.sin(d * Math.PI)) * (1 - d * 0.72); at.push(x + Math.cos(w) * r, y - 0.2 - d * LONG - NOZZLE, z + Math.sin(w) * r); strip.push(d, a / SIDES); };
+    const c = (a: number, d: number) => { const w = (a / SIDES) * 2 * Math.PI, r = 0.033 * (1 + 0.2 * Math.sin(d * Math.PI)) * (1 - d * 0.72); at.push(x + Math.cos(w) * r, y - 0.155 - d * LONG - NOZZLE, z + Math.sin(w) * r); strip.push(d, a / SIDES); };
     const [d0, d1] = [j / RINGS, (j + 1) / RINGS];
     c(i, d0); c(i, d1); c(i + 1, d1); c(i, d0); c(i + 1, d1); c(i + 1, d0);
   }
@@ -188,7 +188,7 @@ export class Drone {
     this.frame.add(body, number, this.gun, this.fire); this.group.add(this.frame);
   }
   /** How hard the engines work, 0 to 1.5 or so. */
-  set thrust(v: number) { this.fire.visible = v > 0.02; this.fire.scale.set(0.8 + 0.25 * v, 0.25 + v, 0.8 + 0.25 * v); }
+  set thrust(v: number) { this.fire.visible = v > 0.02; this.fire.scale.y = 0.25 + v; } // only longer: they stay in their nozzles
   muzzle(out = new T.Vector3()): T.Vector3 { return this.gun.localToWorld(out.set(...MUZZLE[this.dog])); }
 }
 
