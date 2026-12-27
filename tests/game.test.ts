@@ -18,6 +18,7 @@ const PLAN: [string, string, string, number][] = [
   ['Orbital 120mm HE Barrage', 'red', '→→↓←→↓', 180], // these two are not in the plan: from the Helldivers Wiki
   ['Orbital Napalm Barrage', 'red', '→→↓←→↑', 240],
   ['Orbital 380mm HE Barrage', 'red', '→↓↑↑←↓↓', 240],
+  ['Orbital Gas Strike', 'red', '→→↓→', 75], // not in the plan: from the Helldivers Wiki
   ['Orbital EMS Strike', 'red', '→→←↓', 75], // not in the plan: from the Helldivers Wiki
   ['Orbital Confetti', 'red', '→↓↓↑↑↓↓↑↑', 80], // the same
   ['Orbital Smoke Strike', 'red', '→→↓↑', 75],
@@ -79,7 +80,7 @@ describe('stratagem data', () => {
   it('has exactly the ones in the list above', () => expect(STRATAGEMS.length).toBe(PLAN.length));
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply',
-    'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'ems', 'orbitalsmoke', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500',
+    'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'airstrike', 'cluster', 'smoke', 'gas', 'bomb500',
     'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator',
     'shield', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines',
   ]));

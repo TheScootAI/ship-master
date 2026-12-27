@@ -369,6 +369,44 @@ export function fizz(on: boolean, burned: number): void {
   fizzing.filter.frequency.setTargetAtTime(2600 + burned * 3600, t, 0.1);
 }
 
+let drawing: { ctx: AudioContext; pump: GainNode; motor: OscillatorNode; air: GainNode; filter: BiquadFilterNode; wet: GainNode } | null = null;
+
+/** The pump on the hose, and what goes up it. Call it all the time. `draw` is how much gas (1 is an ordinary puff), and `haze` how much of it is in the room instead. */
+export function suction(on: boolean, draw: number, haze: number): void {
+  if (!ctx || (!on && !drawing)) return;
+  if (!drawing || drawing.ctx !== ctx) {
+    const pump = ctx.createGain(), motor = ctx.createOscillator(), low = ctx.createBiquadFilter(), air = ctx.createGain(), filter = ctx.createBiquadFilter(), wet = ctx.createGain(), depth = ctx.createGain(), gulp = ctx.createOscillator(), noise = ctx.createBufferSource(), buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    noise.buffer = buffer; noise.loop = true; pump.gain.value = air.gain.value = 0; wet.gain.value = 0.7; depth.gain.value = 0.3;
+    motor.type = 'sawtooth'; low.type = 'lowpass'; low.frequency.value = 420; filter.type = 'bandpass'; filter.Q.value = 1.1;
+    gulp.frequency.value = 9; gulp.connect(depth).connect(wet.gain);
+    motor.connect(low).connect(pump).connect(out); noise.connect(filter).connect(wet).connect(air).connect(out);
+    motor.start(); gulp.start(); noise.start();
+    drawing = { ctx, pump, motor, air, filter, wet };
+  }
+  const t = ctx.currentTime, loud = on && !muted ? 1 : 0;
+  drawing.pump.gain.setTargetAtTime(loud * 0.035, t, 0.1);
+  drawing.motor.frequency.setTargetAtTime(64 - Math.min(1, draw) * 14 - haze * 6, t, 0.08); // it works harder with something in it
+  drawing.air.gain.setTargetAtTime(loud * (0.02 + Math.min(1.6, draw) * 0.2), t, 0.05);
+  drawing.filter.frequency.setTargetAtTime(520 + Math.min(1.6, draw) * 900, t, 0.09);
+}
+
+/** What he does best. `size` is 1 for an ordinary one. Flapping air: a low buzz that is never quite steady, and wind over it. */
+function parp(size: number, at: number, len: number, pitch = 1): void {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime + at, o = ctx.createOscillator(), flap = ctx.createOscillator(), depth = ctx.createGain(), shape = ctx.createGain(), low = ctx.createBiquadFilter(), g = ctx.createGain(), base = (size > 2 ? 58 : 84 + Math.random() * 34) * pitch, steps = Math.ceil(len / 0.045), f = new Float32Array(steps + 1), v = new Float32Array(steps + 1);
+  for (let i = 0; i <= steps; i++) { const k = i / steps; f[i] = base * (1.15 - 0.42 * k + 0.16 * (Math.random() - 0.5) + (k > 0.86 ? 0.5 * (k - 0.86) / 0.14 : 0)); v[i] = 0.72 + 0.28 * Math.random(); }
+  o.type = 'sawtooth'; o.frequency.setValueCurveAtTime(f, t, len); flap.type = 'square'; flap.frequency.setValueAtTime(size > 2 ? 17 : 24, t); flap.frequency.linearRampToValueAtTime(size > 2 ? 11 : 15, t + len);
+  shape.gain.setValueCurveAtTime(v, t, len); depth.gain.value = 0.28; flap.connect(depth).connect(shape.gain);
+  low.type = 'lowpass'; low.Q.value = 5; low.frequency.setValueAtTime(900 * pitch, t); low.frequency.linearRampToValueAtTime(380 * pitch, t + len);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.min(0.42, 0.2 + 0.07 * size), t + 0.02); g.gain.setValueAtTime(Math.min(0.42, 0.2 + 0.07 * size), t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(low).connect(shape).connect(g).connect(into());
+  o.start(t); flap.start(t); o.stop(t + len + 0.02); flap.stop(t + len + 0.02);
+  rush(1700, 420, at, len * 1.1, 0.1 + 0.05 * size);
+}
+/** Something bubbles up inside him. */
+const gurgle = (at: number, len: number, level = 0.13): void => { for (let s = 0; s < len; s += 0.07 + 0.05 * Math.random()) { const f = 90 + 130 * Math.random() + 90 * (s / len); tone(f, f * 1.7, at + s, 0.07, 'sine', level * (0.6 + 0.4 * s / len)); } };
+
 let whining: { ctx: AudioContext; level: GainNode; fans: OscillatorNode[]; air: GainNode; filter: BiquadFilterNode } | null = null;
 
 /** Four small engines and the wind around them. Call it all the time. `speed` is in meters a second, and `wind` goes from 0 to 1. */
@@ -811,6 +849,26 @@ export function play(e: GameEvent, step = 0): void {
     case 'paid': case 'unpaid': // the printer feeds it out a line at a time, then the stamp comes down
       for (let i = 0; i < 6; i++) { rush(5200, 2600, i * 0.065, 0.05, 0.13); tone(390 + (i % 2) * 60, 380, i * 0.065, 0.045, 'square', 0.035); }
       rush(1500, 90, 0.66, 0.16, 0.6); return tone(e === 'paid' ? 130 : 88, 44, 0.66, 0.2, 'square', 0.24);
+    case 'sac-swells': return gurgle(0, 0.7);
+    case 'sac-blows': return parp(1, 0, 0.75 + Math.random() * 0.35, [1, 1.35, 0.8, 1.15, 1.6][step % 5]);
+    case 'gas-caught': return [392, 587].forEach((f, i) => tone(f, f * 1.03, i * 0.06, 0.12, 'triangle', 0.13)); // glup
+    case 'gas-missed': return tone(230, 120, 0, 0.25, 'triangle', 0.12);
+    case 'shell-full': return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.24, 'triangle', 0.15));
+    case 'ram-coming': tone(74, 118, 0, 0.9, 'sawtooth', 0.26); rush(500, 900, 0, 0.9, 0.35); return [0, 0.26, 0.52, 0.78].forEach((t) => { tone(620, 470, t, 0.13, 'square', 0.08); rush(900, 90, t + 0.1, 0.1, 0.4); }); // a growl, the alarm, and a foot on the floor
+    case 'ram-bars': rush(2600, 50, 0, 0.6, 1); tone(82, 26, 0, 0.5, 'square', 0.4); [1, 1.63, 2.41, 3.7].forEach((k) => tone(196 * k, 190 * k, 0, 1.1 / k, 'sine', 0.16 / k)); return clang(240, 0.02, 0.14); // all the bars at once
+    case 'hood-hit': clang(520, 0.05, 0.14); rush(5200, 700, 0.05, 0.3, 0.5); return [0.3, 0.55, 0.74].forEach((t, i) => clang(410 - i * 40, t, 0.08 - i * 0.02)); // and it bounces off things
+    case 'hood-safe': return;
+    case 'hood-back': return tone(300, 460, 0, 0.09, 'triangle', 0.12);
+    case 'room-fouls': return [0, 0.2, 0.4].forEach((t) => tone(880, 880, t, 0.1, 'square', 0.06));
+    case 'fans-on': tone(40, 170, 0, 1.3, 'sawtooth', 0.09); rush(300, 3600, 0, 1.1, 0.4); return rush(3600, 500, 1.05, 1.3, 0.4);
+    case 'fans-off': return tone(170, 45, 0, 0.8, 'sawtooth', 0.06);
+    case 'big-coming': gurgle(0, 2, 0.24); tone(38, 92, 0, 2.1, 'sawtooth', 0.22); rush(160, 700, 0, 2.1, 0.5); return [0, 0.35, 0.7, 1.05, 1.3, 1.55, 1.75, 1.9].forEach((t) => tone(590, 560, t, 0.08, 'square', 0.06));
+    case 'big-blows': parp(4, 0, 2.7); parp(3, 0.05, 2.5, 1.52); rush(2600, 200, 0, 2.7, 0.5); return tone(46, 27, 0, 2.4, 'square', 0.2);
+    case 'big-over': parp(0.5, 0.1, 0.16, 1.7); return parp(0.4, 0.42, 0.1, 2.1);
+    case 'cap-on': rush(2600, 160, 0, 0.14, 0.5); tone(150, 62, 0, 0.16, 'square', 0.22); return rush(7000, 3500, 0.05, 1.2, 0.12); // it hisses until it is shut
+    case 'cap-turn': { const f = 294 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, step)] / 12); rush(3200, 900, 0, 0.1, 0.4); tone(f, f * 1.06, 0, 0.14, 'triangle', 0.16); return tone(150, 190, 0, 0.1, 'sawtooth', 0.08); }
+    case 'cap-shut': rush(2200, 90, 0, 0.24, 0.7); tone(118, 44, 0, 0.26, 'square', 0.3); return [784, 1047].forEach((f, i) => tone(f, f, 0.1 + i * 0.08, 0.2, 'triangle', 0.14));
+    case 'gas-away': return parp(0.5, 1.15, 0.22, 1.5); // the last word is his
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);
   }
 }
