@@ -117,7 +117,7 @@ function steer(run: Strike): void {
   if (run instanceof HeavyRun && run.release) { const since = run.time - run.droppedAt!, [pull, punch] = { auto: [0.5, 0.95], rough: [1, 9], none: [9, 9] }[mood]; if (since > pull) run.pull(); if (since > punch) run.punch(); return; }
   if (run instanceof EagleRun) { run.stick = Math.max(-1, Math.min(1, run.bearing * 2.2)); if (run.miss < 2.5) run.drop(); return; }
   if (run instanceof PrecisionRun) { if (run.time > FIRE_AT && run.on && Math.hypot(run.aim.x - run.target.x, run.aim.y - run.target.y) < 1.2) run.fire(); return; }
-  if (run instanceof PelicanRun) { deliver(run); if (run.kind === 'frv' && run.releasedAt !== null) run.horn ??= { is: HORNS[4], at: run.time + 0.3, broken: false }; return; }
+  if (run instanceof PelicanRun) { deliver(run); if (run.kind === 'frv' && run.releasedAt !== null) run.horn ??= { is: HORNS[4], at: run.time + 0.3 }; return; }
   if (run instanceof EmsRun) { tuneIn(run); return; }
   const { laser: l } = run;
   const next = run.bots.filter((b) => b.diedAt === null && run.divers.every((d) => d.burnedAt !== null || Math.hypot(b.x - d.x, b.y - d.y) > run.radius + 1.5))
