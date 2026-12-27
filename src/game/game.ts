@@ -202,7 +202,8 @@ export class Game {
     game.spent = [...kept.spent ?? []];
     game.homeAt = kept.homeAt ?? 0;
     game.breakAt = kept.breakAt ?? -BREAK_GAP;
-    Object.assign(game.active, kept.call);
+    game.active.stratagemId = kept.call.stratagemId;
+    if (SQUAD.includes(kept.call.diver)) game.active.diver = kept.call.diver; // a name from an older version is gone: someone else calls
     return game;
   }
 

@@ -85,7 +85,7 @@ describe('the Pelican delivery', () => {
     expect(run.result.delivery).toMatchObject({ shotDown: true, smashed: true });
   });
   it('the same seed always gives the same run', () => {
-    const [a, b] = [1, 2].map(() => { const r = new MechRun('standard', 11, 'Firo-Agent'); play(r, deliver); return JSON.stringify([r.result, r.fired.length, r.craft]); });
+    const [a, b] = [1, 2].map(() => { const r = new MechRun('standard', 11, 'Firo-Argent'); play(r, deliver); return JSON.stringify([r.result, r.fired.length, r.craft]); });
     expect(a).toBe(b);
   });
 });

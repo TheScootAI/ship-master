@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHARED } from '../src/game/config';
+import { SHARED, SQUAD } from '../src/game/config';
 import { Game } from '../src/game/game';
 import { Packer } from './packer';
 import { STRATAGEMS, byId, decode, type Arrow } from '../src/game/stratagems';
@@ -226,5 +226,12 @@ describe('a page that starts over', () => {
     expect(kept.stats.calls).toBe(4);
     back.lock(back.active.stratagemId);
     expect(back.stats.correct).toBe(5);
+  });
+
+  it('gives the call to someone in the squad when the diver was kept under a name that has changed', () => {
+    const kept = new Game('standard', 3).keep();
+    const back = Game.resume({ ...kept, call: { ...kept.call, diver: 'Firo-Agent' } }, 4);
+    expect(SQUAD).toContain(back.active.diver);
+    expect(back.active.stratagemId).toBe(kept.call.stratagemId);
   });
 });
