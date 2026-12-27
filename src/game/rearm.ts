@@ -78,7 +78,7 @@ export class RearmRun {
   private layers = 0;
   private events: RearmEvent[] = [];
 
-  /** `spent` is what this Eagle has used up in the shift. She wants that back, whatever else she asks for. */
+  /** `spent` is what this Eagle has used up in the shift, the latest last. She asks for that first, as much of it as fits. */
   constructor(readonly level: DifficultyId, readonly seed: number, readonly wide = false, readonly spent: readonly AmmoId[] = []) {
     const rules = REARM[level], rng = new Rng(seed);
     this.seconds = rules.seconds;
@@ -91,9 +91,10 @@ export class RearmRun {
   }
 
   private choose(rng: Rng): Want[] {
-    const { kinds, loads, extra } = REARM[this.level], all = Object.keys(AMMO) as AmmoId[], many = Math.max(this.spent.length, kinds[0] + rng.int(kinds[1] - kinds[0] + 1));
-    for (let tries = 0; ; tries++) {
-      const picked = [...this.spent, ...rng.shuffle(all.filter((kind) => !this.spent.includes(kind)))].slice(0, tries < 200 ? many : kinds[1]), order = picked.map((kind) => ({ kind, loads: AMMO[kind].loads + extra, in: 0 }));
+    const { kinds, loads, extra } = REARM[this.level], all = Object.keys(AMMO) as AmmoId[], many = kinds[0] + rng.int(kinds[1] - kinds[0] + 1), used = this.spent.slice(-kinds[1]);
+    for (let tries = 1; ; tries++) {
+      if (tries % 400 === 0) used.shift(); // more than her wings hold today: the oldest has to wait
+      const picked = [...used, ...rng.shuffle(all.filter((kind) => !used.includes(kind)))].slice(0, Math.max(used.length, tries < 200 ? many : kinds[0] + (tries % (kinds[1] - kinds[0] + 1)))), order = picked.map((kind) => ({ kind, loads: AMMO[kind].loads + extra, in: 0 }));
       const total = order.reduce((n, w) => n + w.loads, 0);
       if (total >= loads[0] && total <= loads[1]) return order;
     }
