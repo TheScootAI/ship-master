@@ -6,7 +6,7 @@ const SIZES = { phone: [390, 763, 2], small: [320, 568, 2], land: [844, 390, 2],
 const [name = 'loading', size = 'phone', planet = 'Malevelon Creek'] = process.argv.slice(2);
 const [width, height, deviceScaleFactor] = SIZES[size];
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor });
+const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, userAgent: process.env.AGENT });
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
 page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|No available/.test(m.text()) && console.log(m.text().slice(0, 600)));
 mkdirSync('shots', { recursive: true });

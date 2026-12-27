@@ -14,7 +14,8 @@ function earlyScreen(): Plugin {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   return {
     name: 'early-screen',
-    transformIndexHtml: (html) => html.replace('/* early.js */', () => read('./src/boot/early.js').replaceAll('__PLANETS__', () => JSON.stringify(JSON.parse(read('./src/data/planets.json'))))),
+    transformIndexHtml: (html) => html.replace('/* early.js */', () => read('./src/boot/early.js').replaceAll('__PLANETS__', () => JSON.stringify(JSON.parse(read('./src/data/planets.json')))))
+      .replace('/* home.js */', () => read('./src/boot/home.js')),
   };
 }
 function gameInPieces(): Plugin {
