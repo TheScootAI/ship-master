@@ -14,6 +14,7 @@ const PLAN: [string, string, string, number][] = [
   ['Orbital Railcannon Strike', 'red', '→↑↓↓→', 180],
   ['Orbital Laser', 'red', '→↓↑→↓', 300],
   ['Orbital 380mm HE Barrage', 'red', '→↓↑↑←↓↓', 240],
+  ['Orbital EMS Strike', 'red', '→→←↓', 75], // not in the plan: from the Helldivers Wiki
   ['Eagle Airstrike', 'red', '↑→↓→', 15], // not in the plan: the first Eagle, added later
   ['Eagle 500kg Bomb', 'red', '↑→↓↓↓', 15], // not in the plan: from the Helldivers Wiki
   ['Resupply', 'blue', '↓↓↑→', 180],
@@ -50,7 +51,7 @@ describe('stratagem data', () => {
   it('has exactly the ones in the list above', () => expect(STRATAGEMS.length).toBe(PLAN.length));
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply',
-    'gatling', 'airburst', 'barrage380', 'laser', 'railcannon', 'precision', 'airstrike', 'bomb500',
+    'gatling', 'airburst', 'barrage380', 'laser', 'railcannon', 'precision', 'ems', 'airstrike', 'bomb500',
     'machinegun', 'eat', 'supplypack', 'mech', 'frv',
     'shield', 'sentry', 'tesla', 'mines',
   ]));

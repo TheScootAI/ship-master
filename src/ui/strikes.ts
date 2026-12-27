@@ -76,6 +76,16 @@ export const STRIKES: Record<StrikeKind, Words> = {
       return { line, title: r.escape === 'clean' ? (off < 16 ? 'Clean getaway' : 'Got away, so did they') : r.escape === 'singed' ? 'A bit crispy' : 'Extra crispy' };
     },
   },
+  ems: {
+    title: 'Orbital EMS Strike', hint: 'Drag to fit your yellow wave to the red one.', burned: 'You stunned',
+    verdict: (r) => {
+      const { stopped, matches, missed, caught, byItself } = r.ems!, n = matches.length, them = missed.map((m) => `${m}s`);
+      const title = !stopped ? 'Nice light show' : missed.length ? (stopped > r.total / 2 ? 'Mostly stopped' : 'Some stopped') : matches.every((m) => m >= 0.9) ? 'Perfect silence' : 'Nobody moves';
+      if (caught.length) return { title, line: `${names(caught)} stopped instead.` };
+      if (!stopped) return { title, line: byItself ? 'It fired itself. Nobody noticed.' : 'The bots looked up, and carried on.' };
+      return { title, line: missed.length ? `The ${names(them)} did not get the memo.` : `${n} waves, ${Math.round((matches.reduce((a, b) => a + b, 0) / n) * 100)}% on average.` };
+    },
+  },
   mech: { title: 'Patriot Exosuit', hint: '', burned: 'You flattened', verdict: dropped('mech') },
   frv: { title: 'Gunner FRV', hint: '', burned: 'You flattened', verdict: dropped('frv') },
   rail: {
@@ -94,6 +104,7 @@ export const burnedLine = (r: RunResult) => `${STRIKES[r.strike].burned} ${r.bur
 /** One line for the bridge once a strike is over: a bold part, then the rest. */
 export function report(r: RunResult): [string, string] {
   if (r.rail) return [`${r.rail.hit} destroyed`, r.rail.right ? ` for ${r.diver}, ${secs(r.rail.seconds!)}` : `, but the largest got away`];
+  if (r.ems) return [`${r.ems.stopped} of ${r.total}`, ` stopped${r.ems.caught.length ? `, and ${names(r.ems.caught)}` : ` for ${r.diver}`}`];
   if (r.precision) return r.precision.hit ? [`${r.precision.target} destroyed`, r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}, one shell`] : [`${r.precision.target} missed`, ` by ${Math.round(r.precision.off)} m`];
   if (r.delivery) return r.delivery.smashed ? ['Dropped it', ` on ${r.diver}'s position`] : [r.strike === 'mech' ? 'Exosuit delivered' : 'FRV delivered', ` to ${r.diver}, ${r.destroyed} bots shot down`];
   return [`${r.destroyed} of ${r.total}`, ` destroyed${r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}`}`];
