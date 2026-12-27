@@ -284,8 +284,9 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     if (n === 2 || n === 3) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-result${n}.png` }); }
   }
   assert.equal(seen.size, data.length);
-  if (level === 'Standard') { // two extractions in 22 calls, and the Eagle after each flight, unless the last one was only just now
-    assert.equal(came.filter((c) => c === 'frank').length, 2, `came: ${came}`);
+  if (level === 'Standard') { // an extraction every eight calls (EXTRACT_AFTER), where the last may still be waiting its turn, and the Eagle after each flight, unless the last one was only just now
+    const due = Math.floor(calls / 8), left = came.filter((c) => c === 'frank').length;
+    assert.ok(left === due || (left === due - 1 && calls % 8 < 3), `${calls} calls, came: ${came}`);
     assert.ok(came.filter((c) => c === 'rearm').length >= 1, `came: ${came}`);
     console.log(`    in between: ${came.join(', ')}`);
   }
