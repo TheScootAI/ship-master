@@ -21,8 +21,8 @@ function order(run: EagleRun): string {
     if (leg === 'mind') return run.pouring ? 'Let go!' : 'Not on the squad.';
     if (leg === 'in') return run.letGoAt === null ? 'Good. Follow the bends.' : '';
   }
-  if (run instanceof SmokeRun && leg === 'turn') return 'Fly along the arrows.';
-  if (run instanceof GasRun && (leg === 'in' || leg === 'turn') && run.range < run.speed * 6) return run.across ? `Wind from the ${run.across > 0 ? 'left' : 'right'}. Drop ${run.across > 0 ? 'left' : 'right'} of the light.` : 'Put the arrows on the light.';
+  if (run instanceof SmokeRun && leg === 'turn') return 'Hide the divers. Follow the arrows.';
+  if (run instanceof GasRun && (leg === 'in' || leg === 'turn') && run.range < run.speed * 6) return 'Mind the wind. Green ring on the light.';
   return TELLS[leg];
 }
 

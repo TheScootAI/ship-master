@@ -195,9 +195,9 @@ export const SMOKE: Record<DifficultyId, Flown & { gap: number; off: number }> =
 
 /** Eagle Gas Strike: `drift` is how far the wind carries a cloud while it is any use, `radius` how wide it gets and `gap` how far apart the three land (meters). */
 export const GAS: Record<DifficultyId, Flown & { from: number; gap: number; drift: number }> = {
-  recruit: { seconds: Infinity, speed: 48, turn: 0.85, from: 0.7, radius: 8.8, gap: 9.5, drift: 12, bots: { trooper: 12, devastator: 3, hulk: 1 } },
-  standard: { seconds: 18, speed: 56, turn: 0.85, from: 1, radius: 8.4, gap: 9.5, drift: 17, bots: { trooper: 12, berserker: 3, devastator: 3, hulk: 1 } },
-  veteran: { seconds: 15, speed: 66, turn: 0.95, from: 1.3, radius: 8, gap: 9.5, drift: 21, bots: { trooper: 13, berserker: 4, devastator: 4, hulk: 2 } },
+  recruit: { seconds: Infinity, speed: 48, turn: 0.85, from: 0.7, radius: 7.6, gap: 9, drift: 12, bots: { trooper: 12, devastator: 3, hulk: 1 } },
+  standard: { seconds: 18, speed: 56, turn: 0.85, from: 1, radius: 7.2, gap: 9, drift: 17, bots: { trooper: 12, berserker: 3, devastator: 3, hulk: 1 } },
+  veteran: { seconds: 15, speed: 66, turn: 0.95, from: 1.3, radius: 6.8, gap: 9, drift: 21, bots: { trooper: 13, berserker: 4, devastator: 4, hulk: 2 } },
 };
 
 /**

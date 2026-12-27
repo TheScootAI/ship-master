@@ -143,7 +143,7 @@ export const metal = () => made('metal', () => {
   const paint = mix(mix(plate, rust, smoothstep(0.5, 0.62, worn.r).mul(0.75)), vec3(0.4, 0.375, 0.34), bone).mul(whole.mul(0.72).add(0.28));
   const vent = smoothstep(1.25, 1.45, warm).mul(whole), eyes = vent.mul(smoothstep(-0.16, -0.05, positionLocal.z).oneMinus().mul(0.94).add(0.06));
   const rim = normalWorld.dot(toEye()).abs().oneMinus().max(0).pow(3);
-  return paint.mul(light()).add(shine(28, 0.5).mul(whole)).add(vec3(0.3, 0.36, 0.44).mul(rim).mul(whole.mul(0.3))).mul(eyes.mul(0.9).oneMinus()).add(vec3(2.1, 0.07, 0.025).mul(eyes)).add(vec3(0.75, 0.12, 0.012).mul(alive.sub(1.1).max(0)).mul(smoothstep(0.46, 0.66, patches(3).g).mul(1.5).add(0.12)));
+  return paint.mul(light()).add(shine(28, 0.5).mul(whole)).add(vec3(0.3, 0.36, 0.44).mul(rim).mul(whole.mul(0.3))).mul(eyes.mul(0.9).oneMinus()).add(vec3(2.1, 0.07, 0.025).mul(eyes)).add(vec3(0.3, 0.75, 0.03).mul(instanceColor.g.sub(instanceColor.r).max(0)).mul(rim.mul(1.5).add(0.45))).add(vec3(0.75, 0.12, 0.012).mul(alive.sub(1.1).max(0)).mul(smoothstep(0.46, 0.66, patches(3).g).mul(1.5).add(0.12)));
 });
 /** Black armor with yellow on it, and a cape in the player's own color. */
 export const armor = () => made('armor', () => {

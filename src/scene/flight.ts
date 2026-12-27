@@ -79,6 +79,8 @@ export class Flight {
   private lane: T.Mesh[]; // the way to fly for the smoke
   private laneMat: T.MeshBasicMaterial;
   private trail: T.Mesh[]; // where the wind will take the gas
+  private ghost: T.Mesh; // where the wind will have taken the gas
+  private ours: T.Mesh[];
   private trailMat: T.MeshBasicMaterial;
   private aim = new T.Vector3(); // what the camera watches while smoke or gas stands
   private hang = 0; // how far the camera has dropped back to watch the bomblets
@@ -180,10 +182,13 @@ export class Flight {
     const chevron = new T.ShapeGeometry(new T.Shape([[0, 1.6], [2.4, -0.7], [2.4, -1.9], [0, 0.4], [-2.4, -1.9], [-2.4, -0.7]].map(([x, y]) => new T.Vector2(x, y)))).rotateX(-Math.PI / 2);
     this.laneMat = mark(LANE.clone()); this.trailMat = mark(BREEZE.clone());
     this.lane = Array.from({ length: CHEVRONS }, () => new T.Mesh(chevron, this.laneMat));
+    this.ghost = new T.Mesh(this.frame.geometry, this.trailMat);
+    const blue = (o: number) => mark(new T.Color(0.22, 0.6, 1.5), o);
+    this.ours = [flat(new T.RingGeometry(0.94, 1, 56), blue(0.95)), flat(new T.CircleGeometry(0.94, 40), blue(0.13))];
     this.trail = Array.from({ length: 9 }, () => new T.Mesh(chevron, this.trailMat));
-    this.group.add(this.jet, this.shadow, ...this.bombs, this.big, this.beam, this.light, ...this.rings, this.sight, ...this.lane, ...this.trail);
+    this.group.add(this.jet, this.shadow, ...this.bombs, this.big, this.beam, this.light, ...this.rings, this.sight, ...this.lane, ...this.trail, this.ghost, ...this.ours);
     this.beam.renderOrder = 5; this.light.renderOrder = 4;
-    for (const o of [...this.rings, this.frame, ...this.ticks, ...this.lane, ...this.trail]) o.renderOrder = 6;
+    for (const o of [...this.rings, this.frame, ...this.ticks, ...this.lane, ...this.trail, this.ghost, ...this.ours]) o.renderOrder = 6;
     hull.renderOrder = 11;
     for (const f of this.flames) f.renderOrder = 12;
     this.group.traverse((o) => { o.frustumCulled = false; });
@@ -206,13 +211,14 @@ export class Flight {
     this.hang = 0;
     const [shape, coat] = this.shapes[run instanceof ClusterRun ? 'cluster' : run instanceof SmokeRun ? 'smoke' : run instanceof GasRun ? 'gas' : 'bomb'];
     for (const o of this.bombs) { o.geometry = shape; o.material = coat; }
-    for (const o of [...this.lane, ...this.trail]) o.visible = false;
+    for (const o of [...this.lane, ...this.trail, this.ghost, ...this.ours]) o.visible = false;
     // The sight is the shape of what will be hit: six circles run together.
     const outline = (r: number) => { const s = new T.Shape(); s.absarc(0, run.half, r, 0, Math.PI, false); s.absarc(0, -run.half, r, Math.PI, 2 * Math.PI, false); return s; };
     const wide = run instanceof ClusterRun ? 7.5 : run.radius, s = outline(wide);
     s.holes.push(new T.Path(outline(wide - 0.45).getPoints(24)));
     this.frame.geometry.dispose();
     this.frame.geometry = new T.ShapeGeometry(s, 24).rotateX(-Math.PI / 2);
+    this.ghost.geometry = this.frame.geometry;
     this.ticks.forEach((o, i) => { o.visible = i < (run instanceof ClusterRun ? 1 : run.count); o.position.set(0, 0, run.half ? (i / (run.count - 1) - 0.5) * run.half * 2 : 0); });
   }
 
@@ -300,6 +306,7 @@ export class Flight {
     this.sightMat.color.copy(PALE).lerp(READY, near);
     if (mind) this.sightMat.color.copy(MIND);
     this.sightMat.opacity = mind ? 1 : 0.75 + 0.25 * near;
+    this.mind(run, t, place);
     if (run instanceof SmokeRun) this.guide(run, t, place, since);
     if (run instanceof GasRun) this.windward(run, t, place, near);
   }
@@ -318,6 +325,16 @@ export class Flight {
     this.laneMat.opacity = 0.85 * left;
   }
 
+  /** Blue is for the squad: the piece of the column they are standing in, or the wall they want to get to. */
+  private mind(run: EagleRun, t: number, place: Place): void {
+    const squad = run.divers.filter((d) => d.burnedAt === null), smoke = run instanceof SmokeRun, on = (smoke || (run instanceof ClusterRun && !run.release)) && !run.ended && run.leg !== 'home' && squad.length > 0;
+    for (const o of this.ours) o.visible = on;
+    if (!on) return;
+    const spots = squad.map((d) => (smoke ? d.goal : d)), x = spots.reduce((n, p) => n + p.x, 0) / spots.length, y = spots.reduce((n, p) => n + p.y, 0) / spots.length;
+    const wide = Math.max(...spots.map((p) => Math.hypot(p.x - x, p.y - y))) + 2.4 + 0.25 * Math.sin(t * 5);
+    for (const o of this.ours) { o.position.copy(place(x, y, 0.65)); o.scale.set(wide, 1, wide); }
+  }
+
   /** The sight's own shape again where the wind will have taken it, and arrows in between. The middle of that has to be on the light. */
   private windward(run: GasRun, t: number, place: Place, near: number): void {
     const on = this.sight.visible && !run.release, blows = Math.atan2(run.wind.x, -run.wind.y), { heading } = run.plane, { spot, carry } = run;
@@ -325,11 +342,14 @@ export class Flight {
       const row = Math.floor(i / 3) - 1, q = ((i % 3) + ((t * 0.9) % 1)) / 3;
       o.visible = on;
       if (!on) return;
-      const along = row * run.gap, x = spot.x + Math.sin(heading) * along + carry.x * 2 * q, y = spot.y - Math.cos(heading) * along + carry.y * 2 * q;
+      const along = row * run.gap, x = spot.x + Math.sin(heading) * along + carry.x * q, y = spot.y - Math.cos(heading) * along + carry.y * q;
       o.position.copy(place(x, y, 0.7));
       o.rotation.y = -blows;
-      o.scale.setScalar(0.62 * Math.min(1, q * 6, (1 - q) * 6) + 0.001);
+      o.scale.setScalar(0.95 * Math.min(1, q * 6, (1 - q) * 6) + 0.001);
     });
+    const to = place(spot.x + carry.x, spot.y + carry.y, 0.7);
+    this.ghost.visible = on;
+    this.ghost.position.copy(to); this.ghost.rotation.y = -heading;
     this.trailMat.color.copy(BREEZE).lerp(READY, near);
   }
 
@@ -375,9 +395,12 @@ export class Flight {
     const s = t - run.droppedAt!, { heading } = run.release!, { mark } = run, all = run.bombs.length;
     // The place itself, and for gas partly where the wind has taken it.
     let x = mark.x, y = mark.y;
-    if (run instanceof GasRun) for (const b of run.bombs) { const c = run.cloud(b); x += ((c.x - mark.x) * 0.55) / all; y += ((c.y - mark.y) * 0.55) / all; }
-    else { const mid = run.bots.reduce((q, b) => ({ x: q.x + b.x / run.bots.length, y: q.y + b.y / run.bots.length }), { x: 0, y: 0 }); x += (mid.x - x) * 0.2; y += (mid.y - y) * 0.2; }
-    const at = place(x, y, 0), back = tall ? 32 : 30, up = tall ? 34 : 24, q = smooth(0, 2.3, s);
+    if (run instanceof GasRun) { // and the bots that are still up
+      const up = run.bots.filter((b) => b.diedAt === null), n = up.length || 1;
+      if (up.length) { x = x * 0.5 + (up.reduce((q, b) => q + b.x, 0) / n) * 0.5; y = y * 0.5 + (up.reduce((q, b) => q + b.y, 0) / n) * 0.5; }
+      for (const b of run.bombs) { const c = run.cloud(b); x += ((c.x - mark.x) * 0.5) / all; y += ((c.y - mark.y) * 0.5) / all; }
+    } else { const mid = run.bots.reduce((q, b) => ({ x: q.x + b.x / run.bots.length, y: q.y + b.y / run.bots.length }), { x: 0, y: 0 }); x += (mid.x - x) * 0.2; y += (mid.y - y) * 0.2; }
+    const gas = run instanceof GasRun, at = place(x, y, 0), back = tall ? (gas ? 27 : 32) : 30, up = tall ? (gas ? 29 : 34) : 24, q = smooth(0, 2.3, s);
     if (s < 0.05) this.aim.copy(at); else this.aim.lerp(at, Math.min(1, dt * 3));
     const to = new T.Vector3(this.aim.x - Math.sin(heading) * back, this.aim.y + up, this.aim.z + Math.cos(heading) * back);
     this.at.lerpVectors(this.from, to, q);

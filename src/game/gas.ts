@@ -12,7 +12,7 @@ const REACH = 15; // meters a confused bot shoots
 const DOWNWIND = 7; // meters from the edge of where the gas should stop to the squad
 const LINEUP = 7;
 const REST = 0.7;
-const FULL = 0.85; // share of the bots a perfect run can expect to gas
+const FULL = 0.95; // share of the bots a perfect run can expect to gas
 const SHRUGS = { small: 1.3, big: 2.6, tough: 5 }; // seconds of being shot at by a friend
 
 /**
@@ -41,7 +41,7 @@ export class GasRun extends EagleRun {
     const far = plan.speed * LINEUP;
     Object.assign(plane, { x: mark.x - Math.sin(side) * far, y: mark.y + Math.cos(side) * far });
     this.bots.forEach((b, i) => {
-      const a = i * 2.4 + rng.next(), out = 1.5 + 8.5 * Math.sqrt((i + 0.5) / this.bots.length);
+      const a = i * 2.4 + rng.next(), out = 1.5 + 10.5 * Math.sqrt((i + 0.5) / this.bots.length);
       // A crowd that is longer the way she flies than across.
       const u = Math.cos(a) * out * 1.35, v = Math.sin(a) * out * 0.75;
       Object.assign(b, { x: mark.x + Math.sin(side) * u + Math.cos(side) * v, y: mark.y - Math.cos(side) * u + Math.sin(side) * v });
@@ -69,6 +69,8 @@ export class GasRun extends EagleRun {
   /** Out of its mind. Asked before there is any gas, too, while the map is still being laid out. */
   mad(b: Bot): boolean { return (this.dose?.get(b) ?? 0) >= MADDENS; }
   override stunned(who: Bot | Diver): boolean { return 'kind' in who ? this.mad(who) : (this.dose?.get(who) ?? 0) > CHOKES * 0.4; }
+  /** They hold the ground around the light. */
+  protected override heads(b: Bot): { x: number; y: number } { return b; }
   override shotAt(b: Bot): { x: number; y: number } | null | undefined { return this.mad(b) ? this.foe(b) : undefined; }
   private foe(b: Bot): Bot | null { const q = nearest(this.bots.filter((o) => o !== b && o.diedAt === null), b); return q && Math.hypot(q.x - b.x, q.y - b.y) < REACH ? q : null; }
 

@@ -12,7 +12,7 @@ export interface Cloud { at: T.Vector3; reach: number; left: number }
 /** `tall` is how high it stands for its width, `thick` how little you can see through it. */
 interface Kind { color: [number, number, number]; shade: [number, number, number]; tall: number; thick: number; each: number }
 export const SMOKE_CLOUD: Kind = { color: [0.47, 0.465, 0.455], shade: [0.2, 0.225, 0.27], tall: 1.15, thick: 1, each: 22 };
-export const GAS_CLOUD: Kind = { color: [0.23, 0.245, 0.045], shade: [0.06, 0.095, 0.028], tall: 0.6, thick: 0.34, each: 44 };
+export const GAS_CLOUD: Kind = { color: [0.25, 0.25, 0.045], shade: [0.028, 0.05, 0.014], tall: 0.62, thick: 0.38, each: 44 };
 
 /**
  * Banks of smoke or gas that stand on the ground for a while. Each is a heap of soft balls,
