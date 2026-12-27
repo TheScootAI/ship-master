@@ -232,7 +232,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (r.eagle) {
         const { off } = r.eagle;
         if (r.escape && !r.burned.length && off! < 16) return; // she has already said how it went
-        if (off !== null && !r.burned.length && (r.cluster || r.smoke || r.gas)) return say('eagle', `${r.strike}${r.score >= 0.7 ? 'good' : 'poor'}`, Rank.Alert);
+        if (off !== null && !r.burned.length && (r.cluster || r.smoke || r.gas)) return say('eagle', `${r.strike}${r.score >= 0.6 ? 'good' : 'poor'}`, Rank.Alert);
         return say('eagle', off === null ? 'late' : r.burned.length ? 'burned' : off < 6 ? 'perfect' : off < 16 ? 'near' : 'miss', off === null || off < 16 ? Rank.Alert : Rank.Talk);
       }
       if (r.napalm) {
