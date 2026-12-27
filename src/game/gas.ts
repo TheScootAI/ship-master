@@ -12,7 +12,7 @@ const REACH = 15; // meters a confused bot shoots
 const DOWNWIND = 7; // meters from the edge of where the gas should stop to the squad
 const LINEUP = 7;
 const REST = 0.7;
-const FULL = 0.92; // share of the bots a perfect run can expect to gas
+const FULL = 0.85; // share of the bots a perfect run can expect to gas
 const SHRUGS = { small: 1.3, big: 2.6, tough: 5 }; // seconds of being shot at by a friend
 
 /**
@@ -116,7 +116,7 @@ export class GasRun extends EagleRun {
     const base = super.result, burned = [...this.choked].map((d) => d.name), worth = (l: Bot[]) => l.reduce((n, b) => n + BOTS[b.kind].worth, 0), all = worth(this.bots);
     const mad = this.bots.filter((b) => this.mad(b)), gas = { gassed: mad.length, friendly: this.friendly };
     if (!this.release) return { ...base, burned, score: 0, eagle: { off: null }, gas };
-    const got = Math.min(1, worth(mad) / all / FULL), dead = Math.min(1, worth(this.bots.filter((b) => b.diedAt !== null)) / all / 0.7);
+    const got = Math.min(1, worth(mad) / all / FULL), dead = Math.min(1, worth(this.bots.filter((b) => b.diedAt !== null)) / all / 0.65);
     return { ...base, burned, score: Math.max(0, got * 0.65 + dead * 0.35 - burned.length * 0.2), eagle: { off: this.miss }, gas };
   }
 }

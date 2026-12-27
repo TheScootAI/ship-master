@@ -195,9 +195,9 @@ export const SMOKE: Record<DifficultyId, Flown & { gap: number; off: number }> =
 
 /** Eagle Gas Strike: `drift` is how far the wind carries a cloud while it is any use, `radius` how wide it gets and `gap` how far apart the three land (meters). */
 export const GAS: Record<DifficultyId, Flown & { from: number; gap: number; drift: number }> = {
-  recruit: { seconds: Infinity, speed: 48, turn: 0.85, from: 0.7, radius: 7.4, gap: 8.5, drift: 12, bots: { trooper: 12, devastator: 3, hulk: 1 } },
-  standard: { seconds: 18, speed: 56, turn: 0.85, from: 1, radius: 7, gap: 8.5, drift: 17, bots: { trooper: 12, berserker: 3, devastator: 3, hulk: 1 } },
-  veteran: { seconds: 15, speed: 66, turn: 0.95, from: 1.3, radius: 6.6, gap: 8.5, drift: 22, bots: { trooper: 13, berserker: 4, devastator: 4, hulk: 2 } },
+  recruit: { seconds: Infinity, speed: 48, turn: 0.85, from: 0.7, radius: 8.8, gap: 9.5, drift: 12, bots: { trooper: 12, devastator: 3, hulk: 1 } },
+  standard: { seconds: 18, speed: 56, turn: 0.85, from: 1, radius: 8.4, gap: 9.5, drift: 17, bots: { trooper: 12, berserker: 3, devastator: 3, hulk: 1 } },
+  veteran: { seconds: 15, speed: 66, turn: 0.95, from: 1.3, radius: 8, gap: 9.5, drift: 21, bots: { trooper: 13, berserker: 4, devastator: 4, hulk: 2 } },
 };
 
 /**
@@ -372,6 +372,14 @@ export const PEDAL: Record<DifficultyId, { seconds: number; gears: [number, numb
 
 /** A squad has done its job, and wants to go home, after this many calls. */
 export const EXTRACT_AFTER = 8;
+/** Which ammunition a stratagem uses up when the Eagle flies it. */
+export const EAGLES: Record<string, AmmoId> = { airstrike: 'airstrike', cluster: 'cluster', smoke: 'smoke', gas: 'gas', bomb500: 'heavy' };
+/** Calls after the Eagle's last flight that she comes home to be loaded again. */
+export const HOME_AFTER = 1;
+/** And at least this many calls after she was last loaded, however often she flies. She remembers all she dropped. */
+export const LOADED_FOR = 8;
+/** An extraction and a reload never follow each other: at least this many calls in between. */
+export const BREAK_GAP = 2;
 /** What the clock says when a Pelican is called for an extraction. */
 export const EXTRACT_CLOCK = 180;
 /**

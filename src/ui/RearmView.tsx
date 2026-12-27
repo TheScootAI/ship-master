@@ -4,7 +4,7 @@ import type { Game } from '../game/game';
 import type { RearmRun } from '../game/rearm';
 import { TURN_SECONDS } from '../scene/bridge';
 import type { Hangar } from '../scene/hangar';
-import { LOOKS, verdictOn } from './rearm';
+import { LOOKS, usedUp, verdictOn } from './rearm';
 import { showClock } from './clock';
 
 const ABOVE = 44; // pixels a held one rides above the finger, so the finger does not hide it
@@ -74,7 +74,7 @@ export function RearmView({ game, hangar, paused, onPause }: Props) {
 
   const run = kept.current = game.rearm ?? kept.current; // stays up while the view fades
   const r = run?.result, said = run?.ended ? verdictOn(run.result) : null, held = game.rearm?.held;
-  const hint = !run || run.doneAt < Infinity ? '' : held ? (run.wants(held.kind) ? 'Hang it on a free spot.' : 'Not on the list.') : 'Drag the right ones onto the wings.';
+  const hint = !run || run.doneAt < Infinity ? '' : held ? (run.wants(held.kind) ? 'Hang it on a free spot.' : 'Not on the list.') : !run.open && run.spent.length ? `${usedUp(run.spent)}.` : 'Drag the right ones onto the wings.';
   return (
     <div className="bench rearm" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Reload the Eagle"
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
