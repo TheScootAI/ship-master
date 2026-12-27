@@ -90,6 +90,14 @@ async function ride(page) {
 }
 /** Does what a job needs before the console comes back. */
 async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); }
+/** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
+async function back(page, job) {
+  // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
+  await page.waitForSelector('.console:not(.away)', { timeout: 150000 }).catch(async (e) => {
+    await page.screenshot({ path: `${shots}stuck.png` });
+    throw new Error(`${job} never ended: ${await page.locator('.bench, .strike').first().innerText()}`, { cause: e });
+  });
+}
 const same = (code) => data.find((s) => s.code.join() === code.join());
 
 const only = process.argv[2];
@@ -233,7 +241,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     await wait(160);
     const [x, y] = await page.mid(`[data-id=${pick}] .face`);
     await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
-    const played = async () => { await page.waitForSelector('.console.away'); await finish(page, pick); await page.waitForSelector('.console:not(.away)', { timeout: 60000 }); };
+    const played = async () => { await page.waitForSelector('.console.away'); await finish(page, pick); await back(page, pick); };
     if (wrong) { // the computer crashes (after the mini-game, if there is one), ignores the pad, and comes back by itself
       crashed = true;
       if (level === 'Standard') await played();
@@ -1384,7 +1392,7 @@ if (run('keyboard')) {
     if (n === 1) await page.screenshot({ path: `${shots}desktop-decoded.png` });
     await page.keyboard.press('Enter');
     if (STRIKES.includes(data[want].id)) { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); await finish(page, data[want].id); }
-    await page.waitForSelector('.console:not(.away)', { timeout: 60000 });
+    await back(page, data[want].id);
     await page.waitForSelector('.arrows');
     await wait(100);
   }
