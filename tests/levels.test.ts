@@ -152,8 +152,8 @@ describe('no time limits on Recruit', () => {
       expect(r.result).toMatchObject({ score: 1, grudges: [] });
     }
   });
-  it('Eagle-1 finds her own way back when nobody steers', () => {
-    for (const Run of [EagleRun, ClusterRun, SmokeRun, GasRun, RocketRun, StrafeRun]) for (let seed = 1; seed <= 10; seed++) {
+  it.each([EagleRun, ClusterRun, SmokeRun, GasRun, RocketRun, StrafeRun].map((Run) => [Run.name, Run] as const))('Eagle-1 finds her own way back when nobody steers: %s', (_, Run) => { // one test each: together they took GitHub longer than a test may
+    for (let seed = 1; seed <= 10; seed++) {
       const r = new Run('recruit', seed, 'Almo');
       let far = 0;
       run(r, 300, () => { far = Math.max(far, r.range); });
