@@ -108,7 +108,7 @@ export function FlingView({ game, gallery, paused, onPause }: Props) {
         <span className="gauge"><small>Tanks</small><b><i ref={down}>0</i> of {run?.total ?? 0}</b></span>
         <span className="gauge"><small>Record</small><b><i ref={record}>0</i> m</b></span>
       </div>
-      {said && <div className={`verdict${run!.down < run!.total ? ' bad' : ''}`} role="status"><h2>{said.title}</h2><p>{said.line}</p></div>}
+      {said && <div className={`verdict${run!.down < run!.total * 0.6 ? ' bad' : ''}`} role="status"><h2>{said.title}</h2><p>{said.line}</p></div>}
     </div>
   );
 }

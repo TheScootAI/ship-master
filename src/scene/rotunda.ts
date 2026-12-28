@@ -14,7 +14,7 @@ import { Bits, type Bit } from './range';
 import { SCALE, Targets, type Plate } from './targets';
 
 const FOV = 27, PITCH = 0.88; // radians the camera looks down
-const FRAME = { w: 7.7, low: -4.1, high: 6 }; // what has to fit, on a plane that faces the camera
+const FRAME = { w: 8.1, low: -4.1, high: 6 }; // what has to fit, on a plane that faces the camera
 const TRACK = { from: 2.15, side: 3.12, back: 7, front: 4.3 }; // how near the cut-outs get, and where they come from
 const WALKS = 1.56, BESIDE = 0.49; // where whoever pushes it walks, and how far behind the pole
 const WALL = -9.2, HOLE = 1.24;
@@ -58,6 +58,7 @@ export class Rotunda {
   private last = 0;
   private fired = 0;
   private stride = 0;
+  private lean = 0; private aim = 0; // where the barrels are drawn: right on whatever they hit, and not only near it
   private side = 1; // of the pole, 1 behind it and -1 in front
   private jolt = 0;
   private ready = false;
@@ -87,7 +88,8 @@ export class Rotunda {
 
     for (const [kind, n] of [['trooper', 5], ['devastator', 3], ['berserker', 3], ['hulk', 2]] as const) this.spare.set(kind, Array.from({ length: n }, () => this.cart(kind)));
     // The floor opens a crack, with a red light under it, wherever one is coming up.
-    const glow = new T.MeshBasicMaterial({ color: new T.Color(3.4, 0.35, 0.12) });
+    const glow = new T.MeshBasicNodeMaterial(), e = uv().sub(0.5).abs().mul(vec2(1.35, 0.6)), rim = smoothstep(0.045, 0.03, vec2(0.675, 0.3).sub(e).x.min(vec2(0.675, 0.3).sub(e).y));
+    glow.colorNode = mix(vec3(0.16, 0.012, 0.006), vec3(1.5, 0.09, 0.03), rim);
     this.hatches = Array.from({ length: 6 }, () => { const m = new T.Mesh(new T.PlaneGeometry(1.35, 0.6).rotateX(-Math.PI / 2), glow); m.position.y = 0.012; m.visible = false; scene.add(m); return m; });
 
     // Pink paint, where there should be none.
@@ -161,25 +163,26 @@ export class Rotunda {
     if (!this.ready) this.letter();
     const { gun } = this, t = run.time;
     if (run !== this.run) {
-      this.run = run; this.last = t; this.fired = run.fired; this.stride = 0; this.side = 1; this.jolt = 0; this.hint.value = 1;
+      this.run = run; this.last = t; this.fired = run.fired; this.stride = 0; this.side = 1; this.jolt = 0; this.lean = 0; this.hint.value = 1;
       for (const s of this.shown.values()) s.rig.visible = false;
       this.shown.clear();
       for (const b of [this.tracers, this.sparks, this.cases, this.drops]) b.clear();
       for (const s of this.splats) s.visible = false;
     }
-    const step = Math.min(0.1, Math.max(0, t - this.last)), done = t - run.doneAt; this.last = t;
+    const step = Math.min(0.5, Math.max(0, t - this.last)), done = t - run.doneAt; this.last = t;
 
+    this.lean += ((run.target ? near(run.target.angle - run.aim) : 0) - this.lean) * (1 - Math.exp(-step * 14)); this.aim = run.aim + this.lean;
     const sunk = this.shaft.update(run.leaving, this.camera);
     gun.group.position.y = -sunk; gun.group.visible = sunk < 11;
     const gone = smooth(0.1, 0.7, done); gun.pole.visible = done < 0.4;
-    gun.pose(run.aim, run.target ? 0.02 : 0.05 + 0.1 * gone, step);
+    gun.pose(this.aim, run.target ? 0.02 : 0.05 + 0.1 * gone, step);
     this.poseGunner(run, t, still);
     this.posePusher(run, t, step, still);
     this.poseCutouts(run, t, step, still);
     this.scene.updateMatrixWorld();
     this.shoot(run, t, step, still);
 
-    this.beam.rotation.y = -run.aim; this.beam.visible = run.open && !run.fallen;
+    this.beam.rotation.y = -this.aim; this.beam.visible = run.open && !run.fallen;
     this.sees.value += (+!!run.target - this.sees.value) * (1 - Math.exp(-step * 16));
     this.hint.value = Math.max(0, Math.min(1, 1.3 - run.walked * 0.55)) * smooth(OPENS - 0.6, OPENS, t) * (still ? 1 : 0.75 + 0.25 * Math.sin(t * 5)); this.arrows.visible = this.hint.value > 0.01 && done < 0;
     this.arrows.rotation.y = still ? 0 : -t * 0.9;
@@ -193,10 +196,10 @@ export class Rotunda {
 
   private poseGunner(run: SpinRun, t: number, still: boolean): void {
     const { gunner, brow } = this, done = t - run.doneAt, hit = t - run.paintedAt, c = run.standing.sort((a, b) => b.near - a.near)[0], blind = hit < 0.7;
-    const want = c ? Math.max(-0.9, Math.min(0.9, near(c.angle - run.aim))) : 0;
+    const want = c ? Math.max(-0.9, Math.min(0.9, near(c.angle - this.aim))) : 0;
     gunner.man(run.target && !still ? 1 : 0, blind ? 0 : -want * 0.8, t);
     if (done > 0) { // the job is done, and the gun is about to go without anybody in it
-      const up = smooth(0.35, 0.8, done); gunner.body.visible = done < 1.75;
+      const up = smooth(0.6, 1.1, done); gunner.body.visible = true;
       if (up > 0.02) { gunner.leap(up * 0.9); gunner.body.position.set(0, SEAT.up + 0.9 * up * (1 - up) * 2 - SEAT.up * smooth(0.6, 1, up), SEAT.back + 0.02 + up * 1.45); }
     } else { gunner.body.visible = true; gunner.body.position.set(0, SEAT.up, SEAT.back + 0.02); }
     if (done > 1.5) this.outside(gunner, run, t, still);
@@ -207,7 +210,7 @@ export class Rotunda {
   /** Back on the floor, looking down the hole. */
   private outside(g: Person, run: SpinRun, t: number, still: boolean): void {
     if (g.body.parent !== this.scene) this.scene.add(g.body);
-    const a = run.aim + Math.PI, r = 1.92; g.body.visible = true; g.body.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r); g.body.rotation.set(0, Math.PI - a + Math.PI, 0);
+    const a = this.aim + Math.PI, r = 1.92; g.body.visible = true; g.body.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r); g.body.rotation.set(0, Math.PI - a + Math.PI, 0);
     const after = run.leaving;
     if (after < 0) g.watch(still ? 0 : t, 0, 0); else if (after < 0.9) g.flinch(after, t); else if (still) g.watch(0, 0, 0); else g.cheer(t);
     // Turned to the hole first, and then to you.
@@ -218,14 +221,16 @@ export class Rotunda {
     const { pusher, face } = this, done = t - run.doneAt, v = run.speed, effort = Math.min(1, Math.abs(v) / 2.4), sick = Math.abs(run.spun), dizzy = smooth(0.45, 1, sick);
     const body = pusher.body; body.rotation.order = 'YXZ';
     if (done > 0.25) { // let go, and unable to stop
-      const s = done - 0.25, slow = 1.5 * Math.exp(-s * 0.22), way = this.side; this.wander = this.wander === null ? run.aim + Math.PI - (this.side * BESIDE) / WALKS : this.wander + way * slow * dt / 1;
+      const s = done - 0.25, slow = (1.5 * Math.exp(-s * 0.22) + 2.2 * Math.exp(-s * 3)) * (1 - smooth(2.9, 3.2, s)), flat = smooth(3.1, 3.4, s), way = this.side; this.wander = this.wander === null ? this.aim + Math.PI - (this.side * BESIDE) / WALKS : this.wander + way * slow * dt / 1;
       const r = WALKS + 0.55 * smooth(0, 1.2, s) + (still ? 0 : 0.12 * Math.sin(s * 2.7)), a = this.wander; this.stride += slow * dt * 3.4;
       body.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r); body.rotation.set(0, -a - way * (Math.PI / 2) , 0);
-      pusher.sway(this.stride, 1, t); face.set(0.5, 0.5, Math.sin(t * 5) > 0.6 ? 1 : 0); this.halo(1, t, still); return;
+      if (flat > 0.35) pusher.sprawl(t); else pusher.sway(this.stride, 1, t);
+      if (flat > 0) { body.position.multiplyScalar(1 + 0.2 * flat); body.position.y = 0.17 * flat; body.rotation.x = (Math.PI / 2) * flat; } // the floor is the only thing that stands still
+      face.set(0.5, 0.5, flat > 0.6 || Math.sin(t * 5) > 0.6 ? 1 : 0); this.halo(1, t, still); return;
     }
     this.wander = null;
     if (Math.abs(v) > 0.12) this.side += Math.max(-dt * 6, Math.min(dt * 6, Math.sign(v) - this.side));
-    const s = this.side, turned = Math.sin((s * Math.PI) / 2), a = run.aim + Math.PI - (turned * BESIDE) / WALKS, r = WALKS + 0.62 * (1 - Math.abs(turned)), down = run.fallen ? run.getsUp : 1;
+    const s = this.side, turned = Math.sin((s * Math.PI) / 2), a = this.aim + Math.PI - (turned * BESIDE) / WALKS, r = WALKS + 0.62 * (1 - Math.abs(turned)), down = run.fallen ? run.getsUp : 1;
     body.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r); body.rotation.set(0, -a - s * (Math.PI / 2), 0);
     if (down < 1) { // over backwards, a while on the floor, and up again
       const flat = smooth(0, 0.16, down) * (1 - smooth(0.8, 0.98, down)); body.position.multiplyScalar(1 + 0.34 * flat); body.position.y = 0.17 * flat;
@@ -234,7 +239,7 @@ export class Rotunda {
     }
     this.stride += v * dt * WALKS * 2.5 * Math.sign(s || 1);
     const strain = Math.min(1, Math.abs(run.lead) * 2);
-    pusher.shove(still && !v ? 0.4 : this.stride + 0.4, effort * 0.8, still ? 0 : dizzy * 0.35 * Math.sin(t * 5));
+    pusher.shove(still && !v ? 0.4 : this.stride + 0.4, effort * 0.8, still ? 0 : dizzy * 0.35 * Math.sin(t * 5), 0.12 + 0.16 * strain);
     body.rotation.z = still ? 0 : 0.13 * dizzy * Math.sin(t * 3.3);
     face.set(0.12 + 0.55 * Math.max(effort, strain * 0.6), dizzy > 0.4 ? 0.8 : -0.8 * strain, dizzy > 0.75 && Math.sin(t * 9) > 0.5 ? 1 : 0);
     this.halo(smooth(0.35, 1, sick), t, still);
@@ -294,7 +299,7 @@ export class Rotunda {
       const a = run.aim + (i ? 1 : -1) * 1.75, x = Math.sin(a), z = -Math.cos(a);
       this.cases.add({ x: x * 0.5, y: 1.25, z: z * 0.5, vx: x * (1.5 + chance(n + 3)), vy: 1.6 + chance(n + 4), vz: z * (1.5 + chance(n + 5)), life: 999, size: 1, spin: 14 + 10 * chance(n) });
     }
-    if (dt > 0) { this.flash.intensity *= Math.exp(-dt * 26); if (!run.target || t - (run.target?.hitAt ?? 0) > 0.05) for (const f of this.flames) f.visible = false; else for (const f of this.flames) if (chance(Math.floor(t * 40)) > 0.6) f.visible = false; }
+    if (dt > 0) { this.flash.intensity *= Math.exp(-dt * 26); if (t > run.doneAt || !run.target || t - (run.target?.hitAt ?? 0) > 0.05) for (const f of this.flames) f.visible = false; else for (const f of this.flames) if (chance(Math.floor(t * 40)) > 0.6) f.visible = false; }
   }
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
@@ -305,8 +310,8 @@ export class Rotunda {
     this.ready = true;
     const sign = stencil('SLOW TO TURN', 5.4, 0.72, '#e6c33a'); sign.position.set(0, 3.5, WALL + 0.32); this.scene.add(sign);
     const small = stencil('SO PLACE IT WISELY', 3.6, 0.34, '#c9cdc0'); small.position.set(0, 2.86, WALL + 0.32); this.scene.add(small);
-    for (let i = 0; i < 12; i++) { // like a compass
-      const a = (i / 12) * Math.PI * 2, n = stencil(String(i * 30).padStart(3, '0'), 0.44, 0.2, '#d8dccf'); n.rotation.set(-Math.PI / 2, 0, -a); n.position.set(Math.sin(a) * 3.12, 0.014, -Math.cos(a) * 3.12); this.scene.add(n);
+    for (let i = 0; i < 12; i += 3) { // like a compass
+      const a = (i / 12) * Math.PI * 2, n = stencil(String(i * 30).padStart(3, '0'), 0.44, 0.2, '#d8dccf'); n.scale.setScalar(1.45); n.rotation.set(-Math.PI / 2, 0, -a); n.position.set(Math.sin(a) * 3.2, 0.014, -Math.cos(a) * 3.2); this.scene.add(n);
     }
   }
 
@@ -320,7 +325,7 @@ export class Rotunda {
     const mark = (a: number, r: number, long: number, wide: number) => bare(new T.PlaneGeometry(wide, long).rotateX(-Math.PI / 2)).translate(0, 0.01, -r).rotateY(-a);
     b.add({ hex: 0xc9cdc0, rough: 0.8, metal: 0 }, ...Array.from({ length: 36 }, (_, i) => mark((i / 36) * Math.PI * 2, i % 3 ? 2.82 : 2.86, i % 3 ? 0.1 : 0.18, 0.03)), bare(new T.RingGeometry(2.74, 2.765, 72).rotateX(-Math.PI / 2)).translate(0, 0.01, 0));
     // Rails for the carts, from the walls to the ring.
-    b.add({ hex: 0x171b1d, rough: 0.8, metal: 0.3 }, ...Array.from({ length: 12 }, (_, i) => { const a = ((i + 0.5) / 12) * Math.PI * 2, far = edge(a); return mark(a, (far + 2.5) / 2, far - 2.4, 0.055); }));
+    b.add({ hex: 0x363e41, rough: 0.7, metal: 0.4 }, ...Array.from({ length: 12 }, (_, i) => { const a = ((i + 0.5) / 12) * Math.PI * 2, far = edge(a); return mark(a, (far + 2.5) / 2, far - 2.4, 0.055); }));
     // Behind it all: the wall, with ribs, lamps and a window for the ones who only watch.
     const panel = (x: number, y: number, w: number, h: number) => b.add({ hex: 0x3a444a, tile: 'wall', rough: 0.66, metal: 0.3, scale: 1.5 }, block(x, y, WALL, w, h, 0.4, 0.04));
     panel(0, 0.7, 2 * W, 1.4); panel(-5.4, 2.2, 4.4, 1.6); panel(5.4, 2.2, 4.4, 1.6); panel(0, 5, 2 * W, 4);
@@ -337,7 +342,7 @@ export class Rotunda {
     }
     const all = new T.Mesh(b.build(), coating(false)); all.receiveShadow = true; scene.add(all);
     const spots = new T.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, roughness: 0.3, metalness: 0.2 }), q = positionGeometry.xz; // oil
-    spots.colorNode = vec3(0.012, 0.011, 0.01); spots.opacityNode = smoothstep(0.62, 0.95, patches(q.mul(0.33)).mul(patches(q.mul(0.9).add(vec2(0.3, 0.1))).mul(0.5).add(0.6))).mul(float(0.6));
+    spots.colorNode = vec3(0.012, 0.011, 0.01); spots.opacityNode = smoothstep(0.62, 0.95, patches(q.mul(0.33)).mul(patches(q.mul(0.9).add(vec2(0.3, 0.1))).mul(0.5).add(0.6))).mul(float(0.34));
     const oil = new T.Mesh(new T.RingGeometry(HOLE + 0.1, 5.6, 48).rotateX(-Math.PI / 2), spots); oil.position.y = 0.016; oil.receiveShadow = true; scene.add(oil);
     const box = new T.Mesh(mergeGeometries([drum([[0, 0.02], [0.24, 0.02], [0.24, 0.62], [0, 0.62]], 24).translate(-4.5, 0, 5.2), drum([[0, 0.02], [0.24, 0.02], [0.24, 0.62], [0, 0.62]], 24).translate(-4.9, 0, 4.7)])!, k.orange); box.castShadow = box.receiveShadow = true; scene.add(box);
   }

@@ -99,15 +99,16 @@ export class Emplacement {
       }
       const name = stencil('E/MG-101', 0.34, 0.09, '#d8dccf'); name.position.set(0, DECK + 0.1, 0.032); head.add(name);
       // The poles that somebody pushes it around by. They come off when it goes.
-      add([rod([0, POLE.up - 0.35, POLE.from - 0.15], [0, POLE.up, POLE.from + 0.35], 0.035), rod([0, POLE.up, POLE.from + 0.3], [0, POLE.up, POLE.to], 0.032)], k.yellow, this.pole);
-      add([rod([0, POLE.up, 1.32], [0, POLE.up, POLE.to - 0.02], 0.041), bare(new T.SphereGeometry(0.05, 14, 10)).translate(0, POLE.up, POLE.to)], k.rubber, this.pole);
+      add([rod([0, POLE.up - 0.35, POLE.from - 0.15], [0, POLE.up, POLE.from + 0.35], 0.05), rod([0, POLE.up, POLE.from + 0.3], [0, POLE.up, POLE.to], 0.048)], k.yellow, this.pole);
+      add([rod([0, POLE.up, 1.32], [0, POLE.up, POLE.to - 0.02], 0.058), bare(new T.SphereGeometry(0.075, 14, 10)).translate(0, POLE.up, POLE.to)], k.rubber, this.pole);
       add([rod([-0.18, DECK, 0.7], [0, POLE.up - 0.22, 0.7], 0.022, 8), rod([0.18, DECK, 0.7], [0, POLE.up - 0.22, 0.7], 0.022, 8)], k.steel, this.pole);
       head.add(this.pole);
     } else {
       const g = new T.Group(); cradle.add(g); guns.push(g);
       add([block(0, 0, 0.1, 0.36, 0.34, 0.62, 0.04), barrel([[0.2, 0.13], [0.8, 0.12], [0.84, 0.1], [0.84, 0]], 0, 0)], dark, g);
-      add([barrel([[0.8, 0.085], [2.05, 0.07], [2.05, 0.11], [2.16, 0.12], [2.18, 0.09], [2.24, 0.09], [2.26, 0.12], [2.36, 0.11], [2.36, 0.06], [2.2, 0]], 0, 0), ...[-1, 1].map((s) => barrel([[0.1, 0], [0.1, 0.045], [0.95, 0.045], [0.97, 0.03], [0.97, 0]], s * 0.13, 0.17))], k.steel, g);
+      add([barrel([[0.8, 0.085], [2.02, 0.07], [2.04, 0.115], [2.36, 0.115], [2.38, 0.1], [2.38, 0.06], [2.2, 0]], 0, 0), ...[-1, 1].map((s) => barrel([[0.1, 0], [0.1, 0.045], [0.95, 0.045], [0.97, 0.03], [0.97, 0]], s * 0.13, 0.17))], k.steel, g);
       add([barrel([[1.15, 0.088], [1.15, 0.094], [1.3, 0.093], [1.3, 0.085]], 0, 0), barrel([[1.4, 0.084], [1.4, 0.09], [1.46, 0.09], [1.46, 0.083]], 0, 0)], k.yellow, g);
+      add([2.1, 2.2, 2.3].map((z) => block(0, 0, -z, 0.236, 0.09, 0.045, 0.01)), k.black, g);
       // The arm that loads it, which looks as if it would rather not.
       add([rod([0.32, -0.5, 0.35], [0.46, 0.1, 0.42], 0.02, 8), rod([0.46, 0.1, 0.42], [0.2, 0.22, 0.4], 0.016, 8), rod([0.4, -0.2, 0.36], [0.36, 0.12, 0.42], 0.009, 6)], k.steel, cradle);
       add([bare(new T.SphereGeometry(0.035, 10, 8)).translate(0.46, 0.1, 0.42), block(0.2, 0.2, 0.4, 0.1, 0.05, 0.2, 0.01)], k.orange, cradle);

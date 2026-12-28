@@ -105,8 +105,8 @@ export class Person {
     this.head.rotation.x = lean * 0.75;
   }
   /** Behind a cart, both hands on its bar. */
-  shove(phase: number, effort: number, twist: number): void {
-    this.walk(phase, effort, 0.2 + effort * 0.32);
+  shove(phase: number, effort: number, twist: number, extra = 0): void {
+    this.walk(phase, effort, 0.2 + effort * 0.32 + extra);
     this.chest.rotation.y *= 0.3; this.chest.rotation.z = twist * 0.4;
     // Both arms reach for the bar, wherever the shoulders are now.
     const lean = -this.chest.rotation.x, down = this.hips.position.y + 0.1 + 0.4 * Math.cos(lean) - BAR.y, ahead = BAR.ahead - 0.4 * Math.sin(lean), far = Math.min(0.55, Math.hypot(down, ahead));

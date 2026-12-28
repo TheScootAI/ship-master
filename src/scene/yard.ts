@@ -172,7 +172,7 @@ export class Yard {
       this.crumbs.clear(); this.sparks.clear(); this.puffs.clear();
       for (const c of this.crew) { c.dirty = 0; c.person.body.traverse((o) => { if (o.userData.goggles) o.visible = false; }); }
     }
-    const step = Math.min(0.1, Math.max(0, t - this.last)), since = t - run.bangAt; this.last = t;
+    const step = Math.min(0.5, Math.max(0, t - this.last)), since = t - run.bangAt; this.last = t;
 
     const sunk = run.sinking > 0 ? 2.75 * smooth(0, 1.05, run.sinking) + (since > SINKS + 2.1 ? (since - SINKS - 2.1) ** 2 * 9 : 0) : 0;
     this.poseCrane(run, t, still);
@@ -283,14 +283,15 @@ export class Yard {
       const look = Math.max(-0.7, Math.min(0.7, (run.x - x) * 0.5));
       if (since > 0) {
         const shown = run.sinking - 0.75 - i * 0.12, dirty = c.dirty > 0.03;
-        if (since < 0.9 && !still) p.flinch(since * 0.7, t); else if (shown < 0) { p.watch(0, 0, 0); } // stiff, until everybody can see it
+        if (since < 0.9 && !still) { if (dirty) p.flinch(since * 0.7, t); else p.attend(own, 1, 1); } else if (shown < 0) { if (dirty) p.watch(0, 0, 0); else p.attend(own, 1, 1); } // stiff, until everybody can see it
         else if (dirty) { if (shown < 1.1) p.watch(0, 0, 0); else p.gag(own, Math.min(1, c.dirty * 2) * smooth(1.1, 1.5, shown)); } else { p.cheer(own); p.head.rotation.x = 0.14; }
         const blink = !still && Math.sin(t * 7 + i * 2) > 0.86; // the eyes are all that is left of them
         face.set(dirty ? (shown > 1.1 ? 0.7 : 0.15) : shown > 0 ? 0.9 : 0.3, dirty ? 1 : -0.1, since < 0.6 || blink ? 1 : 0); return;
       }
       if (test > 0) { // proud of it, all of them
-        if (test < FUSE - 0.75) p.salute(); else p.watch(own, 0, 0);
-        p.head.rotation.x = test > FUSE - 0.75 ? -0.16 : 0.08; face.set(test > FUSE - 0.75 ? 0.75 : 0.25, test > FUSE - 0.75 ? 1 : -0.6); return;
+        const down = smooth(FUSE - 0.6, FUSE - 0.35, test) * +(run.cover(x) > 0.9); // whoever has a wall gets down behind it
+        if (test < FUSE - 0.75) p.salute(); else if (down > 0) p.attend(own, 1, down); else p.watch(own, 0, 0);
+        if (!down) p.head.rotation.x = test > FUSE - 0.75 ? -0.16 : 0.08; face.set(test > FUSE - 0.75 ? 0.75 : 0.25, test > FUSE - 0.75 ? 1 : -0.6); return;
       }
       if (slip < 0.8 && !still) { p.flinch(slip * 0.8, t); face.set(0.8, 1); return; }
       if (good < 0.75 && !still) { p.cheer(own); p.head.rotation.x = 0.14; face.set(0.9, 0); return; }
@@ -321,10 +322,11 @@ export class Yard {
 
   private buildCrane(): void {
     const { crane, spread, kit: k } = this;
-    crane.add(assemble(k, { yellow: [block(0, 0, 0, 0.56, 0.24, 0.36, 0.03)], dark: [block(0, -0.14, 0, 0.36, 0.1, 0.26, 0.02), block(0.36, 0.02, 0, 0.18, 0.18, 0.24, 0.03)], steel: [-0.2, 0.2].flatMap((x) => [bare(new T.CylinderGeometry(0.075, 0.075, 0.05, 20).rotateX(Math.PI / 2)).translate(x, 0.17, 0.13)]) }));
+    crane.add(assemble(k, { yellow: [block(0, 0, 0, 0.56, 0.24, 0.36, 0.03)], dark: [block(0, -0.14, 0, 0.36, 0.1, 0.26, 0.02), block(0.36, 0.02, 0, 0.18, 0.18, 0.24, 0.03)], steel: [-0.2, 0.2].flatMap((x) => [bare(new T.CylinderGeometry(0.075, 0.075, 0.05, 20).rotateX(Math.PI / 2)).translate(x, 0.27, 0.13)]) }));
     const bar = assemble(k, { yellow: [block(0, 0.03, 0, 1, 0.07, 0.12, 0.004)] }); spread.add(bar);
     for (const s of [-1, 1]) { const j = assemble(k, { dark: [block(0, -0.09, 0, 0.035, 0.3, 0.2, 0.008), block(-s * 0.02, -0.21, 0, 0.05, 0.05, 0.22, 0.008)], steel: [bare(new T.CylinderGeometry(0.035, 0.035, 0.16, 14).rotateX(Math.PI / 2)).translate(0, 0.045, 0)] }); spread.add(j); this.jaws.push(j); }
     for (let i = 0; i < 2; i++) { const c = new T.Mesh(bare(new T.CylinderGeometry(0.011, 0.011, 1, 6)).translate(0, 0.5, 0), k.steel); c.castShadow = true; this.cables.push(c); this.scene.add(c); }
+    crane.traverse((o) => { o.castShadow = false; }); // or it is the first thing one sees on the wall, right over the sign
     this.scene.add(crane, spread);
   }
 

@@ -65,6 +65,7 @@ export class Gallery {
     scene.add(sun, sun.target, back);
     this.buildHall();
     scene.add(this.shaft.group, this.gun.group);
+    this.gun.cradle.add(assemble(k, { mustard: [block(0, 0.125, -STAND, 0.62, 0.035, 0.26, 0.006)], dark: [-0.07, 0.07].map((z) => block(0, 0.02, -STAND + z, 0.2, 0.2, 0.03, 0.006)) })); // a plank, strapped on, because the barrel is round
     for (let i = 0; i < VOLUNTEERS; i++) {
       const person = new Person(i), face = new Face(HAIR[i], i % 2 === 1, i % 4); person.head.add(face.group);
       const shell = new T.MeshStandardMaterial({ color: COLORS[i], roughness: 0.28, metalness: 0.1 }), add = (g: T.BufferGeometry, m: T.Material) => { const o = new T.Mesh(g, m); o.castShadow = true; person.head.add(o); };
@@ -137,7 +138,7 @@ export class Gallery {
   }
 
   /** Where the feet are of whoever stands on the barrel. */
-  private perch(): T.Vector3 { return this.gun.cradle.localToWorld(new T.Vector3(0, 0.1, -STAND)); }
+  private perch(folds: number): T.Vector3 { return this.gun.cradle.localToWorld(new T.Vector3(0, 0.15 * (1 - folds), -STAND - 0.45 * folds)); }
   /** On the way from the barrel to where they come down, `k` 0 to 1. */
   private arc(x: number, z: number, k: number): T.Vector3 {
     const from = new T.Vector3(Math.sin(this.run!.turn) * 2.1, 1.65, -2.1), far = Math.hypot(x, z), top = 0.7 + far * 0.085;
@@ -165,7 +166,7 @@ export class Gallery {
   }
 
   private poseAim(run: FlingRun, t: number): void {
-    const on = run.held && run.loaded && run.pull > 0.06, { shows } = run.rules, m = new T.Matrix4(), { x, z } = run.spot, much = shows === 'all' ? 1 : shows === 'spot' ? 0.5 : 0.34; let n = 0;
+    const on = run.held && run.loaded && run.pull > 0.06, { shows } = run.rules, m = new T.Matrix4(), { x, z } = run.spot, much = shows === 'all' ? 1 : shows === 'spot' ? 0.3 : 0.34; let n = 0;
     if (on) for (let i = 1; i <= 21; i++) { const k = i / 21; if (k > much) break; const at = this.arc(x, z, k), s = (0.8 + 0.055 * -at.z) * (shows === 'all' ? 1 : 1 - (k / much) * 0.45); m.makeScale(s, s, s).setPosition(at); this.dots.setMatrixAt(n++, m); }
     this.dots.count = n; this.dots.instanceMatrix.needsUpdate = true;
     this.ring.visible = on && shows !== 'start';
@@ -184,7 +185,7 @@ export class Gallery {
     body.visible = true; body.rotation.set(0, 0, 0); p.body.position.set(0, 0, 0);
     if (flown && t < flown.lands) return this.flying(run, flown, body, p, face, t, still);
     if (next) { // up there
-      const k = Math.min(1, (t - run.flungAt) / SKIPS), on = this.perch(), gone = run.leaving;
+      const k = Math.min(1, (t - run.flungAt) / SKIPS), on = this.perch(smooth(0.35, 1.25, over)), gone = run.leaving;
       if (gone > -0.02) return this.left(body, p, face, gone, t);
       const from = this.place(0), e = smooth(0, 1, k); body.position.lerpVectors(from, on, e); body.position.y += 1.5 * 4 * e * (1 - e) * 0.5;
       body.rotation.y = 0; if (k < 1) { p.leap(Math.min(0.95, k)); face.set(0.3, 0.2); return; }
@@ -254,7 +255,8 @@ export class Gallery {
     dot(0, 0.94, 0.13, '#d8d3bf'); box(-0.07, 0.75, 0.07, 0.87, '#d8d3bf'); for (const x of [-0.05, 0.05]) dot(x, 0.94, 0.036, '#22282a'); for (const x of [-0.035, 0, 0.035]) box(x - 0.006, 0.75, x + 0.006, 0.83, '#22282a');
     g.strokeStyle = '#1a1e20'; g.lineWidth = 5; for (const y of [0.32, 0.73, 1.11]) { g.beginPath(); g.moveTo(X(-0.94), Y(y)); g.lineTo(X(0.94), Y(y)); g.stroke(); }
     for (let i = 0; i < 26; i++) dot(-0.86 + (i % 13) * 0.143, i < 13 ? 0.4 : 1.04, 0.013, '#23292b');
-    for (let i = 0; i < 240; i++) { g.globalAlpha = 0.05 + 0.08 * chance(i + 0.7); g.fillStyle = i % 3 ? '#000' : '#d6b483'; g.fillRect(chance(i) * W, chance(i + 0.3) * H, 30 + 160 * chance(i + 0.5), 1 + 3 * chance(i + 0.9)); } // the grain shows through
+    for (let i = 0; i < 240; i++) { g.globalAlpha = 0.07 + 0.14 * chance(i + 0.7); g.fillStyle = i % 3 ? '#000' : '#d6b483'; g.fillRect(chance(i) * W, chance(i + 0.3) * H, 30 + 160 * chance(i + 0.5), 1 + 3 * chance(i + 0.9)); } // the grain shows through
+    g.globalAlpha = 1; g.strokeStyle = '#b98a50'; g.lineJoin = 'round'; for (let i = 0; i < OUTLINE.length; i++) { const a = OUTLINE[i], b = OUTLINE[(i + 1) % OUTLINE.length]; g.lineWidth = 9 + 9 * chance(i * 1.7); g.beginPath(); g.moveTo(X(a.x), Y(a.y)); g.lineTo(X(b.x), Y(b.y)); g.stroke(); } // and they did not paint up to the edge
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
   /** Arms out, legs apart: what is missing afterwards. */
