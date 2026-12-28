@@ -19,8 +19,8 @@ import { Bits } from './range';
 
 const UP = 6.2, AT = 0.35, WALL = -2.3, EDGE = -0.62, SIDE = 3.45;
 const EYE = { y: 6.1, z: 15 }; // the camera
-const LOW = { y: -0.3, z: 1.3 }, HIGH = { y: 8.2, z: -1 }, HALF = 3.02, MID = -0.18; // what has to be in the picture
-const ENDS = 0.99; // from the middle of the sheet to whoever holds it
+const LOW = { y: -0.3, z: 1.3 }, HIGH = { y: 8.2, z: -1 }, HALF = 3.16, MID = -0.17; // what has to be in the picture
+const ENDS = 0.94; // from the middle of the sheet to whoever holds it
 const POD_Z = -0.75, HOLE = 0.78;
 const HAIR = [0x5a3a20, 0x17120f, 0x7a3b1d, 0x2c2622, 0xb9b4a8];
 const ACROSS = 14, DEEP = 10; // the sheet, in squares
@@ -154,7 +154,7 @@ export class Well {
   }
 
   private buildRoom(): void {
-    const { scene } = this, b = new Batch(), W = SIDE, deep = 5;
+    const { scene } = this, b = new Batch(), W = SIDE, deep = 7;
     const floor = new T.Shape([[-W, -deep], [W, -deep], [W, -WALL], [-W, -WALL]].map(([x, y]) => new T.Vector2(x, y))), hole = new T.Path(); hole.absarc(POD.x, -POD_Z, HOLE, 0, Math.PI * 2, true); floor.holes.push(hole);
     b.add({ hex: 0x5b6468, tile: 'floor', rough: 0.5, metal: 0.35, scale: 1.3 }, bare(new T.ShapeGeometry(floor, 40).rotateX(-Math.PI / 2)));
     const flat = (x: number, z: number, w: number, d: number) => bare(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2)).translate(x, 0.008, z);
@@ -236,7 +236,7 @@ export class Well {
   private posePod(run: CatchRun, t: number, sunk: number): void {
     const { pod, rack } = this, m = new T.Matrix4(), shut = smooth(0.35, 0.95, run.called), last = run.things.filter((q) => q.end === 'pod').at(-1), since = last ? t - last.endAt : 9;
     pod.position.y = -sunk - 0.05 * Math.exp(-since * 9) * Math.abs(Math.sin(since * 26)); pod.visible = sunk < 9; this.ready.value = +(run.shells >= run.total);
-    this.shutter.position.set(0, 1.02 + 1.12 * (1 - shut) * 0.5, 0.7); this.shutter.scale.y = Math.max(0.02, shut); this.shutter.visible = shut > 0.02;
+    this.shutter.position.set(0, 1.02 + 1.12 * (1 - shut) * 0.5, 0.75); this.shutter.scale.y = Math.max(0.02, shut); this.shutter.visible = shut > 0.02;
     const folds = smooth(0.7, 1.2, run.called); this.funnel.scale.set(1 - 0.45 * folds, 1 - 0.8 * folds, 1 - 0.45 * folds);
     rack.count = Math.min(SLOTS, run.shells);
     for (let i = 0; i < rack.count; i++) { const fresh = i === rack.count - 1 && last?.kind === 'shell' ? Math.max(0, 1 - since / 0.25) : 0; rack.setMatrixAt(i, m.makeTranslation(-0.33 + (i % 4) * 0.22, 0.585 + Math.floor(i / 4) * 0.275 + 0.3 * fresh * fresh, 0.64)); }
