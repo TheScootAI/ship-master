@@ -71,6 +71,7 @@ function next(): void {
 export function hush(now: boolean): void { hushes++; queue = []; if (now) { cut(); show(null); stopHorn(); } }
 
 let turned = 0; // the Eagle run in which she has already lined up on the beacon
+let seated = 0; // the delivery in which the driver of a tank has already said something
 let hurt = 0; // the delivery in which Frank has already complained about the holes
 let explained: Game | null = null; // the game in which the ship has already said what the port is for
 let flown: Game | null = null; // the game in which she has already flown
@@ -92,7 +93,7 @@ let hushes = 0; // so that nothing planned before a pause goes off after it
 let horn = Math.floor(Math.random() * HORNS.length);
 
 /** Whether the Pelican brings something with a horn. */
-const drives = (run: Game['run']): run is PelicanRun => run instanceof PelicanRun && !run.make.walks;
+const drives = (run: Game['run']): run is PelicanRun => run instanceof PelicanRun && !run.make.walks && !run.make.crew;
 
 /** Does something later, unless the game was paused or this strike is over by then. */
 function later(game: Game, seconds: number, f: () => void): void {
@@ -281,6 +282,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'cargo-down': if (current?.line.what === 'drophorn') return; // the button says it too, and this is a good story
       return say('frank', 'dropdown', Rank.Alert);
     case 'cargo-free': if (drives(run)) { queue = []; cut(); show(null); return toot(game, 0.3); }
+      if ((run as unknown as PelicanRun).make.crew) { queue = []; cut(); return show(null); } // the two in the tank have a lot to say
       return say('frank', run!.result.delivery!.off < 1 ? 'dropperfect' : 'dropaway', Rank.Alert);
     case 'cargo-cut': say('frank', 'dropcut', Rank.Alert);
       if (drives(run) && (run as PelicanRun).releasedAt !== null) toot(game, 1.4); // it was as good as down
@@ -305,7 +307,17 @@ export function comment(e: GameEvent, game: Game): void {
     case 'list-done': return say('frank', 'done', Rank.Alert);
     case 'time-up': return say('frank', 'late', Rank.Alert);
     case 'touchdown': return say('frank', 'landed', Rank.Alert);
-    case 'aboard': if (drives(run)) return; // after the horn
+    case 'climbed-in': { // the driver talks as soon as they sit, and the gunner answers
+      const { crew, seed } = run as unknown as PelicanRun, proud = (name: string) => say(by(name), 'tank' in LINES[by(name)] ? 'tank' : 'ride', Rank.Talk);
+      if (!crew[0].aboard || seated === seed) return;
+      seated = seed;
+      proud(crew[0].name);
+      if (crew[1]) later(game, 2.8, () => proud(crew[1].name));
+      return;
+    }
+    case 'aboard':
+      if (run instanceof PelicanRun && run.make.crew) return;
+      if (drives(run)) return; // after the horn
       return say(by(run!.divers.find((d) => d.aboard)!.name), 'ride');
     case 'ems-hit': { // the diver who was in the way first, then whoever has something to shoot at
       const { stopped, caught, missed } = run!.result.ems!;

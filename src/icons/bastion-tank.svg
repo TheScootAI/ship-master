@@ -1,0 +1,7 @@
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2">
+  <desc>Drawn for Ship Master</desc>
+  <path style="fill:#011419" d="M0 0h256v256H0z"/>
+  <path d="M36 158l8-6 10-32h54l26 20h52l30 10 12 10-9 20H46zM112 122h72v-4h36v18h-36v-4h-60zM44 188h170l-22 32H70zM57 195l19 18h110l13-18z" style="fill:#55b9d2"/>
+  <path d="M38 46h26v13h-26zM69 46h8.4q10.8 1.0 15.6 6.5q-4.8 5.5-15.6 6.5h-8.4zM38 72h26v13h-26zM69 72h8.4q10.8 1.0 15.6 6.5q-4.8 5.5-15.6 6.5h-8.4zM108 45h56v40h-56zM169 45h16q24 3 36 20-12 17-36 20h-16z" style="fill:#ffe"/>
+  <path d="M276 15V0h256v15zM518 .82H290v13.36h228z" style="fill:#55b9d2" transform="matrix(1 0 0 17.06667 -276 0)"/>
+</svg>

@@ -51,6 +51,8 @@ const PLAN: [string, string, string, number][] = [
   ['EXO-55 Breakthrough Exosuit', 'blue', '←↓→←→↓↑', 420],
   ['M-103 Supply FRV', 'blue', '←↓←←↓↑→', 480],
   ['M-104 Incinerator FRV', 'blue', '←↓→←↓↑↑', 480],
+  ['TD-220 Bastion MK XVI', 'blue', '←↓→↓←↓↑↓↑', 780], // Scott asked for both tanks
+  ['TD-110 Maelstrom', 'blue', '←↓→↓←↓↑←→', 780],
   ['FX-12 Shield Generator Relay', 'blue', '↓↓←→←→', 90],
   ['A/MG-43 Machine Gun Sentry', 'blue', '↓↑→→↑', 90], // not in the plan: from the Helldivers Wiki
   ['A/ARC-3 Tesla Tower', 'blue', '↓↑→↑←→', 120], // the same
@@ -63,7 +65,7 @@ const PLAN: [string, string, string, number][] = [
   ['E/AT-12 Anti-Tank Emplacement', 'blue', '↓↑←→→→', 180],
 ];
 
-/** How many calls it takes until everything was asked for, with only one of the exosuits and one of the FRVs. */
+/** How many calls it takes until everything was asked for, with only one of the exosuits, one of the FRVs and one of the tanks. */
 const ROUND = STRATAGEMS.length - FLEETS.flat().length + FLEETS.length;
 /** And how many of those until the biggest of these groups has all had a turn. */
 const LAPS = Math.max(...FLEETS.map((f) => f.length));
@@ -93,7 +95,7 @@ describe('stratagem data', () => {
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply', 'hellbomb',
     'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
-    'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator',
+    'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
     'hmg', 'shield', 'sentry', 'tesla', 'battlement', 'mines', 'incendiary', 'gasmines', 'tankmines', 'antitank',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
@@ -220,7 +222,7 @@ describe('pods', () => {
     expect(strike.stats.calls).toBe(1);
     expect(strike.drops).toEqual([]);
   });
-  it('asks for one exosuit, one FRV and one Guard Dog in every round of calls, and for all of them in time', () => {
+  it('asks for one exosuit, one FRV, one tank and one Guard Dog in every round of calls, and for all of them in time', () => {
     for (let seed = 0; seed < 8; seed++) {
       const g = new Game('recruit', seed), asked: string[] = [];
       g.miniGames = false;
@@ -228,6 +230,15 @@ describe('pods', () => {
       for (let r = 0; r < LAPS; r++) for (const fleet of FLEETS) expect(asked.slice(r * ROUND, (r + 1) * ROUND).filter((id) => fleet.includes(id))).toHaveLength(1);
       expect(new Set(asked)).toEqual(new Set(STRATAGEMS.map((s) => s.id)));
     }
+  });
+  it('a tank is always called by Almo or Ballgame68, who love to team up in one', () => {
+    const who = new Set<string>();
+    for (let seed = 0; seed < 8; seed++) {
+      const g = new Game('recruit', seed);
+      g.miniGames = false;
+      for (let i = 0; i < ROUND * 2; i++) { if (['bastion', 'maelstrom'].includes(g.active.stratagemId)) who.add(g.active.diver); finish(g); }
+    }
+    expect([...who].sort()).toEqual(['Almo', 'Ballgame68']);
   });
   it('gives every supply a pod, and no strike and nothing a Pelican carries', () => {
     for (const s of STRATAGEMS) expect(!!s.pod).toBe(s.beam === 'blue' && !(s.minigame in MAKES));
@@ -245,7 +256,7 @@ describe('sessions', () => {
       }
     }
   });
-  it('deals every one of a round before any repeats: all of them, with one exosuit and one FRV', () => {
+  it('deals every one of a round before any repeats: all of them, with one exosuit, one FRV and one tank', () => {
     const g = new Game('standard', 99);
     const seen = new Set<string>();
     for (let i = 0; i < ROUND; i++) { seen.add(g.active.stratagemId); finish(g); }

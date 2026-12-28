@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['antitank', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['antitank', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -317,7 +317,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   await page.locator('.level', { hasText: level }).tap();
   const seen = new Set();
   const start = await page.scrolled();
-  const round = data.length - 5 - (DOGS.length - 1); // seven vehicles, and only one exosuit, one FRV and one Guard Dog in each round of calls
+  const round = data.length - 6 - (DOGS.length - 1); // nine vehicles, and only one exosuit, one FRV, one tank and one Guard Dog in each round of calls
   const calls = level === 'Standard' ? round : round + 12; // Standard also draws the 3D bridge, slow without a graphics chip
   const came = [];
   let crashed = false;
@@ -2209,7 +2209,7 @@ for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 
 }
 
 // 3l. The Pelican, with two real thumbs: the left one flies to the light, the right one shoots bots and holds the winch.
-for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv'], ...['emancipator', 'lumberer', 'breakthrough', 'supplyfrv', 'incinerator'].map((k) => [390, 763, k])].filter(([w, , kind]) => run('pelican') && (process.argv[3] ? process.argv[3] === `${w}` || process.argv[3] === kind : ['mech', 'frv'].includes(kind)))) {
+for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv'], ...['emancipator', 'lumberer', 'breakthrough', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom'].map((k) => [390, 763, k])].filter(([w, , kind]) => run('pelican') && (process.argv[3] ? process.argv[3] === `${w}` || process.argv[3] === kind : ['mech', 'frv'].includes(kind)))) {
   const page = await open(w, h);
   await page.evaluate(() => {
     window.said = new Set(); window.tasks = new Set(); window.tells = new Set(); window.bad = new Set();
@@ -2263,6 +2263,7 @@ for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv'], ...['emancipa
   await page.locator('.card button', { hasText: 'Resume' }).tap();
   for (const task of ['lower', 'release']) { await page.waitForFunction((t) => window.lift.run.task === t || window.lift.run.flown, task, { timeout: 90000 }); await page.screenshot({ path: `${shots}pelican-${kind}-${task}-${w}.png` }); }
   await page.waitForFunction(() => window.lift.run.aboardAt && window.lift.run.time > window.lift.run.aboardAt + 1.2 || window.verdict, null, { timeout: 60000 });
+  if (/bastion|maelstrom/.test(kind)) assert.deepEqual(await page.evaluate(() => window.lift.run.crew.map((d) => d.name)), ['Almo', 'Ballgame68']);
   await page.screenshot({ path: `${shots}pelican-${kind}-end-${w}.png` });
   await page.waitForFunction(() => window.verdict, null, { timeout: 60000 });
   await page.screenshot({ path: `${shots}pelican-${kind}-verdict-${w}.png` });
@@ -2274,6 +2275,7 @@ for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv'], ...['emancipa
   assert.equal(r.cut, null, 'the cargo was cut loose');
   const drives = /frv|incinerator/.test(kind);
   assert.equal(r.horns, drives ? 1 : 0, 'only an FRV has a horn');
+  if (/bastion|maelstrom/.test(kind)) for (const line of [/Where are the brakes/, /Drive straight, Almo/]) assert.ok(r.said.some((s) => line.test(s)), `nobody said ${line}`);
   if (drives) assert.ok(r.said.filter((s) => /horn|honk|trumpets|antique|a train|hear it now/i.test(s)).length >= 2, 'Frank did not talk about his horn');
   await page.locator('.last-run').waitFor({ timeout: 30000 });
   assert.deepEqual(page.errors, []);
