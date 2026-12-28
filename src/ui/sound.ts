@@ -966,6 +966,17 @@ export function play(e: GameEvent, step = 0): void {
     case 'spin-looser': clang(520 + step * 90, 0, 0.08); return tone(196 * 2 ** (step / 6), 220 * 2 ** (step / 6), 0, 0.2, 'triangle', 0.13);
     case 'spin-done': return [392, 523, 659, 784].forEach((f, i) => tone(f, f, i * 0.09, 0.26, 'triangle', 0.14));
     case 'gun-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'bricks-drop': clang(620, 0, 0.09); return rush(1800, 600, 0, 0.12, 0.2);
+    case 'bricks-land': rush(1500, 90, 0, 0.22, 0.75); tone(104, 52, 0, 0.18, 'square', 0.26); return rush(3400, 900, 0.03, 0.12, 0.25);
+    case 'bricks-break': rush(4200, 700, 0.05, 0.16, 0.4); return [0.28, 0.36, 0.47, 0.61].forEach((t, i) => { rush(1700 - i * 200, 160, t, 0.07, 0.4 - i * 0.07); tone(240 - i * 25, 120, t, 0.05, 'square', 0.09); }); // and they hit the floor one by one
+    case 'bricks-perfect': { rush(1500, 90, 0, 0.18, 0.6); tone(104, 52, 0, 0.16, 'square', 0.22); const f = 523 * 2 ** ([0, 2, 4, 7, 9, 12, 14][Math.min(6, step - 1)] / 12); return [1, 1.5].forEach((k, i) => tone(f * k, f * k, 0.03 + i * 0.07, 0.3, 'triangle', 0.15)); }
+    case 'bricks-miss': tone(300, 90, 0, 0.4, 'sawtooth', 0.1); return [0.3, 0.36, 0.41, 0.5, 0.62].forEach((t) => rush(1500, 120, t, 0.1, 0.5));
+    case 'launcher-on': clang(170, 0, 0.2); rush(2200, 90, 0, 0.2, 0.6); return [523, 659, 784].forEach((f, i) => tone(f, f, 0.12 + i * 0.08, 0.24, 'triangle', 0.14));
+    case 'launcher-miss': [0.32, 0.5, 0.62].forEach((t, i) => clang(230 - i * 30, t, 0.2 - i * 0.05)); return tone(260, 90, 0, 0.36, 'sawtooth', 0.1);
+    case 'wall-test': [0.95, 1.23, 1.39].forEach((t, i) => { clang(880 - i * 60, t, 0.13 - i * 0.03); rush(1900, 400, t, 0.05, 0.3 - i * 0.07); }); return [1.0, 1.24, 1.42, 1.56, 1.68, 1.78, 1.87, 1.94].forEach((t) => tone(1568, 1568, t, 0.05, 'square', 0.055)); // it bounces, and then it only ticks
+    case 'wall-bang': rush(2800, 34, 0, 1.3, 1); tone(84, 22, 0, 1, 'square', 0.46); rush(1100, 40, 0.1, 1.1, 0.7); return tone(3800, 3700, 0.15, 1.3, 'sine', 0.025); // and then the ears ring
+    case 'wall-down': rush(240, 90, 0, 1, 0.5); tone(70, 44, 0, 1.05, 'sawtooth', 0.12); clang(140, 1.02, 0.14); return step >= 4 ? [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 1.05 + i * 0.09, 0.26, 'triangle', 0.14)) : [1.5, 1.66, 2, 2.14].forEach((t, i) => rush(820 - i * 60, 260, t, 0.1, 0.3)); // somebody coughs
+    case 'wall-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'sneeze-coming': return rush(500, 2600, 0.1, 0.9, 0.12);
     case 'sneeze': return achoo();
     case 'guns-coming': return [0, 0.3, 0.6, 0.9].forEach((t) => tone(t % 0.6 ? 494 : 622, t % 0.6 ? 494 : 622, t, 0.24, 'square', 0.09));

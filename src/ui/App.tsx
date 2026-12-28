@@ -40,6 +40,8 @@ import { FluidView } from './FluidView';
 import { warping } from './fluid';
 import { SpinView } from './SpinView';
 import { turning } from './spin';
+import { StackView } from './StackView';
+import { walled } from './stack';
 import { lasting } from './pedal';
 import { RaceView } from './RaceView';
 import { StashView } from './StashView';
@@ -160,10 +162,10 @@ export function App() {
 
   useEffect(() => {
     game.onEvent = (e) => {
-      play(e, e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.core ? (game.core.phase === 'carry' ? game.core.zone : game.core.notches) : game.stink ? (e === 'cap-turn' ? game.stink.turned : game.stink.puffs.length) : game.fluid ? game.fluid.loads.length : game.spin ? (e === 'spin-looser' ? Math.floor(game.spin.loose * 4) : game.spin.down) : game.flyby ? (e === 'show-told' && game.flyby.morale < 0.5 ? -1 : game.flyby.last?.links ?? 0) : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
+      play(e, e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.core ? (game.core.phase === 'carry' ? game.core.zone : game.core.notches) : game.stink ? (e === 'cap-turn' ? game.stink.turned : game.stink.puffs.length) : game.fluid ? game.fluid.loads.length : game.spin ? (e === 'spin-looser' ? Math.floor(game.spin.loose * 4) : game.spin.down) : game.stack ? (e === 'bricks-perfect' ? game.stack.row : e === 'wall-down' ? game.stack.result.saved : game.stack.courses.length) : game.flyby ? (e === 'show-told' && game.flyby.morale < 0.5 ? -1 : game.flyby.last?.links ?? 0) : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
       comment(e, game);
       if (!practice.current && !game.away && underway(game)) keepShift(game);
-      if (e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust' || e === 'hmg-fire' || e === 'cutout-up' || e === 'cutout-paint' || e === 'dizzy' || e === 'spin-looser' || QUIET.has(e)) return; // nothing on the screen waits for it
+      if (e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust' || e === 'hmg-fire' || e === 'cutout-up' || e === 'cutout-paint' || e === 'dizzy' || e === 'spin-looser' || e === 'bricks-drop' || e === 'bricks-break' || e === 'bricks-land' || e === 'bricks-perfect' || e === 'bricks-miss' || QUIET.has(e)) return; // nothing on the screen waits for it
       if (e === 'paid' || e === 'unpaid') { // its own slip, so the console does not blink for it
         const pay = game.lastPay!;
         setSlip(pay);
@@ -172,7 +174,7 @@ export function App() {
       }
       if (e === 'locked-right' || e === 'locked-wrong') setSlip(null);
       if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.away) playLaunch(); }
-      if (e === 'pod-away' || e === 'supplies-away' || e === 'relay-away' || e === 'dog-packed' || e === 'party-away' || e === 'gas-away' || e === 'bomb-away' || e === 'pack-away' || e === 'gun-away') playLaunch();
+      if (e === 'pod-away' || e === 'supplies-away' || e === 'relay-away' || e === 'dog-packed' || e === 'party-away' || e === 'gas-away' || e === 'bomb-away' || e === 'pack-away' || e === 'gun-away' || e === 'wall-away') playLaunch();
       if (e === 'ship-new') setSaved((s) => ({ ...s, ships: game.ships }));
       if (e === 'run-done' && game.lastDrill && !practice.current && game.lastDrill.requestId === game.lastPick?.requestId) playLaunch();
       if (e === 'run-done' && game.lastWire && !practice.current && game.lastWire.requestId === game.lastPick?.requestId) playLaunch();
@@ -313,6 +315,10 @@ export function App() {
         if (dir === 'left' || dir === 'right') { e.preventDefault(); held.add(dir); steer(); } else if (e.key === 'Escape') setSheet('paused');
         return;
       }
+      if (game.stack) { // any of them lets go
+        if (dir === 'down' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) game.stack.drop(); } else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
       if (game.fluid) { // the arrows take the tongs along
         if (dir) { e.preventDefault(); held.add(dir); steer(); } else if (e.key === 'Escape') setSheet('paused');
         return;
@@ -430,7 +436,7 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.stack ? ' stacking-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'home'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -470,7 +476,7 @@ export function App() {
               : game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
               : pick.correct
-              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastCore?.requestId === pick.requestId ? sentWith(game.lastCore) : game.lastStink?.requestId === pick.requestId ? smelling(game.lastStink) : game.lastFluid?.requestId === pick.requestId ? warping(game.lastFluid) : game.lastSpin?.requestId === pick.requestId ? turning(game.lastSpin) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : game.lastFlyby?.requestId === pick.requestId ? cheered(game.lastFlyby) : `${pick.seconds.toFixed(1)} s`}</>
+              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastCore?.requestId === pick.requestId ? sentWith(game.lastCore) : game.lastStink?.requestId === pick.requestId ? smelling(game.lastStink) : game.lastFluid?.requestId === pick.requestId ? warping(game.lastFluid) : game.lastSpin?.requestId === pick.requestId ? turning(game.lastSpin) : game.lastStack?.requestId === pick.requestId ? walled(game.lastStack) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : game.lastFlyby?.requestId === pick.requestId ? cheered(game.lastFlyby) : `${pick.seconds.toFixed(1)} s`}</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}
@@ -533,6 +539,7 @@ export function App() {
 
       {stage && <FluidView game={game} lab={stage.lab} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <SpinView game={game} rotunda={stage.rotunda} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <StackView game={game} yard={stage.yard} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <StinkView game={game} den={stage.den} paused={!running} onPause={() => setSheet('paused')} />}
 
       {stage && <RaceView game={game} raceway={stage.race} paused={!running} onPause={() => setSheet('paused')} />}

@@ -23,12 +23,16 @@ export interface StackResult {
 
 export const OPENS = 1.2;
 /** How wide the whole wall is, how high a course and how long a brick, in meters. */
-export const WALL = 3, COURSE = 0.16, BRICK = 0.375;
-/** Courses in a wall: enough for the lower half of a Helldiver, as on the ground. */
+export const WALL = 3, COURSE = 0.24, BRICK = 0.375;
+/** Courses in a wall: just enough for somebody who stands up straight behind it. */
 export const COURSES = 7;
 /** Where the crew stands behind it. */
 export const CREW = [-1.17, -0.39, 0.39, 1.17];
+/** How far behind the wall they stand, and how tall they are. */
+export const BEHIND = 0.75, TALL = 1.72;
 const SHOULDERS = 0.2;
+/** Where the grenade goes off, as far as its soot is concerned: how high, and how far in front of the wall. */
+export const BLAST = { up: 0.15, far: 5 };
 /** Half of the launcher's foot. */
 export const FOOT = 0.27;
 export const FALL = 0.32; // seconds from the crane to the wall
@@ -84,7 +88,6 @@ export class StackRun {
   get secondsLeft(): number { return this.timed ? Math.max(0, Math.min(this.seconds, OPENS + this.seconds - Math.min(this.time, this.testAt))) : Infinity; }
   /** The course that the next one has to land on. The first one lands on the lift, which is just as wide as the wall. */
   get under(): { from: number; to: number } { return this.courses.at(-1) ?? { from: -WALL / 2, to: WALL / 2 }; }
-  get height(): number { return this.courses.length * COURSE; }
   /** Something hangs from the crane, and may be let go. */
   get loaded(): boolean { return this.open && this.letGoAt === null && this.time >= this.readyAt; }
   /** When the grenade goes off. */
@@ -96,8 +99,10 @@ export class StackRun {
 
   /** How high the wall is here, in courses. */
   heightAt(x: number): number { let n = 0; this.courses.forEach((c, i) => { if (x >= c.from && x <= c.to) n = i + 1; }); return n; }
-  /** How much of the wall is in front of this one, 0 to 1. */
-  cover(x: number): number { return [-1, 0, 1].reduce((sum, k) => sum + this.heightAt(x + k * SHOULDERS), 0) / 3 / COURSES; }
+  /** Whether the wall is between the grenade and this place, which is `z` meters behind it. */
+  hidden(x: number, y: number, z: number): boolean { const k = BLAST.far / (BLAST.far + z); return BLAST.up + (y - BLAST.up) * k <= this.heightAt(x * k) * COURSE; }
+  /** How much of whoever stands here has the wall in front of it, 0 to 1. */
+  cover(x: number): number { let n = 0; for (let i = 0; i < 5; i++) for (let j = 0; j < 12; j++) n += +this.hidden(x + (i / 2 - 1) * SHOULDERS, ((j + 0.5) / 12) * TALL, BEHIND); return n / 60; }
 
   get result(): StackResult {
     const cover = CREW.map((x) => this.cover(x)), mean = cover.reduce((a, b) => a + b, 0) / cover.length, launcher = !!this.launcher?.stands;
