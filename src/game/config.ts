@@ -23,21 +23,21 @@ export interface Difficulty {
 }
 
 /**
- * What the levels do (Scott, 2026-12-26): one call at a time on all of them. Recruit has no time limits
- * in the mini-games, Standard has them, and Veteran has shorter ones. Below, `seconds: Infinity` means
+ * The three paces: one call at a time on all of them. Recruit has no time limits in the mini-games, Standard has them,
+ * and Veteran has shorter ones. The level of a mission sets its pace (`paceOf` in shop.ts); the names are only used in here. Below, `seconds: Infinity` means
  * no limit: nothing ends because of the time, and no clock is shown. What is timing by its nature stays.
  */
 export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
   recruit: {
-    label: 'Recruit', blurb: 'No time limits. Entering a code lights its tile.',
+    label: 'None', blurb: 'No time limits. A code lights its tile.',
     beamSeconds: 45, drift: 'slow', margins: 'wide', help: 'light-tile', replacements: 8,
   },
   standard: {
-    label: 'Standard', blurb: 'Time limits. Entering a code names its tile.',
+    label: 'Normal', blurb: 'Normal time limits',
     beamSeconds: 30, drift: 'medium', margins: 'normal', help: 'name', replacements: 5,
   },
   veteran: {
-    label: 'Veteran', blurb: 'Shorter time limits. Best if you know the codes.',
+    label: 'Short', blurb: 'Short time limits',
     beamSeconds: 25, drift: 'fast', margins: 'tight', help: 'name', replacements: 3,
   },
 };
@@ -562,20 +562,21 @@ export const CATCH: Record<DifficultyId, { seconds: number; total: number; g: nu
 };
 
 /**
- * A mission. One perfect call takes the squad `push` of the way, and a right one that went badly still `least` of that.
+ * A mission takes about 5 calls on every level (Scott, 2026-12-28), for decent work with gear that is a match, replacements included.
+ * One perfect call takes the squad `push` of the way, and a right one that went badly still `least` of that.
  * Below a score of `poor` it costs them a diver. `unseen` is the score of a call that had nothing to play. `beat` is how long the bridge looks at what they have done
  * before Frank gets ready, in seconds.
  */
-export const MISSION = { push: 0.18, least: 0.3, poor: 0.2, unseen: 0.8, beat: 3.6 };
+export const MISSION = { push: 0.31, least: 0.3, poor: 0.2, unseen: 0.8, beat: 3.6 };
 /**
  * How far each thing takes them, against the usual push, and up to which mission level it is a match for the bots.
  * Above that it does less and less. What is not in here is light gear: a push of 1, up to level 3.
  */
 export const GEAR: Record<string, readonly [push: number, reach: number]> = {
-  hellbomb: [1.4, 10], barrage380: [1.3, 10], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
-  mech: [1.25, 9], emancipator: [1.25, 9], lumberer: [1.25, 9], breakthrough: [1.25, 9], barrage120: [1.15, 7], antitank: [1.1, 8], incinerator: [1.05, 7], frv: [1, 5], supplyfrv: [1, 5],
-  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 7], shield: [1, 7], mortar: [1.05, 7], emsmortar: [0.9, 7], hmg: [1.05, 7], battlement: [1, 7], warppack: [1.05, 7],
-  rover: [1, 6], guarddog: [1, 5], hotdog: [1, 6], k9: [1, 6], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 7], incendiary: [1, 5], gasmines: [1, 5],
+  hellbomb: [1.4, 10], barrage380: [1.3, 9], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
+  mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
+  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9],
+  rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
   resupply: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], confetti: [0.8, 3], flyby: [0.8, 3],
 };
 export const LIGHT = [1, 3] as const;
@@ -586,7 +587,7 @@ export const TOO_LIGHT = { step: 0.15, least: 0.34 };
  * MISSION_PAY, and `bonus` times everything its calls have earned, the way the real thing does it (Helldivers Wiki, Difficulty).
  */
 export const MISSION_LEVELS: readonly { bots: string; bonus: number }[] = [
-  { bots: 'Troopers', bonus: 0 }, { bots: 'Troopers with jetpacks', bonus: 0 }, { bots: 'Devastators', bonus: 0.25 }, { bots: 'Scout Striders', bonus: 0.5 }, { bots: 'Hulks', bonus: 0.75 },
+  { bots: 'Troopers', bonus: 0 }, { bots: 'Jetpack troopers', bonus: 0 }, { bots: 'Devastators', bonus: 0.25 }, { bots: 'Scout Striders', bonus: 0.5 }, { bots: 'Hulks', bonus: 0.75 },
   { bots: 'Tanks', bonus: 1 }, { bots: 'Gunships', bonus: 1.5 }, { bots: 'Rocket tanks', bonus: 2 }, { bots: 'Factory Striders', bonus: 2.5 }, { bots: 'All of them at once', bonus: 3 },
 ];
 export const TOP_LEVEL = MISSION_LEVELS.length;

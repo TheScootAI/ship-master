@@ -27,12 +27,12 @@ function won(level: DifficultyId = 'standard', seed = 5): Game {
 }
 
 describe('a mission', () => {
-  it('takes about six perfect calls, seven or eight good ones, and many poor ones', () => {
+  it('takes four perfect calls, about five good ones, and many poor ones', () => {
     const calls = (score: number) => { let n = 0; for (const m = new Mission(orders, 1); !m.reached; n++) call(m, score); return n; };
     const spread = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => { let n = 0; for (const m = new Mission(orders, seed); !m.reached; n++) call(m, 0.75); return n; });
-    expect(calls(1)).toBeGreaterThanOrEqual(6); expect(calls(1)).toBeLessThanOrEqual(7);
-    expect(Math.min(...spread)).toBeGreaterThanOrEqual(7); expect(Math.max(...spread)).toBeLessThanOrEqual(8);
-    expect(calls(0.25)).toBeGreaterThan(10); expect(calls(0.05)).toBeGreaterThan(20);
+    expect(calls(1)).toBe(4);
+    expect(Math.min(...spread)).toBeGreaterThanOrEqual(4); expect(Math.max(...spread)).toBeLessThanOrEqual(6);
+    expect(calls(0.25)).toBeGreaterThanOrEqual(7); expect(calls(0.05)).toBeGreaterThan(12);
   });
   it('gets further the better the work, and never back', () => {
     const [poor, fine, best] = [0.3, 0.6, 1].map((s) => { const m = new Mission(orders, 1); call(m, s); return m.progress; });
@@ -177,6 +177,12 @@ describe('mission levels', () => {
     const [one, three, six, ten] = [1, 3, 6, 10].map((l) => whole(l, light));
     expect(one.calls).toBeLessThan(9); expect(three.calls).toBeLessThan(10);
     expect(six.calls).toBeGreaterThan(three.calls * 1.3); expect(ten.calls).toBeGreaterThan(one.calls * 3); expect(ten.sent).toBeGreaterThan(4);
+  });
+  it('takes about five calls on every level, with what is a match for it', () => {
+    for (let level = 1; level <= TOP_LEVEL; level++) {
+      const kit = ['resupply', ...STRATAGEMS.map((q) => q.id).filter((id) => id !== 'reinforce' && id !== 'resupply' && (GEAR[id] ?? LIGHT)[1] >= level)];
+      const { calls } = whole(level, kit); expect(calls, `level ${level}`).toBeGreaterThan(4.3); expect(calls, `level ${level}`).toBeLessThan(5.7);
+    }
   });
   it('the heavy things still get them there at the top', () => {
     const top = whole(10, heavy); expect(top.calls).toBeLessThan(10); expect(top.sent).toBeLessThan(2);

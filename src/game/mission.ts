@@ -18,7 +18,7 @@ export const GOALS: Record<GoalId, Goal> = {
 export const GOAL_IDS = Object.keys(GOALS) as GoalId[];
 
 /** What a mission is about, and who goes. */
-export interface Orders { goal: GoalId; squad: string[]; /** 1 to 10, the tougher the higher. */ level?: number; /** What the divers can ask for. Everything there is, unless it says so. */ kit?: readonly string[] }
+export interface Orders { goal: GoalId; squad: string[]; /** 1 to 10, the tougher the higher. */ level?: number; /** What the divers can ask for. Everything there is, unless it says so. */ kit?: readonly string[]; /** Brand new, so they ask for it first. */ fresh?: readonly string[] }
 
 /** Why somebody is down: the wrong thing came, it hit them, it came too late or in pieces, it was too light for these bots, or they were just there. */
 export type Fall = 'wrong' | 'hit' | 'poor' | 'light' | 'ambush';

@@ -148,7 +148,7 @@ export class Game {
   /** Whether a stratagem has a mini-game yet. */
   static playable(s: Stratagem): boolean { return s.minigame in Game.MINIGAMES; }
 
-  readonly rules;
+  get rules() { return DIFFICULTIES[this.difficulty]; }
   requests: Request[] = [];
   drops: Drop[] = [];
   /** The mini-game being played, if any. Calls wait while it runs. */
@@ -261,8 +261,8 @@ export class Game {
   private unpaid: Answer | null = null;
   private waiting: Omit<Drop, 'launchedAt' | 'landsAt'> | null = null;
 
-  constructor(readonly difficulty: DifficultyId, readonly seed: number, orders?: Orders) {
-    this.rules = DIFFICULTIES[difficulty];
+  constructor(public difficulty: DifficultyId, readonly seed: number, orders?: Orders) {
+    this.bag = [...orders?.fresh ?? []];
     this.rng = new Rng(seed);
     this.round = seed % 97;
     const own = new Rng(seed ^ 0x60a1); // so the calls stay the same, whatever the mission is
@@ -524,11 +524,12 @@ export class Game {
   private home(): void { this.stats.earned += this.mission.finish(); }
 
   /** On to the next one, with everything you have earned so far. */
-  deploy(orders: Orders): void {
+  deploy(orders: Orders, pace = this.difficulty): void {
+    this.difficulty = pace;
     this.mission = new Mission(orders, this.rng.int(2 ** 31));
     this.goalAt = -Infinity;
     this.lastPick = this.lastPay = null;
-    this.bag = orders.kit ? [] : [...this.requests.map((r) => r.stratagemId).filter((id) => id !== 'reinforce'), ...this.bag]; // they never got to ask for it
+    this.bag = orders.kit ? [...orders.fresh ?? []] : [...this.requests.map((r) => r.stratagemId).filter((id) => id !== 'reinforce'), ...this.bag]; // they never got to ask for it
     this.requests = [];
     for (let i = 0; i < SHARED.calls; i++) this.requests = [...this.requests, this.spawn()];
     this.activeId = this.requests[0].id;
@@ -891,7 +892,7 @@ export class Game {
   private spawn(): Request {
     const waiting = new Set(this.requests.map((r) => r.stratagemId));
     if (this.bag.length === 0) {
-      const { kit, level } = this.mission, all = STRATAGEMS.map((s) => s.id).filter((id) => !kit || id === 'reinforce' || kit.includes(id));
+      const { kit, level } = this.mission, all = STRATAGEMS.map((s) => s.id).filter((id) => !kit || (id !== 'reinforce' && kit.includes(id))); // with a kit nobody goes missing just because it is the turn of that tile
       const right = all.filter((id, i) => id === 'reinforce' || match(id, level) > 0.5 || i % 3 === this.round % 3), has = right.length > all.length / 3 ? right : all; // they know what is too light, and ask for it less, if they have a choice
       const fleets = FLEETS.map((f) => f.filter((id) => has.includes(id)));
       const ids = this.rng.shuffle(has.filter((id) => fleets.every((f) => !f.includes(id) || f[this.round % f.length] === id)));
