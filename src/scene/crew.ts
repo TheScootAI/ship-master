@@ -218,6 +218,33 @@ export class Person {
     this.head.rotation.set(0.05 + nod - 0.1 * duck, Math.sin(t * 1.3) * 0.12 * (1 - ears), Math.sin(t * 2.3) * 0.03);
   }
 
+  /** In the seat of a gun, with both hands on it. `shake` 0 to 1 is what the gun does to them, and `look` turns the head. */
+  man(shake: number, look: number, t: number): void {
+    const j = shake * 0.03 * Math.sin(t * 90);
+    this.hips.position.set(0, 0.56, 0.02 * shake * Math.abs(Math.sin(t * 34))); this.hips.rotation.set(0, 0, 0);
+    this.legs.forEach((l, i) => { l.top.rotation.set(1.42, 0, (i ? 1 : -1) * 0.2); l.low.rotation.set(-1.25, 0, 0); });
+    this.chest.rotation.set(-0.12 + j, 0, j * 0.6);
+    this.arms.forEach((a, i) => { a.top.rotation.set(0.95 + j * 2, 0, (i ? 1 : -1) * 0.1); a.low.rotation.set(0.75 - j * 2, 0, 0); });
+    this.head.rotation.set(0.04 - j * 2, look, 0);
+  }
+  /** Round and round has been too much. `k` 0 to 1 is how bad it is: the knees give, and nothing is where it was. */
+  sway(phase: number, k: number, t: number): void {
+    this.walk(phase, 0, 0.02);
+    const a = Math.sin(t * 3.1), b = Math.cos(t * 2.3);
+    this.hips.rotation.z = 0.12 * k * a;
+    this.chest.rotation.set(-0.1 * k * b, 0.2 * k * b, 0.3 * k * a);
+    this.arms.forEach((m, i) => { const s = i ? 1 : -1; m.top.rotation.set(0.2 + 0.3 * k * b * s, 0, s * (0.25 + 0.6 * k) + 0.25 * k * a); m.low.rotation.set(0.5, 0, 0); });
+    this.head.rotation.set(0.1 * k * a, 0.2 * k * b, -0.35 * k * Math.sin(t * 3.1 - 0.6));
+  }
+  /** Flat on the back, all four in the air a little. `body` has to be laid down for it. */
+  sprawl(t: number): void {
+    this.legs.forEach((l, i) => { l.top.rotation.set(0.25 + 0.12 * Math.sin(t * 2 + i), 0, (i ? 1 : -1) * 0.28); l.low.rotation.set(-0.35, 0, 0); });
+    this.hips.position.set(0, 0.9, 0); this.hips.rotation.set(0, 0, 0);
+    this.chest.rotation.set(0.05, 0, 0.04 * Math.sin(t * 1.7));
+    this.arms.forEach((a, i) => { a.top.rotation.set(0.1, 0, (i ? 1 : -1) * (1.7 + 0.08 * Math.sin(t * 2.4 + i))); a.low.rotation.set(0.35, 0, 0); });
+    this.head.rotation.set(0.1, 0.3 * Math.sin(t * 1.9), 0);
+  }
+
   /** In a chair, fast asleep: the chin has dropped to one side, and only the breath moves. */
   doze(t: number, twitch = 0): void {
     const breath = 0.5 + 0.5 * Math.sin(t * 1.7);
