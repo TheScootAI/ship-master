@@ -37,7 +37,7 @@ export function helpFor(run: CloneRun): string {
   if (run.time < 1.9 || run.ended) return '';
   if (run.twisting) return 'Turn it to lock it.';
   if (!run.memory) return '';
-  if (run.at === 0) return 'Turn the rings until it fits.';
+  if (run.at === 0) return 'Match the outer ring.';
   return 'Bad for morale? Forget it.';
 }
 

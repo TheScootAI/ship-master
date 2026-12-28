@@ -149,9 +149,9 @@ export class Vat {
     const mat = this.arrows.material as T.MeshBasicMaterial;
     this.arrows.visible = run.twisting; this.arrows.rotation.z = run.latch - (still ? 0 : 0.18 * (1 + Math.sin(t * 4))) * (run.held === -1 ? 0 : 1); mat.opacity = 0.95;
     // Which way to go, for the first ring: the short way around.
-    const fresh = run.at === 0 && run.open && run.held === null && run.eye === null && !m!.in.some(Boolean), n = m ? m.rings.length : 2, turn = m ? m.rings[n - 1] : 1;
+    const fresh = run.at === 0 && run.open && run.held === null && run.eye === null && m!.in.filter(Boolean).length === 1, n = m ? m.rings.length : 2, turn = m ? m.rings[n - 2] : 1; // the outermost is in from the start, so it is the next one
     this.nudge.visible = fresh;
-    if (fresh) { const [a, b] = Vat.edges(n, n - 1), size = ((a + b) / 2) * LENS.r / 0.8; this.nudge.scale.set(turn > 0 ? -size : size, size, 1); this.nudge.rotation.z = Math.sign(turn) * (still ? 0 : 0.3 * ((t * 0.8) % 1)); (this.nudge.material as T.MeshBasicMaterial).opacity = still ? 0.95 : 0.95 * Math.sin(Math.PI * ((t * 0.8) % 1)) ** 0.5; }
+    if (fresh) { const [a, b] = Vat.edges(n, n - 2), size = ((a + b) / 2) * LENS.r / 0.8; this.nudge.scale.set(turn > 0 ? -size : size, size, 1); this.nudge.rotation.z = Math.sign(turn) * (still ? 0 : 0.3 * ((t * 0.8) % 1)); (this.nudge.material as T.MeshBasicMaterial).opacity = still ? 0.95 : 0.95 * Math.sin(Math.PI * ((t * 0.8) % 1)) ** 0.5; }
     this.puffAge.value = gone > 0 ? gone : 9; this.puff.visible = gone > 0 && gone < 2;
     this.puff.position.set(gone * 0.3, PORT.y + gone * 0.5, PORT.z + 0.3); this.puff.scale.setScalar(1.3 + gone * 2.6);
 

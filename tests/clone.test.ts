@@ -31,7 +31,7 @@ function play(run: CloneRun, pace = 0.7, keep: (m: Memory) => boolean = (m) => i
 const count = (list: string[], what: string) => list.filter((e) => e === what).length;
 
 describe('waking a clone', () => {
-  it.each(LEVELS)('%s: the first memory is a good one, some are bad, and every ring has to be turned', (level) => {
+  it.each(LEVELS)('%s: the first memory is a good one, some are bad, and every ring but the outermost has to be turned', (level) => {
     for (let seed = 0; seed < 80; seed++) {
       const run = new CloneRun(level, seed, 'Almo'), bad = run.memories.filter((m) => !isGood(m.id)).length;
       expect(SQUAD).toContain(run.fallen);
@@ -41,14 +41,18 @@ describe('waking a clone', () => {
       expect(isGood(run.memories[0].id)).toBe(true);
       expect(bad).toBeGreaterThanOrEqual(CLONE[level].bad[0]);
       expect(bad).toBeLessThanOrEqual(CLONE[level].bad[1]);
-      for (const m of run.memories) for (const a of m.rings) expect(Math.abs(a)).toBeGreaterThan(CLONE[level].snap * 2);
+      for (const m of run.memories) {
+        expect(m.rings.at(-1)).toBe(0);
+        expect(m.in).toEqual(m.rings.map((_, i) => i === m.rings.length - 1));
+        for (const a of m.rings.slice(0, -1)) expect(Math.abs(a)).toBeGreaterThan(CLONE[level].snap * 2);
+      }
     }
   });
 
   it.each(LEVELS)('%s: a good hand gets them all, and is paid well for it', (level) => {
     let made = 0, score = 0;
     for (let seed = 0; seed < 60; seed++) {
-      const run = new CloneRun(level, seed, 'Fibi', false, 47), seen = play(run, 1.2), r = run.result;
+      const run = new CloneRun(level, seed, 'Fibi', false, 47), seen = play(run, 1.6), r = run.result;
       if (r.seconds === null) continue;
       made++; score += r.score;
       expect(r).toMatchObject({ right: r.total, missing: [], knows: [], mind: 'fine', copy: 47, diver: 'Fibi' });
@@ -90,12 +94,13 @@ describe('waking a clone', () => {
   it('only takes a ring that is near its place, and leaves the others where you let go', () => {
     const run = new CloneRun('standard', 2, 'Almo');
     while (!run.twisting) run.step();
-    expect(run.grab(2)).toBe(true);
+    expect(run.grab(2)).toBe(true); // the plug
     run.turn(-9); // the wrong way does nothing
     expect(run.pluggedAt).toBe(Infinity);
     run.turn(9);
     while (!run.open) run.step();
     const m = run.memory!;
+    expect(run.grab(2)).toBe(false); // the outermost ring is in from the start
     run.grab(1); run.turn(-m.rings[1] + 0.5); run.release();
     expect(run.step()).toContain('ring-loose');
     expect(m.rings[1]).toBeCloseTo(0.5);
