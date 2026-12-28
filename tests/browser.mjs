@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, race, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
+// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, race, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -98,6 +98,11 @@ async function sniff(page) {
     stink.step = () => Array.from({ length: 8 }, play).flat();
   });
 }
+/** Pushes the gun around by itself. Recruit's bots wait for that. */
+async function pushAround(page) {
+  await page.waitForFunction(() => window.turnstile?.spin);
+  await page.evaluate(() => { const { spin } = window.turnstile, step = spin.step.bind(spin); const play = () => { const c = spin.standing[0]; if (c) { spin.spun = 0; spin.push(Math.max(-0.4, Math.min(0.4, Math.atan2(Math.sin(c.angle - spin.aim), Math.cos(c.angle - spin.aim)))) - spin.lead); } return step(); }; spin.step = () => Array.from({ length: 8 }, play).flat(); });
+}
 /** Carries dark fluid by itself, from the barrel to the ring at a walk. Recruit waits for that as well. */
 async function carry(page) {
   await page.waitForFunction(() => window.warping?.fluid);
@@ -161,7 +166,7 @@ async function perform(page) {
   });
 }
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -1760,6 +1765,69 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fluid') && (!
   assert.deepEqual(page.errors, []);
   await shot('sheet');
   console.log(`ok  fluid ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
+// 3m2. Breaking in a gun: a real finger circles around it, and then somewhere else on the glass, until nothing stands.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('spin') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}spin-${w}x${h}`;
+  await page.play('hmg');
+  // The test hands out the time, as with the bicycle. tests/spin.test.ts covers the clock.
+  await page.waitForFunction(() => window.turnstile?.spin, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const { spin } = window.turnstile, step = spin.step.bind(spin);
+    let ticks = 0, until = null;
+    const when = { up: (s) => s.time > 1.9, shooting: (s) => s.target, fallen: (s) => s.falls && s.time > s.fellAt + 0.9, risen: (s) => !s.fallen, told: (s) => s.ended && s.time > s.doneAt + 2.5, gone: (s) => s.over };
+    spin.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 40 && !until?.(spin); n++, ticks--) seen.push(...step()); if (until?.(spin)) ticks = 0; return seen; };
+    window.give = (n) => { until = null; ticks = n; };
+    window.go = (what) => { until = when[what]; ticks = 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const settle = async () => { await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await settle(); };
+  const give = async (n) => { await page.evaluate((k) => window.give(k), n); await page.waitForFunction(() => window.still()); };
+  const state = () => page.evaluate(() => { const { spin: s, rotunda: r } = window.turnstile, c = [...s.standing].sort((a, b) => b.near - a.near)[0]; return { aim: s.aim, to: c?.angle ?? null, target: !!s.target, down: s.down, total: s.total, falls: s.falls, lead: s.lead, spun: s.spun, done: s.phase === 'done', loose: s.loose, mid: r.toPage(0, 0, 0.9), hint: document.querySelector('.spinning .advice').textContent }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
+  await go('up');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.spinning')).opacity === '1', null, { timeout: 60000 });
+  let s = await state();
+  assert.match(s.hint, /Circle your finger/);
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.spinning ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { rotunda: r } = window.turnstile, sides = [r.toPage(-Math.PI / 2, 2.6), r.toPage(Math.PI / 2, 2.6)];
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (sides[0].x < 0 || sides[1].x > innerWidth) && 'the ring does not fit', r.toPage(0, 6.5).y < top.bottom && 'the far end is behind the bar', r.toPage(Math.PI, 3.5).y > low.top && 'the near end is behind the gauges', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways',
+      [...document.querySelectorAll('.spinning .gauge')].some((e) => e.scrollWidth > e.clientWidth + 1) && 'words do not fit', (getComputedStyle(document.querySelector('.bench.spinning .clock')).display === 'none') === window.turnstile.spin.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []); await shot('start');
+  // Small circles with a thumb, low on the glass and nowhere near the gun. Always the same way around, until it is too much.
+  let at = 0; const thumb = () => [w * 0.7 + 42 * Math.cos(at), h * 0.8 + 42 * Math.sin(at)];
+  await page.touch('touchStart', [thumb()]);
+  for (let i = 0; i < 160 && !(s = await state()).falls; i++) { at += 0.8; await page.touch('touchMove', [thumb()]); await give(24); if (i === 5) { s = await state(); assert.ok(s.aim > 0.5, `a thumb low on the glass should turn it: ${s.aim}`); } }
+  await page.touch('touchEnd', []);
+  assert.equal(s.falls, 1, 'around and around should make one fall over');
+  await go('fallen'); await shot('fallen'); assert.match((await state()).hint, /Too dizzy/); await go('risen');
+  // And now around the gun, to whatever is nearest, and back again when it gets too much.
+  s = await state(); at = s.aim; const ring = () => [s.mid.x + w * 0.33 * Math.sin(at), s.mid.y - w * 0.27 * Math.cos(at)]; let seen = false;
+  await page.touch('touchStart', [ring()]);
+  for (let i = 0; i < 200 && s.down < 3; i++) {
+    let off = s.to === null ? 0 : Math.atan2(Math.sin(s.to - s.aim), Math.cos(s.to - s.aim));
+    if (Math.abs(off) > 0.3 && Math.abs(s.spun + off / 7.5) > 0.93) off -= Math.sign(off) * 2 * Math.PI;
+    at += Math.max(-0.6, Math.min(0.6, off)) - s.lead;
+    await page.touch('touchMove', [ring()]); await give(14); s = await state();
+    if (s.target && !seen && s.down > 1) { seen = true; await frames(); await shot('fire'); }
+  }
+  await page.touch('touchEnd', []);
+  assert.ok(s.down >= 3, `only ${s.down} down`); assert.equal(s.falls, 1, 'a careful finger should not make one fall over');
+  await pushAround(page); // the rest of them are no different
+  await go('told'); await page.waitForSelector('.spinning .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.spinning .verdict').innerText();
+  assert.match(verdict, /Now it takes/); // how many it missed while somebody lay on the floor is luck
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /of \d+ bots, once around in .* dizzy once/);
+  assert.deepEqual(page.errors, []);
+  await shot('sheet');
+  console.log(`ok  spin ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3n. The smoke desk: a real thumb rubs off the cobwebs and the dust, takes a wrong one down, puts it back, shakes one, and fires the smoke.

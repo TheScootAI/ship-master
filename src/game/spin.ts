@@ -1,7 +1,7 @@
 import { SHARED, SPIN, UNTIMED, type DifficultyId } from './config';
 import { Rng } from './rng';
 
-export type SpinEvent = 'cutout-up' | 'hmg-fire' | 'cutout-down' | 'cutout-paint' | 'dizzy' | 'dizzy-fall' | 'dizzy-up' | 'spin-looser' | 'spin-done' | 'gun-away';
+export type SpinEvent = 'cutout-up' | 'hmg-fire' | 'cutout-down' | 'cutout-paint' | 'dizzy' | 'dizzy-fall' | 'spin-looser' | 'spin-done' | 'gun-away';
 
 export type CutOut = 'trooper' | 'devastator' | 'berserker' | 'hulk';
 /** A cardboard bot on a cart that rolls in toward the gun. */
@@ -137,6 +137,8 @@ export class SpinRun {
     if (by * this.lead < 0) this.lead = 0; // the other way now, and at once
     this.lead = Math.max(-LEAD, Math.min(LEAD, this.lead + by));
   }
+  /** Keys that are held: -1, 0 or 1. */
+  turning = 0;
   /** The finger is gone, so the pushing stops. */
   rest(): void { this.lead = Math.max(-0.2, Math.min(0.2, this.lead)); }
 
@@ -145,6 +147,7 @@ export class SpinRun {
     const dt = SHARED.tickSeconds, was = this.time;
     this.time += dt;
     const { time: t } = this;
+    if (this.turning) this.push(this.turning * dt * 4 + this.turning * Math.max(0, 0.4 - this.lead * this.turning));
     this.walk(dt);
     if (this.phase === 'spin') { this.roll(dt); this.shoot(dt); this.finish(); }
     if (was < this.doneAt + LEAVES && t >= this.doneAt + LEAVES) this.events.push('gun-away');
