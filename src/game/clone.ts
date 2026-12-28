@@ -83,16 +83,16 @@ export class CloneRun {
     const n = few + rng.int(many - few + 1), good = rng.shuffle(MEMORIES.filter(isGood)).slice(0, memories - n), bad = rng.shuffle(MEMORIES.filter((m) => !isGood(m))).slice(0, n);
     // The first one is always good, so you find out what loading is before you have to choose.
     const order = [good[0], ...rng.shuffle([...good.slice(1), ...bad])];
-    this.memories = order.map((id) => ({ id, rings: this.scramble(rng, rings), in: Array(rings).fill(false), from: Infinity, doneAt: null, fate: 'waiting' }));
+    this.memories = order.map((id) => ({ id, rings: this.scramble(rng, rings), in: Array.from({ length: rings }, (_, i) => i === rings - 1), from: Infinity, doneAt: null, fate: 'waiting' }));
     this.slips = Array.from({ length: rings }, (_, i) => slip * (i % 2 ? -1 : 1) * (0.8 + rng.next() * 0.5));
   }
 
-  /** Every ring well off its place, and well off the ones beside it. */
+  /** The outermost ring is right from the start, to work inward from. The others are well off their places, and well off the ones beside them. */
   private scramble(rng: Rng, n: number): number[] {
-    const out: number[] = [];
+    const out = [0];
     while (out.length < n) {
       const a = (rng.next() * 2 - 1) * Math.PI;
-      if (Math.abs(a) > 0.75 && Math.abs(wrap(a - (out.at(-1) ?? 0))) > 0.55) out.push(a);
+      if (Math.abs(a) > 0.75 && Math.abs(wrap(a - out[0])) > 0.55) out.unshift(a);
     }
     return out;
   }
