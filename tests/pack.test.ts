@@ -1,3 +1,4 @@
+import { endless } from './endless';
 import { describe, expect, it } from 'vitest';
 import { PACK } from '../src/game/config';
 import { Game } from '../src/game/game';
@@ -157,7 +158,7 @@ describe('packing a resupply', () => {
 
 describe('a resupply on the bridge', () => {
   it('opens the packing line, and then the pod lands with what went into it', () => {
-    const g = new Game('standard', 7), events: string[] = [];
+    const g = endless('standard', 7), events: string[] = [];
     g.miniGames = false;
     while (g.active.stratagemId !== 'resupply') { g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
     g.miniGames = true;

@@ -1,4 +1,5 @@
-import { SHARED, SQUAD, type DifficultyId } from './config';
+import { SHARED, type DifficultyId } from './config';
+import { onGround } from './squad';
 import { Rng } from './rng';
 
 export type BotKind = 'trooper' | 'berserker' | 'devastator' | 'strider' | 'hulk' | 'tank' | 'fabricator' | 'factory';
@@ -137,9 +138,7 @@ export abstract class Skirmish {
     [this.width, this.height] = setup.size ?? (wide ? [66, 38] : [40, 62]);
     const { width: w, height: h } = this;
     const rng = this.rng = new Rng(seed);
-    // Four to a squad. When someone else calls, they have taken the last place.
-    const squad = SQUAD.slice(0, 4);
-    if (diver && !squad.includes(diver)) squad[3] = diver;
+    const squad = onGround(diver);
     // One in each quarter of the map, so there is nowhere safe to shoot without looking.
     const quarters = rng.shuffle([[0, 0], [1, 0], [0, 1], [1, 1]]);
     squad.forEach((name, i) => {

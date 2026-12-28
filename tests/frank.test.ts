@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { EXTRACT_AFTER, EXTRACT_CLOCK, FLIGHT } from '../src/game/config';
+import { EXTRACT_CLOCK, FLIGHT } from '../src/game/config';
 import { FrankRun, PELICAN_HALF, SKY_LANE } from '../src/game/frank';
 import { LINES } from '../src/ui/lines';
 import { Game } from '../src/game/game';
-import { byId } from '../src/game/stratagems';
 import { mind } from './drive';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
@@ -75,49 +74,8 @@ describe('an empty Pelican, and why it takes three minutes', () => {
     const [a, b] = [0, 1].map(() => { const run = new FrankRun('veteran', 77, 'Almo'); return until(run, () => run.over, () => mind(run)).join(); });
     expect(a).toBe(b);
   });
-  it('comes for the squad after enough calls, and then the shift goes on', () => {
-    const g = new Game('standard', 5), events: string[] = [];
-    const go = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) { if (g.run) g.run.over || (g.run.time < 0); g.advance(1 / 60); } };
-    for (let i = 0; i < EXTRACT_AFTER; i++) {
-      expect(g.frank).toBeNull();
-      g.miniGames = i === EXTRACT_AFTER - 1; g.lock('shield'); // calls without anything to play, and one where nobody pedals
-      while (g.pedal) go(0.1);
-      go(2.5);
-    }
-    go(15);
-    expect(g.frank).not.toBeNull();
-    expect(g.away).toBe(true);
-    g.onEvent = (e) => events.push(e);
-    for (let i = 0; i < 60 * 80 && g.frank; i++) g.advance(1 / 60);
-    expect(g.frank).toBeNull();
-    expect(events.slice(-2)[0]).toBe('run-done');
-    expect(g.lastPay).toMatchObject({ practice: false, requestId: 0 });
-    expect(g.lastFlight).not.toBeNull();
-    expect(g.away).toBe(false);
-  });
 });
 
-it.each(['all of it', 'one arrow'])('waits for a call that is already being worked on: %s', (typed) => {
-  const g = new Game('standard', 7), go = (s: number) => { for (let i = 0; i < s * 60; i++) g.advance(1 / 60); };
-  const relay = () => { g.lock('shield'); while (g.pedal) g.advance(1 / 60); g.errorLeft = 0; }; // nobody pedals, and it goes down as it is
-  g.stats.calls = EXTRACT_AFTER - 1;
-  g.miniGames = true; relay(); // its pod is on the way down, and the next diver is calling
-  expect(g.drops).toHaveLength(1);
-  const id = g.activeId, { code } = byId.get(g.active.stratagemId)!;
-  for (const a of typed === 'all of it' ? code : code.slice(0, 1)) g.arrow(a);
-  go(10);
-  expect(g.drops).toHaveLength(0);
-  expect(g.frank).toBeNull();
-  expect(g.activeId).toBe(id);
-  g.errorLeft = 0; relay(); go(0.1);
-  expect(g.frank).not.toBeNull(); // straight after it, before another call can be started
-  while (g.frank) { g.frank.step(); g.advance(1 / 60); }
-  expect(g.active.entered).toHaveLength(0);
-  g.arrow(byId.get(g.active.stratagemId)!.code[0]);
-  expect(g.active.entered).toHaveLength(1); // the arrows work
-  go(30);
-  expect(g.frank).toBeNull(); // and he does not come twice
-});
 
 it('in a hurry he goes around the mountain that was still ahead', () => {
   let met = 0;

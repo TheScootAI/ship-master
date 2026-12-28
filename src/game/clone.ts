@@ -53,7 +53,7 @@ const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
  */
 export class CloneRun {
   readonly seconds: number;
-  readonly fallen: string;
+  fallen: string;
   time = 0;
   /** Seconds the clone has been held up so far. */
   used = 0;

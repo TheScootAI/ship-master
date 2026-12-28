@@ -659,7 +659,7 @@ function bark(dog: DogId): void {
   }
 }
 
-export function play(e: GameEvent, step = 0): void {
+export function play(e: GameEvent | 'bar-up' | 'step-done' | 'diver-down', step = 0): void {
   switch (e) {
     case 'arrow': return tone(420 * 1.09 ** step, 400 * 1.09 ** step, 0, 0.09, 'triangle', 0.22);
     case 'wrong-arrow': return tone(170, 90, 0, 0.22, 'sawtooth', 0.14);
@@ -945,6 +945,17 @@ export function play(e: GameEvent, step = 0): void {
     case 'peak-near': [0, 0.16, 0.32, 0.48].forEach((t) => tone(t % 0.32 ? 660 : 880, t % 0.32 ? 660 : 880, t, 0.12, 'square', 0.09)); return;
     case 'peak-past': return rush(300, 2600, 0, 0.35, 0.3);
     case 'peak-hit': rush(2200, 50, 0, 1.1, 0.85); tone(95, 28, 0, 0.7, 'square', 0.32); [0.12, 0.3, 0.41, 0.56].forEach((t, i) => tone(640 - i * 90, 400, t, 0.06, 'square', 0.08)); return; // rock, then crockery
+case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.07, 0.16, 'triangle', 0.16)); // the mission moves up
+    case 'step-done': return [523, 659, 784, 1047].forEach((f, i) => { tone(f, f, i * 0.09, i === 3 ? 0.5 : 0.12, 'triangle', 0.2); tone(f / 2, f / 2, i * 0.09, i === 3 ? 0.4 : 0.1, 'square', 0.05); });
+    case 'diver-down': return [440, 330].forEach((f, i) => tone(f, f * 0.94, i * 0.2, 0.18, 'square', 0.12));
+    case 'goal': // far away, and then a fanfare
+      rush(500, 40, 0.1, 1.6, 1); tone(60, 24, 0.1, 1.1, 'sine', 0.5);
+      return [[523, 0.55], [523, 0.7], [523, 0.8], [698, 0.95], [880, 1.25], [1047, 1.5]].forEach(([f, at], i) => { tone(f, f, at, i > 3 ? 0.6 : 0.13, 'sawtooth', 0.09); tone(f / 2, f / 2, at, i > 3 ? 0.6 : 0.13, 'triangle', 0.17); });
+    case 'lift-start': tone(70, 46, 0, 0.35, 'square', 0.3); rush(1500, 200, 0, 0.5, 0.5); tone(38, 74, 0.15, 1.2, 'sawtooth', 0.13); return tone(74, 60, 1.3, 3.8, 'sawtooth', 0.09); // the brakes let go, and the motor pulls
+    case 'lift-top': tone(95, 30, 0, 0.5, 'square', 0.36); rush(2200, 90, 0, 0.6, 0.7); return rush(6500, 2600, 0.15, 1, 0.16);
+    case 'lift-word': return tone(620, 880, 0, 0.06, 'sine', 0.08);
+    case 'lift-ready': return [659, 880].forEach((f, i) => tone(f, f, i * 0.12, 0.22, 'triangle', 0.14));
+    case 'lift-salute': [0, 0.05, 0.09].forEach((t) => rush(2600, 700, 0.28 + t, 0.05, 0.5)); return applause(0.9, 1.9, 0.18); // four gloves on four helmets
     case 'touchdown': rush(1400, 60, 0.9, 0.9, 0.6); return tone(88, 30, 0.95, 0.4, 'square', 0.3);
     case 'ramp': tone(90, 140, 0, 0.8, 'sawtooth', 0.07); rush(700, 300, 0, 0.8, 0.2); return tone(80, 40, 0.85, 0.2, 'square', 0.24);
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);

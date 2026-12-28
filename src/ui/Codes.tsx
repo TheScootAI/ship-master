@@ -26,6 +26,7 @@ import { report } from './strikes';
 export const BONUS: { id: string; name: string; icon: string; start: (g: Game) => void }[] = [
   { id: 'rearm', name: 'Eagle reload', icon: 'eagle-rearm.svg', start: (g) => g.practiceRearm() },
   { id: 'frank', name: 'Extraction, with Frank', icon: 'extraction.svg', start: (g) => g.practiceFrank() },
+  { id: 'lift', name: 'The squad comes home', icon: 'extraction.svg', start: (g) => g.practiceLift() },
 ];
 
 /** Starts whatever a row of the list stands for. */

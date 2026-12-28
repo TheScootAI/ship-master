@@ -1,7 +1,7 @@
+import { endless } from './endless';
 import { describe, expect, it } from 'vitest';
 import { CLONE, SHARED, SQUAD } from '../src/game/config';
 import { CloneRun, isGood, MEMORIES, type Memory } from '../src/game/clone';
-import { Game } from '../src/game/game';
 import { Rng } from '../src/game/rng';
 import { helpFor, nameOf, wakingOf, wokenAs } from '../src/ui/clone';
 
@@ -130,7 +130,7 @@ describe('waking a clone', () => {
   });
 
   it('is what the yellow Reinforce tile does, and the next copy has the next number', () => {
-    const game = new Game('recruit', 7);
+    const game = endless('recruit', 7);
     game.miniGames = false;
     let seen: string[] = [];
     game.onEvent = (e) => { seen.push(e); };

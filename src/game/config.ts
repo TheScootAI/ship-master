@@ -56,7 +56,6 @@ export const SHARED = {
   doubleTapSeconds: 0.4,
   /** A wrong pick crashes the computer for this long. */
   errorSeconds: 2,
-  missionSeconds: 180,
   rushSeconds: 45,
   cooldownScale: 0.25,
   accuracy: { deadOn: 0.05, good: 0.12 },
@@ -562,15 +561,46 @@ export const CATCH: Record<DifficultyId, { seconds: number; total: number; g: nu
   veteran: { seconds: 36, total: 16, g: 10.5, gap: [1.7, 1], wind: 0.45, perfect: 0.09, junk: 3, most: 4, speed: 7.5 },
 };
 
-/** A squad has done its job, and wants to go home, after this many calls. */
-export const EXTRACT_AFTER = 8;
+/**
+ * A mission. One perfect call takes the squad `push` of the way, and a right one that went badly still `least` of that.
+ * Below a score of `poor` it costs them a diver. `unseen` is the score of a call that had nothing to play. `beat` is how long the bridge looks at what they have done
+ * before Frank gets ready, in seconds.
+ */
+export const MISSION = { push: 0.18, least: 0.3, poor: 0.2, unseen: 0.8, beat: 3.6 };
+/**
+ * How far each thing takes them, against the usual push, and up to which mission level it is a match for the bots.
+ * Above that it does less and less. What is not in here is light gear: a push of 1, up to level 3.
+ */
+export const GEAR: Record<string, readonly [push: number, reach: number]> = {
+  hellbomb: [1.4, 10], barrage380: [1.3, 10], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
+  mech: [1.25, 9], emancipator: [1.25, 9], lumberer: [1.25, 9], breakthrough: [1.25, 9], barrage120: [1.15, 7], antitank: [1.1, 8], incinerator: [1.05, 7], frv: [1, 5], supplyfrv: [1, 5],
+  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 7], shield: [1, 7], mortar: [1.05, 7], emsmortar: [0.9, 7], hmg: [1.05, 7], battlement: [1, 7], warppack: [1.05, 7],
+  rover: [1, 6], guarddog: [1, 5], hotdog: [1, 6], k9: [1, 6], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 7], incendiary: [1, 5], gasmines: [1, 5],
+  resupply: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], confetti: [0.8, 3], flyby: [0.8, 3],
+};
+export const LIGHT = [1, 3] as const;
+/** What it loses for every level that it is too light for, and what is left of it at least. */
+export const TOO_LIGHT = { step: 0.15, least: 0.34 };
+/**
+ * The levels of a mission. `bots` is who shows up there first, in our own order. A mission that is done pays
+ * MISSION_PAY, and `bonus` times everything its calls have earned, the way the real thing does it (Helldivers Wiki, Difficulty).
+ */
+export const MISSION_LEVELS: readonly { bots: string; bonus: number }[] = [
+  { bots: 'Troopers', bonus: 0 }, { bots: 'Troopers with jetpacks', bonus: 0 }, { bots: 'Devastators', bonus: 0.25 }, { bots: 'Scout Striders', bonus: 0.5 }, { bots: 'Hulks', bonus: 0.75 },
+  { bots: 'Tanks', bonus: 1 }, { bots: 'Gunships', bonus: 1.5 }, { bots: 'Rocket tanks', bonus: 2 }, { bots: 'Factory Striders', bonus: 2.5 }, { bots: 'All of them at once', bonus: 3 },
+];
+export const TOP_LEVEL = MISSION_LEVELS.length;
+export const MISSION_PAY = 200;
+/** How often the bots get one of them anyway: on the way (from level 5), and near the end. How good a job has to be, or it costs a diver. */
+export const ambushes = (level: number): readonly [middle: number, end: number] => [Math.max(0, 0.1 * (level - 4)), 0.34 + 0.06 * level];
+export const enough = (level: number): number => MISSION.poor + 0.01 * (level - 1);
 /** Which ammunition a stratagem uses up when the Eagle flies it. */
 export const EAGLES: Record<string, AmmoId> = { strafing: 'strafing', airstrike: 'airstrike', cluster: 'cluster', smoke: 'smoke', gas: 'gas', rocketpods: 'rockets', bomb500: 'heavy' };
 /** Calls after the Eagle's last flight that she comes home to be loaded again. */
 export const HOME_AFTER = 1;
 /** And at least this many calls after she was last loaded, however often she flies. She remembers all she dropped. */
 export const LOADED_FOR = 8;
-/** An extraction and a reload never follow each other: at least this many calls in between. */
+/** At least this many calls between an extraction and the next reload. A squad that is done never waits, though. */
 export const BREAK_GAP = 2;
 /** What the clock says when a Pelican is called for an extraction. */
 export const EXTRACT_CLOCK = 180;

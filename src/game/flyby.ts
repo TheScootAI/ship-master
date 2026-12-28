@@ -1,4 +1,5 @@
-import { FLYBY, SQUAD, UNTIMED, type DifficultyId } from './config';
+import { FLYBY, UNTIMED, type DifficultyId } from './config';
+import { onGround } from './squad';
 import { Rng } from './rng';
 
 /** What Eagle-1 can do for an audience. */
@@ -135,8 +136,7 @@ export class FlybyRun {
     this.top = wide ? 38 : 50;
     this.offAt = INTRO + this.rules.seconds;
     this.askAt = INTRO + 3.5;
-    this.squad = SQUAD.slice(0, 4);
-    if (diver && !this.squad.includes(diver)) this.squad[3] = diver;
+    this.squad = onGround(diver);
   }
 
   get seconds(): number { return this.rules.seconds; }

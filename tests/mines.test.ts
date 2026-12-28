@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MINE_PODS, SHARED, type MineKind } from '../src/game/config';
-import { Game } from '../src/game/game';
 import { MinesRun, PANELS, REACH } from '../src/game/mines';
 import { Rng } from '../src/game/rng';
+import { endless } from './endless';
 
 const TIMED = ['standard', 'veteran'] as const; // on Recruit nothing ends by itself: tests/levels.test.ts
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
@@ -111,7 +111,7 @@ describe.each(KINDS)('filling a pod of %s', (what) => {
   });
 
   it('a call for mines opens the mine room, and its pod launches afterwards', () => {
-    const game = new Game('standard', 5), seen: string[] = [];
+    const game = endless('standard', 5), seen: string[] = [];
     game.onEvent = (e) => seen.push(e);
     for (let i = 0; i < 600 && game.active.stratagemId !== what; i++) { game.miniGames = false; game.lock(game.active.stratagemId); game.advance(0.25); game.advance(0.25); }
     expect(game.active.stratagemId).toBe(what);

@@ -1,4 +1,5 @@
-import { DRILL, SHARED, SQUAD, type DifficultyId } from './config';
+import { DRILL, SHARED, type DifficultyId } from './config';
+import { onGround } from './squad';
 import { INTRO } from './skirmish';
 import { Rng } from './rng';
 
@@ -89,8 +90,7 @@ export class DrillRun {
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false) {
     const rules = DRILL[level], rng = this.rng = new Rng(seed);
     this.spots = wide ? RANGE.wide : RANGE.tall;
-    this.squad = SQUAD.slice(0, 4);
-    if (diver && !this.squad.includes(diver)) this.squad[3] = diver; // as on the map of a red strike
+    this.squad = onGround(diver); // as on the map of a red strike
     // The first lot is always the same: one Trooper, so you see what this is about.
     const [first, ...rest] = rules.lots;
     let lots = rng.shuffle(rest);

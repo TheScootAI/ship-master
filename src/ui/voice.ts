@@ -262,6 +262,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': stopHorn();
       if (pick && game.lastStink?.requestId === pick.requestId) return say(by(pick.diver), game.lastStink.fill > 0.4 ? 'smelly' : 'airy'); // it lands on the one who asked for it
+      if (game.homeward) return; // nobody needs anything any more
       return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'junk-hit': return say('eagle', `rockets${(run as RocketRun).junk.reduce((a, b) => ((b.brokenAt ?? -1) > (a.brokenAt ?? -1) ? b : a)).what}`, Rank.Alert);
     case 'lock-junk': return (run as RocketRun).lock?.what === 'mech' ? say('eagle', 'mind', Rank.Alert, 1) : undefined;
@@ -363,7 +364,7 @@ export function announce(what: 'podsaway' | 'plunge' | 'landed'): void {
 /** The start of a shift, or of a strike. */
 export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
-  if (game.frank) return; // he calls in by himself
+  if (game.frank || game.lift) return; // he calls in by himself, and they talk to you in person
   if (game.load) return say('ship', game.load.cargo, rank);
   if (game.rearm) { say('eagle', 'nest', rank); return say('crew', 'home'); }
   if (game.drill) return say('ship', 'sentry', rank);

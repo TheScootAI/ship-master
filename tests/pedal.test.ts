@@ -1,6 +1,6 @@
+import { endless } from './endless';
 import { describe, expect, it } from 'vitest';
 import { PEDAL } from '../src/game/config';
-import { Game } from '../src/game/game';
 import { COVERS, FIRM, LASTS, OPENS, PedalRun } from '../src/game/pedal';
 import { lasting, tallyOf } from '../src/ui/pedal';
 import { Rider } from './rider';
@@ -135,7 +135,7 @@ describe('charging the shield by bicycle', () => {
 
   it('in the game: the pod leaves after the ride, and the diver gets what was charged', () => {
     for (const lazy of [false, true]) {
-      const g = new Game('standard', 5), seen: string[] = [];
+      const g = endless('standard', 5), seen: string[] = [];
       g.onEvent = (e) => seen.push(e);
       while (g.active.stratagemId !== 'shield') { g.miniGames = false; g.lock(g.active.stratagemId); g.advance(0.25); }
       g.miniGames = true;

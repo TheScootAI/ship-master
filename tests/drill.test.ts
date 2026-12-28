@@ -147,7 +147,7 @@ describe('teaching the sentry', () => {
 
 describe('a sentry in the game', () => {
   it('launches its pod once it has been taught, with a note of who it hates', () => {
-    const g = new Game('standard', 1), { id } = g.active, events: string[] = [];
+    const g = new Game('standard', 1, { goal: 'flag', squad: ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68'] }), { id } = g.active, events: string[] = [];
     g.onEvent = (e) => events.push(e);
     g.lock('sentry');
     expect(g.drill).not.toBeNull();
