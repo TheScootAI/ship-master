@@ -237,7 +237,7 @@ export class Gallery {
   private letter(): void {
     this.ready = true;
     const say = (text: string, w: number, h: number, ink: string, x: number, y: number, z: number, flat = false) => { const m = stencil(text, w, h, ink); m.position.set(x, y, z); if (flat) m.rotation.x = -Math.PI / 2; this.scene.add(m); return m; };
-    say('DO NOT STAND', 2.9, 0.5, '#17150f', 0, 5.1, -11.93); say('ON THE GUN', 2.5, 0.5, '#17150f', 0, 4.62, -11.93);
+    say('DO NOT STAND', 2.45, 0.42, '#17150f', 0, 4.98, -9.43); say('ON THE GUN', 2.1, 0.42, '#17150f', 0, 4.56, -9.43);
     for (const m of [10, 15, 20, 25, 30]) say(String(m), 1.1, 1.0 + m * 0.06, '#d8dccf', -SIDE + 1.1, 0.02, -m + 0.1, true);
   }
 
@@ -284,8 +284,8 @@ export class Gallery {
     // The ceiling's beams, with a lamp on each, and what hangs there for everybody to read.
     b.add({ hex: 0x1b2124, rough: 0.7, metal: 0.3 }, ...Array.from({ length: 8 }, (_, i) => block(0, HIGH - 0.1, -2.6 - i * 4.6, 2 * W, 0.4, 0.4, 0.04)), block(0, HIGH + 0.25, -14, 2 * W, 0.2, 46, 0.02));
     b.add({ hex: 0xffe9c4, glow: 5 }, ...Array.from({ length: 8 }, (_, i) => block(0, HIGH - 0.32, -2.6 - i * 4.6, 2.6, 0.05, 0.16, 0.01)));
-    b.add({ hex: 0xe0b21c, rough: 0.6, metal: 0.1 }, block(0, 4.86, -12, 3.3, 1.2, 0.08, 0.02)); b.add({ hex: 0x17150f, rough: 0.8 }, block(0, 5.42, -11.95, 3.16, 0.03, 0.02, 0.004), block(0, 4.3, -11.95, 3.16, 0.03, 0.02, 0.004));
-    b.add({ hex: 0x8d969a, rough: 0.4, metal: 0.8 }, rod([-1.4, 5.4, -12], [-1.4, HIGH, -12], 0.02, 6), rod([1.4, 5.4, -12], [1.4, HIGH, -12], 0.02, 6));
+    b.add({ hex: 0xe0b21c, rough: 0.6, metal: 0.1 }, block(0, 4.76, -9.5, 2.8, 1.02, 0.08, 0.02)); b.add({ hex: 0x17150f, rough: 0.8 }, block(0, 5.22, -9.45, 2.66, 0.028, 0.02, 0.004), block(0, 4.3, -9.45, 2.66, 0.028, 0.02, 0.004));
+    b.add({ hex: 0x8d969a, rough: 0.4, metal: 0.8 }, rod([-1.2, 5.2, -9.5], [-1.2, HIGH, -9.5], 0.02, 6), rod([1.2, 5.2, -9.5], [1.2, HIGH, -9.5], 0.02, 6));
     // The end of it: a wall, and every mattress on the ship.
     b.add({ hex: 0x4c575c, tile: 'wall', rough: 0.7, metal: 0.2, scale: 1.8 }, block(0, HIGH / 2, END, 2 * W, HIGH, 0.4, 0.04));
     [0x8a4a36, 0x55674f, 0x8b8674, 0x3f5a78].forEach((hex, i) => b.add({ hex, tile: 'cloth', rough: 0.95, metal: 0, scale: 0.8 }, ...Array.from({ length: 4 }, (_, j) => block(-3.6 + ((i * 2.4 + j * 2.1) % 7.4), 0.22 + ((i + j) % 4) * 0.42, END + 1.1 + 0.25 * chance(i * 4 + j), 2.1, 0.38, 1.3, 0.12))));
