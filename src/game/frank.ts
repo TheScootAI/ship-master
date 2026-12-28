@@ -1,4 +1,5 @@
-import { EXTRACT_CLOCK, FLIGHT, SHARED, SQUAD, UNTIMED, type DifficultyId } from './config';
+import { EXTRACT_CLOCK, FLIGHT, SHARED, UNTIMED, type DifficultyId } from './config';
+import { onGround } from './squad';
 import { Rng } from './rng';
 
 export type FrankEvent = 'frank-off' | 'frank-list' | 'frank-grab' | 'frank-back' | 'chore' | 'chore-done' | 'ring' | 'call-on' | 'call-ok' | 'call-caught' | 'peak-near' | 'peak-past' | 'peak-hit' | 'list-done' | 'time-up' | 'touchdown' | 'ramp' | 'frank-verdict';
@@ -223,7 +224,7 @@ export class FrankRun {
       this.peaks.push({ at: this.time + ahead, x, half, seenAt: this.time, hit: false, shape: rng.int(3) });
       until = this.time + ahead;
     } else {
-      if (!this.divers.length) this.divers = rng.shuffle([...SQUAD]);
+      if (!this.divers.length) this.divers = rng.shuffle(onGround(this.diver));
       const onAt = this.time + ring;
       this.calls.push({ ringAt: this.time, onAt, offAt: onAt + TALK, diver: this.divers.pop()!, caught: null, answered: false });
       until = onAt + TALK;

@@ -730,3 +730,55 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 .bench:is(.folding, .flinging, .catching) .bottom { grid-template-columns: repeat(2, minmax(0, 170px)); justify-content: center; }
 .flinging .band { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; } .flinging .band.on { opacity: 1; } .flinging .band path { stroke: #ffd24a; stroke-width: 5; stroke-dasharray: 2 11; stroke-linecap: round; } .flinging .band .from { fill: #ffd24a; } .flinging .band .thumb { fill: #ffffff2e; stroke: #fff; stroke-width: 3; }
 .bench.flinging.bench .verdict { inset: 27% 0 auto; } /* or it hides who is hanging there */
+
+/* The mission: a strip along the top of the windows, painted on the glass. */
+.window .mission { position: absolute; inset: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: center; padding: 6px 9px 5px; background: linear-gradient(#070a0be8, #070a0bb0); border-left: 3px solid var(--mid); text-shadow: 0 1px 3px #000; transition: border-color .2s; }
+.mission h2 { font-size: 17px; line-height: 1.1; font-weight: 700; color: var(--lit); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mission h2 small { display: block; font-size: 15px; font-weight: 600; color: var(--bone); }
+.mission ul { list-style: none; padding: 0; display: flex; gap: 4px; }
+.mission li { --c: 255 84 90; min-width: 27px; padding: 2px 0; text-align: center; font-size: 13px; line-height: 1; font-weight: 700; color: color-mix(in srgb, rgb(var(--c)) 40%, #fff); background: color-mix(in srgb, rgb(var(--c)) 34%, #0a0b0c); border: 1px solid rgb(var(--c) / .7); }
+.mission .p2, .homecoming .p2 { --c: 82 160 255; } .mission .p3, .homecoming .p3 { --c: 92 214 92; } .mission .p4, .homecoming .p4 { --c: 190 104 255; }
+.mission li.lost { color: #ff9a80; background: #2a0d08; border: 1px dashed var(--red); text-decoration: line-through 2px; animation: alarm .5s 3; }
+.trek { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.trek span { position: relative; height: 9px; background: #000; box-shadow: inset 0 0 0 1px var(--low); overflow: hidden; } .trek .now { box-shadow: inset 0 0 0 1px var(--mid); }
+.trek i { position: absolute; inset: 1px; background: var(--mid); transform-origin: 0 50%; transition: transform .9s cubic-bezier(.2, .8, .3, 1); } .trek .done i { background: var(--lit); }
+.good .trek .now i, .good .trek .done i { background: #ffee8c; box-shadow: 0 0 12px var(--lit); }
+.mission p { grid-column: 1 / -1; font-size: 15px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: rise .2s ease-out; }
+.mission.good { border-color: var(--lit); } .mission.good p { color: var(--lit); font-weight: 700; } .mission.bad { border-color: var(--red); } .mission.bad p { color: #ff9a80; font-weight: 700; }
+@keyframes alarm { 50% { opacity: .25; } }
+/* Before the launch it is a plan, with room for all of it. */
+.window .mission.brief { padding: 9px 12px 11px; gap: 8px; } .brief h2 { grid-column: 1 / -1; font-size: 25px; white-space: normal; }
+.brief .trek { grid-template-columns: minmax(0, 1fr); gap: 3px; counter-reset: step; } .brief .trek span { height: auto; padding: 0 0 0 24px; background: none; box-shadow: none; counter-increment: step; } .brief .trek i { display: none; } .brief .trek b { font-size: 16px; line-height: 1.25; font-weight: 500; } .brief .trek b::before { content: counter(step); position: absolute; left: 0; width: 17px; height: 17px; margin-top: 1px; font-size: 13px; line-height: 17px; text-align: center; font-weight: 700; color: #191500; background: var(--mid); }
+.console:not(.away):has(.mission:not(.brief)) > .caption { top: calc(max(6px, env(safe-area-inset-top)) + 121px); }
+.window .achieved { position: absolute; inset: auto 0 8px; margin-inline: auto; width: fit-content; max-width: 100%; display: grid; gap: 1px; padding: 8px 16px 9px; text-align: center; text-wrap: balance; background: #0a0d0de6; border-block: 2px solid var(--lit); animation: rise .35s ease-out; } .achieved b { font-size: 24px; line-height: 1.1; color: var(--lit); } .achieved span { font-size: 15px; }
+.console:has(.achieved) > .caption { visibility: hidden; } .homeward > .requests { visibility: hidden; }
+.homeward > :is(.rack, .pad) { opacity: .3; pointer-events: none; transition: opacity .4s; }
+@media (max-height: 640px) {
+  .window .mission { padding: 4px 7px; gap: 2px 8px; } .mission h2 { font-size: 15px; } .mission p { font-size: 14px; } .trek span { height: 7px; } .mission li { min-width: 24px; font-size: 12px; padding: 1px 0; }
+  .mission:is(.good, .bad) h2 { display: none; } .mission:is(.good, .bad) p { grid-area: 1 / 1; } .mission:not(.good, .bad, .brief) p { display: none; }
+  .mission:is(.good, .bad) ul { display: none; }
+  .window .mission.brief { padding: 2px 9px 3px; gap: 1px; } .brief h2 { font-size: 18px; } .mission.brief small { display: none; } .brief .trek { gap: 1px; } .brief .trek b { font-size: 14px; line-height: 1.15; } .brief .trek b::before { width: 15px; height: 15px; font-size: 12px; line-height: 15px; }
+  .console:not(.away):has(.mission:not(.brief)) > .caption { top: calc(max(6px, env(safe-area-inset-top)) + 84px); }
+  .window .achieved { bottom: 0; padding: 3px 10px; } .achieved b { font-size: 18px; } .achieved span { display: none; }
+}
+
+/* They are back: names over their heads, what they have to say, and a salute. */
+.console > .homecoming, .homecoming:active { cursor: pointer; }
+.homecoming .p1 { --c: 255 84 90; }
+.homecoming .names b { position: absolute; left: 0; top: 0; padding: 1px 4px; font-size: 16px; line-height: 1.1; white-space: nowrap; color: color-mix(in srgb, rgb(var(--c)) 62%, #fff); text-shadow: 0 0 4px #000, 0 1px 2px #000, 0 0 10px #000; opacity: 0; transition: opacity .35s; }
+.homecoming .names .there { opacity: 1; }
+.homecoming .said { position: absolute; inset: auto 14px calc(max(16px, env(safe-area-inset-bottom)) + 6px); min-height: 158px; display: grid; align-content: end; justify-items: center; gap: 8px; }
+.homecoming .said p { width: 100%; max-width: 520px; padding: 11px 15px 13px; font-size: 21px; line-height: 1.24; text-wrap: pretty; background: #090c0de8; border-left: 4px solid rgb(var(--c)); animation: rise .22s ease-out; }
+.homecoming .said p b { display: block; margin-bottom: 2px; font-size: 18px; color: color-mix(in srgb, rgb(var(--c)) 62%, #fff); } .homecoming .said small { font-size: 16px; }
+.homecoming .more { font-size: 15px; opacity: .85; }
+.homecoming .salute { width: 100%; max-width: 420px; min-height: 66px; font-size: 27px; font-weight: 700; color: #191500; text-shadow: none; background: var(--lit); border-radius: 4px; box-shadow: 0 0 34px #f4de5566; animation: rise .25s ease-out; touch-action: manipulation; } .homecoming .salute:active { translate: 0 2px; filter: brightness(.9); }
+@media (max-height: 640px) { .homecoming .said { min-height: 132px; } .homecoming .said p { font-size: 18px; padding: 8px 12px 9px; } .homecoming .said p b { font-size: 16px; } .homecoming .salute { min-height: 56px; font-size: 23px; } .homecoming .names b { font-size: 14px; } }
+
+/* The level of the next one. */
+.pick { display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; align-items: stretch; margin-top: 4px; border: 1px solid var(--mid); }
+.pick button { min-height: 54px; font-size: 30px; line-height: 1; font-weight: 700; color: var(--lit); background: #0004; touch-action: manipulation; } .pick button:disabled { color: var(--low); }
+.pick p { display: grid; align-content: center; text-align: center; font-size: 15px; line-height: 1.2; } .pick b { font-size: 21px; line-height: 1.1; color: var(--lit); } .pick small { margin-left: 7px; padding: 1px 6px; font-size: 13px; vertical-align: 2px; color: #1b1805; background: var(--lit); }
+.opens { text-align: center; font-size: 15px; color: var(--mid); }
+/* What it all came to. */
+.debrief dl { display: grid; gap: 0; } .debrief dl > div { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 2px; border-bottom: 1px solid #ffffff1f; } .debrief dt { color: var(--bone); } .debrief dd { font-size: 21px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; } .debrief dd small { font-size: 15px; font-weight: 500; }
+.debrief .sum { display: inline-flex; align-items: center; gap: 4px; color: var(--lit); }
+

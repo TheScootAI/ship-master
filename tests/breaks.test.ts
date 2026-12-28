@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { AMMO, BREAK_GAP, EAGLES, EXTRACT_AFTER, HOME_AFTER, LOADED_FOR, REARM, type AmmoId, type DifficultyId } from '../src/game/config';
+import { AMMO, BREAK_GAP, EAGLES, HOME_AFTER, LOADED_FOR, REARM, type AmmoId, type DifficultyId } from '../src/game/config';
 import { Game } from '../src/game/game';
 import { RearmRun } from '../src/game/rearm';
 import { STRATAGEMS, byId } from '../src/game/stratagems';
+import { endless } from './endless';
 
 const LEVELS = Object.keys(REARM) as DifficultyId[];
 const go = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 60; i++) g.advance(1 / 60); };
@@ -98,23 +99,13 @@ describe('the Eagle comes home', () => {
   });
 });
 
-it('extractions and reloads take turns in a long shift: both keep coming, never right after each other', () => {
+it('the Eagle keeps coming home in a long shift, never too often', () => {
   let first = 0;
   for (let seed = 0; seed < 60; seed++) {
-    const g = new Game('standard', seed), at: Record<string, number[]> = { frank: [], rearm: [] };
-    let last = -9;
-    for (let n = 1; n <= 110; n++) {
-      call(g, g.active.stratagemId);
-      const what = next(g);
-      if (!what) continue;
-      expect(n - last).toBeGreaterThanOrEqual(BREAK_GAP);
-      last = n;
-      at[what].push(n);
-    }
-    first += at.rearm[0] / 60;
-    expect(at.rearm.length).toBeGreaterThanOrEqual(4); expect(at.rearm.length).toBeLessThanOrEqual(Math.ceil(110 / LOADED_FOR));
-    expect(at.frank.length).toBe(Math.floor(110 / EXTRACT_AFTER));
-    at.frank.forEach((n, i) => expect(n - (i + 1) * EXTRACT_AFTER).toBeLessThan(BREAK_GAP));
+    const g = endless('standard', seed), at: number[] = [];
+    for (let n = 1; n <= 110; n++) { call(g, g.active.stratagemId); if (next(g) === 'rearm') at.push(n); }
+    first += at[0] / 60;
+    expect(at.length).toBeGreaterThanOrEqual(4); expect(at.length).toBeLessThanOrEqual(Math.ceil(110 / LOADED_FOR));
   }
   expect(first).toBeLessThan(11);
 });

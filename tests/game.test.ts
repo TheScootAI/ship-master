@@ -4,6 +4,7 @@ import { FLEETS, Game } from '../src/game/game';
 import { MAKES } from '../src/game/pelican';
 import { Ace } from './ace';
 import { Clerk } from './clerk';
+import { endless } from './endless';
 import { Packer } from './packer';
 import { Tongs } from './tongs';
 import { STRATAGEMS, byId, decode, type Arrow } from '../src/game/stratagems';
@@ -74,7 +75,7 @@ const LAPS = Math.max(...FLEETS.map((f) => f.length));
 
 /** Plays until the wanted stratagem is the active request. */
 function gameAsking(id: string): Game {
-  const g = new Game('standard', 7);
+  const g = endless('standard', 7);
   for (let i = 0; i < 240 && g.active.stratagemId !== id; i++) finish(g);
   expect(g.active.stratagemId).toBe(id);
   return g;
@@ -195,7 +196,7 @@ describe('locking a tile', () => {
 describe('pods', () => {
   it('launches for supplies and lands after the fall time', () => {
     const g = gameAsking('reinforce');
-    while (g.drops.length || g.leaving || g.away) g.advance(0.1); // from the calls before this one, and an extraction if it is time for that
+    while (g.drops.length || g.away) g.advance(0.1); // from the calls before this one, and an extraction if it is time for that
     g.spent = []; // no Eagle to load after this call, which would take longer than the fall
     const { x, id } = g.active;
     finish(g);
@@ -226,7 +227,7 @@ describe('pods', () => {
   });
   it('asks for one exosuit, one FRV, one tank and one Guard Dog in every round of calls, and for all of them in time', () => {
     for (let seed = 0; seed < 8; seed++) {
-      const g = new Game('recruit', seed), asked: string[] = [];
+      const g = endless('recruit', seed), asked: string[] = [];
       g.miniGames = false;
       for (let i = 0; i < ROUND * LAPS; i++) { asked.push(g.active.stratagemId); finish(g); }
       for (let r = 0; r < LAPS; r++) for (const fleet of FLEETS) expect(asked.slice(r * ROUND, (r + 1) * ROUND).filter((id) => fleet.includes(id))).toHaveLength(1);
@@ -236,11 +237,14 @@ describe('pods', () => {
   it('a tank is always called by Almo or Ballgame68, who love to team up in one', () => {
     const who = new Set<string>();
     for (let seed = 0; seed < 8; seed++) {
-      const g = new Game('recruit', seed);
+      const g = endless('recruit', seed);
       g.miniGames = false;
       for (let i = 0; i < ROUND * 2; i++) { if (['bastion', 'maelstrom'].includes(g.active.stratagemId)) who.add(g.active.diver); finish(g); }
     }
     expect([...who].sort()).toEqual(['Almo', 'Ballgame68']);
+    const g = endless('recruit', 3, ['Axeboy', 'Fibi', 'UncleBob', 'Almo']); // nobody for the gun, so it waits, as long as there is anything else to ask for
+    g.miniGames = false;
+    for (let i = 0; i < ROUND - 1; i++) { expect(['bastion', 'maelstrom']).not.toContain(g.active.stratagemId); finish(g); }
   });
   it('gives every supply a pod, and no strike and nothing a Pelican carries', () => {
     for (const s of STRATAGEMS) expect(!!s.pod).toBe(s.beam === 'blue' && !(s.minigame in MAKES));
@@ -250,7 +254,7 @@ describe('pods', () => {
 describe('sessions', () => {
   it.each(['recruit', 'standard', 'veteran'] as const)('%s shows one call at a time', (d) => {
     for (let seed = 0; seed < 50; seed++) {
-      const g = new Game(d, seed);
+      const g = endless(d, seed);
       g.miniGames = false;
       for (let i = 0; i < 60; i++) {
         expect(g.requests).toHaveLength(1);
@@ -259,7 +263,7 @@ describe('sessions', () => {
     }
   });
   it('deals every one of a round before any repeats: all of them, with one exosuit, one FRV and one tank', () => {
-    const g = new Game('standard', 99);
+    const g = endless('standard', 99);
     const seen = new Set<string>();
     for (let i = 0; i < ROUND; i++) { seen.add(g.active.stratagemId); finish(g); }
     expect(seen.size).toBe(ROUND);
@@ -267,7 +271,7 @@ describe('sessions', () => {
   });
   it('replays the same from the same seed', () => {
     const play = () => {
-      const g = new Game('veteran', 42);
+      const g = endless('veteran', 42);
       for (let i = 0; i < 30; i++) { g.advance(0.1); finish(g); }
       return JSON.stringify([g.requests, g.stats, g.seconds]);
     };

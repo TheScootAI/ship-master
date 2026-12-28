@@ -1,3 +1,4 @@
+import { endless } from './endless';
 import { describe, expect, it } from 'vitest';
 import { PAY } from '../src/game/config';
 import { Game } from '../src/game/game';
@@ -10,7 +11,7 @@ const LEVELS = ['recruit', 'standard', 'veteran'] as const;
 const right = { requestId: 1, correct: true, seconds: 1, streak: 1 };
 /** Plays until this is asked for, without the mini-games. */
 function asking(id: string): Game {
-  const g = new Game('standard', 7);
+  const g = endless('standard', 7);
   g.miniGames = false;
   while (g.active.stratagemId !== id) { g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   g.miniGames = true;

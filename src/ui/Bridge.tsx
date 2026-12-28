@@ -12,6 +12,10 @@ interface Props {
   paused: boolean;
   /** The squad is still up here, so nobody has called for anything yet. */
   early: boolean;
+  /** Nobody calls: they have what they came for, or they are not down yet. */
+  silent: boolean;
+  /** The four pods of the next squad are on their way past the windows. */
+  leaving: boolean;
   /** The squad going down, while it is. The bridge moves its clock on. */
   clip: { time: number } | null;
   /** The part of the page left open, where you look out over your console. */
@@ -25,12 +29,12 @@ interface Props {
   onBuilt: (part: number) => void;
 }
 
-export function Bridge({ game, paused, early, clip, view, pulse, onStage, onOpening, onBuilt }: Props) {
+export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse, onStage, onOpening, onBuilt }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
   const [life, setLife] = useState(0); // goes up when the graphics chip drops us and we start over
-  const live = useRef({ game, paused, early, clip });
-  live.current = { game, paused, early, clip };
+  const live = useRef({ game, paused, early, silent, leaving, clip });
+  live.current = { game, paused, early, silent, leaving, clip };
 
   useEffect(() => {
     let closed = false, stop = () => {};
@@ -45,7 +49,7 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onOpen
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, openAt = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, warmAt = Infinity, warming: { from: number; frames: number } | null = null;
+      let raf = 0, last = 0, openAt = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, warmAt = Infinity, warming: { from: number; frames: number } | null = null;
       const cold: Place[] = [...(live.current.early ? ['drop' as const] : [])], rooms = cold.length + 1; // built before it is needed. The other places wait until you go there: all of them together are more than a phone can hold
       const layout = () => {
         const v = view.current!.getBoundingClientRect();
@@ -54,7 +58,7 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onOpen
       };
       const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
-        const { game: g, paused: p, early: up, clip: film } = live.current;
+        const { game: g, paused: p, early: up, silent: quiet, leaving: four, clip: film } = live.current;
         if (warming && ++warming.frames > 2) { // by now the wait for the graphics chip is over too
           onBuilt(1 - cold.length / rooms);
           const waiting = window.ftl && !window.ftl.ready; // on the loading screen there is nothing to tap yet
@@ -73,7 +77,7 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onOpen
           if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
           return s.drawDrop(film.time, Math.min(0.1, gap / 1000));
         }
-        const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.frank;
+        const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.frank ?? g.lift;
         if (run && (s.opening || s.missing(run))) {
           if (s.waiting) return; // the bridge stays as it is under the animation
           // The desk drops away and the animation comes up first, because the page can do nothing else while it builds.
@@ -92,17 +96,19 @@ export function Bridge({ game, paused, early, clip, view, pulse, onStage, onOpen
           return;
         }
         if (s.opening) { s.opening = false; onOpening(false); }
-        const state = `${g.seed}.${g.version}.${g.activeId}.${up}`;
-        const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p);
+        const state = `${g.seed}.${g.version}.${g.activeId}.${up}.${quiet}`;
+        const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p) && !four;
         if (resting && seen === state) return;
         seen = resting ? state : '';
         s.room.setBeams(up ? [] : [
-          ...g.requests.map((r) => ({ id: r.id + g.seed, beam: byId.get(r.stratagemId)!.beam, x: r.x, active: r.id === g.activeId })),
+          ...(quiet ? [] : g.requests).map((r) => ({ id: r.id + g.seed, beam: byId.get(r.stratagemId)!.beam, x: r.x, active: r.id === g.activeId })),
           ...g.drops.map((d) => ({ id: d.requestId + g.seed, beam: d.beam, x: d.x, active: true })),
         ]);
-        s.room.setPods(g.drops.map((d) => ({
+        if (!four) fourAt = 0; else fourAt ||= now;
+        const next = four ? [0.38, 0.56, 0.3, 0.66].map((x, i) => ({ id: -1 - i, color: 'yellow' as const, x, fall: (now - fourAt) / 1000 / 3 - i * 0.13 })).filter((q) => q.fall >= 0 && q.fall < 1) : [];
+        s.room.setPods([...next, ...g.drops.map((d) => ({
           id: d.requestId + g.seed, color: byId.get(d.stratagemId)!.pod!, x: d.x, fall: (g.seconds - d.launchedAt) / (d.landsAt - d.launchedAt),
-        })), still);
+        }))], still);
         if (warmAt === Infinity && !warmed) { warmed = true; if (cold.length) warmAt = now + 120; onBuilt(1 / rooms); } // the bridge first, then the shaders it will need
         // Struggling phones get a softer picture instead of a slower one. A new size wipes the canvas, so draw right after.
         slow = gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);

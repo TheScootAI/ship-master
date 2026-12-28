@@ -1,7 +1,7 @@
+import { endless } from './endless';
 import { describe, expect, it } from 'vitest';
 import { BOARDS } from '../src/game/boards';
 import { WIRE, type DifficultyId } from '../src/game/config';
-import { Game } from '../src/game/game';
 import { WireRun, type WireEvent } from '../src/game/wire';
 import { Hand } from './wire';
 
@@ -126,7 +126,7 @@ describe('wiring a Tesla Tower', () => {
   });
 
   it('launches its pod when it is done', () => {
-    const game = new Game('standard', 3);
+    const game = endless('standard', 3);
     let left = 40;
     game.miniGames = false; // only until it is asked for
     while (game.active.stratagemId !== 'tesla' && left--) { game.lock(game.active.stratagemId); game.advance(0.25); game.advance(0.25); }

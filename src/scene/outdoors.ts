@@ -51,7 +51,7 @@ export function ridge(dist: number, tall: number, seed: number, row: number): T.
 const GLOVE = new T.MeshStandardMaterial({ color: 0x9a9484, roughness: 0.7 }), GILT = new T.MeshStandardMaterial({ color: 0xd8a51f, roughness: 0.4, metalness: 0.4 });
 /** A cape: around the shoulders, and down in folds that get deeper. */
 let sewn: T.BufferGeometry | null = null;
-const cloth = () => sewn ??= (() => {
+export const cloth = () => sewn ??= (() => {
   const AROUND = 72, DOWN = 26, pos: number[] = [], uvs: number[] = [], index: number[] = [];
   for (let j = 0; j <= DOWN; j++) for (let i = 0; i <= AROUND; i++) {
     const v = j / DOWN, u = i / AROUND, a = (u - 0.5) * (2.5 + 0.35 * (1 - v)), fold = smooth(0.05, 0.6, v) * (0.03 * Math.sin(u * 46 + 1.4 * Math.sin(v * 3)) + 0.022 * Math.sin(u * 27 + 2 + v * 2)), wide = 0.255 + 0.13 * smooth(0, 0.9, v) + fold, deep = 0.185 + 0.13 * v + fold * 1.4;
@@ -61,9 +61,9 @@ const cloth = () => sewn ??= (() => {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uvs), 2)); g.setIndex(index); g.computeVertexNormals();
   return g;
 })();
-const weave = (hex: number, wind: Wind, gust: Wind): T.Material => {
-  const m = new T.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0, side: T.DoubleSide }), q = uv(), own = new T.Color(hex), v3 = vec3(own.r, own.g, own.b), worn = texture(mottle, q.mul(vec2(1.4, 1.1)).add(own.r)).r, thread = q.x.mul(900).sin().mul(q.y.mul(760).sin()).mul(0.12).add(0.94);
-  const edge = smoothstep(0.045, 0.04, q.x.min(q.x.oneMinus())).max(smoothstep(0.955, 0.96, q.y)).max(smoothstep(0.012, 0.009, q.y.sub(0.9).abs()));
+export const weave = (hex: number | T.Node<'vec3'>, wind: Wind, gust: Wind, trim = 0.045): T.Material => {
+  const m = new T.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0, side: T.DoubleSide }), q = uv(), own = typeof hex === 'number' ? new T.Color(hex) : null, v3 = own ? vec3(own.r, own.g, own.b) : (hex as T.Node<'vec3'>), worn = texture(mottle, q.mul(vec2(1.4, 1.1)).add(own?.r ?? 0.4)).r, thread = q.x.mul(900).sin().mul(q.y.mul(760).sin()).mul(0.12).add(0.94);
+  const edge = smoothstep(trim, trim - 0.005, q.x.min(q.x.oneMinus())).max(smoothstep(1 - trim, 1.005 - trim, q.y)).max(smoothstep(0.012, 0.009, q.y.sub(0.9).abs()));
   // A star between the shoulders, like on everything else.
   const at = q.sub(vec2(0.5, 0.34)).mul(vec2(0.86, 1.15)), r = at.length().div(0.115), turn = at.x.atan(at.y.negate()).add(Math.PI / 5).div((Math.PI * 2) / 5).fract().sub(0.5).abs().mul((Math.PI * 2) / 5), star = smoothstep(0.02, -0.02, r.mul(turn.cos().mul(0.588).add(turn.sin().mul(0.809))).sub(0.36).max(r.sub(1)));
   m.colorNode = Fn(() => mix(v3.mul(0.42).add(0.006), mix(vec3(0.75, 0.5, 0.06), v3.mul(1.15), 0.12), edge.max(star).mul(worn.mul(0.5).add(0.6)).min(1)).mul(worn.mul(0.5).add(0.68)).mul(thread))();
