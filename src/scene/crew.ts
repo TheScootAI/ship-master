@@ -338,6 +338,22 @@ export class Person {
     this.reach(0, 2.98, 0.05);
     this.head.rotation.set(-0.3, Math.sin(t * 2.3) * 0.25, 0);
   }
+  /** Hand over hand, down a rope or a belt. `phase` is in half turns, and `k` how hard. */
+  haul(phase: number, k: number): void {
+    const p = phase * Math.PI;
+    this.squat(0.02 + 0.09 * k * (0.5 + 0.5 * Math.sin(p * 2)), 0.14);
+    this.chest.rotation.set(0.02 - 0.12 * k, 0.12 * k * Math.sin(p), 0);
+    this.arms.forEach((a, i) => { const up = 0.5 + 0.5 * Math.sin(p + i * Math.PI); a.top.rotation.set(1.15 + 1.5 * up, 0, (i ? 1 : -1) * -0.12); a.low.rotation.set(1.05 - 0.75 * up, 0, 0); });
+    this.head.rotation.set(0.12, 0, 0);
+  }
+  /** With the back against something that will surely stay shut now, and the arms crossed. */
+  smug(t: number): void {
+    this.squat(0.05, 0.1);
+    this.legs.forEach((l, i) => { l.top.rotation.x += 0.2 + 0.08 * i; });
+    this.chest.rotation.set(0.14 + 0.015 * Math.sin(t * 2), 0, 0);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.62, 0, s * -0.12); a.low.rotation.set(1.35 + 0.1 * i, 0, s * -1.05); });
+    this.head.rotation.set(0.02 + 0.05 * Math.sin(t * 2.6), 0.2 * Math.sin(t * 0.9), 0);
+  }
   /** One hand on the nose, the other one waving it away. `bad` is how bad it is, 0 to 1. */
   gag(t: number, bad: number): void {
     this.squat(0.02 + 0.05 * bad, 0.1);

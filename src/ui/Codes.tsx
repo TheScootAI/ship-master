@@ -14,7 +14,7 @@ import { PLACES } from './race';
 import { stocked } from './rearm';
 import { poured } from './fluid';
 import { broken } from './spin';
-import { built } from './stack';
+import { folded } from './fold';
 import { thrown } from './fling';
 import { tallyOf } from './stash';
 import { applauded } from './flyby';
@@ -47,7 +47,7 @@ function outcome(g: Game): [string, string] | null {
   if (g.lastPedal) return [`${g.lastPedal.charge} of ${g.lastPedal.full} s of shield`, `, stopped ${g.lastPedal.stopped} of ${g.lastPedal.thrown}${g.lastPedal.pops ? `, popped ${g.lastPedal.pops === 1 ? 'once' : `${g.lastPedal.pops} times`}` : ''}`];
   if (g.lastFluid) return poured(g.lastFluid);
   if (g.lastSpin) return broken(g.lastSpin);
-  if (g.lastStack) return built(g.lastStack);
+  if (g.lastFold) return folded(g.lastFold);
   if (g.lastFling) return thrown(g.lastFling);
   if (g.lastStink) return [`${g.lastStink.lasts} of ${g.lastStink.full} s of gas`, `${g.lastStink.knocks ? `, hit ${g.lastStink.knocks === 1 ? 'once' : `${g.lastStink.knocks} times`}` : ''}${g.lastStink.fouled ? ', and the room had to be aired' : ''}`];
   if (g.lastRace) return [g.lastRace.late ? 'Out of time' : `${PLACES[g.lastRace.place - 1]} of 5`, `, ${g.lastRace.hoops} of ${g.lastRace.total} hoops, ${g.lastRace.shot} of ${g.lastRace.dummies} targets`];

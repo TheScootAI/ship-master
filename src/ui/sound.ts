@@ -968,17 +968,25 @@ export function play(e: GameEvent, step = 0): void {
     case 'spin-looser': clang(520 + step * 90, 0, 0.08); return tone(196 * 2 ** (step / 6), 220 * 2 ** (step / 6), 0, 0.2, 'triangle', 0.13);
     case 'spin-done': return [392, 523, 659, 784].forEach((f, i) => tone(f, f, i * 0.09, 0.26, 'triangle', 0.14));
     case 'gun-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
-    case 'bricks-drop': clang(620, 0, 0.09); return rush(1800, 600, 0, 0.12, 0.2);
-    case 'bricks-land': rush(1500, 90, 0, 0.22, 0.75); tone(104, 52, 0, 0.18, 'square', 0.26); return rush(3400, 900, 0.03, 0.12, 0.25);
-    case 'bricks-break': rush(4200, 700, 0.05, 0.16, 0.4); return [0.28, 0.36, 0.47, 0.61].forEach((t, i) => { rush(1700 - i * 200, 160, t, 0.07, 0.4 - i * 0.07); tone(240 - i * 25, 120, t, 0.05, 'square', 0.09); }); // and they hit the floor one by one
-    case 'bricks-perfect': { rush(1500, 90, 0, 0.18, 0.6); tone(104, 52, 0, 0.16, 'square', 0.22); const f = 523 * 2 ** ([0, 2, 4, 7, 9, 12, 14][Math.min(6, step - 1)] / 12); return [1, 1.5].forEach((k, i) => tone(f * k, f * k, 0.03 + i * 0.07, 0.3, 'triangle', 0.15)); }
-    case 'bricks-miss': tone(300, 90, 0, 0.4, 'sawtooth', 0.1); return [0.3, 0.36, 0.41, 0.5, 0.62].forEach((t) => rush(1500, 120, t, 0.1, 0.5));
-    case 'launcher-on': clang(170, 0, 0.2); rush(2200, 90, 0, 0.2, 0.6); return [523, 659, 784].forEach((f, i) => tone(f, f, 0.12 + i * 0.08, 0.24, 'triangle', 0.14));
-    case 'launcher-miss': [0.32, 0.5, 0.62].forEach((t, i) => clang(230 - i * 30, t, 0.2 - i * 0.05)); return tone(260, 90, 0, 0.36, 'sawtooth', 0.1);
-    case 'wall-test': [0.95, 1.23, 1.39].forEach((t, i) => { clang(880 - i * 60, t, 0.13 - i * 0.03); rush(1900, 400, t, 0.05, 0.3 - i * 0.07); }); return [1.0, 1.24, 1.42, 1.56, 1.68, 1.78, 1.87, 1.94].forEach((t) => tone(1568, 1568, t, 0.05, 'square', 0.055)); // it bounces, and then it only ticks
-    case 'wall-bang': rush(2800, 34, 0, 1.3, 1); tone(84, 22, 0, 1, 'square', 0.46); rush(1100, 40, 0.1, 1.1, 0.7); return tone(3800, 3700, 0.15, 1.3, 'sine', 0.025); // and then the ears ring
-    case 'wall-down': rush(240, 90, 0, 1, 0.5); tone(70, 44, 0, 1.05, 'sawtooth', 0.12); clang(140, 1.02, 0.14); return step >= 4 ? [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 1.05 + i * 0.09, 0.26, 'triangle', 0.14)) : [1.5, 1.66, 2, 2.14].forEach((t, i) => rush(820 - i * 60, 260, t, 0.1, 0.3)); // somebody coughs
-    case 'wall-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'wall-out': case 'wing-boing': { // a spring as long as a wall, and somebody at the end of it
+      rush(2600, 200, 0, 0.16, 0.5); clang(190, 0, 0.14); const deep = e === 'wall-out' ? 0.8 : 1.15 - step * 0.08;
+      [0, 0.07, 0.15, 0.24, 0.34, 0.45, 0.57].forEach((t, i) => { const k = 0.8 ** i; tone((210 + (i % 2 ? 150 : -40) * k) * deep, (210 + (i % 2 ? -40 : 150) * k) * deep, t, 0.1 + i * 0.008, 'triangle', 0.3 * k); });
+      rush(700, 90, 0.5, 0.16, 0.6); return tone(110, 46, 0.5, 0.16, 'square', 0.2); }
+    case 'wing-click': clang(300 + step * 34, 0, 0.13); rush(3200, 700, 0, 0.05, 0.4); return tone(196 * 2 ** (step / 8), 196 * 2 ** (step / 8), 0.02, 0.16, 'triangle', 0.16);
+    case 'wing-in': clang(190, 0, 0.2); rush(2400, 90, 0, 0.18, 0.7); tone(98, 50, 0, 0.16, 'square', 0.22); return [392, 523].forEach((f, i) => tone(f, f, 0.05 + i * 0.08, 0.2, 'triangle', 0.15));
+    case 'wing-shakes': return [0, 0.07, 0.14, 0.21, 0.32, 0.38, 0.44, 0.5].forEach((t, i) => { clang(i % 2 ? 610 : 540, t, 0.055); tone(1175, 1175, t, 0.04, 'square', 0.035); });
+    case 'wing-held': clang(240, 0, 0.13); return rush(1900, 120, 0, 0.12, 0.5);
+    case 'wing-caught': clang(180, 0, 0.18); rush(2600, 90, 0, 0.2, 0.7); return [659, 880, 1319].forEach((f, i) => tone(f, f, 0.03 + i * 0.06, 0.22, 'triangle', 0.15));
+    case 'both-in': rush(900, 200, 0.1, 0.35, 0.3); [0.2, 0.3, 0.4, 0.5].forEach((t) => clang(860, t, 0.05)); return [523, 659, 784].forEach((f, i) => tone(f, f, i * 0.08, 0.22, 'triangle', 0.14));
+    case 'belt-tick': tone(330 + step * 7, 300 + step * 7, 0, 0.035, 'square', 0.05); return rush(4200, 1500, 0, 0.03, 0.22);
+    case 'belt-jams': clang(150, 0, 0.12); return tone(150, 120, 0, 0.16, 'sawtooth', 0.12);
+    case 'belt-end': tone(980, 210, 0, 0.58, 'triangle', 0.16); rush(700, 80, 0.6, 0.25, 0.8); clang(160, 0.6, 0.2); return tone(120, 44, 0.6, 0.25, 'square', 0.3); // and down he comes
+    case 'wall-sinks': rush(300, 110, 0, 0.8, 0.45); return tone(82, 46, 0, 0.8, 'sawtooth', 0.12);
+    case 'lid-shut': clang(130, 0, 0.26); rush(2400, 60, 0, 0.5, 0.9); tone(78, 34, 0, 0.4, 'square', 0.34); return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.18 + i * 0.09, 0.26, 'triangle', 0.13));
+    case 'lid-dong': clang(98, 0, 0.3); tone(147, 143, 0, 1.1, 'sine', 0.3); return tone(392, 388, 0, 0.7, 'sine', 0.08); // it is still trying
+    case 'shaft-folds': [0, 0.05, 0.1, 0.16].forEach((t, i) => clang(420 - i * 70, t, 0.2)); rush(3600, 60, 0, 0.6, 1); return tone(90, 30, 0, 0.5, 'square', 0.36);
+    case 'fold-told': return step ? undefined : tone(300, 140, 0, 0.4, 'sawtooth', 0.09);
+    case 'fold-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'tank-up': rush(900, 300, 0, 0.2, 0.22); clang(260, 0.36, 0.08); return tone(180, 150, 0.36, 0.12, 'square', 0.1);
     case 'spring-back': return clang(420, 0, 0.05);
     case 'fling': { [0, 0.07, 0.14, 0.21, 0.28].forEach((t, i) => tone(150 + (i % 2) * 70 - i * 8, 120, t, 0.09, 'sawtooth', 0.16 - i * 0.026)); rush(500, 3000, 0, 0.35, 0.5); const f = 560 + (step % 5) * 60; tone(f, f * 1.5, 0.1, 0.22, 'triangle', 0.13); return tone(f * 1.5, f * 0.55, 0.32, 0.75, 'triangle', 0.1); } // boing, and somebody finds out how far it is
