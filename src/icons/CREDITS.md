@@ -17,3 +17,5 @@ The stinky charger (`src/scene/charger.ts`) is our own model, shaped after the p
 The five drones and their backpacks (`src/scene/drones.ts`) are our own models, shaped after the pictures of the Guard Dog, Rover, Hot Dog, K-9 and Dog Breath on the Helldivers Wiki. Their design is by Arrowhead Game Studios.
 
 `hellbomb.svg` is drawn for this game after the [NUX-223 Hellbomb icon on the Helldivers Wiki](https://helldivers.wiki.gg/wiki/NUX-223_Hellbomb), and the bomb itself (`src/scene/hellbomb.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. What is inside it is our own idea.
+
+The Warp Pack (`src/scene/warppack.ts`) is our own model, shaped after the pictures of the [LIFT-182 Warp Pack on the Helldivers Wiki](https://helldivers.wiki.gg/LIFT-182_Warp_Pack). Its design is by Arrowhead Game Studios.

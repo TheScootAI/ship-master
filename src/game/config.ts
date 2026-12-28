@@ -1,3 +1,4 @@
+import type { ShockKind } from './fluid';
 // Every tuning number from the plan's Difficulty table lives here.
 import { Rng } from './rng';
 import type { Tempo } from './beat';
@@ -495,6 +496,19 @@ export const CORE: Record<DifficultyId, { seconds: number; turns: number; gap: n
   recruit: { seconds: Infinity, turns: 0.24, gap: 1.15, gaps: [4, 2, 1], vanes: [], sparks: [], every: 3, burns: 0, nerves: 4, rods: 3, notches: 2, leans: 2.4, waits: true },
   standard: { seconds: 30, turns: 0.36, gap: 0.98, gaps: [3, 2, 1], vanes: [2], sparks: [1], every: 2.8, burns: 0.8, nerves: 3, rods: 4, notches: 2, leans: 1.3, waits: false },
   veteran: { seconds: 26, turns: 0.46, gap: 0.86, gaps: [3, 2, 1], vanes: [1, 2], sparks: [1], every: 2.5, burns: 0.9, nerves: 2, rods: 5, notches: 2, leans: 1.05, waits: false },
+};
+
+/**
+ * Getting a Warp Pack ready: seconds until the pod leaves (Recruit has no clock), how fast a drop of dark fluid gets
+ * angry when it sloshes and how fast it calms down (of all it can take, a second), how much going into the pack stirs
+ * it up, what touching something does to it, and how hard it pulls at things. For each of the three trips: how many
+ * things float about, and what shakes the drop on the way; how long that can be seen coming, and how hard it hits
+ * (meters a second).
+ */
+export const FLUID: Record<DifficultyId, { seconds: number; rises: number; calms: number; stirs: number; shocked: number; pulls: number; floats: [number, number, number]; shocks: [ShockKind[], ShockKind[], ShockKind[]]; warns: number; kick: number }> = {
+  recruit: { seconds: Infinity, rises: 0.75, calms: 0.5, stirs: 0.15, shocked: 0.2, pulls: 1.5, floats: [0, 2, 3], shocks: [[], ['sneeze'], ['guns']], warns: 1.9, kick: 1.2 },
+  standard: { seconds: 30, rises: 1.15, calms: 0.42, stirs: 0.3, shocked: 0.28, pulls: 3, floats: [1, 3, 4], shocks: [['sneeze'], ['guns'], ['sneeze', 'guns']], warns: 1.3, kick: 1.75 },
+  veteran: { seconds: 27, rises: 1.35, calms: 0.45, stirs: 0.36, shocked: 0.33, pulls: 4, floats: [2, 4, 5], shocks: [['sneeze'], ['guns', 'sneeze'], ['sneeze', 'guns']], warns: 1.05, kick: 2 },
 };
 
 /** A squad has done its job, and wants to go home, after this many calls. */

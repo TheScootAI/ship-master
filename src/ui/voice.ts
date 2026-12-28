@@ -1,3 +1,4 @@
+import type { FluidRun } from '../game/fluid';
 import { MINE_PODS } from '../game/config';
 import { LANDING } from '../game/squad';
 import type { Game, GameEvent } from '../game/game';
@@ -80,6 +81,9 @@ function soon(game: Game, stash: StashRun, seconds: number, f: () => void): void
 /** The same on the Strafing Run. */
 function after(game: Game, run: StrafeRun, seconds: number, f: () => void): void { const before = hushes; setTimeout(() => { if (hushes === before && game.run === (run as unknown)) f(); }, seconds * 1000); }
 
+/** The same for the lab. */
+function soonest(game: Game, fluid: FluidRun, seconds: number, f: () => void): void { const before = hushes; setTimeout(() => { if (hushes === before && game.fluid === fluid) f(); }, seconds * 1000); }
+
 const met = new Set<string>(); // the dogs that the ship has already introduced
 
 let told = ''; // what Frank last said he was up to, and on which flight
@@ -130,6 +134,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (pick?.correct && game.landed?.requestId === pick.requestId) {
         if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
         if (game.landed.dog) return say(by(pick.diver), game.landed.dog.good ? 'gooddog' : 'baddog');
+        if (game.landed.fluid) return say(by(pick.diver), game.landed.fluid.loads > 1 ? 'warped' : 'short');
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'hellbomb') return say(by(pick.diver), game.landed.dud ? 'short' : 'hellbomb');
@@ -193,6 +198,12 @@ export function comment(e: GameEvent, game: Game): void {
     case 'party-burst': return game.confetti!.burst === 'high' ? undefined : say(by(game.confetti!.diver), 'confetti', Rank.Alert);
     case 'party-room': return say('crew', 'broom', Rank.Alert);
     case 'party-told': return say('ship', { good: 'partyup', low: 'partyup', high: 'partyhigh', room: 'partyroom' }[game.confetti!.burst!]);
+    case 'sneeze-coming': return say('crew', 'fluidsneeze', Rank.Alert);
+    case 'guns-coming': return say('crew', 'fluidguns', Rank.Alert, game.fluid!.shocks.filter((s) => s.kind === 'guns').length > 1 ? 1 : 0);
+    case 'drop-red': return say('crew', 'fluidmad', Rank.Alert);
+    case 'thing-gone': return say('crew', 'fluidgone');
+    case 'drop-pop': { const { to } = game.fluid!.pops.at(-1)!; return to ? soonest(game, game.fluid!, 0.75, () => say('crew', 'fluidpop', Rank.Alert, to - 1)) : undefined; } // once he is there
+    case 'pack-full': return game.fluid!.full ? say('crew', 'fluidgood', Rank.Alert) : undefined;
     case 'gas-caught': return game.stink!.puffs.length < 3 ? say('crew', 'stinkfirst', Rank.Chatter) : undefined;
     case 'gas-missed': return say('crew', 'stinkleak', Rank.Chatter);
     case 'ram-coming': return say('crew', 'stinkram', Rank.Alert);
@@ -354,6 +365,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.flyby) return say('ship', 'flyby', rank);
   if (game.stink) return say('ship', 'orbitalgas', rank);
   if (game.core) return say('ship', 'hellbomb', rank);
+  if (game.fluid) return say('ship', 'warppack', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);

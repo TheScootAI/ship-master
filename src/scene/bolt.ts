@@ -63,6 +63,17 @@ const core = new T.MeshBasicNodeMaterial(additive), halo = new T.MeshBasicNodeMa
 core.colorNode = vec3(3.2, 6, 8.5).mul(smoothstep(1, 0.25, across())).mul(dial('level'));
 halo.colorNode = vec3(0.14, 0.5, 1.15).mul(across().oneMinus().max(0).pow(3)).mul(smoothstep(0, 0.12, along())).mul(smoothstep(1, 0.88, along())).mul(dial('level'));
 
+/** The colors of a stroke: the line itself, and the glow around it. */
+export interface Paint { core: T.Material; halo: T.Material }
+const BLUE: Paint = { core, halo };
+/** Lightning in another color. Make it once: every material costs time to build. */
+export function paint(line: [number, number, number], glow: [number, number, number]): Paint {
+  const c = new T.MeshBasicNodeMaterial(additive), h = new T.MeshBasicNodeMaterial(additive);
+  c.colorNode = vec3(...line).mul(smoothstep(1, 0.25, across())).mul(dial('level'));
+  h.colorNode = vec3(...glow).mul(across().oneMinus().max(0).pow(3)).mul(smoothstep(0, 0.12, along())).mul(smoothstep(1, 0.88, along())).mul(dial('level'));
+  return { core: c, halo: h };
+}
+
 const FINE = 40, BRANCHES = 3, TWIG = 14;
 
 /** One stroke of lightning that keeps finding a new way for as long as it lives. */
@@ -74,9 +85,9 @@ export class Bolt {
   private from = new T.Vector3();
   private to = new T.Vector3();
   private born = -1; private life = 0; private thick = 1; private wild = 1; private power = 1; private jumpAt = 0; private twigsOut = 0;
-  constructor(private rng: Rng) {
-    this.core = new Ribbon(FINE + 1, core); this.halo = new Ribbon(FINE + 1, halo);
-    this.twigs = Array.from({ length: BRANCHES }, () => new Ribbon(TWIG + 1, core));
+  constructor(private rng: Rng, paint = BLUE) {
+    this.core = new Ribbon(FINE + 1, paint.core); this.halo = new Ribbon(FINE + 1, paint.halo);
+    this.twigs = Array.from({ length: BRANCHES }, () => new Ribbon(TWIG + 1, paint.core));
     this.group.add(this.halo.mesh, this.core.mesh, ...this.twigs.map((t) => t.mesh));
     this.group.visible = false;
   }
