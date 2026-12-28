@@ -477,6 +477,32 @@ export function hum(on: boolean, biting: boolean): void {
   humming.filter.frequency.setTargetAtTime(biting ? 2400 : 700, t, 0.05);
 }
 
+let purring: { ctx: AudioContext; level: GainNode; low: OscillatorNode; high: OscillatorNode; edge: GainNode; beat: OscillatorNode; fear: GainNode } | null = null;
+/** A small star in its magnets. Call it all the time. `near` is how close it is to something it must not touch, `heat` how angry it is, both 0 to 1. */
+export function purr(on: boolean, near: number, heat: number): void {
+  if (!ctx || (!on && !purring)) return;
+  if (!purring || purring.ctx !== ctx) {
+    const level = ctx.createGain(), low = ctx.createOscillator(), fifth = ctx.createOscillator(), high = ctx.createOscillator(), edge = ctx.createGain(), beat = ctx.createOscillator(), depth = ctx.createGain(), fear = ctx.createGain(), chop = ctx.createGain();
+    level.gain.value = edge.gain.value = fear.gain.value = 0;
+    low.type = 'triangle'; fifth.type = 'sine'; fifth.frequency.value = 165.4; high.type = 'sawtooth';
+    chop.gain.value = 0.5; depth.gain.value = 0.5; beat.type = 'square'; beat.connect(depth).connect(chop.gain); // the warning crackles, and faster as it gets near
+    const soft = ctx.createBiquadFilter(); soft.type = 'bandpass'; soft.frequency.value = 1900; soft.Q.value = 0.8;
+    low.connect(level); fifth.connect(level); level.connect(out);
+    high.connect(soft).connect(chop).connect(edge).connect(out);
+    const siren = ctx.createOscillator(), sweep = ctx.createOscillator(), wide = ctx.createGain(); siren.type = 'triangle'; siren.frequency.value = 620; sweep.frequency.value = 1.3; wide.gain.value = 140;
+    sweep.connect(wide).connect(siren.frequency); siren.connect(fear).connect(out);
+    for (const o of [low, fifth, high, beat, siren, sweep]) o.start();
+    purring = { ctx, level, low, high, edge, beat, fear };
+  }
+  const t = ctx.currentTime, loud = on && !muted ? 1 : 0;
+  purring.level.gain.setTargetAtTime(loud * (0.09 + heat * 0.05), t, 0.08);
+  purring.low.frequency.setTargetAtTime(110 + heat * 48 + near * 30, t, 0.06);
+  purring.high.frequency.setTargetAtTime(210 + near * 420, t, 0.04);
+  purring.beat.frequency.setTargetAtTime(9 + near * 34, t, 0.04);
+  purring.edge.gain.setTargetAtTime(loud * near * near * 0.16, t, 0.03);
+  purring.fear.gain.setTargetAtTime(loud * Math.max(0, heat - 0.6) * 0.09, t, 0.1);
+}
+
 /** The tune's own note for each lane, all in one scale with the bass. */
 function chime(lane: number, level: number): void {
   const f = [440, 523.3, 659.3, 784][lane];
@@ -893,6 +919,24 @@ export function play(e: GameEvent, step = 0): void {
     case 'cap-turn': { const f = 294 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, step)] / 12); rush(3200, 900, 0, 0.1, 0.4); tone(f, f * 1.06, 0, 0.14, 'triangle', 0.16); return tone(150, 190, 0, 0.1, 'sawtooth', 0.08); }
     case 'cap-shut': rush(2200, 90, 0, 0.24, 0.7); tone(118, 44, 0, 0.26, 'square', 0.3); return [784, 1047].forEach((f, i) => tone(f, f, 0.1 + i * 0.08, 0.2, 'triangle', 0.14));
     case 'gas-away': return parp(0.5, 1.15, 0.22, 1.5); // the last word is his
+    case 'core-up': rush(300, 1800, 0, 0.5, 0.25); return tone(110, 440, 0, 0.6, 'sine', 0.2);
+    case 'gate-shut': clang(150 + step * 34, 0, 0.17); rush(1800, 120, 0, 0.26, 0.6); return [0, 2, 4].forEach((n, i) => { const f = 392 * 2 ** ((n + step * 2) / 12); tone(f, f, 0.08 + i * 0.06, 0.2, 'triangle', 0.13); }); // the gate falls in behind it
+    case 'core-touch': buzz(0, 0.5, 0.6, 96); rush(7000, 500, 0, 0.35, 0.7); tone(900, 70, 0, 0.4, 'sawtooth', 0.22); return clang(330, 0.02, 0.12);
+    case 'core-last': return [0.45, 0.7, 0.95].forEach((t) => { tone(988, 988, t, 0.14, 'square', 0.1); tone(494, 494, t, 0.14, 'sawtooth', 0.06); });
+    case 'gate-spark': return buzz(0, 0.42, 0.2, 132);
+    case 'core-seated': clang(196, 0, 0.2); tone(147, 294, 0, 0.9, 'triangle', 0.2); return [294, 440, 587, 880].forEach((f, i) => tone(f, f, 0.12 + i * 0.09, 0.34, 'sine', 0.12));
+    case 'core-leans': tone(180, 130, 0, 0.28, 'triangle', 0.18); return tone(660, 620, 0, 0.09, 'square', 0.05);
+    case 'rod-in': { const f = 262 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][Math.min(10, step)] / 12); rush(2400, 200, 0, 0.13, 0.5); tone(120, 60, 0, 0.13, 'square', 0.2); return tone(f, f, 0.03, 0.26, 'triangle', 0.17); }
+    case 'rod-full': return clang(440, 0.04, 0.12);
+    case 'rod-wrong': rush(1200, 200, 0, 0.14, 0.4); return tone(190, 120, 0, 0.24, 'square', 0.13);
+    case 'core-lit': [294, 370, 440, 587, 740, 880].forEach((f, i) => tone(f, f, i * 0.07, 0.7 - i * 0.05, 'triangle', 0.12)); return rush(400, 5200, 0, 1, 0.3);
+    case 'core-late': tone(330, 82, 0, 1.1, 'sawtooth', 0.12); return rush(2600, 90, 0, 1.1, 0.35); // out it goes
+    case 'core-boom': tone(400, 2600, 0, 0.7, 'sawtooth', 0.12); tone(60, 24, 0.7, 2.6, 'square', 0.34); rush(9000, 45, 0.7, 2.8, 1); return rush(700, 40, 0.9, 3, 0.9);
+    case 'ship-gone': rush(3800, 34, 0, 3.4, 1); tone(48, 22, 0, 2.4, 'square', 0.36); return pops(24, 2, 0.05);
+    case 'ship-new': return playJump(0);
+    case 'bomb-shut': clang(130, 0, 0.24); rush(1600, 60, 0, 0.45, 0.9); tone(84, 34, 0, 0.4, 'square', 0.3); return rush(5200, 2600, 0.4, 0.7, 0.14);
+    case 'core-told': return;
+    case 'bomb-away': return clang(98, 0, 0.2);
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);
   }
 }

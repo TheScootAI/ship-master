@@ -271,6 +271,28 @@ function tagSprite(i: number): T.Sprite {
 
 interface Faller { group: T.Group; flaps: T.Group[]; at: T.Vector3; /** How far below you it falls. */ ahead: number; hit: number | null; ray: T.Mesh; flash: T.UniformNode<'float', number>; label: T.Sprite }
 
+/** The planet and one ship over it, for other scenes with a look outside. `hold` puts the sky the way this view wants it. */
+export function orbit(): { dome: T.Mesh; hull: () => T.Group; paint: T.Material; hold: (t: number) => void } {
+  const dome = new T.Mesh(new T.SphereGeometry(3000, 48, 32), new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, fog: false })), paint = new T.MeshBasicNodeMaterial({ fog: false }), jets = fiery(new T.MeshBasicNodeMaterial({ fog: false }));
+  (dome.material as T.MeshBasicNodeMaterial).fragmentNode = Fn(() => vec4(heavens(), 1))();
+  dome.renderOrder = -10; dome.frustumCulled = false;
+  paint.fragmentNode = plated(SUN_SHIP);
+  jets.fragmentNode = shine();
+  const g = destroyer(), glow = jetGlow();
+  return {
+    dome, paint, hull: () => { const s = new T.Group(); s.add(new T.Mesh(g, paint), new T.Mesh(glow, jets)); return s; },
+    hold: (t) => { paintWorld(LOOKS.tundra); clock.value = t; alt.value = 0.055; nebula.value = 0.35; fires.value = 1; deck.value = 0; gone.value = 0.9 + t * 0.003; sun.value.set(0.25, 0.5, -0.6).normalize(); },
+  };
+}
+/** The blue behind the engines. */
+const shine = () => Fn(() => { const r = uv().sub(0.5).length().mul(2), f = r.mul(-4.2).exp().mul(smoothstep(1, 0.4, r)); return vec4(vec3(0.09, 0.22, 0.42).mul(f).mul(clock.mul(31).sin().mul(0.05).add(0.95)), 0); })();
+const jetGlow = () => mergeGeometries(JETS.map(([x, y, z, w]) => new T.PlaneGeometry(w * 5, w * 5).translate(x, y, z + 0.3)))!;
+function paintWorld(k: Look): void {
+  world.low.value.copy(linear(k.low, 1.15)); world.high.value.copy(linear(k.high, 1.15)); world.cloud.value.copy(linear(k.cloud, 1.1)); world.air.value.copy(linear(k.air, 1));
+  dim.value = Math.min(1, 0.16 / Math.max(...world.high.value.toArray())); // white ground must not outshine the fire
+  world.clouds.value = k.clouds ?? 1; world.lava.value = k.glow ?? 0;
+}
+
 export class Drop {
   readonly scene = new T.Scene();
   readonly camera = new T.PerspectiveCamera(55, 1, 0.1, 4000);
@@ -310,10 +332,7 @@ export class Drop {
   }
 
   look(biome: string | null): void {
-    const k: Look = LOOKS[biome ?? 'tundra'] ?? LOOKS.tundra;
-    world.low.value.copy(linear(k.low, 1.15)); world.high.value.copy(linear(k.high, 1.15)); world.cloud.value.copy(linear(k.cloud, 1.1)); world.air.value.copy(linear(k.air, 1));
-    dim.value = Math.min(1, 0.16 / Math.max(...world.high.value.toArray())); // white ground must not outshine the fire
-    world.clouds.value = k.clouds ?? 1; world.lava.value = k.glow ?? 0;
+    paintWorld(LOOKS[biome ?? 'tundra'] ?? LOOKS.tundra);
   }
 
   resize(w: number, h: number): void {
@@ -337,10 +356,10 @@ export class Drop {
     const paint = new T.MeshBasicNodeMaterial(), g = destroyer();
     paint.fragmentNode = plated(SUN_SHIP);
     this.hull = new T.Mesh(g, paint); this.wing = new T.Mesh(g, paint);
-    const shine = fiery(new T.MeshBasicNodeMaterial());
-    shine.fragmentNode = Fn(() => { const r = uv().sub(0.5).length().mul(2), f = r.mul(-4.2).exp().mul(smoothstep(1, 0.4, r)); return vec4(vec3(0.09, 0.22, 0.42).mul(f).mul(clock.mul(31).sin().mul(0.05).add(0.95)), 0); })();
-    const glow = mergeGeometries(JETS.map(([x, y, z, w]) => new T.PlaneGeometry(w * 5, w * 5).translate(x, y, z + 0.3)))!;
-    for (const s of [this.hull, this.wing]) { s.rotation.order = 'YXZ'; s.add(new T.Mesh(glow, shine)); this.ship.add(s); }
+    const exhaust = fiery(new T.MeshBasicNodeMaterial());
+    exhaust.fragmentNode = shine();
+    const glow = jetGlow();
+    for (const s of [this.hull, this.wing]) { s.rotation.order = 'YXZ'; s.add(new T.Mesh(glow, exhaust)); this.ship.add(s); }
     const g2 = shell();
     this.falling = SLOTS.map((_, i) => new Comet(i + 11, g2, 30));
     for (const f of this.falling) this.ship.add(f.group);

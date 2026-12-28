@@ -105,9 +105,9 @@ export class Bolt {
     const { from, to, thick } = this, far = from.distanceTo(to), path = this.wander(from, to, FINE, far * 0.13 * this.wild);
     this.core.lay(path, (k) => 0.036 * thick * (1.15 - 0.4 * k));
     // The glow follows a calmer line, or its corners would show.
-    const calm = path.map((p) => p.clone());
-    for (let r = 0; r < 14; r++) for (let i = 1; i < calm.length - 1; i++) calm[i].lerp(calm[i - 1].clone().add(calm[i + 1]).multiplyScalar(0.5), 0.6);
-    this.halo.lay(calm, 0.62 * thick);
+    const short = far < 1.6, calm = path.map((p, i) => (short ? from.clone().lerp(to, i / FINE) : p.clone())); // a short one is wider than it is long, and would fold
+    if (!short) for (let r = 0; r < 14; r++) for (let i = 1; i < calm.length - 1; i++) calm[i].lerp(calm[i - 1].clone().add(calm[i + 1]).multiplyScalar(0.5), 0.6);
+    this.halo.lay(calm, short ? (k) => Math.min(0.62 * thick, far * 0.6) * Math.sqrt(Math.sin(Math.PI * (0.03 + 0.94 * k))) : 0.62 * thick);
     this.twigs.forEach((w, i) => {
       w.mesh.visible = i < this.twigsOut;
       if (!w.mesh.visible) return;

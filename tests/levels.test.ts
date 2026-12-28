@@ -34,11 +34,13 @@ import { Nose } from './nose';
 import { Rider } from './rider';
 import { StashRun } from '../src/game/stash';
 import { Finder } from './finder';
+import { CoreRun } from '../src/game/core';
+import { Tongs } from './tongs';
 import { tuneIn } from './tuner';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY } = config;
+const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY, CORE } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -52,7 +54,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY, CORE }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
@@ -82,6 +84,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   mines: (seed) => { const r = new MinesRun('recruit', seed, 'Almo'); return [r, () => { const [h] = r.reachable; if (h) r.place(h); }]; },
   wire: (seed) => { const r = new WireRun('recruit', seed, 'Almo'); let hand: Hand | null = null; return [r, () => (hand ??= new Hand(r, 5, 0.5)).step()]; },
   flyby: (seed) => { const r = new FlybyRun('recruit', seed, 'Almo'), ace = new Ace(r); return [r, () => ace.step()]; },
+  core: (seed) => { const r = new CoreRun('recruit', seed, 'Almo'), hand = new Tongs(r); return [r, () => hand.step()]; },
   confetti: (seed) => { const r = new ConfettiRun('recruit', seed, 'Almo'), clerk = new Clerk(r); return [r, () => clerk.step()]; },
   stash: (seed) => { const r = new StashRun('recruit', seed, 'Almo'), finder = new Finder(r); return [r, () => finder.step()]; },
   pedal: (seed) => { const r = new PedalRun('recruit', seed, 'Almo'), rider = new Rider(r); return [r, () => rider.step()]; },
