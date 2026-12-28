@@ -55,6 +55,8 @@ const PLAN: [string, string, string, number][] = [
   ['TD-110 Maelstrom', 'blue', '←↓→↓←↓↑←→', 780],
   ['FX-12 Shield Generator Relay', 'blue', '↓↓←→←→', 90],
   ['A/MG-43 Machine Gun Sentry', 'blue', '↓↑→→↑', 90], // not in the plan: from the Helldivers Wiki
+  ['A/M-12 Mortar Sentry', 'blue', '↓↑→→↓', 180], // the wiki again, both
+  ['A/M-23 EMS Mortar Sentry', 'blue', '↓↑→↓→', 180],
   ['A/ARC-3 Tesla Tower', 'blue', '↓↑→↑←→', 120], // the same
   ['MD-6 Anti-Personnel Minefield', 'blue', '↓←↑→', 120], // the same
   ['MD-I4 Incendiary Mines', 'blue', '↓←←↓', 120],
@@ -96,7 +98,7 @@ describe('stratagem data', () => {
     'reinforce', 'resupply', 'hellbomb',
     'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
     'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
-    'hmg', 'shield', 'sentry', 'tesla', 'battlement', 'mines', 'incendiary', 'gasmines', 'tankmines', 'antitank',
+    'hmg', 'shield', 'sentry', 'mortar', 'emsmortar', 'tesla', 'battlement', 'mines', 'incendiary', 'gasmines', 'tankmines', 'antitank',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
     const s = decode([...code].map((c) => A[c]))!;

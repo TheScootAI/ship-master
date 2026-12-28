@@ -1,0 +1,8 @@
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2">
+  <desc>Drawn for Ship Master after the Helldivers 2 icon</desc>
+  <g transform="translate(-276 -306)">
+    <path style="fill:#081901" transform="translate(0 306)" d="M276 0h256v256H276z"/>
+    <g transform="translate(276 306)"><path d="M70 212h116l20 24H50zM84 186h88v18H84z" style="fill:#699655"/><path d="M76 118h20v60H76zM160 118h20v60h-20z" style="fill:#699655"/><path d="M104 92h48v86h-48z" style="fill:#699655"/><path d="M128 24c12 10 17 22 17 34v14h-34V58c0-12 5-24 17-34zM111 78h34v7h-34z" style="fill:#ffe"/><path d="M52 92l-22-24h14V34h16v34h14zM204 92l-22-24h14V34h16v34h14z" style="fill:#ffe"/></g>
+    <path d="M276 15V0h256v15zM518 .82H290v13.36h228z" style="fill:#699655" transform="matrix(1 0 0 17.06667 0 306)"/>
+  </g>
+</svg>

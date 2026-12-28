@@ -381,7 +381,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.fluid) return say('ship', 'warppack', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (game.fling) return; // the call only comes in once they have had their fun
-  if (game.spin || game.fold) return; // nobody has recorded anything for these yet
+  if (game.spin || game.fold || game.sheet) return; // nobody has recorded anything for these yet
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {

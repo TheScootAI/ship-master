@@ -1,5 +1,6 @@
-import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, EXTRACT_AFTER, HOME_AFTER, LOADED_FOR, SHARED, SQUAD, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind } from './config';
+import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, EXTRACT_AFTER, HOME_AFTER, LOADED_FOR, SHARED, SQUAD, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind } from './config';
 import { ClusterRun } from './cluster';
+import { CatchRun, type CatchEvent, type CatchResult } from './catch';
 import { CartRun, type CartEvent } from './cart';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
 import { CoreRun, type CoreEvent, type CoreResult } from './core';
@@ -108,7 +109,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -137,6 +138,7 @@ export class Game {
     spin: (g, diver, requestId) => g.startSpin(diver, requestId),
     fold: (g, diver, requestId) => g.startFold(diver, requestId),
     fling: (g, diver, requestId) => g.startFling(diver, requestId),
+    catch: (g, diver, requestId, id) => g.startCatch(id as MortarKind, diver, requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
     confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
   };
@@ -194,6 +196,9 @@ export class Game {
   /** The crew playing around with an Anti-Tank Emplacement, if they are. */
   fling: FlingRun | null = null;
   lastFling: (FlingResult & { requestId: number }) | null = null;
+  /** Shells for a mortar on their way down to a sheet, if any. */
+  sheet: CatchRun | null = null;
+  lastSheet: (CatchResult & { requestId: number }) | null = null;
   /** The voting cards being cut up, if any. */
   confetti: ConfettiRun | null = null;
   lastConfetti: (ConfettiResult & { requestId: number }) | null = null;
@@ -278,7 +283,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.frank); }
 
   /** What wants to come between two calls: the squad that is done, or the Eagle with empty wings. Never both in a row. */
   private get due(): 'frank' | 'rearm' | null {
@@ -320,6 +325,7 @@ export class Game {
       else if (this.spin) this.stepSpin(this.spin);
       else if (this.fold) this.stepFold(this.fold);
       else if (this.fling) this.stepFling(this.fling);
+      else if (this.sheet) this.stepCatch(this.sheet);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.timeToGo) this.takeBreak();
       else {
@@ -655,6 +661,22 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastFling.score);
+  }
+
+  private startCatch(what: MortarKind, diver: string, requestId: number): void {
+    this.lastSheet = null;
+    this.runFor = requestId;
+    this.sheet = new CatchRun(this.difficulty, this.rng.int(2 ** 31), diver, what);
+  }
+
+  private stepCatch(sheet: CatchRun): void {
+    for (const e of sheet.step()) this.changed(e);
+    if (!sheet.over) return;
+    this.lastSheet = { ...sheet.result, requestId: this.runFor };
+    this.sheet = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastSheet.score);
   }
 
   private startConfetti(diver: string, requestId: number): void {

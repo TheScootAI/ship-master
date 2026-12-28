@@ -245,6 +245,26 @@ export class Person {
     this.head.rotation.set(0.1, 0.3 * Math.sin(t * 1.9), 0);
   }
 
+  /** At one end of a sheet, with a corner in each hand. `dip` 0 to 1 is how deep the knees go, and `up` how far back the head is. */
+  hold(phase: number, effort: number, dip: number, up: number): void {
+    if (effort > 0.04) { this.walk(phase, effort * 0.8, 0.04); this.hips.position.y -= 0.12 * dip; } else this.squat(0.05 + 0.3 * dip, 0.14);
+    this.hips.rotation.y *= 0.3;
+    this.chest.rotation.set(0.05 - 0.12 * dip, 0, 0);
+    this.arms.forEach((a, i) => { a.top.rotation.set(0.72 + 0.1 * dip, 0, (i ? 1 : -1) * 0.24); a.low.rotation.set(0.7 - 0.15 * dip, 0, 0); });
+    this.head.rotation.set(up, 0, 0);
+  }
+  /** Still at one end of it, but with a good deal of current going through. `side` is the leg that is in the air. */
+  jolted(side: number, t: number, still: boolean): void {
+    const j = still ? 0 : 1, q = (f: number) => j * 0.045 * Math.sin(t * f);
+    this.legs.forEach((l, i) => { l.top.rotation.set((i === side ? 1.15 : 0) + q(83), 0, (i ? 1 : -1) * (i === side ? 0.5 : 0.12)); l.low.rotation.set(i === side ? -0.15 : 0, 0, 0); });
+    this.hips.position.set(0, 0.96 + q(97) * 0.4, 0); this.hips.rotation.set(0, 0, 0);
+    this.chest.rotation.set(0.12 + q(71), 0, q(89));
+    this.arms.forEach((a, i) => { a.top.rotation.set(1.3 + q(79), 0, (i ? 1 : -1) * 0.12); a.low.rotation.set(0, 0, 0); });
+    this.head.rotation.set(0.25, q(101) * 3, (side ? 1 : -1) * 0.32 + q(61));
+  }
+  /** Where a hand is in the world, 0 the left one. The body has to be in its place. */
+  hand(i: number, out = new T.Vector3()): T.Vector3 { const { low } = this.arms[i]; low.updateWorldMatrix(true, false); return low.localToWorld(out.set(0, -0.3, -0.01)); }
+
   /** In a chair, fast asleep: the chin has dropped to one side, and only the breath moves. */
   doze(t: number, twitch = 0): void {
     const breath = 0.5 + 0.5 * Math.sin(t * 1.7);
