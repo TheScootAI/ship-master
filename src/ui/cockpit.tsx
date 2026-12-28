@@ -5,6 +5,7 @@ import { GasRun } from '../game/gas';
 import { HeavyRun } from '../game/heavy';
 import { RocketRun, type Thing } from '../game/rockets';
 import { SmokeRun } from '../game/smoke';
+import { StrafeRun, TOPS } from '../game/strafe';
 import type { Battlefield } from '../scene/battlefield';
 
 const REACH = 64; // pixels of thumb for full stick
@@ -24,6 +25,12 @@ function order(run: EagleRun): string {
     if (leg === 'turn') return 'Line up with the column.';
     if (leg === 'mind') return run.pouring ? 'Let go!' : 'Not on the squad.';
     if (leg === 'in') return run.letGoAt === null ? 'Good. Follow the bends.' : '';
+  }
+  if (run instanceof StrafeRun) {
+    if (leg === 'drop') return run.astray > run.radius + 1.8 ? 'Hold her on the road!' : run.letGoAt !== null && run.time - run.letGoAt > 1.6 ? '' : 'Tap, tap, tap!';
+    if (leg === 'turn') return 'Line up with the road.';
+    if (leg === 'in') return run.reached > -run.length / 2 - run.speed * 1.6 ? 'Get ready to hammer it.' : 'Good. Right down the road.';
+    if (leg === 'past') return Math.abs(run.bearing) < 1 ? 'You flew past. Get some room to turn.' : 'Now come around.';
   }
   if (run instanceof RocketRun) {
     if (leg === 'drop') return 'Fire!';
@@ -53,6 +60,7 @@ export function Cockpit({ ref, onPress, onLift }: { ref: Ref<HTMLDivElement>; on
       <span className="racks" aria-hidden="true">{Array.from({ length: CANISTERS }, (_, i) => <i key={i} />)}</span>
       <span className="breeze" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 35 V7 M9 18 L20 6 L31 18" /></svg>Wind</span>
       <span className="prey" aria-hidden="true"><i /><i /><i /><i /><b /></span>
+      <span className="alti" aria-hidden="true"><i /><svg viewBox="0 0 40 30"><path d="M11 2 L3 14 H7 L1 25 H21 L15 14 H19 Z M29 7 L23 16 H26 L21 25 H38 L32 16 H35 Z" /></svg><b /></span>
     </div>
   );
 }
@@ -62,17 +70,17 @@ export const TUG = 30;
 
 /** Once a frame. */
 export function drawCockpit(run: EagleRun, el: HTMLElement, field: Battlefield, top: number): void {
-  const [way, range, tell, drop, , racks, breeze, prey] = el.children as unknown as HTMLElement[], { leg, bearing } = run, flying = !run.release && leg !== 'home';
+  const [way, range, tell, drop, , racks, breeze, prey, alti] = el.children as unknown as HTMLElement[], { leg, bearing } = run, flying = !run.release && leg !== 'home';
   const at = field.labelAt(run, run.mark.x, run.mark.y, 9), seen = at.x > 24 && at.x < innerWidth - 24 && Math.abs(bearing) < 1.2;
   el.dataset.leg = leg;
   way.style.display = flying && !seen && (run.letGoAt === null || run instanceof RocketRun) && leg !== 'past' ? '' : 'none';
   way.classList.toggle('left', bearing < 0);
   const rockets = run instanceof RocketRun ? run : null;
-  range.style.display = flying && seen && (rockets ? !rockets.lock && !!rockets.goal && leg !== 'past' : run.letGoAt === null) ? '' : 'none';
+  range.style.display = flying && seen && (rockets ? !rockets.lock && !!rockets.goal && leg !== 'past' : run.letGoAt === null && !(run instanceof StrafeRun && Math.hypot(run.mark.x - run.plane.x, run.mark.y - run.plane.y) < 125)) ? '' : 'none';
   range.textContent = `${Math.round(Math.hypot(run.mark.x - run.plane.x, run.mark.y - run.plane.y) / 5) * 5} m`;
   range.style.transform = `translate(${at.x + 16}px, ${Math.max(top + 14, at.y)}px)`;
   tell.textContent = leg === 'turn' && !seen && Math.abs(bearing) > 0.5 ? `Drag ${bearing < 0 ? 'left' : 'right'} to turn onto the red light.` : order(run);
-  const fleeing = leg === 'pull' || leg === 'punch', word = run instanceof HeavyRun && run.release ? 'Punch it' : run instanceof ClusterRun ? 'Hold' : rockets ? (leg === 'mind' ? 'Wait' : 'Fire') : 'Drop';
+  const strafes = run instanceof StrafeRun ? run : null, fleeing = leg === 'pull' || leg === 'punch', word = strafes ? 'Fire' : run instanceof HeavyRun && run.release ? 'Punch it' : run instanceof ClusterRun ? 'Hold' : rockets ? (leg === 'mind' ? 'Wait' : 'Fire') : 'Drop';
   if (drop.textContent !== word) drop.textContent = word;
   drop.style.visibility = flying || fleeing ? '' : 'hidden';
   drop.classList.toggle('now', leg === 'drop' || leg === 'punch');
@@ -90,6 +98,13 @@ export function drawCockpit(run: EagleRun, el: HTMLElement, field: Battlefield, 
     if (prey.lastElementChild!.textContent !== it.name) prey.lastElementChild!.textContent = it.name;
   }
   if (run instanceof ClusterRun) { drop.classList.toggle('held', run.pouring); for (let i = 0; i < CANISTERS; i++) racks.children[i].classList.toggle('gone', i >= run.left); }
+  alti.style.display = strafes && flying ? '' : 'none';
+  if (strafes) { // how much air is left between her and the trees
+    const left = Math.max(0, strafes.up - TOPS), text = `${Math.round(left)} m`;
+    alti.style.setProperty('--left', String(Math.min(1, left / (strafes.top - TOPS))));
+    alti.classList.toggle('low', leg === 'pull');
+    if (alti.lastElementChild!.textContent !== text) alti.lastElementChild!.textContent = text;
+  }
   breeze.style.display = run instanceof GasRun && flying ? '' : 'none';
   if (run instanceof GasRun) (breeze.firstChild as SVGElement).style.transform = `rotate(${Math.atan2(run.wind.x, -run.wind.y) - run.plane.heading}rad)`;
 }

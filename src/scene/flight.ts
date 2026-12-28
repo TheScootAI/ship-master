@@ -5,10 +5,12 @@ import { CANISTERS, ClusterRun } from '../game/cluster';
 import { FALL, type EagleRun } from '../game/eagle';
 import { GasRun } from '../game/gas';
 import { SmokeRun } from '../game/smoke';
+import { StrafeRun } from '../game/strafe';
 import { HeavyRun } from '../game/heavy';
 import { EACH, RocketRun, VOLLEYS, type Rocket } from '../game/rockets';
 import { burnt, jetPaint, light, noise, paint } from './daylight';
 import { eagle1Shape, MOUNTS, NOZZLE, SHADOW, WING, worn } from './eagle1';
+import { snapped, sprig } from './grove';
 import { smooth } from './planet';
 
 const HIGH = 40; // meters up
@@ -122,6 +124,8 @@ export class Flight {
   private big = new T.Group();
   private fins: T.Mesh[] = [];
   private vapor: T.Mesh[] = []; // white lines off the wing tips
+  private tree = snapped(); // that she brings home, if it comes to that
+  private leaves: T.Object3D[] = [];
   private burn = 0; // how far the burners are lit
   private cut = false; // looking back at it from in front of the jet
   private drift = new T.Vector3();
@@ -173,6 +177,13 @@ export class Flight {
       this.vapor.push(v);
       this.jet.add(v);
     }
+    // What the pines leave on her: a few branches along the front of the wings, or one whole tree through the middle of one.
+    this.leaves = [[-5.5, -0.35, 0.9], [-3.4, -0.8, 0.7], [-0.35, -4.6, 0.55], [2.7, -1, 0.75], [4.7, -0.55, 1]].map(([x, z, size], i) => {
+      const o = sprig();
+      o.position.set(x, WING.y - 0.12, z); o.rotation.set(0.9 + i * 0.13, i * 1.3, (i % 2 ? 0.5 : -0.4)); o.scale.setScalar(size);
+      return o;
+    });
+    this.jet.add(this.tree, ...this.leaves);
     this.jet.scale.setScalar(SCALE);
     // Its shadow, with the soft edge a shadow has from this high up.
     const c = document.createElement('canvas'), g = c.getContext('2d')!, N = 128, k = N / 18;
@@ -247,13 +258,15 @@ export class Flight {
     for (const v of this.vapor) v.visible = false;
     this.cut = false;
     this.hang = 0;
+    this.tree.visible = false;
+    for (const o of this.leaves) o.visible = false;
     this.left.clear();
     const [shape, coat] = this.shapes[run instanceof ClusterRun ? 'cluster' : run instanceof SmokeRun ? 'smoke' : run instanceof GasRun ? 'gas' : run instanceof RocketRun ? 'pod' : 'bomb'];
     for (const o of this.bombs) { o.geometry = shape; o.material = coat; }
     for (const o of [...this.lane, ...this.trail, this.ghost, ...this.ours]) o.visible = false;
     // The sight is the shape of what will be hit: six circles run together.
     const outline = (r: number) => { const s = new T.Shape(); s.absarc(0, run.half, r, 0, Math.PI, false); s.absarc(0, -run.half, r, Math.PI, 2 * Math.PI, false); return s; };
-    const wide = run instanceof ClusterRun ? 7.5 : run instanceof RocketRun ? run.ring : run.radius, s = outline(wide);
+    const wide = run instanceof ClusterRun ? 7.5 : run instanceof StrafeRun ? run.radius + 1 : run instanceof RocketRun ? run.ring : run.radius, s = outline(wide);
     s.holes.push(new T.Path(outline(wide - 0.45).getPoints(run instanceof RocketRun ? 48 : 24)));
     this.frame.geometry.dispose();
     this.frame.geometry = new T.ShapeGeometry(s, run instanceof RocketRun ? 48 : 24).rotateX(-Math.PI / 2);
@@ -263,6 +276,7 @@ export class Flight {
 
   /** How high the plane is, and how far its nose is up. It climbs away when the job is done. */
   private climb(run: EagleRun, t: number): { up: number; nose: number } {
+    if (run instanceof StrafeRun && run.leg !== 'home') return { up: run.up + this.lift, nose: run.nose };
     if (run instanceof HeavyRun && run.leg !== 'home') return { up: run.up + this.lift, nose: run.nose };
     const since = Math.max(0, t - (run.droppedAt ?? (run.leg === 'home' ? run.seconds + 1.5 : t)) - 0.25);
     return { up: HIGH + this.lift + since ** 2 * 9, nose: Math.min(0.5, since * 0.45) };
@@ -270,14 +284,15 @@ export class Flight {
 
   update(run: EagleRun, t: number, dt: number, place: Place): void {
     // It follows the ground: over the valley that changes nothing, but nobody flies through a mountain.
+    const guns = run instanceof StrafeRun ? run : null; // the road is level, and she is meant to get low
     let over = 0;
-    for (const ahead of [-15, 0, 25, 50, 80, 120, 170]) over = Math.max(over, place(run.plane.x + Math.sin(run.plane.heading) * ahead, run.plane.y - Math.cos(run.plane.heading) * ahead, 0).y + CLEAR - HIGH);
+    for (const ahead of guns ? [0, 12, 26] : [-15, 0, 25, 50, 80, 120, 170]) over = Math.max(over, place(run.plane.x + Math.sin(run.plane.heading) * ahead, run.plane.y - Math.cos(run.plane.heading) * ahead, 0).y + (guns ? 8 - guns.up : CLEAR - HIGH));
     this.lift = this.lift < 0 ? over : this.lift + (over - this.lift) * Math.min(1, dt * (over > this.lift ? 2.4 : 0.7));
     const { plane, mark } = run, { up, nose } = this.climb(run, t), at = place(plane.x, plane.y, 0), since = run.droppedAt === null ? -1 : t - run.droppedAt;
     at.y = up;
     this.jet.position.copy(at);
     // A good drop earns a victory roll.
-    const flip = since > 1.15 && run.miss < 6 && !(run instanceof ClusterRun && run.result.score < 0.7) ? smooth(1.15, 2.05, since) * Math.PI * 2 : 0;
+    const flip = since > 1.15 && run.miss < 6 && !((run instanceof ClusterRun || guns) && run.result.score < 0.7) ? smooth(1.15, 2.05, since) * Math.PI * 2 : 0;
     this.jet.rotation.set(nose + 0.012 * Math.sin(t * 3.1), -plane.heading, -plane.bank * BANK - flip + 0.02 * Math.sin(t * 2.3), 'YXZ');
     const heavy = run instanceof HeavyRun ? run : null;
     if (heavy) {
@@ -289,16 +304,29 @@ export class Flight {
       burnt.value = hit < 0 ? 0 : Math.min(1, hit * 5) * (bad === 1 ? 1 : 0.35);
       this.burn += ((heavy.punchedAt === null ? 0 : 1) - this.burn) * Math.min(1, dt * 9);
     }
+    if (guns) {
+      const hit = guns.treeAt === null ? guns.brushedAt === null ? -1 : t - guns.brushedAt : t - guns.treeAt, bad = guns.treeAt === null ? 0.3 : 1, side = guns.treeSide;
+      if (hit > 0) { // it knocks her about, and after that one wing is a tree heavier than the other
+        this.jet.rotation.z += bad * 0.75 * Math.sin(hit * 11) * Math.exp(-hit * 1.7) - (guns.treeAt === null ? 0 : side * 0.32 * smooth(0, 0.8, hit));
+        this.jet.rotation.x += bad * 0.12 * Math.sin(hit * 15) * Math.exp(-hit * 2);
+      } else if (guns.rounds.length) this.jet.rotation.x += 0.012 * Math.sin(t * 90) * Math.max(0, 1 - (t - guns.rounds.at(-1)!.firedAt) * 9); // the recoil
+      this.tree.visible = guns.treeAt !== null;
+      this.tree.position.set(side * 3.9, WING.y - 0.5, 0.35);
+      this.tree.rotation.set(0.5 + 0.05 * Math.sin(t * 13), 0, -side * 0.5 + 0.05 * Math.sin(t * 9.1)); this.tree.scale.setScalar(1.05);
+      for (const o of this.leaves) o.visible = guns.brushedAt !== null;
+    }
     const kick = heavy?.punchedAt != null ? Math.exp(-(t - heavy.punchedAt) * 3.5) : 0;
     for (const f of this.flames) { f.scale.z = 1 + 0.35 * Math.min(1, Math.max(0, since)) + this.burn * 1.1 + kick * 1.2 + 0.05 * Math.sin(t * 47); f.scale.x = f.scale.y = 1 + this.burn * 0.45 + kick * 0.5; }
     // Its shadow runs along the ground ahead, off the right wing. The real one would often be out of the picture.
-    const s = Math.sin(plane.heading), c = Math.cos(plane.heading), sx = plane.x + s * 40 + c * 13, sy = plane.y - c * 40 + s * 13;
+    const s = Math.sin(plane.heading), c = Math.cos(plane.heading), high = guns ? Math.min(1, guns.up / guns.top) : 1, ahead = guns ? 17 + 23 * high : 40, off = guns ? 3 + 10 * high : 13, sx = plane.x + s * ahead + c * off, sy = plane.y - c * ahead + s * off; // on a strafing run it slides in under her as she gets low
     this.shadow.position.copy(place(sx, sy, 0.9));
     this.shadow.rotation.set(0, -plane.heading, 0);
+    const under = this.shadow.material as T.MeshBasicMaterial;
+    if (under.depthTest !== !!guns) { under.depthTest = !!guns; under.needsUpdate = true; } // it falls among the tall pines, not across them
 
     this.bombs.forEach((o, i) => {
       const b = run.bombs[i];
-      o.visible = run instanceof RocketRun ? i < PODS : !heavy && i < run.count && (!b || t < b.at);
+      o.visible = run instanceof RocketRun ? i < PODS : !heavy && !guns && i < run.count && (!b || t < b.at);
       if (!o.visible && !(heavy && !i)) return;
       const shape = heavy ? this.big : o;
       const [x, y, z] = MOUNTS[heavy ? 1 : Math.floor(i / 2) % MOUNTS.length], hung = new T.Vector3((i % 2 ? 1 : -1) * x, y - (heavy ? 1.15 : 0.5), z).multiplyScalar(SCALE);
@@ -320,11 +348,11 @@ export class Flight {
     this.launch(run, t, place);
     this.big.visible = !!heavy && heavy.blownAt === null;
 
-    const letGo = run.letGoAt === null ? -1 : t - run.letGoAt, lands = run instanceof ClusterRun ? 0.2 : FALL;
+    const letGo = run.letGoAt === null ? -1 : t - run.letGoAt, lands = guns ? 0 : run instanceof ClusterRun ? 0.2 : FALL;
     const pods = run instanceof RocketRun, base = place(mark.x, mark.y, 0.5), far = base.distanceTo(this.at), gone = pods ? (run.release || run.leg === 'past' ? 0 : 1) : letGo > lands ? Math.max(0, 1 - (letGo - lands) * 2.5) : 1;
     this.beam.visible = this.light.visible = gone > 0;
     this.beam.position.copy(base);
-    this.tip.value = pods ? 14 : 0;
+    this.tip.value = pods ? 14 : guns ? 7 : 0;
     if (pods) this.beam.position.y += 6; // it ends above their heads: what is under it is the whole point
     this.beam.scale.set(Math.min(9, Math.max(1.6, far / 42)) * gone, 1, 1); // never thinner than a few pixels, however far off
     this.beam.rotation.y = Math.atan2(this.at.x - base.x, this.at.z - base.z);
@@ -332,7 +360,7 @@ export class Flight {
     this.light.scale.setScalar(((pods ? 12 : 22) + 2 * Math.sin(t * 6)) * gone);
     const beat = (t * 0.8) % 1;
     this.rings.forEach((o, i) => {
-      o.visible = letGo < 0 && !pods; // the pods have a ring of their own, and one is enough
+      o.visible = letGo < 0 && !pods && !guns; // the pods have a ring of their own, and one is enough
       o.position.copy(base);
       const q = i ? 3 + 13 * beat : 3;
       o.scale.set(q, 1, q);
@@ -340,10 +368,11 @@ export class Flight {
     });
 
     this.sight.visible = !run.ended && since < 0.6 && run.leg !== 'home' && t > 1;
-    const p = run instanceof ClusterRun || run instanceof RocketRun ? run.pip : run.release ? { x: (run.bombs[0].x + run.bombs.at(-1)!.x) / 2, y: (run.bombs[0].y + run.bombs.at(-1)!.y) / 2 } : run.pip;
+    const p = run instanceof ClusterRun || run instanceof RocketRun || guns ? run.pip : run.release ? { x: (run.bombs[0].x + run.bombs.at(-1)!.x) / 2, y: (run.bombs[0].y + run.bombs.at(-1)!.y) / 2 } : run.pip;
     this.sight.position.copy(place(p.x, p.y, 0.6));
     this.sight.rotation.y = -(run.release ?? plane).heading;
-    if ((run instanceof ClusterRun || run instanceof RocketRun) && run.release) this.sight.visible = false;
+    this.sight.scale.setScalar(guns?.rounds.length ? 1 + 0.14 * Math.exp(-Math.max(0, t - guns.rounds.at(-1)!.firedAt) * 16) : 1); // it jumps with every burst
+    if ((run instanceof ClusterRun || run instanceof RocketRun || guns) && run.release) this.sight.visible = false;
     const near = run.ripe, mind = run.leg === 'mind';
     this.sightMat.color.copy(PALE).lerp(READY, near);
     if (mind) this.sightMat.color.copy(MIND);
@@ -488,6 +517,40 @@ export class Flight {
     return (tall ? 1.6 : 1.35) - (still ? 0 : 0.18 * smooth(0.8, 4.5, since));
   }
 
+  /** Down the road behind her: the lower she gets, the closer it all is. The sight stays in the same part of the picture. */
+  private dive(run: StrafeRun, t: number, dt: number, still: boolean, tall: boolean, place: Place): void {
+    const { plane } = run, { up } = this.climb(run, t), low = smooth(run.top + 12, 13, run.up), back = tall ? 11.5 : 12, above = (tall ? 15.5 : 12) - 2.5 * low;
+    this.yaw += Math.atan2(Math.sin(plane.heading - this.yaw), Math.cos(plane.heading - this.yaw)) * Math.min(1, dt * 6);
+    this.at.copy(place(plane.x, plane.y, 0)).setY(up + above).add(new T.Vector3(-Math.sin(this.yaw) * back, 0, Math.cos(this.yaw) * back));
+    const down = Math.atan2(up + above, run.lead + back), far = smooth(run.length * 2.2, run.length * 0.7, Math.abs(run.reached));
+    this.look.set(-(down - (tall ? 0.13 : 0.1)) * (0.75 + 0.25 * far), -this.yaw, still ? 0 : -plane.bank * 0.3);
+    this.from.copy(this.at);
+  }
+  /** The way up: from behind first, and then from in front, looking back past her at the road and at what she has brought. */
+  private leave(run: StrafeRun, t: number, dt: number, still: boolean, tall: boolean, road: T.Vector3): number {
+    const { plane } = run, fwd = new T.Vector3(Math.sin(plane.heading), 0, -Math.cos(plane.heading)), side = new T.Vector3(-fwd.z, 0, fwd.x), jet = this.jet.position, s = t - run.pulledAt!, want = new T.Vector3();
+    if (s < 0.75) {
+      want.copy(jet).addScaledVector(fwd, -15).setY(jet.y + 9.5 - run.nose * 12);
+      const k = Math.min(1, dt * 6);
+      this.at.x = want.x; this.at.z = want.z; this.at.y += (want.y - this.at.y) * k;
+      this.look.set(this.look.x + (-0.3 + run.nose * 0.75 - this.look.x) * k, -plane.heading, this.look.z * Math.exp(-dt * 4));
+      return 1;
+    }
+    const first = !this.cut, hold = smooth(2.7, 3.4, s);
+    this.cut = true;
+    // She flies up at you, over what she did, and goes by.
+    want.copy(jet).addScaledVector(fwd, tall ? 19 : 20).addScaledVector(side, -run.treeSide * (3 + 5 * hold)).setY(jet.y + (run.treeAt !== null ? 0.6 : tall ? 7.5 : 5.5)); // a tree shows best against the sky
+    if (first) { this.drift.set(0, 0, 0); this.at.copy(want); }
+    else if (dt > 0) {
+      const step = want.sub(this.at).divideScalar(dt);
+      if (hold === 0) this.drift.copy(step); else this.drift.multiplyScalar(Math.exp(-dt * 2.2));
+      this.at.addScaledVector(this.drift, dt);
+    }
+    const see = jet.clone().lerp(road, smooth(2.5, 3.3, s)), flat = Math.hypot(see.x - this.at.x, see.z - this.at.z) || 1, pitch = Math.atan2(see.y - this.at.y, flat) + (tall ? 0.1 : 0.05), yaw = Math.atan2(this.at.x - see.x, this.at.z - see.z), k = first ? 1 : Math.min(1, dt * 9);
+    this.look.set(first ? pitch : this.look.x + (pitch - this.look.x) * k, first ? yaw : this.look.y + Math.atan2(Math.sin(yaw - this.look.y), Math.cos(yaw - this.look.y)) * k, 0);
+    return (tall ? 1.35 : 1.2) + (still ? 0 : 0.12 * smooth(0.8, 3.5, s));
+  }
+
   /** Smoke and gas take their time, so she circles back to watch what happens around them. */
   private lingers(run: EagleRun): run is SmokeRun | GasRun { return run instanceof SmokeRun || run instanceof GasRun; }
   private linger(run: SmokeRun | GasRun, t: number, dt: number, tall: boolean, place: Place): void {
@@ -516,7 +579,8 @@ export class Flight {
     if (this.run !== run) return;
     let near = 0;
     const { plane, release } = run, far = run instanceof RocketRun ? LENS : 1, [back, above] = tall ? [13 * far, 13.5 * far] : [13 * far, 11.5 * far];
-    if (!release) {
+    if (run instanceof StrafeRun && !(run.leg === 'home')) { if (release) near = this.leave(run, t, dt, still, tall, place(run.path(0).x, run.path(0).y, 0)); else { this.dive(run, t, dt, still, tall, place); near = (tall ? 1.16 : 1.05) - 0.09 * smooth(run.top * 0.75, 12, run.up); /* the lens opens as the ground comes up, which reads as speed */ } }
+    else if (!release) {
       this.yaw += Math.atan2(Math.sin(plane.heading - this.yaw), Math.cos(plane.heading - this.yaw)) * Math.min(1, dt * 6);
       const close = smooth(run.speed * 5, run.lead * 1.1, run.range) * smooth(1.2, 0.3, Math.abs(run.bearing));
       const { up } = this.climb(run, t);
