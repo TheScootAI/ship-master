@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { GEAR, LIGHT, TOP_LEVEL } from '../src/game/config';
+import { Game } from '../src/game/game';
+import { SHELVES, SHOP, STARTERS, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
+import { STRATAGEMS } from '../src/game/stratagems';
+import { PITCH } from '../src/ui/shop';
+
+const squad = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68'], ids = STRATAGEMS.map((s) => s.id);
+const orders = (owned: string[], level = 1, fresh: string[] = []) => ({ goal: 'flag' as const, squad, level, kit: kitOf(owned), fresh });
+
+describe('the shop', () => {
+  it('sells everything that a ship does not have from the start, once, with something to say about it', () => {
+    expect([...STARTERS, ...Object.keys(SHOP)].sort()).toEqual([...ids].sort());
+    expect(SHELVES.flatMap((s) => s.ids).sort()).toEqual(Object.keys(SHOP).sort());
+    for (const id of ids) expect(PITCH[id]?.length, id).toBeGreaterThan(20);
+  });
+  it('has something new on every level, and nothing that is too light by the time you can have it', () => {
+    for (const { level, ids: on } of SHELVES) {
+      expect(on.length).toBeGreaterThan(0);
+      for (const id of on) expect((GEAR[id] ?? LIGHT)[1], id).toBeGreaterThanOrEqual(Math.min(TOP_LEVEL, level + 1));
+    }
+  });
+  it('sells what you can pay for on the levels that are open', () => {
+    expect(offer('machinegun', [], 1, 0)).toBe('owned');
+    expect(offer('laser', [], 5, 99999)).toBe('locked');
+    expect(offer('laser', [], 6, SHOP.laser[1] - 1)).toBe('dear');
+    expect(offer('laser', [], 6, SHOP.laser[1])).toBe('yours-to-buy');
+    expect(offer('laser', ['laser'], 1, 0)).toBe('owned');
+  });
+  it('believes only what makes sense out of a browser', () => {
+    expect(asOwned(['laser', 'laser', 'machinegun', 'x', 3])).toEqual(['laser']);
+    expect(asOwned('laser')).toEqual([]); expect(asOwned(undefined)).toEqual([]);
+  });
+  it('gives the first levels no time limits, and the last ones short ones', () => {
+    expect(Array.from({ length: TOP_LEVEL }, (_, i) => paceOf(i + 1))).toEqual([...Array(3).fill('recruit'), ...Array(4).fill('standard'), ...Array(3).fill('veteran')]);
+  });
+});
+
+describe('a ship with only some of them', () => {
+  const asked = (g: Game, calls: number) => { const all: string[] = []; g.miniGames = false; for (let i = 0; i < calls && !g.homeward; i++) { all.push(g.active.stratagemId); g.lock(g.active.stratagemId); for (let k = 0; k < 40; k++) g.advance(0.25); } return all; };
+  it('is asked for nothing else, and for a new diver only when one is gone', () => {
+    for (let seed = 0; seed < 30; seed++) {
+      const g = new Game('recruit', seed, orders(['laser']));
+      expect(g.active.stratagemId).not.toBe('reinforce');
+      g.miniGames = false;
+      for (let i = 0; i < 20 && !g.homeward; i++) {
+        const { stratagemId: id } = g.active;
+        expect(g.mission.kit).toContain(id);
+        expect(id === 'reinforce').toBe(!!g.mission.down);
+        g.lock(id); for (let k = 0; k < 40; k++) g.advance(0.25);
+      }
+      expect(g.homeward).toBe(true);
+    }
+  });
+  it('is asked for what is new before anything else', () => {
+    for (let seed = 0; seed < 10; seed++) {
+      expect(asked(new Game('recruit', seed, orders(['laser', 'eat'], 1, ['eat', 'laser'])), 2)).toEqual(['eat', 'laser']);
+      const g = new Game('recruit', seed, orders([]));
+      g.deploy(orders(['laser'], 8, ['laser']), 'veteran');
+      expect(g.active.stratagemId).toBe('laser');
+      expect(g.difficulty).toBe('veteran'); expect(g.rules.drift).toBe('fast');
+    }
+  });
+  it('keeps its kit when the page starts over', () => {
+    const g = new Game('standard', 4, orders(['laser'], 5)), back = Game.resume(JSON.parse(JSON.stringify(g.keep())), 9);
+    expect(back.mission.kit).toEqual(kitOf(['laser'])); expect(back.difficulty).toBe('standard');
+  });
+});

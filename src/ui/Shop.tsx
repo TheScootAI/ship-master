@@ -1,0 +1,85 @@
+import { useEffect, useRef, useState } from 'react';
+import { GEAR, LIGHT, TOP_LEVEL } from '../game/config';
+import { Game } from '../game/game';
+import { SHELVES, SHOP, STARTERS, offer } from '../game/shop';
+import { byId } from '../game/stratagems';
+import { outcome } from './Codes';
+import { iconFor } from './icons';
+import { Purse, SlipMark } from './PaySlip';
+import { PITCH } from './shop';
+
+const count = (n: number) => n.toLocaleString('en-US');
+
+/** Where the list was, and what was in your hand, for when you come back from trying it. */
+const before = { scrolled: 0, id: null as string | null };
+
+interface Props {
+  slips: number;
+  owned: readonly string[];
+  /** The highest mission level that is open. */
+  open: number;
+  /** The practice game that was just played from here, and what it was. */
+  game: Game | null;
+  played: string | null;
+  canPlay: boolean;
+  back: string;
+  onBuy: (id: string) => void;
+  onTry: (id: string) => void;
+  onBack: () => void;
+}
+
+/** New stratagems for slips: what each costs in the real thing, on the level it opens on. */
+export function Shop({ slips, owned, open, game, played, canPlay, back, onBuy, onTry, onBack }: Props) {
+  const list = useRef<HTMLDivElement>(null);
+  const [id, setId] = useState(() => {
+    const all = [...SHELVES].reverse().sort((a, b) => +(a.level > open) - +(b.level > open) || (a.level > open ? a.level - b.level : 0)).flatMap((s) => s.ids), was = (state: string) => all.find((q) => offer(q, owned, open, slips) === state);
+    return played ?? (before.id && offer(before.id, owned, open, slips) !== 'owned' ? before.id : null) ?? was('yours-to-buy') ?? was('dear') ?? was('locked') ?? all[0];
+  });
+  const [bought, setBought] = useState<string | null>(null);
+  useEffect(() => { list.current!.scrollTop = before.scrolled; list.current!.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }); }, []);
+  const choose = (q: string) => { before.id = q; setId(q); setBought(null); };
+  const it = byId.get(id)!, [level, price] = SHOP[id] ?? [1, 0], state = offer(id, owned, open, slips), [push, reach] = GEAR[id] ?? LIGHT;
+  const result = id === played && game && !bought ? outcome(game) : null, power = Math.max(1, Math.min(5, Math.round((push - 0.8) / 0.12) + 1));
+
+  const tile = (q: string) => {
+    const s = byId.get(q)!, how = offer(q, owned, open, slips);
+    return (
+      <li key={q}>
+        <button type="button" data-item={q} className={`${how}${bought === q ? ' bought' : ''}`} aria-pressed={q === id} onClick={() => choose(q)}
+          aria-label={`${s.name}, ${how === 'owned' ? 'yours' : `${count(SHOP[q][1])} slips`}${how === 'locked' ? `, opens with level ${SHOP[q][0]}` : ''}`}>
+          <img src={iconFor(s)} alt="" />
+          <b>{how === 'owned' ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12.5 5.5 5.5L20 6.5" /></svg>Yours</> : count(SHOP[q][1])}</b>
+        </button>
+      </li>
+    );
+  };
+
+  return (
+    <div className="card book shop">
+      <div className="title"><h2>Stratagems</h2><Purse total={slips} /></div>
+      <div className="shelf" ref={list} onScroll={(e) => { before.scrolled = e.currentTarget.scrollTop; }}>
+        <section><h3>On every ship</h3><ul>{STARTERS.map(tile)}</ul></section>
+        {SHELVES.filter((s) => s.ids.length).map((s) => (
+          <section key={s.level} className={s.level > open ? 'shut' : ''}>
+            <h3>Level {s.level}{s.level > open && <span>Finish level {s.level - 1} to open</span>}</h3>
+            <ul>{s.ids.map(tile)}</ul>
+          </section>
+        ))}
+      </div>
+      <div className={`offer ${it.pod ?? it.beam}${bought === id ? ' got' : ''}`} key={id}>
+        <img src={iconFor(it)} alt="" />
+        <div className="what"><b>{it.name}</b><p>{result ? <><strong>{result[0]}</strong>{result[1]}</> : PITCH[id]}</p></div>
+        <dl>
+          <div><dt>Power</dt><dd className="pips" aria-label={`${power} of 5`}>{[1, 2, 3, 4, 5].map((n) => <i key={n} className={n <= power ? 'on' : ''} />)}</dd></div>
+          <div><dt>Good for</dt><dd>{reach >= TOP_LEVEL ? 'every level' : `levels 1 to ${reach}`}</dd></div>
+        </dl>
+        <div className="deal">
+          {canPlay && <button type="button" className="try" onClick={() => onTry(id)}>Try it</button>}
+          {state === 'yours-to-buy' ? <button type="button" className="buy" onClick={() => { onBuy(id); setBought(id); }}>Get it <SlipMark />{count(price)}</button>
+            : <p role="status" className={bought === id ? 'in-hand' : state}>{state === 'owned' ? (bought === id ? <><b>On your rack</b>They ask for it first</> : 'You have this one') : state === 'locked' ? `Finish level ${level - 1} first` : open === 1 && !owned.length ? `Missions pay slips. ${count(price - slips)} to go.` : `${count(price - slips)} more slips needed`}</p>}
+        </div>
+      </div>
+      <button type="button" className="go" onClick={onBack}>{back}</button>
+    </div>
+  );
+}

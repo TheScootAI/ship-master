@@ -647,6 +647,12 @@ export function playBanked(coins: number): void {
   [1318, 1976].forEach((f, i) => tone(f, f, coins * 0.055 + i * 0.07, 0.3, 'triangle', 0.13));
 }
 
+/** Something new is yours: the stamp comes down hard, and then a small fanfare. */
+export function playBought(): void {
+  rush(1500, 90, 0.02, 0.18, 0.7); tone(130, 40, 0.02, 0.22, 'square', 0.3);
+  [784, 988, 1175, 1568].forEach((f, i) => tone(f, f, 0.24 + i * 0.085, i === 3 ? 0.5 : 0.12, 'triangle', 0.15));
+}
+
 /** `step` is how many arrows are in, so a code climbs as you enter it. In the Airburst it is the beat, or the lane, on a tower how many wires are in, in a mine pod how many its panel has, and in a clone how many rings fit. */
 /** One burst of what a drone carries. */
 function bark(dog: DogId): void {

@@ -153,8 +153,8 @@ header button:hover, header button:active { color: var(--lit); }
 .code .glyph { width: 100%; height: auto; flex: 0 1 19px; }
 
 .readout { grid-area: read; height: 86px; margin: 3px 6px; color: var(--lit); display: grid; align-content: center; justify-items: center; gap: 8px; padding: 6px 8px; box-shadow: inset 0 0 0 1px #000, inset 0 0 26px #000a, 0 0 0 5px #15191a, 0 0 0 6px var(--steel-hi), 0 0 34px 4px #f4de5526; }
-.arrows { display: flex; gap: 6px; justify-content: center; }
-.arrows span { width: min(38px, 11vw); aspect-ratio: 1; padding: 6px; border: 1px solid var(--low); color: var(--mid); }
+.arrows { display: flex; min-width: 0; max-width: 100%; gap: clamp(3px, 1.5vw, 6px); justify-content: center; }
+.arrows span { flex: 0 1 auto; min-width: 0; align-self: center; width: min(38px, 11vw); aspect-ratio: 1; padding: 6px; border: 1px solid var(--low); color: var(--mid); }
 .arrows .next { color: var(--lit); border: 2px solid var(--lit); padding: 5px; }
 .arrows .in { color: #1c0602; background: var(--red); border-color: var(--red); }
 .blue .arrows .in { color: #021220; background: var(--blue); border-color: var(--blue); }
@@ -776,9 +776,59 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 /* The level of the next one. */
 .pick { display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; align-items: stretch; margin-top: 4px; border: 1px solid var(--mid); }
 .pick button { min-height: 54px; font-size: 30px; line-height: 1; font-weight: 700; color: var(--lit); background: #0004; touch-action: manipulation; } .pick button:disabled { color: var(--low); }
-.pick p { display: grid; align-content: center; text-align: center; font-size: 15px; line-height: 1.2; } .pick b { font-size: 21px; line-height: 1.1; color: var(--lit); } .pick small { margin-left: 7px; padding: 1px 6px; font-size: 13px; vertical-align: 2px; color: #1b1805; background: var(--lit); }
+.pick p { padding: 5px 0 6px; display: grid; align-content: center; text-align: center; font-size: 15px; line-height: 1.2; } .pick b { font-size: 21px; line-height: 1.1; color: var(--lit); } .pick small { margin-left: 7px; padding: 1px 6px; font-size: 13px; vertical-align: 2px; color: #1b1805; background: var(--lit); }
 .opens { text-align: center; font-size: 15px; color: var(--mid); }
 /* What it all came to. */
 .debrief dl { display: grid; gap: 0; } .debrief dl > div { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 2px; border-bottom: 1px solid #ffffff1f; } .debrief dt { color: var(--bone); } .debrief dd { font-size: 21px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; } .debrief dd small { font-size: 15px; font-weight: 500; }
 .debrief .sum { display: inline-flex; align-items: center; gap: 4px; color: var(--lit); }
 
+
+/* The time limits on the Codes screen: a name for the row, and then the three. */
+.levels { grid-template-columns: auto repeat(3, minmax(0, 1fr)); align-items: center; } .levels > span { padding: 0 10px 0 12px; font-size: 15px; color: var(--bone); }
+.aside i, .to-shop i, .face .new { margin-left: 7px; padding: 2px 6px 3px; font-style: normal; font-size: 13px; line-height: 1; font-weight: 700; color: #1b1805; background: var(--lit); }
+.face { position: relative; } .face .new { position: absolute; top: -7px; right: -7px; box-shadow: 0 0 0 2px #0a0c0d; }
+.pick svg { width: 21px; height: 21px; fill: var(--mid); }
+.aside { flex-wrap: wrap; } .aside [data-shop] { flex: 1 0 calc(100% - 28px); margin: 0 14px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 18px; min-height: 48px; color: var(--lit); border: 1px solid var(--mid); } .aside .slip-mark { width: 18px; height: 18px; }
+/* On a phone nothing but the light of the computer says "tap this one". The middle of the rack only matters to a keyboard. */
+@media (hover: none) { .center:not(.lit) .face { box-shadow: inset 0 1px 0 #fff5, inset 0 -4px 0 #0005; } }
+/* Behind the menu the console has nothing to say yet, and no buttons that are on the menu too. */
+main:has(.sheet.start) > :is(header, .requests, .chip), main:has(.sheet.start) header button { visibility: hidden; }
+.ways { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px; } .to-shop { display: flex; align-items: center; justify-content: center; padding: 0 6px; font-size: 17px; font-weight: 700; color: var(--lit); border: 1px solid var(--mid); }
+.level.begin { text-align: center; }
+
+/* The shop: every stratagem on the shelf of its level, and the one in your hand below. */
+.shop { grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 10px; }
+.shop .shelf { gap: 14px; align-content: start; }
+.shop h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 6px; font-size: 17px; } .shop h3 span { font-size: 14px; font-weight: 500; color: var(--mid); }
+.shop .shelf ul { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; }
+.shop .shelf li > button { position: relative; min-height: 0; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; padding: 7px 4px 5px; text-align: center; border: 1px solid var(--low); background: #0c0b0299; transition: background .15s, border-color .15s; }
+.shop .shelf img { width: 50px; height: 50px; } .shop .shelf b { font-size: 16px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.shop .shelf .owned { border-color: var(--mid); background: #f4de551f; } .shop .shelf .owned b { display: flex; align-items: center; gap: 3px; font-weight: 600; color: var(--bone); } .shop .shelf .owned svg { width: 13px; height: 13px; fill: none; stroke: var(--lit); stroke-width: 4; }
+.shop .shelf .yours-to-buy b { color: var(--lit); } .shop .shelf .dear b { color: var(--mid); } .shop .shelf .dear img { opacity: .72; }
+.shop .shelf .locked { background: none; border-color: #ffffff14; } .shop .shelf .locked img { filter: grayscale(1) brightness(.62); } .shop .shelf .locked b { color: #a5a18c; }
+.shop .shelf [aria-pressed=true] { background: #f4de5526; border-color: var(--lit); box-shadow: 0 0 0 1px var(--lit); }
+.shop .bought img { animation: stamp .4s; } .shop .bought::after { content: ''; position: absolute; inset: -5px; border: 5px solid var(--lit); animation: spent .5s ease-out both; pointer-events: none; }
+@keyframes spent { to { opacity: 0; } }
+.offer { display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 8px 12px; align-items: start; margin: 0 -8px; padding: 12px 10px 10px; background: #0a0903c9; border-top: 3px solid var(--blue); } .offer.red { border-top-color: var(--red); } .offer.green { border-top-color: #6fbf5f; } .offer.yellow { border-top-color: var(--lit); }
+.offer > img { width: 66px; height: 66px; } .offer .what { min-height: 66px; display: grid; gap: 3px; align-content: start; } .offer .what b { font-size: 20px; line-height: 1.08; color: var(--lit); } .offer .what p { font-size: 16px; line-height: 1.22; text-wrap: pretty; } .offer strong { color: var(--lit); }
+.offer dl { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; border-block: 1px solid #ffffff1c; } .offer dl div { display: flex; align-items: center; gap: 8px; } .offer dt { white-space: nowrap; font-size: 15px; color: var(--mid); } .offer dd { font-size: 16px; line-height: 1.1; font-weight: 700; }
+.offer .pips { display: flex; gap: 3px; } .offer .pips i { width: 13px; height: 13px; background: #ffffff1f; } .offer .pips .on { background: var(--lit); }
+.offer .deal { grid-column: 1 / -1; display: flex; gap: 8px; } .offer .deal > :last-child { flex: 1; }
+.offer .deal button { min-height: 48px; font-size: 18px; font-weight: 700; touch-action: manipulation; } .offer .try { padding: 0 18px; color: var(--lit); border: 1px solid var(--mid); } .offer .buy { padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 5px; color: #1b1805; background: var(--lit); font-variant-numeric: tabular-nums; } .offer .buy .slip-mark { width: 19px; height: 19px; margin-left: 5px; } .offer .buy:active { filter: brightness(.88); }
+.offer .deal p { min-height: 44px; display: grid; place-items: center; padding: 0 6px; font-size: 16px; line-height: 1.15; text-align: center; color: var(--mid); } .offer .deal .owned { color: var(--bone); }
+.offer .deal .in-hand { align-content: center; color: var(--bone); border: 2px solid var(--of); background: color-mix(in srgb, var(--of) 20%, #0000); animation: stamp .36s; } .offer .in-hand b { font-size: 18px; line-height: 1.05; text-transform: uppercase; color: #fff; }
+.offer { --of: var(--blue); } .offer.red { --of: var(--red); } .offer.green { --of: #6fbf5f; } .offer.yellow { --of: var(--lit); } .got > img { animation: punch .5s cubic-bezier(.2, 1.6, .4, 1); } @keyframes punch { 0% { scale: 1; } 30% { scale: 1.45; } }
+.shop .shelf { mask: linear-gradient(#0000, #000 12px calc(100% - 14px), #0000); padding-block: 8px; }
+.shop > .go { min-height: 46px; color: var(--lit); background: none; border: 1px solid var(--mid); }
+@media (max-height: 640px) {
+  .shop { gap: 7px; padding: 13px 16px; } .shop h2 { font-size: 30px; } .shop .shelf { gap: 10px; } .shop .shelf img { width: 42px; height: 42px; } .shop .shelf ul { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; } .shop .shelf li > button { padding: 5px 2px 4px; }
+  .offer { grid-template-columns: 50px minmax(0, 1fr); gap: 6px 10px; padding: 8px; } .offer > img { width: 50px; height: 50px; } .offer .what { min-height: 58px; } .offer .what b { font-size: 17px; } .offer .what p { font-size: 15px; line-height: 1.16; } .offer dl { padding: 4px 0; } .offer .deal button { min-height: 44px; }
+  /* The way back sits by the name, so the list gets the room. */
+  .shop { grid-template-rows: auto minmax(0, 1fr) auto; position: relative; } .shop > .title { padding-left: 30px; } .sheet .shop h2 { font-size: 26px; } .shop > .go { position: absolute; left: 4px; top: 5px; width: 48px; min-height: 46px; padding: 0; border: 0; font-size: 0; } .shop > .go::before { content: '‹'; font-size: 42px; line-height: 40px; }
+  .tally .pace { display: none; }
+  .offer dl { gap: 8px; } .offer dl div { gap: 6px; } .offer .pips i { width: 10px; height: 12px; } .offer dd { white-space: nowrap; font-size: 15px; }
+  .debrief .opens { display: none; } .sheet:is(.start, .debrief) .card { gap: 7px; padding: 14px 16px; } .sheet:is(.start, .debrief) h2 { font-size: 30px; white-space: nowrap; }
+  .start .card > p { font-size: 15px; line-height: 1.24; } .aside { margin-inline: -10px; } .aside [data-shop] { flex-basis: calc(100% - 20px); margin: 0 10px; font-size: 16px; min-height: 44px; } .pick { grid-template-columns: 46px minmax(0, 1fr) 46px; } .aside button { padding: 0 8px; font-size: 15px; white-space: nowrap; } .debrief dl > div { padding-block: 5px; }
+}
+/* On the report the word sits on the corner of the button, so the name keeps its room. */
+.pick p { text-wrap: balance; } .to-shop { position: relative; } .to-shop i { position: absolute; top: -9px; right: 0; box-shadow: 0 0 0 2px #17150a; }

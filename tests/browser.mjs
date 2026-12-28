@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, slips, sizes, keyboard to run only that part,
+// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
@@ -7,13 +7,17 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 
-const page_url = process.env.URL ?? new URL('../dist/index.html', import.meta.url).href;
+// Served, the way it is played: a page opened as a file can forget what it has just written down when it is opened again.
+const built = readFileSync(new URL('../dist/index.html', import.meta.url));
+const host = createServer((_, res) => res.setHeader('content-type', 'text/html; charset=utf-8').end(built)).listen(0, '127.0.0.1');
+await new Promise((up) => host.once('listening', up));
+const page_url = process.env.URL ?? `http://127.0.0.1:${host.address().port}/`;
 const data = JSON.parse(readFileSync(new URL('../src/data/stratagems.json', import.meta.url)));
 const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 // Drawing in 3D without a graphics chip is slow, and starves the real flicks the touch part times.
 // These parts run on the plain background, which also checks the game plays without 3D. The rest draw it all.
-const run3d = !['touch', 'Recruit', 'Veteran', 'slips', 'shifts'].includes(process.argv[2]);
+const run3d = !['touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'shop'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -21,9 +25,15 @@ const STRIKES = ['antitank', 'mortar', 'emsmortar', 'battlement', 'hmg', 'laser'
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function open(w, h, touch = true, chrome = browser, level = null) {
+/** A player who has been at it for a while: every mission level open, and everything bought. */
+const VETERAN = { slips: 0, mission: 10, open: 10, owned: data.map((s) => s.id) };
+const LEVELS = { Recruit: 1, Standard: 5, Veteran: 9 }; // a mission level at each pace
+
+async function open(w, h, touch = true, chrome = browser, level = null, saved = VETERAN) {
   const ctx = await chrome.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
-  if (level) await ctx.addInitScript((l) => localStorage.setItem('ship-master', JSON.stringify({ level: l })), level); // the last one played, which practice goes by
+  await ctx.addInitScript(([l, saved]) => { // the first time only, so that what the game writes down stays
+    if (!localStorage.getItem('ship-master')) localStorage.setItem('ship-master', JSON.stringify({ ...saved, ...(l && { level: l }) })); // and the pace of the Codes screen
+  }, [level, saved]);
   const page = await ctx.newPage();
   page.setDefaultTimeout(run3d ? 60000 : 4000); // drawing in 3D without a graphics chip can hold the page up
   page.errors = [];
@@ -38,6 +48,12 @@ async function open(w, h, touch = true, chrome = browser, level = null) {
     await page.waitForSelector('.card', { timeout: 60000 });
   };
   await page.jump();
+  /** Starts a mission from the menu, at the pace that the levels had before there were ten of them. */
+  page.begin = async (pace) => {
+    const want = LEVELS[pace], now = async () => +(await page.locator('.pick b').innerText()).match(/\d+/)[0];
+    for (let at; (at = await now()) !== want;) await page.locator(at > want ? '[data-easier]' : '[data-harder]')[touch ? 'tap' : 'click']();
+    await page.locator('.begin')[touch ? 'tap' : 'click']();
+  };
   /** One mini-game, by the id of its stratagem, from the Codes screen. */
   page.play = async (id) => {
     if (await page.locator('.sheet.start').count()) await page.locator('[data-codes]').click();
@@ -275,7 +291,7 @@ if (run('loading')) {
   await music(1, 'no music on the menu');
   await page.locator('[data-sound]').tap(); await music(0, 'music with the sound off');
   await page.locator('[data-sound]').tap(); await music(1, 'no music with the sound on again');
-  await page.locator('.level', { hasText: 'Recruit' }).tap(); await music(0, 'music during a shift');
+  await page.locator('.begin').tap(); await music(0, 'music during a shift');
   assert.deepEqual(errors, []);
   await ctx.close(); server.close();
   console.log('ok  loading: up on a slow line, opens when ready, the squad drops from the launch button, and the march plays on the menu only');
@@ -288,7 +304,7 @@ if (run('restart')) {
     window.seen = { shown: 0, name: '' };
     new MutationObserver(() => { const o = document.querySelector('.opening.on b'); if (o) { window.seen.shown++; window.seen.name = o.textContent; } }).observe(document.querySelector('.opening'), { attributes: true, childList: true });
   });
-  await page.locator('.level', { hasText: 'Standard' }).tap();
+  await page.begin('Standard');
   const lock = async (id) => { await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), id); await wait(300); await page.locator(`[data-id=${id}] .face`).tap(); };
   const first = same(await page.code()), sent = first.id === 'shield' ? 'reinforce' : 'shield';
   await lock(sent); await finish(page, sent); // a wrong pick, to have something on the tally
@@ -306,7 +322,7 @@ if (run('restart')) {
   await page.locator('#ftl-go').tap();
   await page.waitForSelector('.sheet.paused');
   assert.equal(await page.locator('.launch').count(), 0, 'the squad drops again in the middle of a shift');
-  assert.match(await page.locator('.sheet.paused p').innerText(), /mission is still on/);
+  assert.match(await page.locator('.sheet.paused .card > p').innerText(), /mission is still on/);
   await page.locator('.go').tap();
   assert.equal(await page.locator('.chip .who').innerText(), who);
   assert.equal((await page.code()).join(), code, 'the diver who was waiting wants something else now');
@@ -321,11 +337,11 @@ if (run('restart')) {
 for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   const page = await open(390, 763, true, level === 'Standard' ? browser : plain);
   if (level === 'Standard') await page.screenshot({ path: `${shots}phone-start.png` });
-  await page.locator('.level', { hasText: level }).tap();
+  await page.begin(level);
   await endless(page);
   const seen = new Set();
   const start = await page.scrolled();
-  const round = data.length - 6 - (DOGS.length - 1); // nine vehicles, and only one exosuit, one FRV, one tank and one Guard Dog in each round of calls
+  const round = data.length - 7 - (DOGS.length - 1); // no Reinforce while nobody is lost, nine vehicles, and only one exosuit, one FRV, one tank and one Guard Dog in each round of calls
   const calls = level === 'Standard' ? round : round + 12; // Standard also draws the 3D bridge, slow without a graphics chip
   const came = [];
   let crashed = false;
@@ -381,21 +397,22 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     });
     if (n === 2 || n === 3) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-result${n}.png` }); }
   }
-  assert.equal(seen.size, round);
+  if (level === 'Veteran') assert.ok(seen.size >= 30 && seen.size < round, `${seen.size} different calls`); // up there they ask less for what is too light
+  else assert.equal(seen.size, round);
   if (level === 'Standard') { // the Eagle comes home after her flights, and Frank only for a squad that is done
     assert.ok(came.filter((c) => c === 'rearm').length >= 1 && !came.includes('frank'), `came: ${came}`);
     console.log(`    in between: ${came.join(', ')}`);
   }
   assert.match(await page.locator('.picks dd').innerText(), new RegExp(`${calls - 1}\\s*of ${calls}`));
   assert.deepEqual(page.errors, []);
-  console.log(`ok  ${level}: all ${round} codes of a round locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
+  console.log(`ok  ${level}: all ${calls} codes, ${seen.size} different ones in a round, locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
   await page.context().close();
 }
 
 // 2. Who owns a touch.
 if (run('touch')) {
   const page = await open(390, 763);
-  await page.locator('.level', { hasText: 'Standard' }).tap();
+  await page.begin('Standard');
   const pad = await page.box('.pad'), strip = await page.box('.strip');
   const rest = await page.scrolled();
   for (let i = 0; i < 200; i++) {
@@ -412,7 +429,7 @@ if (run('touch')) {
 }
 if (run('touch')) {
   const page = await open(390, 763);
-  await page.locator('.level', { hasText: 'Standard' }).tap();
+  await page.begin('Standard');
   const [x, y] = await page.mid('.strip');
   const before = await page.scrolled();
   await page.drag(x + 100, y, -200, 0, 10); await wait(700);
@@ -491,8 +508,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('limits'
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), top = () => page.evaluate(() => document.querySelector('.shelf').scrollTop), flick = async (dy) => { await page.drag(w / 2, h / 2, 0, dy, 8); await wait(900); };
   const start = page.locator('.sheet.start');
-  assert.equal(await start.locator('.level').count(), 3);
-  assert.equal(await start.locator('button').count(), 5, 'the menu has more on it than levels, Codes and Sound');
+  assert.equal(await start.locator('button').count(), 6, 'the menu has more on it than the level, the start, Stratagems, Codes and Sound');
   await page.screenshot({ path: `${shots}codes-${w}x${h}-menu.png` });
   await page.locator('[data-codes]').tap();
   await page.waitForSelector('.sheet.codes');
@@ -508,14 +524,14 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   await page.screenshot({ path: `${shots}codes-${w}x${h}-end.png` });
   // A shift that has begun waits for you, and the level of the switch is the one you play.
   await page.locator('.go').tap();
-  await start.locator('.level', { hasText: 'Standard' }).tap();
+  await page.begin('Standard');
   await page.waitForFunction(() => document.querySelector('.requests'));
   const calls = () => page.evaluate(() => document.querySelector('.requests').innerText);
   const before = await calls();
   await page.locator(`.key.${(await page.code())[0]}`).tap();
   await page.waitForFunction(() => document.querySelectorAll('.readout .in').length === 1);
   await page.locator('header button', { hasText: 'Codes' }).tap();
-  await page.locator('.levels button', { hasText: 'Recruit' }).tap();
+  await page.locator('[data-pace=recruit]').tap();
   await page.locator('[data-play=tesla]').scrollIntoViewIfNeeded();
   const at = await top();
   await page.locator('[data-play=tesla]').tap();
@@ -523,13 +539,13 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await page.waitForSelector('.sheet.paused');
   assert.match(await page.locator('.sheet.paused p').innerText(), /Tesla Tower/);
-  assert.equal(await page.locator('.sheet.paused .level').count(), 1, 'the pause offers to start the shift again');
+  assert.equal(await page.locator('.sheet.paused .level').count(), 1, 'the pause of a practice offers a mission');
   await page.screenshot({ path: `${shots}codes-${w}x${h}-paused.png` });
   await page.locator('.quit').tap();
   await page.waitForSelector('.sheet.codes');
   assert.ok(Math.abs((await top()) - at) < 3, 'the list lost its place');
   assert.equal(await page.locator('.last-run').count(), 0, 'a result for a game that was left');
-  await page.locator('.levels button', { hasText: 'Standard' }).tap();
+  await page.locator('[data-pace=standard]').tap();
   await page.play('railcannon'); // over by itself in a few seconds, which it never is on Recruit
   await page.locator('.last-run').waitFor({ timeout: 60000 });
   assert.match(await page.locator('li:has([data-play=railcannon]) .last-run').innerText(), /destroyed/);
@@ -1081,7 +1097,7 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
 // 3g2. The Eagle comes home by herself in a shift, one call after her flight, and afterwards the console works again.
 if (run('breaks')) {
   const page = await open(390, 763), name = `${shots}breaks`;
-  await page.locator('.level', { hasText: 'Standard' }).tap();
+  await page.begin('Standard');
   const lock = async (id) => { await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), id); await wait(300); await page.locator(`[data-id=${id}] .face`).tap(); await page.waitForSelector('.console.away'); };
   await page.evaluate(() => { // every line on the way in, and what the loading animation said
     window.notes = [];
@@ -2163,7 +2179,7 @@ for (const [w, h, touch, all] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390,
 // 3l. Requisition slips: printed, added to the total, and still there after the page is opened again.
 for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   const page = await open(w, h);
-  await page.locator('.level', { hasText: 'Standard' }).tap();
+  await page.begin('Standard');
   const total = () => page.evaluate(() => +document.querySelector('.tally .purse').innerText.replace(/\D/g, ''));
   const pick = async (right) => {
     const code = (await page.code()).join(), id = data.find((s) => (s.code.join() === code) === right).id;
@@ -2245,9 +2261,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('frank') && (!
 
 // 3k. A whole mission without 3D, on every shift: the right tile until they are done, one wrong one that costs a diver, the report, and on to the next.
 for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('shifts'))) {
-  const page = await open(390, 763, true, plain);
-  await page.locator('.level', { hasText: level }).tap();
+  const page = await open(390, 763, true, plain, null, { slips: 0, mission: LEVELS[level], open: LEVELS[level], owned: ['laser', 'eat'] });
+  await page.begin(level);
   await page.waitForSelector('.mission');
+  assert.equal(await page.locator('.tile').count(), 6, 'the rack has more in it than the ship');
   let calls = 0;
   for (; calls < 30 && !(await page.locator('.debrief').count()); calls++) {
     await page.waitForFunction(() => document.querySelector('.debrief') || (!document.querySelector('.crashed') && document.querySelector('.arrows') && !window.shift.homeward), null, { timeout: 30000 });
@@ -2262,24 +2279,24 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('shifts'
     await wait(200);
   }
   await page.waitForSelector('.debrief', { timeout: 30000 });
-  assert.ok(calls >= 5 && calls <= 16, `a mission of ${calls} calls`);
+  assert.ok(calls >= 5 && calls <= 14, `a mission of ${calls} calls`);
   assert.match(await page.locator('.card.debrief').innerText(), /back on board, after/);
-  assert.match(await page.locator('.pick b').innerText(), /Level 2/); // finishing 1 opens 2
+  assert.match(await page.locator('.pick b').innerText(), new RegExp(`Level ${LEVELS[level] + 1}`)); // finishing one opens the next
   const [paid, purse] = await page.evaluate(() => [window.shift.stats.earned, JSON.parse(localStorage.getItem('ship-master')).slips]);
   assert.equal(purse, paid, 'the report and the purse do not agree');
   await page.locator('.debrief .go').tap();
   await page.locator('.launch button').tap();
-  await page.waitForFunction(() => document.querySelector('.arrows') && window.shift.mission.level === 2 && !window.shift.mission.progress);
+  await page.waitForFunction((k) => document.querySelector('.arrows') && window.shift.mission.level === k && !window.shift.mission.progress, LEVELS[level] + 1);
   assert.deepEqual(page.errors, []);
-  console.log(`ok  mission on ${level}: done in ${calls} calls with one wrong pod, ${paid} slips, and on to level 2`);
+  console.log(`ok  mission on ${level}: done in ${calls} calls with one wrong pod, ${paid} slips, and on to level ${LEVELS[level] + 1}`);
   await page.context().close();
 }
 
 // 3l. The same with everything to see: the squad comes up on the lift, says what your help did, and waits for a salute. If the page starts over there, they come up again.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && (!process.argv[3] || +process.argv[3] === w))) {
-  const page = await open(w, h), name = `${shots}mission-${w}x${h}`;
+  const page = await open(w, h, true, browser, null, { slips: 0, mission: 5, open: 5, owned: ['laser', 'eat'] }), name = `${shots}mission-${w}x${h}`;
   page.setDefaultTimeout(120000);
-  await page.locator('.level', { hasText: 'Standard' }).tap();
+  await page.begin('Standard');
   await page.waitForSelector('.mission');
   const inside = (sel) => page.evaluate((sel) => { // everything on the screen, and no text cut off
     const all = [...document.querySelectorAll(sel)].filter((e) => getComputedStyle(e).visibility !== 'hidden');
@@ -2320,22 +2337,71 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.locator('.salute').tap(); await wait(1200);
   await page.screenshot({ path: `${name}-salute.png` });
   await page.waitForSelector('.debrief'); await wait(400);
-  assert.deepEqual(await inside('.card.debrief, .debrief dt, .debrief dd, .debrief .go, .pick button'), []);
+  assert.deepEqual(await inside('.card.debrief, .debrief dt, .debrief dd, .debrief .go, .debrief .to-shop, .pick button, .pick span'), []);
   await page.screenshot({ path: `${name}-debrief.png` });
   await page.locator('.debrief .go').tap();
   await page.waitForSelector('.launch button');
   await page.locator('.launch button').tap();
-  await page.waitForFunction(() => document.querySelector('.arrows') && document.querySelector('.launch') === null && window.shift.mission.level === 2);
+  await page.waitForFunction(() => document.querySelector('.arrows') && document.querySelector('.launch') === null && window.shift.mission.level === 6);
   await page.screenshot({ path: `${name}-next.png` });
   assert.deepEqual(page.errors, []);
   console.log(`ok  mission ${w}x${h}: ${said.length} said something, saluted, and on to the next`);
   await page.context().close();
 }
 
+// 3m. The shop: what is shut stays shut, what you buy is paid for once, comes along on the next mission, is asked for first, and is still yours when the page is opened again.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true, plain, null, { slips: 0, mission: 1, open: 1, owned: [] }), name = `${shots}shop-${w}x${h}`;
+  const cut = (sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => { const b = e.getBoundingClientRect(); return (b.left < -0.5 || b.right > innerWidth + 0.5 || b.top < -0.5 || b.bottom > innerHeight + 0.5 || e.scrollWidth > e.clientWidth + 1) && `${e.className || e.tagName}: ${e.textContent.slice(0, 40)}`; }).filter(Boolean), sel);
+  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')));
+  const purse = () => page.evaluate(() => +document.querySelector('.sheet .purse').innerText.replace(/\D/g, ''));
+  await wait(600); // the sheet slides in
+  assert.equal(await page.locator('[data-harder]').isDisabled(), true, 'level 2 is open before level 1 is done');
+  assert.equal(await page.locator('[data-shop] i').count(), 0, 'something for nothing');
+  assert.deepEqual(await cut('.sheet.start .card, .aside button, .pick span, .begin'), []);
+  await page.screenshot({ path: `${name}-menu.png` });
+  await page.locator('[data-shop]').tap(); await wait(300);
+  assert.equal(await page.locator('.shop [data-item]').count(), data.length);
+  assert.equal(await page.locator('.buy').count(), 0, 'for sale without a slip');
+  await page.screenshot({ path: `${name}-poor.png` });
+  await page.locator('.shop .go').tap();
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, slips: 5000, open: 2, mission: 2 })); });
+  await page.reload(); await page.jump();
+  await page.screenshot({ path: `${name}-rich.png` });
+  assert.equal(await page.locator('[data-shop] i').innerText(), 'New', 'no word of what is for sale now');
+  await page.locator('[data-shop]').tap(); await wait(300);
+  await page.locator('[data-item=laser]').scrollIntoViewIfNeeded(); await page.locator('[data-item=laser]').tap();
+  assert.equal(await page.locator('.buy').count(), 0, 'level 6 is not open');
+  assert.match(await page.locator('.deal .locked').innerText(), /Finish level 5 first/);
+  assert.deepEqual(await cut('.shop, .shop .offer, .offer b, .offer dd, .deal > *, .shop .go'), []);
+  await page.locator('[data-item=cluster]').scrollIntoViewIfNeeded(); await page.locator('[data-item=cluster]').tap();
+  assert.equal(await page.locator('.offer b').first().innerText(), data.find((s) => s.id === 'cluster').name);
+  const price = +(await page.locator('.buy').innerText()).replace(/\D/g, '');
+  await page.screenshot({ path: `${name}-pick.png` });
+  await page.locator('.buy').tap();
+  await page.locator('.deal .in-hand').waitFor();
+  await wait(1200); // it counts down
+  assert.equal(await purse(), 5000 - price);
+  assert.deepEqual([(await kept()).owned, (await kept()).slips], [['cluster'], 5000 - price]);
+  await page.screenshot({ path: `${name}-bought.png` });
+  await page.locator('.shop .go').tap();
+  await page.locator('.begin').tap();
+  await page.waitForSelector('.arrows');
+  assert.equal(await page.locator('.tile').count(), 5);
+  assert.equal(same(await page.code()).id, 'cluster', 'they do not want the new one first');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.tile:has(.new)')].map((t) => t.dataset.id)), ['cluster'], 'the new one is not marked');
+  await page.reload(); await page.jump().catch(() => {}); // straight back into the mission
+  assert.deepEqual((await kept()).owned, ['cluster']);
+  assert.equal(await page.locator('.tile').count(), 5, 'the rack forgot what is in it');
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  shop ${w}x${h}: bought one for ${price}, and it came along`);
+  await page.context().close();
+}
+
 // 4. Every layout: nothing cut off, nothing overlapping, thumbs-sized keys.
 for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 553, 1], [360, 560, 1], [320, 568, 1], [844, 390, 1], [667, 375, 1], [820, 1180, 1], [1024, 640, 0], [1440, 900, 0], [1920, 1080, 0]].filter(() => run('sizes'))) {
   const page = await open(w, h, !!touch);
-  await page.locator('.level', { hasText: 'Veteran' }).click();
+  await page.begin('Veteran');
   await wait(250);
   const r = await page.evaluate(() => {
     const parts = ['header', '.requests', '.window', '.readout', '.rack', '.pad', '.tally'].map((s) => [s, document.querySelector(s).getBoundingClientRect()]);
@@ -2432,7 +2498,7 @@ for (const [w, h, kind] of [[390, 763, 'mech'], [320, 568, 'frv'], ...['emancipa
 // 5. Desktop with only a keyboard.
 if (run('keyboard')) {
   const page = await open(1280, 800, false);
-  await page.locator('.level', { hasText: 'Standard' }).click();
+  await page.begin('Standard');
   for (let n = 0; n < 6; n++) {
     const code = await page.code();
     const known = n % 2 === 0; // Q and E move the rack before the code is in
@@ -2459,3 +2525,4 @@ if (run('keyboard')) {
   console.log('ok  keyboard only: 6 of 6');
 }
 await browser.close(); await plain.close();
+host.close(); host.closeAllConnections();

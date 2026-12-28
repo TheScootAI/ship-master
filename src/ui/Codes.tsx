@@ -38,7 +38,7 @@ export const nameOf = (id: string): string => (BONUS.find((b) => b.id === id) ??
 export const artOf = (id: string): string | undefined => iconFor(BONUS.find((b) => b.id === id) ?? STRATAGEMS.find((s) => s.id === id)!);
 
 /** How the game you just played went: a bold part, then the rest. Nothing if you left it early. */
-function outcome(g: Game): [string, string] | null {
+export function outcome(g: Game): [string, string] | null {
   if (g.lastRun) return report(g.lastRun);
   if (g.lastLoad) return [`${g.lastLoad.total - g.lastLoad.missing.length} of ${g.lastLoad.total}`, ` in, ${packing(g.lastLoad)}`];
   if (g.lastDrill) return [`${g.lastDrill.taught} of ${g.lastDrill.total} bots`, g.lastDrill.grudges.length ? `, ${schooling(g.lastDrill)}` : ', no divers'];
@@ -111,10 +111,11 @@ export function Codes({ game, played, level, purse, canPlay, back, onLevel, onPl
       <div className="top">
         <div className="title"><h2>Codes</h2><Purse total={purse} /></div>
         {canPlay && <>
-          <p>Tap one to play its mini-game, for half pay.</p>
-          <div className="levels" role="group" aria-label="Level for the mini-games">
+          <p>Tap one to practice it, for half pay.</p>
+          <div className="levels" role="group" aria-label="Time limits in the mini-games">
+            <span aria-hidden="true">Time limits</span>
             {(Object.keys(DIFFICULTIES) as DifficultyId[]).map((id) => (
-              <button key={id} type="button" aria-pressed={id === level} onClick={() => onLevel(id)}>{DIFFICULTIES[id].label}</button>
+              <button key={id} type="button" data-pace={id} aria-pressed={id === level} onClick={() => onLevel(id)}>{DIFFICULTIES[id].label}</button>
             ))}
           </div>
         </>}
