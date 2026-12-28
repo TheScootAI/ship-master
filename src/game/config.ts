@@ -547,6 +547,21 @@ export const FLING: Record<DifficultyId, { seconds: number; tanks: number; up: n
   veteran: { seconds: 28, tanks: 8, up: 3, speed: 1.6, drive: 6, near: [1.35, 2], shows: 'start' },
 };
 
+/** What the crew catches shells for. */
+export type MortarKind = 'mortar' | 'emsmortar';
+/**
+ * Shells for a mortar come down the shaft of a broken lift, and two of the crew catch them in a sheet: seconds until the
+ * pod has to go (Recruit has no clock), how many shells it takes, how hard they fall (meters a second, every second),
+ * seconds between two of them at first and at the end, how long the arm goes back before a throw, how close to the
+ * middle of the sheet counts as the very middle (meters), how many other things come down, how many are in the air at
+ * once, and how fast the two can run (meters a second).
+ */
+export const CATCH: Record<DifficultyId, { seconds: number; total: number; g: number; gap: [number, number]; wind: number; perfect: number; junk: number; most: number; speed: number }> = {
+  recruit: { seconds: Infinity, total: 8, g: 5, gap: [3.2, 2.5], wind: 0.9, perfect: 0.16, junk: 1, most: 2, speed: 5.5 },
+  standard: { seconds: 40, total: 12, g: 8, gap: [2.1, 1.3], wind: 0.6, perfect: 0.12, junk: 2, most: 3, speed: 6.5 },
+  veteran: { seconds: 36, total: 16, g: 10.5, gap: [1.7, 1], wind: 0.45, perfect: 0.09, junk: 3, most: 4, speed: 7.5 },
+};
+
 /** A squad has done its job, and wants to go home, after this many calls. */
 export const EXTRACT_AFTER = 8;
 /** Which ammunition a stratagem uses up when the Eagle flies it. */

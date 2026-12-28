@@ -995,6 +995,25 @@ export function play(e: GameEvent, step = 0): void {
     case 'volunteer-on': return [0, 0.08].forEach((t) => clang(300, t, 0.05));
     case 'fling-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
     case 'call-in': return [0, 0.62].forEach((t) => { tone(466, 466, t, 0.28, 'sawtooth', 0.13); tone(349, 349, t + 0.29, 0.28, 'sawtooth', 0.13); }); // and everybody was only cleaning it
+    case 'shell-throw': rush(900, 300, 0, 0.12, 0.2); tone(300, 210, 0, 0.09, 'triangle', 0.1); return tone(1500 - (step % 3) * 140, 520, 0.12, 0.95, 'sine', 0.055); // "hup", and it whistles all the way down
+    case 'junk-throw': return tone(500, 900, 0, 0.16, 'triangle', 0.1);
+    case 'shell-bounce': tone(130, 300, 0, 0.16, 'sine', 0.42); tone(262, 590, 0.02, 0.2, 'triangle', 0.13); return rush(700, 240, 0, 0.12, 0.35);
+    case 'shell-swish': tone(150, 420, 0, 0.2, 'sine', 0.42); rush(700, 3400, 0, 0.3, 0.4); return [784, 1175].forEach((f, i) => tone(f, f, 0.05 + i * 0.07, 0.22, 'triangle', 0.13));
+    case 'shell-corner': tone(230, 150, 0, 0.14, 'sine', 0.34); tone(420, 330, 0.02, 0.2, 'sawtooth', 0.06); return rush(1400, 500, 0, 0.1, 0.3);
+    case 'shell-in': { const f = 392 * 2 ** ([0, 2, 4, 7, 9][(step - 1) % 5] / 12 + Math.min(1, Math.floor((step - 1) / 5)) + (step > 10 ? 1 : 0)); clang(330, 0, 0.16); clang(210, 0.1, 0.13); tone(120, 60, 0.02, 0.14, 'square', 0.14); return tone(f, f, 0.05, 0.26, 'triangle', 0.13); }
+    case 'junk-in': clang(180, 0, 0.12); [0, 0.09, 0.2].forEach((t, i) => tone(240 - i * 40, 150, t, 0.08, 'square', 0.12)); return tone(330, 233, 0.32, 0.4, 'sawtooth', 0.07); // that should not rattle
+    case 'junk-floor': rush(1100, 200, 0, 0.12, 0.45); return tone(1300, 1900, 0.03, 0.12, 'triangle', 0.09);
+    case 'shell-clonk': clang(150, 0, 0.34); clang(240, 0.2, 0.16); clang(260, 0.33, 0.08); rush(500, 70, 0, 0.22, 0.6); return tone(420, 250, 0.42, 0.3, 'triangle', 0.08); // everybody holds their breath
+    case 'shell-bang': rush(1800, 40, 0, 1.3, 1); tone(92, 22, 0, 0.9, 'square', 0.46); clang(120, 0.02, 0.3); [0.5, 0.68, 0.79, 1.02].forEach((t, i) => clang(500 + i * 130, t, 0.05)); return tone(2900, 2850, 0.25, 1.1, 'sine', 0.02);
+    case 'shell-zap': clang(170, 0, 0.2); rush(6500, 2600, 0, 0.3, 0.7); for (let t = 0.03; t < 1.4; t += 0.055 + 0.05 * Math.random()) { rush(7000, 3000, t, 0.035, 0.36); tone(110 + 60 * Math.random(), 95, t, 0.05, 'sawtooth', 0.15); } return tone(620, 760, 0.1, 1.2, 'sawtooth', 0.045);
+    case 'crew-up': return tone(280, 390, 0, 0.13, 'triangle', 0.08);
+    case 'sheet-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'chief-leans': return [0, 0.5, 0.95].forEach((t, i) => tone(190 + i * 30, 230 + i * 40, t, 0.24, 'sawtooth', 0.045)); // the railing has an opinion
+    case 'chief-falls': return tone(980, 260, 0, 1.15, 'triangle', 0.17);
+    case 'chief-saved': tone(90, 330, 0, 0.34, 'sine', 0.5); rush(500, 2600, 0.05, 0.5, 0.45); tone(300, 1150, 0.06, 0.7, 'triangle', 0.16); return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.7 + i * 0.08, 0.26, 'triangle', 0.12));
+    case 'chief-splat': rush(600, 50, 0, 0.3, 1); tone(110, 40, 0, 0.26, 'square', 0.36); return [0.4, 0.75, 1.1].forEach((t, i) => tone(311 - i * 40, 290 - i * 40, t, 0.3, 'sawtooth', 0.08));
+    case 'sheet-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    case 'mortar-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'sneeze-coming': return rush(500, 2600, 0.1, 0.9, 0.12);
     case 'sneeze': return achoo();
     case 'guns-coming': return [0, 0.3, 0.6, 0.9].forEach((t) => tone(t % 0.6 ? 494 : 622, t % 0.6 ? 494 : 622, t, 0.24, 'square', 0.09));
