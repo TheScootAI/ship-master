@@ -382,14 +382,14 @@ export const MINE_PODS: Record<MineKind, { columns: number; rows: number; rules:
 
 /**
  * Loading a fresh clone's memories: seconds the clone will hold still (they only run while a memory
- * is waiting for you), how many rings each memory comes in besides the middle, how many memories there
+ * is waiting for you), how many rings each memory comes in besides the middle (the outermost is always right), how many memories there
  * are and how many of those a Helldiver is better off without, how close a ring has to be to click in
  * and how fast the loose ones slip around (radians, and radians a second).
  */
 export const CLONE: Record<DifficultyId, { seconds: number; rings: number; memories: number; bad: [number, number]; snap: number; slip: number }> = {
-  recruit: { seconds: Infinity, rings: 2, memories: 4, bad: [1, 1], snap: 0.24, slip: 0 },
-  standard: { seconds: 30, rings: 3, memories: 5, bad: [1, 2], snap: 0.19, slip: 0 },
-  veteran: { seconds: 24, rings: 3, memories: 6, bad: [2, 3], snap: 0.15, slip: 0.22 },
+  recruit: { seconds: Infinity, rings: 2, memories: 4, bad: [1, 1], snap: 0.28, slip: 0 },
+  standard: { seconds: 30, rings: 3, memories: 5, bad: [1, 2], snap: 0.24, slip: 0 },
+  veteran: { seconds: 24, rings: 3, memories: 6, bad: [2, 3], snap: 0.18, slip: 0.22 },
 };
 
 /**
