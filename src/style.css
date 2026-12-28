@@ -830,3 +830,5 @@ main:has(.sheet.start) > :is(header, .requests, .chip), main:has(.sheet.start) h
   .debrief .opens { display: none; } .sheet:is(.start, .debrief) .card { gap: 7px; padding: 14px 16px; } .sheet:is(.start, .debrief) h2 { font-size: 30px; white-space: nowrap; }
   .start .card > p { font-size: 15px; line-height: 1.24; } .aside { margin-inline: -10px; } .aside [data-shop] { flex-basis: calc(100% - 20px); margin: 0 10px; font-size: 16px; min-height: 44px; } .pick { grid-template-columns: 46px minmax(0, 1fr) 46px; } .aside button { padding: 0 8px; font-size: 15px; white-space: nowrap; } .debrief dl > div { padding-block: 5px; }
 }
+/* On the report the word sits on the corner of the button, so the name keeps its room. */
+.pick p { text-wrap: balance; } .to-shop { position: relative; } .to-shop i { position: absolute; top: -9px; right: 0; box-shadow: 0 0 0 2px #17150a; }
