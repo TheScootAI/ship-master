@@ -40,6 +40,7 @@ const PLAN: [string, string, string, number][] = [
   ['AX/FLAM-75 Hot Dog', 'blue', '↓↑←↑←←', 480],
   ['AX/ARC-3 K-9', 'blue', '↓↑←↑→←', 480],
   ['AX/TX-13 Dog Breath', 'blue', '↓↑←↑→↑', 480],
+  ['LIFT-182 Warp Pack', 'blue', '↓←→↓←→', 480], // the same
   ['EXO-45 Patriot Exosuit', 'blue', '←↓→↑←↓↓', 420], // these two are not in the plan: from the Helldivers Wiki
   ['M-102 Gunner FRV', 'blue', '←↓→↓→↓↑', 480],
   ['EXO-49 Emancipator Exosuit', 'blue', '←↓→↑←↓↑', 420], // the same, and the next four
@@ -85,7 +86,7 @@ describe('stratagem data', () => {
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply',
     'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
-    'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator',
+    'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator',
     'shield', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {

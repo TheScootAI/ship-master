@@ -396,6 +396,33 @@ export function suction(on: boolean, draw: number, haze: number): void {
   drawing.filter.frequency.setTargetAtTime(520 + Math.min(1.6, draw) * 900, t, 0.09);
 }
 
+let brooding: { ctx: AudioContext; low: GainNode; pair: OscillatorNode[]; beat: OscillatorNode; glass: GainNode; ring: OscillatorNode[]; air: GainNode; filter: BiquadFilterNode } | null = null;
+
+/** Dark fluid hums to itself, and the angrier it is, the higher and faster. Call it all the time. `anger` goes from 0 to 1, and is -1 with none in the tongs. */
+export function brood(on: boolean, anger: number, pouring: boolean): void {
+  if (!ctx || (!on && !brooding)) return;
+  if (!brooding || brooding.ctx !== ctx) {
+    const c = ctx, gain = (v: number) => { const g = c.createGain(); g.gain.value = v; return g; }, osc = (type: OscillatorType, f: number) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.start(); return o; };
+    const low = gain(0), glass = gain(0), air = gain(0), wave = gain(0.6), depth = gain(0.4), beat = osc('sine', 3), dull = c.createBiquadFilter(), filter = c.createBiquadFilter(), noise = c.createBufferSource(), buffer = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    noise.buffer = buffer; noise.loop = true; noise.start(); dull.type = 'lowpass'; dull.frequency.value = 520; filter.type = 'bandpass'; filter.Q.value = 5;
+    const pair = [osc('sawtooth', 58), osc('sawtooth', 58.7), osc('sine', 116)], ring = [osc('sine', 622), osc('sine', 627)];
+    for (const o of pair) o.connect(dull); for (const o of ring) o.connect(glass);
+    beat.connect(depth).connect(wave.gain); dull.connect(wave).connect(low).connect(out); noise.connect(filter).connect(air).connect(out);
+    const shiver = gain(0.6); depth.connect(shiver.gain); glass.connect(shiver).connect(out);
+    brooding = { ctx, low, pair, beat, glass, ring, air, filter };
+  }
+  const t = ctx.currentTime, loud = on && !muted ? 1 : 0, held = anger < 0 ? 0 : 1, a = Math.max(0, Math.min(1, anger)), b = brooding;
+  b.low.gain.setTargetAtTime(loud * (0.03 + held * (0.05 + 0.13 * a)), t, 0.06);
+  b.pair.forEach((o, i) => o.frequency.setTargetAtTime([58, 58.7, 116][i] * (1 + 0.9 * a + (pouring ? 0.25 : 0)), t, 0.05));
+  b.beat.frequency.setTargetAtTime(3 + 19 * a, t, 0.05);
+  b.glass.gain.setTargetAtTime(loud * held * (0.012 + 0.05 * a), t, 0.06);
+  b.ring.forEach((o, i) => o.frequency.setTargetAtTime((i ? 627 : 622) * (1 + a), t, 0.05));
+  b.air.gain.setTargetAtTime(loud * held * (pouring ? 0.32 : 0.02 + 0.12 * a), t, 0.07); b.filter.frequency.setTargetAtTime(pouring ? 1500 : 380 + 900 * a, t, 0.08);
+}
+/** It breathes in for this, and then the whole lab hears it. */
+const achoo = (): void => { rush(7000, 900, 0, 0.42, 1); tone(330, 150, 0, 0.13, 'sawtooth', 0.26); tone(620, 240, 0, 0.1, 'square', 0.1); rush(2600, 300, 0.1, 0.5, 0.35); tone(210, 260, 0.62, 0.16, 'triangle', 0.1); };
+
 /** What he does best. `size` is 1 for an ordinary one. Flapping air: a low buzz that is never quite steady, and wind over it. */
 function parp(size: number, at: number, len: number, pitch = 1): void {
   if (!ctx || muted) return;
@@ -873,6 +900,20 @@ export function play(e: GameEvent, step = 0): void {
     case 'paid': case 'unpaid': // the printer feeds it out a line at a time, then the stamp comes down
       for (let i = 0; i < 6; i++) { rush(5200, 2600, i * 0.065, 0.05, 0.13); tone(390 + (i % 2) * 60, 380, i * 0.065, 0.045, 'square', 0.035); }
       rush(1500, 90, 0.66, 0.16, 0.6); return tone(e === 'paid' ? 130 : 88, 44, 0.66, 0.2, 'square', 0.24);
+    case 'drop-out': tone(130, 420, 0, 0.13, 'sine', 0.3); tone(660, 980, 0.07, 0.16, 'triangle', 0.09); return rush(900, 300, 0, 0.12, 0.14); // plop
+    case 'drop-angry': return [0, 0.12].forEach((t) => tone(415, 392, t, 0.1, 'square', 0.09));
+    case 'drop-red': return [0, 0.1, 0.2, 0.3, 0.4].forEach((t) => tone(880, 830, t, 0.07, 'square', 0.1));
+    case 'drop-calm': return [523, 392].forEach((f, i) => tone(f, f, i * 0.1, 0.22, 'triangle', 0.1));
+    case 'thing-gone': rush(300, 6000, 0, 0.12, 0.4); tone(1400, 90, 0.06, 0.2, 'sine', 0.26); return tone(90, 1100, 0.32, 0.12, 'sine', 0.2); // gone here, and there again
+    case 'drop-pop': rush(180, 7000, 0, 0.16, 0.7); tone(60, 24, 0.12, 1.1, 'square', 0.36); rush(3600, 60, 0.13, 1.1, 0.95); tone(1900, 70, 0.1, 0.5, 'sawtooth', 0.2); tone(70, 900, 0.56, 0.16, 'sine', 0.26); return tone(300, 180, 0.74, 0.2, 'triangle', 0.16);
+    case 'fluid-pour': return tone(700, 150, 0, 0.9, 'sine', 0.12);
+    case 'fluid-in': rush(1400, 120, 0, 0.3, 0.5); tone(98, 60, 0, 0.35, 'triangle', 0.34); return [440, 554, 659].slice(0, step + 1).forEach((f, i) => tone(f, f, 0.08 + i * 0.09, 0.3, 'triangle', 0.14));
+    case 'sneeze-coming': return rush(500, 2600, 0.1, 0.9, 0.12);
+    case 'sneeze': return achoo();
+    case 'guns-coming': return [0, 0.3, 0.6, 0.9].forEach((t) => tone(t % 0.6 ? 494 : 622, t % 0.6 ? 494 : 622, t, 0.24, 'square', 0.09));
+    case 'guns': rush(1600, 40, 0, 0.9, 1); tone(74, 24, 0, 0.7, 'square', 0.44); rush(1200, 40, 0.12, 0.8, 0.6); return [0.1, 0.24, 0.33, 0.52].forEach((t, i) => tone(1500 - i * 170, 1300 - i * 170, t, 0.07, 'triangle', 0.05)); // and the glasses on the shelf
+    case 'pack-full': return step ? [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.12 + i * 0.09, 0.3, 'triangle', 0.14)) : tone(196, 98, 0, 0.7, 'sawtooth', 0.1);
+    case 'pack-warps': if (!step) return tone(120, 40, 0, 1.4, 'sawtooth', 0.09); rush(160, 6500, 0, 0.2, 0.7); tone(52, 22, 0.14, 0.9, 'square', 0.32); rush(4200, 80, 0.16, 0.9, 0.7); return tone(2100, 60, 0.14, 0.5, 'sawtooth', 0.18);
     case 'sac-swells': return gurgle(0, 0.7);
     case 'sac-blows': return parp(1, 0, 0.75 + Math.random() * 0.35, [1, 1.35, 0.8, 1.15, 1.6][step % 5]);
     case 'gas-caught': return [392, 587].forEach((f, i) => tone(f, f * 1.03, i * 0.06, 0.12, 'triangle', 0.13)); // glup

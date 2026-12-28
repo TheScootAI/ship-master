@@ -6,6 +6,7 @@ import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone'
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
 import { EmsRun } from './ems';
+import { FluidRun, type FluidEvent, type FluidResult } from './fluid';
 import { FlybyRun, type FlybyEvent, type FlybyResult } from './flyby';
 import { FrankRun, type FlightResult, type FrankEvent } from './frank';
 import { GasRun } from './gas';
@@ -83,6 +84,8 @@ export interface Drop {
   shield: PedalResult | null;
   /** A drone backpack: how its Guard Dog did in training. */
   dog: RaceResult | null;
+  /** A Warp Pack: how its dark fluid went in. */
+  fluid: FluidResult | null;
 }
 
 /** Things that take turns: one vehicle with legs, one with wheels and one Guard Dog in every round of calls, or every fourth call would be for Frank and every sixth for the kennel. */
@@ -94,7 +97,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | FluidEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -118,6 +121,7 @@ export class Game {
     stink: (g, diver, requestId) => g.startStink(diver, requestId),
     stash: (g, diver, requestId) => g.startStash(diver, requestId),
     flyby: (g, diver, requestId) => g.startFlyby(diver, requestId),
+    fluid: (g, diver, requestId) => g.startFluid(diver, requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
     confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
   };
@@ -163,6 +167,9 @@ export class Game {
   /** The Guard Dog in training, if any. */
   race: RaceRun | null = null;
   lastRace: (RaceResult & { requestId: number }) | null = null;
+  /** The dark fluid on its way into a Warp Pack, if any. */
+  fluid: FluidRun | null = null;
+  lastFluid: (FluidResult & { requestId: number }) | null = null;
   /** The voting cards being cut up, if any. */
   confetti: ConfettiRun | null = null;
   lastConfetti: (ConfettiResult & { requestId: number }) | null = null;
@@ -243,7 +250,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.fluid ?? this.frank); }
 
   /** What wants to come between two calls: the squad that is done, or the Eagle with empty wings. Never both in a row. */
   private get due(): 'frank' | 'rearm' | null {
@@ -280,6 +287,7 @@ export class Game {
       else if (this.confetti) this.stepConfetti(this.confetti);
       else if (this.stash) this.stepStash(this.stash);
       else if (this.flyby) this.stepFlyby(this.flyby);
+      else if (this.fluid) this.stepFluid(this.fluid);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.timeToGo) this.takeBreak();
       else {
@@ -338,7 +346,7 @@ export class Game {
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dog: null };
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dog: null, fluid: null };
     const bomb = EAGLES[stratagemId];
     if (this.miniGames && bomb) { this.spent = [...this.spent.filter((b) => b !== bomb), bomb]; this.homeAt = Math.max(this.homeAt, this.stats.calls + HOME_AFTER); }
     if (this.miniGames && Game.playable(sent)) Game.MINIGAMES[sent.minigame](this, r.diver, r.id, stratagemId);
@@ -547,6 +555,23 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastRace.score);
+  }
+
+  private startFluid(diver: string, requestId: number): void {
+    this.lastFluid = null;
+    this.runFor = requestId;
+    this.fluid = new FluidRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepFluid(fluid: FluidRun): void {
+    for (const e of fluid.step()) this.changed(e);
+    if (!fluid.over) return;
+    this.lastFluid = { ...fluid.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.fluid = this.lastFluid;
+    this.fluid = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastFluid.score);
   }
 
   private startConfetti(diver: string, requestId: number): void {

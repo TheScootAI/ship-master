@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const flat = (g: T.BufferGeometry) => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; };
 const cloth = (hex: number, rough = 0.95) => new T.MeshStandardMaterial({ color: hex, roughness: rough });
-const MAT = { suit: cloth(0x8b887c), dark: cloth(0x1d1f20, 0.6), trim: cloth(0xc99a1d, 0.6), vest: cloth(0xe25a12, 0.8), glint: new T.MeshStandardMaterial({ color: 0xf2f4e6, roughness: 0.5, emissive: 0x8a8c70, emissiveIntensity: 0.5 }), steel: new T.MeshStandardMaterial({ color: 0x8d9294, roughness: 0.4, metalness: 0.7 }) };
+const MAT = { suit: cloth(0x8b887c), dark: cloth(0x1d1f20, 0.6), trim: cloth(0xc99a1d, 0.6), vest: cloth(0xe25a12, 0.8), coat: cloth(0xcdd0cc, 0.9), glint: new T.MeshStandardMaterial({ color: 0xf2f4e6, roughness: 0.5, emissive: 0x8a8c70, emissiveIntensity: 0.5 }), steel: new T.MeshStandardMaterial({ color: 0x8d9294, roughness: 0.4, metalness: 0.7 }) };
 const SKIN = [0x8d5a3b, 0xc98f6b, 0x5b3a28, 0xe0ac86].map((c) => cloth(c, 0.7));
 /** The cart's handlebar, from whoever pushes it. */
 const BAR = { y: 1.06, ahead: 0.49 }, ARM = 0.28; // and half of an arm
@@ -34,7 +34,7 @@ export class Person {
   private arms: { top: T.Group; low: T.Group }[] = [];
   private legs: { top: T.Group; low: T.Group }[] = [];
 
-  constructor(who = 0, vest = false) {
+  constructor(who = 0, vest = false, coat = false) {
     const skin = SKIN[who % SKIN.length];
     this.hips.add(limb({ suit: [ball(0.165, 0, 0, 0, 1.05, 0.8, 0.8)], dark: [tube(0.165, 0.163, 0.06, 0, 0.1, 0, 1.04, 0.82)], steel: [lump(0.06, 0.05, 0.02, 0, 0.1, -0.14)] }, skin));
     this.chest.add(limb({
@@ -43,6 +43,11 @@ export class Person {
       trim: [lump(0.11, 0.022, 0.09, -0.17, 0.468, 0), lump(0.11, 0.022, 0.09, 0.17, 0.468, 0)],
     }, skin));
     if (vest) this.chest.add(limb({ vest: [tube(0.168, 0.212, 0.36, 0, 0.19, 0, 1.05, 0.78), ball(0.206, 0, 0.37, 0, 1.08, 0.5, 0.78)], glint: [tube(0.181, 0.187, 0.045, 0, 0.13, 0, 1.06, 0.79), tube(0.2, 0.206, 0.045, 0, 0.28, 0, 1.06, 0.79)] }, skin)); // so that nobody runs them over
+    if (coat) { // open in front, down to the knees
+      const lapel = (k: number) => flat(new T.ExtrudeGeometry(new T.Shape([[0.012, 0.19], [0.03, 0.43], [0.092, 0.45], [0.1, 0.35], [0.075, 0.335]].map(([x, y]) => new T.Vector2(k * x, y))), { depth: 0.012, bevelEnabled: false }).rotateX(0.03).translate(0, 0, -0.18)), round = (r: number, x: number, y: number, z: number, sx: number, sy: number, sz: number) => flat(new T.SphereGeometry(r, 44, 26).scale(sx, sy, sz).translate(x, y, z));
+      this.chest.add(limb({ coat: [flat(new T.CylinderGeometry(0.21, 0.186, 0.42, 44).scale(1.07, 1, 0.82).translate(0, 0.165, 0.004)), round(0.2235, 0, 0.375, 0.004, 1.075, 0.6, 0.822), lapel(1), lapel(-1), lump(0.085, 0.09, 0.012, -0.1, 0.075, -0.15)], dark: [lump(0.006, 0.25, 0.012, 0, 0.065, -0.157), ball(0.0085, 0.024, 0.13, -0.166), ball(0.0085, 0.024, 0.04, -0.16)], suit: [lump(0.05, 0.22, 0.01, 0, 0.36, -0.174)], trim: [lump(0.02, 0.17, 0.008, 0, 0.35, -0.181)], steel: [lump(0.012, 0.06, 0.012, 0.13, 0.27, -0.166)] }, skin));
+      this.hips.add(limb({ coat: [flat(new T.CylinderGeometry(0.186, 0.272, 0.47, 32, 4, true, 0.1 + Math.PI, Math.PI * 2 - 0.2).scale(1.07, 1, 0.86).translate(0, -0.125, 0))] }, skin));
+    }
     this.chest.position.y = 0.1;
     this.head.add(limb({
       skin: [ball(0.105, 0, 0.1, 0, 0.9, 1.18, 1.02), tube(0.05, 0.05, 0.08, 0, -0.01, 0.005), ball(0.022, -0.097, 0.09, 0.005, 0.6, 1.2, 1), ball(0.022, 0.097, 0.09, 0.005, 0.6, 1.2, 1)],
@@ -52,8 +57,8 @@ export class Person {
     this.chest.add(this.head);
     for (const s of [-1, 1]) {
       const top = new T.Group(), low = new T.Group();
-      top.add(limb({ suit: [pill(0.056, 0.2, 0, -0.14, 0), ball(0.066, 0, -0.012, 0)], trim: [tube(0.0585, 0.0585, 0.03, 0, -0.12, 0)] }, skin));
-      low.add(limb({ suit: [pill(0.047, 0.17, 0, -0.11, 0)], dark: [ball(0.052, 0, -0.27, -0.005, 0.85, 1.25, 1), tube(0.047, 0.052, 0.06, 0, -0.2, 0)] }, skin));
+      top.add(limb({ [coat ? 'coat' : 'suit']: [pill(0.056, 0.2, 0, -0.14, 0), ball(0.066, 0, -0.012, 0)], trim: [tube(0.0585, 0.0585, 0.03, 0, -0.12, 0)] }, skin));
+      low.add(limb({ [coat ? 'coat' : 'suit']: [pill(0.047, 0.17, 0, -0.11, 0)], dark: [ball(0.052, 0, -0.27, -0.005, 0.85, 1.25, 1), tube(0.047, 0.052, 0.06, 0, -0.2, 0)] }, skin));
       low.position.y = -0.28; top.position.set(s * 0.245, 0.4, 0);
       top.add(low); this.chest.add(top); this.arms.push({ top, low });
       if (s > 0) { this.grip.position.set(0, -0.31, -0.02); low.add(this.grip); }
@@ -111,6 +116,21 @@ export class Person {
     this.arms.forEach((a, i) => {
       if (carrying) { a.top.rotation.set(0.35, 0, (i ? 1 : -1) * 0.02); a.low.rotation.x = 1.25; } else { a.top.rotation.set(-Math.sin(phase + i * Math.PI) * 0.5, 0, (i ? 1 : -1) * 0.07); a.low.rotation.x = 0.35; }
     });
+  }
+  /** It comes, `k` 0 to 1: the head goes back and a hand comes up. And it is out, `out` 1 at first and then less. */
+  sneeze(k: number, out: number, t: number): void {
+    this.squat(0.02 + 0.12 * out, 0.12);
+    const gasp = k * (1 - out);
+    this.chest.rotation.set(0.2 * gasp - 0.75 * out, 0, 0.02 * Math.sin(t * 21) * gasp);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.15 + 0.75 * gasp * i - 0.5 * out, 0, s * (0.16 + 0.35 * out + 0.2 * gasp * (1 - i))); a.low.rotation.set(0.35 + 1.5 * gasp * i, 0, -s * 0.35 * gasp * i); });
+    this.head.rotation.set(0.42 * gasp - 0.35 * out + 0.03 * gasp * Math.sin(t * 27), 0, 0);
+  }
+  /** Not where he was a moment ago, and only half there. `t` moves the arms. */
+  stuck(t: number): void {
+    this.squat(0, 0.1);
+    this.chest.rotation.set(0.05, Math.sin(t * 2.1) * 0.12, Math.sin(t * 1.4) * 0.06);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1, w = Math.sin(t * 4 + i * 2.2); a.top.rotation.set(0.5 + 0.35 * w, 0, s * (0.75 + 0.3 * w)); a.low.rotation.set(0.7 + 0.3 * w, 0, 0); });
+    this.head.rotation.set(0.12, Math.sin(t * 1.7) * 0.35, 0.1 * Math.sin(t * 2.6));
   }
   /** Flat out, arms pumping. With `phase` 0, ready to go. */
   sprint(phase: number): void {
