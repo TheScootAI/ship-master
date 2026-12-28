@@ -15,6 +15,7 @@
   { "id": "ems", "name": "Orbital EMS Strike", "beam": "red", "code": ["right", "right", "left", "down"], "cooldown": 75, "fallTime": 3, "blastRadius": 0.14, "minigame": "ems", "icon": "orbital-ems-strike.svg" },
   { "id": "orbitalsmoke", "name": "Orbital Smoke Strike", "beam": "red", "code": ["right", "right", "down", "up"], "cooldown": 75, "fallTime": 3, "blastRadius": 0.14, "minigame": "stash", "icon": "orbital-smoke-strike.svg" },
   { "id": "flyby", "name": "Eagle Fly-By", "beam": "red", "code": ["up", "down", "down", "up", "up", "down", "down", "up"], "cooldown": 15, "fallTime": 3, "blastRadius": 0.02, "minigame": "flyby", "icon": "eagle-fly-by.svg" },
+  { "id": "strafing", "name": "Eagle Strafing Run", "beam": "red", "code": ["up", "right", "right"], "cooldown": 15, "fallTime": 3, "blastRadius": 0.08, "minigame": "strafe", "icon": "eagle-strafing-run.svg" },
   { "id": "airstrike", "name": "Eagle Airstrike", "beam": "red", "code": ["up", "right", "down", "right"], "cooldown": 15, "fallTime": 3, "blastRadius": 0.12, "minigame": "eagle", "icon": "eagle-airstrike.svg" },
   { "id": "cluster", "name": "Eagle Cluster Bomb", "beam": "red", "code": ["up", "right", "down", "down", "right"], "cooldown": 15, "fallTime": 3, "blastRadius": 0.16, "minigame": "cluster", "icon": "eagle-cluster-bomb.svg" },
   { "id": "smoke", "name": "Eagle Smoke Strike", "beam": "red", "code": ["up", "right", "up", "down"], "cooldown": 15, "fallTime": 3, "blastRadius": 0.14, "minigame": "smoke", "icon": "eagle-smoke-strike.svg" },

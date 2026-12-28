@@ -10,6 +10,7 @@ import { BOXES } from '../game/pack';
 import { LASTS } from '../game/pedal';
 import { PelicanRun } from '../game/pelican';
 import { RocketRun } from '../game/rockets';
+import { StrafeRun } from '../game/strafe';
 import { SmokeRun } from '../game/smoke';
 import type { StashRun } from '../game/stash';
 import { CAST, LINES, NAMES, type Cast } from './lines';
@@ -76,6 +77,8 @@ let flown: Game | null = null; // the game in which she has already flown
 let checked = 0; // how often the ship has had to look up whether it has smoke
 /** For the smoke desk: says something a moment later, if it is still about the same thing. */
 function soon(game: Game, stash: StashRun, seconds: number, f: () => void): void { const before = hushes; setTimeout(() => { if (hushes === before && game.stash === stash) f(); }, seconds * 1000); }
+/** The same on the Strafing Run. */
+function after(game: Game, run: StrafeRun, seconds: number, f: () => void): void { const before = hushes; setTimeout(() => { if (hushes === before && game.run === (run as unknown)) f(); }, seconds * 1000); }
 
 const met = new Set<string>(); // the dogs that the ship has already introduced
 
@@ -254,6 +257,9 @@ export function comment(e: GameEvent, game: Game): void {
       return say(by(run!.divers.find((d) => d.burnedAt === run!.time)!.name), 'hit', Rank.Alert);
     case 'bombs-away': return say('eagle', run instanceof HeavyRun ? 'bigaway' : run instanceof SmokeRun ? 'smokeaway' : run instanceof GasRun ? 'gasaway' : run instanceof RocketRun ? 'rocketsaway' : 'away', Rank.Alert, run instanceof ClusterRun ? Math.floor(Math.random() * 4) : undefined); // the last one counts six bombs
     case 'mind-divers': return say('eagle', 'mind', Rank.Alert);
+    case 'guns-on': return say('eagle', 'strafego', Rank.Alert);
+    case 'brushed': return after(game, run as unknown as StrafeRun, 0.35, () => { if ((run as unknown as StrafeRun).treeAt === null) say('eagle', 'strafeleaves', Rank.Alert); }); // if it stays at that
+    case 'tree-hit': return after(game, run as unknown as StrafeRun, 0.6, () => say('eagle', 'strafetree', Rank.Alert));
     case 'diver-gassed': return say(by([...(run as GasRun).choked].at(-1)!.name), 'hit', Rank.Alert);
     case 'wave-past': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigclean', Rank.Alert);
     case 'wave-hit': return say('eagle', run instanceof HeavyRun && run.escape === 'singed' ? 'bigsinged' : 'bigcaught', Rank.Alert);
@@ -307,6 +313,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (r.eagle) {
         const { off } = r.eagle;
         if (r.escape && !r.burned.length && off! < 16) return; // she has already said how it went
+        if (r.strafe && !r.burned.length) return r.strafe.home === 'clean' ? say('eagle', r.score >= 0.7 ? 'strafegood' : 'strafepoor', Rank.Alert) : undefined; // about the tree she has said enough
         if (r.rockets && off !== null) return say('eagle', r.rockets.got === r.rockets.marks ? 'rocketsgood' : 'rocketspoor');
         if (off !== null && !r.burned.length && (r.cluster || r.smoke || r.gas)) return say('eagle', `${r.strike}${r.score >= 0.6 ? 'good' : 'poor'}`, Rank.Alert);
         return say('eagle', off === null ? 'late' : r.burned.length ? 'burned' : off < 6 ? 'perfect' : off < 16 ? 'near' : 'miss', off === null || off < 16 ? Rank.Alert : Rank.Talk);
@@ -359,5 +366,5 @@ export function begin(game: Game, rank = Rank.Alert): void {
   say('eagle', run instanceof HeavyRun ? 'bigorder' : run.kind !== 'eagle' ? `${run.kind}order` : flown === game ? 'again' : 'order');
   flown = game;
   const { seed } = run;
-  setTimeout(() => { if (game.run === run && turned !== seed && !run.release) say('eagle', 'turn', Rank.Chatter); }, 6500);
+  setTimeout(() => { if (game.run === run && turned !== seed && run.letGoAt === null) say('eagle', 'turn', Rank.Chatter); }, 6500);
 }
