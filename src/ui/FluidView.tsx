@@ -15,7 +15,7 @@ function advice(run: FluidRun): [string, boolean] {
   if (pop && t < pop.at + 0.8) return ['Boom.', true];
   if (pop && t < pop.at + 2.3) return [['That is the assistant, back again.', 'The assistant is on the ceiling now.', 'The assistant is in the wall now.', 'The assistant is in the floor now.'][pop.to], true];
   if (drop && shock && t < shock.hitsAt) return [shock.kind === 'guns' ? 'The guns will fire! Hold still!' : 'He has to sneeze! Hold still!', true];
-  if (!drop) return Math.hypot(hand.x - NOZZLE.x, hand.y - NOZZLE.y) > 0.17 ? ['Back to the barrel for the next drop.', false] : ['Wait for the drop.', false];
+  if (!drop) return Math.hypot(hand.x - NOZZLE.x, hand.y - NOZZLE.y) > 0.17 ? ['Back to the barrel for the next drop.', false] : [run.loads.length ? 'Here comes the next one.' : 'Wait for the drop.', false];
   if (run.color === 2) return ['Stop! It is about to blow!', true];
   if (run.pouring) return ['Going in. Hold it there.', false];
   if (t < lost + 1.4) return ['Whatever it touches is gone!', true];
@@ -60,7 +60,9 @@ export function FluidView({ game, lab, paused, onPause }: Props) {
       if (hint.current!.textContent !== words) hint.current!.textContent = words;
       hint.current!.classList.toggle('oops', bad);
       const g = ghost.current!, show = !!fluid.drop && !helped.current && !fluid.loads.length;
-      g.classList.toggle('on', show);
+      const back = fluid.open && !fluid.drop && Math.hypot(fluid.hand.x - NOZZLE.x, fluid.hand.y - NOZZLE.y) > 0.17; // where the next one is
+      g.classList.toggle('on', show || back); g.classList.toggle('back', back);
+      if (back) { const p = lab.toPage(NOZZLE); g.style.translate = `${p.x}px ${p.y}px`; g.style.opacity = '1'; }
       if (show) { const k = still ? 0.5 : Math.max(0, Math.min(1, ((now / 2600) % 1) * 1.5 - 0.2)), e = k * k * (3 - 2 * k), { drop: d } = fluid, p = lab.toPage({ x: d!.x + (RING.x - d!.x) * e, y: d!.y + (RING.y - d!.y) * e }); g.style.translate = `${p.x}px ${p.y}px`; g.style.opacity = String(still ? 1 : Math.min(1, ((now / 2600) % 1) * 8, (1 - ((now / 2600) % 1)) * 6)); }
       classList.toggle('angry', !!fluid.drop && fluid.color === 1); classList.toggle('furious', !!fluid.drop && fluid.color === 2); classList.toggle('holding', !!fluid.drop); classList.toggle('parked', fluid.done);
       [...drops.current!.children].forEach((o, i) => { o.classList.toggle('in', i < fluid.loads.length); o.classList.toggle('now', i === fluid.loads.length && fluid.pouring); });

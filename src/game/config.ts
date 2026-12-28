@@ -507,7 +507,7 @@ export const CORE: Record<DifficultyId, { seconds: number; turns: number; gap: n
  */
 export const FLUID: Record<DifficultyId, { seconds: number; rises: number; calms: number; stirs: number; shocked: number; pulls: number; floats: [number, number, number]; shocks: [ShockKind[], ShockKind[], ShockKind[]]; warns: number; kick: number }> = {
   recruit: { seconds: Infinity, rises: 0.75, calms: 0.5, stirs: 0.15, shocked: 0.2, pulls: 1.5, floats: [0, 2, 3], shocks: [[], ['sneeze'], ['guns']], warns: 1.9, kick: 1.2 },
-  standard: { seconds: 30, rises: 1.15, calms: 0.42, stirs: 0.3, shocked: 0.28, pulls: 3, floats: [1, 3, 4], shocks: [['sneeze'], ['guns'], ['sneeze', 'guns']], warns: 1.3, kick: 1.75 },
+  standard: { seconds: 30, rises: 1.15, calms: 0.42, stirs: 0.3, shocked: 0.24, pulls: 3, floats: [1, 3, 4], shocks: [['sneeze'], ['guns'], ['sneeze', 'guns']], warns: 1.3, kick: 1.75 },
   veteran: { seconds: 27, rises: 1.35, calms: 0.45, stirs: 0.36, shocked: 0.33, pulls: 4, floats: [2, 4, 5], shocks: [['sneeze'], ['guns', 'sneeze'], ['sneeze', 'guns']], warns: 1.05, kick: 2 },
 };
 

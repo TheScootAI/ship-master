@@ -1732,7 +1732,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fluid') && (!
   // And now with some care: one long pull for each trip, a little at a time.
   for (let n = 1; n <= 3; n++) {
     let s = await state();
-    await page.drag(w * 0.7, h * 0.7, s.nozzle.x - s.hand.x, s.nozzle.y - s.hand.y, 6); await go('drop');
+    // The first time right to the barrel, the second time much too far, and the third time nobody does anything.
+    if (n === 2) { await give(6); assert.match(s.hint, /next drop/); assert.equal(await page.locator('.warping .ghost.back').count(), 1); await shot('back'); }
+    if (n < 3) await page.drag(w * 0.9, h * 0.8, (s.nozzle.x - s.hand.x) * (n === 2 ? 1.25 : 1), (s.nozzle.y - s.hand.y) * (n === 2 ? 1.6 : 1), 6);
+    await go('drop');
     await page.evaluate(() => { window.warping.fluid.things.length = 0; }); // getting around them is what the tests of the rules do
     s = await state();
     const a = [w * 0.2, h * 0.3], dx = s.ring.x - s.hand.x, dy = s.ring.y - s.hand.y, steps = 60;
