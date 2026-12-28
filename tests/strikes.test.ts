@@ -12,10 +12,11 @@ import { FALL, EagleRun } from '../src/game/eagle';
 import { BOMBLETS, CANISTERS, ClusterRun } from '../src/game/cluster';
 import { GasRun } from '../src/game/gas';
 import { EACH, RocketRun, VOLLEYS } from '../src/game/rockets';
+import { ROUNDS, StrafeRun } from '../src/game/strafe';
 import { SmokeRun } from '../src/game/smoke';
 import { HeavyRun } from '../src/game/heavy';
 import { GatlingRun } from '../src/game/gatling';
-import { coldest, pilot, shellAt } from './pilot';
+import { coldest, gunner, pilot, shellAt } from './pilot';
 import { INTRO, type Bot, type RunEvent, type Skirmish } from '../src/game/skirmish';
 
 const TIMED = ['standard', 'veteran'] as const; // on Recruit nothing ends by itself: tests/levels.test.ts
@@ -321,7 +322,7 @@ describe('the Precision Strike', () => {
 });
 
 describe('strikes inside a shift', () => {
-  it.each([['barrage120', 'salvo120'], ['barrage380', 'salvo'], ['napalm', 'napalm'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['airstrike', 'eagle'], ['cluster', 'cluster'], ['smoke', 'smoke'], ['gas', 'gas'], ['rocketpods', 'rockets'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
+  it.each([['barrage120', 'salvo120'], ['barrage380', 'salvo'], ['napalm', 'napalm'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['strafing', 'strafe'], ['airstrike', 'eagle'], ['cluster', 'cluster'], ['smoke', 'smoke'], ['gas', 'gas'], ['rocketpods', 'rockets'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
     const g = new Game('standard', 7), diver = g.active.diver;
     g.lock(id);
     expect(g.run?.kind).toBe(kind);
@@ -553,6 +554,77 @@ describe('the 110mm Rocket Pods', () => {
   it.each(TIMED)('%s: nothing fired pays nothing, and it still ends', (level) => {
     const idle = new RocketRun(level, 3, 'Almo'), events = play(idle);
     expect(idle.result).toMatchObject({ score: 0, destroyed: 0, eagle: { off: null }, rockets: { got: 0, used: 0 } });
+    expect(events.at(-1)).toBe('verdict');
+  });
+});
+
+describe('the Eagle Strafing Run', () => {
+  /** Twelve runs flown the same way: the mean score, share of the bots, how she came home, and how many of the tough ones fell. */
+  const fly = (level: (typeof LEVELS)[number], how?: Parameters<typeof gunner>[1]) => {
+    let score = 0, share = 0, big = 0, tough = 0;
+    const home: string[] = [];
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = new StrafeRun(level, seed, 'Almo', seed % 2 === 0);
+      play(r, gunner(r, how));
+      score += r.result.score / 12; share += r.result.destroyed / r.bots.length / 12; home.push(r.home);
+      for (const b of r.bots) if (b.kind === 'hulk' || b.kind === 'tank') { tough++; big += +(b.diedAt !== null); }
+    }
+    return { score, share, home, big: big / tough };
+  };
+
+  it.each(LEVELS)('%s: hammering, steering and pulling up in time pays well, and she comes home clean', (level) => {
+    const { score, share, home } = fly(level);
+    expect(score).toBeGreaterThan(level === 'veteran' ? 0.65 : 0.75);
+    expect(share).toBeGreaterThan(0.5);
+    expect(new Set(home)).toEqual(new Set(['clean']));
+  }, 30000);
+  it('faster taps are worth it, and just holding the button down is not', () => {
+    for (const level of LEVELS) expect(fly(level, { taps: 8 }).score).toBeGreaterThan(fly(level, { taps: 4 }).score + 0.05);
+    const r = new StrafeRun('standard', 3, 'Almo');
+    let shot = 0;
+    for (let i = 0; i < 60 * 60 && !r.over; i++) { r.stick = Math.max(-1, Math.min(1, r.bearing * 5)); if (r.hot && !r.down) r.press(); if (r.letGoAt !== null && r.spare < 0.15) r.pull(); r.step(); shot = r.rounds.length; }
+    expect(shot).toBeGreaterThan(12);
+    expect(r.result.score).toBeLessThan(0.55);
+  }, 30000);
+  it('the gun throws her off the road unless somebody steers', () => {
+    for (const level of LEVELS) expect(fly(level, { steady: 0 }).score).toBeLessThan(fly(level).score - 0.35);
+  }, 30000);
+  it('pulling up early leaves the big ones, a bit late brings leaves home, and never brings a tree', () => {
+    for (const level of TIMED) {
+      const good = fly(level), early = fly(level, { spare: 1 }), late = fly(level, { spare: -0.12 }), never = fly(level, { spare: -99 });
+      expect(early.big).toBeLessThan(good.big - 0.3);
+      expect(early.score).toBeLessThan(good.score);
+      expect(new Set(late.home)).toEqual(new Set(['leaves']));
+      expect(new Set(never.home)).toEqual(new Set(['tree']));
+      expect(late.score).toBeLessThan(good.score - 0.05);
+      expect(never.score).toBeLessThan(late.score - 0.05);
+    }
+  }, 30000);
+  it('one tap is one burst, only over the road, and she cannot pull out of a dive that never began', () => {
+    const r = new StrafeRun('standard', 5, 'Almo');
+    while (r.time < 2) r.step();
+    r.press(); r.lift(); r.pull();
+    expect(r.rounds).toHaveLength(0);
+    expect(r.release).toBeNull();
+    expect(r.step()).toContain('not-ready');
+    while (!r.hot) { r.stick = Math.max(-1, Math.min(1, r.bearing * 5)); r.step(); }
+    r.press(); r.press();
+    expect(r.rounds).toHaveLength(ROUNDS);
+    expect(r.taps).toBe(1);
+    expect(r.step()).toEqual(expect.arrayContaining(['guns-on', 'burst']));
+  });
+  it('the squad has got off the road, and the row stands on it with the biggest at the end', () => {
+    for (const level of LEVELS) for (let seed = 1; seed <= 20; seed++) {
+      const r = new StrafeRun(level, seed, 'Almo'), tail = Math.max(...r.bots.map((b) => b.y));
+      for (const d of r.divers) expect(Math.abs(d.home.x - r.path(d.home.y - r.height / 2).x)).toBeGreaterThan(9);
+      for (const b of r.bots) expect(Math.abs(b.x - r.path(b.y - r.height / 2).x)).toBeLessThan(2.6);
+      expect(r.bots.filter((b) => b.kind === 'hulk').every((b) => tail - b.y < 40)).toBe(true);
+    }
+  });
+  it.each(TIMED)('%s: nothing fired pays nothing, and it still ends', (level) => {
+    const idle = new StrafeRun(level, 3, 'Almo'), events = play(idle);
+    expect(idle.result).toMatchObject({ score: 0, destroyed: 0, eagle: { off: null } });
+    expect(idle.result.strafe).toBeUndefined();
     expect(events.at(-1)).toBe('verdict');
   });
 });

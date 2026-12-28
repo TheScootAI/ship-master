@@ -24,12 +24,13 @@ import { NapalmRun } from '../src/game/napalm';
 import { LightSalvoRun, SalvoRun } from '../src/game/salvo';
 import { FlybyRun } from '../src/game/flyby';
 import { SmokeRun } from '../src/game/smoke';
+import { StrafeRun } from '../src/game/strafe';
 import { WireRun } from '../src/game/wire';
 import { Ace } from './ace';
 import { Clerk } from './clerk';
 import { drive } from './drive';
 import { Flyer } from './flyer';
-import { coldest, deliver, pilot, shellAt } from './pilot';
+import { coldest, deliver, gunner, pilot, shellAt } from './pilot';
 import { Nose } from './nose';
 import { Rider } from './rider';
 import { StashRun } from '../src/game/stash';
@@ -38,7 +39,7 @@ import { tuneIn } from './tuner';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY } = config;
+const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -52,7 +53,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
@@ -73,6 +74,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   smoke: (seed) => { const r = new SmokeRun('recruit', seed, 'Almo'); return [r, pilot(r)]; },
   gas: (seed) => { const r = new GasRun('recruit', seed, 'Almo'); return [r, pilot(r)]; },
   rockets: (seed) => { const r = new RocketRun('recruit', seed, 'Almo'); return [r, pilot(r)]; },
+  strafe: (seed) => { const r = new StrafeRun('recruit', seed, 'Almo'); return [r, gunner(r)]; },
   heavy: (seed) => { const r = new HeavyRun('recruit', seed, 'Almo'); return [r, () => { r.stick = Math.max(-1, Math.min(1, r.bearing * 2.5)); if (!r.release) { if (r.miss < 3) r.press(); } else { r.pull(); r.punch(); } }]; },
   ems: (seed) => { const r = new EmsRun('recruit', seed, 'Almo'); return [r, () => tuneIn(r)]; },
   mech: (seed) => { const r = new MechRun('recruit', seed, 'Almo'); return [r, () => deliver(r)]; },
@@ -145,7 +147,7 @@ describe('no time limits on Recruit', () => {
     }
   });
   it('Eagle-1 finds her own way back when nobody steers', () => {
-    for (const Run of [EagleRun, ClusterRun, SmokeRun, GasRun, RocketRun]) for (let seed = 1; seed <= 10; seed++) {
+    for (const Run of [EagleRun, ClusterRun, SmokeRun, GasRun, RocketRun, StrafeRun]) for (let seed = 1; seed <= 10; seed++) {
       const r = new Run('recruit', seed, 'Almo');
       let far = 0;
       run(r, 300, () => { far = Math.max(far, r.range); });

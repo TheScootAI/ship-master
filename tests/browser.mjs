@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
+const STRIKES = ['laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -797,7 +797,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
 }
 
 // 3e4. The cluster bomb, smoke, gas and rockets: one thumb steers, and the other holds the button down for as long as it should.
-for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]) => run('eagles') && (!process.argv[3] || +process.argv[3] === w)).flatMap((size) => [['cluster', 'mid'], ['smoke', 'dash'], ['gas', 'mad'], ['rocketpods', 'lock']].filter(([c]) => !process.argv[4] || process.argv[4] === c).map((c) => [...size, ...c]))) {
+for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]) => run('eagles') && (!process.argv[3] || +process.argv[3] === w)).flatMap((size) => [['strafing', 'dots'], ['cluster', 'mid'], ['smoke', 'dash'], ['gas', 'mad'], ['rocketpods', 'lock']].filter(([c]) => !process.argv[4] || process.argv[4] === c).map((c) => [...size, ...c]))) {
   const page = await open(w, h, !!touch);
   await page.evaluate(() => {
     const send = (el, type, x, y, id) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, button: 0, pointerType: 'touch', clientX: x, clientY: y }));
@@ -815,6 +815,12 @@ for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]
       view.setPointerCapture = () => {};
       if (!down) { send(view, 'pointerdown', 150, 400, 7); down = true; }
       send(view, 'pointermove', 150 + 64 * Math.max(-1, Math.min(1, r.bearing * 2)), 400, 7);
+      if (r.kind === 'strafe') { // one thumb hammers, and a flick of the other one pulls her up
+        if (r.hot) { send(drop, 'pointerdown', w - 60, h - 120, 8); send(drop, 'pointerup', w - 60, h - 120, 8); }
+        if (leg === 'pull' && !window.held) { const step = r.step; r.step = () => []; window.held = { go: () => { r.step = step; window.held.done = true; } }; } // time stands still
+        if (leg === 'pull' && window.held.done && r.spare < 0.35 && !window.pulled) { window.pulled = true; for (const [k, y] of [350, 300, 250].entries()) setTimeout(() => send(view, 'pointermove', 150, y, 7), 16 * k); }
+        return;
+      }
       const want = r.kind === 'rockets' ? r.worthIt && !!window.held?.done && !held : r.kind === 'cluster' ? leg === 'drop' : held || r.miss < 4 || (r.miss > was && was < 14);
       if (want !== held) { send(drop, want ? 'pointerdown' : 'pointerup', w - 60, h - 120, 8); held = want; }
       was = r.miss;
@@ -831,8 +837,8 @@ for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]
   await page.screenshot({ path: `${shots}${id}-${w}-in.png` });
   const bad = await page.evaluate((m) => {
     const r = window.strike, box = (q) => { const e = document.querySelector(q); return e && getComputedStyle(e).display !== 'none' ? e.getBoundingClientRect() : null; }, hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-    const drop = box('.drop'), tell = box('.tell'), low = box('.strike .bottom strong'), said = box('.caption'), racks = box('.racks'), breeze = box('.breeze'), top = box('.strike .top');
-    return [drop.width < 80 && 'small button', hit(drop, low) && 'button over the count', hit(drop, tell) && 'button over the order', hit(tell, low) && 'order over the count', hit(said, tell) && 'caption over the order', (hit(racks, tell) || hit(racks, drop) || hit(racks, low)) && 'canisters over something', m === 'lock' && document.querySelectorAll('.racks > :not([style*=none])').length !== r.loads && 'wrong number of salvos', (hit(breeze, tell) || hit(breeze, drop) || hit(breeze, said) || hit(breeze, top)) && 'wind over something',
+    const drop = box('.drop'), tell = box('.tell'), low = box('.strike .bottom strong'), said = box('.caption'), racks = box('.racks'), alti = box('.alti'), breeze = box('.breeze'), top = box('.strike .top');
+    return [drop.width < 80 && 'small button', hit(drop, low) && 'button over the count', hit(drop, tell) && 'button over the order', hit(tell, low) && 'order over the count', hit(said, tell) && 'caption over the order', (hit(racks, tell) || hit(racks, drop) || hit(racks, low)) && 'canisters over something', m === 'dots' && !alti && 'no altitude', (hit(alti, tell) || hit(alti, drop) || hit(alti, low) || hit(alti, top)) && 'altitude over something', m === 'lock' && document.querySelectorAll('.racks > :not([style*=none])').length !== r.loads && 'wrong number of salvos', (hit(breeze, tell) || hit(breeze, drop) || hit(breeze, said) || hit(breeze, top)) && 'wind over something',
       (drop.right > innerWidth || low.bottom > innerHeight) && 'off the screen', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
   }, most);
   assert.deepEqual(bad, []);
@@ -843,8 +849,13 @@ for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]
     const { half, mid } = await page.evaluate(() => { const { held } = window; held.go(); return { half: held.half, mid: held.mid }; });
     assert.ok(half >= 17 && mid[0] > 0 && mid[0] < w && mid[1] > 60 && mid[1] < h - 150, `corners of ${half} at ${mid}`);
   }
-  await page.waitForFunction((m) => { const r = window.strike; return m === 'lock' ? r.hits > 1 || r.over : m === 'mid' ? r.burst > 16 : m === 'dash' ? r.arrived.size > 0 || r.over : r.bots.filter((b) => r.mad(b)).length > 2 || r.over; }, most, { timeout: 90000 });
+  await page.waitForFunction((m) => { const r = window.strike; return m === 'lock' ? r.hits > 1 || r.over : m === 'dots' ? r.hits > 30 || r.over : m === 'mid' ? r.burst > 16 : m === 'dash' ? r.arrived.size > 0 || r.over : r.bots.filter((b) => r.mad(b)).length > 2 || r.over; }, most, { timeout: 90000 });
   await page.screenshot({ path: `${shots}${id}-${w}-${most}.png` });
+  if (id === 'strafing') { // too low: the words and the red gauge have to say so
+    await page.waitForFunction(() => window.held && document.querySelector('.alti').classList.contains('low') && document.querySelector('.tell').textContent === 'Pull up!', null, { timeout: 90000 });
+    await page.screenshot({ path: `${shots}${id}-${w}-pull.png` });
+    await page.evaluate(() => window.held.go());
+  }
   await page.waitForFunction(() => window.verdict, null, { timeout: 90000 });
   await page.screenshot({ path: `${shots}${id}-${w}-end.png` });
   await page.locator('.last-run').waitFor({ timeout: 30000 });

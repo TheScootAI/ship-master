@@ -120,7 +120,7 @@ export class EagleRun extends Skirmish {
   /** Letting go of it. */
   lift(): void {}
 
-  protected override waits(): boolean { return !this.release; }
+  protected override waits(_bot: number): boolean { return !this.release; }
 
   protected strike(dt: number): void {
     const p = this.plane, lost = this.seconds === Infinity && this.range > this.speed * LOST && Math.abs(this.bearing) > 0.4;

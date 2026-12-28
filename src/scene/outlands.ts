@@ -29,7 +29,7 @@ export function spruce(r: Rng): T.BufferGeometry {
   }
   // The tip.
   const top = 1.3 + 8 * 0.68;
-  for (let i = 0; i < 3; i++) for (const [q, y] of [[i, top], [i + 1, top], [0, top + 1.1]]) { const x = y > top ? 0 : Math.cos(q * 2.094) * 0.32, z = y > top ? 0 : Math.sin(q * 2.094) * 0.32; spots.push(x, y, z); facing.push(x * 2, 0.6, z * 2); temp.push(0.85); }
+  for (let i = 0; i < 3; i++) for (const [q, y] of [[i + 1, top], [i, top], [0, top + 1.1]]) { const x = y > top ? 0 : Math.cos(q * 2.094) * 0.32, z = y > top ? 0 : Math.sin(q * 2.094) * 0.32; spots.push(x, y, z); facing.push(x * 2, 0.6, z * 2); temp.push(0.85); }
   const tree = new T.BufferGeometry();
   tree.setAttribute('position', new T.Float32BufferAttribute(spots, 3));
   tree.setAttribute('normal', new T.Float32BufferAttribute(facing, 3));

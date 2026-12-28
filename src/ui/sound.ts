@@ -643,6 +643,10 @@ export function play(e: GameEvent, step = 0): void {
     case 'scraped': [0, 0.05, 0.12, 0.2].forEach((t) => rush(5200, 700, t, 0.09, 0.5)); return tone(200, 90, 0, 0.3, 'sawtooth', 0.14);
     case 'big-blast': rush(9000, 30, 0, 3.4, 1.1); rush(500, 28, 0.05, 4.2, 1.2); tone(62, 20, 0, 2.2, 'square', 0.4); return tone(120, 24, 0, 0.9, 'sawtooth', 0.3);
     case 'wave-hit': rush(6000, 120, 0, 1, 0.9); return [0, 0.16, 0.34].forEach((t) => tone(210, 96, t, 0.16, 'square', 0.2)); // everything on the panel at once
+    case 'burst': for (let i = 0; i < 4; i++) { rush(4300 - i * 250, 260, i * 0.026, 0.05, 0.34); tone(150 + Math.random() * 14, 62, i * 0.026, 0.045, 'square', 0.15); } return; // brrt
+    case 'guns-on': return tone(60, 38, 0, 0.5, 'sawtooth', 0.12);
+    case 'brushed': [0, 0.05, 0.11, 0.16, 0.25, 0.33].forEach((t) => rush(5200 + Math.random() * 3000, 1800, t, 0.09, 0.4)); return tone(150, 80, 0, 0.3, 'sawtooth', 0.09);
+    case 'tree-hit': rush(2600, 90, 0, 0.6, 0.9); tone(170, 44, 0, 0.35, 'square', 0.3); return [0.04, 0.1, 0.13, 0.24, 0.3, 0.46].forEach((t) => { rush(6200, 900, t, 0.06, 0.5); tone(700 + Math.random() * 500, 240, t, 0.05, 'square', 0.1); }); // a trunk goes, and then the branches
     case 'wave-past': return rush(1600, 200, 0, 1.2, 0.3);
     case 'hovering': rush(500, 2200, 0, 0.6, 0.2); return tone(700, 1050, 0.1, 0.18, 'triangle', 0.12); // the engines swing down
     case 'winch-on': tone(120, 95, 0, 0.09, 'square', 0.16); return rush(3000, 800, 0, 0.06, 0.2);

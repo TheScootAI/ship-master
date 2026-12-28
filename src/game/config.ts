@@ -219,6 +219,18 @@ export const ROCKETS: Record<DifficultyId, Flown & { ring: number; loads: number
 };
 
 /**
+ * Eagle Strafing Run: a row of bots `length` meters long on a road that bends `swing` meters to either side. She loses
+ * `sink` meters a second in the dive, and can still get out of it clean `slack` seconds after the guns have passed the
+ * end of the row; the alarm starts `warn` seconds before that. `kick` is how far one tap turns her nose (radians), and
+ * `radius` how wide each round hits.
+ */
+export const STRAFE: Record<DifficultyId, Flown & { length: number; swing: number; sink: number; slack: number; warn: number; kick: number }> = {
+  recruit: { seconds: Infinity, speed: 32, turn: 1, radius: 2.5, length: 104, swing: 1.5, sink: 7.5, slack: 0.9, warn: 1.6, kick: 0.08, bots: { trooper: 21, berserker: 3, devastator: 3, hulk: 1 } },
+  standard: { seconds: 15, speed: 36, turn: 1.1, radius: 2.5, length: 114, swing: 2.5, sink: 9, slack: 0.35, warn: 1.15, kick: 0.14, bots: { trooper: 22, berserker: 4, devastator: 4, strider: 1, hulk: 1, tank: 1 } },
+  veteran: { seconds: 13, speed: 40, turn: 1.1, radius: 2.4, length: 118, swing: 3, sink: 10.5, slack: 0.22, warn: 0.95, kick: 0.17, bots: { trooper: 22, berserker: 6, devastator: 5, strider: 2, hulk: 2, tank: 1 } },
+};
+
+/**
  * Orbital Railcannon: who is down there, on each level. `closest` is
  * how near in size the runner-up may come to the largest (1 would be the same).
  */
@@ -475,7 +487,7 @@ export const FLYBY: Record<DifficultyId, { seconds: number; speed: number; takes
 /** A squad has done its job, and wants to go home, after this many calls. */
 export const EXTRACT_AFTER = 8;
 /** Which ammunition a stratagem uses up when the Eagle flies it. */
-export const EAGLES: Record<string, AmmoId> = { airstrike: 'airstrike', cluster: 'cluster', smoke: 'smoke', gas: 'gas', rocketpods: 'rockets', bomb500: 'heavy' };
+export const EAGLES: Record<string, AmmoId> = { strafing: 'strafing', airstrike: 'airstrike', cluster: 'cluster', smoke: 'smoke', gas: 'gas', rocketpods: 'rockets', bomb500: 'heavy' };
 /** Calls after the Eagle's last flight that she comes home to be loaded again. */
 export const HOME_AFTER = 1;
 /** And at least this many calls after she was last loaded, however often she flies. She remembers all she dropped. */

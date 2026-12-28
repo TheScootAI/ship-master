@@ -10,6 +10,7 @@ import { PrecisionRun, hitReach } from '../game/precision';
 import { RailRun } from '../game/rail';
 import { NapalmRun } from '../game/napalm';
 import { SalvoRun } from '../game/salvo';
+import { StrafeRun } from '../game/strafe';
 import { BOTS, type Diver, type StrikeKind } from '../game/skirmish';
 import type { Battlefield } from '../scene/battlefield';
 import { Belt, Lanes, drawBelt, drawLanes, laneAt } from './beats';
@@ -22,6 +23,7 @@ import { STRIKES, burnedLine, percent } from './strikes';
 
 const SLIDE_GAIN = 1.5; // the aim point moves further than the thumb, so you never run out of screen
 const TAP_PX = 10;
+const FLICK = 44, FLICK_MOUSE = 90, FLICK_MS = 260; // pixels of upward swipe that pull her out of a dive, and how quick it has to be
 
 interface Props { game: Game; field: Battlefield; paused: boolean; onPause: () => void }
 
@@ -51,6 +53,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   live.current = { game, paused };
   const finger = useRef<{ id: number; x: number; y: number; moved: number } | null>(null);
 
+  const trail = useRef(new Map<number, { x: number; y: number; at: number }[]>()); // where each finger has been, this last moment
   const heights = useRef(new Map<number, number>()); // where each finger was when the bomb went
 
   useEffect(() => {
@@ -129,6 +132,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
     const { run } = game;
     if (run instanceof PelicanRun || run instanceof EmsRun) return; // the helm and the console have their own hands
     heights.current.set(e.pointerId, e.clientY);
+    trail.current.set(e.pointerId, [{ x: e.clientX, y: e.clientY, at: e.timeStamp }]);
     if (run instanceof EagleRun) { if (e.pointerType === 'mouse' && e.button === 0 && !paused && !(e.target as Element).closest('button')) { e.currentTarget.setPointerCapture(e.pointerId); run.press(); return; } }
     else if (run && run.kind !== 'laser') return shoot(e);
     if (finger.current || e.button !== 0 || (e.target as Element).closest('button')) return;
@@ -142,6 +146,12 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
       const from = heights.current.get(e.pointerId);
       if (!run.release || from === undefined) heights.current.set(e.pointerId, e.clientY);
       else if (Math.abs(e.clientY - from) > TUG) run.pull();
+    }
+    if (run instanceof StrafeRun && run.letGoAt !== null) { // quick and mostly straight up, so that steering or hammering never does it by accident
+      const been = (trail.current.get(e.pointerId) ?? []).filter((q) => e.timeStamp - q.at < FLICK_MS), here = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+      trail.current.set(e.pointerId, [...been, here]);
+      const far = e.pointerType === 'mouse' ? FLICK_MOUSE : FLICK, late = run.leg === 'pull';
+      if (been.some((q) => { const up = q.y - here.y; return (late ? Math.abs(up) : up) > far && Math.abs(up) > Math.abs(q.x - here.x) * 1.2; })) run.pull(); // when it is time, a pull back on the stick will do as well
     }
     if (run instanceof EagleRun) { // a thumb steers from wherever it came down; a mouse by where it points
       if (e.pointerType === 'mouse') run.stick = stickFrom(e.clientX - innerWidth / 2, Math.min(innerWidth * 0.3, 260));
@@ -179,7 +189,7 @@ export function StrikeView({ game, field, paused, onPause }: Props) {
   const notes = shownNotes.current = run instanceof BeatRun ? run.notes : shownNotes.current;
   const barrage = kind === 'salvo' || kind === 'salvo120' || kind === 'napalm';
   const flown = kind in MAKES;
-  const sky = kind === 'eagle' || kind === 'heavy' || kind === 'cluster' || kind === 'smoke' || kind === 'gas' || kind === 'rockets';
+  const sky = kind === 'eagle' || kind === 'heavy' || kind === 'cluster' || kind === 'smoke' || kind === 'gas' || kind === 'rockets' || kind === 'strafe';
   const words = STRIKES[kind], verdict = r && done ? words.verdict(r) : null;
   return (
     <div className={`strike ${kind}${sky && kind !== 'eagle' ? ' eagle' : ''}${flown ? ' lift' : ''}`} ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label={words.title}
