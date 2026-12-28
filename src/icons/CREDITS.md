@@ -4,6 +4,8 @@ The stratagem icons in this folder come from the [Helldivers Wiki](https://helld
 
 Five are our own drawings: `eagle-cluster-bomb.svg`, `eagle-smoke-strike.svg`, `eagle-gas-airstrike.svg`, `eagle-fly-by.svg` and `orbital-smoke-strike.svg`. The jet and frame of the first four are changed from the wiki's Eagle Airstrike icon, and the globe and frame of the last one from its Orbital Precision Strike icon, both traced by Dogo314. They are shared under the same license.
 
+`bastion-tank.svg` and `maelstrom-tank.svg` are drawn for this game, and the two tanks themselves (`src/scene/tanks.ts`) are our own models, shaped after pictures of the TD-220 Bastion MK XVI and the TD-110 Maelstrom in Helldivers 2. Their design is by Arrowhead Game Studios. The two icons are shared under the same license as the others.
+
 The wiki licenses its content under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), where it is able to: credit the source, no commercial use, share changes under the same license.
 
 The original designs are from Helldivers 2 and belong to Arrowhead Game Studios and Sony Interactive Entertainment. Ship Master is an unofficial fan game and is not affiliated with or endorsed by them.

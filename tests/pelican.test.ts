@@ -1,12 +1,12 @@
 import { HORNS, SAD_HORN, hornSeconds, noteAt } from '../src/game/horns';
 import { LINES } from '../src/ui/lines';
 import { describe, expect, it } from 'vitest';
-import { BreakthroughRun, EmancipatorRun, FrvRun, HOVER, IncineratorRun, LumbererRun, MechRun, SupplyFrvRun, type PelicanRun } from '../src/game/pelican';
+import { BastionRun, BreakthroughRun, MaelstromRun, EmancipatorRun, FrvRun, HOVER, IncineratorRun, LumbererRun, MechRun, SupplyFrvRun, type PelicanRun } from '../src/game/pelican';
 import type { RunEvent } from '../src/game/skirmish';
 import { deliver } from './pilot';
 
 const TIMED = ['standard', 'veteran'] as const; // on Recruit nothing ends by itself: tests/levels.test.ts
-const LEVELS = ['recruit', 'standard', 'veteran'] as const, ALL = [MechRun, EmancipatorRun, LumbererRun, BreakthroughRun, FrvRun, SupplyFrvRun, IncineratorRun];
+const LEVELS = ['recruit', 'standard', 'veteran'] as const, ALL = [MechRun, EmancipatorRun, LumbererRun, BreakthroughRun, FrvRun, SupplyFrvRun, IncineratorRun, BastionRun, MaelstromRun];
 function play(run: PelicanRun, hand: (r: PelicanRun) => void = () => {}): RunEvent[] {
   const all: RunEvent[] = [];
   for (let i = 0; !run.over; i++) { if (i > 60 * 90) throw new Error('never ended'); hand(run); all.push(...run.step()); }
@@ -113,6 +113,52 @@ describe('the Pelican delivery', () => {
   it('the same seed always gives the same run', () => {
     const [a, b] = [1, 2].map(() => { const r = new MechRun('standard', 11, 'Firo-Argent'); play(r, deliver); return JSON.stringify([r.result, r.fired.length, r.craft]); });
     expect(a).toBe(b);
+  });
+});
+
+describe('the tanks', () => {
+  const TANKS = [BastionRun, MaelstromRun];
+  it.each(['Almo', 'Ballgame68', 'Fibi', 'Axeboy'])('Almo drives and Ballgame68 shoots, even when %s called', (caller) => {
+    for (const Run of TANKS) for (let seed = 1; seed <= 6; seed++) {
+      const run = new Run('standard', seed, caller), events = play(run, deliver);
+      expect(run.crew.map((d) => d.name)).toEqual(['Almo', 'Ballgame68']);
+      expect(run.divers.filter((d) => d.aboard)).toHaveLength(2);
+      expect(events.filter((e) => e === 'climbed-in')).toHaveLength(2);
+      expect(run.aboardAt! - run.releasedAt!, `seed ${seed}`).toBeLessThan(2.6);
+    }
+  });
+  it('nobody walks through the hull on the way in', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const run = new BastionRun('standard', seed, 'Almo');
+      until(run, (r) => r.releasedAt !== null);
+      const outside = new Set<string>();
+      for (; run.aboardAt === null; run.step()) for (const d of run.crew) if (!d.aboard) {
+        const { x, y, face } = run.cargo, dx = d.x - x, dy = d.y - y, side = Math.abs(dx * Math.cos(face) + dy * Math.sin(face)), along = Math.abs(dy * Math.cos(face) - dx * Math.sin(face)), inside = side < 2 && along < 4.2;
+        if (!inside) outside.add(d.name); else expect(outside.has(d.name), `seed ${seed}: ${d.name}`).toBe(false);
+      }
+    }
+  });
+  it('someone else fills in for one who cannot come, and one alone can do both', () => {
+    for (const [gone, crew] of [[['Almo'], ['Ballgame68']], [['Almo', 'Axeboy', 'UncleBob'], ['Ballgame68']], [['Ballgame68'], ['Almo']]]) {
+      const run = new MaelstromRun('standard', 4, 'Almo');
+      until(run, (r) => r.releasedAt !== null);
+      for (const d of run.divers) if (gone.includes(d.name)) d.burnedAt = run.time;
+      play(run);
+      expect(run.aboardAt).not.toBeNull();
+      expect(run.crew).toHaveLength(Math.min(2, 4 - gone.length));
+      for (const name of crew) expect(run.crew.map((d) => d.name)).toContain(name);
+      expect(run.parting.length).toBeGreaterThan(20);
+    }
+  });
+  it('the gun has no turret: it only reaches as far as its slot lets it', () => {
+    for (const Run of TANKS) for (let seed = 1; seed <= 6; seed++) {
+      const run = new Run('veteran', seed, 'Almo');
+      for (let n = 0; !run.over; n = run.parting.length) {
+        deliver(run); run.step();
+        expect(Math.abs(run.traverse)).toBeLessThanOrEqual(0.36);
+        for (const s of run.parting.slice(n)) if (run.make.arms[s.arm!].arc) expect(Math.abs(Math.atan2(s.toX - s.x, s.y - s.toY) - run.cargo.face - run.traverse)).toBeLessThan(0.2);
+      }
+    }
   });
 });
 
