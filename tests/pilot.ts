@@ -4,6 +4,7 @@ import type { PelicanRun } from '../src/game/pelican';
 import { RocketRun } from '../src/game/rockets';
 import type { NapalmRun } from '../src/game/napalm';
 import type { SalvoRun } from '../src/game/salvo';
+import type { StrafeRun } from '../src/game/strafe';
 import { nearest } from '../src/game/skirmish';
 
 /**
@@ -36,6 +37,18 @@ export function pilot(run: EagleRun, late = 0): () => void {
     if (due === Infinity && run.miss > was && run.miss < 7) due = run.time + late;
     was = run.miss;
     if (run.time >= due) run.press();
+  };
+}
+
+/** Flies the strafing run: `taps` a second, seeing everything `slow` ticks late, and pulling up with `spare` seconds to go. `steady` is how well it steers once the guns are going. */
+export function gunner(run: StrafeRun, { taps = 8, slow = 9, spare = 0.15, steady = 1 } = {}): () => void {
+  const seen: number[] = [];
+  let next = 0;
+  return () => {
+    seen.push(run.bearing);
+    run.stick = Math.max(-1, Math.min(1, seen[Math.max(0, seen.length - 1 - slow)] * 5 * (run.letGoAt === null ? 1 : steady)));
+    if (run.hot && taps && run.time >= next) { run.press(); run.lift(); next = run.time + 1 / taps; }
+    if (run.letGoAt !== null && run.spare < spare) run.pull();
   };
 }
 

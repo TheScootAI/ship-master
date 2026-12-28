@@ -126,6 +126,15 @@ export const STRIKES: Record<StrikeKind, Words> = {
       return { title: all ? (used === marks ? 'Biggest ones down' : 'All the big ones') : got ? `${got} of ${marks} big ones` : junk.length ? (rocks ? 'Geology' : 'Size isn\'t everything') : 'Small stuff', line: junk.length && !junk.includes('mech') && all ? 'And something that was not a bot.' : line };
     },
   },
+  strafe: {
+    title: 'Eagle Strafing Run', hint: '', burned: 'You strafed',
+    verdict: (r) => {
+      if (!r.strafe) return { title: 'Never fired', line: 'Eagle-1 took all the bullets home.' };
+      const { rate, home, big } = r.strafe, all = r.destroyed === r.total, got = `${r.destroyed} of ${r.total}`, taps = rate >= 3 ? `, ${rate.toFixed(1)} taps a second` : '';
+      const line = r.burned.length ? swept(r, '', '', '').line : all ? `All ${r.total}${taps}.` : home === 'clean' && !big && r.score >= 0.5 ? `${got}${taps}. The big ones are at the end.` : `${got}${taps}.`;
+      return { line, title: home === 'tree' ? 'Brought a tree home' : home === 'leaves' ? 'A bit leafy' : all ? 'Nobody left in line' : r.score >= 0.8 ? 'Stitched right up' : r.score >= 0.5 ? 'Mostly mowed' : 'Loud, anyway' };
+    },
+  },
   ems: {
     title: 'Orbital EMS Strike', hint: 'Drag to fit your yellow wave to the red one.', burned: 'You stunned',
     verdict: (r) => {
@@ -162,6 +171,8 @@ export function report(r: RunResult): [string, string] {
   if (r.ems) return [`${r.ems.stopped} of ${r.total}`, ` stopped${r.ems.caught.length ? `, and ${names(r.ems.caught)}` : ` for ${r.diver}`}`];
   if (r.precision) return r.precision.hit ? [`${r.precision.target} destroyed`, r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}, one shell`] : [`${r.precision.target} missed`, ` by ${Math.round(r.precision.off)} m`];
   if (r.napalm) return [`${percent(r.napalm.covered)} on fire`, r.burned.length ? `, and ${names(r.burned)}` : ` for ${r.diver}, ${r.destroyed} bots in it`];
+  if (r.strike === 'strafe' && !r.strafe) return ['Never fired', `, and ${r.diver} noticed`];
+  if (r.strafe && r.strafe.home !== 'clean' && !r.burned.length) return [`${r.destroyed} of ${r.total}`, r.strafe.home === 'tree' ? ' destroyed, and one tree' : ' destroyed, and some leaves'];
   if (r.eagle?.off === null) return ['Never dropped', `, and ${r.diver} noticed`];
   if (r.smoke) return [`${r.smoke.across} of ${r.smoke.squad} across`, r.smoke.unseen ? ', and nobody saw them' : r.burned.length ? `, without ${names(r.burned)}` : ', but they were seen'];
   if (r.rockets) return [`${r.rockets.got} of ${r.rockets.marks} big ones`, r.burned.length ? `, and ${names(r.burned)}` : r.rockets.junk.includes('rock') ? ', and a rock' : ` destroyed for ${r.diver}`];
