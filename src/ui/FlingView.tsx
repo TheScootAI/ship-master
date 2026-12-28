@@ -9,7 +9,8 @@ import { strain } from './sound';
 /** What to do about it, in a word or two, and whether it is bad news. */
 function advice(run: FlingRun): [string, boolean] {
   const { time: t } = run, last = run.flights.at(-1);
-  if (!run.open) return ['', false];
+  if (run.called > 0.15) return [`${run.diver} needs the gun!`, true];
+  if (!run.open || run.down === run.total) return ['', false];
   if (run.held) return run.flights.length < 2 ? [run.pull < 0.08 ? 'Pull down.' : 'Aim, and let go!', false] : ['', false];
   if (last && t > last.lands && t < last.lands + 1) {
     if (last.tank) return ['Through it!', false];
@@ -56,7 +57,7 @@ export function FlingView({ game, gallery, paused, onPause }: Props) {
       showClock(el, bar.current!, clock.current!, fling.secondsLeft, fling.seconds, 5);
       const put = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
       put(down.current!, String(fling.down)); put(record.current!, String(Math.round(Math.max(0, ...fling.flights.filter((f) => fling.time >= f.lands).map((f) => Math.hypot(f.x, f.z))))));
-      el.classList.toggle('parked', fling.phase === 'done');
+      el.classList.toggle('parked', fling.leaving > 0);
       band.current!.classList.toggle('on', fling.held && !!finger.current);
       const [words, bad] = advice(fling);
       put(hint.current!, words);
@@ -94,11 +95,11 @@ export function FlingView({ game, gallery, paused, onPause }: Props) {
   const run = kept.current = game.fling ?? kept.current; // stays up while the view fades
   const said = run?.ended ? tallyOf(run.result) : null;
   return (
-    <div className="bench flinging" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Test the spring. The down arrow pulls it back, left and right aim, and Enter lets go." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lose}>
+    <div className="bench flinging" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="The crew plays with the gun. The down arrow pulls it back, left and right aim, and Enter lets go." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lose}>
       <div className="glass" aria-hidden="true" />
       <svg className="band" ref={band} aria-hidden="true"><path /><circle className="from" r="7" /><circle className="thumb" r="24" /></svg>
       <div className="top" ref={top}>
-        <strong>{said ? 'Gun away' : 'Test the spring'}</strong>
+        <strong>{said ? 'Gun away' : 'Fun with the gun'}</strong>
         <span className="clock"><b ref={clock}>0.0</b> s</span>
         <button type="button" onClick={onPause}>Pause</button>
         <span className="time"><span ref={bar} /></span>

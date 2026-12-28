@@ -986,7 +986,7 @@ export function play(e: GameEvent, step = 0): void {
     case 'fling-miss': rush(700, 80, 0, 0.18, 0.7); tone(120, 50, 0, 0.14, 'square', 0.2); return rush(2400, 700, 0.12, 0.45, 0.22); // and the rest of the way on the belly
     case 'volunteer-on': return [0, 0.08].forEach((t) => clang(300, t, 0.05));
     case 'fling-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
-    case 'fling-done': return [392, 523, 659, 784].forEach((f, i) => tone(f, f, i * 0.09, 0.26, 'triangle', 0.14));
+    case 'call-in': return [0, 0.62].forEach((t) => { tone(466, 466, t, 0.28, 'sawtooth', 0.13); tone(349, 349, t + 0.29, 0.28, 'sawtooth', 0.13); }); // and everybody was only cleaning it
     case 'sneeze-coming': return rush(500, 2600, 0.1, 0.9, 0.12);
     case 'sneeze': return achoo();
     case 'guns-coming': return [0, 0.3, 0.6, 0.9].forEach((t) => tone(t % 0.6 ? 494 : 622, t % 0.6 ? 494 : 622, t, 0.24, 'square', 0.09));

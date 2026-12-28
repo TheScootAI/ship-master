@@ -1,7 +1,7 @@
 import { FLING, SHARED, UNTIMED, type DifficultyId } from './config';
 import { Rng } from './rng';
 
-export type FlingEvent = 'tank-up' | 'spring-back' | 'fling' | 'tank-down' | 'fling-miss' | 'volunteer-on' | 'fling-last' | 'fling-done' | 'gun-away';
+export type FlingEvent = 'tank-up' | 'spring-back' | 'fling' | 'tank-down' | 'fling-miss' | 'volunteer-on' | 'fling-last' | 'call-in' | 'gun-away';
 
 /** A plywood tank, somewhere down the hall. Meters: x to the right, z away from you. */
 export interface Tank { id: number; x: number; z: number; /** How far it drives to each side of where it started, and how fast. */ home: number; swing: number; speed: number; from: number; upAt: number; downAt: number | null; /** Where the hole is, from its middle. */ hole: number }
@@ -17,7 +17,9 @@ export interface FlingResult {
   score: number;
 }
 
-export const OPENS = 1.2;
+export const OPENS = 1.7;
+/** Somebody is on the way already when you look in. */
+const BEFORE = 1;
 /** How far the shortest and the longest one goes, in meters. */
 export const REACH = [6, 31];
 /** How far it turns to each side, in radians. */
@@ -28,7 +30,8 @@ const CLIMBS = 0.8; // seconds until the next one is on the barrel
 const SOFT = 0.06; // pulled less than this is not pulled
 const ROWS = [10, 15, 20, 25, 29]; // where tanks stand
 const WIDE = 0.13; // how far out they may be, as a part of how far away they are
-const LEAVES = 1.9, OVER = 4.8;
+const ENJOYS = 0.8; // seconds after the last tank until the call comes
+const LEAVES = 2.9, TOLD = 4.3, OVER = 6.6; // seconds after the call until the gun goes down its shaft, until it says how it went, and until it is all over
 const FASTER = 0.6;
 
 export const reachOf = (pull: number): number => REACH[0] + (REACH[1] - REACH[0]) * pull;
@@ -36,8 +39,9 @@ export const reachOf = (pull: number): number => REACH[0] + (REACH[1] - REACH[0]
 export const airtime = (d: number): number => 0.75 + 0.03 * d;
 
 /**
- * Whoever stands on an Anti-Tank Emplacement when it unfolds goes flying. That spring has to be tested, and the crew
- * volunteers. Pull back, aim and let go: they go through plywood tanks. Same seed and same input, same run.
+ * Whoever stands on the barrel of an Anti-Tank Emplacement goes flying when it springs up, and the crew has found that
+ * out. Pull back, aim and let go: they go through plywood tanks. Nobody is testing anything. They play around until a
+ * diver calls and the gun has to go down. Same seed and same input, same run.
  */
 export class FlingRun {
   readonly kind = 'fling';
@@ -52,7 +56,9 @@ export class FlingRun {
   tanks: Tank[] = [];
   flights: Flight[] = [];
   /** When the last one left, and when the next one is on. */
-  flungAt = -9;
+  flungAt = BEFORE;
+  /** The one who was flying before anybody touched the glass. It does not count. */
+  readonly before: Flight = { id: -1, who: VOLUNTEERS - 1, at: BEFORE, lands: BEFORE + airtime(13), x: 0.9, z: 13, tank: null };
   readyAt = OPENS;
   doneAt = Infinity;
   private plan: { row: number; side: number; drives: boolean }[];
@@ -76,18 +82,20 @@ export class FlingRun {
   get down(): number { return this.tanks.filter((t) => t.downAt !== null).length; }
   get standing(): Tank[] { return this.tanks.filter((t) => t.downAt === null); }
   /** Somebody is on the barrel. */
-  get loaded(): boolean { return this.open && this.time >= this.readyAt; }
+  get loaded(): boolean { return this.open && this.time >= this.readyAt && this.down < this.total; }
   /** Who is on it, or next. */
   get next(): number { return this.flights.length % VOLUNTEERS; }
   get inAir(): Flight[] { return this.flights.filter((f) => this.time < f.lands); }
   /** Where one would come down now. */
   get spot(): { x: number; z: number } { const d = reachOf(this.pull); return { x: Math.sin(this.turn) * d, z: Math.cos(this.turn) * d }; }
   get leaving(): number { return this.time - this.doneAt - LEAVES; }
-  get ended(): boolean { return this.time >= this.doneAt + LEAVES - 0.4; }
+  /** Seconds since the call came in, or less than 0. */
+  get called(): number { return this.time - this.doneAt; }
+  get ended(): boolean { return this.time >= this.doneAt + TOLD; }
   get over(): boolean { return this.time >= this.doneAt + OVER; }
 
   get result(): FlingResult {
-    const { down, total } = this, flung = this.flights.length, used = Math.min(this.time, this.doneAt) - OPENS;
+    const { down, total } = this, flung = this.flights.length, used = Math.min(this.time, this.doneAt - (down === total ? ENJOYS : 0)) - OPENS;
     const spare = !this.timed ? UNTIMED : down === total ? Math.max(0, Math.min(1, (1 - used / this.seconds) / (1 - FASTER))) : 0;
     return { diver: this.diver, down, total, flung, record: Math.round(Math.max(0, ...this.flights.map((f) => Math.hypot(f.x, f.z)))), score: 0.65 * (down / total) + 0.2 * (flung ? down / flung : 0) + 0.15 * spare };
   }
@@ -126,9 +134,10 @@ export class FlingRun {
     }
     for (const q of this.standing) if (q.speed && this.phase === 'fling') q.x = q.home + q.swing * Math.sin(q.from + ((t - q.upAt) * q.speed) / q.swing);
     for (const f of this.flights) if (passed(f.lands)) this.land(f);
+    if (passed(this.before.at)) this.events.push('fling'); if (passed(this.before.lands)) this.events.push('fling-miss');
     if (passed(this.readyAt) && this.open && this.flights.length) this.events.push('volunteer-on');
     if (this.timed && this.phase === 'fling' && passed(OPENS + this.seconds - 5)) this.events.push('fling-last');
-    if (this.phase === 'fling' && !this.inAir.length && (this.down === this.total || (this.timed && t >= OPENS + this.seconds))) { this.phase = 'done'; this.doneAt = t; this.cancel(); this.events.push('fling-done'); }
+    if (this.phase === 'fling' && !this.inAir.length && ((this.down === this.total && t >= Math.max(...this.tanks.map((q) => q.downAt!)) + ENJOYS) || (this.timed && t >= OPENS + this.seconds))) { this.phase = 'done'; this.doneAt = t; this.cancel(); this.events.push('call-in'); }
     if (this.timed && t >= OPENS + this.seconds) { this.cancel(); this.readyAt = Infinity; } // nobody else goes
     if (passed(this.doneAt + LEAVES)) this.events.push('gun-away');
     const happened = this.events;
