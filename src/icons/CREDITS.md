@@ -15,3 +15,5 @@ The jet in the Eagle runs (`src/scene/eagle1.ts`) is our own model, shaped after
 The stinky charger (`src/scene/charger.ts`) is our own model, shaped after the pictures of the [Caustic Charger on the Helldivers Wiki](https://helldivers.wiki.gg/wiki/Caustic_Charger). The creature's design is by Arrowhead Game Studios.
 
 The five drones and their backpacks (`src/scene/drones.ts`) are our own models, shaped after the pictures of the Guard Dog, Rover, Hot Dog, K-9 and Dog Breath on the Helldivers Wiki. Their design is by Arrowhead Game Studios.
+
+The Warp Pack (`src/scene/warppack.ts`) is our own model, shaped after the pictures of the [LIFT-182 Warp Pack on the Helldivers Wiki](https://helldivers.wiki.gg/LIFT-182_Warp_Pack). Its design is by Arrowhead Game Studios.

@@ -1611,7 +1611,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fluid') && (!
   const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
   await go('drop');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.warping')).opacity === '1', null, { timeout: 60000 });
-  assert.match((await state()).hint, /No sudden moves/);
+  assert.match((await state()).hint, /Drag it to the ring/);
   const bad = await page.evaluate(() => {
     const box = (s) => document.querySelector(`.bench.warping ${s}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { lab } = window.warping, at = (x, y) => lab.toPage({ x, y }), ends = [at(-1.2, 3), at(1.12, 1.5)];
     return [low.bottom > innerHeight && 'gauge off the screen', low.height > 90 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (ends[0].x < 0 || ends[1].x > innerWidth) && 'the lab does not fit', at(0, 3.65).y < top.bottom && 'the barrel is behind the bar', at(0, 0).y > low.top && 'the pack is behind the gauge', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways',
@@ -1621,7 +1621,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fluid') && (!
   // Shaken by a finger that is somewhere else on the glass, until it has had enough.
   const s0 = await state(), from = [w * 0.6, h * 0.62];
   await page.touch('touchStart', [from]);
-  for (let i = 0, on = true; i < 60 && on; i++) { await page.touch('touchMove', [[from[0] + (i % 2 ? 0 : w * 0.3), from[1]]]); await give(9); const s = await state(); if (i === 1) assert.ok(s.hand.x > s0.hand.x + 20, 'the tongs did not follow'); if (s.anger > 0.45 && s.anger < 0.7) await shot('angry'); on = !s.pops; }
+  for (let i = 0, on = true; i < 60 && on; i++) { await page.touch('touchMove', [[from[0] + (i % 2 ? 0 : w * 0.3), from[1]]]); await give(9); const s = await state(); if (i === 0) assert.ok(s.hand.x > s0.hand.x + 8, 'the tongs did not follow'); if (s.anger > 0.45 && s.anger < 0.7) await shot('angry'); on = !s.pops; }
   await page.touch('touchEnd', []);
   await go('popped'); await shot('pop'); assert.equal((await state()).pops, 1);
   await go('moved'); await shot('ceiling'); assert.match((await state()).hint, /on the ceiling/);

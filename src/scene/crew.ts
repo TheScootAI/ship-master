@@ -34,6 +34,7 @@ export class Person {
   private arms: { top: T.Group; low: T.Group }[] = [];
   private legs: { top: T.Group; low: T.Group }[] = [];
 
+  private coated = false;
   constructor(who = 0, vest = false, coat = false) {
     const skin = SKIN[who % SKIN.length];
     this.hips.add(limb({ suit: [ball(0.165, 0, 0, 0, 1.05, 0.8, 0.8)], dark: [tube(0.165, 0.163, 0.06, 0, 0.1, 0, 1.04, 0.82)], steel: [lump(0.06, 0.05, 0.02, 0, 0.1, -0.14)] }, skin));
@@ -43,6 +44,7 @@ export class Person {
       trim: [lump(0.11, 0.022, 0.09, -0.17, 0.468, 0), lump(0.11, 0.022, 0.09, 0.17, 0.468, 0)],
     }, skin));
     if (vest) this.chest.add(limb({ vest: [tube(0.168, 0.212, 0.36, 0, 0.19, 0, 1.05, 0.78), ball(0.206, 0, 0.37, 0, 1.08, 0.5, 0.78)], glint: [tube(0.181, 0.187, 0.045, 0, 0.13, 0, 1.06, 0.79), tube(0.2, 0.206, 0.045, 0, 0.28, 0, 1.06, 0.79)] }, skin)); // so that nobody runs them over
+    this.coated = coat;
     if (coat) { // open in front, down to the knees
       const lapel = (k: number) => flat(new T.ExtrudeGeometry(new T.Shape([[0.012, 0.19], [0.03, 0.43], [0.092, 0.45], [0.1, 0.35], [0.075, 0.335]].map(([x, y]) => new T.Vector2(k * x, y))), { depth: 0.012, bevelEnabled: false }).rotateX(0.03).translate(0, 0, -0.18)), round = (r: number, x: number, y: number, z: number, sx: number, sy: number, sz: number) => flat(new T.SphereGeometry(r, 44, 26).scale(sx, sy, sz).translate(x, y, z));
       this.chest.add(limb({ coat: [flat(new T.CylinderGeometry(0.21, 0.186, 0.42, 44).scale(1.07, 1, 0.82).translate(0, 0.165, 0.004)), round(0.2235, 0, 0.375, 0.004, 1.075, 0.6, 0.822), lapel(1), lapel(-1), lump(0.085, 0.09, 0.012, -0.1, 0.075, -0.15)], dark: [lump(0.006, 0.25, 0.012, 0, 0.065, -0.157), ball(0.0085, 0.024, 0.13, -0.166), ball(0.0085, 0.024, 0.04, -0.16)], suit: [lump(0.05, 0.22, 0.01, 0, 0.36, -0.174)], trim: [lump(0.02, 0.17, 0.008, 0, 0.35, -0.181)], steel: [lump(0.012, 0.06, 0.012, 0.13, 0.27, -0.166)] }, skin));
@@ -260,6 +262,7 @@ export class Person {
 
   // The packer, who jumps on things for a living. `sink` is how far the hips are down, in meters, with the feet where they are.
   private squat(sink: number, apart = 0.1): void {
+    if (this.coated) { sink = Math.min(0.02, sink * 0.3); apart = Math.min(0.1, apart); } // or the knees come through it
     const tilt = 0.32, high = (b: number) => 0.0475 + 0.42 * Math.cos(b) + 0.4325 * Math.cos(b * tilt);
     let bend = 0, step = 0.8;
     for (let i = 0; i < 12; i++, step /= 2) if (high(bend + step) > 0.9 - sink) bend += step;

@@ -36,11 +36,11 @@ const bend = (points: number[][], r: number, sides = 10, steps = 40) => bare(new
 const AHEAD = new T.Vector3(0, 0, 1), ROUND = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI);
 
 /** Where the assistant is, and which way up: on his feet, out of the ceiling, out of the wall, and out of the floor. */
-const STANDS: { x: number; y: number; z: number; roll: number; turn: number; /** Where the hole is that he comes out of. */ hole: [number, number, number] }[] = [
-  { x: -0.78, y: 0, z: -0.6, roll: 0, turn: 0.3, hole: [-0.78, 1.1, -0.45] },
-  { x: 0.5, y: 4.62, z: -0.6, roll: Math.PI, turn: -0.1, hole: [0.5, 3.25, -0.45] },
-  { x: -2.28, y: 2.3, z: -0.6, roll: -Math.PI / 2, turn: -0.12, hole: [-0.85, 2.3, -0.45] },
-  { x: -0.2, y: -0.62, z: -0.42, roll: 0, turn: 0.2, hole: [-0.2, 0.6, -0.25] },
+const STANDS: { x: number; y: number; z: number; roll: number; turn: number; /** The middle of the hole that he goes into and comes out of, right behind him, so that he can be seen going. */ hole: [number, number, number] }[] = [
+  { x: -0.71, y: 0, z: -0.6, roll: 0, turn: 0.25, hole: [-0.71, 1.15, -1.2] },
+  { x: 0.5, y: 4.62, z: -0.85, roll: Math.PI, turn: -0.1, hole: [0.5, 3.3, -1.35] },
+  { x: -2.28, y: 2.3, z: -0.6, roll: -Math.PI / 2, turn: -0.12, hole: [-0.85, 2.3, -1.15] },
+  { x: -0.2, y: -0.62, z: -0.42, roll: 0, turn: 0.2, hole: [-0.2, 0.6, -0.95] },
 ];
 /** Where things turn up again after they touched the fluid. The first one is a surprise for the lead scientist. */
 const LANDS: { at: [number, number, number]; turn: [number, number, number]; /** On somebody's head, or adrift outside. */ on?: 'head' | 'space' }[] = [
@@ -48,9 +48,9 @@ const LANDS: { at: [number, number, number]; turn: [number, number, number]; /**
   { at: [0.62, 2.72, -2.6], turn: [0.4, 0.3, 0.5], on: 'space' },
   { at: [-0.86, 1.95, BACK + 0.04], turn: [0.2, 0.3, 0.7] },
   { at: [0.02, CEILING, -0.3], turn: [Math.PI, 0.5, 0] },
-  { at: [1.12, 3.32, BACK + 0.03], turn: [-0.3, -0.5, -0.8] },
+  { at: [0.28, 0, 0.05], turn: [0, -0.5, 0] },
   { at: [-0.35, 0, 0.35], turn: [0, 0.8, 0] },
-  { at: [1.13, 1.7, BACK + 0.03], turn: [1.2, 0.2, 0.3] },
+  { at: [-0.4, CEILING, -0.5], turn: [Math.PI, -0.7, 0] },
 ];
 
 /** A place in the room that has just opened: how big, when, and how long it stays. */
@@ -93,6 +93,7 @@ export class Lab {
   private fire = uniform(0);
   private stir = uniform(0);
   private pod = new T.Group();
+  private torn: T.Mesh[] = []; // what is left of the ceiling, the wall and the deck once he has been through them
   private bits: T.InstancedMesh;
   private bitData: T.InstancedBufferAttribute;
   private run: FluidRun | null = null;
@@ -115,7 +116,7 @@ export class Lab {
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.018; sun.shadow.radius = 2.5;
     sun.position.set(-3, 8.5, 8); sun.target.position.set(0, 1.7, -0.4); back.position.set(2.6, 5, -4);
     scene.add(sun, sun.target, back, this.lamp, this.core, this.flash);
-    for (const s of [-1, 1]) { const l = new T.PointLight(0xff3018, 0, 4, 1.4); l.position.set(s * 1.02, CEILING - 0.25, -0.9); this.beacons.push(l); scene.add(l); }
+    for (const s of [-1, 1]) { const l = new T.PointLight(0xffd040, 0, 4, 1.4); l.position.set(s * 1.02, CEILING - 0.25, -0.9); this.beacons.push(l); scene.add(l); }
     const violet = paint([5.2, 3.4, 9], [0.42, 0.12, 1.25]);
     this.bolts = Array.from({ length: 9 }, () => new Bolt(this.rng, violet));
     for (const b of this.bolts) scene.add(b.group);
@@ -182,7 +183,7 @@ export class Lab {
     this.look(jolt * 0.6 * Math.sin(t * 87), jolt * Math.sin(t * 73) - (since >= 0 && !still ? 0.05 * Math.exp(-since * 8) : 0));
     // Its pod goes by outside.
     const fall = t - run.doneAt - AWAY; this.pod.visible = run.loads.length > 0 && fall > -0.2 && fall < 2;
-    this.pod.position.set(0.12 - 0.1 * fall, 3.9 - 1.5 * fall - 1.6 * fall * fall * +(fall > 0), BACK - 1.1); this.pod.rotation.set(0.12, s * 1.4, 0.07);
+    this.pod.position.set(0.25, 3.9 - 1.5 * fall - 1.6 * fall * fall * +(fall > 0), BACK - 1.1); this.pod.rotation.set(0.12, s * 1.4, 0.07);
   }
 
   private posePack(run: FluidRun, t: number, s: number): void {
@@ -193,7 +194,7 @@ export class Lab {
     const swallowed = n ? smooth(0.05, 0.24, end - WARPS) : 0, up = n ? 0.16 * smooth(0.5, WARPS, end) : 0;
     pack.group.scale.setScalar(1 - 0.9 * swallowed); pack.group.position.set(RING.x, RING.y - this.shown(sunk) + up - 0.4 * swallowed + (n && end > 0.5 ? 0.008 * Math.sin(s * 40) : 0), INTO);
     pack.loaded.value = n + (run.pouring ? 0.5 * +(Math.sin(s * 22) > 0) + 0.25 : 0);
-    glowOf(mad, pack.lamp.value); pack.power.value = 0.16 + 0.28 * (full / LOADS) + (run.done && n ? 0.35 + 0.2 * Math.sin(s * 9) : 0) + (run.pouring ? 0.25 : 0);
+    glowOf(mad, pack.lamp.value); pack.power.value = 0.16 + 0.28 * (full / LOADS) + (run.done && n ? 0.35 + 0.2 * Math.sin(s * 9) : 0) + (run.pouring ? 0.25 : 0) + (run.drop && !n && !run.pouring ? 0.3 + 0.3 * Math.sin(s * 5) : 0); // the first time, it shows where to go
     const r = full > 0.02 ? HOLE * (0.44 + 0.42 * Math.sqrt(full / LOADS)) * smooth(0, 0.25, full) : 0;
     if (pack.group.visible) heart.set(RING.x, pack.group.position.y, INTO, r * (1 - swallowed) * (1 + 0.02 * Math.sin(s * 3)), mad, 0.12 + 0.5 * +run.pouring + 0.4 * mad, s);
     else heart.hide();
@@ -249,27 +250,28 @@ export class Lab {
     const { lead, mate, leadFace, mateFace } = this, s = still ? 0 : t, pop = run.pops.at(-1), after = pop ? t - pop.at : 9, end = t - run.doneAt, { shock, anger } = run;
     const sneeze = shock?.kind === 'sneeze' ? shock : null, k = sneeze ? smooth(0, 0.9, (t - sneeze.warnsAt) / (sneeze.hitsAt - sneeze.warnsAt)) : 0, out = sneeze && t >= sneeze.hitsAt ? Math.exp(-(t - sneeze.hitsAt) * 4.5) : 0, guns = shock?.kind === 'guns';
     // The assistant is gone for a moment, and then he is somewhere else.
-    const arrives = pop && after > 0.62, moved = pop ? (arrives ? pop.to : pop.from) : 0;
+    const arrives = pop && after > 0.6, moved = pop ? (arrives ? pop.to : pop.from) : 0;
     if (moved !== this.spot) { this.spot = moved; mate.body.traverse((o) => { this.poses.delete(o); }); }
-    const place = STANDS[moved], away = pop ? (arrives ? 1 - smooth(0.62, 0.86, after) : smooth(0.06, 0.24, after)) : 0;
-    mate.body.visible = away < 0.97; mate.body.scale.setScalar(1 - 0.8 * away);
-    const [hx, hy] = place.hole; mate.body.position.set(place.x + (hx - place.x) * 0.8 * away, place.y + (hy - place.y) * 0.8 * away, place.z);
+    const place = STANDS[moved], away = pop ? (arrives ? 1 - smooth(0.62, 0.84, after) : smooth(0.1, 0.36, after)) : 0;
+    mate.body.visible = away < 0.97; mate.body.scale.set(1 - 0.85 * away, (1 - 0.8 * away) * (1 + 0.8 * Math.sin(Math.PI * away)), 1 - 0.85 * away); // drawn out long and thin
+    const [hx, hy] = place.hole; mate.body.position.set(place.x + (hx - place.x) * 0.8 * away, place.y + (hy - place.y) * 0.8 * away, place.z - 0.2 * away);
     mate.body.quaternion.setFromAxisAngle(AHEAD, place.roll + (still ? 0 : 0.5 * away)).multiply(TURN.setFromAxisAngle(UP, Math.PI + place.turn));
+    this.torn.forEach((o, i) => { o.visible = run.pops.some((p) => p.to === i + 1 && t > p.at + 0.62); });
     const lost = end > 0 && !run.loads.length;
     if (sneeze && (k > 0 || out > 0.02)) mate.sneeze(k * +(t < sneeze.hitsAt), out, s);
     else if (moved) mate.stuck(after < 2.2 ? s * 1.9 : s * 0.8);
-    else if (end > 0.2) { if (lost) mate.stuck(0); else if (still) mate.salute(); else mate.cheer(s); }
+    else if (end > 0.2) { if (lost) mate.stuck(0); else if (still) mate.salute(); else mate.cheer(s, 2.8); }
     else if (anger > 0.6) mate.flinch(0.6, s);
-    else mate.balance(s * 0.5, 0.1 + 0.5 * anger);
+    else mate.balance(s * 0.5, 0.08 + 0.3 * anger);
     const wet = sneeze && t < sneeze.hitsAt;
     mateFace.set(out > 0.3 ? 1 : wet ? 0.35 + 0.5 * k : after < 2.4 ? 0.9 : anger > 0.6 ? 0.8 : 0.2, wet || out > 0.1 ? 0.7 : moved ? 0.9 : 0.3, (wet && k > 0.35) || out > 0.15 ? 1 : 0);
 
-    lead.body.position.set(-0.04, 0, -1.15); lead.body.quaternion.copy(ROUND); lead.body.rotateY(run.done ? -0.3 : Math.max(-0.35, Math.min(0.4, run.hand.x * 0.4)));
+    lead.body.position.set(0.04, 0, -1.15); lead.body.quaternion.copy(ROUND); lead.body.rotateY(run.done ? -0.3 : Math.max(-0.35, Math.min(0.4, run.hand.x * 0.4)));
     if (after < 1.3) lead.flinch(1 - smooth(0.5, 1.3, after), s);
-    else if (end > 0.2) { if (lost) lead.gag(0, 0); else if (still) lead.salute(); else lead.cheer(s + 0.4); }
-    else if (anger > 0.72) lead.flail(s);
-    else if (guns && t < shock!.hitsAt + 0.3) lead.balance(s * 1.4, 0.8);
-    else lead.balance(s * 0.4 + 2, 0.06 + 0.6 * anger);
+    else if (end > 0.2) { if (lost) lead.gag(0, 0); else if (still) lead.salute(); else lead.cheer(s + 0.4, 2.8); }
+    else if (anger > 0.72) lead.flinch(1, s);
+    else if (guns && t < shock!.hitsAt + 0.3) lead.balance(s * 1.4, 0.36);
+    else lead.balance(s * 0.4 + 2, 0.06 + 0.3 * anger);
     leadFace.set(after < 1.3 ? 0.9 : anger > 0.72 ? 1 : end > 0.2 ? 0.5 : 0.12 + 0.5 * anger, after < 1.3 || lost ? 1 : end > 0.2 ? -0.3 : -0.4 + 1.6 * Math.min(1, anger + 0.5 * +!!shock), 0);
     // Nobody gets from one pose to another in no time.
     const quick = dt ? 1 - Math.exp(-dt * (out > 0.05 ? 30 : 13)) : 1;
@@ -281,17 +283,17 @@ export class Lab {
     const list: Hole[] = [];
     for (const p of run.pops) {
       const [ax, ay, az] = STANDS[p.from].hole, [bx, by, bz] = STANDS[p.to].hole;
-      list.push({ x: p.x, y: p.y, z: 0.1, r: 0.6, at: p.at, holds: 0.34, mad: 0 }, { x: ax, y: ay, z: az, r: 0.6, at: p.at + 0.05, holds: 0.16, mad: 0 }, { x: bx, y: by, z: bz, r: 0.52, at: p.at + 0.52, holds: 0.2, mad: 0 });
+      list.push({ x: p.x, y: p.y, z: 0.1, r: 0.4, at: p.at, holds: 0.1, mad: 0 }, { x: ax, y: ay, z: az, r: 0.62, at: p.at + 0.07, holds: 0.2, mad: 0 }, { x: bx, y: by, z: bz, r: 0.58, at: p.at + 0.5, holds: 0.22, mad: 0 });
     }
     let landed = 0;
     for (const q of run.things) {
       if (q.goneAt === null) continue;
-      const land = LANDS[landed++ % LANDS.length], [x, y, z] = land.on === 'head' ? [-0.04, 1.95, -1.05] : land.at;
+      const land = LANDS[landed++ % LANDS.length], [x, y, z] = land.on === 'head' ? [0.04, 1.95, -1.05] : land.at;
       list.push({ x: q.x, y: q.y, z: DEEP + 0.04, r: 0.2, at: q.goneAt, holds: 0.05, mad: 0 }, { x, y, z: z + 0.1, r: 0.18, at: q.goneAt + 0.28, holds: 0.05, mad: 0 });
     }
     if (run.loads.length) list.push({ x: RING.x, y: RING.y - 0.35, z: 0.15, r: 0.86, at: run.doneAt + WARPS, holds: 0.34, mad: 0 });
     const live = list.filter((h) => t >= h.at && t < h.at + 0.4 + h.holds).sort((a, b) => b.r - a.r);
-    this.holes.forEach((o, i) => { const h = live[i]; if (h) o.set(h.x, h.y, h.z, h.r * gulp(t - h.at, h.holds), h.mad, 0.25, s); else o.hide(); });
+    this.holes.forEach((o, i) => { const h = live[i]; if (h) o.set(h.x, h.y, h.z, h.r * gulp(t - h.at, h.holds), h.mad, 0.25, s, undefined, 1, 1); else o.hide(); });
   }
 
   private poseBolts(run: FluidRun, t: number, still: boolean): void {
@@ -301,7 +303,7 @@ export class Lab {
     for (let i = 0; i < 2; i++) {
       if (!d || run.pouring) { bolts[i].stop(); continue; }
       jaws[i].localToWorld(a.set((i ? 1 : -1) * 0.135, -0.115, 0)); a.z = DEEP + 0.08; b.set(d.x + (i ? 1 : -1) * DROP * 0.8, d.y - 0.03, DEEP + 0.08);
-      bolts[i].hold(a, b, still ? 0.01 : t, { thick: 0.16 + 0.12 * run.anger, wild: 1.6, power: 0.45 + 0.5 * run.anger, twigs: 0 });
+      bolts[i].hold(a, b, still ? 0.01 : t, { thick: 0.16 + 0.12 * run.anger, wild: 1.6, power: 0.22 + 0.75 * run.anger, twigs: 0 });
     }
     // An angry drop spits, and so does the ring while it is being fed.
     const wild = d ? (run.pouring ? 0.9 : smooth(0.3, 0.9, run.anger)) : 0, base = run.done && run.loads.length && t < run.doneAt + WARPS + 0.3 ? 1 : 0, force = Math.max(wild, base);
@@ -312,7 +314,7 @@ export class Lab {
       if (free) { a.set(at.x + Math.cos(way) * r, at.y + Math.sin(way) * r, 0.12); b.set(at.x + Math.cos(way + 0.4) * (r + far), at.y + Math.sin(way + 0.4) * (r + far), 0.12); free.strike(a, b, t, 0.1 + 0.1 * this.rng.next(), { thick: 0.22 + 0.2 * force, wild: 1.5, power: 0.8, twigs: 1 }); }
     }
     // A hole throws them all over the room.
-    const hole = pop && t - pop.at < 0.6 ? { ...pop, r: 0.55 } : run.loads.length && t > run.doneAt + WARPS && t < run.doneAt + WARPS + 0.55 ? { x: RING.x, y: RING.y - 0.35, r: 0.8 } : null;
+    const hole = pop && t - pop.at < 0.6 ? { ...pop, r: 0.36 } : run.loads.length && t > run.doneAt + WARPS && t < run.doneAt + WARPS + 0.55 ? { x: RING.x, y: RING.y - 0.35, r: 0.8 } : null;
     if (hole && !still) for (const q of bolts.slice(5)) if (!q.busy) { const way = this.rng.next() * 6.283, far = 0.35 + 0.7 * this.rng.next(); a.set(hole.x + Math.cos(way) * hole.r, hole.y + Math.sin(way) * hole.r, 0.3); b.set(hole.x + Math.cos(way + 0.5) * (hole.r + far), hole.y + Math.sin(way + 0.5) * (hole.r + far), 0.3); q.strike(a, b, t, 0.13 + 0.16 * this.rng.next(), { thick: 0.42, wild: 1.5, power: 1, twigs: 2 }); }
     for (const q of bolts) q.update(t);
   }
@@ -334,7 +336,7 @@ export class Lab {
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
-    this.bits.visible = this.pod.visible = true; this.pod.position.set(PANE.x, PANE.y, BACK - 1.1);
+    this.bits.visible = this.pod.visible = true; for (const o of this.torn) o.visible = true; this.pod.position.set(PANE.x, PANE.y, BACK - 1.1);
     this.holes.forEach((h, i) => h.set(0.2 * i, 2, 0.2, 0.1, 0, 0, 0)); this.heart.set(RING.x, RING.y, INTO, 0.1, 0, 0, 0); this.drop.set(0, 2, DEEP, 0.1, 0, 0, 0);
     this.bolts[0].strike(new T.Vector3(-0.5, 1, 0.2), new T.Vector3(0.5, 1, 0.2), 0, 1);
     this.litter.clear(); this.things.clear(); for (const m of Object.values(this.models)) this.litter.add(m.clone());
@@ -381,10 +383,10 @@ export class Lab {
     add(mergeGeometries(glow2)!, new T.MeshBasicMaterial({ color: new T.Color(0.55, 0.16, 1.7) }), scene, false); glow2.length = 0;
     // The console's screen: a line that would rather not be measured.
     const screen = new T.MeshBasicNodeMaterial(), u = uv(), wave = u.x.mul(24).add(this.age.mul(7)).sin().mul(0.1).add(u.x.mul(57).sub(this.age.mul(13)).sin().mul(0.07)).mul(this.stir.mul(1.7)), dots = smoothstep(0.06, 0.02, u.mul(vec2(10, 5)).fract().sub(0.5).abs().x.min(u.mul(vec2(10, 5)).fract().sub(0.5).abs().y));
-    screen.colorNode = vec3(0.012, 0.02, 0.045).add(vec3(0.03, 0.06, 0.12).mul(dots)).add(vec3(0.9, 0.5, 3).mul(smoothstep(0.045, 0.008, u.y.sub(0.5).sub(wave).abs()))).add(vec3(2.4, 0.2, 0.1).mul(this.alarm).mul(0.4));
+    screen.colorNode = vec3(0.012, 0.02, 0.045).add(vec3(0.03, 0.06, 0.12).mul(dots)).add(vec3(0.9, 0.5, 3).mul(smoothstep(0.045, 0.008, u.y.sub(0.5).sub(wave).abs()))).add(vec3(2, 1.4, 0.2).mul(this.alarm).mul(0.4));
     add(new T.PlaneGeometry(0.57, 0.31).translate(1.02, 1.17, -1.468), screen, scene, false);
-    // Lights that turn red before the ship fires.
-    const dome = new T.MeshStandardNodeMaterial({ color: 0x7a1510, roughness: 0.3 }); dome.emissiveNode = vec3(5, 0.5, 0.16).mul(this.alarm).add(vec3(0.12, 0.01, 0.005));
+    // Lights that blink before the ship fires. Yellow: red is for the fluid.
+    const dome = new T.MeshStandardNodeMaterial({ color: 0x9a6a10, roughness: 0.3 }); dome.emissiveNode = vec3(5, 3.4, 0.5).mul(this.alarm).add(vec3(0.1, 0.06, 0.005));
     add(mergeGeometries([-1, 1].map((s) => bare(new T.SphereGeometry(0.06, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.3, 1)).rotateX(Math.PI).translate(s * 1.02, CEILING - 0.04, -0.7)))!, dome, scene, false);
     // Earlier work: half a chair, and somebody's boots.
     const chair = assemble(k, { orange: [block(0, 0, 0, 0.4, 0.04, 0.4, 0.015), block(0, 0.32, -0.21, 0.38, 0.3, 0.035, 0.015)], steel: [bar([0, 0, 0], [0, -0.26, 0], 0.024), ...[0, 1, 2, 3, 4].flatMap((i) => { const x = Math.cos(i * 1.257) * 0.24, z = Math.sin(i * 1.257) * 0.24; return [bar([0, -0.26, 0], [x, -0.32, z], 0.016), bare(new T.SphereGeometry(0.028, 12, 8)).translate(x, -0.35, z)]; }), ...[-0.1, 0.1].map((x) => bar([x, 0, -0.2], [x, 0.22, -0.225], 0.012))] });
@@ -393,7 +395,7 @@ export class Lab {
     for (const s of [-1, 1]) { const b = this.models.boot.clone(); b.scale.setScalar(1.3); b.position.set(s * 0.095, -0.06, 0.05); b.rotation.y = -Math.PI / 2 + s * 0.35; legs.add(b); }
     legs.position.set(0.02, CEILING - 0.29, -1.3); legs.rotation.set(0.12, 0.5, 0.06); scene.add(legs);
     // What a pod looks like from here.
-    this.pod.add(assemble(k, { blued: [lathe([[0, -0.36], [0.07, -0.34], [0.13, -0.22], [0.14, 0.2], [0.11, 0.28], [0, 0.29]], 24)], dark: [lathe([[0.142, 0.02], [0.15, 0.03], [0.15, 0.09], [0.142, 0.1]], 24), ...[0, 1, 2, 3].map((i) => block(0.15, 0.2, 0, 0.05, 0.22, 0.02, 0.005).rotateY((i * Math.PI) / 2))] }));
+    this.pod.add(assemble(k, { yellow: [lathe([[0.139, -0.16], [0.146, -0.155], [0.146, -0.09], [0.139, -0.085]], 24)], mid: [lathe([[0, -0.36], [0.07, -0.34], [0.13, -0.22], [0.14, 0.2], [0.11, 0.28], [0, 0.29]], 24)], dark: [lathe([[0.142, 0.02], [0.15, 0.03], [0.15, 0.09], [0.142, 0.1]], 24), ...[0, 1, 2, 3].map((i) => block(0.15, 0.2, 0, 0.05, 0.22, 0.02, 0.005).rotateY((i * Math.PI) / 2))] }));
     const trail = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide }), w = uv(); trail.colorNode = vec3(1.5, 0.5, 4.2).mul(smoothstep(1, 0, w.y).pow(1.6)).mul(smoothstep(0.5, 0.1, w.x.sub(0.5).abs()));
     const tail = add(new T.PlaneGeometry(0.34, 1.5).translate(0, 0.9, 0), trail, this.pod, false); add(tail.geometry.clone().rotateY(Math.PI / 2), trail, this.pod, false);
     this.pod.visible = false; scene.add(this.pod);
@@ -455,6 +457,14 @@ export class Lab {
     this.add(mergeGeometries([bare(new T.TorusGeometry(0.082, 0.034, 10, 28)).rotateX(Math.PI / 2).scale(1.05, 0.95, 0.95).translate(0, -0.035, -0.006), block(0.045, -0.15, -0.165, 0.07, 0.24, 0.022, 0.008)])!, finish(0xb5452e, { rough: 0.9, metal: 0, worn: 0 }), mate.head).castShadow = false;
     for (const p of [lead, mate]) p.glove(blue);
     scene.add(lead.body, mate.body);
+    // The plate he came through, bent out of the way in long teeth.
+    const teeth: number[] = [], sheet = new T.MeshStandardMaterial({ color: 0x4a525a, roughness: 0.45, metalness: 0.4, side: T.DoubleSide, flatShading: true });
+    for (let i = 0; i < 13; i++) {
+      const at = (f: number, r: number, up: number) => { const a = ((i + f) / 13) * Math.PI * 2; return [Math.cos(a) * r * 1.12, up, Math.sin(a) * r * 0.95]; }, long = 0.07 + 0.09 * chance(i * 5.3), l = at(0, 0.335, 0.004), r = at(1, 0.335, 0.004), ml = at(0.08, 0.27, 0.05), mr = at(0.92, 0.27, 0.05), tip = at(0.5 + 0.5 * (chance(i) - 0.5), 0.4 + 0.3 * long, 0.03 + long * 0.8);
+      teeth.push(...l, ...ml, ...r, ...r, ...ml, ...mr, ...ml, ...tip, ...mr);
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(teeth, 3)); g.computeVertexNormals();
+    for (const [i, [x, y, roll]] of ([[STANDS[1].x, CEILING, Math.PI], [LEFT, STANDS[2].y, -Math.PI / 2], [STANDS[3].x, 0.002, 0]] as const).entries()) { const o = this.add(g, sheet, scene); o.position.set(x, y, STANDS[i + 1].z); o.rotation.z = roll; o.visible = false; this.torn.push(o); }
   }
 
   /** The notices. */
@@ -477,4 +487,4 @@ export class Lab {
 }
 const UP = new T.Vector3(0, 1, 0), TURN = new T.Quaternion(), glow2: T.BufferGeometry[] = [];
 /** What sneezes. */
-const NOSE: [number, number, number][] = [[-0.7, 1.6, -0.45], [0.5, 3, -0.45], [-0.66, 2.3, -0.45], [-0.2, 1, -0.28]];
+const NOSE: [number, number, number][] = [[-0.64, 1.6, -0.45], [0.5, 3, -0.7], [-0.66, 2.3, -0.45], [-0.2, 1, -0.28]];

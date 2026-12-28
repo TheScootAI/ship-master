@@ -186,6 +186,7 @@ describe('pods', () => {
   it('launches for supplies and lands after the fall time', () => {
     const g = gameAsking('reinforce');
     while (g.drops.length || g.leaving || g.away) g.advance(0.1); // from the calls before this one, and an extraction if it is time for that
+    g.spent = []; // no Eagle to load after this call, which would take longer than the fall
     const { x, id } = g.active;
     finish(g);
     const drop = g.drops.find((d) => d.requestId === id)!;
