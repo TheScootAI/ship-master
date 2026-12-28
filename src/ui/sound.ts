@@ -357,6 +357,25 @@ export function dynamo(on: boolean, pace: number, bubble: number, heat: number):
   pedalling.wail.gain.setTargetAtTime(loud * Math.max(0, heat - 0.4) * 0.11, t, 0.05);
 }
 
+let grinding: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode; groan: OscillatorNode; moan: GainNode; tick: OscillatorNode } | null = null;
+/** A stiff bearing that somebody pushes around. Call it all the time. `speed` is in radians a second, and `loose` goes from 0 to 1: the looser it is, the less it groans. */
+export function grind(on: boolean, speed: number, loose: number): void {
+  if (!ctx || (!on && !grinding)) return;
+  if (!grinding || grinding.ctx !== ctx) {
+    const c = ctx, level = c.createGain(), filter = c.createBiquadFilter(), moan = c.createGain(), low = c.createBiquadFilter(), groan = c.createOscillator(), wave = c.createGain(), depth = c.createGain(), tick = c.createOscillator(), noise = c.createBufferSource(), buffer = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    noise.buffer = buffer; noise.loop = true; level.gain.value = moan.gain.value = 0; filter.type = 'bandpass'; filter.Q.value = 1.4; low.type = 'lowpass'; low.frequency.value = 700; wave.gain.value = 0.55; depth.gain.value = 0.45;
+    groan.type = 'sawtooth'; tick.type = 'square'; tick.connect(depth).connect(wave.gain);
+    noise.connect(filter).connect(wave).connect(level).connect(out); groan.connect(low).connect(moan).connect(out);
+    for (const o of [noise, groan, tick]) o.start();
+    grinding = { ctx, level, filter, groan, moan, tick };
+  }
+  const t = ctx.currentTime, loud = on && !muted ? Math.min(1, speed / 0.8) : 0, g = grinding;
+  g.level.gain.setTargetAtTime(loud * 0.2, t, 0.05); g.filter.frequency.setTargetAtTime(260 + speed * 190, t, 0.06);
+  g.tick.frequency.setTargetAtTime(1 + speed * 4.8, t, 0.05); // a tooth at a time
+  g.moan.gain.setTargetAtTime(loud * 0.075 * (1 - loose * 0.85), t, 0.06); g.groan.frequency.setTargetAtTime(58 + speed * 26 + loose * 22, t, 0.12);
+}
+
 let fizzing: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode } | null = null;
 /** The burning fuse. Call it all the time. `burned` goes from 0 to 1, and it hisses higher and louder as it gets near. */
 export function fizz(on: boolean, burned: number): void {
@@ -940,6 +959,34 @@ export function play(e: GameEvent, step = 0): void {
     case 'drop-pop': rush(180, 7000, 0, 0.16, 0.7); tone(60, 24, 0.12, 1.1, 'square', 0.36); rush(3600, 60, 0.13, 1.1, 0.95); tone(1900, 70, 0.1, 0.5, 'sawtooth', 0.2); tone(70, 900, 0.56, 0.16, 'sine', 0.26); return tone(300, 180, 0.74, 0.2, 'triangle', 0.16);
     case 'fluid-pour': return tone(700, 150, 0, 0.9, 'sine', 0.12);
     case 'fluid-in': rush(1400, 120, 0, 0.3, 0.5); tone(98, 60, 0, 0.35, 'triangle', 0.34); return [440, 554, 659].slice(0, step + 1).forEach((f, i) => tone(f, f, 0.08 + i * 0.09, 0.3, 'triangle', 0.14));
+    case 'cutout-up': clang(300, 0.3, 0.07); rush(900, 300, 0, 0.3, 0.2); return tone(330, 330, 0, 0.1, 'square', 0.045);
+    case 'hmg-fire': rush(2300, 130, 0, 0.1, 0.42); return tone(118, 48, 0, 0.09, 'square', 0.2);
+    case 'cutout-down': { const f = 392 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26][Math.min(11, step - 1)] / 12); rush(1300, 110, 0.05, 0.2, 0.6); tone(150, 60, 0.12, 0.16, 'square', 0.2); return tone(f, f, 0.02, 0.2, 'triangle', 0.15); } // flat on its back
+    case 'cutout-paint': rush(700, 2600, 0, 0.16, 0.35); tone(520, 120, 0.1, 0.22, 'sine', 0.24); return [0.16, 0.24, 0.33].forEach((t) => rush(1200, 400, t, 0.06, 0.3)); // splat
+    case 'dizzy': return [0, 0.16, 0.32].forEach((t, i) => tone(740 - i * 60, 880 - i * 60, t, 0.14, 'triangle', 0.11));
+    case 'dizzy-fall': [1047, 880, 988, 831, 932].forEach((f, i) => tone(f, f * 0.96, 0.3 + i * 0.13, 0.13, 'triangle', 0.09)); tone(110, 44, 0.22, 0.22, 'square', 0.24); return rush(700, 90, 0.22, 0.2, 0.6); // and birds
+    case 'spin-looser': clang(520 + step * 90, 0, 0.08); return tone(196 * 2 ** (step / 6), 220 * 2 ** (step / 6), 0, 0.2, 'triangle', 0.13);
+    case 'spin-done': return [392, 523, 659, 784].forEach((f, i) => tone(f, f, i * 0.09, 0.26, 'triangle', 0.14));
+    case 'gun-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'bricks-drop': clang(620, 0, 0.09); return rush(1800, 600, 0, 0.12, 0.2);
+    case 'bricks-land': rush(1500, 90, 0, 0.22, 0.75); tone(104, 52, 0, 0.18, 'square', 0.26); return rush(3400, 900, 0.03, 0.12, 0.25);
+    case 'bricks-break': rush(4200, 700, 0.05, 0.16, 0.4); return [0.28, 0.36, 0.47, 0.61].forEach((t, i) => { rush(1700 - i * 200, 160, t, 0.07, 0.4 - i * 0.07); tone(240 - i * 25, 120, t, 0.05, 'square', 0.09); }); // and they hit the floor one by one
+    case 'bricks-perfect': { rush(1500, 90, 0, 0.18, 0.6); tone(104, 52, 0, 0.16, 'square', 0.22); const f = 523 * 2 ** ([0, 2, 4, 7, 9, 12, 14][Math.min(6, step - 1)] / 12); return [1, 1.5].forEach((k, i) => tone(f * k, f * k, 0.03 + i * 0.07, 0.3, 'triangle', 0.15)); }
+    case 'bricks-miss': tone(300, 90, 0, 0.4, 'sawtooth', 0.1); return [0.3, 0.36, 0.41, 0.5, 0.62].forEach((t) => rush(1500, 120, t, 0.1, 0.5));
+    case 'launcher-on': clang(170, 0, 0.2); rush(2200, 90, 0, 0.2, 0.6); return [523, 659, 784].forEach((f, i) => tone(f, f, 0.12 + i * 0.08, 0.24, 'triangle', 0.14));
+    case 'launcher-miss': [0.32, 0.5, 0.62].forEach((t, i) => clang(230 - i * 30, t, 0.2 - i * 0.05)); return tone(260, 90, 0, 0.36, 'sawtooth', 0.1);
+    case 'wall-test': [0.95, 1.23, 1.39].forEach((t, i) => { clang(880 - i * 60, t, 0.13 - i * 0.03); rush(1900, 400, t, 0.05, 0.3 - i * 0.07); }); return [1.0, 1.24, 1.42, 1.56, 1.68, 1.78, 1.87, 1.94].forEach((t) => tone(1568, 1568, t, 0.05, 'square', 0.055)); // it bounces, and then it only ticks
+    case 'wall-bang': rush(2800, 34, 0, 1.3, 1); tone(84, 22, 0, 1, 'square', 0.46); rush(1100, 40, 0.1, 1.1, 0.7); return tone(3800, 3700, 0.15, 1.3, 'sine', 0.025); // and then the ears ring
+    case 'wall-down': rush(240, 90, 0, 1, 0.5); tone(70, 44, 0, 1.05, 'sawtooth', 0.12); clang(140, 1.02, 0.14); return step >= 4 ? [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 1.05 + i * 0.09, 0.26, 'triangle', 0.14)) : [1.5, 1.66, 2, 2.14].forEach((t, i) => rush(820 - i * 60, 260, t, 0.1, 0.3)); // somebody coughs
+    case 'wall-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'tank-up': rush(900, 300, 0, 0.2, 0.22); clang(260, 0.36, 0.08); return tone(180, 150, 0.36, 0.12, 'square', 0.1);
+    case 'spring-back': return clang(420, 0, 0.05);
+    case 'fling': { [0, 0.07, 0.14, 0.21, 0.28].forEach((t, i) => tone(150 + (i % 2) * 70 - i * 8, 120, t, 0.09, 'sawtooth', 0.16 - i * 0.026)); rush(500, 3000, 0, 0.35, 0.5); const f = 560 + (step % 5) * 60; tone(f, f * 1.5, 0.1, 0.22, 'triangle', 0.13); return tone(f * 1.5, f * 0.55, 0.32, 0.75, 'triangle', 0.1); } // boing, and somebody finds out how far it is
+    case 'tank-down': { const f = 392 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, step - 1)] / 12); rush(4600, 500, 0, 0.16, 0.9); rush(1600, 120, 0.03, 0.2, 0.7); tone(170, 60, 0, 0.14, 'square', 0.24); [0.16, 0.22, 0.31].forEach((t, i) => rush(2600 - i * 500, 900, t, 0.05, 0.25)); rush(900, 60, 0.5, 0.24, 0.7); return [1, 1.25, 1.5].forEach((k, i) => tone(f * k, f * k, 0.06 + i * 0.06, 0.2, 'triangle', 0.12)); } // plywood, and then the floor
+    case 'fling-miss': rush(700, 80, 0, 0.18, 0.7); tone(120, 50, 0, 0.14, 'square', 0.2); return rush(2400, 700, 0.12, 0.45, 0.22); // and the rest of the way on the belly
+    case 'volunteer-on': return [0, 0.08].forEach((t) => clang(300, t, 0.05));
+    case 'fling-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'fling-done': return [392, 523, 659, 784].forEach((f, i) => tone(f, f, i * 0.09, 0.26, 'triangle', 0.14));
     case 'sneeze-coming': return rush(500, 2600, 0.1, 0.9, 0.12);
     case 'sneeze': return achoo();
     case 'guns-coming': return [0, 0.3, 0.6, 0.9].forEach((t) => tone(t % 0.6 ? 494 : 622, t % 0.6 ? 494 : 622, t, 0.24, 'square', 0.09));

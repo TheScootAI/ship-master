@@ -60,6 +60,9 @@ const PLAN: [string, string, string, number][] = [
   ['MD-I4 Incendiary Mines', 'blue', '↓←←↓', 120],
   ['MD-8 Gas Mines', 'blue', '↓←←→', 120],
   ['MD-17 Anti-Tank Mines', 'blue', '↓←↑↑', 120],
+  ['E/MG-101 HMG Emplacement', 'blue', '↓↑←→→←', 180], // not in the plan: from the Helldivers Wiki, like the next two
+  ['E/GL-21 Grenadier Battlement', 'blue', '↓→↓←→', 120],
+  ['E/AT-12 Anti-Tank Emplacement', 'blue', '↓↑←→→→', 180],
 ];
 
 /** How many calls it takes until everything was asked for, with only one of the exosuits, one of the FRVs and one of the tanks. */
@@ -93,7 +96,7 @@ describe('stratagem data', () => {
     'reinforce', 'resupply', 'hellbomb',
     'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
     'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
-    'shield', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines',
+    'hmg', 'shield', 'sentry', 'tesla', 'battlement', 'mines', 'incendiary', 'gasmines', 'tankmines', 'antitank',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
     const s = decode([...code].map((c) => A[c]))!;

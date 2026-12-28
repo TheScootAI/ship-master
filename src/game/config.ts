@@ -1,4 +1,5 @@
 import type { ShockKind } from './fluid';
+import type { CutOut } from './spin';
 // Every tuning number from the plan's Difficulty table lives here.
 import { Rng } from './rng';
 import type { Tempo } from './beat';
@@ -509,6 +510,40 @@ export const FLUID: Record<DifficultyId, { seconds: number; rises: number; calms
   recruit: { seconds: Infinity, rises: 0.75, calms: 0.5, stirs: 0.15, shocked: 0.2, pulls: 1.5, floats: [0, 2, 3], shocks: [[], ['sneeze'], ['guns']], warns: 1.9, kick: 1.2 },
   standard: { seconds: 30, rises: 1.15, calms: 0.42, stirs: 0.3, shocked: 0.24, pulls: 3, floats: [1, 3, 4], shocks: [['sneeze'], ['guns'], ['sneeze', 'guns']], warns: 1.3, kick: 1.75 },
   veteran: { seconds: 27, rises: 1.35, calms: 0.45, stirs: 0.36, shocked: 0.33, pulls: 4, floats: [2, 4, 5], shocks: [['sneeze'], ['guns', 'sneeze'], ['sneeze', 'guns']], warns: 1.05, kick: 2 },
+};
+
+/**
+ * Breaking in an HMG Emplacement: seconds until the pod leaves (Recruit has no clock), how fast somebody can push it
+ * around (radians a second, stiff and then broken in) and how many times around that takes, how many times around the
+ * same way makes them dizzy, how far off the gunner still fires (radians). Then the cut-outs: which ones come, how long
+ * after each other, how long they roll, how many of them circle, and whether they are polite and wait instead of squirting paint.
+ */
+export const SPIN: Record<DifficultyId, { seconds: number; speed: [number, number]; turns: number; dizzy: number; cone: number; cutouts: CutOut[]; every: number; rolls: number; circle: number; waits: boolean }> = {
+  recruit: { seconds: Infinity, speed: [1.25, 2.5], turns: 3.5, dizzy: 1.2, cone: 0.17, cutouts: ['trooper', 'trooper', 'devastator', 'trooper', 'berserker', 'trooper', 'hulk'], every: 2.6, rolls: 11, circle: 0, waits: true },
+  standard: { seconds: 34, speed: [1.1, 2.6], turns: 4.5, dizzy: 0.82, cone: 0.13, cutouts: ['trooper', 'trooper', 'devastator', 'trooper', 'berserker', 'devastator', 'trooper', 'trooper', 'berserker', 'hulk'], every: 2.7, rolls: 7.6, circle: 2, waits: false },
+  veteran: { seconds: 30, speed: [1.1, 2.7], turns: 5, dizzy: 0.9, cone: 0.11, cutouts: ['trooper', 'devastator', 'berserker', 'trooper', 'devastator', 'berserker', 'trooper', 'hulk', 'berserker', 'trooper', 'devastator', 'hulk'], every: 2.1, rolls: 6.2, circle: 4, waits: false },
+};
+
+/**
+ * Building a Grenadier Battlement: seconds until somebody throws a grenade at it (Recruit has no clock), how fast the
+ * crane swings (radians a second, the first course and how much more with each one), how far it goes (meters), and how
+ * far off a course may land and still be perfect. Whether the crane shows where the bricks will come down.
+ */
+export const STACK: Record<DifficultyId, { seconds: number; swing: [number, number]; reach: number; perfect: number; guide: boolean }> = {
+  recruit: { seconds: Infinity, swing: [1.15, 0.08], reach: 1, perfect: 0.11, guide: true },
+  standard: { seconds: 28, swing: [1.6, 0.12], reach: 1.15, perfect: 0.075, guide: true },
+  veteran: { seconds: 22, swing: [2.05, 0.15], reach: 1.3, perfect: 0.055, guide: false },
+};
+
+/**
+ * Testing the spring of an Anti-Tank Emplacement: seconds until the pod leaves (Recruit has no clock), how many plywood
+ * tanks there are and how many stand up at once, how fast the ones that drive go (meters a second) and how many of all
+ * do, how far off a volunteer still goes through one (meters, sideways and ahead), and how much of the way is shown.
+ */
+export const FLING: Record<DifficultyId, { seconds: number; tanks: number; up: number; speed: number; drive: number; near: [number, number]; shows: 'all' | 'spot' | 'start' }> = {
+  recruit: { seconds: Infinity, tanks: 5, up: 2, speed: 0.6, drive: 1, near: [1.7, 2.8], shows: 'all' },
+  standard: { seconds: 32, tanks: 7, up: 2, speed: 1.15, drive: 4, near: [1.45, 2.3], shows: 'spot' },
+  veteran: { seconds: 28, tanks: 8, up: 3, speed: 1.6, drive: 6, near: [1.35, 2], shows: 'start' },
 };
 
 /** A squad has done its job, and wants to go home, after this many calls. */

@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, race, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
+// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, stack, fling, race, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, stack, fling, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -17,7 +17,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips'].includes(process.argv[2]
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['antitank', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -98,6 +98,21 @@ async function sniff(page) {
     stink.step = () => Array.from({ length: 8 }, play).flat();
   });
 }
+/** Pushes the gun around by itself. Recruit's bots wait for that. */
+async function pushAround(page) {
+  await page.waitForFunction(() => window.turnstile?.spin);
+  await page.evaluate(() => { const { spin } = window.turnstile, step = spin.step.bind(spin); const play = () => { const c = spin.standing[0]; if (c) { spin.spun = 0; spin.push(Math.max(-0.4, Math.min(0.4, Math.atan2(Math.sin(c.angle - spin.aim), Math.cos(c.angle - spin.aim)))) - spin.lead); } return step(); }; spin.step = () => Array.from({ length: 8 }, play).flat(); });
+}
+/** Lays the bricks by itself. The crane swings until somebody taps. */
+async function lay(page) {
+  await page.waitForFunction(() => window.mason?.stack);
+  await page.evaluate(() => { const { stack } = window.mason, step = stack.step.bind(stack); const play = () => { if (stack.loaded && Math.abs(stack.x - (stack.under.from + stack.under.to) / 2) < 0.06) stack.drop(); return step(); }; stack.step = () => Array.from({ length: 6 }, play).flat(); });
+}
+/** Flings the volunteers by itself. The tanks stay up until somebody goes through them. */
+async function fling(page) {
+  await page.waitForFunction(() => window.catapult?.fling);
+  await page.evaluate(() => { const { fling: f } = window.catapult, step = f.step.bind(f); const play = () => { const q = f.standing.find((a) => !f.inAir.some((b) => Math.abs(b.z - a.z) < 2)); if (f.loaded && q) { q.speed = 0; const d = Math.hypot(q.x, q.z); f.draw((d - 6) / 25, Math.atan2(q.x, q.z) / 0.2); f.release(); } return step(); }; f.step = () => Array.from({ length: 8 }, play).flat(); });
+}
 /** Carries dark fluid by itself, from the barrel to the ring at a walk. Recruit waits for that as well. */
 async function carry(page) {
   await page.waitForFunction(() => window.warping?.fluid);
@@ -161,7 +176,7 @@ async function perform(page) {
   });
 }
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'antitank') await fling(page); if (job === 'battlement') await lay(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -1760,6 +1775,160 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fluid') && (!
   assert.deepEqual(page.errors, []);
   await shot('sheet');
   console.log(`ok  fluid ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
+// 3m2. Breaking in a gun: a real finger circles around it, and then somewhere else on the glass, until nothing stands.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('spin') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}spin-${w}x${h}`;
+  await page.play('hmg');
+  // The test hands out the time, as with the bicycle. tests/spin.test.ts covers the clock.
+  await page.waitForFunction(() => window.turnstile?.spin, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const { spin } = window.turnstile, step = spin.step.bind(spin);
+    let ticks = 0, until = null;
+    const when = { up: (s) => s.time > 1.9, shooting: (s) => s.target, fallen: (s) => s.falls && s.time > s.fellAt + 0.9, risen: (s) => !s.fallen, told: (s) => s.ended && s.time > s.doneAt + 2.5, gone: (s) => s.over };
+    spin.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 40 && !until?.(spin); n++, ticks--) seen.push(...step()); if (until?.(spin)) ticks = 0; return seen; };
+    window.give = (n) => { until = null; ticks = n; };
+    window.go = (what) => { until = when[what]; ticks = 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const settle = async () => { await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await settle(); };
+  const give = async (n) => { await page.evaluate((k) => window.give(k), n); await page.waitForFunction(() => window.still()); };
+  const state = () => page.evaluate(() => { const { spin: s, rotunda: r } = window.turnstile, c = [...s.standing].sort((a, b) => b.near - a.near)[0]; return { aim: s.aim, to: c?.angle ?? null, target: !!s.target, down: s.down, total: s.total, falls: s.falls, lead: s.lead, spun: s.spun, done: s.phase === 'done', loose: s.loose, mid: r.toPage(0, 0, 0.9), hint: document.querySelector('.spinning .advice').textContent }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
+  await go('up');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.spinning')).opacity === '1', null, { timeout: 60000 });
+  let s = await state();
+  assert.match(s.hint, /Circle your finger/);
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.spinning ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { rotunda: r } = window.turnstile, sides = [r.toPage(-Math.PI / 2, 2.6), r.toPage(Math.PI / 2, 2.6)];
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (sides[0].x < 0 || sides[1].x > innerWidth) && 'the ring does not fit', r.toPage(0, 6.5).y < top.bottom && 'the far end is behind the bar', r.toPage(Math.PI, 3.5).y > low.top && 'the near end is behind the gauges', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways',
+      [...document.querySelectorAll('.spinning .gauge')].some((e) => e.scrollWidth > e.clientWidth + 1) && 'words do not fit', (getComputedStyle(document.querySelector('.bench.spinning .clock')).display === 'none') === window.turnstile.spin.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []); await shot('start');
+  // Small circles with a thumb, low on the glass and nowhere near the gun. Always the same way around, until it is too much.
+  let at = 0; const thumb = () => [w * 0.7 + 42 * Math.cos(at), h * 0.8 + 42 * Math.sin(at)];
+  await page.touch('touchStart', [thumb()]);
+  for (let i = 0; i < 160 && !(s = await state()).falls; i++) { at += 0.8; await page.touch('touchMove', [thumb()]); await give(24); if (i === 5) { s = await state(); assert.ok(s.aim > 0.5, `a thumb low on the glass should turn it: ${s.aim}`); } }
+  await page.touch('touchEnd', []);
+  assert.equal(s.falls, 1, 'around and around should make one fall over');
+  await go('fallen'); await shot('fallen'); assert.match((await state()).hint, /Too dizzy/); await go('risen');
+  // And now around the gun, to whatever is nearest, and back again when it gets too much.
+  s = await state(); at = s.aim; const ring = () => [s.mid.x + w * 0.33 * Math.sin(at), s.mid.y - w * 0.27 * Math.cos(at)]; let seen = false;
+  await page.touch('touchStart', [ring()]);
+  for (let i = 0; i < 200 && s.down < 3; i++) {
+    let off = s.to === null ? 0 : Math.atan2(Math.sin(s.to - s.aim), Math.cos(s.to - s.aim));
+    if (Math.abs(off) > 0.3 && Math.abs(s.spun + off / 7.5) > 0.93) off -= Math.sign(off) * 2 * Math.PI;
+    at += Math.max(-0.6, Math.min(0.6, off)) - s.lead;
+    await page.touch('touchMove', [ring()]); await give(14); s = await state();
+    if (s.target && !seen && s.down > 1) { seen = true; await frames(); await shot('fire'); }
+  }
+  await page.touch('touchEnd', []);
+  assert.ok(s.down >= 3, `only ${s.down} down`); assert.equal(s.falls, 1, 'a careful finger should not make one fall over');
+  await pushAround(page); // the rest of them are no different
+  await go('told'); await page.waitForSelector('.spinning .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.spinning .verdict').innerText();
+  assert.match(verdict, /Now it takes/); // how many it missed while somebody lay on the floor is luck
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /of \d+ bots, once around in .* dizzy once/);
+  assert.deepEqual(page.errors, []);
+  await shot('sheet');
+  console.log(`ok  spin ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
+// 3m3. Laying bricks: real taps, one of them much too late, and then a grenade.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('stack') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}stack-${w}x${h}`;
+  await page.play('battlement');
+  // The test hands out the time, as with the bicycle. tests/stack.test.ts covers the clock.
+  await page.waitForFunction(() => window.mason?.stack, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const { stack } = window.mason, step = stack.step.bind(stack);
+    let ticks = 0, until = null;
+    const mid = (s) => (s.under.from + s.under.to) / 2;
+    const when = { up: (s) => s.time > 1.5, over: (s, off) => s.loaded && Math.abs(s.x - mid(s) - off) < 0.03, down: (s) => s.letGoAt === null, grenade: (s) => s.time > s.testAt + 1.2, bang: (s) => s.time > s.bangAt + 0.12, told: (s) => s.time > s.bangAt + 4.4, gone: (s) => s.over };
+    stack.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 90 && !until?.(stack); n++, ticks--) seen.push(...step()); if (until?.(stack)) ticks = 0; return seen; };
+    window.go = (what, off) => { until = (s) => when[what](s, off); ticks = 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const go = async (what, off) => { await page.evaluate(([a, b]) => window.go(a, b), [what, off]); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const state = () => page.evaluate(() => { const { stack: s } = window.mason; return { courses: s.courses.length, perfect: s.perfect, width: s.width, phase: s.phase, rubble: s.rubble.length, launcher: !!s.launcher?.stands, saved: s.result.saved, hint: document.querySelector('.stacking .advice').textContent }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
+  await go('up');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.stacking')).opacity === '1', null, { timeout: 60000 });
+  assert.match((await state()).hint, /Tap to drop/);
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.stacking ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { yard: y, stack } = window.mason;
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (y.toPage(-1.6, 0).x < 0 || y.toPage(1.6, 0).x > innerWidth) && 'the wall does not fit', y.toPage(0, 3.3).y < top.bottom && 'the crane is behind the bar', y.toPage(0, 0, 1.3).y > low.top && 'the grenade is behind the gauges', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.stacking .clock')).display === 'none') === stack.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []); await shot('start');
+  let i = 0; const spots = [[0.5, 0.5], [0.1, 0.9], [0.9, 0.3], [0.5, 0.95]];
+  const tap = async (off) => { await go('over', off); const [x, y] = spots[i++ % 4]; await page.touch('touchStart', [[w * x, h * y]]); await page.touch('touchEnd', []); await go('down'); };
+  await tap(0); let s = await state(); assert.equal(s.perfect, 1); assert.match(s.hint, /Perfect/);
+  await tap(0.5); s = await state(); assert.equal(s.rubble, 1); assert.match(s.hint, /broke off/); assert.ok(Math.abs(s.width - 2.5) < 0.08); await shot('broke');
+  while ((s = await state()).phase === 'bricks') await tap(0);
+  assert.equal(s.courses, 7); await go('over', 0.2); await shot('launcher'); await tap(0);
+  s = await state(); assert.ok(s.launcher); assert.equal(s.phase, 'test');
+  await go('grenade'); await shot('grenade'); await go('bang'); await shot('bang'); await go('told');
+  await page.waitForSelector('.stacking .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.stacking .verdict').innerText();
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /7 of 7 courses, 6 perfect, \d of 4 clean/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  stack ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
+// 3m4. The spring of the anti-tank gun: real pulls from different places on the glass, one of them much too short.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fling') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}fling-${w}x${h}`;
+  await page.play('antitank');
+  // The test hands out the time, as with the bicycle. tests/fling.test.ts covers the clock.
+  await page.waitForFunction(() => window.catapult?.fling, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const { fling } = window.catapult, step = fling.step.bind(fling);
+    let ticks = 0, until = null;
+    const when = { up: (f) => f.time > 1.9, ready: (f) => f.loaded && !f.inAir.length && f.standing.length && f.time > f.standing.at(-1).upAt + 0.5, air: (f) => f.inAir.length && f.time > f.inAir[0].lands - 0.35, landed: (f) => !f.inAir.length && f.time > f.flights.at(-1).lands + 0.15, told: (f) => f.ended && f.time > f.doneAt + 4.1, gone: (f) => f.over };
+    fling.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(fling); n++, ticks--) { for (const q of fling.tanks) q.speed = 0; seen.push(...step()); } if (until?.(fling)) ticks = 0; return seen; }; // leading them is what the tests of the rules do
+    window.go = (what) => { until = when[what]; ticks = 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const state = () => page.evaluate(() => { const { fling: f } = window.catapult, q = f.standing[0]; return { down: f.down, total: f.total, flung: f.flights.length, pull: f.pull, turn: f.turn, held: f.held, to: q && { pull: (Math.hypot(q.x, q.z) - 6) / 25, side: Math.atan2(q.x, q.z) / 0.2 }, band: getComputedStyle(document.querySelector('.flinging .band')).opacity, hint: document.querySelector('.flinging .advice').textContent }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
+  await go('up');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.flinging')).opacity === '1', null, { timeout: 60000 });
+  assert.match((await state()).hint, /Pull down, aim, and let go/);
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.flinging ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { gallery: g, fling } = window.catapult;
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', fling.tanks.some((q) => g.toPage(q.x - 1.2, 1, q.z).x < 0 || g.toPage(q.x + 1.2, 1, q.z).x > innerWidth) && 'a tank does not fit', g.toPage(0, 2.2, 29).y < top.bottom && 'the far end is behind the bar', g.toPage(0, 1, 0).y > low.top && 'the gun is behind the gauges', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.flinging .clock')).display === 'none') === fling.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []); await shot('start');
+  /** Down here, along to there, and up again. A pull that starts low has less room for the same. */
+  const pull = async (x, y, much, side, what) => {
+    const deep = Math.max(110, Math.min(h * 0.32, h - y - 24)), a = [x - side * w * 0.15, y + much * deep * 0.5], b = [x - side * w * 0.3, y + much * deep];
+    await page.touch('touchStart', [[x, y]]); await page.touch('touchMove', [a]); await page.touch('touchMove', [b]); await frames();
+    const s = await state(); assert.ok(s.held && Math.abs(s.pull - much) < 0.03, `pulled ${s.pull} and not ${much}`); assert.equal(s.band, '1'); if (what) await shot(what); await page.touch('touchEnd', []);
+  };
+  await go('ready'); await pull(w * 0.5, h * 0.3, 0.04, 0); assert.equal((await state()).flung, 0, 'a touch should fling nobody');
+  let s = await state(); await pull(w * 0.7, h * 0.35, Math.max(0.1, s.to.pull > 0.35 ? 0.1 : 0.8), 0); await go('landed'); s = await state(); assert.equal(s.flung, 1); assert.equal(s.down, 0); assert.match(s.hint, /Too short|Too far/);
+  for (let i = 0; s.down < 2 && i < 4; i++) { await go('ready'); s = await state(); await pull(w * [0.5, 0.45][i % 2], h * [0.3, 0.72][i % 2], s.to.pull, s.to.side, i ? null : 'aim'); if (!i) { await go('air'); await shot('air'); } await go('landed'); s = await state(); if (!i) { assert.match(s.hint, /Through it/); await shot('through'); } }
+  assert.equal(s.down, 2); assert.equal(s.flung, 3);
+  await fling(page); await go('told'); await page.waitForSelector('.flinging .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.flinging .verdict').innerText();
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /(\d) of \1 tanks, \d+ flung, record \d+ m/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  fling ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3n. The smoke desk: a real thumb rubs off the cobwebs and the dust, takes a wrong one down, puts it back, shakes one, and fires the smoke.

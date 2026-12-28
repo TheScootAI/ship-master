@@ -7,6 +7,7 @@ import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone'
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
 import { EmsRun } from './ems';
+import { FlingRun, type FlingEvent, type FlingResult } from './fling';
 import { FluidRun, type FluidEvent, type FluidResult } from './fluid';
 import { FlybyRun, type FlybyEvent, type FlybyResult } from './flyby';
 import { FrankRun, type FlightResult, type FrankEvent } from './frank';
@@ -21,6 +22,8 @@ import { MinesRun, type MinesEvent, type MinesResult } from './mines';
 import { PackRun, type PackEvent, type PackResult } from './pack';
 import type { PartKind } from './parts';
 import { PedalRun, type PedalEvent, type PedalResult } from './pedal';
+import { SpinRun, type SpinEvent, type SpinResult } from './spin';
+import { StackRun, type StackEvent, type StackResult } from './stack';
 import { StinkRun, type StinkEvent, type StinkResult } from './stink';
 import { RaceRun, type RaceEvent, type RaceResult } from './race';
 import { payFor, type Answer, type Pay } from './pay';
@@ -90,6 +93,9 @@ export interface Drop {
   dog: RaceResult | null;
   /** A Warp Pack: how its dark fluid went in. */
   fluid: FluidResult | null;
+  /** A heavy gun or a wall: how it was made ready. */
+  gun: SpinResult | FlingResult | null;
+  wall: StackResult | null;
 }
 
 const fleet = (fits: (m: Make) => boolean) => STRATAGEMS.map((s) => s.id).filter((id) => id in MAKES && fits(MAKES[id as keyof typeof MAKES]));
@@ -102,7 +108,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | StackEvent | FlingEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -128,6 +134,9 @@ export class Game {
     flyby: (g, diver, requestId) => g.startFlyby(diver, requestId),
     core: (g, diver, requestId) => g.startCore(diver, requestId),
     fluid: (g, diver, requestId) => g.startFluid(diver, requestId),
+    spin: (g, diver, requestId) => g.startSpin(diver, requestId),
+    stack: (g, diver, requestId) => g.startStack(diver, requestId),
+    fling: (g, diver, requestId) => g.startFling(diver, requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
     confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
   };
@@ -176,6 +185,15 @@ export class Game {
   /** The dark fluid on its way into a Warp Pack, if any. */
   fluid: FluidRun | null = null;
   lastFluid: (FluidResult & { requestId: number }) | null = null;
+  /** An HMG Emplacement being broken in, if any. */
+  spin: SpinRun | null = null;
+  lastSpin: (SpinResult & { requestId: number }) | null = null;
+  /** A Grenadier Battlement that is being built, if any. */
+  stack: StackRun | null = null;
+  lastStack: (StackResult & { requestId: number }) | null = null;
+  /** The spring of an Anti-Tank Emplacement being tested, if any. */
+  fling: FlingRun | null = null;
+  lastFling: (FlingResult & { requestId: number }) | null = null;
   /** The voting cards being cut up, if any. */
   confetti: ConfettiRun | null = null;
   lastConfetti: (ConfettiResult & { requestId: number }) | null = null;
@@ -260,7 +278,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.stack ?? this.fling ?? this.frank); }
 
   /** What wants to come between two calls: the squad that is done, or the Eagle with empty wings. Never both in a row. */
   private get due(): 'frank' | 'rearm' | null {
@@ -299,6 +317,9 @@ export class Game {
       else if (this.flyby) this.stepFlyby(this.flyby);
       else if (this.core) this.stepCore(this.core);
       else if (this.fluid) this.stepFluid(this.fluid);
+      else if (this.spin) this.stepSpin(this.spin);
+      else if (this.stack) this.stepStack(this.stack);
+      else if (this.fling) this.stepFling(this.fling);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.timeToGo) this.takeBreak();
       else {
@@ -357,7 +378,7 @@ export class Game {
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null };
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null };
     const bomb = EAGLES[stratagemId];
     if (this.miniGames && bomb) { this.spent = [...this.spent.filter((b) => b !== bomb), bomb]; this.homeAt = Math.max(this.homeAt, this.stats.calls + HOME_AFTER); }
     if (this.miniGames && Game.playable(sent)) Game.MINIGAMES[sent.minigame](this, r.diver, r.id, stratagemId);
@@ -583,6 +604,57 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastFluid.score);
+  }
+
+  private startSpin(diver: string, requestId: number): void {
+    this.lastSpin = null;
+    this.runFor = requestId;
+    this.spin = new SpinRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepSpin(spin: SpinRun): void {
+    for (const e of spin.step()) this.changed(e);
+    if (!spin.over) return;
+    this.lastSpin = { ...spin.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.gun = this.lastSpin;
+    this.spin = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastSpin.score);
+  }
+
+  private startStack(diver: string, requestId: number): void {
+    this.lastStack = null;
+    this.runFor = requestId;
+    this.stack = new StackRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepStack(stack: StackRun): void {
+    for (const e of stack.step()) this.changed(e);
+    if (!stack.over) return;
+    this.lastStack = { ...stack.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.wall = this.lastStack;
+    this.stack = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastStack.score);
+  }
+
+  private startFling(diver: string, requestId: number): void {
+    this.lastFling = null;
+    this.runFor = requestId;
+    this.fling = new FlingRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepFling(fling: FlingRun): void {
+    for (const e of fling.step()) this.changed(e);
+    if (!fling.over) return;
+    this.lastFling = { ...fling.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.gun = this.lastFling;
+    this.fling = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastFling.score);
   }
 
   private startConfetti(diver: string, requestId: number): void {
