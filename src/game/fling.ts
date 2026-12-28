@@ -98,6 +98,8 @@ export class FlingRun {
     if (!this.held) { this.held = true; this.events.push('spring-back'); }
     this.pull = Math.max(0, Math.min(1, pull)); this.turn = Math.max(-1, Math.min(1, side)) * TURN;
   }
+  /** Arrow keys that are held: x to the right, and y pulls. */
+  keys = { x: 0, y: 0 };
   /** Let go. Nobody flies if it was hardly pulled, or if nobody is on it yet. */
   release(): void {
     if (!this.held) return;
@@ -117,6 +119,7 @@ export class FlingRun {
     const dt = SHARED.tickSeconds, was = this.time;
     this.time += dt;
     const { time: t } = this, passed = (at: number) => was < at && t >= at;
+    if (this.keys.x || this.keys.y) this.draw(this.pull + this.keys.y * dt * 0.7, this.turn / TURN + this.keys.x * dt * 1.3);
     if (this.phase === 'fling' && t >= OPENS) {
       const last = this.tanks.at(-1), gone = Math.max(-9, ...this.tanks.map((q) => q.downAt ?? -9));
       if (this.tanks.length < this.plan.length && this.standing.length < this.rules.up && (!last || t > Math.max(last.upAt, gone) + 0.5)) this.raise();

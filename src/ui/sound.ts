@@ -977,6 +977,14 @@ export function play(e: GameEvent, step = 0): void {
     case 'wall-bang': rush(2800, 34, 0, 1.3, 1); tone(84, 22, 0, 1, 'square', 0.46); rush(1100, 40, 0.1, 1.1, 0.7); return tone(3800, 3700, 0.15, 1.3, 'sine', 0.025); // and then the ears ring
     case 'wall-down': rush(240, 90, 0, 1, 0.5); tone(70, 44, 0, 1.05, 'sawtooth', 0.12); clang(140, 1.02, 0.14); return step >= 4 ? [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 1.05 + i * 0.09, 0.26, 'triangle', 0.14)) : [1.5, 1.66, 2, 2.14].forEach((t, i) => rush(820 - i * 60, 260, t, 0.1, 0.3)); // somebody coughs
     case 'wall-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'tank-up': rush(900, 300, 0, 0.2, 0.22); clang(260, 0.36, 0.08); return tone(180, 150, 0.36, 0.12, 'square', 0.1);
+    case 'spring-back': return clang(420, 0, 0.05);
+    case 'fling': { [0, 0.07, 0.14, 0.21, 0.28].forEach((t, i) => tone(150 + (i % 2) * 70 - i * 8, 120, t, 0.09, 'sawtooth', 0.16 - i * 0.026)); rush(500, 3000, 0, 0.35, 0.5); const f = 560 + (step % 5) * 60; tone(f, f * 1.5, 0.1, 0.22, 'triangle', 0.13); return tone(f * 1.5, f * 0.55, 0.32, 0.75, 'triangle', 0.1); } // boing, and somebody finds out how far it is
+    case 'tank-down': { const f = 392 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, step - 1)] / 12); rush(4600, 500, 0, 0.16, 0.9); rush(1600, 120, 0.03, 0.2, 0.7); tone(170, 60, 0, 0.14, 'square', 0.24); [0.16, 0.22, 0.31].forEach((t, i) => rush(2600 - i * 500, 900, t, 0.05, 0.25)); rush(900, 60, 0.5, 0.24, 0.7); return [1, 1.25, 1.5].forEach((k, i) => tone(f * k, f * k, 0.06 + i * 0.06, 0.2, 'triangle', 0.12)); } // plywood, and then the floor
+    case 'fling-miss': rush(700, 80, 0, 0.18, 0.7); tone(120, 50, 0, 0.14, 'square', 0.2); return rush(2400, 700, 0.12, 0.45, 0.22); // and the rest of the way on the belly
+    case 'volunteer-on': return [0, 0.08].forEach((t) => clang(300, t, 0.05));
+    case 'fling-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'fling-done': return [392, 523, 659, 784].forEach((f, i) => tone(f, f, i * 0.09, 0.26, 'triangle', 0.14));
     case 'sneeze-coming': return rush(500, 2600, 0.1, 0.9, 0.12);
     case 'sneeze': return achoo();
     case 'guns-coming': return [0, 0.3, 0.6, 0.9].forEach((t) => tone(t % 0.6 ? 494 : 622, t % 0.6 ? 494 : 622, t, 0.24, 'square', 0.09));
