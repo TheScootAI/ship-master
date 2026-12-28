@@ -28,7 +28,7 @@ const DIVERS = {
     bubble: ['Oh, how cozy! Do wipe your feet, everyone.'], flicker: ['Um, I believe somebody stopped pedaling.'],
     wish: ['Excuse me! Miss Eagle! Might I make a request?'], flyby: ['Oh, bravo! Encore! Um, should we be shooting at something?'],
     confetti: ['Oh, marvelous. I believe I just caught my own vote.'],
-    plunge: ['I say, is it supposed to be this warm in here?'], ride: ['Oh, splendid! It has buttons!'],
+    plunge: ['I say, is it supposed to be this warm in here?'], ride: ['Oh, splendid! It has buttons!'], tank: ['Shall I drive? Oh, good. Um. Where are the brakes?'],
     wait: ['Hello? Is the shuttle still coming?'], caught: ['Oh. Um. Should I call back?'],
     hellbomb: ['A Hellbomb. How wonderfully final.'],
     warped: ['Oh, marvelous. Um. I appear to have left my trousers behind.'],
@@ -62,7 +62,7 @@ const DIVERS = {
     bubble: ['We\'re playing under a dome now! Nothing gets in!'], flicker: ['Rain delay\'s over! Where\'s our dome?'],
     wish: ['Come on, Eagle! Swing for the fences!'], flyby: ['That is a grand slam! And she did not even bring a bat!'],
     confetti: ['We won! I don\'t know what we won, but we won!'],
-    plunge: ['Coming in for home plate! Nobody call me out!'], ride: ['Batter up! And I brought a bigger bat!'],
+    plunge: ['Coming in for home plate! Nobody call me out!'], ride: ['Batter up! And I brought a bigger bat!'], tank: ['Drive straight, Almo! I\'m up to bat!'],
     wait: ['We\'re in extra innings down here!'], caught: ['You\'re asleep at the plate, Frank!'],
     hellbomb: ['Now that\'s a grand slam in a box!'],
     warped: ['I just stole second base without running!'],
@@ -111,6 +111,7 @@ const intros: Intro = {
   gatling: ['Gatling loaded. Keep the beat.'], rhythm: ['Airburst ready. Keep time.'], precision: ['Precision strike ready. One shell. Make it count.'], ems: ['EMS ready. Match their wave, and they will comply.'], strafe: ['Strafing run. Please mind the trees.'], eagle: ['Connecting you to Eagle One.'], heavy: ['Five hundred kilogram bomb. Please stand well back.'], cluster: ['Cluster bombs. Sixty four of them. Please share.'], smoke: ['Smoke strike. Nobody will see this coming. Or going.'], rockets: ['Rocket pods. Please do not be the largest thing in the area.'], gas: ['Gas strike. Mind the wind. The ship\'s windows are closed.'], mech: ['Exosuit on the hook. You have the Pelican.'], frv: ['Vehicle on the hook. You have the Pelican.'],
   emancipator: ['Emancipator on the hook. Four cannons. Gently, please.'], lumberer: ['Lumberer on the hook. Mind the big gun.'], breakthrough: ['Breakthrough on the hook. The shield goes toward the enemy.'],
   supplyfrv: ['Supply vehicle on the hook. Please do not drop the ammunition.'], incinerator: ['Incinerator on the hook. It is full of fuel. Fly gently.'],
+  bastion: ['Bastion on the hook. Do not park it on anyone.'], maelstrom: ['Maelstrom on the hook. Fly gently.'],
 };
 export const LINES = {
   ...DIVERS,
@@ -133,6 +134,7 @@ export const LINES = {
     dropbreakthrough: ['Big fella, big shield. I\'ve been hiding behind it all morning.', 'This one brings its own front door. Do not knock.'],
     dropsupplyfrv: ['One truck full of ammo, inbound. I only borrowed a little.', 'The gun on the roof works all by itself. It\'s been looking at me funny.'],
     dropincinerator: ['One flamethrower on wheels, inbound. Nobody smoke near it.', 'It\'s got spikes on the front. My idea. You\'re welcome.'],
+    dropbastion: ['One very big gun, with a tank stuck to it.'], dropmaelstrom: ['Ninety-seven tons! They told me it was a truck!'],
     dropguns: ['Robots down there! The nose gun is all yours.', 'Tyranny, straight ahead! Use the cannon!'],
     droplight: ['That\'s the light. Keep her steady for me.', 'Right above it. Down she goes, nice and gentle.', 'Hovering. My coffee hasn\'t moved an inch.'],
     dropdown: ['It\'s down! Let go!', 'Touchdown! Open the clamps!'],

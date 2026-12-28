@@ -11,7 +11,11 @@ const TEAL: Skin = [0.026, 0.06, 0.08, 0.5], SLATE: Skin = [0.066, 0.092, 0.106,
 const OLIVE: Skin = [0.066, 0.068, 0.05, 0.35], MOSS: Skin = [0.1, 0.1, 0.08, 0.35], GUNMETAL: Skin = [0.05, 0.05, 0.053, 0.5], IRON: Skin = [0.085, 0.082, 0.08, 0.45], CHROME: Skin = [0.36, 0.36, 0.35, 0.75], LIME: Skin = [0.62, 1, 0.12, 2.6], LABEL: Skin = [0.62, 0.52, 0.03, 0.3];
 
 /** A gun, or anything else that jumps. `end` is its muzzle, from where it is fixed. Shots go through all the mounts of an `arm` in turn; -1 is the shield. */
-export interface Mount { model: T.BufferGeometry; at: P3; end: P3; arm: number; kick: number; spins?: 'steady' | 'steps' }
+export interface Mount { model: T.BufferGeometry; at: P3; end: P3; arm: number; kick: number; spins?: 'steady' | 'steps';
+  /** Swings with the slot in a tank's hull. */
+  turns?: true;
+  /** Several ways out, taken one after the other. */
+  ends?: P3[] }
 export interface Walker { hips: T.BufferGeometry; thigh: T.BufferGeometry; shin: T.BufferGeometry; foot: T.BufferGeometry; torso: T.BufferGeometry; mounts: Mount[] }
 interface Paint { body: Skin; limb: Skin; door: Skin; leg: Skin; panel: Skin; trim: Skin; foot?: Skin }
 

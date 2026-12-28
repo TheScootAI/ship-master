@@ -24,7 +24,7 @@ import { PedalRun, type PedalEvent, type PedalResult } from './pedal';
 import { StinkRun, type StinkEvent, type StinkResult } from './stink';
 import { RaceRun, type RaceEvent, type RaceResult } from './race';
 import { payFor, type Answer, type Pay } from './pay';
-import { BreakthroughRun, EmancipatorRun, FrvRun, IncineratorRun, LumbererRun, MechRun, SupplyFrvRun, MAKES, type PelicanRun } from './pelican';
+import { BastionRun, BreakthroughRun, EmancipatorRun, FrvRun, IncineratorRun, LumbererRun, MaelstromRun, MechRun, SupplyFrvRun, MAKES, type Make, type PelicanRun } from './pelican';
 import { PrecisionRun } from './precision';
 import { RailRun } from './rail';
 import { RearmRun, type RearmEvent, type RearmResult } from './rearm';
@@ -92,11 +92,12 @@ export interface Drop {
   fluid: FluidResult | null;
 }
 
-/** Things that take turns: one vehicle with legs, one with wheels and one Guard Dog in every round of calls, or every fourth call would be for Frank and every sixth for the kennel. */
-export const FLEETS = [...[true, false].map((walks) => STRATAGEMS.map((s) => s.id).filter((id) => id in MAKES && MAKES[id as keyof typeof MAKES].walks === walks)), Object.keys(DOGS)];
+const fleet = (fits: (m: Make) => boolean) => STRATAGEMS.map((s) => s.id).filter((id) => id in MAKES && fits(MAKES[id as keyof typeof MAKES]));
+/** Things that take turns: one vehicle with legs, one with wheels, one tank and one Guard Dog in every round of calls, or every fourth call would be for Frank and every sixth for the kennel. */
+export const FLEETS = [fleet((m) => m.walks), fleet((m) => !m.walks && !m.crew), fleet((m) => !!m.crew), Object.keys(DOGS)];
 /** The mini-game for a red strike, or for a vehicle that a Pelican brings. */
 export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | EagleRun | PrecisionRun | HeavyRun | PelicanRun | EmsRun;
-const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, cluster: ClusterRun, smoke: SmokeRun, gas: GasRun, rockets: RocketRun, strafe: StrafeRun, mech: MechRun, emancipator: EmancipatorRun, lumberer: LumbererRun, breakthrough: BreakthroughRun, frv: FrvRun, supplyfrv: SupplyFrvRun, incinerator: IncineratorRun, ems: EmsRun };
+const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, cluster: ClusterRun, smoke: SmokeRun, gas: GasRun, rockets: RocketRun, strafe: StrafeRun, mech: MechRun, emancipator: EmancipatorRun, lumberer: LumbererRun, breakthrough: BreakthroughRun, frv: FrvRun, supplyfrv: SupplyFrvRun, incinerator: IncineratorRun, bastion: BastionRun, maelstrom: MaelstromRun, ems: EmsRun };
 
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
@@ -714,7 +715,9 @@ export class Game {
       this.bag = [...ids.filter((id) => !waiting.has(id)), ...ids.filter((id) => waiting.has(id))];
     }
     const taken = new Set(this.requests.map((r) => r.diver));
-    const divers = SQUAD.filter((d) => !taken.has(d));
+    const stratagemId = this.bag.shift()!, free = SQUAD.filter((d) => !taken.has(d));
+    const crew = stratagemId in MAKES ? MAKES[stratagemId as keyof typeof MAKES].crew : undefined, keen = free.filter((d) => crew?.includes(d)); // a tank is for the two who love them
+    const divers = keen.length ? keen : free;
     // Keep beams apart so they stay readable.
     let x = 0.5;
     for (let i = 0; i < 12; i++) {
@@ -722,7 +725,7 @@ export class Game {
       if ([...this.requests, ...this.drops].every((r) => Math.abs(r.x - x) > 0.18)) break;
     }
     return {
-      id: this.nextId++, stratagemId: this.bag.shift()!, diver: divers[this.rng.int(divers.length)],
+      id: this.nextId++, stratagemId, diver: divers[this.rng.int(divers.length)],
       x, entered: [], decodedId: null, workSeconds: 0,
     };
   }
