@@ -149,7 +149,7 @@ export class Armory {
     this.last = t;
     // The end of the ship is a picture of its own.
     this.room.visible = !out; this.end.group.visible = out;
-    const blast = boom ? smooth(0.55, 0.78, over) * (1 - smooth(CUT, CUT + 0.55, over)) : 0;
+    const blast = boom ? smooth(0.55, 0.78, over) * (1 - smooth(CUT, CUT + 0.28, over)) : 0;
     this.veil.value = blast; this.white.visible = blast > 0;
     for (const c of [this.camera, this.monitorCamera]) { const far = out ? 4000 : 190; if (c.far !== far) { c.far = far; c.updateProjectionMatrix(); } }
     if (out) {
@@ -160,7 +160,7 @@ export class Armory {
     }
     const leaves = run.end && !boom, shut = leaves ? smooth(0.75, 1.35, over) : 0, folded = leaves ? smooth(1.35, 2.35, over) : 0, fall = leaves ? Math.max(0, over - 2.95) : 0;
     const back = leaves ? smooth(0.55, 1.75, over) : still ? 0 : 1 - smooth(0.25, OPENS - 0.15, t);
-    this.bomb.pose(shut, folded);
+    this.bomb.pose(shut, folded); this.bomb.lit.value = run.end === 'armed' ? smooth(0.1, 0.9, over) * (still ? 1 : 0.92 + 0.08 * Math.sin(t * 7)) : 0;
     this.whole.position.y = -30 * fall * fall; this.whole.visible = fall < 1.1; this.whole.rotation.y = 0;
     this.lids.forEach((l, i) => { l.position.x = (i ? 1 : -1) * 6.8 * (leaves ? smooth(2.3, 2.85, over) * (1 - smooth(3.8, 4.4, over)) : 0); });
     this.reactor.update(run, dt, still);
@@ -183,14 +183,17 @@ export class Armory {
     const { brave, face } = this, at = this.reactor.star, near = run.open && run.phase === 'carry' ? smooth(0.32, 0.03, run.nearest().d) : run.lean ? smooth(0.4, 0.95, run.lean.far) : 0, tick = still ? 0 : t;
     const scare = Math.max(near * 0.35, 1 - smooth(0.75, 1.5, since)), done = run.end && run.end !== 'boom' ? smooth(0.35, 0.8, over) : 0, sink = 2.2 * scare * (1 - done), boom = run.end === 'boom';
     brave.body.position.set(PERCH.x, FLOOR + PERCH.high - sink - (boom ? 0.6 * smooth(0.3, 0.6, over) : 0), PERCH.z);
-    if (done && over > 1.4) brave.cheer(tick); else brave.attend(tick, boom ? 1 : 0.9 * scare, 0.12);
+    const glad = run.end === 'armed', no = still ? 0 : 0.42 * Math.sin(t * 5.2); // or they shake their heads
+    if (done && glad && over > 1.4) brave.cheer(tick); else if (done && !glad) brave.attend(tick, 0, 0.1); else brave.attend(tick, boom ? 1 : 0.9 * scare, 0.12);
     // Eyes on the star.
     const head = new T.Vector3(PERCH.x, 7.4, PERCH.z); brave.head.rotation.y = Math.max(-0.7, Math.min(0.7, Math.atan2(head.x - at.x, 9))) * -1 * (1 - done); brave.head.rotation.x = 0.16 - 0.1 * (1 - done) * smooth(3, -3, at.y);
-    face.set(boom ? 1 : done ? 0.7 : Math.max(0.12, scare), done ? -0.3 : 0.75 + 0.25 * scare, scare > 0.75 && since > 0.12 && !boom ? 1 : 0);
+    if (done && !glad) { brave.head.rotation.x = 0.02; brave.head.rotation.y = no; }
+    face.set(boom ? 1 : done && !glad ? 0.12 : done ? 0.7 : Math.max(0.12, scare), done && glad ? -0.3 : 0.75 + 0.25 * scare, scare > 0.75 && since > 0.12 && !boom ? 1 : 0);
     this.others.forEach((p, i) => {
       const f = this.faces[i], duck = Math.max(1 - smooth(1, 1.9, since), boom ? 1 : 0);
-      if (done && over > 1.1 + i * 0.12) p.cheer(tick + i * 0.7); else p.attend(tick * 0.9 + i * 2, duck, 0.05 + duck * 0.9);
-      f.set(done ? 0.8 : duck, done ? -0.2 : 0.5 + 0.5 * duck);
+      if (done && glad && over > 1.1 + i * 0.12) p.cheer(tick + i * 0.7); else p.attend(tick * 0.9 + i * 2, duck, 0.05 + duck * 0.9);
+      if (done && !glad) { p.head.rotation.y = 0.42 * Math.sin(tick * 4.6 + i * 1.3); p.head.rotation.x = 0; }
+      f.set(done && glad ? 0.8 : duck, done && glad ? -0.2 : 0.5 + 0.5 * duck);
     });
   }
 

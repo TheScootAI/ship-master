@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { uniform, uv, vec2, vec3 } from 'three/tsl';
 import { RINGS } from '../game/core';
 import type { Point } from '../game/parts';
 import { block, finish, plate, rect, stencil, type Kit } from './gear';
@@ -39,9 +40,14 @@ export class Hellbomb {
   /** Goes over the reactor, on hinges to the left. */
   private door = new T.Group();
   private petals: T.Group[] = [];
+  /** The cap glows once there is something in there. */
+  readonly lit = uniform(0);
 
   constructor(private k: Kit) {
     this.buildBody(); this.buildTop(); this.buildPetals(); this.buildDoor();
+    const m = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), q = uv().sub(0.5).mul(2), d = vec2(q.x, q.y.mul(1.25)).length();
+    m.colorNode = vec3(1.9, 0.95, 0.24).mul(d.oneMinus().max(0).pow(2.4)).mul(this.lit);
+    const glow = new T.Mesh(new T.PlaneGeometry(7.4, 6), m); glow.position.set(0, (BOMB.cone + BOMB.top) / 2 + 0.1, BOMB.mid - 1.4); glow.renderOrder = 6; this.group.add(glow);
   }
   /** `shut` 0 to 1 is the door, and `folded` 0 to 1 the four petals of the pod around it. */
   pose(shut: number, folded: number): void {

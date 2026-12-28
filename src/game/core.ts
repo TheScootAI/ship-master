@@ -15,7 +15,7 @@ export const THROAT = { x: 0.62, low: -3.66 };
 export const TIPS = { out: 1.12, notch: 0.2 };
 /** Close enough to the heart for the cradle to take it. */
 const SNAPS = 0.36;
-const VANE = 0.05; // half of how thick a vane is
+const VANE = 0.07; // half of how thick a vane is
 export const OPENS = 1.6; // the camera has arrived, and the hatch is open
 const SHY = 0.85, RECOIL = 0.32; // seconds that nothing can touch it after a touch, and that it takes to jump clear
 const FAST = 9; // the most units a second that the field can take it along

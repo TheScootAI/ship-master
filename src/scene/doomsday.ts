@@ -30,7 +30,7 @@ export class Doomsday {
   constructor() {
     const { group, sky } = this, r = new Rng(404);
     group.add(sky.dome, this.old, this.fresh);
-    for (const s of [this.old, this.fresh]) { s.rotation.order = 'YXZ'; s.position.set(SHIP.x, SHIP.y, 0); s.rotation.set(SHIP.tip, SHIP.turn, 0); }
+    for (const s of [this.old, this.fresh]) { s.rotation.order = 'YXZ'; s.position.set(SHIP.x, SHIP.y, 0); s.rotation.set(SHIP.tip, s === this.old ? SHIP.turn : -0.95, 0); } // the next one looks the other way, so that nobody takes it for the last one
     const light = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false } as const, q = uv().sub(0.5).mul(2), d = q.length();
     // Fire that rolls outward, cools to brown, and is gone. In space nobody minds that it is round.
     for (let i = 0; i < 13; i++) {
