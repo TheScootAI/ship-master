@@ -191,7 +191,7 @@ export class Game {
   /** A Grenadier Battlement that is being built, if any. */
   stack: StackRun | null = null;
   lastStack: (StackResult & { requestId: number }) | null = null;
-  /** The spring of an Anti-Tank Emplacement being tested, if any. */
+  /** The crew playing around with an Anti-Tank Emplacement, if they are. */
   fling: FlingRun | null = null;
   lastFling: (FlingResult & { requestId: number }) | null = null;
   /** The voting cards being cut up, if any. */

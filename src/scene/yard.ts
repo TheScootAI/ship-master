@@ -290,7 +290,7 @@ export class Yard {
       }
       if (test > 0) { // proud of it, all of them
         const down = smooth(FUSE - 0.6, FUSE - 0.35, test) * +(run.cover(x) > 0.9); // whoever has a wall gets down behind it
-        if (test < FUSE - 0.75) p.salute(); else if (down > 0) p.attend(own, 1, down); else p.watch(own, 0, 0);
+        if (test < FUSE - 0.75) p.hail(); else if (down > 0) p.attend(own, 1, down); else p.watch(own, 0, 0);
         if (!down) p.head.rotation.x = test > FUSE - 0.75 ? -0.16 : 0.08; face.set(test > FUSE - 0.75 ? 0.75 : 0.25, test > FUSE - 0.75 ? 1 : -0.6); return;
       }
       if (slip < 0.8 && !still) { p.flinch(slip * 0.8, t); face.set(0.8, 1); return; }

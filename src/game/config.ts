@@ -536,7 +536,7 @@ export const STACK: Record<DifficultyId, { seconds: number; swing: [number, numb
 };
 
 /**
- * Testing the spring of an Anti-Tank Emplacement: seconds until the pod leaves (Recruit has no clock), how many plywood
+ * The crew plays with an Anti-Tank Emplacement: seconds until a diver calls for it (Recruit has no clock), how many plywood
  * tanks there are and how many stand up at once, how fast the ones that drive go (meters a second) and how many of all
  * do, how far off a volunteer still goes through one (meters, sideways and ahead), and how much of the way is shown.
  */

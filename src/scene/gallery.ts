@@ -16,6 +16,7 @@ const EYE = { y: 5.5, z: 7.5, down: 0.31 }; // the camera, and how far it looks 
 const HOLE = 1.24, SIDE = 4.9, END = -35, HIGH = 6.4;
 const STAND = 1.95; // where on the barrel they stand
 const TANK = { w: 3, h: 2.05 };
+const FOLDS = 1.7; // seconds after the call until the gun starts to fold up
 const SKIPS = 0.7; // seconds until the next one is on the barrel
 const HAIR = [0x5a3a20, 0x17120f, 0x7a3b1d, 0x2c2622, 0x3d3a36];
 const COLORS = [0xd8431f, 0x2f7fd0, 0xe0b21c, 0x4a9a3c, 0xd9dcd2]; // of the helmets
@@ -26,7 +27,7 @@ const OUTLINE: Point[] = [[-1.5, 0], [-0.98, 0], [-0.94, 0.3], [0.94, 0.3], [0.9
 interface Ply { rig: T.Group; board: T.Mesh; hole: { value: number }; open: { value: number } }
 interface One { body: T.Group; person: Person; face: Face }
 
-/** The long hall where an anti-tank gun's spring is tested, with whoever is standing on it. */
+/** The long hall where the crew flings each other off an anti-tank gun, until somebody needs it. */
 export class Gallery {
   readonly scene = new T.Scene();
   readonly camera = new T.PerspectiveCamera(40, 1, 0.5, 90);
@@ -44,6 +45,8 @@ export class Gallery {
   private ring: T.Mesh;
   private good = uniform(0);
   private chips: Bits; private puffs = new Puffs(60);
+  /** The alarm: two lamps beside the sign, and what they do to the hall. */
+  private alarm = uniform(0); private red = new T.PointLight(0xff2a12, 0, 26, 1.1);
   private run: FlingRun | null = null;
   private last = 0;
   private done = new Set<number>();
@@ -62,7 +65,7 @@ export class Gallery {
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.5;
     Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 22, bottom: -20, near: 1, far: 34 }); sun.shadow.camera.up.set(0, 0, -1);
     const back = new T.DirectionalLight(0xffe2b8, 1.1); back.position.set(3, 5, 9); // for the backs of whoever is about to leave
-    scene.add(sun, sun.target, back);
+    this.red.position.set(0, 5.2, -7); scene.add(sun, sun.target, back, this.red);
     this.buildHall();
     scene.add(this.shaft.group, this.gun.group);
     this.gun.cradle.add(assemble(k, { mustard: [block(0, 0.125, -STAND, 0.62, 0.035, 0.26, 0.006)], dark: [-0.07, 0.07].map((z) => block(0, 0.02, -STAND + z, 0.2, 0.2, 0.03, 0.006)) })); // a plank, strapped on, because the barrel is round
@@ -120,14 +123,16 @@ export class Gallery {
 
     // The gun bends down as it is pulled, and springs back up.
     const { bounce: b } = this, since = t - run.flungAt;
-    if (run.held) { b.tip += (0.1 - 0.42 * run.pull - b.tip) * (1 - Math.exp(-step * 30)); b.v = 0; }
+    const early = t < run.before.at, pull = early ? smooth(0, run.before.at * 0.8, t) * 0.45 : run.pull;
+    if (run.held || early) { b.tip += (0.1 - 0.42 * pull - b.tip) * (1 - Math.exp(-step * 30)); b.v = 0; }
     else { if (since < step + 0.02 && since >= 0 && b.v < 8) { b.v = 15; this.jolt = 1; } for (let i = 0; i < 4; i++) { b.v += ((0.1 - b.tip) * 420 - b.v * 7.5) * (step / 4); b.tip += b.v * (step / 4); } }
-    const folds = smooth(0.35, 1.25, over), tip = b.tip * (1 - folds) + 1.36 * folds, sunk = this.shaft.update(run.leaving, this.camera);
+    const folds = smooth(FOLDS, FOLDS + 0.9, over), tip = b.tip * (1 - folds) + 1.36 * folds, sunk = this.shaft.update(run.leaving, this.camera);
     this.gun.group.position.y = -sunk; this.gun.group.visible = sunk < 13;
     this.gun.pose((run.held ? run.turn : run.turn * Math.exp(-Math.max(0, since) * 4)) * (1 - folds), Math.max(-0.4, Math.min(1.4, tip)), step);
 
     this.scene.updateMatrixWorld();
-    for (const f of run.flights) if (t >= f.lands && !this.done.has(f.id)) { this.done.add(f.id); if (t < f.lands + 0.5) this.crash(f, still); }
+    const siren = over > 0 ? (still ? 0.7 : 0.35 + 0.65 * Math.max(0, Math.sin(over * 10))) * (1 - 0.75 * smooth(3.4, 4.2, over)) : 0; this.alarm.value = siren; this.red.intensity = 70 * siren;
+    for (const f of [run.before, ...run.flights]) if (t >= f.lands && !this.done.has(f.id)) { this.done.add(f.id); if (t < f.lands + 0.5) this.crash(f, still); }
     this.poseTanks(run, t, still);
     this.crew.forEach((o, i) => this.poseOne(run, o, i, t, still));
     this.poseAim(run, t);
@@ -181,15 +186,18 @@ export class Gallery {
   private place(n: number): T.Vector3 { return new T.Vector3(1.42 + 0.12 * (n % 2), 0, -3.5 + n * 0.74); }
 
   private poseOne(run: FlingRun, { body, person: p, face }: One, i: number, t: number, still: boolean): void {
-    const flown = run.flights.filter((f) => f.who === i).at(-1), next = run.next === i, over = t - run.doneAt, s = still ? i : t + i * 1.9;
+    const flown = [run.before, ...run.flights].filter((f) => f.who === i).at(-1), next = run.next === i, over = t - run.doneAt, s = still ? i : t + i * 1.9;
     body.visible = true; body.rotation.set(0, 0, 0); p.body.position.set(0, 0, 0);
+    if (flown && t < flown.at) { const pull = smooth(0, run.before.at * 0.8, t) * 0.45; body.position.copy(this.perch(0)); p.balance(s, 0.15 + pull, 0.34 * pull); face.set(0.6, 1, 0); return; } // the first one, before anybody looked
     if (flown && t < flown.lands) return this.flying(run, flown, body, p, face, t, still);
     if (next) { // up there
-      const k = Math.min(1, (t - run.flungAt) / SKIPS), on = this.perch(smooth(0.35, 1.25, over)), gone = run.leaving;
+      const k = Math.min(1, (t - run.flungAt) / SKIPS), on = this.perch(smooth(FOLDS, FOLDS + 0.9, over)), gone = run.leaving;
       if (gone > -0.02) return this.left(body, p, face, gone, t);
       const from = this.place(0), e = smooth(0, 1, k); body.position.lerpVectors(from, on, e); body.position.y += 1.5 * 4 * e * (1 - e) * 0.5;
-      body.rotation.y = 0; if (k < 1) { p.leap(Math.min(0.95, k)); face.set(0.3, 0.2); return; }
-      p.balance(s, over > 0.3 ? 1 : 0.15 + 0.85 * run.pull, 0.34 * run.pull); body.rotation.x = run.held ? -0.1 * run.pull : 0; face.set(0.15 + 0.8 * run.pull, 1, 0); return;
+      body.rotation.y = 0; if (k <= 0) { body.position.copy(from); p.watch(s, 0.8, 0); face.set(0.3, 0.4); return; }
+      if (k < 1) { p.leap(Math.min(0.95, k)); face.set(0.3, 0.2); return; }
+      if (over > 0.2) { body.rotation.y = Math.PI * smooth(0.35, 0.6, over); if (over < 0.45) p.watch(0, 0, 0); else p.hail(); face.set(over < 0.6 ? 1 : 0.35, over < 0.6 ? 1 : -0.4, 0); return; } // on duty the whole time
+      p.balance(s, 0.15 + 0.85 * run.pull, 0.34 * run.pull); body.rotation.x = run.held ? -0.1 * run.pull : 0; face.set(0.15 + 0.8 * run.pull, 1, 0); return;
     }
     // In line, or on the way back to it.
     const n = (i - run.next + VOLUNTEERS) % VOLUNTEERS - 1, moved = smooth(0.1, 0.6, t - run.flungAt), spot = this.place(n + 1 - moved);
@@ -201,8 +209,11 @@ export class Gallery {
       if (walked < l1 + l2) { const a = walked < l1 ? from : side, z = walked < l1 ? side : spot, q = walked < l1 ? walked / l1 : (walked - l1) / l2; body.position.lerpVectors(a, z, q); body.rotation.y = Math.atan2(-(z.x - a.x), -(z.z - a.z)); p.sprint(walked * 2.1); face.set(0.4, -0.2); return; }
     }
     body.position.copy(spot);
-    if (over > 0) { body.rotation.y = Math.PI * 0.86; if (run.leaving > 1.2 || over < 1.2) { if (still) p.watch(0, 0, 0); else p.cheer(s); p.head.rotation.x = 0.1; } else p.flinch(Math.max(0, run.leaving), t); face.set(0.9, 0.2); return; }
-    const last = run.flights.at(-1), up = last && t < last.lands, hit = last && last.tank && t > last.lands && t < last.lands + 0.9;
+    if (over > 0) { // caught, and then very busy
+      const own = over - 0.12 * n; body.rotation.y = 0.15 + (Math.PI * 0.94 - 0.15) * smooth(0.3, 0.55, own); if (own < 0.5) p.watch(0, 0, 0); else p.hail();
+      const peeks = run.leaving > 0.9; p.head.rotation.y = peeks ? 0.55 : 0; face.set(own < 0.6 || peeks ? 0.95 : 0.3, own < 0.6 ? 1 : -0.4); return;
+    }
+    const last = run.flights.at(-1) ?? run.before, up = last.at < t && t < last.lands, hit = (last.tank || last === run.before) && t > last.lands && t < last.lands + 0.9;
     body.rotation.y = 0.15; if (hit && !still) p.cheer(s, 2.2); else p.watch(s, up ? 0.8 : 0, 0); p.head.rotation.set(up ? 0.2 : 0, up ? 0.2 : 0.25 * Math.sin(s * 0.7), 0); face.set(0.2, 0.5);
   }
   private flying(run: FlingRun, f: Flight, body: T.Group, p: Person, face: Face, t: number, still: boolean): void {
@@ -225,7 +236,7 @@ export class Gallery {
   private left(body: T.Group, p: Person, face: Face, gone: number, t: number): void {
     const top = 3.62, hangs = 0.62, k = Math.max(0, gone - hangs), y = top - 4.9 * k * k, rim = -HOLE + 0.13, deep = -0.03 - HANG;
     face.set(gone < 0.3 ? 0.2 : 1, 1, 0);
-    if (y > deep) { body.position.set(0, y, -0.74 + (rim + 0.74) * Math.min(1, k * 1.4)); body.rotation.y = Math.PI * smooth(0.12, 0.35, gone); if (gone < 0.34) p.watch(t, 0, 0); else p.flail(t); return; }
+    if (y > deep) { body.position.set(0, y, -0.74 + (rim + 0.74) * Math.min(1, k * 1.4)); body.rotation.y = Math.PI; if (gone < 0.5) p.hail(); else p.flail(t); return; }
     body.position.set(0, deep, rim); body.rotation.y = Math.PI; p.dangle(t);
   }
 
@@ -287,6 +298,9 @@ export class Gallery {
     b.add({ hex: 0x1b2124, rough: 0.7, metal: 0.3 }, ...Array.from({ length: 8 }, (_, i) => block(0, HIGH - 0.1, -2.6 - i * 4.6, 2 * W, 0.4, 0.4, 0.04)), block(0, HIGH + 0.25, -14, 2 * W, 0.2, 46, 0.02));
     b.add({ hex: 0xffe9c4, glow: 5 }, ...Array.from({ length: 8 }, (_, i) => block(0, HIGH - 0.32, -2.6 - i * 4.6, 2.6, 0.05, 0.16, 0.01)));
     b.add({ hex: 0xe0b21c, rough: 0.6, metal: 0.1 }, block(0, 4.76, -9.5, 2.8, 1.02, 0.08, 0.02)); b.add({ hex: 0x17150f, rough: 0.8 }, block(0, 5.22, -9.45, 2.66, 0.028, 0.02, 0.004), block(0, 4.3, -9.45, 2.66, 0.028, 0.02, 0.004));
+    const bulb = new T.MeshBasicNodeMaterial(); bulb.colorNode = mix(vec3(0.2, 0.012, 0.008), vec3(7, 0.55, 0.2), this.alarm);
+    const halo = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }); halo.colorNode = vec3(1.7, 0.12, 0.04).mul(smoothstep(0.5, 0, uv().sub(0.5).length()).pow(2)).mul(this.alarm);
+    for (const s of [-1, 1]) { b.add({ hex: 0x23282b, rough: 0.6, metal: 0.4 }, block(s * 1.68, 4.55, -9.5, 0.3, 0.12, 0.3, 0.02), block(s * 1.5, 4.55, -9.52, 0.3, 0.06, 0.06, 0.01)); const l = new T.Mesh(drum([[0, 0], [0.12, 0], [0.12, 0.2], [0.08, 0.28], [0, 0.3]], 20).translate(s * 1.68, 4.61, -9.5), bulb), g = new T.Mesh(new T.PlaneGeometry(2.6, 2.6), halo); g.position.set(s * 1.68, 4.75, -9.3); g.renderOrder = 7; scene.add(l, g); }
     b.add({ hex: 0x8d969a, rough: 0.4, metal: 0.8 }, rod([-1.2, 5.2, -9.5], [-1.2, HIGH, -9.5], 0.02, 6), rod([1.2, 5.2, -9.5], [1.2, HIGH, -9.5], 0.02, 6));
     // The end of it: a wall, and every mattress on the ship.
     b.add({ hex: 0x4c575c, tile: 'wall', rough: 0.7, metal: 0.2, scale: 1.8 }, block(0, HIGH / 2, END, 2 * W, HIGH, 0.4, 0.04));

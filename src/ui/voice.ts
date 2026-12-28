@@ -245,6 +245,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (good && Math.random() < 0.7) return say(by(squad[Math.floor(Math.random() * squad.length)]), 'flyby');
       return say('ship', good ? 'showend' : 'showflat');
     }
+    case 'call-in': return say(by(game.fling!.diver), 'call', Rank.Alert);
     case 'cart-in': return say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return say('crew', 'crash');
@@ -379,7 +380,8 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.core) return say('ship', 'hellbomb', rank);
   if (game.fluid) return say('ship', 'warppack', rank);
   if (game.wire) return say('ship', 'tesla', rank);
-  if (game.spin || game.stack || game.fling) return; // nobody has recorded anything for these yet
+  if (game.fling) return; // the call only comes in once they have had their fun
+  if (game.spin || game.stack) return; // nobody has recorded anything for these yet
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {

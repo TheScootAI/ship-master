@@ -1885,7 +1885,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('stack') && (!
   console.log(`ok  stack ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
-// 3m4. The spring of the anti-tank gun: real pulls from different places on the glass, one of them much too short.
+// 3m4. Playing with the anti-tank gun until the call comes in: real pulls from different places on the glass, one of them much too short.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fling') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}fling-${w}x${h}`;
   await page.play('antitank');
@@ -1894,14 +1894,14 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fling') && (!
   await page.evaluate(() => {
     const { fling } = window.catapult, step = fling.step.bind(fling);
     let ticks = 0, until = null;
-    const when = { up: (f) => f.time > 1.9, ready: (f) => f.loaded && !f.inAir.length && f.standing.length && f.time > f.standing.at(-1).upAt + 0.5, air: (f) => f.inAir.length && f.time > f.inAir[0].lands - 0.35, landed: (f) => !f.inAir.length && f.time > f.flights.at(-1).lands + 0.15, told: (f) => f.ended && f.time > f.doneAt + 4.1, gone: (f) => f.over };
+    const when = { up: (f) => f.time > 2.6, called: (f) => f.called > 1.2, ready: (f) => f.loaded && !f.inAir.length && f.standing.length && f.time > f.standing.at(-1).upAt + 0.5, air: (f) => f.inAir.length && f.time > f.inAir[0].lands - 0.35, landed: (f) => !f.inAir.length && f.time > f.flights.at(-1).lands + 0.15, told: (f) => f.ended && f.time > f.doneAt + 4.7, gone: (f) => f.over };
     fling.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(fling); n++, ticks--) { for (const q of fling.tanks) q.speed = 0; seen.push(...step()); } if (until?.(fling)) ticks = 0; return seen; }; // leading them is what the tests of the rules do
     window.go = (what) => { until = when[what]; ticks = 1e9; };
     window.still = () => ticks <= 0;
   });
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const go = async (what) => { await page.evaluate((a) => window.go(a), what); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
-  const state = () => page.evaluate(() => { const { fling: f } = window.catapult, q = f.standing[0]; return { down: f.down, total: f.total, flung: f.flights.length, pull: f.pull, turn: f.turn, held: f.held, to: q && { pull: (Math.hypot(q.x, q.z) - 6) / 25, side: Math.atan2(q.x, q.z) / 0.2 }, band: getComputedStyle(document.querySelector('.flinging .band')).opacity, hint: document.querySelector('.flinging .advice').textContent }; });
+  const state = () => page.evaluate(() => { const { fling: f } = window.catapult, q = f.standing[0]; return { down: f.down, total: f.total, flung: f.flights.length, pull: f.pull, turn: f.turn, held: f.held, floor: [0.05, 0.12, 0.3, 0.5, 0.7, 1].map((p) => [Math.min(...f.standing.map((a) => Math.abs(a.z - 6 - 25 * p))), p]).sort((a, b) => b[0] - a[0])[0]?.[1], to: q && { pull: (Math.hypot(q.x, q.z) - 6) / 25, side: Math.atan2(q.x, q.z) / 0.2 }, band: getComputedStyle(document.querySelector('.flinging .band')).opacity, hint: document.querySelector('.flinging .advice').textContent }; });
   const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
   await go('up');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.flinging')).opacity === '1', null, { timeout: 60000 });
@@ -1918,10 +1918,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fling') && (!
     const s = await state(); assert.ok(s.held && Math.abs(s.pull - much) < 0.03, `pulled ${s.pull} and not ${much}`); assert.equal(s.band, '1'); if (what) await shot(what); await page.touch('touchEnd', []);
   };
   await go('ready'); await pull(w * 0.5, h * 0.3, 0.04, 0); assert.equal((await state()).flung, 0, 'a touch should fling nobody');
-  let s = await state(); await pull(w * 0.7, h * 0.35, Math.max(0.1, s.to.pull > 0.35 ? 0.1 : 0.8), 0); await go('landed'); s = await state(); assert.equal(s.flung, 1); assert.equal(s.down, 0); assert.match(s.hint, /Too short|Too far/);
+  let s = await state(); await pull(w * 0.7, h * 0.35, Math.max(0.1, s.floor), 0); await go('landed'); s = await state(); assert.equal(s.flung, 1); assert.equal(s.down, 0); assert.match(s.hint, /Too short|Too far/);
   for (let i = 0; s.down < 2 && i < 4; i++) { await go('ready'); s = await state(); await pull(w * [0.5, 0.45][i % 2], h * [0.3, 0.72][i % 2], s.to.pull, s.to.side, i ? null : 'aim'); if (!i) { await go('air'); await shot('air'); } await go('landed'); s = await state(); if (!i) { assert.match(s.hint, /Through it/); await shot('through'); } }
   assert.equal(s.down, 2); assert.equal(s.flung, 3);
-  await fling(page); await go('told'); await page.waitForSelector('.flinging .verdict', { timeout: 60000 }); await shot('end');
+  await fling(page); await go('called'); assert.match((await state()).hint, /needs the gun/); await shot('call'); await go('told'); await page.waitForSelector('.flinging .verdict', { timeout: 60000 }); await shot('end');
   const verdict = await page.locator('.flinging .verdict').innerText();
   await page.evaluate(() => window.go('gone'));
   await page.locator('.last-run').waitFor({ timeout: 60000 });
