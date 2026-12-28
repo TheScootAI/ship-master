@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, stack, fling, race, frank, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, stack, fling, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
+// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, race, frank, slips, sizes, keyboard to run only that part,
+// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, race or frank a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -103,10 +103,10 @@ async function pushAround(page) {
   await page.waitForFunction(() => window.turnstile?.spin);
   await page.evaluate(() => { const { spin } = window.turnstile, step = spin.step.bind(spin); const play = () => { const c = spin.standing[0]; if (c) { spin.spun = 0; spin.push(Math.max(-0.4, Math.min(0.4, Math.atan2(Math.sin(c.angle - spin.aim), Math.cos(c.angle - spin.aim)))) - spin.lead); } return step(); }; spin.step = () => Array.from({ length: 8 }, play).flat(); });
 }
-/** Lays the bricks by itself. The crane swings until somebody taps. */
-async function lay(page) {
-  await page.waitForFunction(() => window.mason?.stack);
-  await page.evaluate(() => { const { stack } = window.mason, step = stack.step.bind(stack); const play = () => { if (stack.loaded && Math.abs(stack.x - (stack.under.from + stack.under.to) / 2) < 0.06) stack.drop(); return step(); }; stack.step = () => Array.from({ length: 6 }, play).flat(); });
+/** Folds the wall by itself, and hauls in the grenades. Recruit has all the time in the world. */
+async function foldUp(page) {
+  await page.waitForFunction(() => window.folder?.fold);
+  await page.evaluate(() => { const { fold } = window.folder, step = fold.step.bind(fold); const play = () => { fold.wings.forEach((w, i) => { if (w.clicks < 4 || fold.shaking(w) > 0.3) fold.fold(i, 0.02); }); fold.haul(0.02); return step(); }; fold.step = () => Array.from({ length: 6 }, play).flat(); });
 }
 /** Flings the volunteers by itself. The tanks stay up until somebody goes through them. */
 async function fling(page) {
@@ -176,7 +176,7 @@ async function perform(page) {
   });
 }
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'antitank') await fling(page); if (job === 'battlement') await lay(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -1840,49 +1840,54 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('spin') && (!p
   console.log(`ok  spin ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
-// 3m3. Laying bricks: real taps, one of them much too late, and then a grenade.
-for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('stack') && (!process.argv[3] || +process.argv[3] === w))) {
-  const page = await open(w, h), name = `${shots}stack-${w}x${h}`;
+// 3m3. Folding the wall: real swipes from anywhere, one wing that nobody holds, one that is caught in time, and then the belt.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fold') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}fold-${w}x${h}`;
   await page.play('battlement');
-  // The test hands out the time, as with the bicycle. tests/stack.test.ts covers the clock.
-  await page.waitForFunction(() => window.mason?.stack, null, { timeout: 60000 });
+  // The test hands out the time, as with the bicycle. tests/fold.test.ts covers the clock.
+  await page.waitForFunction(() => window.folder?.fold, null, { timeout: 60000 });
   await page.evaluate(() => {
-    const { stack } = window.mason, step = stack.step.bind(stack);
+    const { fold } = window.folder, step = fold.step.bind(fold);
     let ticks = 0, until = null;
-    const mid = (s) => (s.under.from + s.under.to) / 2;
-    const when = { up: (s) => s.time > 1.5, over: (s, off) => s.loaded && Math.abs(s.x - mid(s) - off) < 0.03, down: (s) => s.letGoAt === null, grenade: (s) => s.time > s.testAt + 1.2, bang: (s) => s.time > s.bangAt + 0.12, told: (s) => s.time > s.bangAt + 4.4, gone: (s) => s.over };
-    stack.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 90 && !until?.(stack); n++, ticks--) seen.push(...step()); if (until?.(stack)) ticks = 0; return seen; };
-    window.go = (what, off) => { until = (s) => when[what](s, off); ticks = 1e9; };
+    const when = { out: (s) => s.time > 1.85, open: (s) => s.time > 3, ticks: () => false, shakes: (s) => s.wings.some((q) => s.shaking(q) > 0.75), boing: (s) => s.boings > 0 && s.wings.some((q) => s.time > q.boingAt + 0.3 && s.time < q.boingAt + 0.5), calm: (s) => s.wings.every((q) => s.time > q.boingAt + 0.6), lands: (s) => s.time > s.doneAt + 0.7, lid: (s) => s.time > s.sinksAt + 0.95, told: (s) => s.ended && s.time > s.sinksAt + 2.8, gone: (s) => s.over };
+    fold.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 90 && !until?.(fold); n++, ticks--) seen.push(...step()); if (until?.(fold)) ticks = 0; return seen; };
+    window.go = (what, n) => { until = (s) => when[what](s); ticks = n ?? 1e9; };
     window.still = () => ticks <= 0;
   });
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  const go = async (what, off) => { await page.evaluate(([a, b]) => window.go(a, b), [what, off]); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
-  const state = () => page.evaluate(() => { const { stack: s } = window.mason; return { courses: s.courses.length, perfect: s.perfect, width: s.width, phase: s.phase, rubble: s.rubble.length, launcher: !!s.launcher?.stands, saved: s.result.saved, hint: document.querySelector('.stacking .advice').textContent }; });
+  const go = async (what, n) => { await page.evaluate(([a, b]) => window.go(a, b), [what, n]); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const state = () => page.evaluate(() => { const { fold: s } = window.folder; return { clicks: s.wings.map((q) => q.clicks), shaking: s.wings.map((q) => s.shaking(q)), phase: s.phase, loaded: s.loaded, speed: s.speed, boings: s.boings, caught: s.caught, hint: document.querySelector('.folding .advice').textContent }; });
   const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
-  await go('up');
-  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.stacking')).opacity === '1', null, { timeout: 60000 });
-  assert.match((await state()).hint, /Tap to drop/);
+  const swipe = async (x, y, dx, dy) => { await page.touch('touchStart', [[w * x, h * y]]); for (let k = 1; k <= 4; k++) await page.touch('touchMove', [[w * (x + (dx * k) / 4), h * y + (w * dy * k) / 4]]); await page.touch('touchEnd', []); };
+  await go('out'); await shot('out'); await go('open');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.folding')).opacity === '1', null, { timeout: 60000 });
+  assert.match((await state()).hint, /Swipe to the middle/);
   const bad = await page.evaluate(() => {
-    const box = (q) => document.querySelector(`.bench.stacking ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { yard: y, stack } = window.mason;
-    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (y.toPage(-1.6, 0).x < 0 || y.toPage(1.6, 0).x > innerWidth) && 'the wall does not fit', y.toPage(0, 3.3).y < top.bottom && 'the crane is behind the bar', y.toPage(0, 0, 1.3).y > low.top && 'the grenade is behind the gauges', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.stacking .clock')).display === 'none') === stack.timed && 'clock is wrong for this level'].filter(Boolean);
+    const box = (q) => document.querySelector(`.bench.folding ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { yard: y, fold } = window.folder;
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (y.toPage(-2.2, 0.5).x < 0 || y.toPage(2.2, 0.5).x > innerWidth) && 'the wall does not fit', y.toPage(0, 4.35).y < top.bottom && 'the belt comes out behind the bar', y.toPage(1.6, 0.1, 2.3).y > low.top && 'the mats are behind the gauges', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.folding .clock')).display === 'none') === fold.timed && 'clock is wrong for this level'].filter(Boolean);
   });
   assert.deepEqual(bad, []); await shot('start');
-  let i = 0; const spots = [[0.5, 0.5], [0.1, 0.9], [0.9, 0.3], [0.5, 0.95]];
-  const tap = async (off) => { await go('over', off); const [x, y] = spots[i++ % 4]; await page.touch('touchStart', [[w * x, h * y]]); await page.touch('touchEnd', []); await go('down'); };
-  await tap(0); let s = await state(); assert.equal(s.perfect, 1); assert.match(s.hint, /Perfect/);
-  await tap(0.5); s = await state(); assert.equal(s.rubble, 1); assert.match(s.hint, /broke off/); assert.ok(Math.abs(s.width - 2.5) < 0.08); await shot('broke');
-  while ((s = await state()).phase === 'bricks') await tap(0);
-  assert.equal(s.courses, 7); await go('over', 0.2); await shot('launcher'); await tap(0);
-  s = await state(); assert.ok(s.launcher); assert.equal(s.phase, 'test');
-  await go('grenade'); await shot('grenade'); await go('bang'); await shot('bang'); await go('told');
-  await page.waitForSelector('.stacking .verdict', { timeout: 60000 }); await shot('end');
-  const verdict = await page.locator('.stacking .verdict').innerText();
+  // To the right folds the left one, wherever the finger is. A swipe up does nothing.
+  await swipe(0.3, 0.85, 0.5, 0); let s = await state(); assert.deepEqual([s.clicks[0] > 0, s.clicks[1]], [true, 0]);
+  const was = s.clicks[0]; await swipe(0.5, 0.8, 0.02, -0.4); assert.equal((await state()).clicks[0], was);
+  while ((await state()).clicks[0] < 4) { await swipe(0.1, 0.5, 0.7, 0.05); await go('ticks', 4); }
+  await swipe(0.9, 0.3, -0.6, 0); assert.ok((await state()).clicks[1] > 0); await shot('half');
+  await go('boing'); s = await state(); assert.equal(s.boings, 1); await shot('boing'); assert.match(s.hint, /opened again|Hold/); await go('calm');
+  const push = async () => { for (let k = 0; k < 40 && (s = await state()).clicks.some((c) => c < 4); k++) { const left = s.shaking[0] > 0 || (s.clicks[0] < 4 && !(s.shaking[1] > 0)); await swipe(left ? 0.15 : 0.85, 0.4 + 0.1 * (k % 4), left ? 0.7 : -0.7, 0); await go('ticks', 6); } };
+  await push(); s = await state(); assert.deepEqual(s.clicks, [4, 4]); assert.equal(s.phase, 'belt');
+  await go('shakes'); s = await state(); assert.match(s.hint, /Hold the/); await shot('shakes'); const n = s.caught, side = s.shaking[0] > 0.7 ? 1 : -1;
+  await swipe(side > 0 ? 0.2 : 0.8, 0.6, side * 0.4, 0); s = await state(); assert.equal(s.caught, n + 1); assert.match(s.hint, /Just in time|Swipe down|Hold/);
+  await swipe(0.5, 0.3, 0, 0.7); s = await state(); assert.ok(s.speed > 3, 'a pull gets the belt going'); await go('ticks', 20); assert.ok((await state()).loaded > 1); await shot('belt');
+  for (let k = 0; k < 120 && (s = await state()).phase !== 'done'; k++) { if (s.clicks.some((c) => c < 4)) await push(); else if (s.shaking[0] > 0) await swipe(0.2, 0.5, 0.4, 0); else if (s.shaking[1] > 0) await swipe(0.8, 0.5, -0.4, 0); else await swipe(0.3 + 0.1 * (k % 5), 0.3, 0.03, 0.7); if (k === 9) await shot('hang'); await go('ticks', 30); }
+  await go('lands'); await shot('lands'); await go('lid'); await shot('lid'); await go('told');
+  await page.waitForSelector('.folding .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.folding .verdict').innerText();
   await page.evaluate(() => window.go('gone'));
   await page.locator('.last-run').waitFor({ timeout: 60000 });
   const said = await page.locator('.last-run').innerText();
-  assert.match(said, /7 of 7 courses, 6 perfect, \d of 4 clean/);
+  assert.match(said, /60 of 60 grenades, folded, sprang open/);
   assert.deepEqual(page.errors, []);
-  console.log(`ok  stack ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  console.log(`ok  fold ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3m4. Playing with the anti-tank gun until the call comes in: real pulls from different places on the glass, one of them much too short.

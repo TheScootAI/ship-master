@@ -525,14 +525,15 @@ export const SPIN: Record<DifficultyId, { seconds: number; speed: [number, numbe
 };
 
 /**
- * Building a Grenadier Battlement: seconds until somebody throws a grenade at it (Recruit has no clock), how fast the
- * crane swings (radians a second, the first course and how much more with each one), how far it goes (meters), and how
- * far off a course may land and still be perfect. Whether the crane shows where the bricks will come down.
+ * Folding a Grenadier Battlement: seconds until the pod leaves (Recruit has no clock), how long a wing stays quiet after
+ * a push (from, to), how long it shakes before it springs open and how many panels that costs, how many times longer it
+ * stays quiet when it was caught at the very last moment, how many seconds sooner a wing shakes for each panel that
+ * goes in on the other side, and whether both may shake at once.
  */
-export const STACK: Record<DifficultyId, { seconds: number; swing: [number, number]; reach: number; perfect: number; guide: boolean }> = {
-  recruit: { seconds: Infinity, swing: [1.15, 0.08], reach: 1, perfect: 0.11, guide: true },
-  standard: { seconds: 28, swing: [1.6, 0.12], reach: 1.15, perfect: 0.075, guide: true },
-  veteran: { seconds: 22, swing: [2.05, 0.15], reach: 1.3, perfect: 0.055, guide: false },
+export const FOLD: Record<DifficultyId, { seconds: number; quiet: [number, number]; warns: number; loses: number; calmer: number; nudge: number; both: boolean }> = {
+  recruit: { seconds: Infinity, quiet: [4.5, 6.5], warns: 2.2, loses: 1, calmer: 2, nudge: 0.5, both: false },
+  standard: { seconds: 34, quiet: [2.8, 4.4], warns: 1.35, loses: 2, calmer: 1.9, nudge: 0.9, both: false },
+  veteran: { seconds: 29, quiet: [2, 3.3], warns: 1.05, loses: 3, calmer: 1.8, nudge: 0.9, both: true },
 };
 
 /**

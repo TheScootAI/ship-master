@@ -1,25 +1,34 @@
 import * as T from 'three/webgpu';
-import { Fn, float, mix, positionGeometry, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { float, smoothstep, uniform, uv, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../game/parts';
-import { BEHIND, BLAST, BRICK, COURSE, CREW, FALL, FOOT, FUSE, OPENS, SINKS, WALL, type StackRun } from '../game/stack';
+import { AWAY, CRUNCH, DONGS, GRENADES, LANDS, OPENS, OUT, PANELS, RISES, SHUTS, type FoldRun } from '../game/fold';
 import { reflections } from './bay';
 import { Face, Person } from './crew';
-import { drum, rod } from './emplacement';
+import { drum, rod, Shaft } from './emplacement';
 import { bare, chance, Puffs } from './fillings';
-import { assemble, block, kit, model, patches, plate, stencil } from './gear';
+import { assemble, block, finish, kit, plate, stencil } from './gear';
 import { Batch, coating } from './paint';
 import { smooth } from './planet';
 import { Bits } from './range';
 
-const FOV = 24, PITCH = 0.13; // radians the camera looks down
-const FRAME = { w: 4.3, low: -0.75, high: 4.05 }; // what has to fit, on the plane of the wall
-const THICK = 0.36, HANGS = 0.86; // the wall, and how far above it the crane holds things
-const BACK = -1.75, BEAM = 4.02; // the wall behind the crew, and the crane's rail
-const SPAN = 4, DOTS = 128; // meters and steps in the picture of how high the wall is
-const GRENADE = { x: 0.32, z: 1.15 }; // where it comes to rest
-const HAIR = [0x5a3a20, 0x17120f, 0x7a3b1d, 0x2c2622];
+const FOV = 24, PITCH = 0.25; // radians the camera looks down
+const FRAME = { w: [3.95, 5.15], low: -0.72, high: 4.5 }; // what has to fit, on the plane of the wall: closer once it is folded
+const MAT = { x: 1.62, z: 1.55, up: 0.13 }; // where everybody always lands
+const BACK = -2.1, TOP = 4.35; // the wall behind the crew, and the box in the ceiling that the belt comes out of
+const HOLE = 0.98; // the shaft, and the pod in it
+const MID = 0.4, WIDE = 0.43, HIGH = 0.98, LOW = 0.07; // half of the middle plate, a panel, and where it starts
+const NARROW = 0.1; // of its width is left of a panel that is folded in
+const DEEP = 2.1; // how far the wall goes down into the pod
+const BELT = { x: -0.2, z: 0.2, into: 1.62, pitch: 0.135, shown: 24 }; // the belt, and where it goes into the box
+const STEP = 0.34; // where the one at the gun stands
+const HAIR = [0x5a3a20, 0x17120f, 0x7a3b1d, 0x2c2622, 0x8a6a3a];
+const P = (...l: [number, number][]): Point[] => l.map(([x, y]) => ({ x, y }));
 
-/** The yard where a wall is laid brick by brick, by a crane that never stands still. Then somebody throws a grenade at it, and the crew behind it finds out how good it is. */
+/** What a wing looks like right now: the panels it is folded in, with a spring in between. */
+interface Spring { x: number; v: number }
+
+/** The yard where a Grenadier Battlement goes back into its pod. The wall is steel, comes in eight panels, and does not want to. */
 export class Yard {
   readonly scene = new T.Scene();
   readonly camera = new T.PerspectiveCamera(FOV, 1, 2, 60);
@@ -28,131 +37,90 @@ export class Yard {
   clear = { top: 74, bottom: 120 };
   private size = { w: 1, h: 1 };
   private kit = kit();
-  private bricks: T.InstancedMesh;
-  private inks: T.Color[] = [];
-  private lift = new T.Group();
-  private launcher = new T.Group();
-  private tip = new T.Group();
-  private crane = new T.Group();
-  private jaws: T.Group[] = [];
-  private spread = new T.Group();
-  private cables: T.Mesh[] = [];
-  private guide: T.Mesh;
-  private sees = uniform(0);
-  private crew = CREW.map((x, i) => ({ x, person: new Person(i), face: new Face(HAIR[i], i % 2 === 0, i), dirty: 0, headless: false }));
-  private grenade: T.Group;
-  private fuse: T.Mesh;
-  private boom = uniform(9);
-  private ball: T.Mesh;
-  private bang = new T.PointLight(0xffb070, 0, 14, 1.2);
-  private gone = uniform(0);
-  private glow: T.Mesh;
-  private shine: T.Mesh;
-  private crumbs: Bits; private sparks: Bits;
-  private puffs = new Puffs(60);
-  private heights = new Uint8Array(DOTS);
-  private profile = new T.DataTexture(this.heights, DOTS, 1, T.RedFormat);
-  /** 0 until the grenade has gone off, and 1 after it. */
-  private sooty = uniform(0);
-  private charred = new Map<T.Material, T.Material>();
-  private run: StackRun | null = null;
-  private last = 0;
-  private landed = 0;
-  private broke = 0;
+  private shaft = new Shaft(HOLE, this.kit);
+  /** All that goes down the shaft, and what of it goes down into the pod first. */
+  private pod = new T.Group();
+  private stack = new T.Group();
+  private lid = new T.Group();
+  private gun = new T.Group();
+  private wings: { rig: T.Group; panels: T.Group[]; trim: T.MeshStandardMaterial; lamp: T.MeshBasicMaterial; arrow: T.Mesh; shows: ReturnType<typeof uniform<'float', number>>; ink: ReturnType<typeof uniform<'color', T.Color>>; spring: Spring; seen: number }[] = [];
+  private belt: T.InstancedMesh[] = [];
+  private links: T.InstancedMesh;
+  private down: T.Mesh;
+  private downs = uniform(0);
+  private pushers = [0, 1].map((i) => ({ person: new Person(i), face: new Face(HAIR[i], i === 0, i), stride: 0, x: 0 }));
+  private gunner = { person: new Person(2), face: new Face(HAIR[2], true, 2), pull: 0 };
+  private boss = { person: new Person(3), face: new Face(HAIR[3], true, 3, 1.2) };
+  /** The one upstairs, who holds the other end of the belt. */
+  private last = { person: new Person(4), face: new Face(HAIR[4], false, 0, 1.3) };
+  private rope: T.Mesh;
+  private shade: T.Object3D[] = [];
+  private paper: T.Mesh;
+  private sparks: Bits; private dust = new Puffs(60);
+  private run: FoldRun | null = null;
+  private at = 0;
   private jolt = 0;
-  private went = false;
+  private wide = FRAME.w[1];
+  private thud = 0;
+  private swing = 0;
+  private fold = 0;
+  private marks = new Map<string, number>();
   private ready = false;
   private aims: { c: T.PerspectiveCamera; y: number; far: number }[] = [];
 
   constructor() {
     const { scene, kit: k } = this;
-    this.profile.minFilter = this.profile.magFilter = T.NearestFilter; this.profile.needsUpdate = true;
     scene.background = new T.Color(0x0a0d0e);
-    scene.environment = reflections(); scene.environmentIntensity = 0.6;
-    scene.add(new T.HemisphereLight(0xc3d3dc, 0x3d3226, 1.15));
+    scene.environment = reflections(); scene.environmentIntensity = 0.75;
+    scene.add(new T.HemisphereLight(0xc3d3dc, 0x3d3226, 1.1));
     const sun = new T.DirectionalLight(0xffedd2, 3.3);
-    sun.position.set(-3.6, 7.5, 6.5); sun.target.position.set(0, 0.9, -0.4);
+    sun.position.set(-3.2, 7.5, 6.2); sun.target.position.set(0, 0.9, -0.2);
     sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.018; sun.shadow.radius = 2.5;
-    Object.assign(sun.shadow.camera, { left: -3.6, right: 3.6, top: 3.8, bottom: -3.4, near: 2, far: 18 });
-    const rim = new T.DirectionalLight(0x8fc4e8, 0.9); rim.position.set(4, 4, -5);
-    scene.add(sun, sun.target, rim, this.bang);
+    Object.assign(sun.shadow.camera, { left: -3.6, right: 3.6, top: 3.8, bottom: -3.6, near: 2, far: 18 });
+    const rim = new T.DirectionalLight(0x9fd0f0, 2.2); rim.position.set(3.5, 5, -5);
+    scene.add(sun, sun.target, rim, this.shaft.group, this.pod);
+    this.pod.add(this.stack, this.lid);
     this.buildRoom();
-    this.buildCrane();
-    this.buildLauncher();
+    this.buildPod();
+    this.buildWall();
+    this.buildGun();
 
-    const block1 = plate([{ x: -0.5, y: -0.5 }, { x: 0.5, y: -0.5 }, { x: 0.5, y: 0.5 }, { x: -0.5, y: 0.5 }], 1, 0, 0.045);
-    const clay = new T.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 }), w = positionWorld, front = smoothstep(0.05, 0.16, w.z), speck = patches(w.xy.mul(2.1).add(w.z)).mul(0.6).add(patches(w.xy.mul(6.7).add(w.z.mul(3))).mul(0.4));
-    const soot = this.sooty.mul(front).mul(smoothstep(0.1, 0.75, patches(w.xy.mul(0.8)).mul(0.5).add(smoothstep(2.1, 0.2, w.xy.sub(vec2(GRENADE.x, 0.35)).length())))); // most of all where it went off
-    clay.colorNode = mix(vec3(1).mul(speck.mul(0.34).add(0.8)), vec3(0.05), soot.mul(0.93)) as never; // times the color of each brick
-    this.bricks = new T.InstancedMesh(block1, clay, 150); this.bricks.castShadow = this.bricks.receiveShadow = true; this.bricks.frustumCulled = false;
-    for (let i = 0; i < 150; i++) this.bricks.setColorAt(i, new T.Color(1, 1, 1));
-    scene.add(this.bricks);
-    for (let i = 0; i < 24; i++) { const v = chance(i * 3.3), c = new T.Color(0xa3553a).lerp(new T.Color(v > 0.5 ? 0xbf7452 : 0x84412d), Math.abs(v - 0.5) * 1.6); this.inks.push(c); }
+    // The belt: brass cartridges with a blunt nose, side by side.
+    const round = (steps: [number, number][]) => bare(new T.LatheGeometry(steps.map(([x, r]) => new T.Vector2(r, x)), 14).rotateZ(-Math.PI / 2));
+    this.belt = [[k.brass, round([[-0.125, 0], [-0.125, 0.052], [-0.115, 0.054], [-0.11, 0.047], [-0.1, 0.047], [-0.095, 0.05], [0.03, 0.05], [0.035, 0]])] as const, [k.olive, round([[0.03, 0.053], [0.075, 0.053], [0.105, 0.045], [0.125, 0.027], [0.132, 0]])] as const].map(([m, g]) => { const o = new T.InstancedMesh(g, m, BELT.shown); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o); return o; });
+    this.links = new T.InstancedMesh(mergeGeometries([-0.06, 0.005].map((x) => block(x, BELT.pitch / 2, 0.012, 0.022, BELT.pitch * 0.9, 0.09, 0.006)))!, k.dark, BELT.shown); this.links.frustumCulled = false; this.links.castShadow = true; scene.add(this.links);
+    this.rope = new T.Mesh(bare(new T.CylinderGeometry(0.016, 0.016, 4, 8)).translate(0, 2, 0), finish(0xb9a27a, { rough: 0.95, metal: 0, worn: 0 })); this.rope.castShadow = true; scene.add(this.rope);
 
-    // The lift that the wall stands on, and goes down with.
-    this.lift.add(assemble(k, { steel: [block(0, -0.03, 0, WALL + 0.12, 0.06, THICK + 0.1, 0.012)], dark: [block(0, -0.16, 0, WALL, 0.2, THICK, 0.02)] })); scene.add(this.lift);
+    // Arrows that show which way, whenever it matters.
+    const arrow = (shows: T.Node<'float'>, ink: T.Node<'color'>) => {
+      const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false, side: T.DoubleSide }), q = uv(), bend = q.y.sub(0.5).abs().mul(0.55), one = q.x.mul(3).add(bend.mul(1.6)).sub(this.clock.mul(1.5)).fract();
+      const tip = smoothstep(0, 0.06, one.sub(0.28)).mul(smoothstep(0, 0.06, float(0.72).sub(one)));
+      m.colorNode = vec3(ink as never).mul(1.5); m.opacityNode = tip.mul(smoothstep(0, 0.16, q.x)).mul(smoothstep(1, 0.84, q.x)).mul(shows);
+      const o = new T.Mesh(new T.PlaneGeometry(1.25, 0.56), m); o.renderOrder = 9; scene.add(o); return o;
+    };
+    this.wings.forEach((w, i) => { w.arrow = arrow(w.shows, w.ink); if (i) w.arrow.rotation.z = Math.PI; });
+    this.down = arrow(this.downs, uniform(new T.Color(0xffd23a))); this.down.rotation.z = -Math.PI / 2; this.down.position.set(BELT.x - 0.36, 2.55, BELT.z);
 
-    // Light that comes down from what hangs there: that is where it will land.
-    const ray = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.DoubleSide }), q = uv(), side = q.x.sub(0.5).abs();
-    ray.colorNode = mix(vec3(0.9, 0.68, 0.22), vec3(0.35, 1.7, 0.3), this.sees).mul(smoothstep(0.485, 0.5, side).mul(1.1).add(0.1)).mul(mix(float(0.45), float(1), q.y));
-    this.guide = new T.Mesh(new T.PlaneGeometry(1, 1), ray); this.guide.renderOrder = 4; scene.add(this.guide);
-    // And a flash along a course that is laid perfectly.
-    const gleam = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }); gleam.colorNode = vec3(1.1, 2, 0.8).mul(this.shone).mul(smoothstep(0.34, 0.42, q.y.sub(0.5).abs()).mul(smoothstep(0.5, 0.44, q.y.sub(0.5).abs())).add(0.07));
-    this.shine = new T.Mesh(new T.PlaneGeometry(1, 1), gleam); this.shine.renderOrder = 5; scene.add(this.shine);
+    for (const c of [...this.pushers, this.gunner, this.boss, this.last]) { c.person.head.add(c.face.group); c.person.body.rotation.order = 'YXZ'; scene.add(c.person.body); }
+    // Tangled up in it: over one shoulder and under the other arm, and around both ankles.
+    const wrap: T.BufferGeometry[][] = [[], []], lay = (at: T.Vector3, out: T.Vector3, way: T.Vector3) => { const up = new T.Vector3().crossVectors(out, way).normalize(), m = new T.Matrix4().makeBasis(up, way, new T.Vector3().crossVectors(up, way)).setPosition(at); this.belt.forEach((b, i) => wrap[i].push(b.geometry.clone().scale(0.72, 0.72, 0.72).applyMatrix4(m))); };
+    const loop = (n: number, put: (a: number) => T.Vector3, mid: T.Vector3) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, at = put(a), way = put(a + 0.05).sub(put(a - 0.05)).normalize(), out = at.clone().sub(mid); out.addScaledVector(way, -out.dot(way)).normalize(); lay(at, out, way); } };
+    loop(19, (a) => new T.Vector3(Math.cos(a) * 0.235, 1.22 + Math.cos(a) * 0.2, Math.sin(a) * 0.205), new T.Vector3(0, 1.22, 0)); loop(11, (a) => new T.Vector3(Math.cos(a) * 0.21, 0.26 + 0.05 * Math.sin(a * 2), Math.sin(a) * 0.14), new T.Vector3(0, 0.26, 0));
+    [k.brass, k.olive].forEach((m, i) => { const o = new T.Mesh(mergeGeometries(wrap[i])!, m); o.castShadow = true; this.last.person.body.add(o); });
+    this.last.person.body.traverse((o) => { if (o.castShadow) this.shade.push(o); });
+    this.paper = this.buildPaper(); scene.add(this.paper);
 
-    for (const c of this.crew) { c.person.head.add(c.face.group); c.person.body.position.set(c.x, 0, -BEHIND); c.person.body.rotation.y = Math.PI; scene.add(c.person.body); this.char(c.person.body); }
-
-    this.grenade = model('grenade', k); this.grenade.scale.setScalar(0.24); scene.add(this.grenade);
-    this.fuse = new T.Mesh(new T.PlaneGeometry(0.5, 0.5), new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
-    (this.fuse.material as T.MeshBasicNodeMaterial).colorNode = vec3(5, 0.7, 0.25).mul(smoothstep(0.5, 0, uv().sub(0.5).length()).pow(3)); this.fuse.renderOrder = 9; scene.add(this.fuse);
-    const fire = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), f = uv().sub(0.5).mul(2);
-    const lump = patches(f.mul(0.5).add(vec2(0.3, this.boom.mul(-0.12)))).mul(0.6).add(patches(f.mul(1.2).add(this.boom.mul(0.15))).mul(0.4)), heat = this.boom.mul(-6.5).exp();
-    fire.colorNode = vec3(0.12, 0.115, 0.11).mul(lump.mul(0.9).add(0.35)).add(vec3(9, 4.2, 1.1).mul(heat).mul(lump.add(0.4)));
-    fire.opacityNode = smoothstep(1, 0.35, f.length().add(lump.oneMinus().mul(0.55))).mul(this.boom.mul(-2).exp()).mul(smoothstep(0, 0.02, this.boom));
-    this.ball = new T.Mesh(new T.PlaneGeometry(1, 1), fire); this.ball.renderOrder = 10; scene.add(this.ball);
-    // What comes out of the slot when the pod under it goes.
-    const jet = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }), lick = patches(vec2(q.x.mul(1.4), q.y.mul(0.5).sub(this.gone.mul(1.6))));
-    jet.colorNode = vec3(3.4, 1.25, 0.3).mul(lick.mul(0.8).add(0.35)).mul(smoothstep(1, 0, q.y).pow(1.6)).mul(smoothstep(0.5, 0.36, side)).mul(smoothstep(0, 0.1, this.gone)).mul(this.gone.mul(-2.4).exp());
-    this.glow = new T.Mesh(new T.PlaneGeometry(WALL, 1).translate(0, 0.5, 0), jet); this.glow.renderOrder = 7; scene.add(this.glow);
-
-    this.crumbs = new Bits(new T.TetrahedronGeometry(0.04), new T.MeshStandardMaterial({ color: 0xa5573b, roughness: 1 }), 130, (o, b) => { o.rotation.set(b.spin * b.age, b.spin * b.age * 0.7, b.x * 9); });
     const hot = new T.MeshBasicMaterial({ color: new T.Color(5, 2.6, 0.7), transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), along = new T.Vector3(), X = new T.Vector3(1, 0, 0);
-    this.sparks = new Bits(new T.BoxGeometry(1, 0.03, 0.03), hot, 90, (o, b) => { along.set(b.vx, b.vy, b.vz); const v = along.length(), s = 1 - b.age / b.life; if (v > 0.01) o.quaternion.setFromUnitVectors(X, along.divideScalar(v)); o.scale.set(b.size * (0.05 + v * 0.035) * s, s, s); });
-    this.crumbs.mesh.castShadow = true; scene.add(this.crumbs.mesh, this.sparks.mesh, this.puffs.mesh);
+    this.sparks = new Bits(new T.BoxGeometry(1, 0.03, 0.03), hot, 110, (o, b) => { along.set(b.vx, b.vy, b.vz); const v = along.length(), s = 1 - b.age / b.life; if (v > 0.01) o.quaternion.setFromUnitVectors(X, along.divideScalar(v)); o.scale.set(b.size * (0.05 + v * 0.035) * s, s, s); });
+    scene.add(this.sparks.mesh, this.dust.mesh);
   }
-  private shone = uniform(0);
-
-  /** 0 to 1: how much of the grenade's soot gets to this place. The wall keeps it off in its own shape. */
-  private black(at: T.Node<'vec3'>, rough = 0.03): T.Node<'float'> {
-    return Fn(() => {
-      const near = float(BLAST.far), q = at.toVar(), k = near.div(near.sub(q.z)), y = float(BLAST.up).add(q.y.sub(BLAST.up).mul(k)), x = q.x.mul(k), fuzz = patches(q.xy.mul(3.1)).sub(0.5).mul(rough);
-      const high = texture(this.profile, vec2(x.div(SPAN).add(0.5), 0.5)).r.mul(255 * COURSE);
-      return smoothstep(-0.012, 0.012, y.add(fuzz).sub(high)).mul(this.sooty).mul(patches(q.xy.mul(1.7).add(q.z)).mul(0.1).add(0.9));
-    })() as unknown as T.Node<'float'>;
-  }
-  /** Everything on this one can get sooty, and the soot stays where it hit, whatever they do afterwards. */
-  private char(o: T.Object3D): void {
-    o.traverse((m) => {
-      if (!(m instanceof T.Mesh)) return;
-      if (m.userData.goggles) return;
-      m.userData.then = new T.Matrix4(); m.receiveShadow = true;
-      if (m.userData.eye) return;
-      const was = m.material as T.MeshStandardMaterial;
-      if (!this.charred.has(was)) {
-        const n = new T.MeshStandardNodeMaterial({ roughness: was.roughness, metalness: was.metalness }), then = uniform(new T.Matrix4()).onObjectUpdate(({ object }) => (object?.userData.then as T.Matrix4 | undefined) ?? new T.Matrix4()), s = this.black(then.mul(vec4(positionGeometry, 1)).xyz as unknown as T.Node<'vec3'>).toVar();
-        const hue = (c: T.Color) => vec3(c.r, c.g, c.b);
-        n.colorNode = mix(hue(was.color), vec3(0.028, 0.026, 0.025), s) as never; n.emissiveNode = hue(was.emissive).mul(was.emissiveIntensity).mul(s.oneMinus()) as never; n.roughnessNode = mix(float(was.roughness), float(1), s);
-        this.charred.set(was, n);
-      }
-      m.material = this.charred.get(was)!;
-    });
-  }
+  private clock = uniform(0);
 
   resize(w: number, h: number): void {
     this.size = { w, h };
     const { top, bottom } = this.clear, half = Math.tan((FOV * Math.PI) / 360), open = Math.max(0.3, (h - top - bottom) / h);
     this.aims = ([[this.camera, w / h, open, (bottom - top) / 2 / h], [this.monitorCamera, 0.82 / 0.56, 0.98, 0]] as const).map(([c, a, share, slide]) => {
-      const far = Math.max((FRAME.high - FRAME.low) / 2 / (half * share), FRAME.w / 2 / (half * a)), seen = 2 * half * far, spare = Math.max(0, seen * share - (FRAME.high - FRAME.low));
+      const far = Math.max((FRAME.high - FRAME.low) / 2 / (half * share), this.wide / 2 / (half * a)), seen = 2 * half * far, spare = Math.max(0, seen * share - (FRAME.high - FRAME.low));
       c.aspect = a; c.updateProjectionMatrix();
       return { c, y: (FRAME.high + FRAME.low) / 2 - slide * seen + spare * 0.3, far };
     });
@@ -161,213 +129,282 @@ export class Yard {
   private look(dx: number, dy: number): void {
     for (const { c, y, far } of this.aims) { c.position.set(dx, y + dy + far * Math.sin(PITCH), far * Math.cos(PITCH)); c.lookAt(dx, y + dy, 0); c.updateMatrixWorld(); }
   }
-  /** Where something on the wall is on the page. */
+  /** Where something is on the page. */
   toPage(x: number, y: number, z = 0): Point { const v = new T.Vector3(x, y, z).project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
 
-  update(run: StackRun, dt: number, still: boolean): void {
+  /** How far out the end of a wing is that is folded this much. */
+  private reach(f: number): number { return MID + 0.02 + PANELS * WIDE * this.share(f); }
+  private share(f: number): number { return 1 - (1 - NARROW) * Math.min(1, Math.abs(f) / PANELS); }
+  /** Once in every run, when `at` has passed. */
+  private once(name: string, at: number, t: number): boolean { if (t < at || this.marks.get(name) === at) return false; this.marks.set(name, at); return t < at + 0.5; }
+
+  update(run: FoldRun, dt: number, still: boolean): void {
     if (!this.ready) this.letter();
-    const t = run.time;
-    if (run !== this.run) {
-      this.run = run; this.last = t; this.landed = run.courses.length; this.broke = run.rubble.length; this.jolt = 0; this.shone.value = 0; this.went = false; this.sooty.value = 0; this.profile.needsUpdate = true;
-      this.crumbs.clear(); this.sparks.clear(); this.puffs.clear();
-      for (const c of this.crew) { c.dirty = 0; c.person.body.traverse((o) => { if (o.userData.goggles) o.visible = false; }); }
+    const t = run.time, fresh = run !== this.run;
+    if (fresh) {
+      this.run = run; this.at = t; this.jolt = this.thud = this.swing = this.fold = 0; this.marks.clear(); this.sparks.clear(); this.dust.clear();
+      this.wings.forEach((w, i) => { w.spring = { x: t < OUT ? PANELS : run.wings[i].clicks, v: 0 }; w.seen = run.wings[i].clicks; }); for (const p of this.pushers) p.stride = 0; this.gunner.pull = 0;
     }
-    const step = Math.min(0.5, Math.max(0, t - this.last)), since = t - run.bangAt; this.last = t;
+    const step = Math.min(0.5, Math.max(0, t - this.at)); this.at = t; this.clock.value = still ? 0 : t;
+    // Closer when it is small, and out of the way when it is not.
+    const flung = run.wings.some((w) => t >= w.boingAt - 0.05 && t < w.boingAt + 1.2), wants = run.phase === 'done' ? (run.crushed ? 5 : 4.1) : t < OPENS || flung ? FRAME.w[1] : Math.max(FRAME.w[0], Math.min(FRAME.w[1], 2 * Math.max(...run.wings.map((w) => this.reach(w.clicks))) + 2.1));
+    this.wide += (wants - this.wide) * (step ? 1 - Math.exp(-step * (wants > this.wide ? 9 : 1.8)) : fresh ? 1 : 0);
+    const gone = this.shaft.update(run.leaving, this.camera), over = t - run.sinksAt;
+    this.poseWings(run, t, step, still);
 
-    const sunk = run.sinking > 0 ? 2.75 * smooth(0, 1.05, run.sinking) + (since > SINKS + 2.1 ? (since - SINKS - 2.1) ** 2 * 9 : 0) : 0;
-    this.poseCrane(run, t, still);
-    this.poseCrew(run, t, still);
-    this.scene.updateMatrixWorld();
-    if (since >= 0 && this.sooty.value === 0) this.char0(run);
-    this.poseWall(run, t, sunk, step, still);
-    this.poseGrenade(run, t, still);
+    // The wall comes out of the pod, and goes back into it.
+    const rise = smooth(RISES, RISES + 0.3, t), sunk = run.crushed ? smooth(0, 0.12, over) * 0.3 - 0.1 * smooth(0.35 - CRUNCH, 0.45 - CRUNCH, over) * -1 : smooth(0, 0.8, over), bounce = still || t > RISES + 1 ? 0 : 0.07 * Math.sin((t - RISES - 0.3) * 24) * Math.exp(-Math.max(0, t - RISES - 0.3) * 7) * +(t > RISES + 0.3);
+    this.pod.position.y = -gone - (run.crushed ? 0.1 * smooth(-0.45, -0.38, over) : 0);
+    this.stack.position.y = -DEEP * (1 - rise) + bounce - DEEP * (run.crushed ? 0 : sunk); this.stack.visible = rise > 0 && (run.crushed || over < SHUTS + 0.1);
+    const shut = run.crushed ? 0 : smooth(SHUTS - 0.36, SHUTS, over) ** 2.2, knock = t - run.sinksAt - DONGS, hop = still || run.crushed || knock < 0 ? 0 : 0.26 * Math.abs(Math.sin(knock * 11)) * Math.exp(-knock * 5);
+    this.lid.rotation.x = (Math.PI - 0.02) * (1 - shut) + hop; this.lid.position.y = 0.03 - (run.crushed ? this.pod.position.y : 0); // nobody had time for the lid
+    if (over > 0 && this.once('sinks', run.sinksAt, t)) this.thud = Math.max(this.thud, 0.5);
+    if (!run.crushed && this.once('lid', run.sinksAt + SHUTS, t)) { this.jolt = 1.6; this.burst(0, 0.1, HOLE, 26, 3, still); this.smoke(0, 0.05, HOLE + 0.1, 12, 1.8); }
+    if (!run.crushed && this.once('dong', run.sinksAt + DONGS, t)) this.jolt = 1.1;
+    if (run.crushed && this.once('crunch', run.sinksAt, t)) { this.jolt = 3; for (const s of [-1, 1]) this.burst(s * HOLE, 0.1, 0.1, 34, 5, still); this.smoke(0, 0.2, 0.6, 12, 2.5); }
 
-    this.boom.value = since > 0 && since < 5 ? since : 9;
-    const b = this.boom.value; this.ball.visible = b < 3; this.ball.position.set(GRENADE.x, 0.5 + b * 0.45, 1.5); this.ball.scale.setScalar(1.3 + 2.7 * (1 - Math.exp(-b * 9)) + b * 0.5);
-    this.bang.position.set(GRENADE.x, 0.7, 1.8); this.bang.intensity = b < 1.5 ? 60 * Math.exp(-b * 8) : 0;
-    if (since >= 0 && since < 0.2 && !this.went) {
-      this.went = true; this.jolt = 3.2;
-      if (!still) for (let i = 0; i < 70; i++) { const a = chance(i) * 6.28, v = 2 + chance(i + 30) * 7; this.sparks.add({ x: GRENADE.x, y: 0.25, z: GRENADE.z, vx: Math.cos(a) * v, vy: chance(i + 60) * 6, vz: Math.sin(a) * v * 0.4, life: 0.25 + chance(i + 90) * 0.5, size: 1.3 }); }
-      for (let i = 0; i < 14; i++) this.puffs.add(GRENADE.x + (chance(i) - 0.5) * 1.4, 0.3 + chance(i + 5) * 0.9, 0.9 + chance(i + 9) * 0.5, (chance(i + 2) - 0.5) * 3, 0.3 + chance(i + 3), 0.9 + chance(i + 4) * 0.8, 1.3 + chance(i + 6), [0.13, 0.125, 0.12, 0.6]);
-    }
-    const left = since - (SINKS + 2.1); this.gone.value = Math.max(0, left); this.glow.visible = left > 0 && left < 3; this.glow.scale.y = 0.7 + 1.5 * smooth(0, 0.25, left); this.glow.position.set(0, 0, 0.02);
-    if (left > 0 && left < 0.5 && !still) this.puffs.add((Math.random() - 0.5) * WALL, 0.1, 0.1, (Math.random() - 0.5) * 0.8, 1 + Math.random(), 0.8, 1.6, [0.3, 0.29, 0.27, 0.45]);
-    this.crumbs.update(step, 9, 0.02); this.sparks.update(step, 8); this.puffs.update(step);
-    this.jolt *= Math.exp(-step * 8);
-    const shake = still ? 0 : this.jolt * 0.026 + (left > 0 ? 0.05 * Math.exp(-left * 2.6) : 0);
-    this.look(shake * Math.sin(t * 91), shake * Math.sin(t * 77));
+    this.poseBelt(run, t, step, still);
+    this.posePushers(run, t, step, still);
+    this.poseOthers(run, t, step, still);
+    this.sparks.update(step, 9, 0.02); this.dust.update(step);
+    this.jolt *= Math.exp(-step * 8); this.thud *= Math.exp(-step * 10);
+    const shake = still ? 0 : this.jolt * 0.03 + 0.06 * this.shaft.shakes;
+    this.look(shake * Math.sin(t * 91), shake * Math.sin(t * 77) - (still ? 0 : this.thud * 0.03));
   }
 
-  /** The moment it goes off: what is where decides who gets what. */
-  private char0(run: StackRun): void {
-    for (let i = 0; i < DOTS; i++) this.heights[i] = run.heightAt(((i + 0.5) / DOTS - 0.5) * SPAN);
-    this.profile.needsUpdate = true; this.sooty.value = 1;
-    for (const c of this.crew) {
-      c.dirty = 1 - run.cover(c.x); c.headless = !run.hidden(c.x, 1.55, BEHIND);
-      c.person.body.traverse((o) => { if (o.userData.then) (o.userData.then as T.Matrix4).copy(o.matrixWorld); if (o.userData.goggles) o.visible = c.headless; });
-    }
+  private burst(x: number, y: number, z: number, n: number, v: number, still: boolean): void {
+    if (!still) for (let i = 0; i < n; i++) { const a = chance(i + x) * 6.28, s = v * (0.3 + chance(i + 30)); this.sparks.add({ x, y: y + chance(i + 3) * 0.1, z, vx: Math.cos(a) * s, vy: 0.6 + chance(i + 60) * v, vz: Math.sin(a) * s * 0.6 + 0.4, life: 0.2 + chance(i + 90) * 0.4, size: 1.1 }); }
   }
+  private smoke(x: number, y: number, z: number, n: number, wide: number): void { for (let i = 0; i < n; i++) this.dust.add(x + (chance(i * 1.7) - 0.5) * wide, y + chance(i + 5) * 0.2, z + (chance(i + 9) - 0.5) * 0.4, (chance(i + 2) - 0.5) * 1.6, 0.25 + 0.3 * chance(i + 3), 0.35 + chance(i + 4) * 0.35, 0.7 + 0.5 * chance(i + 6), [0.5, 0.49, 0.46, 0.4]); }
 
-  private poseWall(run: StackRun, t: number, sunk: number, dt: number, still: boolean): void {
-    const { bricks } = this, m = new T.Matrix4(), at = new T.Vector3(), turn = new T.Quaternion(), size = new T.Vector3(), tilt = new T.Euler(); let n = 0;
-    const lay = (from: number, to: number, row: number, put: (mid: number, w: number, i: number) => void) => { // cut where the bond says, as a mason would
-      const start = Math.floor((from + WALL / 2) / BRICK - (row % 2) / 2) - 1;
-      for (let i = start; i < start + 14; i++) { const l = Math.max(from, -WALL / 2 + (i + (row % 2) / 2) * BRICK), r = Math.min(to, -WALL / 2 + (i + 1 + (row % 2) / 2) * BRICK); if (r - l > 0.02) put((l + r) / 2, r - l, i); }
-    };
-    const put = (x: number, y: number, z: number, w: number, lean: number, spin: number, ink: number) => {
-      if (n >= 150) return;
-      m.compose(at.set(x, y, z), turn.setFromEuler(tilt.set(spin, 0, lean)), size.set(w - 0.014, COURSE - 0.014, THICK)); bricks.setMatrixAt(n, m); bricks.setColorAt(n++, this.inks[((ink % 24) + 24) % 24]);
-    };
-    const hit = still || t < run.bangAt ? 0 : Math.max(0, 1 - (t - run.bangAt) * 3);
-    run.courses.forEach((c, row) => {
-      const k = t - c.at, sag = still || k > 0.3 ? 0 : -0.02 * Math.sin(k * 21) * Math.exp(-k * 12);
-      lay(c.from, c.to, row, (x, w, i) => put(x, (row + 0.5) * COURSE + sag - sunk, hit ? -0.03 * hit * chance(row * 7 + i) : 0, w, hit * 0.02 * (chance(row + i * 3) - 0.5), 0, row * 7 + i * 5));
-    });
-    // What the crane holds, or has just let go of.
-    const { load, y } = this.loadAt(run, t), row = run.courses.length;
-    if (load && run.phase === 'bricks') lay(-run.width / 2, run.width / 2, row, (x, w, i) => put(x + run.x, y + COURSE / 2, 0, w, 0, 0, row * 7 + i * 5));
-    // What had nothing under it.
-    run.rubble.forEach((r, j) => lay(r.from, r.to, r.row, (x, w, i) => {
-      const k = t - r.at, q = chance(j * 5.1 + i), y0 = (r.row + 0.5) * COURSE, falls = Math.sqrt((2 * Math.max(0.02, y0 - 0.12)) / 9.8), after = Math.max(0, k - falls), rest = Math.min(1, after / 0.55), out = r.side * (0.5 + 0.7 * q), z = 0.32 + 0.5 * chance(j + i * 2.2), go = Math.min(k, falls) + (1 - (1 - rest) ** 2) * 0.22;
-      if (k > 30) return;
-      const flat = Math.round(((r.side * -1 * (2 + q * 3) * (falls + 0.35)) / (Math.PI / 2))) * (Math.PI / 2), lean = after > 0 ? flat * (0.75 + 0.25 * rest) : (flat * 0.75 * k) / falls, up = Math.abs(Math.sin(flat)) > 0.5 ? w / 2 : COURSE / 2;
-      put(x + out * go, k < falls ? y0 - 4.9 * k * k : up + 0.12 * Math.abs(Math.sin(after * 9)) * (1 - rest), z * Math.min(1, k * 4), w, lean, 0, r.row * 7 + i * 5);
-    }));
-    bricks.count = n; bricks.instanceMatrix.needsUpdate = true; bricks.instanceColor!.needsUpdate = true;
-    this.lift.position.y = -sunk;
-
-    // Dust and noise for whatever has just come down.
-    for (; this.landed < run.courses.length; this.landed++) {
-      const c = run.courses[this.landed], y0 = this.landed * COURSE; this.jolt = Math.max(this.jolt, 0.5); if (c.perfect) this.shone.value = 1;
-      for (let i = 0; i < 9; i++) this.puffs.add(c.from + (c.to - c.from) * chance(i + this.landed * 3), y0 + 0.02, THICK / 2 + 0.05, (chance(i * 2.7) - 0.5) * 1.2, 0.12, 0.26 + 0.16 * chance(i), 0.55, [0.62, 0.5, 0.42, 0.42]);
-      if (c.perfect && !still) for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; this.sparks.add({ x: s > 0 ? c.to : c.from, y: y0 + 0.05, z: 0.2, vx: s * (1 + 3 * chance(i)), vy: 1 + chance(i + 40) * 3, vz: chance(i + 7), life: 0.25 + 0.3 * chance(i + 3), size: 1 }); }
-    }
-    for (; this.broke < run.rubble.length; this.broke++) { const r = run.rubble[this.broke], cut = r.side < 0 ? r.to : r.from; for (let i = 0; i < 20; i++) this.crumbs.add({ x: cut, y: (r.row + chance(i)) * COURSE, z: (chance(i + 9) - 0.2) * THICK, vx: r.side * chance(i + 3) * 2.2, vy: chance(i + 5) * 2, vz: chance(i + 2) * 1.5, life: 60, size: 0.5 + chance(i + 1), spin: 9 }); }
-    this.shone.value *= Math.exp(-dt * 5); this.shine.visible = this.shone.value > 0.02;
-    const top = run.courses.at(-1); if (top) { this.shine.position.set((top.from + top.to) / 2, (run.courses.length - 0.5) * COURSE, THICK / 2 + 0.02); this.shine.scale.set(top.to - top.from + 0.1, COURSE + 0.12, 1); }
-
-    const { launcher } = this, l = run.launcher, tall = run.courses.length * COURSE;
-    launcher.visible = run.phase === 'launcher' ? load : !!l;
-    if (run.phase === 'launcher') { launcher.position.set(run.x, y, 0); launcher.rotation.set(0, 0, 0); }
-    else if (l?.stands) { launcher.position.set(l.x, tall - sunk, 0); launcher.rotation.set(0, 0, hit * 0.12 * Math.sin(t * 50)); }
-    else if (l) { const k = t - l.at, s = l.x < 0 ? -1 : 1, f = Math.min(1, k / 0.5); launcher.position.set(l.x + s * 0.5 * f, Math.max(0.24, tall - 4.9 * k * k), 0.55 * f); launcher.rotation.set(0, 0, -s * 1.57 * f); }
-    this.tip.rotation.x = -0.12 + (still ? 0 : 0.02 * Math.sin(t * 2));
-  }
-
-  /** Whether something hangs there or falls, and how high its underside is. */
-  private loadAt(run: StackRun, t: number): { load: boolean; y: number } {
-    const under = run.courses.length * COURSE, high = under + HANGS;
-    if (run.phase === 'test') return { load: false, y: high };
-    if (run.letGoAt !== null) return { load: true, y: high - HANGS * Math.min(1, ((t - run.letGoAt) / FALL) ** 2) };
-    return { load: t >= run.readyAt - 0.2, y: high + (1 - smooth(-0.2, 0, t - run.readyAt)) * 1.2 };
-  }
-
-  private poseCrane(run: StackRun, t: number, still: boolean): void {
-    const { crane, spread } = this, { y } = this.loadAt(run, t), held = run.letGoAt === null && run.phase !== 'test', off = run.letGoAt === null ? 0 : smooth(0, 0.16, t - run.letGoAt), rests = run.phase === 'test' ? smooth(0, 0.8, t - run.testAt) : 0;
-    const x = run.phase === 'test' ? run.x : run.x, tall = run.phase === 'launcher' ? 0.66 : COURSE, high = held ? y + tall : run.courses.length * COURSE + HANGS + tall + off * 0.3 + rests * 1.6;
-    crane.position.set(x, BEAM, 0);
-    const w = run.phase === 'launcher' ? 0.3 : run.width, wide = Math.max(0.26, w), y0 = Math.min(BEAM - 0.3, high + 0.06);
-    spread.position.set(x, y0, 0); spread.children[0].scale.x = wide;
-    this.jaws.forEach((j, i) => { const s = i ? 1 : -1; j.position.set(s * (wide / 2 + 0.035), 0, 0); j.rotation.z = s * (0.05 + 0.75 * off + 0.75 * rests); });
-    this.cables.forEach((c, i) => { const s = i ? 1 : -1, a = new T.Vector3(x + s * 0.11, BEAM - 0.1, 0), b = new T.Vector3(x + s * Math.min(wide * 0.36, 0.9), y0 + 0.04, 0), v = a.clone().sub(b); c.position.copy(b); c.scale.set(1, v.length(), 1); c.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize()); });
-    const { guide } = this, up = run.courses.length * COURSE, on = held && run.rules.guide && t >= run.readyAt && run.time >= OPENS;
-    guide.visible = on; if (on) { const mid = (run.under.from + run.under.to) / 2; guide.position.set(x, up + HANGS / 2, 0.02); guide.scale.set(run.phase === 'launcher' ? FOOT * 2 : run.width, HANGS, 1); this.sees.value = run.phase === 'launcher' ? +(Math.abs(x - mid) < (run.under.to - run.under.from) / 2 - FOOT * 0.4) : +(Math.abs(x - mid) <= run.rules.perfect * 1.6); }
-    void still;
-  }
-
-  private poseCrew(run: StackRun, t: number, still: boolean): void {
-    const since = t - run.bangAt, test = t - run.testAt, last = run.courses.at(-1), slip = t - (run.rubble.at(-1)?.at ?? -9), good = last?.perfect ? t - last.at : 9, s = still ? 0 : t;
-    this.crew.forEach((c, i) => {
-      const { person: p, face, x } = c, body = p.body, own = s + i * 1.7;
-      body.visible = true; body.position.set(x, 0, -BEHIND); body.rotation.set(0, Math.PI, 0);
-      const look = Math.max(-0.7, Math.min(0.7, (run.x - x) * 0.5));
-      if (since > 0) {
-        const shown = run.sinking - 0.75 - i * 0.12, dirty = c.dirty > 0.03;
-        if (since < 0.9 && !still) { if (dirty) p.flinch(since * 0.7, t); else p.attend(own, 1, 1); } else if (shown < 0) { if (dirty) p.watch(0, 0, 0); else p.attend(own, 1, 1); } // stiff, until everybody can see it
-        else if (dirty) { if (shown < 1.1) p.watch(0, 0, 0); else p.gag(own, Math.min(1, c.dirty * 2) * smooth(1.1, 1.5, shown)); } else { p.cheer(own); p.head.rotation.x = 0.14; }
-        const blink = !still && Math.sin(t * 7 + i * 2) > 0.86; // the eyes are all that is left of them
-        face.set(dirty ? (shown > 1.1 ? 0.7 : 0.15) : shown > 0 ? 0.9 : 0.3, dirty ? 1 : -0.1, since < 0.6 || blink ? 1 : 0); return;
-      }
-      if (test > 0) { // proud of it, all of them
-        const down = smooth(FUSE - 0.6, FUSE - 0.35, test) * +(run.cover(x) > 0.9); // whoever has a wall gets down behind it
-        if (test < FUSE - 0.75) p.hail(); else if (down > 0) p.attend(own, 1, down); else p.watch(own, 0, 0);
-        if (!down) p.head.rotation.x = test > FUSE - 0.75 ? -0.16 : 0.08; face.set(test > FUSE - 0.75 ? 0.75 : 0.25, test > FUSE - 0.75 ? 1 : -0.6); return;
-      }
-      if (slip < 0.8 && !still) { p.flinch(slip * 0.8, t); face.set(0.8, 1); return; }
-      if (good < 0.75 && !still) { p.cheer(own); p.head.rotation.x = 0.14; face.set(0.9, 0); return; }
-      p.watch(own, 0, 0); p.head.rotation.set(run.letGoAt === null ? 0.3 : 0.12, -look, 0); face.set(run.letGoAt === null ? 0.12 : 0.6, 0.35);
+  private poseWings(run: FoldRun, t: number, dt: number, still: boolean): void {
+    this.wings.forEach((w, i) => {
+      const wing = run.wings[i], s = i ? 1 : -1, shaking = run.shaking(wing), since = t - wing.boingAt, loose = since >= 0 && since < 1.1, crush = run.crushed && t >= run.sinksAt;
+      const wants = t < OUT ? PANELS : crush ? PANELS : wing.clicks + Math.min(1, wing.push) * 0.92 - shaking * 0.42 * (still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 46 + i));
+      const stiff = crush ? 2600 : loose ? 210 : 1500, damp = crush ? 70 : loose ? 6.5 : 58, sp = w.spring;
+      if (still || dt === 0) { sp.x = wants; sp.v = 0; } else for (let left = dt; left > 0; left -= 1 / 240) { const h = Math.min(left, 1 / 240); sp.v += ((wants - sp.x) * stiff - sp.v * damp) * h; sp.x += sp.v * h; if (sp.x > PANELS) { sp.x = PANELS; sp.v = Math.min(0, sp.v); } }
+      const share = this.share(sp.x), turn = Math.acos(Math.min(1, share)), up = crush ? 0.34 * Math.exp(-(t - run.sinksAt) * 3.5) : loose && !still ? Math.sin(since * 38) * Math.exp(-since * 4) * 0.035 : 0;
+      w.panels.forEach((p, n) => { p.position.set(WIDE * share * n, 0, n % 2 ? -WIDE * Math.sin(turn) : 0); p.rotation.set(0, n % 2 ? -turn : turn, up * (n + 1) * 0.5); });
+      if (wing.clicks > w.seen && t > OPENS) { const x = s * this.reach(wing.clicks); this.jolt = Math.max(this.jolt, wing.clicks === PANELS ? 1 : 0.5); this.burst(x, 0.5, 0.1, wing.clicks === PANELS ? 22 : 10, 2.4, still); }
+      w.seen = wing.clicks;
+      if (wing.boingAt > 0 && this.once(`boing${i}`, wing.boingAt, t)) { this.jolt = Math.max(this.jolt, 1.5); this.smoke(s * 1.4, 0.15, 0.3, 7, 1.6); }
+      if (this.once(`held${i}`, wing.heldAt, t) && wing.caught) this.burst(s * this.reach(4), 0.7, 0.2, 34, 3.6, still);
+      const blink = shaking > 0 && (still || Math.sin(t * (14 + 16 * shaking)) > -0.2);
+      w.trim.emissive.setHex(blink ? 0xff2a08 : 0x000000); w.trim.emissiveIntensity = 1.4 + shaking;
+      w.lamp.color.set(...((blink ? [3.4, 0.35, 0.1] : shaking > 0 ? [0.3, 0.04, 0.02] : wing.clicks === PANELS ? [0.35, 2.1, 0.4] : [1.5, 0.95, 0.12]) as [number, number, number]));
+      // Which way to push. Loud when it shakes, and shown on the first few.
+      const teach = run.phase === 'fold' && wing.clicks < PANELS && run.folded < 4 && t < wing.pushedAt + 99 ? smooth(OPENS - 0.3, OPENS, t) * (t > wing.pushedAt + 0.35 ? 0.85 : 0.25) : run.open && wing.clicks < PANELS && t > Math.max(wing.boingAt + 0.5, wing.pushedAt + 0.7) ? 0.85 : 0;
+      w.shows.value = run.open ? (shaking > 0 ? 1 : teach) : 0; w.arrow.visible = w.shows.value > 0.01; w.ink.value.setHex(shaking > 0 ? 0xff3512 : 0xffd23a);
+      const pulse = shaking > 0 && !still ? 1.12 + 0.12 * Math.sin(t * 16) : 1; w.arrow.scale.set(pulse, pulse, 1); w.arrow.position.set(s * (Math.max(0.95, this.reach(sp.x) - 0.35)), 0.62, 0.2);
     });
   }
 
-  private poseGrenade(run: StackRun, t: number, still: boolean): void {
-    const { grenade: g, fuse } = this, k = t - run.testAt - 0.45, on = k > 0 && t < run.bangAt; g.visible = on; fuse.visible = on;
-    if (!on) return;
-    // Over your shoulder, two bounces, and a last little roll.
-    const hops: [number, number, number][] = [[0, 0.5, 0], [0.5, 0.78, 0.42], [0.78, 0.94, 0.12]], hop = hops.find(([a, b]) => k >= a && k < b), roll = smooth(0, 1.15, k), y = !hop ? 0 : hop[0] === 0 ? 1.75 * (1 - (k / 0.5) ** 2) + 0.9 * (k / 0.5) * (1 - k / 0.5) : hop[2] * 4 * ((k - hop[0]) / (hop[1] - hop[0])) * (1 - (k - hop[0]) / (hop[1] - hop[0]));
-    g.position.set(-0.75 + (GRENADE.x + 0.75) * roll, 0.07 + y, 5.2 + (GRENADE.z - 5.2) * Math.min(1, k < 0.5 ? (k / 0.5) * 0.82 : 0.82 + 0.18 * smooth(0.5, 1.1, k)));
-    g.rotation.set(1.57 * +(k > 0.5) + k * 9 * +(k < 0.5), 0.6, 1.5 - roll * 14);
-    const beat = 3 + 11 * (k / (FUSE - 0.45)) ** 2, lit = still || Math.sin(k * beat * 3) > 0; fuse.position.copy(g.position).add(new T.Vector3(0, 0.05, 0.15)); fuse.scale.setScalar(lit ? 1.1 : 0.25);
+  private poseBelt(run: FoldRun, t: number, dt: number, still: boolean): void {
+    const m = new T.Matrix4(), q = new T.Quaternion(), at = new T.Vector3(), one = new T.Vector3(1, 1, 1), e = new T.Euler(), comes = smooth(0, 0.55, t - run.beltAt), full = run.full ? t - run.doneAt : -1;
+    this.swing += ((still ? 0 : run.speed / 11) - this.swing) * Math.min(1, dt * 7);
+    const rest = GRENADES - run.loaded, end = BELT.into + rest * BELT.pitch; let n = 0;
+    const from = run.beltAt < Infinity ? BELT.into + (TOP + 0.3 - BELT.into) * (1 - comes) : TOP + 1, wild = run.beltAt < Infinity && !run.shut ? 1 : 0;
+    for (let i = 0; i < BELT.shown + 2 && n < BELT.shown && full < 0.12; i++) {
+      const y = from + (i + (Math.ceil(run.loaded) - run.loaded)) * BELT.pitch - (full >= 0 ? 1 : 0); if (y > Math.min(end + 0.01, TOP + 0.35) || y < BELT.into - 0.16) continue;
+      const k = Math.sin(Math.PI * Math.min(1, Math.max(0, (y - BELT.into) / (TOP - BELT.into)))), sway = still ? 0 : k * (0.045 * this.swing * Math.sin(t * 23 + y * 3) + 0.05 * wild * Math.sin(t * 9 + y * 2) + (0.012 + (run.crushed ? 0.09 * Math.exp(-Math.max(0, t - run.sinksAt) * 0.5) * (1 - k * 0.5) * +(t > run.sinksAt) : 0)) * Math.sin(t * (run.crushed ? 5 : 1.7) + y));
+      m.compose(at.set(BELT.x + sway, y, BELT.z + 0.03 * k * this.swing * Math.sin(t * 31 + y * 5)), q.setFromEuler(e.set(0, 0, still ? 0 : 0.12 * this.swing * Math.sin(t * 27 + i * 1.9))), one);
+      for (const b of this.belt) b.setMatrixAt(n, m); this.links.setMatrixAt(n++, m);
+    }
+    for (const b of [...this.belt, this.links]) { b.count = n; b.instanceMatrix.needsUpdate = true; }
+    // The box takes it badly.
+    const { gun } = this; gun.position.y = still ? 0 : -0.012 * this.swing * Math.abs(Math.sin(t * 34)); gun.rotation.z = still ? 0 : 0.012 * this.swing * Math.sin(t * 40);
+    this.downs.value = run.open && run.phase === 'belt' && run.shut && t > run.beltAt + 0.3 && (t > run.pulledAt + 0.4 || run.loaded < 14) && !run.wings.some((w) => run.shaking(w)) ? 0.9 : 0; this.down.visible = this.downs.value > 0;
+
+    // Whoever holds the other end comes down with it. First the boots, then the rest, and none of it is their idea.
+    const { person: p, face } = this.last, body = p.body, feet = end - 0.1, held = run.beltAt < Infinity && feet < TOP + 0.5; body.visible = false; this.rope.visible = false;
+    if (!held || (run.phase === 'done' && !run.full)) { if (run.phase === 'done' && held) { body.visible = true; this.hang(run, t, still, feet); } return; }
+    body.visible = true;
+    if (full < 0) return this.hang(run, t, still, feet);
+    const lands = LANDS - 0.15, fall = Math.min(1, full / lands), top = 1.72, over = t - run.sinksAt;
+    if (full < lands) { body.position.set(BELT.x, feet + (top - feet) * fall * fall, BELT.z - 0.02); body.rotation.set(0, Math.PI, 0); p.flail(still ? 0 : t); face.set(1, 1, 0); return; }
+    if (this.once('lands', run.doneAt + lands, t)) { this.thud = 2; this.jolt = 1.4; this.burst(0, 1.6, 0.2, 24, 3, still); this.smoke(0, 1.5, 0.3, 8, 1); }
+    // Down with it, and off to the back before the lid comes.
+    const y = Math.max(0, top - DEEP * smooth(0, 0.8, over)), off = smooth(0.5, 0.95, over); body.position.set(BELT.x + (0.05 - BELT.x) * off, y + 0.5 * Math.sin(Math.PI * off), BELT.z - 0.02 - 1.4 * off); body.rotation.set(0, Math.PI, 0);
+    if (over < 0.5) { p.balance(still ? 0 : t, 0.7, 0.1); face.set(0.8, 1, 0); } else if (off < 1) { p.fly(off, false); face.set(0.8, 0.8, 0); } else this.after(p, face, over, t, 3, still);
+  }
+  private hang(run: FoldRun, t: number, still: boolean, feet: number): void {
+    const { person: p, face } = this.last, tug = this.swing, lazy = still ? 0 : t;
+    p.body.position.set(BELT.x + (still ? 0 : 0.03 * tug * Math.sin(t * 17)), feet, BELT.z - 0.1); p.body.rotation.set(0, Math.PI + (still ? 0 : 0.25 * Math.sin(t * 1.9)), still ? 0 : 0.05 * Math.sin(t * 2.7)); p.dangle(lazy * (0.6 + tug)); face.set(0.6 + 0.4 * tug, 1, 0); for (const o of this.shade) o.castShadow = feet < TOP - 1.2; // or the shadow is down long before
+    this.rope.visible = true; this.rope.position.set(BELT.x + 0.02, feet + 1.9, BELT.z - 0.12); void run;
+  }
+
+  private posePushers(run: FoldRun, t: number, dt: number, still: boolean): void {
+    const over = t - run.sinksAt;
+    this.pushers.forEach((c, i) => {
+      const { person: p, face } = c, body = p.body, w = run.wings[i], s = i ? 1 : -1, own = still ? 0 : t + i * 1.3, since = t - w.boingAt, shaking = run.shaking(w), x = this.reach(this.wings[i].spring.x) + 0.4, home = s * Math.max(0.98, x);
+      const idle = { x: s * 1.35, z: 0.35 }, flown = { x: s * MAT.x * 0.98, z: MAT.z - 0.8 };
+      body.visible = true; body.rotation.set(0, s * (Math.PI / 2), 0); body.position.set(home, 0, 0);
+      if (t < OUT) { body.position.set(idle.x, 0, idle.z); body.rotation.y = Math.PI - s * -0.55; p.watch(own, 0, 0); face.set(0.1, -0.2, 0); if (t > RISES) { p.watch(own, 0, 0); p.head.rotation.x = 0.1; face.set(0.7, 1, 0); } return; }
+      if (run.phase === 'done' && (run.crushed ? over > -CRUNCH + 0.05 : over > -0.05)) { // step back, all of them
+        const back = run.crushed ? smooth(-CRUNCH, -CRUNCH + 0.4, over) : smooth(0, 0.5, over), from = body.position.x; body.position.set(from + (s * 1.72 - from) * back, 0, 0.1 * back); body.rotation.y = s * (Math.PI / 2) + (Math.PI - s * 0.55 - s * (Math.PI / 2)) * back * (i ? 1 : 1);
+        if (i === 0) body.rotation.y = -Math.PI / 2 - (Math.PI / 2 - 0.55) * back;
+        if (back < 1) p.stroll(back * 6, false); else this.after(p, face, over, t, i, still, run.crushed); if (back < 1) face.set(0.2, 0.4, 0); return;
+      }
+      if (since < 1.45) { // along with the wing, over the floor, and back again
+        const first = w.boingAt === OUT, fly = Math.min(1, since / 0.5), lie = smooth(0.42, 0.5, since), up = smooth(first ? 0.85 : 0.75, first ? 1.05 : 0.92, since), back = smooth(first ? 1.02 : 0.9, first ? 1.42 : 1.3, since), start = first ? idle.x : s * (this.reach(w.clicks + w.lost) + 0.4), z0 = first ? idle.z : 0;
+        const fx = start + (flown.x - start) * fly, fz = z0 + (flown.z - z0) * fly; body.position.set(fx + (home - fx) * back, 0, fz * (1 - back));
+        if (up < 1) {
+          const air = still ? 0 : Math.sin(Math.PI * fly); body.position.y = 1.15 * Math.sin(Math.PI * fly) * (1 - lie) + (0.15 + MAT.up) * lie * (1 - up) + (still ? 0 : 0.14 * Math.max(0, Math.sin((since - 0.5) * 18)) * Math.exp(-(since - 0.5) * 12) * +(since > 0.5));
+          body.rotation.set((Math.PI / 2) * smooth(0, 1, fly) * (1 - up), s * (Math.PI / 2) * (1 - 0.86 * fly), -s * 0.45 * air);
+          if (fly < 1) p.flail(t); else p.sprawl(still ? 0 : t); face.set(fly < 1 ? 1 : 0.6, 1, fly < 1 ? 0 : 1);
+          if (since > 0.5 && this.once(`thump${i}`, w.boingAt + 0.5, t)) { this.smoke(flown.x, 0.1, MAT.z + 0.6, 6, 1.1); this.jolt = Math.max(this.jolt, 0.5); }
+        } else { body.rotation.y = s * (Math.PI / 2) * (1 - 0.7 * (1 - back)); c.stride += dt * 15; p.sprint(c.stride); face.set(0.3, -0.6, 0); }
+        c.x = body.position.x; return;
+      }
+      const v = dt > 0 ? (body.position.x - c.x) / dt : 0; c.x = body.position.x;
+      const pushing = t < w.pushedAt + 0.22, effort = pushing ? 1 : w.push > 0 ? 0.6 : 0.12;
+      c.stride += Math.min(dt * 14, Math.abs(v) * dt * 5 + (pushing && !still ? dt * 7 : 0));
+      if (w.caught && w.clicks === PANELS && !pushing && shaking === 0) { body.rotation.y = s * -(Math.PI / 2); body.position.x = s * (this.reach(this.wings[i].spring.x) + 0.3); p.smug(own); face.set(0.18, -0.4, Math.sin(own * 0.9) > 0.3 ? 1 : 0); return; }
+      p.shove(c.stride + 0.5, effort * 0.7, still ? 0 : shaking * 0.5 * Math.sin(t * 40), 0.1 + 0.2 * effort + 0.12 * shaking);
+      if (shaking > 0 && !still) { body.position.x += s * 0.05 * shaking * Math.abs(Math.sin(t * 46 + i)); body.rotation.z = 0.05 * shaking * Math.sin(t * 40); p.head.rotation.y = -s * 0.9; }
+      face.set(shaking > 0 ? 0.6 + 0.4 * shaking : 0.15 + 0.35 * effort, shaking > 0 ? 1 : -0.8, 0);
+    });
+  }
+
+  /** What everybody does once it is in: glad, then not so sure, then glad again when it has gone. `who` keeps them apart. */
+  private after(p: Person, face: Face, over: number, t: number, who: number, still: boolean, crushed = false): void {
+    const own = still ? 0 : t + who * 0.9, knock = over - DONGS;
+    if (crushed) { if (over < 0) { p.watch(own, 0, 0); face.set(0.4, 1, 0); } else if (over < 0.7 && !still) { p.flinch(over, t); face.set(0.9, 1, 1); } else { p.watch(own, 0, 0); p.head.rotation.set(-0.25, who === 1 ? 0.25 * Math.sin(own * 1.3) : 0, 0); face.set(who === 0 ? 0.7 : 0.15, 0.8, 0); } return; }
+    if (over < SHUTS) { p.watch(own, 0, 0); face.set(0.3, 0.3, 0); }
+    else if (knock < 0) { p.cheer(own); p.head.rotation.x = 0.12; face.set(0.9, -0.2, 0); }
+    else if (knock < 0.55 && !still) { p.flinch(knock * 0.9, t); face.set(1, 1, 0); }
+    else if (over < AWAY + 0.5) { p.watch(own, 0, 0); p.head.rotation.x = -0.2; face.set(0.25, 1, 0); }
+    else { p.cheer(own); p.head.rotation.x = 0.14; face.set(0.9, -0.2, 0); }
+  }
+
+  private poseOthers(run: FoldRun, t: number, dt: number, still: boolean): void {
+    const over = t - run.sinksAt, own = still ? 0 : t, near = Math.max(...run.wings.map((w) => run.shaking(w))), burst = Math.min(...run.wings.map((w) => (t >= w.boingAt ? t - w.boingAt : 9))), { gunner: g, boss: b } = this;
+    // At the gun, behind the wall: takes the belt and passes it on.
+    const p = g.person; p.body.visible = true; p.body.rotation.set(0, Math.PI, 0); const on = smooth(OPENS - 0.45, OPENS - 0.1, t) * (1 - (run.phase === 'done' ? smooth(-0.24, 0.05, over + (run.full ? 0.4 : 0)) : 0)), hauls = run.phase === 'belt' ? 1 : 0; p.body.position.set(-0.62 * +(run.phase === 'done') * (1 - on) + 0.12 * on, STEP * on + 0.25 * Math.sin(Math.PI * on), -1.3 + 0.94 * on); p.body.rotation.y = Math.PI - 0.5 * hauls * on; g.pull += this.swing * dt * 5.5;
+    if (run.phase === 'done' && over > -0.1) { this.after(p, g.face, over, t, 2, still, run.crushed); }
+    else if (burst < 0.6 && t > OUT) { p.attend(own, 0, 1); g.face.set(0.8, 1, burst < 0.3 ? 1 : 0); }
+    else if (run.phase === 'belt' && run.shut) { const k = Math.max(0.25, this.swing); p.haul(still ? 0.3 : g.pull, k); g.face.set(0.2 + 0.5 * k, near > 0 ? 0.8 : -0.6, 0); }
+    else { p.watch(own, 0, 0); p.head.rotation.set(-0.1, 0.5 * Math.sin(own * 0.8), 0); g.face.set(0.1 + 0.5 * near, near > 0 ? 1 : 0.2, 0); }
+    // The one with the instructions, which do not fold either.
+    const q = b.person; q.body.visible = true; q.body.position.set(1.5, 0, -1.35); q.body.rotation.set(0, Math.PI - 0.12, 0);
+    const folds = run.crushed ? 0 : smooth(0.9, 1.6, over) * (1 - smooth(DONGS + 0.02, DONGS + 0.14, over)), flap = burst < 0.7 && !still ? Math.sin(burst * 30) * Math.exp(-burst * 5) : 0;
+    this.fold += (folds - this.fold) * Math.min(1, dt * 22);
+    q.attend(own, 0, 0); q.head.rotation.set(burst < 0.7 || near > 0.3 ? 0.05 : -0.28, burst < 0.7 || near > 0.3 ? 0.35 : 0.12 * Math.sin(own * 0.7), 0); b.face.set(burst < 0.7 ? 0.9 : 0.12, burst < 0.7 ? 1 : 0.5, 0);
+    const { paper } = this; paper.position.set(1.45, 1.19 + 0.02 * flap, -1.0); paper.rotation.set(-0.35 + 0.18 * flap, -0.1, 0.03 * Math.sin(own * 1.3)); paper.scale.set(1 - 0.86 * this.fold, 1 + 0.02 * flap, 1 + 1.6 * this.fold);
   }
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
-  showEverything(): void { for (const o of [this.launcher, this.grenade, this.fuse, this.ball, this.glow, this.guide, this.shine]) o.visible = true; for (const c of this.crew) c.person.body.traverse((o) => { if (o.userData.goggles) o.visible = true; }); this.puffs.add(0, 1, 0, 0, 0, 1, 1, [0.5, 0.5, 0.5, 0.5]); this.puffs.update(0.01); this.run = null; }
+  showEverything(): void {
+    for (const o of [...this.wings.map((w) => w.arrow), this.down, this.rope, this.last.person.body, this.stack]) o.visible = true;
+    for (const b of [...this.belt, this.links]) { b.count = 3; for (let i = 0; i < 3; i++) b.setMatrixAt(i, new T.Matrix4().setPosition(0, 2 + i, 0.3)); b.instanceMatrix.needsUpdate = true; }
+    this.dust.add(0, 1, 0, 0, 0, 1, 1, [0.5, 0.5, 0.5, 0.5]); this.dust.update(0.01); this.shaft.show(); this.run = null;
+  }
 
   private letter(): void {
     this.ready = true;
-    const say = (text: string, w: number, h: number, ink: string, x: number, y: number, z = BACK + 0.03) => { const m = stencil(text, w, h, ink); m.position.set(x, y, z); this.scene.add(m); };
-    say('STAND BEHIND THE WALL', 3.3, 0.36, '#e6c33a', 0, 3.02); say('IF THERE IS ONE', 1.5, 0.22, '#c9cdc0', 0, 2.7);
-    say('E/GL-21', 0.32, 0.085, '#d8dccf', 0, 0); const name = this.scene.children.at(-1)!; name.position.set(0, 0.13, 0.275); this.launcher.add(name);
-    say('2 T', 0.3, 0.15, '#17150f', 0, 0); const load = this.scene.children.at(-1)!; load.position.set(0, 0.0, 0.185); this.crane.add(load);
+    const say = (text: string, w: number, h: number, ink: string, x: number, y: number, z = BACK + 0.03) => { const m = stencil(text, w, h, ink); m.position.set(x, y, z); this.scene.add(m); return m; };
+    say('OPENS IN', 0.86, 0.23, '#c9cdc0', -1.36, 3.3); say('3 SECONDS', 1.34, 0.36, '#e6c33a', -1.36, 2.97);
+    const mm = say('40 MM', 0.56, 0.21, '#e6c33a', BELT.x, TOP + 0.78, BELT.z - 0.05 + 0.365); mm.renderOrder = 1; say('CLOSES IN', 0.94, 0.23, '#c9cdc0', 1.2, 3.3); say('3 HOURS', 1.1, 0.36, '#e6c33a', 1.2, 2.97);
+    const on = (to: T.Object3D, m: T.Mesh) => { m.removeFromParent(); to.add(m); return m; };
+    on(this.gun, say('E/GL-21', 0.27, 0.075, '#d8dccf', 0.235, 0.96, 0.082));
+    const top = on(this.lid, say('E/GL-21', 0.9, 0.24, '#e6c33a', 0, 0, 0)); top.rotation.set(-Math.PI / 2, 0, 0); top.position.set(0, 0.037, -HOLE + 0.42);
+    const under = on(this.lid, say('THIS SIDE IN', 0.95, 0.2, '#c9cdc0', 0, 0, 0)); under.rotation.set(Math.PI / 2, 0, 0); under.position.set(0, -0.056, -HOLE - 0.02); under.scale.y = 1;
   }
 
-  private buildCrane(): void {
-    const { crane, spread, kit: k } = this;
-    crane.add(assemble(k, { yellow: [block(0, 0, 0, 0.56, 0.24, 0.36, 0.03)], dark: [block(0, -0.14, 0, 0.36, 0.1, 0.26, 0.02), block(0.36, 0.02, 0, 0.18, 0.18, 0.24, 0.03)], steel: [-0.2, 0.2].flatMap((x) => [bare(new T.CylinderGeometry(0.075, 0.075, 0.05, 20).rotateX(Math.PI / 2)).translate(x, 0.27, 0.13)]) }));
-    const bar = assemble(k, { yellow: [block(0, 0.03, 0, 1, 0.07, 0.12, 0.004)] }); spread.add(bar);
-    for (const s of [-1, 1]) { const j = assemble(k, { dark: [block(0, -0.09, 0, 0.035, 0.3, 0.2, 0.008), block(-s * 0.02, -0.21, 0, 0.05, 0.05, 0.22, 0.008)], steel: [bare(new T.CylinderGeometry(0.035, 0.035, 0.16, 14).rotateX(Math.PI / 2)).translate(0, 0.045, 0)] }); spread.add(j); this.jaws.push(j); }
-    for (let i = 0; i < 2; i++) { const c = new T.Mesh(bare(new T.CylinderGeometry(0.011, 0.011, 1, 6)).translate(0, 0.5, 0), k.steel); c.castShadow = true; this.cables.push(c); this.scene.add(c); }
-    crane.traverse((o) => { o.castShadow = false; }); // or it is the first thing one sees on the wall, right over the sign
-    this.scene.add(crane, spread);
-  }
-
-  /** A short fat barrel, a drum of grenades and a shield, on a foot that fits on a wall. It looks away from the crew. */
-  private buildLauncher(): void {
-    const { launcher, tip, kit: k } = this, along = (steps: [number, number][], y: number, x = 0) => bare(new T.LatheGeometry(steps.map(([z, r]) => new T.Vector2(r, z)), 28).rotateX(Math.PI / 2).translate(x, y, 0));
-    launcher.add(assemble(k, { dark: [block(0, 0.05, 0, FOOT * 2, 0.1, 0.5, 0.02), block(0, 0.13, 0.13, 0.4, 0.11, 0.26, 0.02), drum([[0, 0.1], [0.12, 0.1], [0.1, 0.24], [0, 0.24]], 24)], yellow: [block(0, 0.055, 0.255, FOOT * 2 - 0.08, 0.03, 0.01, 0.003)], steel: [-1, 1].flatMap((s) => [block(s * 0.17, 0.32, 0, 0.035, 0.28, 0.14, 0.01), bare(new T.CylinderGeometry(0.035, 0.035, 0.05, 14).rotateZ(Math.PI / 2)).translate(s * 0.2, 0.42, 0)]) }));
-    tip.position.y = 0.42;
-    tip.add(assemble(k, {
-      dark: [block(0, 0, -0.08, 0.24, 0.2, 0.36, 0.03), along([[0.1, 0.095], [0.34, 0.095], [0.36, 0.085], [0.36, 0]], 0.01)],
-      steel: [along([[0.34, 0.075], [0.56, 0.075], [0.56, 0.095], [0.64, 0.098], [0.655, 0.085], [0.655, 0.055], [0.5, 0.05], [0.5, 0]], 0.01), ...Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * 6.28; return bare(new T.CylinderGeometry(0.034, 0.034, 0.02, 12).rotateX(Math.PI / 2)).translate(0.24 + Math.cos(a) * 0.075, -0.03 + Math.sin(a) * 0.075, 0.13); }), rod([-0.05, 0, -0.26], [-0.09, 0.02, -0.4], 0.014, 8), rod([0.05, 0, -0.26], [0.09, 0.02, -0.4], 0.014, 8)],
-      olive: [along([[-0.12, 0], [-0.12, 0.13], [0.12, 0.13], [0.12, 0]], -0.03, 0.24)], yellow: [along([[-0.05, 0.131], [-0.05, 0.135], [-0.01, 0.135], [-0.01, 0.131]], -0.03, 0.24)],
-      mid: [plate([[-0.34, -0.12], [-0.12, -0.2], [-0.12, 0.24], [-0.3, 0.2]].map(([x, y]) => ({ x, y })), 0.03, 0.2, 0.01), plate([[0.12, 0.16], [0.4, 0.13], [0.36, 0.22], [0.12, 0.25]].map(([x, y]) => ({ x, y })), 0.03, 0.2, 0.01)],
+  /** The foot of the pod around the hole, the deck the wall stands on, and the lid, which lies open in front. */
+  private buildPod(): void {
+    const { pod, lid, kit: k } = this, R = HOLE - 0.02, slot = { w: 0.66, front: 0.42, back: 0.56 };
+    const disc = new T.Shape(); disc.absarc(0, 0, R, 0, Math.PI * 2); disc.holes.push(new T.Path([[-slot.w, -slot.front], [slot.w, -slot.front], [slot.w, slot.back], [-slot.w, slot.back]].map(([x, y]) => new T.Vector2(x, y))));
+    const deck = bare(new T.ExtrudeGeometry(disc, { depth: 0.06, bevelEnabled: false, curveSegments: 40 })).rotateX(-Math.PI / 2).translate(0, -0.07, 0), well = new T.MeshBasicMaterial({ color: 0x050607, side: T.DoubleSide });
+    pod.add(assemble(k, {
+      dark: [deck], steel: Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return bare(new T.CylinderGeometry(0.02, 0.02, 0.02, 6)).translate(Math.cos(a) * (R - 0.06), 0, Math.sin(a) * (R - 0.06)); }),
+      yellow: [block(0, -0.008, slot.front + 0.035, 2 * slot.w + 0.12, 0.012, 0.05, 0.002), block(0, -0.008, -slot.back - 0.035, 2 * slot.w + 0.12, 0.012, 0.05, 0.002), ...[-1, 1].map((s) => block(s * (slot.w + 0.035), -0.008, (slot.front - slot.back) / 2, 0.05, 0.012, slot.front + slot.back, 0.002))],
     }));
-    launcher.add(tip); this.scene.add(launcher);
+    const pit = new T.Mesh(mergeGeometries([block(0, -0.95, -slot.back - 0.02, 2 * slot.w, 1.8, 0.02, 0.001), block(-slot.w - 0.02, -0.95, 0, 0.02, 1.8, 1.2, 0.001), block(slot.w + 0.02, -0.95, 0, 0.02, 1.8, 1.2, 0.001), block(0, -1.85, 0, 2 * slot.w, 0.02, 1.2, 0.001), drum([[R, -0.05], [R, -1.9], [0, -1.9]], 40)])!, well); pod.add(pit);
+    // The lid turns about the front edge of the hole. Lying open, its inside is up.
+    lid.position.set(0, 0.03, HOLE + 0.02);
+    const mid = -HOLE - 0.02, ring = (r0: number, r1: number, y: number, h: number) => drum([[r0, y - h / 2], [r1, y - h / 2], [r1, y + h / 2], [r0, y + h / 2], [r0, y - h / 2]], 48).translate(0, 0, mid);
+    lid.add(assemble(k, {
+      mid: [drum([[0, -0.03], [R - 0.02, -0.03], [R, -0.01], [R, 0.01], [R - 0.02, 0.03], [0, 0.03]], 48).translate(0, 0, mid)],
+      yellow: [ring(R - 0.12, R - 0.05, 0.03, 0.012)],
+      dark: [ring(0.36, 0.44, -0.035, 0.03), ...Array.from({ length: 8 }, (_, i) => block(0, -0.035, 0.66, 0.06, 0.03, 0.44, 0.008).rotateY((i / 8) * Math.PI * 2 + Math.PI / 8).translate(0, 0, mid)), ring(R - 0.1, R - 0.05, -0.035, 0.03)],
+      steel: [-0.3, 0.3].flatMap((x) => [bare(new T.CylinderGeometry(0.04, 0.04, 0.2, 14).rotateZ(Math.PI / 2)).translate(x, 0, 0.01), block(x, -0.005, -0.1, 0.12, 0.05, 0.2, 0.01)]),
+    }));
+  }
+
+  /** The plate in the middle and the two wings, with the triangles pressed into them as on the real one. */
+  private buildWall(): void {
+    const { stack, kit: k } = this, skin = finish(0x5d666b, { rough: 0.52, metal: 0.35, worn: 0.95, bare: 0xc3ccd0 }), under = finish(0x495256, { rough: 0.72, metal: 0.2, worn: 0.2 });
+    const add = (g: T.BufferGeometry[], m: T.Material, to: T.Object3D) => { const o = new T.Mesh(mergeGeometries(g)!, m); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
+    const top = 1.3;
+    add([plate(P([-MID, LOW - 0.04], [MID, LOW - 0.04], [MID, top], [MID - 0.12, top + 0.02], [MID - 0.12, top - 0.1], [-MID + 0.12, top - 0.1], [-MID + 0.12, top + 0.02], [-MID, top]), 0.09, 0, 0.02),
+      ...[0.3, 0.52, 0.74, 0.96].map((y) => block(0, y, 0.05, 2 * MID - 0.1, 0.17, 0.03, 0.01))], skin, stack);
+    add([block(0, LOW + 0.05, 0.1, 0.36, 0.17, 0.12, 0.03), block(-0.3, LOW + 0.03, 0.09, 0.12, 0.14, 0.1, 0.02), block(0.3, LOW + 0.03, 0.09, 0.12, 0.14, 0.1, 0.02), block(0, 0, 0, 1.1, 0.06, 0.34, 0.01), block(0.08, STEP - 0.02, -0.32, 0.5, 0.04, 0.34, 0.01), ...[-0.12, 0.28].map((x) => rod([x, STEP - 0.03, -0.46], [x, LOW, -0.08], 0.016, 8))], k.dark, stack);
+    add([-1, 1].flatMap((s) => Array.from({ length: 5 }, (_, i) => bare(new T.CylinderGeometry(0.014, 0.014, 0.02, 6).rotateX(Math.PI / 2)).translate(s * (0.12 + i * 0.05), 1.09, 0.05))), k.steel, stack);
+    for (const s of [-1, 1]) {
+      const rig = new T.Group(), panels: T.Group[] = [], trim = new T.MeshStandardMaterial({ color: 0xe0b21c, roughness: 0.6, metalness: 0.1 }), lamp = new T.MeshBasicMaterial({ color: 0xffffff });
+      rig.position.set(s * (MID + 0.02), 0, 0); rig.scale.x = s; stack.add(rig);
+      for (let n = 0; n < PANELS; n++) {
+        const g = new T.Group(), W = WIDE - 0.012, inner = n ? HIGH : top - 0.05, h = LOW + HIGH, tall = (x: number) => LOW + inner + (h - LOW - inner) * (x / W);
+        const tri = (x0: number, y0: number, x1: number, y1: number, x2: number, y2: number) => P([x0, y0], [x1, y1], [x2, y2]);
+        add([plate(P([0.004, LOW], [W, LOW], [W, h], [0.004, tall(0)]), 0.032, 0, 0.009, [tri(0.12, LOW + 0.6, W - 0.05, LOW + 0.86, 0.12, LOW + 0.86).reverse(), tri(0.12, LOW + 0.16, W - 0.05, LOW + 0.16, 0.12, LOW + 0.42), P([0.26, LOW + 0.33], [0.36, LOW + 0.43], [0.36, LOW + 0.37], [0.3, LOW + 0.31]), P([0.26, LOW + 0.65], [0.3, LOW + 0.68], [0.36, LOW + 0.61], [0.36, LOW + 0.55])].map((o) => (T.ShapeUtils.area(o.map((q) => new T.Vector2(q.x, q.y))) > 0 ? o.reverse() : o))),
+          ...[1, -1].flatMap((f) => [block(W * 0.62, LOW + 0.5, f * 0.018, 0.24, 0.018, 0.01, 0.003), block(W * 0.45, LOW + 0.915, f * 0.018, 0.3, 0.018, 0.01, 0.003)])], skin, g);
+        add([plate(P([0.03, LOW + 0.03], [W - 0.03, LOW + 0.03], [W - 0.03, h - 0.03], [0.03, h - 0.03]), 0.014, 0, 0.002)], under, g);
+        const strip = [1, -1].map((f) => block(W / 2, LOW + 0.075, f * 0.0175, W - 0.03, 0.028, 0.006, 0.002)); if (n === PANELS - 1) strip.push(...[1, -1].map((f) => block(W - 0.045, LOW + HIGH / 2, f * 0.0175, 0.034, HIGH - 0.06, 0.006, 0.002)), block(W + 0.03, 0.9, 0, 0.06, 0.52, 0.06, 0.018));
+        add(strip, trim, g);
+        add([0.14, 0.5, 0.86].map((y) => bare(new T.CylinderGeometry(0.02, 0.02, 0.12, 10)).translate(0, LOW + y, n % 2 ? -0.012 : 0.012)), k.steel, g);
+        rig.add(g); panels.push(g);
+      }
+      const l = new T.Mesh(bare(new T.SphereGeometry(0.045, 16, 10)), lamp); l.position.set(s * 0.29, 1.2, 0.06); l.scale.z = 0.6; stack.add(l);
+      add([bare(new T.TorusGeometry(0.052, 0.012, 8, 24)).translate(s * 0.29, 1.2, 0.05)], k.dark, stack);
+      this.wings.push({ rig, panels, trim, lamp, arrow: null as never, shows: uniform(0) as never, ink: uniform(new T.Color(0xffd23a)) as never, spring: { x: 0, v: 0 }, seen: 0 });
+    }
+  }
+
+  /** The grenade launcher in the middle, with the big box for all its ammunition in front. It points at you. */
+  private buildGun(): void {
+    const { gun, stack, kit: k } = this, along = (steps: [number, number][], x: number, y: number) => bare(new T.LatheGeometry(steps.map(([z, r]) => new T.Vector2(r, z)), 26).rotateX(Math.PI / 2).translate(x, y, 0));
+    const y = 1.47, bx = BELT.x, bz = BELT.z;
+    gun.add(assemble(k, {
+      dark: [block(0.06, y, -0.06, 0.2, 0.19, 0.5, 0.03), block(0, y - 0.15, 0, 0.34, 0.12, 0.2, 0.02), plate(P([-0.09, 1.16], [0.09, 1.16], [0.05, 0.62], [0, 0.5], [-0.05, 0.62]), 0.07, 0.1, 0.015), along([[0.18, 0.082], [0.34, 0.082], [0.36, 0.072], [0.36, 0]], 0.08, y),
+        // the box: four sides, open at the top
+        ...[-1, 1].map((s) => block(bx + s * 0.155, 1.4, bz, 0.025, 0.5, 0.27, 0.008)), block(bx, 1.4, bz + 0.13, 0.31, 0.5, 0.025, 0.008), block(bx, 1.4, bz - 0.13, 0.31, 0.5, 0.025, 0.008), block(bx, 1.16, bz, 0.31, 0.025, 0.26, 0.006)],
+      steel: [along([[0.34, 0.06], [0.56, 0.06], [0.56, 0.078], [0.66, 0.08], [0.675, 0.068], [0.675, 0.044], [0.5, 0.04], [0.5, 0]], 0.08, y), block(bx, 1.66, bz + 0.145, 0.2, 0.03, 0.02, 0.006), ...[-1, 1].map((s) => rod([bx + s * 0.12, 1.2, bz + 0.15], [bx + s * 0.12, 1.6, bz + 0.15], 0.01, 8)), rod([0.0, y, -0.3], [-0.05, y + 0.02, -0.46], 0.014, 8), rod([0.13, y, -0.3], [0.17, y + 0.02, -0.46], 0.014, 8)],
+      yellow: [block(bx, 1.4, bz + 0.146, 0.2, 0.05, 0.006, 0.002), along([[0.24, 0.083], [0.24, 0.087], [0.29, 0.087], [0.29, 0.083]], 0.08, y)], rubber: [rod([-0.05, y - 0.05, -0.46], [-0.05, y + 0.08, -0.46], 0.02), rod([0.17, y - 0.05, -0.46], [0.17, y + 0.08, -0.46], 0.02)],
+      brass: [block(bx, 1.62, bz, 0.26, 0.04, 0.2, 0.01)],
+    }));
+    stack.add(gun);
+  }
+
+  /** The instructions: as big as a map, and just as easy to fold. */
+  private buildPaper(): T.Mesh {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 400; const g = c.getContext('2d')!; g.fillStyle = '#e9e4d2'; g.fillRect(0, 0, 512, 400); g.strokeStyle = g.fillStyle = '#2a2c2c'; g.lineWidth = 5; g.font = '700 34px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('HOW TO FOLD IT', 256, 44);
+    for (let i = 0; i < 6; i++) { const x = 24 + (i % 3) * 160, y = 66 + Math.floor(i / 3) * 164; g.strokeRect(x, y, 144, 148); g.beginPath(); for (let j = 0; j < 7; j++) g.lineTo(x + 20 + j * (17 - i * 2), y + 74 + (j % 2 ? 1 : -1) * (6 + i * 8)); g.stroke(); g.fillText(i === 5 ? '?!' : String(i + 1), x + 122, y + 36); }
+    const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
+    const p = new T.PlaneGeometry(0.98, 0.76, 6, 1), at = p.attributes.position; for (let i = 0; i < at.count; i++) at.setZ(i, (i % 7) % 2 ? 0.035 : -0.035);
+    const flat = p.toNonIndexed(); flat.computeVertexNormals(); const m = new T.Mesh(flat, new T.MeshStandardMaterial({ map, roughness: 0.95, side: T.DoubleSide })); m.castShadow = m.receiveShadow = true; return m;
   }
 
   private buildRoom(): void {
-    const { scene, kit: k } = this, b = new Batch(), W = 5.4, slot = { w: WALL / 2 + 0.1, d: THICK / 2 + 0.09 };
-    const floor = new T.Shape([[-W, -9], [W, -9], [W, 2], [-W, 2]].map(([x, y]) => new T.Vector2(x, y))); floor.holes.push(new T.Path([[-slot.w, -slot.d], [slot.w, -slot.d], [slot.w, slot.d], [-slot.w, slot.d]].map(([x, y]) => new T.Vector2(x, y))));
-    b.add({ hex: 0x545d60, tile: 'floor', rough: 0.6, metal: 0.3, scale: 1 }, bare(new T.ShapeGeometry(floor).rotateX(-Math.PI / 2)));
-    const lip = (x: number, z: number, w: number, d: number) => block(x, 0.004, z, w, 0.014, d, 0.002);
-    b.add({ hex: 0xc2951a, tile: 'hazard', rough: 0.7, scale: 0.4 }, lip(0, slot.d + 0.07, 2 * slot.w + 0.28, 0.14), lip(0, -slot.d - 0.07, 2 * slot.w + 0.28, 0.14), lip(-slot.w - 0.07, 0, 0.14, 2 * slot.d), lip(slot.w + 0.07, 0, 0.14, 2 * slot.d));
-    b.add({ hex: 0x15181a, rough: 0.9 }, block(0, -1.5, -slot.d - 0.02, 2 * slot.w, 3, 0.04, 0.001), block(-slot.w - 0.02, -1.5, 0, 0.04, 3, 2 * slot.d, 0.001), block(slot.w + 0.02, -1.5, 0, 0.04, 3, 2 * slot.d, 0.001), block(0, -3, 0, 2 * slot.w, 0.05, 2 * slot.d, 0.001));
-    // Where everybody has to stand.
-    b.add({ hex: 0xc9cdc0, rough: 0.85, metal: 0 }, ...CREW.flatMap((x) => [-0.1, 0.1].map((s) => block(x + s, 0.005, -BEHIND + 0.02, 0.09, 0.01, 0.26, 0.002))));
-    // The wall behind them: plates, a ledge, ribs and two lamps.
-    b.add({ hex: 0x7f8a8c, tile: 'wall', rough: 0.72, metal: 0.15, scale: 1.1 }, block(0, 4.6, BACK - 0.1, 2 * W, 10.6, 0.2, 0.02));
-    b.add({ hex: 0x2f373b, rough: 0.55, metal: 0.45 }, block(0, 0.12, BACK + 0.04, 2 * W, 0.24, 0.12, 0.02), ...[-2.35, 2.35].map((x) => block(x, 4.6, BACK + 0.07, 0.22, 10.6, 0.18, 0.03)), block(0, 3.5, BACK + 0.05, 2 * W, 0.12, 0.14, 0.02));
-    b.add({ hex: 0x59646a, rough: 0.4, metal: 0.7 }, ...[0, 1, 2].map((i) => rod([-W, 3.72 + i * 0.13, BACK + 0.12], [W, 3.72 + i * 0.13, BACK + 0.12], 0.035 + 0.01 * (i % 2))));
-    b.add({ hex: 0xffe9c4, glow: 6 }, ...[-2.35, 2.35].map((x) => block(x, 1.7, BACK + 0.17, 0.07, 1.5, 0.02, 0.008)));
-    // The crane's rail.
-    b.add({ hex: 0xb98d14, rough: 0.55, metal: 0.2, tile: 'plain' }, block(0, BEAM + 0.3, 0, 2 * W, 0.05, 0.3, 0.01), block(0, BEAM + 0.62, 0, 2 * W, 0.05, 0.3, 0.01), block(0, BEAM + 0.46, 0, 2 * W, 0.3, 0.05, 0.005));
-    b.add({ hex: 0x252b2f, rough: 0.6, metal: 0.4 }, block(0, BEAM + 1, -0.8, 2 * W, 0.3, 0.4, 0.03), ...[-2.6, -1.3, 0, 1.3, 2.6].map((x) => block(x, BEAM + 0.46, 0.06, 0.05, 0.28, 0.1, 0.008)));
-    // More bricks, and a bucket, for the next wall.
-    const pile: T.BufferGeometry[] = []; for (let y = 0; y < 3; y++) for (let i = 0; i < 3 - y; i++) for (const s of [-1, 1]) pile.push(block(s * (2.02 + i * 0.4 + y * 0.2 - (y ? 0.02 * chance(i + y) : 0)), 0.115 + y * 0.225, 1.5 - 0.06 * chance(i + y * 3 + s), 0.37, 0.215, 0.34, 0.012).rotateY(0));
-    b.add({ hex: 0x9c5238, rough: 0.95, metal: 0, tile: 'cloth', scale: 0.6 }, ...pile.filter((_, i) => i % 2 === 0)); b.add({ hex: 0x7f4330, rough: 0.95, metal: 0, tile: 'cloth', scale: 0.6 }, ...pile.filter((_, i) => i % 2));
-    const all = coating(false), own = all.colorNode!, rough = all.roughnessNode!, s = this.black(positionWorld as unknown as T.Node<'vec3'>, 0.02).toVar(), p = positionWorld, floorSoot = this.sooty.mul(smoothstep(1.2, 0.4, p.y)).mul(smoothstep(1.9, 0.3, p.xz.sub(vec2(GRENADE.x, GRENADE.z)).length().add(patches(p.xz.mul(1.3)).mul(0.5)))), dirt = p.z.lessThan(-0.3).select(s.mul(0.9), floorSoot).clamp(0, 1);
-    all.colorNode = mix(vec4(own as never).xyz, vec3(0.03, 0.028, 0.026), dirt) as never; all.roughnessNode = mix(rough as never, float(0.95), dirt) as never;
-    const mesh = new T.Mesh(b.build(), all); mesh.receiveShadow = true; scene.add(mesh);
-    scene.add(assemble(k, { steel: [drum([[0, 0.02], [0.13, 0.02], [0.17, 0.3], [0.155, 0.3], [0.12, 0.05], [0, 0.05]], 24).translate(-1.45, 0, 1.62)], rubber: [rod([-1.45, 0.05, 1.62], [-1.28, 0.52, 1.56], 0.014, 8)] }));
+    const { scene } = this, b = new Batch(), W = 5.4;
+    const floor = new T.Shape([[-W, -9], [W, -9], [W, 2.4], [-W, 2.4]].map(([x, y]) => new T.Vector2(x, y))), hole = new T.Path(); hole.absarc(0, 0, HOLE + 0.03, 0, Math.PI * 2, true); floor.holes.push(hole);
+    b.add({ hex: 0x545d60, tile: 'floor', rough: 0.6, metal: 0.3, scale: 1 }, bare(new T.ShapeGeometry(floor, 40).rotateX(-Math.PI / 2)));
+    b.add({ hex: 0xc2951a, tile: 'hazard', rough: 0.7, scale: 0.4 }, drum([[HOLE + 0.08, 0.004], [HOLE + 0.24, 0.004]].map(([r, y]) => [r, y] as [number, number]).reverse(), 64));
+    b.add({ hex: 0x606b70, tile: 'wall', rough: 0.72, metal: 0.15, scale: 1.1 }, block(0, 4.6, BACK - 0.1, 2 * W, 10.6, 0.2, 0.02));
+    b.add({ hex: 0x2f373b, rough: 0.55, metal: 0.45 }, block(0, 0.12, BACK + 0.04, 2 * W, 0.24, 0.12, 0.02), ...[-2.62, 2.62].map((x) => block(x, 4.6, BACK + 0.07, 0.22, 10.6, 0.18, 0.03)), block(0, 3.72, BACK + 0.05, 2 * W, 0.12, 0.14, 0.02), block(0, 2.52, BACK + 0.05, 2 * W, 0.08, 0.1, 0.02));
+    b.add({ hex: 0x59646a, rough: 0.4, metal: 0.7 }, ...[0, 1, 2].map((i) => rod([-W, 3.98 + i * 0.14, BACK + 0.12], [W, 3.98 + i * 0.14, BACK + 0.12], 0.038 + 0.01 * (i % 2))));
+    b.add({ hex: 0xffe9c4, glow: 3.6 }, ...[-2.36, 2.36].map((x) => block(x, 1.6, BACK + 0.05, 0.07, 1.3, 0.04, 0.008)));
+    // What the belt comes out of: a chute from the magazine upstairs.
+    const x = BELT.x, z = BELT.z - 0.05, side = (dx: number, dz: number, w: number, d: number) => block(x + dx, TOP + 1.6, z + dz, w, 3.2, d, 0.02), W2 = 0.36;
+    const chute = new Batch(); chute.add({ hex: 0x59646a, rough: 0.55, metal: 0.4 }, side(0, 0.33, 2 * W2, 0.06), side(0, -0.33, 2 * W2, 0.06), side(-W2 + 0.03, 0, 0.06, 0.64), side(W2 - 0.03, 0, 0.06, 0.64)); chute.add({ hex: 0x2f373b, rough: 0.55, metal: 0.45 }, ...[0.32, 1.25, 2.2].map((y) => block(x, TOP + y, z, 2 * W2 + 0.07, 0.07, 0.75, 0.01)));
+    chute.add({ hex: 0xc2951a, tile: 'hazard', rough: 0.7, scale: 0.4 }, block(x, TOP + 0.06, z + 0.365, 2 * W2 + 0.04, 0.14, 0.02, 0.004)); b.add({ hex: 0x050607, rough: 1 }, block(x, TOP + 1.2, z, 0.6, 0.04, 0.56, 0.001));
+    const tube = new T.Mesh(chute.build(), coating(false)); tube.receiveShadow = true; scene.add(tube);
+    b.add({ hex: 0x252b2f, rough: 0.6, metal: 0.4 }, block(0, TOP + 0.9, -1, 2 * W, 0.34, 0.4, 0.03), ...[-1.3, 1.3].map((s) => rod([s, TOP + 0.8, -1], [x + Math.sign(s) * 0.33, TOP + 0.5, z], 0.03)));
+    // Boxes of what goes in, for the next one.
+    const crate = (cx: number, cy: number, cz: number, turn: number) => { const put = (q: T.BufferGeometry) => q.rotateY(turn).translate(cx, cy, cz); b.add({ hex: 0x596040, rough: 0.75, metal: 0.15, worn: 0.8 }, put(block(0, 0.15, 0, 0.62, 0.3, 0.4, 0.02))); b.add({ hex: 0x3d432c, rough: 0.7, metal: 0.2 }, put(block(0, 0.275, 0, 0.645, 0.05, 0.425, 0.012)), put(block(0, 0.02, 0, 0.645, 0.04, 0.425, 0.01))); b.add({ hex: 0xd6b02a, rough: 0.7 }, put(block(0.16, 0.13, 0.203, 0.16, 0.08, 0.004, 0.001)), put(block(-0.16, 0.13, 0.203, 0.1, 0.08, 0.004, 0.001))); };
+    crate(-1.72, 0, -1.6, 0.08); crate(-1.68, 0.305, -1.62, -0.12); crate(-1.05, 0, -1.68, -0.05); crate(-1.75, 0.61, -1.6, 0.05);
+    // They have done this before.
+    for (const s of [-1, 1]) { b.add({ hex: 0x2b5f8f, rough: 0.7, metal: 0, tile: 'cloth', scale: 0.7, worn: 0.1 }, block(s * MAT.x, MAT.up / 2, MAT.z, 1.02, MAT.up, 1.95, 0.045)); b.add({ hex: 0xd9ddd2, rough: 0.8, metal: 0 }, ...[-0.36, 0.36].map((z) => block(s * MAT.x, MAT.up / 2, MAT.z + z * 1.9, 1.03, MAT.up + 0.012, 0.05, 0.02))); }
+    const mesh = new T.Mesh(b.build(), coating(false)); mesh.receiveShadow = true; mesh.castShadow = false; scene.add(mesh);
   }
 }
-
