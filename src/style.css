@@ -602,6 +602,19 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 @media (max-width: 350px) { .stinking .top strong { font-size: 17px; } .stinking .advice { font-size: 19px; } .bench.stinking .bottom { gap: 5px 10px; } }
 @media (prefers-reduced-motion: reduce) { .stinking .advice { animation: none !important; } }
 
+/* The Hellbomb: what to do, how much more the star will take, and how far along it is. */
+.console > .coring { cursor: move; } .coring.rodding { cursor: pointer !important; }
+.bench.coring .bottom { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; align-items: center; max-width: 520px; margin-inline: auto; user-select: none; -webkit-user-select: none; transition: opacity .3s; } .coring.parked .bottom { opacity: 0; } .coring.lost .advice { visibility: visible; }
+.coring .advice { grid-column: 1 / -1; justify-self: center; margin: 0; padding: 1px 12px 2px; background: #0a0d0dd9; min-height: 1.2em; text-align: center; font-size: 20px; line-height: 1.2; font-weight: 700; } .coring .advice.oops { color: #fff; background: #a52617; } .coring .advice:empty { visibility: hidden; }
+.bench.coring :is(.nerves, .worth) { display: flex; align-items: center; gap: 7px; white-space: nowrap; padding: 2px 12px 3px; border-radius: 9px; background: #0a0d0dd9; font-size: 17px; font-weight: 700; } .bench.coring .nerves { justify-self: start; min-height: 32px; } .bench.coring .worth { gap: 5px; } .coring .worth b { font-size: 25px; line-height: 1; font-variant-numeric: tabular-nums; }
+.coring .nerves span { display: flex; gap: 7px; } .coring .nerves i { width: 17px; height: 17px; border-radius: 50%; background: radial-gradient(circle at 50% 45%, #fff 20%, #8cc8ff 52%, #2f7fe0); box-shadow: 0 0 9px #58a8ffcc; } .coring .nerves i.spent { background: #1c2224; box-shadow: inset 0 0 0 2px #56605d; }
+.coring.dire .nerves i:not(.spent) { background: radial-gradient(circle at 50% 45%, #fff 14%, #ff8a4a 48%, #d8220c); box-shadow: 0 0 13px #ff4a1acc; animation: dire .42s ease-in-out infinite alternate; } @keyframes dire { to { scale: 1.3; } }
+.coring.parked :is(.clock, .time) { visibility: hidden; }
+.bench.coring .verdict { border-color: #6fd65a; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 14px); margin-inline: auto; translate: none; width: max-content; max-width: calc(100% - 36px); padding-block: 10px; } .bench.coring .verdict.bad { border-color: #ff6a4d; } .coring .verdict :is(h2, p) { text-wrap: balance; }
+.coring-on.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
+@media (max-width: 350px) { .coring .top strong { font-size: 15px; } .coring .advice { font-size: 17px; } .bench.coring .bottom { gap: 5px 8px; } }
+@media (prefers-reduced-motion: reduce) { .coring .nerves i { animation: none !important; } }
+
 /* The Orbital EMS Strike: the map above, and the tuning console in your lap. */
 .console { --scope: clamp(236px, 44vh, 350px); } .strike.ems { cursor: default; }
 .tuning.console > .caption { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--scope) + 6px); width: auto; margin-inline: 10px; max-width: none; background: #0a0d0d; } /* over the hint, not over the squad */

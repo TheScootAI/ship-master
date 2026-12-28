@@ -486,6 +486,19 @@ export const FLYBY: Record<DifficultyId, { seconds: number; speed: number; takes
 };
 
 /**
+ * The Hellbomb: seconds until it has to leave (Recruit has no clock), how fast its rings turn (radians a second), how wide
+ * the gaps in them are and how many each ring has (from the outside in), which rings have a vane that sweeps the way
+ * around and which a spark across their gaps (`every` so many seconds, for as long as it `burns`), how many touches it
+ * takes, how many rods hold it and how many notches each goes in, and how many seconds it takes to lean all the way.
+ * With `waits` it never leans quite that far.
+ */
+export const CORE: Record<DifficultyId, { seconds: number; turns: number; gap: number; gaps: [number, number, number]; vanes: number[]; sparks: number[]; every: number; burns: number; nerves: number; rods: number; notches: number; leans: number; waits: boolean }> = {
+  recruit: { seconds: Infinity, turns: 0.24, gap: 1.15, gaps: [4, 2, 1], vanes: [], sparks: [], every: 3, burns: 0, nerves: 4, rods: 3, notches: 2, leans: 2.4, waits: true },
+  standard: { seconds: 30, turns: 0.36, gap: 0.98, gaps: [3, 2, 1], vanes: [2], sparks: [1], every: 2.8, burns: 0.8, nerves: 3, rods: 4, notches: 2, leans: 1.3, waits: false },
+  veteran: { seconds: 26, turns: 0.46, gap: 0.86, gaps: [3, 2, 1], vanes: [1, 2], sparks: [1], every: 2.5, burns: 0.9, nerves: 2, rods: 5, notches: 2, leans: 1.05, waits: false },
+};
+
+/**
  * Getting a Warp Pack ready: seconds until the pod leaves (Recruit has no clock), how fast a drop of dark fluid gets
  * angry when it sloshes and how fast it calms down (of all it can take, a second), how much going into the pack stirs
  * it up, what touching something does to it, and how hard it pulls at things. For each of the three trips: how many

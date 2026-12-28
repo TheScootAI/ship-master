@@ -5,6 +5,7 @@ import { MAKES } from '../src/game/pelican';
 import { Ace } from './ace';
 import { Clerk } from './clerk';
 import { Packer } from './packer';
+import { Tongs } from './tongs';
 import { STRATAGEMS, byId, decode, type Arrow } from '../src/game/stratagems';
 
 const ALL: Arrow[] = ['up', 'down', 'left', 'right'];
@@ -32,6 +33,7 @@ const PLAN: [string, string, string, number][] = [
   ['Eagle 110mm Rocket Pods', 'red', '↑→↑←', 15],
   ['Eagle 500kg Bomb', 'red', '↑→↓↓↓', 15], // not in the plan: from the Helldivers Wiki
   ['Resupply', 'blue', '↓↓↑→', 180],
+  ['NUX-223 Hellbomb', 'blue', '↓↑←↓↑→↓↑', 30], // from the Helldivers Wiki
   ['Reinforce', 'blue', '↑↓→←↑', 0],
   ['EAT-17 Expendable Anti-Tank', 'blue', '↓↓←↑→', 70],
   ['MG-43 Machine Gun', 'blue', '↓←↓↑→', 480],
@@ -76,6 +78,7 @@ function finish(g: Game, pick = g.active.stratagemId) {
   if (g.pack) for (const bot = new Packer(g.pack); g.pack;) { bot.step(); g.advance(1 / 60); } // without a clock it is over when it is packed
   if (g.flyby) for (const ace = new Ace(g.flyby); g.flyby;) { ace.step(); g.advance(1 / 60); }
   if (g.confetti) for (const clerk = new Clerk(g.confetti); g.confetti;) { clerk.step(); g.advance(1 / 60); }
+  if (g.core) for (const hand = new Tongs(g.core); g.core;) { hand.step(); g.advance(1 / 60); }
   while (g.away || g.errorLeft) {
     if (g.clone) { g.clone.grab(0); g.clone.turn(9); g.clone.forget(); } // a recruit has all day, so it waits for you
     g.advance(0.25);
@@ -85,7 +88,7 @@ function finish(g: Game, pick = g.active.stratagemId) {
 describe('stratagem data', () => {
   it('has exactly the ones in the list above', () => expect(STRATAGEMS.length).toBe(PLAN.length));
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
-    'reinforce', 'resupply',
+    'reinforce', 'resupply', 'hellbomb',
     'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
     'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator',
     'shield', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines',

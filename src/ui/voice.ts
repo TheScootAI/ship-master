@@ -137,6 +137,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.fluid) return say(by(pick.diver), game.landed.fluid.loads > 1 ? 'warped' : 'short');
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
+        if (pick.pickedId === 'hellbomb') return say(by(pick.diver), game.landed.dud ? 'short' : 'hellbomb');
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
       if (pick?.correct) say(by(pick.diver), game.landed && game.landed.stratagemId in MINE_PODS ? game.landed.stratagemId : 'thanks', Rank.Chatter);
@@ -213,6 +214,11 @@ export function comment(e: GameEvent, game: Game): void {
     case 'cap-on': return say('crew', 'stinklid', Rank.Alert);
     case 'cap-shut': return game.stink!.fill > 0.75 ? say('crew', 'stinkgood') : undefined;
     case 'gas-away': { const { fill } = game.stink!; return say('ship', fill < 0.1 ? 'stinknone' : fill < 0.75 ? 'stinkhalf' : 'stinkfull', Rank.Alert); }
+    case 'core-touch': return game.core!.touches.length < game.core!.rules.nerves - 1 ? say('crew', 'corehit', Rank.Alert) : undefined;
+    case 'core-last': return say('crew', 'corelast', Rank.Alert);
+    case 'core-seated': return say('crew', 'corein', Rank.Alert);
+    case 'bomb-shut': return say('ship', game.core!.end === 'armed' ? 'corearmed' : 'coredud', Rank.Alert);
+    case 'ship-new': return say('ship', 'newship', Rank.Alert);
     case 'gary-up': return soon(game, game.stash!, 0.55, () => { say('gary', 'wake', Rank.Alert); say('gary', 'hunt'); });
     case 'label-cloud': return say('gary', 'cloud', Rank.Alert);
     case 'label-read': { const s = game.stash!.held; return s ? say('gary', `see${s.filling!}`, Rank.Alert) : undefined; } // a quick thumb has it in the gun by now
@@ -358,6 +364,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.confetti) return say('ship', 'confetti', rank);
   if (game.flyby) return say('ship', 'flyby', rank);
   if (game.stink) return say('ship', 'orbitalgas', rank);
+  if (game.core) return say('ship', 'hellbomb', rank);
   if (game.fluid) return say('ship', 'warppack', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);

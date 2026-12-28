@@ -2,6 +2,7 @@ import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, EXTRACT_AFTER, HOME_AFTER, LOA
 import { ClusterRun } from './cluster';
 import { CartRun, type CartEvent } from './cart';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
+import { CoreRun, type CoreEvent, type CoreResult } from './core';
 import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
 import { EagleRun } from './eagle';
@@ -83,6 +84,8 @@ export interface Drop {
   packing: PackResult | null;
   /** A shield: how it was charged. */
   shield: PedalResult | null;
+  /** A Hellbomb that left without its heart. */
+  dud: boolean;
   /** A drone backpack: how its Guard Dog did in training. */
   dog: RaceResult | null;
   /** A Warp Pack: how its dark fluid went in. */
@@ -98,7 +101,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; leaving: boolean; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | FluidEvent | FrankEvent | RunEvent;
+export type GameEvent = 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -122,6 +125,7 @@ export class Game {
     stink: (g, diver, requestId) => g.startStink(diver, requestId),
     stash: (g, diver, requestId) => g.startStash(diver, requestId),
     flyby: (g, diver, requestId) => g.startFlyby(diver, requestId),
+    core: (g, diver, requestId) => g.startCore(diver, requestId),
     fluid: (g, diver, requestId) => g.startFluid(diver, requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
     confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
@@ -180,6 +184,10 @@ export class Game {
   /** Eagle-1 with nothing to drop, if she is up there. She does not have to come home for more of it, so she is not in EAGLES. */
   flyby: FlybyRun | null = null;
   lastFlyby: (FlybyResult & { requestId: number }) | null = null;
+  /** The Hellbomb that is getting its heart, if any, and which ship this is by now: a wrong move there costs the whole ship. */
+  core: CoreRun | null = null;
+  lastCore: (CoreResult & { requestId: number }) | null = null;
+  ships = 1;
   /** The Pelican on its way to pick the squad up, if any. */
   frank: FrankRun | null = null;
   lastFlight: FlightResult | null = null;
@@ -251,7 +259,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.fluid ?? this.frank); }
+  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.frank); }
 
   /** What wants to come between two calls: the squad that is done, or the Eagle with empty wings. Never both in a row. */
   private get due(): 'frank' | 'rearm' | null {
@@ -288,6 +296,7 @@ export class Game {
       else if (this.confetti) this.stepConfetti(this.confetti);
       else if (this.stash) this.stepStash(this.stash);
       else if (this.flyby) this.stepFlyby(this.flyby);
+      else if (this.core) this.stepCore(this.core);
       else if (this.fluid) this.stepFluid(this.fluid);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.timeToGo) this.takeBreak();
@@ -347,7 +356,7 @@ export class Game {
     this.stats.correct += correct ? 1 : 0;
     this.stats.streak = correct ? this.stats.streak + 1 : 0;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dog: null, fluid: null };
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null };
     const bomb = EAGLES[stratagemId];
     if (this.miniGames && bomb) { this.spent = [...this.spent.filter((b) => b !== bomb), bomb]; this.homeAt = Math.max(this.homeAt, this.stats.calls + HOME_AFTER); }
     if (this.miniGames && Game.playable(sent)) Game.MINIGAMES[sent.minigame](this, r.diver, r.id, stratagemId);
@@ -603,6 +612,24 @@ export class Game {
     this.flyby = null;
     this.changed('run-done');
     this.settle(this.lastFlyby.score);
+  }
+
+  private startCore(diver: string, requestId: number): void {
+    this.lastCore = null;
+    this.runFor = requestId;
+    this.core = new CoreRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepCore(core: CoreRun): void {
+    for (const e of core.step()) { if (e === 'ship-new') this.ships++; this.changed(e); }
+    if (!core.over) return;
+    this.lastCore = { ...core.result, requestId: this.runFor };
+    if (core.end === 'boom') { this.waiting = null; this.drops = []; } // it never left, and neither did anything else
+    else if (this.waiting) this.waiting.dud = core.end === 'dud';
+    this.core = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastCore.score);
   }
 
   private startStash(diver: string, requestId: number): void {
