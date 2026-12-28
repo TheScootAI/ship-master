@@ -82,6 +82,23 @@ describe('dark fluid', () => {
     expect(run.drop).toBeNull();
   });
 
+  it('the next drop comes wherever near the barrel you go, and also if you do nothing', () => {
+    // Scott, 2026-12-28: "I go back up there but most of the time nothing happens".
+    for (const to of [NOZZLE, { x: -9, y: 9 }, { x: NOZZLE.x, y: 9 }, { x: -9, y: NOZZLE.y }, { x: -0.3, y: 3.1 }, { x: -0.8, y: 2.6 }, null]) {
+      const run = holding('recruit');
+      let k = 0;
+      const start = { ...run.hand };
+      until(run, () => run.loads.length > 0, () => { k = Math.min(1, k + 1 / 240); run.moveTo({ x: start.x + (RING.x - start.x) * k, y: start.y + (RING.y - start.y) * k }); run.shocks = []; });
+      const { time } = run;
+      if (to) for (let i = 0; i < 30; i++) { run.moveTo({ x: RING.x + ((to.x - RING.x) * i) / 29, y: RING.y + ((to.y - RING.y) * i) / 29 }); run.step(); }
+      until(run, () => !!run.drop);
+      expect(run.time - time).toBeLessThan(to ? 1.6 : 2.6);
+      // A finger that was still going up does not shake it.
+      for (let i = 0; i < 12; i++) { run.drag(-0.03, 0.03); run.step(); }
+      expect(run.anger).toBeLessThan(0.1);
+    }
+  });
+
   it('what it touches is somewhere else from then on, and it does not like that', () => {
     const run = holding(), before = run.anger;
     run.things = [{ id: 0, kind: 'duck', x: run.drop!.x + THINGS.duck + DROP - 0.02, y: run.drop!.y, vx: 0, vy: 0, home: { x: run.drop!.x + 0.2, y: run.drop!.y }, since: 0, goneAt: null }];

@@ -45,6 +45,9 @@ const CALM = 0.4; // up to this much of `LOOSE` it does not mind
 const HAND = 18; // how closely the tongs follow
 const PULLS = 0.85; // from how far away it pulls at things once it is angry
 const CLOSE = 0.17; // the tongs are over the nozzle, or over the ring
+const CATCH = 0.65; // empty tongs this near the nozzle, or anywhere past it, go to it by themselves
+const IDLE = 0.3, HOMES = 1.6; // empty tongs that nobody moves for this long ride back, this many meters a second
+const GRACE = 0.25; // for this many seconds a new drop goes no farther up or left, for a finger that is still on its way there
 const FILLS = 0.45, POURS = 1.15; // seconds for a drop to come out, and to go in
 const AFTER_POP = 0.6;
 export const WARPS = 1.3, AWAY = 2.15, OVER = 4.6; // seconds after the end: the pack warps, its pod goes past the window, and all is over
@@ -82,6 +85,8 @@ export class FluidRun {
   /** Which way the arrow keys pull, -1 to 1. */
   push: Point = { x: 0, y: 0 };
   private goal: Point = { ...NOZZLE };
+  private draggedAt = 0;
+  private outAt = -9;
   private carry = -1;
   private due: ShockKind[] = [];
   private mood = 0;
@@ -124,7 +129,7 @@ export class FluidRun {
   }
 
   /** Takes the tongs along: how far the finger went, in meters. */
-  drag(dx: number, dy: number): void { if (this.open) this.goal = { x: clamp(this.goal.x + dx, -REACH.x, REACH.x), y: clamp(this.goal.y + dy, REACH.low, REACH.high) }; }
+  drag(dx: number, dy: number): void { if (!this.open) return; if (this.drop && this.time < this.outAt + GRACE) { dx = Math.max(0, dx); dy = Math.min(0, dy); } if (dx || dy) this.draggedAt = this.time; this.goal = { x: clamp(this.goal.x + dx, -REACH.x, REACH.x), y: clamp(this.goal.y + dy, REACH.low, REACH.high) }; }
   /** Sends them to a place. */
   moveTo(p: Point): void { this.drag(p.x - this.goal.x, p.y - this.goal.y); }
 
@@ -134,6 +139,7 @@ export class FluidRun {
     this.time += dt;
     const { time: t } = this, passed = (at: number) => was < at && t >= at;
     if (this.push.x || this.push.y) this.drag(this.push.x * dt * 0.95, this.push.y * dt * 0.95);
+    if (this.open && !this.drop) this.ride(dt);
     if (this.done) this.goal = { x: -0.5, y: 2.9 };
     const k = 1 - Math.exp(-dt * (this.done ? 3 : HAND)), from = { ...this.hand };
     this.hand.x += (this.goal.x - this.hand.x) * k; this.hand.y += (this.goal.y - this.hand.y) * k;
@@ -155,6 +161,13 @@ export class FluidRun {
     return happened;
   }
 
+  /** Empty tongs find the nozzle: nobody has to hit it, or even go there. */
+  private ride(dt: number): void {
+    const { goal } = this, d = far(goal, NOZZLE), past = goal.x < NOZZLE.x + CATCH && goal.y > NOZZLE.y - CATCH;
+    if (d < CATCH || past) this.goal = { ...NOZZLE };
+    else if (this.time > this.draggedAt + IDLE) { const k = Math.min(1, (HOMES * dt) / d); this.goal = { x: goal.x + (NOZZLE.x - goal.x) * k, y: goal.y + (NOZZLE.y - goal.y) * k }; }
+  }
+
   private fetch(dt: number): void {
     if (this.drop) return;
     const last = this.pops.at(-1);
@@ -162,7 +175,7 @@ export class FluidRun {
     this.filling += dt / FILLS;
     if (this.filling < 1) return;
     this.filling = 0; this.poured = 0; this.anger = 0; this.mood = 0;
-    this.drop = { ...this.hand, vx: 0, vy: 0 };
+    this.drop = { ...this.hand, vx: 0, vy: 0 }; this.outAt = this.time;
     this.events.push('drop-out');
   }
 

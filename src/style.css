@@ -579,7 +579,7 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 .console > .warping, .warping:active { cursor: grab; }
 .bench.warping .bottom { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; max-width: 520px; margin-inline: auto; user-select: none; -webkit-user-select: none; transition: opacity .3s; } .warping.parked .bottom { opacity: 0; }
 .warping .advice { grid-column: 1 / -1; justify-self: center; margin: 0; padding: 1px 12px 2px; background: #0a0d0dd9; min-height: 1.2em; text-align: center; font-size: 21px; line-height: 1.2; font-weight: 700; } .warping .advice.oops { color: #fff; background: #a52617; } .warping .advice:empty { visibility: hidden; }
-.warping .ghost { position: absolute; left: 0; top: 0; width: 54px; height: 54px; margin: -27px; border-radius: 50%; border: 3px solid #fff; background: #ffffff3d; box-shadow: 0 0 14px #000a; pointer-events: none; visibility: hidden; } .warping .ghost.on { visibility: visible; }
+.warping .ghost { position: absolute; left: 0; top: 0; width: 54px; height: 54px; margin: -27px; border-radius: 50%; border: 3px solid #fff; background: #ffffff3d; box-shadow: 0 0 14px #000a; pointer-events: none; visibility: hidden; } .warping .ghost.on { visibility: visible; } .warping .ghost.back { border-color: #c79bff; background: #8a3cff40; animation: homing .5s ease-in-out infinite alternate; } @keyframes homing { to { scale: 1.35; } }
 .warping .mood { position: relative; display: grid; grid-template-columns: var(--orange) calc(var(--red) - var(--orange)) minmax(0, 1fr); height: 28px; border-radius: 8px; border: 2px solid #59635f; background: linear-gradient(90deg, #4a2390 var(--orange), #9a4a0c var(--orange) var(--red), #941710 var(--red)); opacity: .55; transition: opacity .2s; } .warping.holding .mood { opacity: 1; }
 .warping .mood small { align-self: center; text-align: center; font-size: 15px; line-height: 1; color: #ffffffc4; text-shadow: 0 1px 2px #000; }
 .warping .mood i { position: absolute; top: -5px; bottom: -5px; width: 8px; margin-left: -4px; border-radius: 4px; background: #fff; border: 2px solid #0a0d0d; box-shadow: 0 0 10px #a56bff; }
@@ -588,7 +588,7 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 .bench.warping .verdict { border-color: #a56bff; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 8px); margin-inline: auto; translate: none; max-width: calc(100% - 40px); padding-block: 10px; } .bench.warping .verdict.bad { border-color: #ff6a4d; } .warping .verdict p { text-wrap: balance; }
 .warping-on.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
 @media (max-width: 350px) { .warping .top strong { font-size: 17px; } .warping .advice { font-size: 19px; } .warping .drops i { width: 22px; height: 22px; } }
-@media (prefers-reduced-motion: reduce) { .warping .mood, .warping .drops i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .warping .mood, .warping .ghost, .warping .drops i { animation: none !important; } }
 
 /* The stinky charger: what to do, and how much gas is in the shell. */
 .console > .stinking, .stinking:active { cursor: grab; } .stinking.sealing { cursor: pointer !important; }
