@@ -397,14 +397,15 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     });
     if (n === 2 || n === 3) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-result${n}.png` }); }
   }
-  assert.equal(seen.size, round);
+  if (level === 'Veteran') assert.ok(seen.size >= 30 && seen.size < round, `${seen.size} different calls`); // up there they ask less for what is too light
+  else assert.equal(seen.size, round);
   if (level === 'Standard') { // the Eagle comes home after her flights, and Frank only for a squad that is done
     assert.ok(came.filter((c) => c === 'rearm').length >= 1 && !came.includes('frank'), `came: ${came}`);
     console.log(`    in between: ${came.join(', ')}`);
   }
   assert.match(await page.locator('.picks dd').innerText(), new RegExp(`${calls - 1}\\s*of ${calls}`));
   assert.deepEqual(page.errors, []);
-  console.log(`ok  ${level}: all ${round} codes of a round locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
+  console.log(`ok  ${level}: all ${calls} codes, ${seen.size} different ones in a round, locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
   await page.context().close();
 }
 
