@@ -128,6 +128,10 @@ describe('a pod that is loaded by hand', () => {
     expect(STRATAGEMS.filter((s) => s.minigame === 'load').map((s) => s.id).sort()).toEqual(['eat', 'machinegun']);
     expect(STRATAGEMS.filter((s) => s.minigame === 'cart').map((s) => s.id)).toEqual(['supplypack']); // wheeled over from storage: tests/cart.test.ts
   });
+  it('the EAT-17 goes with its two launchers and nothing else, and has less time', () => {
+    for (const level of LEVELS) expect(new LoadRun(level, 2, 'Almo', false, 'eat').slots.map((s) => s.kind)).toEqual(['tube', 'tube']);
+    for (const level of ['standard', 'veteran'] as const) expect(new LoadRun(level, 2, 'Almo', false, 'eat').seconds).toBeLessThan(new LoadRun(level, 2, 'Almo').seconds);
+  });
   it.each(LEVELS)('the Machine Gun goes with three ammo crates and nothing else, on %s', (level) => { expect(new LoadRun(level, 2, 'Almo').slots.map((s) => s.kind)).toEqual(['gun', 'box', 'box', 'box']); });
   it.each(CARGOES)('%s: opens its own pod', (cargo) => {
     const g = new Game('veteran', 3);
@@ -135,6 +139,6 @@ describe('a pod that is loaded by hand', () => {
     const load = g.load ?? g.cart!.pod;
     expect(!!g.cart).toBe(cargo === 'supplypack');
     expect(load.cargo).toBe(cargo);
-    expect(new Set(load.parts.map((p) => p.kind))).toEqual(new Set({ machinegun: ['gun', 'box'], eat: ['tube', 'rocket'], supplypack: ['pack', 'crate', 'grenade', 'stim'] }[cargo]));
+    expect(new Set(load.parts.map((p) => p.kind))).toEqual(new Set({ machinegun: ['gun', 'box'], eat: ['tube'], supplypack: ['pack', 'crate', 'grenade', 'stim'] }[cargo]));
   });
 });

@@ -275,11 +275,13 @@ export const EMS: Record<DifficultyId, { seconds: number; fit: number; drift: nu
 export const LOAD: Record<DifficultyId, { seconds: number; snap: number; taps: number }> = {
   recruit: { seconds: Infinity, snap: 0.75, taps: 2 }, standard: { seconds: 14, snap: 0.6, taps: 3 }, veteran: { seconds: 12, snap: 0.48, taps: 3 },
 };
+/** The EAT-17 has only its two launchers to pack, so its pod leaves sooner. */
+export const LAUNCHERS: Record<DifficultyId, { seconds: number }> = { recruit: { seconds: Infinity }, standard: { seconds: 8 }, veteran: { seconds: 6 } };
 /** The stratagems whose pods are loaded by hand, and what goes in beside the gun, the two launchers or the backpack. */
 export type CargoId = 'machinegun' | 'eat' | 'supplypack';
 export const CARGO: Record<CargoId, Record<DifficultyId, PartKind[]>> = {
   machinegun: { recruit: ['box', 'box', 'box'], standard: ['box', 'box', 'box'], veteran: ['box', 'box', 'box'] },
-  eat: { recruit: [], standard: ['rocket'], veteran: ['rocket', 'rocket'] },
+  eat: { recruit: [], standard: [], veteran: [] },
   supplypack: { recruit: ['crate'], standard: ['crate', 'grenade'], veteran: ['crate', 'grenade', 'stim'] },
 };
 

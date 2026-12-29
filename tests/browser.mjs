@@ -968,7 +968,7 @@ for (const [w, h, touch, cargo] of [[390, 763, 1], [320, 568, 1], [844, 390, 1],
   await page.screenshot({ path: `${shots}load-${cargo}-${w}x${h}-end.png` });
   await page.locator('.last-run').waitFor({ timeout: 30000 });
   const said = await page.locator('.last-run').innerText();
-  assert.match(said, cargo === 'machinegun' ? /4 of 4 in, packed in/ : /3 of 3 in, packed in/);
+  assert.match(said, cargo === 'machinegun' ? /4 of 4 in, packed in/ : /2 of 2 in, packed in/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  load ${cargo} ${w}x${h}: ${said}`);
   await page.context().close();

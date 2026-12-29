@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { Fn, color, float, mix, normalGeometry, positionGeometry, smoothstep, texture, vec2 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ROCKET, TUBE_UNIT, gunPoint, tubePoint, type PartKind, type Point } from '../game/parts';
+import { TUBE_UNIT, gunPoint, tubePoint, type PartKind, type Point } from '../game/parts';
 import { noiseTexture } from './planet';
 
 // The things that get loaded: modeled lying on their side, seen from above. z is up.
@@ -184,20 +184,6 @@ function tube(k: Kit): T.Group {
   return g;
 }
 
-/** What the launcher fires: a pointed warhead on a thin motor, with folded fins. */
-function rocket(k: Kit): T.Group {
-  const fin = (a: number) => plate([{ x: -0.56, y: 0.04 }, { x: -0.34, y: 0.04 }, { x: -0.38, y: 0.2 }, { x: -0.56, y: 0.2 }], 0.022, 0, 0.004).rotateX(a);
-  const g = assemble(k, {
-    olive: [turned([[0.005, 0.05], [0.005, 0.168], [0.02, 0.176], [0.235, 0.176], [0.25, 0.168], [0.43, 0.068], [0.43, 0]], 0, 0, 28)],
-    yellow: [turned([[0.09, 0.15], [0.09, 0.1795], [0.13, 0.1795], [0.13, 0.15]], 0, 0, 28)],
-    dark: [turned([[-0.57, 0], [-0.57, 0.05], [-0.55, 0.062], [-0.1, 0.062], [0.01, 0.15], [0.01, 0]], 0, 0, 24), ...[0, 1, 2, 3].map((i) => fin((i * Math.PI) / 2))],
-    steel: [turned([[0.42, 0.071], [0.45, 0.071], [0.46, 0.05], [0.55, 0.05], [0.575, 0.035], [0.575, 0]], 0, 0, 20), ...[-0.44, -0.2].map((x) => turned([[x, 0.05], [x, 0.069], [x + 0.03, 0.069], [x + 0.03, 0.05]], 0, 0, 20))],
-    orange: [turned([[0.3, 0.12], [0.3, 0.147], [0.325, 0.133], [0.325, 0.1]], 0, 0, 28)],
-  });
-  for (const m of g.children) (m as T.Mesh).geometry.scale(ROCKET, ROCKET, ROCKET);
-  return g;
-}
-
 /** Three rounds side by side, the mark on every ammunition box. */
 const mark = (x: number, y: number, z: number, h: number) => [-1, 0, 1].map((i) => plate([[-0.09, -0.5], [0.09, -0.5], [0.09, 0.12], [0.045, 0.34], [0, 0.5], [-0.045, 0.34], [-0.09, 0.12]].map(([a, b]) => ({ x: x + i * h * 0.27 + a * h, y: y + b * h })), 0.012, z, 0));
 export const rect = (x: number, y: number, w: number, h: number, c: number): Point[] => [[-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c]].map(([a, b]) => ({ x: x + a, y: y + b }));
@@ -271,5 +257,5 @@ function stim(k: Kit): T.Group {
 }
 
 /** Half as thick as it is, for resting it on things. */
-export const HALF: Record<PartKind, number> = { gun: 0.19, box: 0.22, tube: 0.31, rocket: 0.17, pack: 0.31, crate: 0.21, grenade: 0.27, stim: 0.15 };
-export const model = (kind: PartKind, k: Kit): T.Group => ({ gun, box, tube, rocket, pack, crate, grenade, stim })[kind](k);
+export const HALF: Record<PartKind, number> = { gun: 0.19, box: 0.22, tube: 0.31, pack: 0.31, crate: 0.21, grenade: 0.27, stim: 0.15 };
+export const model = (kind: PartKind, k: Kit): T.Group => ({ gun, box, tube, pack, crate, grenade, stim })[kind](k);
