@@ -23,7 +23,9 @@ const chance = (n: number) => { const v = Math.sin(n * 127.1 + 3.7) * 43758.5453
 const LAMPS: readonly [x: number, y: number, z: number, r: number, g: number, b: number, reach: number][] = [
   [-1.2, 3.7, -1.2, 4.6, 3.1, 1.6, 1.1], [1.2, 3.7, -1.2, 4.6, 3.1, 1.6, 1.1], [0, 1.35, -7.6, 2.2, 2.6, 4, 1.3], [0, 0.5, 0.3, 1.3, 1.35, 1.45, 0.8], [-2.6, 1.0, -2.6, 2.6, 1.2, 0.35, 0.6], [2.6, 1.0, -2.6, 2.6, 1.2, 0.35, 0.6], [-2.6, 1.0, 0.6, 2.2, 1, 0.3, 0.6], [2.6, 1.0, 0.6, 2.2, 1, 0.3, 0.6], [0, 4.2, 2.6, 1.7, 1.2, 0.7, 1.2],
   // On the way from the door to the steps.
-  [-1.5, -0.1, 4.2, 2.6, 1.5, 0.6, 0.9], [1.5, -0.1, 4.2, 2.6, 1.5, 0.6, 0.9], [-1.5, -0.1, 6.2, 2.6, 1.5, 0.6, 0.9], [1.5, -0.1, 6.2, 2.6, 1.5, 0.6, 0.9], [0, 3.6, 5.4, 2.6, 1.9, 1.1, 1.1],
+  [-1.5, -0.1, 4.2, 4.6, 2.6, 1, 0.9], [1.5, -0.1, 4.2, 4.6, 2.6, 1, 0.9], [-1.5, -0.1, 6.2, 2.6, 1.5, 0.6, 0.9], [1.5, -0.1, 6.2, 2.6, 1.5, 0.6, 0.9], [0, 3.6, 5.4, 2.6, 1.9, 1.1, 1.1],
+  // The strips of light under the edges of the steps.
+  [-1.6, -0.3, 2.72, 5, 2.7, 0.95, 0.5], [0, -0.3, 2.72, 5, 2.7, 0.95, 0.5], [1.6, -0.3, 2.72, 5, 2.7, 0.95, 0.5],
 ];
 
 /** The globe on the plate: a planet in stripes, with arcs around it. Red: how bright. */
@@ -118,6 +120,7 @@ export class Homecoming {
     b.add({ hex: 0x3a352c, rough: 0.55, metal: 0.45, scale: 0.6 }, box(0, -0.12, 2.1, 5.4, 0.23, 0.1), box(0, -0.34, 2.53, 6.4, 0.24, 0.06));
     for (let i = -5; i <= 5; i++) { b.add(dark, box(i * 0.46, -0.12, 2.152, 0.36, 0.13, 0.012, 0.004), box(i * 0.46 + 0.23, -0.35, 2.562, 0.36, 0.13, 0.012, 0.004)); b.add(steel, ...[-1, 0, 1].map((k) => box(i * 0.46, -0.12 + k * 0.034, 2.158, 0.34, 0.008, 0.012, 0.002)), ...[-1, 0, 1].map((k) => box(i * 0.46 + 0.23, -0.35 + k * 0.034, 2.568, 0.34, 0.008, 0.012, 0.002))); } b.add({ hex: 0x2c2822, rough: 0.6, metal: 0.4, tile: 'floor', scale: 0.7 }, box(0, -0.235, 2.32, 5.4, 0.03, 0.42)); b.add({ hex: 0x4a443a, rough: 0.6, metal: 0.4, tile: 'grate', scale: 0.4 }, box(0, -0.47, 6.3, 9, 0.04, 7.5)); b.add(lamp(0xffb45e, 1.5), ...two((s) => Array.from({ length: 6 }, (_, i) => box(s * 1.5, -0.435, 3.3 + i * 0.72, 0.045, 0.02, 0.4, 0.004)))); b.add({ hex: 0x15140f, rough: 0.6, tile: 'hazard', scale: 0.3 }, box(0, -0.43, 7.4, 5.2, 0.03, 0.16, 0.004));
     b.add(steel, drum([[HOLE + 0.1, 0.0], [HOLE + 0.1, 0.02], [HOLE + 0.02, 0.022], [HOLE + 0.02, -0.12]], 72), drum([[HOLE + 0.32, 0], [HOLE + 0.32, 0.012], [HOLE + 0.27, 0.012], [HOLE + 0.27, 0]], 72));
+    b.add(lamp(0xffa24a, 2.4), box(0, -0.236, 2.515, 5.6, 0.014, 0.012, 0.003), box(0, -0.018, 2.158, 5, 0.012, 0.012, 0.003));
     // The shaft, with lamps all the way down.
     const inside = (r: number, y0: number, y1: number) => new T.CylinderGeometry(r, r, y1 - y0, 48, 1, true).translate(0, (y0 + y1) / 2, 0).scale(-1, 1, 1);
     const turnIn = (g: T.BufferGeometry) => { const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, n = q.attributes.normal; for (let i = 0; i < p.count; i += 3) { const a = [p.getX(i), p.getY(i), p.getZ(i)], c = [p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)]; p.setXYZ(i, c[0], c[1], c[2]); p.setXYZ(i + 1, a[0], a[1], a[2]); } for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z); n.setXYZ(i, -x / r, 0, -z / r); } return q; };

@@ -106,17 +106,28 @@ export const modelNear = (kind: BotKind): BotModel => (CLOSE[kind] ?? MODELS[kin
  * color of the player. For these shades see `armor` in daylight.ts.
  */
 const CLOTH = 0.4, SUIT = 0.6, PLATE = 0.78, TRIM = 0.9, HELMET = 1.5, VISOR = 1.7;
+/** Cloth over the shoulders and down the back, in folds that open toward the hem, which is torn. */
+function cape(): T.BufferGeometry {
+  const N = 14, M = 9, at = (i: number, j: number) => {
+    const u = i / N * 2 - 1, v = j / M, wide = 0.3 + 0.17 * v, fold = Math.sin(u * 9.2 + 0.7) * 0.6 + Math.sin(u * 15 + 2) * 0.4, hang = Math.max(0, (v - 0.14) / 0.86);
+    const long = 1.16 + 0.05 * Math.sin(u * 13 + 1) + 0.03 * Math.sin(u * 31), top = v < 0.14 ? v / 0.14 : 1; // up over the shoulders first, then down
+    return new T.Vector3(u * wide - 0.05 * hang + 0.015 * fold * hang, 1.6 - 0.05 * u * u - 0.03 * top - hang * long, 0.04 + 0.36 * top + 0.2 * hang ** 1.6 + (0.02 + 0.055 * hang) * fold * top - 0.1 * u * u * (1 - 0.4 * hang));
+  };
+  const p: number[] = [], tri = (...q: T.Vector3[]) => { for (const v of q) p.push(v.x, v.y, v.z); };
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); tri(a, d, c); tri(a, c, b); const back = (v: T.Vector3) => v.clone().setZ(v.z - 0.012); tri(back(a), back(c), back(d)); tri(back(a), back(b), back(c)); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
+  g.setAttribute('temp', new T.BufferAttribute(new Float32Array(p.length / 3).fill(CLOTH), 1));
+  return g;
+}
 export const DIVER_CLOSE = (): BotModel => ({
   scale: 1.25, legX: 0.15, stride: 0.8, hip: 0.9,
-  body: join([
+  body: mergeGeometries([cape(), join([
     ['box', SUIT, 0, 0.95, 0, 0.36, 0.22, 0.26], ['box', TRIM, 0, 1.05, -0.01, 0.38, 0.05, 0.28], ['keel', PLATE, 0, 1.32, 0, 0.54, 0.46, 0.34], ['box', SUIT, 0, 1.18, -0.15, 0.3, 0.16, 0.1], ['box', TRIM, 0.13, 1.4, -0.175, 0.12, 0.1, 0.02],
     ['ball', HELMET, 0, 1.76, -0.01, 0.31, 0.33, 0.35], ['box', HELMET, 0, 1.66, -0.1, 0.2, 0.14, 0.18], ['box', VISOR, 0, 1.77, -0.145, 0.22, 0.09, 0.1], ['box', TRIM, 0, 1.93, 0.02, 0.05, 0.03, 0.22],
     ...pair(['ball', PLATE, 0.35, 1.5, 0, 0.27, 0.27, 0.3], ['box', TRIM, 0.44, 1.5, 0, 0.05, 0.16, 0.14, 0, -0.2]),
     ['box', PLATE, 0, 1.36, 0.25, 0.38, 0.44, 0.18], ['tube', SUIT, 0.14, 1.36, 0.36, 0.11, 0.4, 0.11],
-    // The cape hangs off the shoulders and blows out a little at the bottom.
-    ['box', CLOTH, -0.05, 1.22, 0.4, 0.62, 0.62, 0.035, -0.12], ['box', CLOTH, -0.05, 0.72, 0.53, 0.72, 0.5, 0.035, -0.34], ['box', CLOTH, -0.05, 1.54, 0.2, 0.62, 0.05, 0.4, -0.15],
     limb('tube', SUIT, 0.38, 1.47, 0, 1.16, 0.08, 0.15, 0.15), limb('tube', PLATE, 0.32, 1.16, 0.08, 1.16, -0.3, 0.13, 0.13), limb('tube', SUIT, -0.37, 1.47, 0, 1.2, -0.16, 0.15, 0.15), limb('tube', PLATE, -0.24, 1.2, -0.16, 1.2, -0.56, 0.13, 0.13),
     ['box', SUIT, 0.14, 1.22, -0.36, 0.1, 0.17, 0.72], ['tube', PLATE, 0.14, 1.25, -0.9, 0.055, 0.5, 0.055, Q], ['box', SUIT, 0.14, 1.08, -0.4, 0.07, 0.2, 0.13, 0.25],
-  ]),
+  ])])!,
   leg: join([limb('box', SUIT, 0, 0, 0, -0.42, -0.05, 0.19, 0.23), ['box', PLATE, 0, -0.2, -0.12, 0.17, 0.26, 0.07], ['ball', PLATE, 0, -0.43, -0.07, 0.19, 0.19, 0.2], limb('box', PLATE, 0, -0.43, -0.05, -0.82, 0.04, 0.18, 0.21), ['box', SUIT, 0, -0.85, -0.05, 0.18, 0.12, 0.36]]),
 });

@@ -3,8 +3,9 @@ import { Fn, attribute, float, positionLocal, positionWorld, mix, normalWorld, s
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
 import { sunward } from './bots3d';
-import { ground, noise as mottled, rock, scrub, through, wall, woods } from './daylight';
+import { ground, noise as mottled, rock, scrub, through, woods } from './daylight';
 import { Outlands, SIDE, SUN, bush, roadX } from './outlands';
+import { Ruins } from './ruins';
 import { type TreeKind, conifer } from './trees';
 import { noiseTexture, smooth } from './planet';
 
@@ -13,7 +14,7 @@ const SCORCH = 384;
 const SHADE = 768;
 
 /** Something standing on the ground that can be taken away for a run, so nobody walks through it. */
-interface Prop { mesh: T.InstancedMesh; index: number; matrix: T.Matrix4; x: number; z: number; wide: number; tall: number; solid: boolean; /** A piece of wall. */ box?: boolean; /** What stands there in daylight, if it is not the same. */ twin?: { mesh: T.InstancedMesh; index: number } }
+interface Prop { mesh: T.InstancedMesh | { stand(there: boolean): void }; index: number; matrix: T.Matrix4; x: number; z: number; wide: number; tall: number; solid: boolean; /** A piece of wall. */ box?: boolean; /** What stands there in daylight, if it is not the same. */ twin?: { mesh: T.InstancedMesh; index: number } }
 /** Ground a bot will cover. */
 export interface Track { x: number; z: number; radius: number; /** Trees may stay. */ solidOnly?: boolean }
 type Surface = (x: number, z: number) => number;
@@ -33,6 +34,7 @@ export class Terrain {
   private dab = document.createElement('canvas');
   private props: Prop[] = [];
   private standing: Prop[] = []; // those that are there in this run
+  private yards: Ruins['yards'] = [];
   private conifers!: T.InstancedMesh; // never drawn: where the trees stand
   private looks: { mesh: T.Mesh; heat: T.Material; day: T.Material; shape: T.BufferGeometry; dayShape: T.BufferGeometry }[] = [];
   private shade = document.createElement('canvas'); // shadows the props throw
@@ -82,6 +84,14 @@ export class Terrain {
     }, 0)), 1));
 
     this.scatter(r, at, height);
+    // Nothing much grows in a house, or where its walls fell.
+    const dug = land.attributes.dug as T.BufferAttribute;
+    for (const q of this.yards) for (let i = 0; i < p.count; i++) {
+      const dx = p.getX(i) - q.x, dz = p.getZ(i) - q.z;
+      if (Math.abs(dx) + Math.abs(dz) > 16) continue;
+      const lx = Math.abs(dx * Math.cos(q.a) - dz * Math.sin(q.a)) - q.w / 2, lz = Math.abs(dx * Math.sin(q.a) + dz * Math.cos(q.a)) - q.d / 2, out = Math.max(lx, lz);
+      dug.setX(i, Math.max(dug.getX(i), (1 - smooth(0.3, 1.9, out)) * 0.8));
+    }
     this.outlands = new Outlands();
     this.group.add(this.outlands.group);
 
@@ -163,8 +173,7 @@ export class Terrain {
     this.standing = [];
     for (const p of this.props) {
       const inTheWay = local.some((t) => (p.solid || !t.solidOnly) && Math.hypot(t.x - p.x, t.z - p.z) < t.radius + p.wide);
-      p.mesh.setMatrixAt(p.index, inTheWay ? gone : p.matrix);
-      p.mesh.instanceMatrix.needsUpdate = true;
+      if ('stand' in p.mesh) p.mesh.stand(!inTheWay); else { p.mesh.setMatrixAt(p.index, inTheWay ? gone : p.matrix); p.mesh.instanceMatrix.needsUpdate = true; }
       if (p.twin) { p.twin.mesh.setMatrixAt(p.twin.index, inTheWay ? gone : p.matrix); p.twin.mesh.instanceMatrix.needsUpdate = true; }
       if (inTheWay) continue;
       this.standing.push(p);
@@ -277,29 +286,12 @@ export class Terrain {
       this.group.add(mesh);
       return mesh;
     };
-    // Ruined buildings: walls with gaps, a little warm from the day.
-    const walls: { x: number; z: number; y: number; w: number; h: number; a: number }[] = [];
-    for (let i = 0; i < 11; i++) {
-      const s = spot(7), a = r.next() * 3, w = 6 + r.next() * 6, d = 5 + r.next() * 4;
-      for (const [ox, oz, len, turn] of [[0, -d / 2, w, 0], [0, d / 2, w, 0], [-w / 2, 0, d, Math.PI / 2], [w / 2, 0, d, Math.PI / 2]]) {
-        const bits = Math.round(len / 0.8);
-        let tall = 0.6 + r.next() * 1.8;
-        for (let k = 0; k < bits; k++) {
-          tall = Math.max(0.15, Math.min(2.6, tall + (r.next() - 0.52) * 1.3)); // broken tops, down to rubble
-          if (r.next() < 0.14) continue;
-          const t = ((k + 0.5) / bits - 0.5) * len, lx = ox + Math.cos(turn) * t, lz = oz - Math.sin(turn) * t;
-          const x = s.x + lx * Math.cos(a) + lz * Math.sin(a), z = s.z - lx * Math.sin(a) + lz * Math.cos(a);
-          const h = tall;
-          walls.push({ x, z, y: height(x, z), w: len / bits + 0.14, h, a: a + turn + (r.next() - 0.5) * 0.12 });
-          if (r.next() < 0.5) walls.push({ x: x + (r.next() - 0.5) * 2.6, z: z + (r.next() - 0.5) * 2.6, y: height(x, z), w: 0.3 + r.next() * 0.5, h: 0.1 + r.next() * 0.3, a: r.next() * 3 });
-        }
-      }
-    }
-    let next = 0;
-    place([wall()], new T.BoxGeometry(1, 1, 1), walls.length, () => 0.075 + r.next() * 0.045, (o) => {
-      const q = walls[next++]; o.position.set(q.x, q.y + q.h / 2 - 0.4, q.z); o.scale.set(q.w, q.h + 0.8, 0.55); o.rotation.y = q.a;
-      return { wide: q.w / 2, tall: q.h, solid: true, box: true };
-    });
+    // Ruined houses.
+    const ruins = new Ruins(r, height, () => spot(7)), stone = ruins.mesh.material as T.Material;
+    ruins.chunks.forEach((c, index) => this.props.push({ mesh: { stand: (there: boolean) => ruins.stand(c, there) }, index, matrix: c.matrix, x: c.x, z: c.z, wide: c.w / 2, tall: c.h, solid: true, box: true }));
+    this.looks.push({ mesh: ruins.mesh, heat: through(stone, (c) => this.cold(c)), day: stone, shape: ruins.mesh.geometry, dayShape: ruins.mesh.geometry });
+    this.group.add(ruins.mesh);
+    this.yards = ruins.yards;
     // Boulders: a ball with flat faces broken off it, and rough all over.
     for (let kind = 0; kind < 3; kind++) {
       const cuts = Array.from({ length: 11 }, () => ({ n: new T.Vector3(r.next() - 0.5, r.next() * 0.9 - 0.3, r.next() - 0.5).normalize(), at: 0.55 + r.next() * 0.3 }));
