@@ -53,7 +53,7 @@ export function DrillView({ game, range, paused, onPause }: Props) {
     const { drill } = game;
     if (!drill || paused || e.button !== 0 || (e.target as Element).closest('button')) return;
     if (!drill.teaching) { // too late to teach it: the line that says so answers the tap
-      if (!drill.ended) advice.current?.animate({ color: ['#14120c', '#14120c', ''], background: ['#ffd24a', '#ffd24a', '#ffd24a00'] }, 700);
+      if (!drill.ended) advice.current?.animate([0, 0.6].map((offset) => ({ offset, color: '#14120c', background: '#ffd24a', boxShadow: '0 0 0 6px #ffd24a', textShadow: 'none' })), 700);
       return;
     }
     const target = range.pick(drill, e.clientX, e.clientY);
