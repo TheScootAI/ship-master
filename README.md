@@ -97,3 +97,7 @@ node tests/jet.mjs     # saves pictures of Eagle-1 on its own (see the top of th
 ```
 
 Pushing to `main` tests, builds and publishes to GitHub Pages.
+
+## Spoken lines
+
+`python3 tools/draft-voices.py` gives every new line in `src/ui/lines.ts` a rough draft in a free voice (Kokoro). Drafts are listed in `src/voices/drafts.txt` until a final recording replaces them.
