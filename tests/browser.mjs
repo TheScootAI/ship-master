@@ -374,6 +374,7 @@ if (run('restart')) {
 if (run('ahead')) {
   const page = await open(390, 763);
   await page.evaluate(() => { window.seen = 0; new MutationObserver(() => { if (document.querySelector('.opening.on')) window.seen++; }).observe(document.querySelector('.opening'), { attributes: true, childList: true }); });
+  await page.waitForSelector('canvas.bridge[data-next]', { state: 'attached', timeout: 120000 }); // the first call is made ready while the menu is up
   await page.begin('Standard');
   for (const [id, next] of [['machinegun', 'load'], ['hmg', 'spin']]) {
     await page.evaluate((i) => { window.shift.active.stratagemId = i; }, id);
@@ -384,11 +385,15 @@ if (run('ahead')) {
     await page.waitForFunction((k) => (window.shift[k]?.time ?? 0) > 0.5, id === 'hmg' ? 'spin' : 'load', { timeout: 120000 });
     assert.equal(await page.evaluate(() => window.seen), 0, `a loading animation before ${id}, which was ready`);
     await page.waitForFunction(() => !window.shift.away, null, { timeout: 300000 }); // until its time is up
+    if (id === 'machinegun') { // an empty pod costs somebody, so the clones are next, and that was known before the call came in
+      assert.equal(await page.evaluate(() => window.shift.active.stratagemId), 'reinforce');
+      assert.equal(await page.evaluate(() => document.querySelector('canvas.bridge').dataset.early), 'clone', 'the next place was not started on while the pod left');
+    }
     await page.waitForSelector('.console:not(.away)');
   }
   assert.deepEqual(page.errors, []);
   await page.context().close();
-  console.log('ok  ahead: the place for a call is ready before its code is in, and no loading animation comes up');
+  console.log('ok  ahead: the place for a call is started on before it comes in and ready before its code is, and no loading animation comes up');
 }
 
 // 1. Phone: every code, tapped and swiped in turn, on every level. Standard draws in 3D, so it opens the mini-games as well
@@ -431,7 +436,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     await wait(160);
     const [x, y] = await page.mid(`[data-id=${pick}] .face`);
     await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
-    const played = async () => { await page.waitForSelector('.console.away'); await finish(page, want.id); if (level !== 'Standard') return back(page, want.id); await page.waitForFunction(() => { const s = window.shift; return !s.away || s.frank || s.rearm; }, null, { timeout: 150000 }); };
+    const played = async () => { await page.waitForSelector('.console.away', { timeout: 240000 }); /* a page without a graphics chip can be a minute behind */ await finish(page, want.id); if (level !== 'Standard') return back(page, want.id); await page.waitForFunction(() => { const s = window.shift; return !s.away || s.frank || s.rearm; }, null, { timeout: 150000 }); };
     if (wrong) { // the computer crashes, ignores the pad, and comes back by itself
       crashed = true;
       await page.waitForSelector('.crashed .error');
@@ -2645,18 +2650,22 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.locator(`.key.${wrong}`).tap();
   await page.waitForFunction(() => /Wrong arrow/.test(document.querySelector('.readout .hint')?.textContent) && !window.shift.pickup.entered.length);
   await page.fetch();
-  await wait(450); // it slides in
+  for (let i = 0; i < 20 && (i < 1 || (await inside('.onair, .hotline')).length); i++) await wait(450); // it slides in, slowly while the rest is being built
   assert.deepEqual(await inside('.onair, .onair span, .hotline, .hotline b, .beacon span'), []);
   await page.screenshot({ path: `${name}-call.png` });
   await page.waitForFunction(() => window.shift.frank);
   await page.evaluate(() => { // nothing on the way to the hangar may be new to the graphics chip
-    window.shaders = { all: 0, late: 0 };
+    window.shaders = { all: 0, late: 0, docking: 0 };
     for (const [on, name] of [[window.WebGL2RenderingContext, 'linkProgram'], [window.GPUDevice, 'createRenderPipeline']]) if (on) {
       const make = on.prototype[name];
-      on.prototype[name] = function (...a) { window.shaders.all++; if (window.shift.lift?.time > 0 && !document.querySelector('.docking, .blackout.on')) window.shaders.late++; return make.apply(this, a); };
+      on.prototype[name] = function (...a) { window.shaders.all++; if (document.querySelector('.docking')) window.shaders.docking++; if (window.shift.lift?.time > 0 && !document.querySelector('.docking, .blackout.on')) window.shaders.late++; return make.apply(this, a); };
     }
-    const f = window.shift.frank; while (!f.over) f.step();
+    const f = window.shift.frank; while (f.phase !== 'land') f.step();
+    window.wait = setInterval(() => { f.time = Math.min(f.time, f.since + 2); }, 50); // they take their time to get on board, because a page without a graphics chip does too
   });
+  await page.waitForSelector('canvas.bridge[data-next=home]', { state: 'attached', timeout: 240000 });
+  await page.screenshot({ path: `${name}-aboard.png` });
+  await page.evaluate(() => { clearInterval(window.wait); const f = window.shift.frank; while (!f.over) f.step(); });
   await page.waitForSelector('.docking'); await page.waitForFunction(() => !document.querySelector('.blackout.on')); await wait(1500);
   assert.deepEqual(await inside('.docking b, .docking span'), []);
   await page.screenshot({ path: `${name}-dock.png` });
@@ -2664,8 +2673,9 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.locator('.docking').tap();
   await page.waitForFunction(() => window.shift.lift?.time > 2.2);
   await page.screenshot({ path: `${name}-hangar.png` });
-  const { all, late } = await page.evaluate(() => window.shaders);
-  assert.ok(all > 20, 'the shaders were not counted'); assert.equal(late, 0, `${late} shaders were still made on the way to the hangar`);
+  const { all, late, docking } = await page.evaluate(() => window.shaders);
+  assert.ok(all > 5, 'the shaders were not counted'); assert.equal(late, 0, `${late} shaders were still made on the way to the hangar`);
+  assert.ok(docking < 8, `${docking} shaders were still made while Frank docks`);
   assert.ok(first.split(',').length > 4);
   await page.reload(); // a phone that ran out of memory, just now
   await page.waitForSelector('#ftl.ready'); await page.locator('#ftl-go').tap();

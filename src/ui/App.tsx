@@ -121,7 +121,7 @@ const underway = (g: Game) => g.stats.calls > 0 || g.active.workSeconds > 0;
 const nextGoal = (last?: GoalId): GoalId => { const from = GOAL_IDS.filter((g) => g !== last); return from[Math.floor(Math.random() * from.length)]; };
 /** What the four in the pods are going down for. */
 let orders: Orders = (({ mission, owned, unused }) => ({ goal: nextGoal(), squad: LANDING.map((d) => d.name), level: mission, kit: kitOf(owned), fresh: unused }))(load());
-const newGame = (pace: DifficultyId = paceOf(orders.level!)) => new Game(pace, Math.floor(Math.random() * 2 ** 32), orders);
+const newGame = (pace: DifficultyId = paceOf(orders.level!), all = orders) => new Game(pace, Math.floor(Math.random() * 2 ** 32), all);
 
 export function App() {
   const [saved, setSaved] = useState(load);
@@ -471,10 +471,19 @@ export function App() {
     return () => { held.clear(); steer(); window.removeEventListener('keyup', lift); window.removeEventListener('keydown', key); };
   }, [game, running]);
 
+  /** The mission that the menu would start now. It is made before you start it, so that the place for its first call can be built. */
+  const planned = useRef<{ key: string; game: Game } | null>(null);
+  const plan = (): Game => {
+    const all = { ...orders, level: saved.mission, ...outfit() }, key = JSON.stringify(all);
+    if (planned.current?.key !== key) planned.current = { key, game: newGame(paceOf(saved.mission), all) };
+    return planned.current.game;
+  };
+  const soon = trip === 'done' && sheet === 'start' ? plan().upNext : sheet === 'debrief' && !game.debrief ? game.upNext : trip === 'done' && recovered && !game.away ? game.upNext : null;
   const begin = () => {
     practice.current = false; waiting.current = null;
+    const g = plan();
+    planned.current = null;
     orders = { ...orders, level: saved.mission, ...outfit() };
-    const g = newGame();
     keepShift(g); setRecovered(false);
     setGame(g);
     setSlip(null);
@@ -538,7 +547,7 @@ export function App() {
 
   return (
     <main className={`console${running ? '' : ' covered'}${lesson ? ` learning learn-${lesson}` : ''}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
-      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || !!game.pickup || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
+      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || !!game.pickup || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} soon={soon} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>

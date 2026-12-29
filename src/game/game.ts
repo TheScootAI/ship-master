@@ -288,7 +288,20 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.frank ?? this.lift); }
+  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.frank ?? this.lift; }
+  get away(): boolean { return !!this.job; }
+  /**
+   * The mini-game that comes next, by its name in the list, so that its place can be ready before anybody asks for it. Null while
+   * nobody can say: a mini-game is still being played, and how it goes decides whether they need a replacement, or go home.
+   */
+  get upNext(): string | null {
+    const { job, mission } = this, next = byId.get(this.active.stratagemId)!;
+    if (!job && mission.flown) return null;
+    if (!job) return this.pickup || this.homeward ? 'frank' : Game.playable(next) ? next.minigame : null;
+    if (!this.unpaid || !('ended' in job ? job.ended : 'told' in job && job.told)) return null;
+    const done = (job as unknown as { result: { score: number | null; burned?: string[] } }).result, { to, down } = mission.outcome({ sent: this.lastPick!.pickedId, score: done.score }, done.burned);
+    return to >= 1 ? 'frank' : down ? 'clone' : Game.playable(next) ? next.minigame : null;
+  }
 
   /** They want to go home: their code, and then the call to Frank. */
   pickup: Pickup | null = null;
