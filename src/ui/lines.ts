@@ -111,70 +111,25 @@ const DIVERS = {
     biggun: ['Oh, you beauty! Nobody move, I\'m about to redecorate!'],
   },
 };
-/**
- * The way home. `home` asks for the ride and `beacon` says that the code is good; everything else is told in the
- * hangar. Each stratagem has one diver who tells about it (`TELLS` in game/lift.ts): `got` and its id. `newhit`
- * and `newlost` are said by whoever came as a replacement, about what happened to the one before.
- */
+/** The way home: `home` asks for the ride, and `beacon` says that the code is good. Up in the hangar nobody says a word. */
 const HOME = {
   axeboy: {
     home: ['We are done here! Get us out!'], beacon: ['Code is good! We are at the beacon!'],
-    glad: ['Everybody made it home! Did you see us from up here?', 'What a mission! Can we go back down?'], traffic: ['Frank said there was traffic! In space!'],
-    newhit: ['Great aim, Ship Master! But that was me!'], newlost: ['They got the old me! So send me back down there!'],
-    gotmachinegun: ['That machine gun came down fully loaded! I never let go of the trigger!'], gotgatling: ['That Gatling barrage cleared the whole road for us! Beautiful!'],
-    gotstrafing: ['Eagle One flew so low that I had to duck! The bots did not!'], gotcluster: ['All those little bombs, and not one bot left standing!'],
-    gotbomb500: ['That five hundred kilo bomb saved us! What? I can\'t hear you!'], gothmg: ['I sat down at that heavy gun, and nothing got past me!'],
-    gotnapalm: ['You set the whole valley on fire! I have never felt so safe!'], gothellbomb: ['That Hellbomb! One button, no more factory!'],
-    gotmaelstrom: ['That tank fires everything at once! So we fired everything at once!'],
   },
   almo: {
     home: ['All finished down here. Could we get a ride, please?'], beacon: ['The code worked! I think. We are at the beacon.'],
-    glad: ['I counted us twice. We are all here!', 'Um, I lost my left boot. But we won!'], traffic: ['Frank walked out with a cup of tea. He did not have one for me.'],
-    newhit: ['Um, somebody dropped a bomb on me. I think it was you.'], newlost: ['I am the replacement. Um, which bunk is mine?'],
-    gotconfetti: ['We were surrounded, and you sent confetti. And, um, it worked!'], gotorbitalsmoke: ['We walked right through them in your smoke. I said excuse me.'],
-    gotdogbreath: ['That dog has the worst breath in the galaxy. The bots agreed.'], gotshield: ['They fired at us for a whole minute. Your shield just hummed. So nice.'],
-    gotmech: ['You let me drive the mech! I stepped on one. Can I keep it?'], gotguarddog: ['The Guard Dog had my back the whole time. Um, can we keep him?'],
-    gotfrv: ['You put four of us in that car, and only three fell out!'], gotbastion: ['A real tank! I drove in through the front, and out through the back.'],
-    gotsmoke: ['The Eagle put smoke right between us and them. Perfect timing!'],
   },
   unclebob: {
     home: ['Job\'s done, and my knees want to go home.'], beacon: ['Code\'s good. I\'m sittin\' down till y\'all get here.'],
-    glad: ['Well, we made it. Is it supper time yet?', 'Good to hear your voice down there, Ship Master.'], traffic: ['I was old when we called Frank. I\'m older now.'],
-    newhit: ['That was some fine shootin\'. Shame it was me.'], newlost: ['The old Bob got jumped. The new Bob\'s got better knees!'],
-    gotresupply: ['We were down to throwin\' rocks. Then your resupply landed. I kissed the box.'], gotsentry: ['That sentry knew just who to shoot. And it was never me!'],
-    gotmortar: ['That mortar never stopped. I sat behind it and ate a sandwich.'], gotsupplypack: ['I carried that supply pack for all of us. Best shoppin\' bag I ever had.'],
-    gotbattlement: ['You sent us a whole wall with a gun on it. Best porch I ever sat on.'], gotbarrage380: ['I\'ll be hearin\' that three-eighty barrage for a week. So will the bots.'],
-    gotrailcannon: ['One shot from that railcannon, and the big one just fell over.'], gotantitank: ['That anti-tank gun went clean through three of \'em. One shot!'],
-    gotlumberer: ['I cut down three bots and one tree with that Lumberer. Sorry about the tree.'],
   },
   ballgame: {
     home: ['That\'s the ball game! Bring us home!'], beacon: ['Code\'s good! We\'re standing on home plate!'],
-    glad: ['That\'s a win on the road! Good game, everybody!', 'Nobody left on base! We all came home!'], traffic: ['Frank took so long, we played nine innings with a rock!'],
-    newhit: ['You hit the batter! That was me! I get to walk, right?'], newlost: ['They struck out the old me! Fresh arm, coming in!'],
-    gotprecision: ['Right down the middle! I could have caught that shell!'], gotairstrike: ['I called the pitch, I hit the dirt, and that airstrike did the rest!'],
-    goteat: ['Two launchers in one pod! One tank, one more tank! Double play!'], gotbarrage120: ['Those one-twenties were strikes, every one! And not one hit us!'],
-    gotrocketpods: ['There was a tank on the mound! Then the rockets sent it to the showers!'], gotemancipator: ['Two autocannons! That Emancipator is a whole batting order!'],
-    gottankmines: ['A tank slid into your mine! Now it\'s two half tanks!'], gotrearm: ['Eagle One was out of bombs, and then she was right back! What a pit stop!'],
-    gotsupplyfrv: ['A car full of ammunition! I parked it in a bot!'],
   },
   firo: {
     home: ['Objective complete. Sending our code.'], beacon: ['Code accepted. We are at the beacon.'],
-    glad: ['Everyone is back. That never happens.', 'We won. You may tell people.'], traffic: ['Frank was late. I have it in writing.'],
-    newhit: ['That was your shell. I recognized the handwriting.'], newlost: ['The last Argent was careless. I am not.'],
-    gotmines: ['They walked into your minefield in a straight line. In a line.'], gotorbitalgas: ['That gas smelled terrible. The bots hated it more.'],
-    gotairburst: ['Your airburst got every last one. I only had to walk.'], gotlaser: ['Your laser went right past me and cut a tank in half. I waved.'],
-    gottesla: ['I stayed away from that tower. The bots did not.'], gotgasmines: ['They stepped on it, and forgot whose side they were on. Good mines.'],
-    gotwarppack: ['I went straight through a wall. Most of me.'], gotbreakthrough: ['They had a wall. I had your Breakthrough. Now they have a door.'],
-    gotrover: ['Rover only burned me twice. We have an understanding.'],
   },
   fibi: {
     home: ['Done and dusted! Come and get us!'], beacon: ['Code\'s good! We\'re the ones waving!'],
-    glad: ['That was the best day ever! Who\'s hungry?', 'We won, we won! Did you see me wave?'], traffic: ['Frank parked right on my lunch! And he took forever!'],
-    newhit: ['You dropped it right on my head! What a shot!'], newlost: ['Hi! I\'m the new Fibi! Look, no scratches!'],
-    gotflyby: ['Those barrel rolls! We were losing, and then we were cheering!'], gotgas: ['They walked into your gas cloud and started shooting each other! Too good!'],
-    gotems: ['You froze them mid-step! I took a photo with one!'], gothotdog: ['Hot Dog set everything on fire except me! What a good boy!'],
-    gotk9: ['The K-9 zapped one that I had not even seen! Good dog!'], gotincendiary: ['Your fire mines lit up their whole parade! I brought snacks!'],
-    gotincinerator: ['That car breathes fire! I want one for my birthday!'], gotemsmortar: ['Every bot that came close got stuck! Like flies on honey!'],
   },
 } satisfies Record<keyof typeof DIVERS, Record<string, string[]>>;
 type Intro = Record<StrikeKind, string[]>;

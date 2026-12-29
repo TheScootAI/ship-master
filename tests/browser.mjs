@@ -2561,20 +2561,16 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.waitForSelector('.sheet.paused'); await wait(400);
   assert.ok((await page.evaluate(() => window.shift.lift.time)) - at < 0.3, 'the lift goes on in a pause');
   await page.locator('.go').click();
-  const said = [];
-  for (let i = 0; i < 4; i++) {
-    await page.waitForFunction((k) => window.shift.lift.at === k && document.querySelector('.said p'), i); await wait(1200);
-    said.push(await page.locator('.said p').innerText());
-    assert.deepEqual(await inside('.said p, .homecoming .top button'), []);
-    await page.screenshot({ path: `${name}-say${i}.png` });
-    await page.touchscreen.tap(w / 2, h * 0.4);
-  }
-  assert.equal(new Set(said).size, 4, `somebody repeats: ${said}`);
+  await page.waitForFunction(() => window.shift.lift.up);
+  await page.evaluate(() => { window.captions = 0; new MutationObserver(() => { if (document.querySelector('.caption')) window.captions++; }).observe(document.body, { childList: true, subtree: true }); });
   await page.waitForSelector('.salute'); await wait(800);
+  assert.deepEqual(await inside('.salute, .homecoming .names b, .homecoming .top button'), []);
+  assert.equal(await page.locator('.homecoming .names .there').count(), 4);
   await page.screenshot({ path: `${name}-ready.png` });
   await page.locator('.salute').tap(); await wait(1200);
   await page.screenshot({ path: `${name}-salute.png` });
   await page.waitForSelector('.debrief'); await wait(400);
+  assert.equal(await page.evaluate(() => window.captions), 0, 'somebody talks up in the hangar');
   assert.deepEqual(await inside('.card.debrief, .debrief dt, .debrief dd, .debrief .go, .debrief .to-shop, .pick button, .pick span'), []);
   assert.match(await page.locator('.debrief dl').innerText(), /Friendly fire, 2 Helldivers\s*−2,000/);
   await page.screenshot({ path: `${name}-debrief.png` });
@@ -2584,7 +2580,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.waitForFunction(() => document.querySelector('.arrows') && document.querySelector('.launch') === null && window.shift.mission.level === 6);
   await page.screenshot({ path: `${name}-next.png` });
   assert.deepEqual(page.errors, []);
-  console.log(`ok  mission ${w}x${h}: ${said.length} said something, saluted, and on to the next`);
+  console.log(`ok  mission ${w}x${h}: all back on board, saluted, and on to the next`);
   await page.context().close();
 }
 
