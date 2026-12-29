@@ -185,7 +185,8 @@ export class PackRun {
     if (this.phase === 'pour' && passed(this.phaseAt + POUR)) this.lidOn();
     if (this.timed) {
       if (passed(OPENS + this.seconds - 3) && this.shutAt === Infinity) this.events.push('last-seconds');
-      if (this.shutAt === Infinity && t >= OPENS + this.seconds) { this.late = true; this.shutAt = t + (this.phase === 'pod' ? 0.3 : WAITS); this.phase = 'done'; this.strays = []; if (this.pose === 'crouch') this.pose = 'stand'; }
+      // Someone in the air over the pod comes down on it first. Someone who only stands on it goes along: nobody jumped, so nobody got off.
+      if (this.shutAt === Infinity && t >= OPENS + this.seconds && !(this.phase === 'pod' && (this.pose === 'leap' || this.pose === 'air'))) { this.late = true; this.stowaway = this.phase === 'pod'; this.shutAt = t + (this.stowaway ? 0.3 : WAITS); this.phase = 'done'; this.strays = []; if (this.pose === 'crouch') this.pose = 'stand'; }
     }
     if (this.late && this.hop && t >= this.hop.lands) { this.hop = null; this.pose = 'stand'; }
     if (passed(this.shutAt)) { if (this.stowaway) this.pose = 'gone'; this.events.push('supplies-away'); }
