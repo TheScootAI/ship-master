@@ -542,10 +542,10 @@ export class Battlefield {
       if (run instanceof HeavyRun) this.blow(run, t);
       if (run instanceof SmokeRun) this.clouds.update(run.bombs.map((b) => ({ at: this.place(run, b.x, b.y, 0), reach: run.size(b) * 1.08, left: 1 })), this.camera, t);
       if (run instanceof GasRun) this.clouds.update(run.bombs.map((b) => { const c = run.cloud(b); return { at: this.place(run, c.x, c.y, 0), reach: c.reach || run.radius, left: c.reach ? Math.min(1, (LINGER - (t - b.at)) / 1.3) : 0 }; }), this.camera, t);
-      this.terrain.outlands.face(this.terrain.group.worldToLocal(this.camera.position.clone()));
+      this.terrain.outlands.face(this.camera);
     } else if (run instanceof PelicanRun) {
       this.delivery.fly([this.camera, this.monitorCamera], run, t, dt, this.shake, still, this.size.h > this.size.w, (x, y, up) => this.place(run, x, y, up));
-      this.terrain.outlands.face(this.terrain.group.worldToLocal(this.camera.position.clone()));
+      this.terrain.outlands.face(this.camera);
     } else this.fly(t, still);
     const floor = (x: number, z: number) => this.terrain.heightAt(x, z);
     this.chunks.update(dt, this.camera, floor, (b) => 0.035 + b.heat * Math.exp(-b.age * 1.5));
