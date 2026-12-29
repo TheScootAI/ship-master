@@ -19,6 +19,7 @@ export function PackView({ game, packing, paused, onPause }: Props) {
   const full = useRef<HTMLElement>(null);
   const meter = useRef<HTMLDivElement>(null);
   const needle = useRef<HTMLElement>(null);
+  const good = useRef<HTMLElement>(null);
   const bonk = useRef<HTMLSpanElement>(null);
   const hooks = useRef<(HTMLElement | null)[]>([]);
   const rings = useRef<(HTMLElement | null)[]>([]);
@@ -51,8 +52,10 @@ export function PackView({ game, packing, paused, onPause }: Props) {
       m.style.opacity = ready ? (pack.pose === 'crouch' ? '1' : '.55') : '0';
       if (pack.pose !== 'air') at(m, { x: Math.min(innerWidth - 52, where.x + 74), y: where.y - 74 });
       needle.current!.style.transform = `scaleY(${pack.pose === 'crouch' ? pack.charge : pack.pose === 'air' && pack.hop ? pack.hop.power : 0})`;
-      m.classList.toggle('good', pack.pose === 'crouch' && pack.charge >= pack.zone[0] && pack.charge <= pack.zone[1]);
-      m.classList.toggle('much', pack.pose === 'crouch' && pack.charge > pack.zone[1]);
+      const [low, high] = pack.zone, down = pack.pose === 'crouch';
+      Object.assign(good.current!.style, { bottom: `${low * 100}%`, height: `${(high - low) * 100}%` });
+      m.classList.toggle('good', down && pack.charge >= low && pack.charge <= high);
+      m.classList.toggle('much', down && pack.charge > high);
       const { hop } = pack, b = bonk.current!;
       if (hop?.over && pack.time > (hop.at + hop.lands) / 2 && hit !== hop.at) { hit = hop.at; at(b, packing.headPage()); b.firstElementChild!.getAnimations().forEach((a) => { a.cancel(); a.play(); }); b.style.visibility = 'visible'; }
       if (hit < pack.time - 1.6 || hit > pack.time) b.style.visibility = 'hidden';
@@ -84,7 +87,7 @@ export function PackView({ game, packing, paused, onPause }: Props) {
   const up = (e: PointerEvent) => { if (e.pointerId !== finger.current) return; finger.current = null; if (e.type === 'pointercancel') game.pack?.ease(); else game.pack?.release(); };
 
   const run = kept.current = game.pack ?? kept.current; // stays up while the view fades
-  const said = run?.ended ? tallyOf(run.result) : null, pod = run?.phase === 'pod' || run?.phase === 'done', [low, high] = run?.zone ?? [0.5, 0.8];
+  const said = run?.ended ? tallyOf(run.result) : null, pod = run?.phase === 'pod' || run?.phase === 'done';
   const hint = !run || run.phase === 'done' ? '' : run.phase === 'pod' ? 'The pod will not shut either. You know what to do.'
     : run.loose.length ? 'Tap what fell out to throw it back.' : run.phase === 'latch' ? 'Tap both latches, before it opens!'
     : run.box === 0 && run.phase === 'jump' ? 'Hold to crouch. Let go in the green to jump.' : contents(run.box);
@@ -93,7 +96,7 @@ export function PackView({ game, packing, paused, onPause }: Props) {
       <div className="glass" aria-hidden="true" />
       {Array.from({ length: SPOTS }, (_, i) => <i key={i} className="stray" ref={(e) => { rings.current[i] = e; }} aria-hidden="true"><i /></i>)}
       {[0, 1].map((i) => <i key={i} className="hook" ref={(e) => { hooks.current[i] = e; }} aria-hidden="true"><i /></i>)}
-      <div className="squat" ref={meter} aria-hidden="true"><i style={{ bottom: `${low * 100}%`, height: `${(high - low) * 100}%` }} /><b ref={needle} /></div>
+      <div className="squat" ref={meter} aria-hidden="true"><i ref={good} /><b ref={needle} /></div>
       <span className="bonk" ref={bonk} aria-hidden="true"><b>Bonk!</b></span>
       <div className="top" ref={top}>
         <strong>{said ? 'Resupply away' : pod ? 'Now shut the pod' : `Pack box ${(run?.box ?? 0) + 1} of ${BOXES}`}</strong>
