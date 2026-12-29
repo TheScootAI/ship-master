@@ -2,6 +2,7 @@
 export const PITCH: Record<string, string> = {
   reinforce: 'A new diver for the one who is gone. As good as new, and mostly the same one.',
   resupply: 'Four small boxes with far too much in them.',
+  rearm: 'Eagle-1 comes home with empty wings. Find what she needs, and hang it on.',
   machinegun: 'Points at bots, makes noise. You load it, they do the rest.',
   precision: 'One big shell on one spot. The spot will not hold still.',
   strafing: 'Eagle-1 comes in low and draws a line with bullets.',

@@ -263,7 +263,6 @@ export function comment(e: GameEvent, game: Game): void {
       if (!whole) say('crew', 'unready', Rank.Alert);
       return say('eagle', whole ? 'nestfull' : 'nesthalf');
     }
-    case 'switch': return game.rearm ? begin(game) : undefined; // she comes home by herself in a shift
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': stopHorn();
       if (pick && game.lastStink?.requestId === pick.requestId) return say(by(pick.diver), game.lastStink.fill > 0.4 ? 'smelly' : 'airy'); // it lands on the one who asked for it

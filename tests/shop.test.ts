@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GEAR, LIGHT, TOP_LEVEL } from '../src/game/config';
 import { Game } from '../src/game/game';
-import { SHELVES, SHOP, STARTERS, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
+import { SHELVES, SHOP, STARTERS, WITH_EAGLE, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
 import { STRATAGEMS } from '../src/game/stratagems';
 import { PITCH } from '../src/ui/shop';
 
@@ -10,7 +10,7 @@ const orders = (owned: string[], level = 1, fresh: string[] = []) => ({ goal: 'f
 
 describe('the shop', () => {
   it('sells everything that a ship does not have from the start, once, with something to say about it', () => {
-    expect([...STARTERS, ...Object.keys(SHOP)].sort()).toEqual([...ids].sort());
+    expect([...STARTERS, WITH_EAGLE, ...Object.keys(SHOP)].sort()).toEqual([...ids].sort());
     expect(SHELVES.flatMap((s) => s.ids).sort()).toEqual(Object.keys(SHOP).sort());
     for (const id of ids) expect(PITCH[id]?.length, id).toBeGreaterThan(20);
   });

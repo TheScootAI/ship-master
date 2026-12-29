@@ -12,6 +12,7 @@ export const waited = (seconds: number): string => `${Math.floor(Math.round(seco
 /** What somebody says about each thing you can send, if it helped. All in our own words. */
 export const SAVED: Record<string, string> = {
   resupply: 'We were down to throwing rocks. Then your resupply landed. I kissed the box.',
+  rearm: 'She was out of bombs, and then she was right back. You load fast up there!',
   hellbomb: 'That Hellbomb! One button, no more factory. I ran like never before.',
   confetti: 'We were surrounded, and you sent confetti. The bots just stood there. It worked!',
   gatling: 'That Gatling barrage cleared the whole road for us. Beautiful work.',
