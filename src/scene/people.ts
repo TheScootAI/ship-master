@@ -76,7 +76,7 @@ export function headShape(who: number, tash: boolean, near: boolean): T.BufferGe
   shapes.set(key, g); return g;
 }
 
-export const load = (url: string, here?: () => void): T.Texture => { const t = picture(url, here); t.flipY = false; t.anisotropy = 4; return t; };
+export const load = (url: string, mean: [number, number, number], here?: () => void): T.Texture => { const t = picture(url, mean, here); t.flipY = false; t.anisotropy = 4; return t; };
 let sheets: { paint: T.Texture; crease: T.Texture } | null = null;
 /** 1 once the picture is there. Until then a face is plain, but it has its own color. */
 const painted = uniform(0), creased = uniform(0);
@@ -97,7 +97,7 @@ let skin: T.Material | null = null;
 /** The material of every head. What makes it somebody's is in the mesh's `userData`: skin, hair and iris, all colors, stubble, 0 shaved this morning to 1 not, gaze, where the eyes point, in radians, and soot: 1 after an explosion, and -1 for years of dust. */
 export function complexion(): T.Material {
   if (skin) return skin;
-  sheets ??= { paint: load(paintUrl, () => { painted.value = 1; }), crease: load(creaseUrl, () => { creased.value = 1; }) };
+  sheets ??= { paint: load(paintUrl, [193, 30, 115], () => { painted.value = 1; }), crease: load(creaseUrl, [128, 128, 225], () => { creased.value = 1; }) };
   const m = (skin = new SkinMaterial()), q = uv(), map = mix(vec3(0.78, 0.12, 0), texture(sheets.paint, q).rgb, painted), bump = mix(vec3(0.5, 0.5, 1), texture(sheets.crease, q).rgb, creased), kind = attribute<'vec4'>('kind', 'vec4'), ndv = normalView.dot(positionViewDirection).clamp(0, 1);
   const own = (k: string) => userData(k, 'color') as unknown as T.Node<'vec3'>, flesh = own('skin'), fur = own('hair'), beard = userData('stubble', 'float') as unknown as T.Node<'float'>, grime = userData('soot', 'float') as unknown as T.Node<'float'>, soot = grime.max(0);
   const gaze = userData('gaze', 'vec2') as unknown as T.Node<'vec2'>, turned = q.sub(vec2(gaze.x.mul(positionGeometry.x.sign()), gaze.y).mul(0.052).mul(kind.y)), eye = turned.sub(vec2(0.93, 0.44)).div(0.062), away = eye.length(), glint = smoothstep(0.15, 0.09, eye.sub(vec2(-0.17, 0.2)).length());
@@ -173,7 +173,7 @@ let folds: T.Texture | null = null;
 let stuff: T.MeshStandardNodeMaterial | null = null;
 export function fabric(): T.MeshStandardNodeMaterial {
   if (stuff) return stuff;
-  folds ??= load(clothUrl);
+  folds ??= load(clothUrl, [128, 128, 234]);
   const m = (stuff = new T.MeshStandardNodeMaterial()), grime = userData('soot', 'float') as unknown as T.Node<'float'>, soot = grime.max(0), dust = settled(grime), q = uv(), fold = texture(folds, q), tint = attribute<'vec4'>('tint', 'vec4'), ndv = normalView.dot(positionViewDirection).clamp(0, 1), metal = tint.w.lessThan(0.49).select(float(1), float(0)), rough = tint.w.mul(255 / 127).sub(metal.oneMinus().mul(128 / 127)).clamp(0, 1), woven = smoothstep(0.72, 0.85, rough), thread = texture(twill(), q.mul(36)).r.sub(0.5);
   m.colorNode = Fn(() => {
     const own = tint.rgb.mul(tint.rgb).mul(woven.mul(thread).mul(0.16).add(1)).mul(ndv.oneMinus().pow(3).mul(woven).mul(0.55).add(1)).mul(mix(float(1), fold.b.mul(fold.b).mul(0.75).add(0.32), woven)); // dirt and shade sit down in the folds
@@ -213,4 +213,4 @@ export function flesh(hex: number): T.Material {
   return m;
 }
 /** The folds and the seams of the clothes, for a cloth of one's own over them: a normal, and how open to the light it is. */
-export function creases(): { normal: T.Node<'vec3'>; open: T.Node<'float'> } { folds ??= load(clothUrl); const f = texture(folds, uv()); return { normal: normalMap(vec3(f.rg, 1) as never, vec2(1, 1)) as unknown as T.Node<'vec3'>, open: f.b as unknown as T.Node<'float'> }; }
+export function creases(): { normal: T.Node<'vec3'>; open: T.Node<'float'> } { folds ??= load(clothUrl, [128, 128, 234]); const f = texture(folds, uv()); return { normal: normalMap(vec3(f.rg, 1) as never, vec2(1, 1)) as unknown as T.Node<'vec3'>, open: f.b as unknown as T.Node<'float'> }; }
