@@ -23,7 +23,12 @@ export const MOUTH = { x: 2.36, y: -0.28, z: 0.42, half: 0.72, tall: 0.4 };
 export const LANES = { top: 0.66, back: 1.5, name: { from: 0.14, to: 1.16, nose: -7.2 }, other: { from: -1.02, to: -0.3, nose: -8.3 } };
 
 /** A plain box, for the things there are hundreds of. */
-const bit = (skin: Skin, [w, h, d]: P3, [x, y, z]: P3) => flat(new T.BoxGeometry(w, h, d).translate(x, y, z), skin);
+const CUBE = flat(new T.BoxGeometry(1, 1, 1), [0, 0, 0, 0]);
+const bit = (skin: Skin, [w, h, d]: P3, [x, y, z]: P3) => {
+  const c = CUBE.attributes.position.array, p = new Float32Array(108), s = new Float32Array(144), g = new T.BufferGeometry();
+  for (let i = 0; i < 36; i++) { p[i * 3] = c[i * 3] * w + x; p[i * 3 + 1] = c[i * 3 + 1] * h + y; p[i * 3 + 2] = c[i * 3 + 2] * d + z; s.set(skin, i * 4); }
+  g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', CUBE.attributes.normal); g.setAttribute('skin', new T.BufferAttribute(s, 4)); return g;
+};
 
 /** An engine bell, open to the back: ribs outside, and inside it gets hotter the deeper you look. */
 const bell = ([x, y, z, w]: readonly number[]): T.BufferGeometry => {

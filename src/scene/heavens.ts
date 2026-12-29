@@ -5,8 +5,8 @@ import { SHIP } from '../game/squad';
 import { mottle } from './daylight';
 import { JETS, destroyer, nameplate } from './destroyer';
 import { LOOKS, type Look } from './planet';
-import { crowd, faced, inSun, plating, sunlit, unshut, type Crowd, type Sunlit } from './plating';
-import { orbital } from './skytex';
+import { faced, inSun, plating, sunlit, unshut, type Crowd, type Sunlit } from './plating';
+import { CROWD, orbital } from './skytex';
 
 /** Space, a planet under you, and the light both throw on steel. Everything here lights itself, so the shots can share one scene. */
 
@@ -96,17 +96,16 @@ export const plated = (toward: T.Vector3 | Vec3, { fire = 0, sunny = 1, size = 2
   const shine = vec3(4.2 * sunny).mul(n.dot(light.add(eye).normalize()).max(0).pow(mix(float(70), float(16), rough.clamp(0, 1)))).mul(key.min(1)).mul(gloss).mul(rough.oneMinus().max(0.15)).mul(0.55);
   return vec4(mix(coat.mul(lamp).add(shine).add(mirror.mul(rim.mul(0.7).add(0.05)).mul(gloss).mul(gap)), skin.rgb.mul(skin.a).mul(power), glow).add(ember ?? vec3(0)), 1);
 })();
-const crowded = (() => { let k: Crowd | null = null; return () => k ??= crowd([destroyer()], 0.085); })();
 const suns = new Map<string, Sunlit>();
 /** What the sun reaches of your ship, for a sun as the ship sees it. Worked out once. */
 export function shipShade(own: T.Vector3): Sunlit {
   const key = own.toArray().map((v) => v.toFixed(3)).join();
-  if (!suns.has(key)) suns.set(key, sunlit(destroyer(), own, 1536));
+  if (!suns.has(key)) suns.set(key, sunlit(destroyer(), own, 1408));
   return suns.get(key)!;
 }
 /** Your ship's paint, for a sun and a way the ship is turned: its shadows stay as long as it does not turn. */
 export const shipPaint = (toward: T.Vector3, turned = new T.Euler(), sunny = 1): T.Node<'vec4'> =>
-  plated(toward, { sunny, near: crowded(), shade: shipShade(toward.clone().applyQuaternion(new T.Quaternion().setFromEuler(turned).invert()).normalize()), at: positionGeometry });
+  plated(toward, { sunny, near: CROWD, shade: shipShade(toward.clone().applyQuaternion(new T.Quaternion().setFromEuler(turned).invert()).normalize()), at: positionGeometry });
 
 /** The planet and one ship over it, for other scenes with a look outside. `hold` puts the sky the way this view wants it. */
 export function orbit(toward = SUN_SHIP, sunny = 1): { dome: T.Mesh; /** How hot the torn edges of what has `paint` on it still are. */ heat: T.UniformNode<'float', number>; hull: (turned?: T.Euler) => T.Group; paint: T.Material; hold: (t: number, sky?: Partial<Sky>) => void } {

@@ -87,7 +87,8 @@ export function crowd(parts: T.BufferGeometry[], cell: number): Crowd {
   }
   // What the outside cannot reach is solid.
   const todo = new Int32Array(all); let left = 1; full[0] = 2;
-  while (left) { const i = todo[--left], x = i % W, y = ((i / W) | 0) % H, z = (i / (W * H)) | 0; for (const [on, j] of [[x > 0, i - 1], [x < W - 1, i + 1], [y > 0, i - W], [y < H - 1, i + W], [z > 0, i - W * H], [z < D - 1, i + W * H]] as const) if (on && !full[j]) { full[j] = 2; todo[left++] = j; } }
+  const S = W * H, visit = (j: number) => { if (full[j] === 0) { full[j] = 2; todo[left++] = j; } }; // a step past the end of a row lands in the next one, which is empty air as well: nothing of the model comes near the rim
+  while (left) { const i = todo[--left]; visit(i - 1); visit(i + 1); visit(i - W); visit(i + W); visit(i - S); visit(i + S); }
   const near = new Float32Array(all); for (let i = 0; i < all; i++) near[i] = full[i] === 2 ? 0 : 1;
   const blur = (v: Float32Array, R: number) => {
     const line = new Float32Array(Math.max(W, H, D));
@@ -127,12 +128,13 @@ export function sunlit(g: T.BufferGeometry, sun: T.Vector3, W = 1024): Sunlit {
   for (let i = 0; i < n; i++) { q[i * 3] = ((q[i * 3] - mid.x) / half.x * 0.5 + 0.5) * W - 0.5; q[i * 3 + 1] = ((q[i * 3 + 1] - mid.y) / half.y * 0.5 + 0.5) * H - 0.5; }
   for (let i = 0; i < q.length; i += 9) {
     const ax = q[i], ay = q[i + 1], az = q[i + 2], bx = q[i + 3] - ax, by = q[i + 4] - ay, cx = q[i + 6] - ax, cy = q[i + 7] - ay, det = bx * cy - by * cx;
-    if (Math.abs(det) < 1e-6) continue;
+    if (Math.abs(det) < 1e-6 || det < 0) continue; // the side in the shade is behind the side in the sun
     const dzb = q[i + 5] - az, dzc = q[i + 8] - az, zx = (dzb * cy - dzc * by) / det, zy = (dzc * bx - dzb * cx) / det;
     const top = Math.max(0, Math.ceil(Math.min(ay, ay + by, ay + cy))), end = Math.min(H - 1, Math.floor(Math.max(ay, ay + by, ay + cy)));
     for (let y = top; y <= end; y++) {
-      let l = 1e9, r = -1e9; const cross = (x: number, yy: number, dx: number, dy: number) => { if (dy === 0) return; const t = (y - yy) / dy; if (t < 0 || t > 1) return; const v = x + dx * t; if (v < l) l = v; if (v > r) r = v; };
-      cross(ax, ay, bx, by); cross(ax, ay, cx, cy); cross(ax + bx, ay + by, cx - bx, cy - by);
+      let l = 1e9, r = -1e9, t = by === 0 ? -1 : (y - ay) / by, v = ax + bx * t; if (t >= 0 && t <= 1) { l = r = v; }
+      t = cy === 0 ? -1 : (y - ay) / cy; v = ax + cx * t; if (t >= 0 && t <= 1) { if (v < l) l = v; if (v > r) r = v; }
+      t = cy === by ? -1 : (y - ay - by) / (cy - by); v = ax + bx + (cx - bx) * t; if (t >= 0 && t <= 1) { if (v < l) l = v; if (v > r) r = v; }
       for (let x = Math.max(0, Math.ceil(l)), xe = Math.min(W - 1, Math.floor(r)), z = az + (x - ax) * zx + (y - ay) * zy; x <= xe; x++, z += zx) if (z > far[y * W + x]) far[y * W + x] = z;
     }
   }

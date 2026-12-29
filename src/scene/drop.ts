@@ -29,12 +29,13 @@ export const LEAVES = [2.7, 2.92, 3.1, 3.34];
 // The landing zone.
 const SIZE = 1700, INNER = 190;
 const craters = (() => { const r = new Rng(404); return [...[[48, -96, 40], [-88, 34, 52], [-58, -54, 20], [40, 74, 26], [86, 10, 17], [-22, 118, 34], [14, 34, 6], [-17, -22, 8], [21, -31, 9], [-30, 8, 5], [96, -190, 60], [-120, -170, 48], [120, 150, 55]].map(([x, z, r]) => ({ x, z, r })), ...Array.from({ length: 74 }, (_, i) => { const big = i < 9, a = r.next() * 6.283, far = big ? 90 + r.next() * 500 : 16 + r.next() ** 1.4 * 620; return { x: Math.cos(a) * far, z: Math.sin(a) * far, r: big ? 38 + r.next() * 60 : 3 + r.next() * 15 }; })]; })();
-const wave = (() => { const r = new Rng(9), v = Array.from({ length: 7 }, () => [r.next() * 6.283, r.next() * 6.283, r.next()]); return (x: number, z: number) => v.reduce((s, [a, p, q], i) => s + Math.sin((x * Math.cos(a) + z * Math.sin(a)) * (0.008 + i * 0.011 + q * 0.004) + p) * 5 / (1 + i * 1.1), 0); })();
+const wave = (() => { const r = new Rng(9), v = Array.from({ length: 7 }, (_, i) => { const a = r.next() * 6.283, p = r.next() * 6.283, k = 0.008 + i * 0.011 + r.next() * 0.004; return { x: Math.cos(a) * k, z: Math.sin(a) * k, p, high: 5 / (1 + i * 1.1) }; }); return (x: number, z: number) => { let h = 0; for (const w of v) h += Math.sin(x * w.x + z * w.z + w.p) * w.high; return h; }; })();
 function heightAt(x: number, z: number): number {
   let h = wave(x, z);
   for (const c of craters) {
-    const d = Math.hypot(x - c.x, z - c.z) / c.r;
-    if (d < 1.9) h += c.r * (d < 1 ? 0.46 * d ** 3 - 0.3 : 0.16 * ((1.9 - d) / 0.9) ** 2);
+    const a = x - c.x, b = z - c.z, q = (a * a + b * b) / (c.r * c.r);
+    if (q >= 3.61) continue;
+    const d = Math.sqrt(q); h += c.r * (d < 1 ? 0.46 * d ** 3 - 0.3 : 0.16 * ((1.9 - d) / 0.9) ** 2);
   }
   return h;
 }
