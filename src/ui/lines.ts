@@ -243,7 +243,7 @@ export const LINES = {
     seensong: ['That\'s just the engine! It does that!'],
     seennap: ['I wasn\'t asleep! I was navigating!'],
     hit: ['Who put a mountain there?!', 'That was there last time, too.'],
-    done: ['That\'s the list! Right, let\'s go!', 'All done! Hold on to your helmets!'],
+    done: ['Right, let\'s go!', 'Hold on to your helmets!'], // off he goes, with no word about the list
     late: ['Oh! Is that the time?!'],
     landed: ['Came as fast as I could!', 'Sorry! Terrible traffic!'],
   },
