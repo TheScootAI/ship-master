@@ -137,6 +137,9 @@ ship-fined-0
 ship-fined-1
 ship-fined-2
 ship-hmg-0
+ship-learnenter-0
+ship-learnfind-0
+ship-learnskip-0
 ship-mortar-0
 ship-sheetfull-0
 ship-sheethalf-0

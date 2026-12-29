@@ -12,7 +12,7 @@ interface Touch { x: number; y: number; key: Arrow | null; done: boolean }
  * swipe that runs off the pad and over the rack still belongs to the pad.
  * A touch is either one tap on a key or one swipe in any direction.
  */
-export function Pad({ onArrow, dimmed }: { onArrow: (a: Arrow) => void; dimmed: boolean }) {
+export function Pad({ onArrow, dimmed, next }: { onArrow: (a: Arrow) => void; dimmed: boolean; /** The key to press, for whoever is still learning. */ next?: Arrow }) {
   const touches = useRef(new Map<number, Touch>());
   const [down, setDown] = useState<Arrow | null>(null);
 
@@ -49,7 +49,7 @@ export function Pad({ onArrow, dimmed }: { onArrow: (a: Arrow) => void; dimmed: 
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
       <div className="cross">
         {KEYS.map((dir) => (
-          <button key={dir} type="button" data-dir={dir} className={`key ${dir}${down === dir ? ' pressed' : ''}`} aria-label={dir}
+          <button key={dir} type="button" data-dir={dir} className={`key ${dir}${down === dir ? ' pressed' : ''}${next === dir ? ' guide' : ''}`} aria-label={dir}
             onClick={(e) => { if (e.detail === 0) onArrow(dir); /* screen readers and switch controls */ }}>
             <ArrowGlyph dir={dir} />
           </button>
