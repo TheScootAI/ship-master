@@ -107,7 +107,7 @@ const glareOn = (normal: Vec3): Vec3 => {
 };
 
 /** The shadows of the clouds, sliding over the land. */
-const passing = (): Float => smoothstep(0.52, 0.6, noise(positionWorld.xz.add(time.mul(5)), 1500).g).mul(0.62).oneMinus();
+const passing = (): Float => smoothstep(0.52, 0.6, noise(positionWorld.xz.add(time.mul(5)), 1500).g).mul(0.62).mul(step(0.00001, haze)).oneMinus(); // from orbit you look under them
 /** The same light, where a picture knows how much sun there is. */
 const sunlight = (sun: Float, open: Float, high: Float): Vec3 => SUNLIGHT.mul(sun.mul(open).mul(mix(passing(), float(1), high))).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
 
@@ -170,7 +170,13 @@ export function ground(map: { open: Float; char: Float; dug: Float } | null): Ve
   return c.mul(sunlight(land.r, mix(lumps, float(1), high), high.mul(0.7)));
 }
 
-const cache = new Map<string, T.MeshBasicNodeMaterial>();
+const cache = new Map<string, T.MeshBasicNodeMaterial>(), colors = new Map<T.Material, () => Vec3>();
+/** The same surface for another kind of camera: `see` gets its color in daylight. */
+export function through(day: T.Material, see: (c: Vec3) => Vec3): T.MeshBasicNodeMaterial {
+  const m = new T.MeshBasicNodeMaterial({ side: day.side });
+  m.fragmentNode = Fn(() => vec4(see(colors.get(day)!()), 1))();
+  return m;
+}
 const made = (key: string, color: () => Vec3, side: T.Side = T.FrontSide): T.MeshBasicNodeMaterial => {
   let m = cache.get(key);
   if (!m) {
@@ -178,6 +184,7 @@ const made = (key: string, color: () => Vec3, side: T.Side = T.FrontSide): T.Mes
     // Straight to the output: the color given to each copy is its heat, which means something else here.
     m.fragmentNode = Fn(() => vec4(color(), 1))();
     cache.set(key, m);
+    colors.set(m, color);
   }
   return m;
 };

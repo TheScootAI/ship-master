@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { Fn, mix, positionWorld, smoothstep, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl';
 import type { NapalmRun } from '../game/napalm';
-import { mottle } from './daylight';
+import { billow, mottle } from './daylight';
 
 const CELLS = 56; // the most a side of the burning square can have
 const FLARES = 0.3; // seconds a spot takes to burn at full height
@@ -21,17 +21,16 @@ export class Wildfire {
     this.map.needsUpdate = true;
     const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
     m.fragmentNode = Fn(() => {
-      // Two layers of noise, drawn out the way flames lean and racing up through each other, each pushed about by a slow third.
-      const at = positionWorld.xz, push = texture(mottle, at.add(vec2(time.mul(0.7), time.mul(1.6))).div(38)).rg.sub(0.5);
-      const flames = (size: number, rise: number, bend: number) => texture(mottle, vec2(at.x.div(size), at.y.add(time.mul(rise)).div(size * 2.3)).add(push.mul(bend)));
-      const tall = flames(19, 6, 0.34).r, small = flames(9, 9.5, 0.5).g;
+      // Fire from above: lumps that boil up and slide with the wind, with dark smoke in the cracks between them. Two sizes, each pushed about by slow noise.
+      const at = positionWorld.xz, wind = vec2(time.mul(-1.1), time.mul(1.9)), push = texture(mottle, at.add(wind.mul(0.6)).div(31)).rg.sub(0.5), quick = texture(mottle, at.add(wind.mul(2.3)).div(11)).gr.sub(0.5);
+      const big = texture(billow, at.add(wind).div(17).add(push.mul(0.22))), small = texture(billow, vec2(at.y, at.x).add(wind.yx.mul(2.1)).div(8.3).add(quick.mul(0.2))), lump = big.b.mul(0.58).add(small.b.mul(0.42)), lick = texture(mottle, vec2(at.x.div(5), at.y.add(time.mul(9)).div(13)).add(push.mul(0.5))).g;
       // The edge is torn by the same flames.
-      const edge = (x: number, y: number) => texture(this.map, uv().add(push.mul(0.07)).add(vec2(x, y).div(CELLS))).r;
+      const edge = (x: number, y: number) => texture(this.map, uv().add(push.mul(0.07)).add(quick.mul(0.02)).add(vec2(x, y).div(CELLS))).r;
       const body = edge(1.3, 0.5).add(edge(-0.5, 1.3)).add(edge(-1.3, -0.5)).add(edge(0.5, -1.3)).div(4);
-      const fuel = smoothstep(0.06, 0.72, body.add(tall.sub(0.5).mul(0.9))).mul(smoothstep(0.02, 0.3, body));
-      const hot = tall.mul(small).mul(3).add(push.x.mul(0.45)).sub(0.14).mul(fuel);
-      const color = mix(vec3(0.42, 0.045, 0.008), mix(vec3(1.15, 0.27, 0.025), vec3(1.9, 1.05, 0.36), smoothstep(0.72, 1.15, hot)), smoothstep(0.3, 0.72, hot));
-      const cover = fuel.mul(0.68); // it hides most of the ground, or a pale road would shine through
+      const fuel = smoothstep(0.1, 0.62, body.add(lump.sub(0.5).mul(0.8)).add(lick.sub(0.5).mul(0.4))).mul(smoothstep(0.02, 0.3, body));
+      const hot = lump.mul(1.5).add(lick.sub(0.5).mul(0.8)).add(push.x.mul(1.1)).sub(0.52).mul(fuel);
+      const color = mix(vec3(0.3, 0.03, 0.006), mix(vec3(1.25, 0.27, 0.022), vec3(2, 1.05, 0.34), smoothstep(0.7, 1.1, hot)), smoothstep(0.26, 0.66, hot));
+      const cover = fuel.mul(0.8); // it hides most of the ground, or a pale road would shine through
       return vec4(color.mul(smoothstep(0.08, 0.42, hot)).add(vec3(0.13, 0.018, 0.003).mul(fuel)).div(cover.max(0.01)), cover);
     })();
     this.mesh = new T.Mesh(new T.PlaneGeometry(CELLS, CELLS, CELLS, CELLS).rotateX(-Math.PI / 2), m);

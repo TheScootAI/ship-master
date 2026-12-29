@@ -142,8 +142,8 @@ function bank(map: T.Texture, i: number): T.MeshBasicNodeMaterial {
   m.fragmentNode = Fn(() => {
     const at = vec2(uv().x, uv().y.oneMinus()), curl = noise(at.mul(vec2(9, 4.5)).add(i * 0.37)).rg.sub(0.5).mul(0.011).add(noise(at.mul(vec2(26, 13)).sub(clock.mul(0.004))).rg.sub(0.5).mul(0.004)), q = texture(map, at.add(curl)), fray = noise(at.mul(vec2(34, 17)).add(i)).r;
     const away = beyond(), near = away.mul(-2.6).exp(), key = smoothstep(0.42, 0.95, q.r).pow(1.25), silver = q.g.pow(1.55);
-    const shade = mix(world.air, world.cloud, 0.45).mul(q.b.pow(1.8).mul(0.46).add(0.045)), white = mix(world.cloud, vec3(1, 0.96, 0.9), 0.62);
-    const lit = shade.add(white.mul(key).mul(0.8)).add(white.mul(silver).mul(near.mul(2.3).add(0.35))).add(vec3(4.4, 3.9, 3.2).mul(silver.pow(2.2)).mul(near.pow(4))), far = mix(world.air.mul(0.75).add(0.12), vec3(1.25, 1.2, 1.1), near.pow(1.5).mul(0.7));
+    const shade = mix(world.air, world.cloud, 0.45).mul(q.b.pow(1.8).mul(0.46).add(0.045)), white = mix(world.cloud, mix(vec3(1, 0.88, 0.72), vec3(1.2, 0.76, 0.42), near.mul(1.2).min(1)), 0.74); // gold on the side of the low sun
+    const lit = shade.add(white.mul(key).mul(0.8)).add(white.mul(silver).mul(near.mul(2.3).add(0.35))).add(vec3(4.6, 3.3, 1.9).mul(silver.pow(2.2)).mul(near.pow(4))), far = mix(world.air.mul(0.75).add(0.12), vec3(1.3, 1.02, 0.7), near.pow(1.5).mul(0.7));
     const thick = smoothstep(0.1, 0.62, q.a.sub(fray.mul(0.17).mul(q.a.oneMinus().add(0.25))));
     return vec4(mix(lit, far, Math.max(0.03, 0.2 - i * 0.06)), thick.mul(deck.mul(1.6).min(1)));
   })();
@@ -155,7 +155,7 @@ function vapor(seed: number, much: Float): T.MeshBasicNodeMaterial {
   m.fragmentNode = Fn(() => {
     const thick = (q: Vec2) => { const n = noise(q.mul(0.5).add(seed)).r.mul(0.5).add(noise(q.mul(1.4).add(seed * 2)).g.mul(0.32)).add(noise(q.mul(4.3).add(seed * 3)).r.mul(0.18)); return smoothstep(0.52, 0.02, q.length().add(n.oneMinus().mul(0.86)).sub(0.32)); };
     const q = uv().sub(0.5), here = thick(q), toward = thick(q.add(vec2(0.035, 0.05))), near = beyond().mul(-2.2).exp(), open = toward.mul(-1.9).exp();
-    const white = mix(world.cloud, vec3(1, 0.97, 0.92), 0.6), c = mix(world.air, world.cloud, 0.4).mul(0.26).add(white.mul(open.mul(near.mul(2.3).add(0.42)))).add(here.sub(toward).mul(0.8).max(0).mul(white));
+    const white = mix(world.cloud, mix(vec3(1, 0.86, 0.68), vec3(1.2, 0.74, 0.38), near), 0.72), c = mix(world.air, world.cloud, 0.4).mul(0.26).add(white.mul(open.mul(near.mul(1.05).add(0.3)))).add(here.sub(toward).mul(0.8).max(0).mul(white));
     return vec4(c, here.mul(much).clamp(0, 1));
   })();
   return m;
@@ -421,9 +421,9 @@ export class Drop {
       mesh.position.set(x * -z * 0.3, lerp(-1.35, 1.35, go) * -z * 0.8, z).applyMatrix4(this.camera.matrixWorld);
       mesh.quaternion.copy(this.camera.quaternion); mesh.rotateZ(i * 1.7 + Math.floor(t * speed + from));
       mesh.scale.setScalar((-z / 20) * (1 + 0.25 * (i % 3)));
-      much.value = Math.min(1, Math.sin(go * Math.PI) * 1.6) * smooth(0.52, 0.8, k) * thick;
+      much.value = Math.min(1, Math.sin(go * Math.PI) * 1.6) * smooth(0.52, 0.8, k) * thick * 0.72;
     });
-    this.white.value = 0.25 * smooth(0.88, 1, k);
+    this.white.value = 0.12 * smooth(0.88, 1, k);
   }
 
   /** From above, straight down with them. */
