@@ -21,6 +21,7 @@ const files = import.meta.glob<string>('../voices/*.mp3', { eager: true, query: 
 
 /** Chatter fills a silence, talk waits its turn, and an alert cuts in. */
 const enum Rank { Chatter, Talk, Alert }
+const EMPLACED = new Set(['hmg', 'battlement', 'antitank']); // the big guns
 const HUSH = 2.2; // seconds of quiet before anyone makes small talk
 const STALE = 4; // a line that had to wait longer than this is no longer worth saying
 
@@ -139,6 +140,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'hellbomb') return game.landed.dud ? say(by(pick.diver), 'short') : undefined; // a good one they have already cheered on its way down
+        if (EMPLACED.has(pick.pickedId)) return say(by(pick.diver), 'biggun', Rank.Chatter);
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
       if (pick?.correct) say(by(pick.diver), game.landed && game.landed.stratagemId in MINE_PODS ? game.landed.stratagemId : 'thanks', Rank.Chatter);
@@ -260,7 +262,23 @@ export function comment(e: GameEvent, game: Game): void {
       if (good && Math.random() < 0.7) return say(by(squad[Math.floor(Math.random() * squad.length)]), 'flyby');
       return say('ship', good ? 'showend' : 'showflat');
     }
-    case 'call-in': return say(by(game.fling!.diver), 'call', Rank.Alert);
+    case 'call-in': say(by(game.fling!.diver), 'call', Rank.Alert); return say('crew', 'flingcaught');
+    case 'gun-away': return game.fling ? say('crew', 'flingaway', Rank.Alert) : undefined;
+    case 'dizzy': return say('crew', 'spindizzy', Rank.Chatter);
+    case 'dizzy-fall': return say('crew', 'spinfall', Rank.Alert);
+    case 'cutout-paint': return say('crew', 'spinpaint');
+    case 'spin-done': { const r = game.spin!.result; return r.down === r.total ? say('crew', 'spingood') : undefined; }
+    case 'wall-out': say('crew', 'foldout', Rank.Alert); return say('ship', 'battlement');
+    case 'wing-boing': return say('crew', 'foldboing', Rank.Alert);
+    case 'wing-caught': return say('crew', 'foldcaught', Rank.Chatter);
+    case 'both-in': return game.fold!.grenades ? undefined : say('crew', 'foldboth');
+    case 'belt-jams': return say('crew', 'foldjam', Rank.Chatter);
+    case 'belt-end': return say('crew', 'foldend', Rank.Alert);
+    case 'lid-dong': return say('crew', 'folddong', Rank.Alert);
+    case 'fold-told': return say('ship', game.fold!.result.crushed ? 'battlementcrushed' : 'battlementin');
+    case 'tank-down': return say('crew', 'flinghit', Rank.Chatter);
+    case 'fling-miss': return say('crew', 'flingmiss', Rank.Chatter);
+    case 'volunteer-on': return say('crew', 'flingnext', Rank.Chatter);
     case 'cart-in': return say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return say('crew', 'crash');
@@ -396,8 +414,9 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.fluid) return say('ship', 'warppack', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (game.fling) return; // the call only comes in once they have had their fun
+  if (game.fold) return; // whoever the wall throws across the room talks first
+  if (game.spin) return say('ship', 'hmg', rank);
   if (game.sheet) return say('ship', game.sheet.what, rank);
-  if (game.spin || game.fold) return; // nobody has recorded anything for these yet
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {

@@ -18,6 +18,7 @@ const DIVERS = {
     smelly: ['What is that smell?! Never mind! It\'s working!'], airy: ['Did somebody just bomb us with fresh air?'],
     frozen: ['They stopped! Free target practice, everybody!'], stuck: ['I can\'t move my legs! My legs!'],
     whosmoke: ['Who called in smoke? I can\'t see anything to shoot!'], notsmoke: ['That is not smoke! What is that?!'],
+    biggun: ['A gun this big, all for me? Get behind it! Or don\'t!'],
   },
   almo: {
     call: ['Ship Master, bit of a situation down here!', 'Sending the code! Please be quick!', 'Whenever you\'re ready! Preferably now!'],
@@ -35,6 +36,7 @@ const DIVERS = {
     smelly: ['Good heavens. Is that the gas, or did somebody bring cheese?'], airy: ['How refreshing. Um, was it meant to be?'],
     frozen: ['Oh! They\'ve all gone terribly quiet.'], stuck: ['Um, I appear to be a statue. Is that normal?'],
     whosmoke: ['I say, who called in smoke? Is anyone there?'], notsmoke: ['Um, whatever that was, it wasn\'t smoke.'],
+    biggun: ['Wow, that is a lot of gun. Is there a, um, manual?'],
   },
   unclebob: {
     call: ['Ship Master, it\'s Bob. I could use a hand.', 'More robots. Always more robots. Send it down!', 'My knees can\'t outrun these things. Hurry!'],
@@ -52,6 +54,7 @@ const DIVERS = {
     smelly: ['Ah. Smells like my old barracks.'], airy: ['I\'ve made bigger clouds after a bowl of beans.'],
     frozen: ['Well now. Finally, some robots who move at my speed.'], stuck: ['There goes my back again. Oh. No, that was you.'],
     whosmoke: ['Who called in smoke? Didn\'t know we had any.'], notsmoke: ['Smoke don\'t look like that where I come from.'],
+    biggun: ['Now that\'s a proper gun. And I can lean on it.'],
   },
   ballgame: {
     call: ['Bottom of the ninth, Ship Master! I need that call!', 'Code coming in! Swing for the fences!', 'Bases are loaded with bots! Send it!'],
@@ -69,6 +72,7 @@ const DIVERS = {
     smelly: ['Whoa! That smells like the locker room after extra innings!'], airy: ['Swing and a whiff! Actually, no whiff at all.'],
     frozen: ['They\'re frozen at the plate! Strike \'em out!'], stuck: ['I\'m stuck on base! Somebody wave me home!'],
     whosmoke: ['Who called in smoke? I lost the ball in the fog!'], notsmoke: ['Ball four! That was way outside! And that ain\'t smoke!'],
+    biggun: ['Now batting, the biggest gun on the field!'],
   },
   firo: {
     call: ['Firo-Argent, requesting assistance. Urgently.', 'Code sent. Clock\'s ticking.', 'I\'m surrounded. It\'s fine. Send it anyway.'],
@@ -86,6 +90,7 @@ const DIVERS = {
     smelly: ['That\'s Stinky\'s work. I\'d know it anywhere.'], airy: ['A light breeze. Terrifying.'],
     frozen: ['Nobody move. Good. They listened.'], stuck: ['I can\'t move. I\'m not naming names, Ship Master.'],
     whosmoke: ['Who called in smoke? Nobody ever calls in smoke.'], notsmoke: ['I was promised smoke.'],
+    biggun: ['Stationary. Good. Then they can come to me.'],
   },
   fibi: {
     call: ['Fibi here! It\'s loud, it\'s on fire, and I need that pod!', 'A dozen bots, one of me. Hardly fair on them. Send it!', 'Sending the code! I typed it with one hand!'],
@@ -103,6 +108,7 @@ const DIVERS = {
     smelly: ['Eww! It\'s so green! I love it!'], airy: ['Aww, it\'s empty! Does Stinky have a tummy ache?'],
     frozen: ['Ooh, statues! My favorite kind of robot!'], stuck: ['I can\'t feel my legs! Or my gun! Is that my gun?'],
     whosmoke: ['Okay, who called in smoke? Was it you?'], notsmoke: ['Ooh! Not smoke! But I kind of like it!'],
+    biggun: ['Oh, you beauty! Nobody move, I\'m about to redecorate!'],
   },
 };
 type Intro = Record<StrikeKind, string[]>;
@@ -116,6 +122,9 @@ const intros: Intro = {
 export const LINES = {
   ...DIVERS,
   ship: { ...intros,
+    hmg: ['HMG Emplacement. The bearing is brand new. Please walk it until it is not.'],
+    battlement: ['Grenadier Battlement. It opens in three seconds. Nobody has written down how it closes.'],
+    battlementin: ['Battlement stored. If it knocks, do not answer.'], battlementcrushed: ['Battlement folded by the shaft. The shaft does not get tired.'],
     mortar: ['Mortar sentry. The shell lift is broken. Please use gravity.'], emsmortar: ['EMS mortar sentry. The shells will only stop your heart for a moment.'], sheetfull: ['Mortar loaded. The sheet needs washing.'], sheethalf: ['Mortar partly loaded. Please do not step on the rest.'],
     guarddog: ['Guard Dog. It must be trained before it may have a gun. It already has the gun.'], rover: ['Rover. It is house-trained. The laser is not.'], hotdog: ['Hot Dog. Please keep it away from the curtains.'],
     k9: ['K-9. Do not pet it. You will be electrocuted.'], dogbreath: ['Dog Breath. Please hold yours.'], dogtrained: ['Training complete. It is a good dog.'], doghalf: ['Training incomplete. The diver has been told to run.'],
@@ -201,6 +210,12 @@ export const LINES = {
     fluidpop: ['Why am I on the ceiling?!', 'I\'m in the wall. I am IN the wall!', 'I can\'t feel my legs. Where are my legs?!'], fluidgood: ['It\'s in! Nobody breathe.'],
     stinkfirst: ['Got one! Ugh. It\'s warm.'], stinkram: ['He\'s coming! Get the hood down!'], stinkhit: ['He got the hood! Give me a second!'], stinkleak: ['That one got away. Right into my face.', 'Nobody light anything.'],
     stinkbig: ['Oh no. Oh no, no, no. His tail is going up.'], stinkdone: ['That was his whole lunch.'], stinklid: ['Lid on! Quick, before it climbs out!'], stinkgood: ['Good boy, Stinky. Good boy.'],
+    spindizzy: ['Slow down! No, the other way! The other way!', 'Which one of you is the gun?'], spinfall: ['The room is still going. Tell it to stop.', 'I\'m fine! Who are all these people?'],
+    spinpaint: ['It got me! Oh. It\'s pink.', 'I have been shot by cardboard.'], spingood: ['There! Smooth as butter! I can\'t stop walking!'],
+    foldout: ['Outside! You open it outside!'], foldboing: ['Whoa! It got me again!', 'I had it! I had it!', 'Tell my mats I\'m coming!'], foldcaught: ['Ha! Not this time!', 'Stay. Good wall.'],
+    foldboth: ['Both sides are in! Nobody breathe! Now, grenades!'], foldjam: ['No grenades while it\'s open!'], foldend: ['Hey! I was still holding that!'], folddong: ['Did it just knock?'],
+    flingnext: ['Me next! Me next!', 'My turn! I even brought a helmet!'], flinghit: ['Right through it! Did you see that?', 'That tank never saw me coming!'], flingmiss: ['I meant to do that!', 'Lovely view from up there!'],
+    flingcaught: ['Look busy! Salute! Everybody salute!'], flingaway: ['Wait! I\'m still on it!'],
   },
   gary: { // the smoke officer: nobody has called him for thirty one years
     wake: ['Smoke? Somebody ordered smoke? Thirty one years, and somebody ordered smoke!'], hunt: ['It is one of these. I never wrote down which one.'],
