@@ -8,6 +8,7 @@ import { endless } from './endless';
 import { Packer } from './packer';
 import { Tongs } from './tongs';
 import { STRATAGEMS, byId, decode, type Arrow } from '../src/game/stratagems';
+import { send } from './drive';
 
 const ALL: Arrow[] = ['up', 'down', 'left', 'right'];
 const A: Record<string, Arrow> = { '↑': 'up', '↓': 'down', '←': 'left', '→': 'right' };
@@ -166,7 +167,8 @@ describe('locking a tile', () => {
     const wrong = first.stratagemId === 'shield' ? 'reinforce' : 'shield';
     g.miniGames = false; // nothing to play in between
     g.lock(wrong);
-    expect(g.drops).toHaveLength(1); // the wrong pod still goes
+    expect(g.drops).toHaveLength(0); // nothing goes down
+    expect(g.active).toBe(first);
     const code = byId.get(g.active.stratagemId)!.code, right = g.active.stratagemId, on = g.activeId;
     for (let i = 0; i < 7; i++) g.advance(0.25); // 1.75 s
     g.arrow(code[0]); g.lock(right);
@@ -179,11 +181,12 @@ describe('locking a tile', () => {
     expect(g.stats).toMatchObject({ calls: 2, correct: 1 });
     expect(g.errorLeft).toBe(0);
   });
-  it('restarts only after a wrongly picked strike has been played', () => {
-    const g = new Game('standard', 7), wrong = g.active.stratagemId === 'railcannon' ? 'laser' : 'railcannon';
-    g.lock(wrong);
-    while (g.run) g.advance(0.25);
-    expect(g.errorLeft).toBeGreaterThan(1.7);
+  it('a wrong strike opens no mini-game, whatever its color', () => {
+    for (const { id } of STRATAGEMS) {
+      const g = new Game('standard', 7); if (g.active.stratagemId === id) continue;
+      const { active } = g; g.lock(id);
+      expect(g.away, id).toBe(false); expect(g.drops).toHaveLength(0); expect(g.active).toBe(active); expect(g.errorLeft).toBeGreaterThan(1.9);
+    }
   });
   it('accepts a wrong tile and records it', () => {
     const g = gameAsking('reinforce');
@@ -211,17 +214,16 @@ describe('pods', () => {
     expect(events).toContain('landed');
     expect(g.drops).toEqual([]);
   });
-  it('sends what you picked: a pod to a red beam, none for a strike', () => {
+  it('sends a pod for supplies, and none for a strike', () => {
     const g = new Game('standard', 7);
-    while (byId.get(g.active.stratagemId)!.beam !== 'red') finish(g);
     const before = g.drops.length;
     g.miniGames = false; // every pod has something to play first
-    g.lock('shield');
-    expect(g.drops.at(-1)).toMatchObject({ stratagemId: 'shield', beam: 'red' });
+    send(g, 'shield');
+    expect(g.drops.at(-1)).toMatchObject({ stratagemId: 'shield', beam: 'blue' });
     expect(g.drops.length).toBe(before + 1);
     const strike = new Game('standard', 7);
     strike.miniGames = false;
-    strike.lock('precision');
+    send(strike, 'precision');
     expect(strike.stats.calls).toBe(1);
     expect(strike.drops).toEqual([]);
   });

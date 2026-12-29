@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { CartRun, DOLLY, DOOR, HALL, STOP } from '../src/game/cart';
 import { CARGO, CART } from '../src/game/config';
-import { drive } from './drive';
+import { drive, send } from './drive';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
 const until = (run: CartRun, done: () => boolean, each: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < 60 * 60 && !done(); i++) { each(); seen.push(...run.step()); } return seen; };
@@ -94,7 +94,7 @@ describe('a backpack on its way', () => {
   });
   it('sends the pod for the diver who asked, without what fell off', () => {
     const g = new Game('standard', 5), { id } = g.active;
-    g.lock('supplypack');
+    send(g, 'supplypack');
     while (g.cart) g.advance(0.1); // nobody at the cart, nobody at the boxes
     expect(g.drops).toHaveLength(1);
     expect(g.drops[0]).toMatchObject({ requestId: id, stratagemId: 'supplypack' });

@@ -4,6 +4,7 @@ import { AWAY, DROP, FluidRun, LOADS, NOSES, NOZZLE, OPENS, ORANGE, RING, THINGS
 import { Game } from '../src/game/game';
 import { poured, tallyOf, warping } from '../src/ui/fluid';
 import { Carrier } from './carrier';
+import { send } from './drive';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const, TIMED = ['standard', 'veteran'] as const;
 const count = (seen: string[], what: string) => seen.filter((e) => e === what).length;
@@ -154,7 +155,7 @@ describe('dark fluid', () => {
   });
   it('in a shift its pod lands with what is in the pack', () => {
     const g = new Game('standard', 7);
-    g.lock('warppack');
+    send(g, 'warppack');
     expect(g.fluid).not.toBeNull(); expect(g.drops).toHaveLength(0);
     const bot = new Carrier(g.fluid!);
     let landed = false;

@@ -14,6 +14,7 @@ import { RocketRun } from '../game/rockets';
 import { StrafeRun } from '../game/strafe';
 import { SmokeRun } from '../game/smoke';
 import type { StashRun } from '../game/stash';
+import type { LessonId } from './Lesson';
 import { CAST, LINES, NAMES, type Cast } from './lines';
 import { line, telling } from './mission';
 import { honk, playVoice, voiceSeconds, warmHorns } from './sound';
@@ -123,14 +124,16 @@ function toot(game: Game, wait: number, broken = false): void {
 /** Says a line that the screen shows by itself. */
 function read({ who, what, i }: ReturnType<typeof line>): void { say(who, what, Rank.Alert, i, true); }
 
+/** The ship explains the desk to a new player. The words are on the screen, a bit shorter. */
+export function teach(lesson: LessonId): void { say('ship', `learn${lesson}`, lesson === 'skip' ? Rank.Talk : Rank.Alert, 0, true); }
+
 /** Who has something to say about what just happened. */
 export function comment(e: GameEvent, game: Game): void {
   const { run, lastPick: pick } = game;
   switch (e) {
-    case 'locked-right': case 'locked-wrong':
-      if (e === 'locked-wrong') say('ship', 'wrong', Rank.Alert);
-      if (game.away) return begin(game, e === 'locked-wrong' ? Rank.Talk : Rank.Alert);
-      if (e === 'locked-wrong') return say(by(pick!.diver), 'wrong');
+    case 'locked-wrong': say('ship', 'wrong', Rank.Alert); return say(by(pick!.diver), 'wrong');
+    case 'locked-right':
+      if (game.away) return begin(game);
       return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'extract-call': return read(line(by(game.pickup!.diver), 'home', 0));
     case 'extract-ready': return read(line(by(game.pickup!.diver), 'beacon', 0));
@@ -243,7 +246,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'core-seated': return say('crew', 'corein', Rank.Alert);
     case 'bomb-shut': return say('ship', game.core!.end === 'armed' ? 'corearmed' : 'coredud', Rank.Alert);
     // The other pods get their thanks at the landing, because those lines are about what is in there. This one they can cheer from afar.
-    case 'bomb-away': return game.core!.end === 'armed' && (pick?.pickedId !== 'hellbomb' || pick.correct) ? say(by(game.core!.diver), 'hellbomb') : undefined;
+    case 'bomb-away': return game.core!.end === 'armed' ? say(by(game.core!.diver), 'hellbomb') : undefined;
     case 'ship-new': return say('ship', 'newship', Rank.Alert);
     case 'gary-up': return soon(game, game.stash!, 0.55, () => { say('gary', 'wake', Rank.Alert); say('gary', 'hunt'); });
     case 'label-cloud': return say('gary', 'cloud', Rank.Alert);

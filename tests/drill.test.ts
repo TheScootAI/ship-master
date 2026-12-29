@@ -3,6 +3,7 @@ import { DRILL, SQUAD } from '../src/game/config';
 import { DrillRun, RANGE, type Target } from '../src/game/drill';
 import { Game } from '../src/game/game';
 import { INTRO } from '../src/game/skirmish';
+import { send } from './drive';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
 const EACH = LEVELS.flatMap((level) => [false, true].map((wide) => [level, wide] as const));
@@ -149,7 +150,7 @@ describe('a sentry in the game', () => {
   it('launches its pod once it has been taught, with a note of who it hates', () => {
     const g = new Game('standard', 1, { goal: 'flag', squad: ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68'] }), { id } = g.active, events: string[] = [];
     g.onEvent = (e) => events.push(e);
-    g.lock('sentry');
+    send(g, 'sentry');
     expect(g.drill).not.toBeNull();
     expect(g.drops).toEqual([]);
     g.lock('shield'); // the console is not listening
@@ -169,7 +170,7 @@ describe('a sentry in the game', () => {
     expect(g.drops).toEqual([]);
     expect(g.lastDrill).toMatchObject({ taught: 0 });
     g.miniGames = false;
-    g.lock('sentry');
+    send(g, 'sentry');
     expect(g.drill).toBeNull();
     expect(g.drops).toHaveLength(1);
   });
