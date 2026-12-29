@@ -64,6 +64,24 @@ async function open(w, h, touch = true, chrome = browser, level = null, saved = 
     assert.equal(await page.evaluate(() => window.shift.pickup.phase), 'ready', 'the last arrow made the call');
     await page.locator('.hotline')[touch ? 'tap' : 'click']();
   };
+  /** Writes down every caption from now on, and whether one covers the bar at the top or the words at the bottom. */
+  page.listen = () => page.evaluate(() => {
+    window.heard = []; window.covered = [];
+    const look = () => {
+      const c = document.querySelector('.caption'), b = c?.getBoundingClientRect();
+      if (!c || !b.width || getComputedStyle(c).visibility === 'hidden') return;
+      if (window.heard.at(-1) !== c.textContent) window.heard.push(c.textContent);
+      if (b.left < 0 || b.right > innerWidth) window.covered.push(`${c.textContent}: off the screen`);
+      for (const q of ['.top', '.bottom']) { const o = document.querySelector(`.console.away .bench ${q}`)?.getBoundingClientRect(); if (o?.width && b.top < o.bottom && b.bottom > o.top) window.covered.push(`${c.textContent}: over ${q}`); }
+    };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true });
+  });
+  page.heard = async (...want) => {
+    const { heard, covered } = await page.evaluate(() => ({ heard: window.heard, covered: [...new Set(window.covered)] }));
+    assert.deepEqual(covered, []);
+    for (const w of want) assert(heard.some((c) => w.test(c)), `nobody said ${w}: ${heard.join(' | ')}`);
+    return heard;
+  };
   /** One mini-game, by the id of its stratagem, from the Codes screen. */
   page.play = async (id) => {
     if (await page.locator('.sheet.start').count()) await page.locator('[data-codes]').click();
@@ -1881,7 +1899,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fluid') && (!
 // 3m2. Breaking in a gun: a real finger circles around it, and then somewhere else on the glass, until nothing stands.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('spin') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}spin-${w}x${h}`;
-  await page.play('hmg');
+  await page.play('hmg'); await page.listen();
   // The test hands out the time, as with the bicycle. tests/spin.test.ts covers the clock.
   await page.waitForFunction(() => window.turnstile?.spin, null, { timeout: 60000 });
   await page.evaluate(() => {
@@ -1938,13 +1956,14 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('spin') && (!p
   assert.match(said, /of \d+ bots, once around in .* dizzy once/);
   assert.deepEqual(page.errors, []);
   await shot('sheet');
+  const heard = await page.heard(/HMG Emplacement/, /still going|I'm fine/); if (process.env.HEARD) console.log(heard.join('\n'));
   console.log(`ok  spin ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3m3. Folding the wall: real swipes from anywhere, one wing that nobody holds, one that is caught in time, and then the belt.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fold') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}fold-${w}x${h}`;
-  await page.play('battlement');
+  await page.play('battlement'); await page.listen();
   // The test hands out the time, as with the bicycle. tests/fold.test.ts covers the clock.
   await page.waitForFunction(() => window.folder?.fold, null, { timeout: 60000 });
   await page.evaluate(() => {
@@ -1988,13 +2007,14 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fold') && (!p
   const said = await page.locator('.last-run').innerText();
   assert.match(said, /60 of 60 grenades, folded, sprang open/);
   assert.deepEqual(page.errors, []);
+  const heard = await page.heard(/got me again|had it|my mats/); if (process.env.HEARD) console.log(heard.join('\n'));
   console.log(`ok  fold ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3m4. Playing with the anti-tank gun until the call comes in: real pulls from different places on the glass, one of them much too short.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fling') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}fling-${w}x${h}`;
-  await page.play('antitank');
+  await page.play('antitank'); await page.listen();
   // The test hands out the time, as with the bicycle. tests/fling.test.ts covers the clock.
   await page.waitForFunction(() => window.catapult?.fling, null, { timeout: 60000 });
   await page.evaluate(() => {
@@ -2034,6 +2054,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fling') && (!
   const said = await page.locator('.last-run').innerText();
   assert.match(said, /(\d) of \1 tanks, \d+ flung, record \d+ m/);
   assert.deepEqual(page.errors, []);
+  const heard = await page.heard(/Me next|My turn|Through it|saw me coming|meant to|view from/i); if (process.env.HEARD) console.log(heard.join('\n'));
   console.log(`ok  fling ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }

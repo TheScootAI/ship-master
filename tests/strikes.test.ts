@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SQUAD } from '../src/game/config';
-import { CAST, LINES, UNRECORDED } from '../src/ui/lines';
+import { CAST, LINES } from '../src/ui/lines';
 import { Game } from '../src/game/game';
 import { LaserRun } from '../src/game/laser';
 import { FALL as SHELL_FALL, PrecisionRun, hitReach } from '../src/game/precision';
@@ -472,9 +472,7 @@ describe('the voices', () => {
   it('there is a recording for every line, and a line for every recording', () => {
     const files = Object.keys(import.meta.glob('../src/voices/*.mp3')).map((f) => f.split('/').pop()!.replace('.mp3', '')).sort();
     const lines = Object.entries(LINES).flatMap(([who, groups]) => Object.entries(groups).flatMap(([what, said]) => said.map((_: string, i: number) => `${who}-${what}-${i}`))).sort();
-    const drafts = lines.filter((l) => UNRECORDED.has(l.replace(/-\d+$/, '')));
-    expect(files).toEqual(lines.filter((l) => !drafts.includes(l)));
-    expect(new Set(drafts.map((l) => l.replace(/-\d+$/, '')))).toEqual(UNRECORDED); // nothing on it that nobody says
+    expect(files).toEqual(lines);
     for (const name of SQUAD) expect(CAST[name]).toBeTruthy();
   });
 });
