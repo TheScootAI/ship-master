@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
 // Add one of loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
-// and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
+// hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -1137,6 +1137,65 @@ for (const [w, h, touch, cargo] of [[390, 763, 1], [320, 568, 1], [844, 390, 1],
   assert.match(said, cargo === 'machinegun' ? /4 of 4 in, packed in/ : /2 of 2 in, packed in/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  load ${cargo} ${w}x${h}: ${said}`);
+  await page.context().close();
+}
+
+// 3f2. Touches that go wrong: a thumb left on the glass, a lift the phone never tells about, a finger that is gone before the page hears of it.
+// None of them may leave the parts dead.
+for (const trouble of ['thumb', 'thumb-near', 'lost', 'gone', 'away'].filter((t) => run('hands') && (!process.argv[3] || process.argv[3] === t))) {
+  const page = await open(390, 763, true);
+  await page.play('machinegun');
+  await page.waitForFunction(() => window.pod?.load?.open && getComputedStyle(document.querySelector('.bench')).opacity === '1', null, { timeout: 60000 });
+  await page.evaluate(() => { window.pod.load.seconds = 900; });
+  const crate = (i) => page.evaluate((n) => { const { bay, load } = window.pod, p = load.parts.filter((q) => q.kind === 'box')[n], at = bay.toPage(p.x, p.y); return { at: [at.x, at.y], turn: p.turn, out: p.out, in: p.inAt !== null, held: load.held === p }; }, i);
+  const left = await crate(0), other = await crate(2), second = [...left.at, 1];
+  const tap = async (rest) => { await page.touch('touchStart', [...rest, second]); await wait(60); await page.touch('touchEnd', rest.length ? [second] : []); await wait(300); };
+  const deaf = () => page.evaluate(() => { const stop = (e) => { if (window.deaf) e.stopImmediatePropagation(); }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(t, stop, true); window.deaf = true; });
+  let rest = [];
+  if (trouble === 'thumb') { // it put a crate in its place, and stays there
+    await page.evaluate(() => { const { load } = window.pod, p = load.parts.filter((q) => q.kind === 'box')[2]; p.turn = load.slots.find((s) => s.kind === 'box').turn; });
+    const to = await page.evaluate(() => { const { bay, load } = window.pod, s = load.slots.find((q) => q.kind === 'box'), at = bay.toPage(s.x, s.y); return [at.x, at.y + innerHeight * 0.05]; });
+    await page.touch('touchStart', [other.at]);
+    for (let k = 1; k <= 8; k++) { await page.touch('touchMove', [[other.at[0] + ((to[0] - other.at[0]) * k) / 8, other.at[1] + ((to[1] - other.at[1]) * k) / 8]]); await wait(30); }
+    await page.waitForFunction(() => window.pod.load.parts.some((p) => p.inAt !== null), null, { timeout: 20000 });
+    rest = [to];
+  } else if (trouble === 'thumb-near') { await page.touch('touchStart', [other.at]); await wait(400); rest = [other.at]; } // it only lies there, on another crate
+  else if (trouble === 'lost') { await deaf(); await page.touch('touchStart', [other.at]); await page.touch('touchEnd', []); await wait(200); await page.evaluate(() => { window.deaf = false; }); }
+  else if (trouble === 'gone') {
+    await page.evaluate(() => { const el = document.querySelector('.bench'), real = el.setPointerCapture; el.setPointerCapture = () => { el.setPointerCapture = real; throw new DOMException('gone', 'NotFoundError'); }; });
+    await page.touch('touchStart', [other.at]); await page.touch('touchEnd', []); await wait(200);
+  } else { // another app comes up while a crate is held
+    await deaf(); await page.touch('touchStart', [other.at]); await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.waitForSelector('.sheet.paused');
+    await page.touch('touchEnd', []); await wait(200); await page.evaluate(() => { window.deaf = false; });
+    if (await page.locator('.sheet.paused').count()) await page.locator('.sheet.paused .go').click();
+    await page.waitForSelector('.sheet.paused', { state: 'detached' }); await wait(400);
+  }
+  await tap(rest);
+  const turned = await crate(0);
+  await page.touch('touchStart', [...rest, second]);
+  for (let k = 1; k <= 6; k++) { await page.touch('touchMove', [...rest, [left.at[0] + 6 * k, left.at[1] - 45 * k, 1]]); await wait(30); }
+  await wait(400);
+  const moved = await crate(0);
+  await page.touch('touchEnd', []);
+  const say = [turned.turn === left.turn && 'does not turn', !moved.in && Math.hypot(moved.at[0] - left.at[0], moved.at[1] - left.at[1]) < 100 && 'does not move'].filter(Boolean);
+  assert.deepEqual(say, [], `${trouble}: the crate on the left`);
+  if (trouble !== 'gone') assert.deepEqual(page.errors, []);
+  console.log(`ok  hands ${trouble}: the crate on the left still turns and moves`);
+  await page.context().close();
+}
+
+if (run('hands') && (!process.argv[3] || process.argv[3] === 'cart')) { // the cart waits for one thumb too
+  const page = await open(390, 763, true);
+  await page.play('supplypack');
+  await page.waitForFunction(() => window.cart?.rolling && getComputedStyle(document.querySelector('.cart')).opacity === '1', null, { timeout: 60000 });
+  await page.evaluate(() => { const { cart } = window; cart.step = () => []; const stop = (e) => { if (window.deaf) e.stopImmediatePropagation(); }; for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, stop, true); window.deaf = true; });
+  await page.touch('touchStart', [[195, 550]]); await page.touch('touchEnd', []); await page.evaluate(() => { window.deaf = false; }); await wait(200);
+  const was = await page.evaluate(() => window.cart.hand), way = was > 0 ? -1 : 1;
+  await page.drag(195, 550, way * 60, 0); await wait(200);
+  assert.ok((await page.evaluate(() => window.cart.hand) - was) * way > 0.2, 'the cart steers again after a lift the phone never told about');
+  assert.deepEqual(page.errors, []);
+  console.log('ok  hands cart: still steers');
   await page.context().close();
 }
 

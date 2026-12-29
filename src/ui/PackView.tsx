@@ -4,6 +4,7 @@ import { BOXES, SPOTS, type PackRun } from '../game/pack';
 import type { Packing } from '../scene/packing';
 import { contents, tallyOf } from './pack';
 import { strain } from './sound';
+import { follow } from './touches';
 
 const NEAR = 46; // pixels: how close to something on the deck a finger has to be
 
@@ -81,7 +82,7 @@ export function PackView({ game, packing, paused, onPause }: Props) {
     if (pack.phase === 'latch') { pack.latch(e.clientX < innerWidth / 2 ? 0 : 1); return; }
     if (finger.current !== null) return;
     finger.current = e.pointerId;
-    try { root.current!.setPointerCapture(e.pointerId); } catch { /* a finger that is already gone */ }
+    follow(root.current!, e.pointerId);
     pack.press();
   };
   const up = (e: PointerEvent) => { if (e.pointerId !== finger.current) return; finger.current = null; if (e.type === 'pointercancel') game.pack?.ease(); else game.pack?.release(); };

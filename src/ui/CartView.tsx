@@ -6,6 +6,7 @@ import type { Hall } from '../scene/hall';
 import { verdictOf } from './loading';
 import { rumble } from './sound';
 import { showClock } from './clock';
+import { follow } from './touches';
 
 const GAIN = 1.3; // the cart moves further than the thumb, so you never run out of screen
 
@@ -57,7 +58,7 @@ export function CartView({ game, hall, bay, paused, onPause }: Props) {
   const start = (e: PointerEvent<HTMLDivElement>) => {
     const run = game.cart;
     if (!run || run.atPod || paused || e.button !== 0 || finger.current || (e.target as Element).closest('button')) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    follow(e.currentTarget, e.pointerId);
     finger.current = { id: e.pointerId, x: e.clientX, hand: run.x };
   };
   const move = (e: PointerEvent) => {

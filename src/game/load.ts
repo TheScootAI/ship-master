@@ -155,15 +155,20 @@ export class LoadRun {
   }
   fits(p: Part): boolean { const s = this.near(p); return !!s && same(s.turn, p.turn); }
 
-  /** Picks up whatever is under this spot. Fingers are wide, so close is enough. */
-  grab(x: number, y: number): Part | null {
-    if (!this.open || this.held) return null;
+  /** The loose part under this spot. Fingers are wide, so close is enough. */
+  at(x: number, y: number): Part | null {
     const off = (p: Part) => {
       const q = quarter({ x: x - p.x, y: y - p.y }, -p.turn), r = REACH[p.kind];
       return Math.hypot(Math.max(0, Math.abs(q.x) - r.x), Math.max(0, Math.abs(q.y) - r.y)) + 0.1 * Math.hypot(q.x / r.x, q.y / r.y);
     };
     const best = this.parts.filter((p) => p.inAt === null).sort((a, b) => off(a) - off(b))[0];
-    if (!best || off(best) > 0.6) return null;
+    return best && off(best) <= 0.6 ? best : null;
+  }
+
+  /** Picks up whatever is under this spot. */
+  grab(x: number, y: number): Part | null {
+    const best = this.open && !this.held ? this.at(x, y) : null;
+    if (!best) return null;
     this.held = best;
     this.hand = { x: best.x, y: best.y };
     this.events.push('part-up');
