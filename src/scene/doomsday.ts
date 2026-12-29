@@ -16,8 +16,8 @@ const SHIP = { x: 0, y: 1.6, turn: 0.72, tip: 0.13 };
 export class Doomsday {
   readonly group = new T.Group();
   private sky = orbit();
-  private old = this.sky.hull();
-  private fresh = this.sky.hull();
+  private old = this.sky.hull(new T.Euler(SHIP.tip, SHIP.turn, 0, 'YXZ'));
+  private fresh = this.sky.hull(new T.Euler(SHIP.tip, -0.95, 0, 'YXZ'));
   private age = uniform(0);
   private puffs: { mesh: T.Mesh; way: T.Vector3; big: number; late: number; k: T.UniformNode<'float', number> }[] = [];
   private flare: T.Mesh; private flareUp = uniform(0);

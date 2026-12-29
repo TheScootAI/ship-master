@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, atan, attribute, cameraPosition, float, fwidth, instanceColor, mix, normalLocal, normalWorld, positionLocal, positionView, positionWorld, rand, smoothstep, step, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, atan, attribute, cameraPosition, float, fwidth, instanceColor, mix, normalWorld, positionGeometry, positionLocal, positionView, positionWorld, rand, smoothstep, step, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
 import { LANDING } from '../game/squad';
@@ -8,6 +8,7 @@ import { JETS, SLOTS, destroyer, nameplate } from './destroyer';
 import { SHIP } from '../game/squad';
 import { bar, block, join, tube, type Skin } from './pelican';
 import { LOOKS, smooth, type Look } from './planet';
+import { crowd, faced, inSun, plating, sunlit, unshut, type Crowd, type Sunlit } from './plating';
 
 /**
  * The squad goes down: four hellpods leave the ship, burn through the sky,
@@ -36,6 +37,8 @@ const alt = uniform(0.1), sun = uniform(new T.Vector3(0, 0.1, -1)), gone = unifo
 /** What space looks like where there is nothing. */
 const EMPTY = new T.Vector3(0.0025, 0.0035, 0.005), empty = uniform(EMPTY.clone());
 const SUN_SHIP = new T.Vector3(-0.5, 0.62, 0.6).normalize();
+/** How the ship hangs in the first shot. */
+const TURN = new T.Euler(0.2, -0.98, 0.07, 'YXZ');
 
 /** Space, the planet's edge and its ground, all worked out from the way you look. */
 const heavens = Fn(() => {
@@ -72,19 +75,32 @@ const heavens = Fn(() => {
   return mix(space, planet, inside).add(world.air.mul(rim).mul(1.7).mul(inside.oneMinus()));
 });
 
-/** The ship and the pods: painted plate in hard light, with the planet's shine from below. */
-export const plated = (toward: T.Vector3, fire: Float | number = 0, sunny = 1, fine = 1) => Fn(() => {
-  const skin = attribute<'vec4'>('skin', 'vec4'), p = positionLocal, n = normalLocal.abs(), light = vec3(toward.x, toward.y, toward.z);
-  const face = mix(mix(p.xy, p.zy, step(n.z, n.x)), p.xz, step(n.x.max(n.z), n.y));
-  const line = (v: Float, every: number) => float(1).sub(smoothstep(0.004, 0.016, v.div(every).fract().sub(0.5).abs().mul(every)));
-  const row = face.y.div(0.37).floor(), shift = rand(vec2(row, 3)).mul(0.6), tile = rand(vec2(face.x.add(shift).div(0.62).floor(), row));
-  const seams = line(face.y, 0.37).max(line(face.x.add(shift), 0.62)).mul(0.45 * fine).oneMinus(), worn = noise(face.mul(0.21)).r.mul(0.5).add(noise(face.mul(vec2(0.9, 0.17))).g.mul(0.35)).add(0.55);
-  const coat = skin.rgb.mul(seams).mul(worn).mul(tile.mul(0.34 * fine).add(0.97 - 0.17 * fine));
-  const eye = cameraPosition.sub(positionWorld).normalize(), key = normalWorld.dot(light).max(0), rim = normalWorld.dot(eye).abs().oneMinus().pow(4);
-  const lamp = vec3(2.9, 2.85, 2.7).mul(sunny).mul(key).add(world.air.mul(normalWorld.y.mul(-0.5).add(0.5).pow(1.5)).mul(1.3)).add(vec3(0.05, 0.06, 0.08)).add(vec3(3.2, 1.15, 0.28).mul(fire).mul(normalWorld.y.mul(-0.5).add(0.5)));
-  const gloss = vec3(2.4 * sunny).mul(normalWorld.dot(light.add(eye).normalize()).max(0).pow(40)).mul(skin.a.min(1)).add(vec3(0.35, 0.42, 0.5).mul(rim).mul(0.25));
-  return vec4(mix(coat.mul(lamp).add(gloss.mul(0.4)), skin.rgb.mul(skin.a), smoothstep(1.2, 1.6, skin.a)), 1);
+/** How a painted thing is lit. `sunny` is how strong the sun is, `fire` how much light comes from flames under it, `size` how much of it one picture of plating covers, and `bump` how deep that is. `turned` is where the sun is as the thing itself sees it. */
+interface Plated { fire?: Float | number; sunny?: number; size?: number; bump?: number; near?: Crowd; shade?: Sunlit; at?: Vec3; copies?: boolean }
+/** The ship, the pods, and what stands on the ground: painted plate in hard light, with the planet's shine from below and next to nothing from above. */
+export const plated = (toward: T.Vector3, { fire = 0, sunny = 1, size = 2.6, bump = 1, near, shade, at = positionLocal, copies = false }: Plated = {}) => Fn(() => {
+  const skin = attribute<'vec4'>('skin', 'vec4'), face = faced(), light = vec3(toward.x, toward.y, toward.z), eye = cameraPosition.sub(positionWorld).normalize();
+  const k = plating(size, copies ? 0 : smoothstep(0.2, 0.1, skin.r.sub(skin.b)).mul(bump).mul(0.62)) /* narrow painted edges stay flat */, n = copies ? normalWorld : k.normal, glow = smoothstep(1.2, 1.6, skin.a), gloss = skin.a.min(1);
+  // Paint: sheets of it that aged apart, then plate by plate, then streaks and soot that run along, and bare metal on the edges.
+  const sheet = noise(face.div(size * 3.1)).r, grime = noise(face.div(size).mul(vec2(0.55, 2.6)).add(0.3)).g, drip = noise(face.div(size).mul(vec2(3.7, 0.42))).r, speck = noise(face.div(size * 0.11)).g;
+  const age = smoothstep(0.34, 0.66, sheet).mul(0.42).add(0.78), soot = smoothstep(0.46, 0.7, grime.mul(0.6).add(drip.mul(0.4))).mul(0.5).oneMinus();
+  const chips = smoothstep(0.68, 0.84, k.tone.add(speck.sub(0.5).mul(0.3))).mul(gloss), coat = mix(skin.rgb.mul(k.tone.mul(1.25).add(0.12)).mul(age).mul(soot).mul(speck.mul(0.3).add(0.85)), vec3(0.3, 0.31, 0.33), chips.mul(0.35));
+  const open = near ? unshut(near) : float(1), gap = open.mul(k.open), lit = shade ? inSun(shade, at) : float(1);
+  const key = n.dot(light).max(0).mul(smoothstep(0, 0.06, normalWorld.dot(light))).mul(lit), below = n.y.mul(-0.5).add(0.5), hot = vec3(3.2, 1.15, 0.28).mul(fire);
+  const lamp = vec3(3.7, 3.5, 3.2).mul(sunny).mul(key).add(world.air.mul(below.pow(1.6)).mul(1.15).mul(gap)).add(vec3(0.02, 0.025, 0.036).mul(gap)).add(hot.mul(below).mul(gap));
+  // What a satin coat mirrors: a black sky, the bright edge of the planet, and its ground.
+  const back = eye.negate().reflect(n), rim = n.dot(eye).max(0).oneMinus().pow(5), mirror = world.air.mul(smoothstep(0.32, -0.12, back.y)).mul(1.1).add(hot.mul(smoothstep(0.2, -0.6, back.y)).mul(0.35)), rough = k.tone.mul(0.7).add(speck.mul(0.5));
+  const shine = vec3(4.2 * sunny).mul(n.dot(light.add(eye).normalize()).max(0).pow(mix(float(70), float(16), rough.clamp(0, 1)))).mul(key.min(1)).mul(gloss).mul(rough.oneMinus().max(0.15)).mul(0.55);
+  return vec4(mix(coat.mul(lamp).add(shine).add(mirror.mul(rim.mul(0.7).add(0.05)).mul(gloss).mul(gap)), skin.rgb.mul(skin.a), glow), 1);
 })();
+const crowded = (() => { let k: Crowd | null = null; return () => k ??= crowd([destroyer()], 0.085); })();
+const suns = new Map<string, Sunlit>();
+/** Your ship's paint, for a sun and a way the ship is turned: its shadows are worked out once, and they stay as long as it does not turn. */
+export function shipPaint(toward: T.Vector3, turned = new T.Euler(), sunny = 1): T.Node<'vec4'> {
+  const own = toward.clone().applyQuaternion(new T.Quaternion().setFromEuler(turned).invert()).normalize(), key = own.toArray().map((v) => v.toFixed(3)).join();
+  if (!suns.has(key)) suns.set(key, sunlit(destroyer(), own, 1536));
+  return plated(toward, { sunny, near: crowded(), shade: suns.get(key), at: positionGeometry });
+}
 
 /** What changes from pod to pod: how hot it is, how fast its fire runs, and a number of its own. */
 interface Heat { heat: T.UniformNode<'float', number>; seed: number }
@@ -275,15 +291,15 @@ function tagSprite(i: number): T.Sprite {
 interface Faller { group: T.Group; flaps: T.Group[]; at: T.Vector3; /** How far below you it falls. */ ahead: number; hit: number | null; ray: T.Mesh; flash: T.UniformNode<'float', number>; label: T.Sprite }
 
 /** The planet and one ship over it, for other scenes with a look outside. `hold` puts the sky the way this view wants it. */
-export function orbit(toward = SUN_SHIP, sunny = 1, fine = 1): { dome: T.Mesh; hull: () => T.Group; paint: T.Material; hold: (t: number, sky?: Partial<Sky>) => void } {
+export function orbit(toward = SUN_SHIP, sunny = 1): { dome: T.Mesh; hull: (turned?: T.Euler) => T.Group; paint: T.Material; hold: (t: number, sky?: Partial<Sky>) => void } {
   const dome = new T.Mesh(new T.SphereGeometry(3000, 48, 32), new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, fog: false })), paint = new T.MeshBasicNodeMaterial({ fog: false }), jets = fiery(new T.MeshBasicNodeMaterial({ fog: false }));
   (dome.material as T.MeshBasicNodeMaterial).fragmentNode = Fn(() => vec4(heavens(), 1))();
   dome.renderOrder = -10; dome.frustumCulled = false;
-  paint.fragmentNode = plated(toward, 0, sunny, fine);
+  paint.fragmentNode = plated(toward, { sunny, copies: true });
   jets.fragmentNode = shine();
   const g = destroyer(), glow = jetGlow(), sign = named(toward, sunny);
   return {
-    dome, paint, hull: () => { const s = new T.Group(); s.add(new T.Mesh(g, paint), new T.Mesh(glow, jets), sign()); return s; },
+    dome, paint, hull: (turned) => { const s = new T.Group(), own = new T.MeshBasicNodeMaterial({ fog: false }); own.fragmentNode = shipPaint(toward, turned, sunny); s.add(new T.Mesh(g, own), new T.Mesh(glow, jets), sign()); return s; },
     hold: (t, { biome = 'tundra', high = 0.055, dust = 0.35, from = 0.9, blue = null } = {}) => { empty.value.copy(blue ?? EMPTY); paintWorld(LOOKS[biome ?? 'tundra'] ?? LOOKS.tundra); clock.value = t; alt.value = high; nebula.value = dust; fires.value = 1; deck.value = 0; gone.value = from + t * 0.003; sun.value.set(0.25, 0.5, -0.6).normalize(); },
   };
 }
@@ -295,9 +311,13 @@ function named(toward: T.Vector3, sunny = 1): () => T.Mesh {
   m.fragmentNode = Fn(() => vec4(vec3(0.8, 0.56, 0.015).mul(vec3(2.9, 2.85, 2.7).mul(Math.max(0, toward.y) * sunny).add(world.air.mul(0.46)).add(0.06)), texture(map, uv()).a))();
   return () => new T.Mesh(geometry, m);
 }
-/** The blue behind the engines. */
-const shine = () => Fn(() => { const r = uv().sub(0.5).length().mul(2), f = r.mul(-4.2).exp().mul(smoothstep(1, 0.4, r)); return vec4(vec3(0.09, 0.22, 0.42).mul(f).mul(clock.mul(31).sin().mul(0.05).add(0.95)), 0); })();
-const jetGlow = () => mergeGeometries(JETS.map(([x, y, z, w]) => new T.PlaneGeometry(w * 5, w * 5).translate(x, y, z + 0.3)))!;
+/** The blue behind the engines: a glow in every mouth, and a plume that thins out behind it (its cards have 2 added to their v). */
+const shine = () => Fn(() => {
+  const r = uv().sub(0.5).length().mul(2), f = r.mul(-5.2).exp().mul(smoothstep(1, 0.4, r)).mul(0.62), back = uv().y.sub(2), side = uv().x.sub(0.5).abs().mul(2), wide = back.mul(0.45).add(0.4);
+  const jet = side.div(wide).pow(2).mul(-3.5).exp().mul(smoothstep(1, 0.55, side)).mul(back.mul(-3.6).exp()).mul(smoothstep(1, 0.6, back)).mul(back.mul(26).sub(clock.mul(3)).sin().mul(back.mul(-5).exp()).mul(0.22).add(1)).mul(0.34);
+  return vec4(mix(vec3(0.09, 0.24, 0.5).mul(f), vec3(0.1, 0.27, 0.62).mul(jet), step(1.5, uv().y)).mul(clock.mul(31).sin().mul(0.05).add(0.95)), 0);
+})();
+const jetGlow = () => mergeGeometries(JETS.flatMap(([x, y, z, w]) => [new T.PlaneGeometry(w * 5, w * 5).translate(x, y, z + 0.22), ...[0, 1.57].map((a) => { const g = new T.PlaneGeometry(w * 3, w * 9).translate(0, w * 4.5, 0).rotateX(Math.PI / 2).rotateZ(a).translate(x, y, z), q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 2); return g; })]))!;
 function paintWorld(k: Look): void {
   world.low.value.copy(linear(k.low, 1.15)); world.high.value.copy(linear(k.high, 1.15)); world.cloud.value.copy(linear(k.cloud, 1.1)); world.air.value.copy(linear(k.air, 1));
   dim.value = Math.min(1, 0.16 / Math.max(...world.high.value.toArray())); // white ground must not outshine the fire
@@ -366,7 +386,7 @@ export class Drop {
 
   private buildShip(): void {
     const paint = new T.MeshBasicNodeMaterial(), g = destroyer();
-    paint.fragmentNode = plated(SUN_SHIP);
+    paint.fragmentNode = shipPaint(SUN_SHIP, TURN); // the wingman is turned nearly the same way
     this.hull = new T.Mesh(g, paint); this.wing = new T.Mesh(g, paint);
     const exhaust = fiery(new T.MeshBasicNodeMaterial());
     exhaust.fragmentNode = shine();
@@ -424,13 +444,13 @@ export class Drop {
     const STEEL: Skin = [0.05, 0.048, 0.05, 0.4], RUST: Skin = [0.13, 0.06, 0.035, 0.2], EYE: Skin = [1, 0.05, 0.02, 4];
     const post = join([block(STEEL, [9, 4, 6], [0, 1.6, 0], { top: [0.8, 0.8], cut: 0.6 }), block(RUST, [6.4, 0.5, 4], [0, 3.8, 0]), block(STEEL, [3, 1.6, 3], [0.8, 4.6, 0], { top: [0.7, 0.7] }), block(EYE, [4.6, 0.14, 0.24], [0, 4.1, 1.5], { cut: 0 }), block(EYE, [0.24, 0.14, 2.6], [-2.6, 4.1, 0], { cut: 0 }), tube(STEEL, 0.9, 5, [5.6, 2.4, 1.4], 'y', 0.7, 8), tube(EYE, 0.45, 0.12, [5.6, 4.96, 1.4], 'y', 0.45, 8), bar(RUST, [-4, 0.4, 3.4], [6, 0.4, 5.4], 0.7), bar(STEEL, [0.8, 5.2, 0.4], [1.6, 5.6, 4.4], 0.4)]);
     const iron = new T.MeshBasicNodeMaterial();
-    iron.fragmentNode = plated(DUSK);
+    iron.fragmentNode = plated(DUSK, { size: 7 });
     for (const [x, z, turn, s] of [[-26, -34, 0.5, 1], [31, -17, 2.1, 0.8], [-19, 39, 4, 0.9], [70, 60, 1, 1.4], [-78, -92, 3, 1.5], [52, -118, 0.2, 1.6], [-120, 40, 2.6, 1.5], [16, 128, 5, 1.7], [140, -60, 4.2, 1.8]]) {
       const m = new T.Mesh(post, iron); m.position.set(x, heightAt(x, z) - HOME - 0.6, z); m.rotation.y = turn; m.scale.setScalar(s); land.add(m);
     }
     // The four of them, from above.
     const metal = new T.MeshBasicNodeMaterial(), top = lid(), blade = flap();
-    metal.fragmentNode = plated(DUSK, this.power.mul(0.5).add(0.25));
+    metal.fragmentNode = plated(DUSK, { fire: this.power.mul(0.5).add(0.25), size: 1.9 });
     const spots: [number, number, number][] = [[0, 0, 0], [-6.1, 8.5, 26], [7.4, -7.5, 34], [-9.5, -19, 47]];
     spots.forEach(([x, z, ahead], i) => {
       const group = new T.Group(), flaps: T.Group[] = [];
@@ -487,7 +507,7 @@ export class Drop {
   private pose(t: number): void {
     alt.value = 0.13; nebula.value = 0.35; fires.value = 1; deck.value = 0; this.disc.value = 0; gone.value = 0.2 + t * 0.004;
     sun.value.set(0.25, 0.5, -0.6).normalize();
-    this.hull.position.set(-0.55 + t * 0.12, 2 + t * 0.03, -23); this.hull.rotation.set(0.2, -0.98, 0.07);
+    this.hull.position.set(-0.55 + t * 0.12, 2 + t * 0.03, -23); this.hull.rotation.copy(TURN);
     this.wing.position.set(9.6 + t * 0.05, 12.5, -62); this.wing.rotation.set(0.16, -0.9, -0.04);
     this.hull.updateMatrixWorld();
     const first = LEAVES[0] - SHOTS.ship, down = smooth(first + 0.12, first + 1.75, t);

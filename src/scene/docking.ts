@@ -17,7 +17,7 @@ export const DOCK = { near: 0.9, stop: 4.3, inside: 6.6, stands: 7.1, shut: 8.3,
 /** Meters to the ship's own measure. */
 const SMALL = 0.062;
 /** The sun is on the side that you see. */
-const SUN = new T.Vector3(0.62, 0.66, -0.42).normalize();
+const SUN = new T.Vector3(0.66, 0.5, -0.3).normalize();
 const { x: X, y: Y, z: Z, half: H, tall: K } = MOUTH, FLOOR = Y - K;
 /** The blue of space in the picture. */
 const DEEP = new T.Vector3(0.0035, 0.0085, 0.026);
@@ -46,7 +46,7 @@ function along<R extends [number, ...T.Vector3[]]>(list: R[], n: number, t: numb
 export class Docking {
   readonly scene = new T.Scene();
   readonly camera = new T.PerspectiveCamera(46, 1, 0.05, 4000);
-  private sky = orbit(SUN, 0.4, 0.45);
+  private sky = orbit(SUN, 0.9);
   private craft = new Pelican();
   private shut = uniform(0);
   private warn = uniform(0);
@@ -61,7 +61,7 @@ export class Docking {
     const { scene, sky, craft } = this, ship = sky.hull();
     sky.dome.rotation.y = Math.PI; // its seam is behind you
     scene.add(sky.dome, ship, craft.group);
-    const paint = new T.MeshBasicNodeMaterial(); paint.fragmentNode = plated(SUN, 0, 0.85, 0.4);
+    const paint = new T.MeshBasicNodeMaterial(); paint.fragmentNode = plated(SUN, { size: 5 });
     craft.group.traverse((o) => { if (o instanceof T.Mesh && o.geometry.getAttribute('skin')) o.material = paint; });
     craft.group.scale.setScalar(SMALL);
 

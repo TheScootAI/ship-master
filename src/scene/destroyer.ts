@@ -1,13 +1,14 @@
 import * as T from 'three/webgpu';
 import { Rng } from '../game/rng';
 import { bar, block, both, flat, hull, join, plate, tube, type P3, type Skin } from './pelican';
+import { Press } from './plating';
 
 /**
  * Your own ship from outside, after the picture that Scott sent, nose to -z and about 13 long: an engine house at
  * the back between two folded armor cheeks, a hangar in a block on each side, and a very long flat gun deck in two
  * lanes with railings, that reads the ship's name. The hellpods leave through the slots in its belly.
  */
-const PALE: Skin = [0.205, 0.22, 0.25, 0.4], GREY: Skin = [0.115, 0.124, 0.142, 0.35], DARK: Skin = [0.062, 0.067, 0.077, 0.3], DECK: Skin = [0.036, 0.039, 0.046, 0.3], PIT: Skin = [0.012, 0.013, 0.016, 0], YELLOW: Skin = [0.74, 0.47, 0.014, 0.3], WHITE: Skin = [0.4, 0.42, 0.46, 0.5];
+const PALE: Skin = [0.205, 0.22, 0.25, 0.4], GREY: Skin = [0.115, 0.124, 0.142, 0.35], DARK: Skin = [0.062, 0.067, 0.077, 0.3], DECK: Skin = [0.036, 0.039, 0.046, 0.3], PIT: Skin = [0.012, 0.013, 0.016, 0], YELLOW: Skin = [0.5, 0.29, 0.008, 0.3], WHITE: Skin = [0.4, 0.42, 0.46, 0.5];
 const PORT: Skin = [1, 0.86, 0.6, 2.4], JET: Skin = [0.22, 0.6, 1, 2.6], TINY: Skin = [0.95, 0.97, 1, 3], HATCH: Skin = [1, 0.42, 0.1, 3];
 /** The engines, from the middle of the ship: across, up, how far back, and how wide. */
 export const JETS: [number, number, number, number][] = [
@@ -24,8 +25,25 @@ export const LANES = { top: 0.66, back: 1.5, name: { from: 0.14, to: 1.16, nose:
 /** A plain box, for the things there are hundreds of. */
 const bit = (skin: Skin, [w, h, d]: P3, [x, y, z]: P3) => flat(new T.BoxGeometry(w, h, d).translate(x, y, z), skin);
 
-export function destroyer(): T.BufferGeometry {
-  const r = new Rng(77), bits: T.BufferGeometry[] = [], { top, back, name, other } = LANES;
+/** An engine bell, open to the back: ribs outside, and inside it gets hotter the deeper you look. */
+const bell = ([x, y, z, w]: readonly number[]): T.BufferGeometry => {
+  const steel: Skin = [0.07, 0.072, 0.078, 0.6], ring: Skin = [0.17, 0.175, 0.185, 0.7], profile: [number, number, Skin][] = [
+    [0.62, -0.42, steel], [0.66, -0.3, steel], [0.78, -0.29, ring], [0.78, -0.24, ring], [0.76, -0.23, steel], [0.9, -0.1, steel], [0.98, -0.09, ring], [0.98, -0.045, ring], [0.95, -0.04, steel], [1.05, 0.09, steel], [1.12, 0.095, ring], [1.12, 0.13, ring], [1.02, 0.135, ring],
+    [0.97, 0.1, [0.03, 0.05, 0.09, 0.9]], [0.9, 0.0, [0.02, 0.05, 0.13, 1.7]], [0.78, -0.12, [0.035, 0.11, 0.32, 1.9]], [0.6, -0.24, [0.08, 0.27, 0.75, 2.2]], [0.44, -0.3, [0.25, 0.6, 1, 3.2]], [0.3, -0.31, [0.7, 0.9, 1, 7]], [0, -0.31, [0.85, 0.95, 1, 9]],
+  ];
+  const n = 20, at: number[] = [], coat: number[] = [], put = ([q, d, s]: [number, number, Skin], i: number) => { const a = (i / n) * Math.PI * 2; at.push(x + Math.cos(a) * q * w, y + Math.sin(a) * q * w, z + d * (w / 0.335)); coat.push(...s); };
+  for (let k = 0; k < profile.length - 1; k++) for (let i = 0; i < n; i++) { const a = profile[k], b = profile[k + 1]; put(a, i); put(a, i + 1); put(b, i + 1); put(a, i); put(b, i + 1); put(b, i); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.computeVertexNormals(); g.setAttribute('skin', new T.Float32BufferAttribute(coat, 4)); return g;
+};
+
+/** A wall you see from inside, whichever side of the ship it is on. */
+const inner = (skin: Skin, ...c: P3[]) => join([plate(skin, ...c), plate(skin, ...[...c].reverse())]);
+
+let made: T.BufferGeometry | null = null;
+/** One ship, for every place that shows one: it is the same steel, and it takes a while to cut. */
+export const destroyer = (): T.BufferGeometry => made ??= build();
+function build(): T.BufferGeometry {
+  const r = new Rng(77), press = new Press(new Rng(1944)), bits: T.BufferGeometry[] = [], { top, back, name, other } = LANES;
   /** Small boxes all over a flat stretch, which is what makes a ship look large. */
   const clutter = (n: number, x: [number, number], y: number, z: [number, number], up: number, size = 1) => {
     for (let i = 0; i < n; i++) {
@@ -71,9 +89,9 @@ export function destroyer(): T.BufferGeometry {
     return [
       slab(PALE, IN, X, Y + K, Y1, Z0, Z1), slab(GREY, IN, X, Y0, Y - K, Z0, Z1), slab(PALE, IN, X, Y - K, Y + K, Z0, Z - H), slab(PALE, IN, X, Y - K, Y + K, Z + H, Z1), slab(GREY, 0.6, IN + 0.02, Y0 + 0.1, Y1, Z0 + 0.1, Z1),
       // Inside: a bright back wall, a floor with a lit lane, lamps under the roof.
-      plate([0.075, 0.1, 0.17, 1.7], [s * (IN + 0.03), Y - K, Z - H], [s * (IN + 0.03), Y - K, Z + H], [s * (IN + 0.03), Y + K, Z + H], [s * (IN + 0.03), Y + K, Z - H]), tube(glow(0.42), 0.2, 0.02, [s * (IN + 0.05), Y + 0.02, Z], 'x', 0.2, 20), tube([0.02, 0.027, 0.05, 1.7], 0.3, 0.012, [s * (IN + 0.045), Y + 0.02, Z], 'x', 0.3, 20),
-      plate([0.05, 0.06, 0.085, 1.7], [s * IN, Y - K + 0.004, Z - H], [s * X, Y - K + 0.004, Z - H], [s * X, Y - K + 0.004, Z + H], [s * IN, Y - K + 0.004, Z + H]), plate([0.02, 0.025, 0.04, 1.7], [s * IN, Y + K - 0.004, Z - H], [s * X, Y + K - 0.004, Z - H], [s * X, Y + K - 0.004, Z + H], [s * IN, Y + K - 0.004, Z + H]),
-      ...[-1, 1].flatMap((q) => [plate([0.04, 0.052, 0.085, 1.7], [s * IN, Y - K, Z + q * (H - 0.004)], [s * X, Y - K, Z + q * (H - 0.004)], [s * X, Y + K, Z + q * (H - 0.004)], [s * IN, Y + K, Z + q * (H - 0.004)]), ...[0, 1, 2, 3].map((i) => bit(glow(1.7, 0.1), [0.05, 0.02, 0.2], [s * (IN + 0.2 + i * 0.32), Y + K - 0.02, Z + q * 0.36])), bit([1, 0.72, 0.1, 1.9], [deep, 0.012, 0.022], [s * mid, Y - K + 0.012, Z + q * 0.44])]),
+      inner([0.105, 0.14, 0.22, 1.42], [s * (IN + 0.03), Y - K, Z - H], [s * (IN + 0.03), Y - K, Z + H], [s * (IN + 0.03), Y + K, Z + H], [s * (IN + 0.03), Y + K, Z - H]), tube(glow(0.42), 0.2, 0.02, [s * (IN + 0.05), Y + 0.02, Z], 'x', 0.2, 20), tube([0.02, 0.027, 0.05, 1.7], 0.3, 0.012, [s * (IN + 0.045), Y + 0.02, Z], 'x', 0.3, 20),
+      inner([0.07, 0.085, 0.115, 1.38], [s * IN, Y - K + 0.004, Z - H], [s * X, Y - K + 0.004, Z - H], [s * X, Y - K + 0.004, Z + H], [s * IN, Y - K + 0.004, Z + H]), inner([0.03, 0.036, 0.055, 1.4], [s * IN, Y + K - 0.004, Z - H], [s * X, Y + K - 0.004, Z - H], [s * X, Y + K - 0.004, Z + H], [s * IN, Y + K - 0.004, Z + H]),
+      ...[-1, 1].flatMap((q) => [inner([0.06, 0.075, 0.115, 1.4], [s * IN, Y - K, Z + q * (H - 0.004)], [s * X, Y - K, Z + q * (H - 0.004)], [s * X, Y + K, Z + q * (H - 0.004)], [s * IN, Y + K, Z + q * (H - 0.004)]), ...[0, 1, 2, 3].map((i) => bit(glow(1.7, 0.1), [0.05, 0.02, 0.2], [s * (IN + 0.2 + i * 0.32), Y + K - 0.02, Z + q * 0.36])), bit([1, 0.72, 0.1, 1.9], [deep, 0.012, 0.022], [s * mid, Y - K + 0.012, Z + q * 0.44])]),
       // The frame around it, in yellow, and three windows over the way in.
       ...[-1, 1].flatMap((q) => [bit(YELLOW, [0.05, K * 2 + 0.1, 0.055], [s * (X + 0.012), Y, Z + q * (H + 0.028)]), bit(YELLOW, [0.05, 0.05, H * 2 + 0.1], [s * (X + 0.012), Y + q * (K + 0.024), Z])]),
       ...[-0.5, 0, 0.5].flatMap((q) => [bit(YELLOW, [0.03, 0.19, 0.42], [s * (X + 0.004), Y1 - 0.13, Z + q]), bit(PIT, [0.03, 0.14, 0.37], [s * (X + 0.012), Y1 - 0.13, Z + q]), ...[-0.1, 0.03, 0.13].map((w, i) => bit(i === 1 ? PORT : TINY, [0.012, 0.03, 0.05], [s * (X + 0.026), Y1 - 0.15 + 0.03 * (i % 2), Z + q + w]))]),
@@ -84,10 +102,9 @@ export function destroyer(): T.BufferGeometry {
       tube(WHITE, 0.24, 1.05, [s * 1.2, -0.02, -1.6], 'z', 0.24, 16), tube(WHITE, 0.24, 0.16, [s * 1.2, -0.02, -2.2], 'z', 0.13, 16), ...[-1.25, -1.95].map((z) => tube(DARK, 0.262, 0.07, [s * 1.2, -0.02, z], 'z', 0.262, 16)), bar(DARK, [s * 0.7, 0.16, -1.6], [s * 1.2, 0, -1.6], 0.12),
       // The cheek: two thick plates that meet in a ridge, with a yellow edge in front, and an engine in between.
       ...[-1, 1].flatMap((v) => {
-        const turn: P3 = [0, 0, s * v * 0.5], at = (out: number, up: number): [number, number] => [s * (2.62 + out * Math.cos(0.5) - up * Math.sin(0.5)), v * (0.86 + out * Math.sin(0.5) + up * Math.cos(0.5))], [ax, ay] = at(0, 0.02), [bx, by] = at(0.09, 0.05), [cx, cy] = at(0.03, 0.05);
+        const turn: P3 = [0, 0, s * v * 0.5], at = (out: number, up: number): [number, number] => [s * (2.62 + out * Math.cos(0.5) - up * Math.sin(0.5)), v * (0.86 + out * Math.sin(0.5) + up * Math.cos(0.5))], [ax, ay] = at(0, 0.02), [cx, cy] = at(0.03, 0.05);
         return [
-          block(PALE, [0.2, 1.75, 2.5], [ax, ay, 3.02], { turn, cut: 0.05, ...(v > 0 ? { top: [0.8, 0.86] as [number, number] } : {}) }), block(GREY, [0.06, 1.3, 1.9], [bx, by, 3.1], { turn, cut: 0.02 }), block(YELLOW, [0.21, 1.66, 0.07], [cx, cy, 1.76], { turn, cut: 0.01 }),
-          ...[0, 1, 2, 3].map((i) => { const [dx, dy] = at(0.125, -0.3 + i * 0.1); return block(PIT, [0.03, 0.05, 0.62], [dx, dy, 3.2], { turn, cut: 0 }); }),
+          block(PALE, [0.2, 1.75, 2.5], [ax, ay, 3.02], { turn, cut: 0.05, ...(v > 0 ? { top: [0.8, 0.86] as [number, number] } : {}) }), block(YELLOW, [0.21, 1.66, 0.07], [cx, cy, 1.76], { turn, cut: 0.01 }),
           tube(GREY, 0.11, 0.12, [s * 2.16, v * 0.3, 1.72], 'z', 0.13, 14), tube(JET, 0.09, 0.02, [s * 2.16, v * 0.3, 1.65], 'z', 0.09, 14),
         ];
       }),
@@ -101,14 +118,44 @@ export function destroyer(): T.BufferGeometry {
     lights((t) => [s * 1.2, -0.92, 0.2 + t * 3.4], 15, [0.4, 0.03, 0.06]);
     bits.push(bar(PALE, [s * 0.72, 1.15, 1.9], [s * 0.74, 2.05, 1.94], 0.026), bar(GREY, [s * 0.5, 1.15, 2.25], [s * 0.5, 1.75, 2.3], 0.022), bar(PALE, [s * 0.86, 1.1, 2.1], [s * 0.86, 1.6, 2.1], 0.018));
   }
-  return join([
+  // Armor on every large face, in plates that throw shadows on each other.
+  const ARMOR: Skin[] = [PALE, PALE, [0.18, 0.194, 0.222, 0.4], [0.165, 0.177, 0.2, 0.35], GREY], SOFT: Skin[] = [GREY, GREY, [0.13, 0.14, 0.158, 0.35], [0.098, 0.105, 0.12, 0.35]], lean = Math.cos(0.5), rise = Math.sin(0.5);
+  for (const s of [-1, 1]) {
+    for (const v of [-1, 1]) { // the cheeks, outside and inside
+      const at = (out: number, up: number, z: number): P3 => [s * (2.62 + out * lean - up * rise), v * (0.86 + out * rise + up * lean), z], n: P3 = [s * lean, v * rise, 0], up: P3 = [-s * rise, v * lean, 0], back: P3 = [0, 0, 1];
+      press.face(at(0.1, 0.0, 2.18), back, up, n).clad(0.62, 1.56, ARMOR, { size: 0.55, thick: 0.035 });
+      press.face(at(0.1, -0.45, 3.3), back, up, n).clad(1.6, 0.66, ARMOR, { size: 0.5, thick: 0.03 }); press.face(at(0.1, 0.52, 3.3), back, up, n).clad(1.5, 0.44, ARMOR, { size: 0.6, thick: 0.045, holes: 0.05 });
+      press.face(at(0.1, 0.1, 3.3), back, up, n); for (let i = 0; i < 26; i++) press.plate(-0.78 + i * 0.06, -0.17, 0.028, 0.36, 0, 0.034, i % 7 ? DARK : GREY, 0.004); // a radiator
+      press.plate(-0.82, -0.21, 1.62, 0.03, 0, 0.05, PALE); press.plate(-0.82, 0.2, 1.62, 0.03, 0, 0.05, PALE);
+      press.face(at(-0.1, 0, 3.02), back, up, [-n[0], -n[1], 0]).clad(2.3, 1.45, SOFT, { size: 0.42, thick: 0.03, holes: 0.3 }); for (let i = 0; i < 7; i++) press.plate(-1.12 + i * 0.36, -0.8, 0.05, 1.56, 0, 0.09, GREY, 0.012); // ribs
+      press.face([s * 3.19, 0.0, 3.02], back, [0, 1, 0], [s, 0, 0]).clad(2.6, 0.24, SOFT, { size: 0.36, thick: 0.02, holes: 0.2 });
+    }
+    // The block of the hangar: above, in front of and behind the way in, and its roof.
+    const out: P3 = [s, 0, 0], back: P3 = [0, 0, 1], up: P3 = [0, 1, 0], roof: P3 = [0, 1, 0], [mz0, mz1] = [Z - H - 0.06, Z + H + 0.06];
+    press.face([s * X, (Y - K + Y0) / 2 - 0.02, (Z0 + Z1) / 2], back, up, out).clad(Z1 - Z0 - 0.1, Y - K - Y0 - 0.1, ARMOR, { size: 0.32 });
+    press.face([s * X, Y, (Z0 + mz0) / 2], back, up, out).clad(mz0 - Z0 - 0.06, K * 2, ARMOR, { size: 0.3 }); press.face([s * X, Y, (Z1 + mz1) / 2], back, up, out).clad(Z1 - mz1 - 0.06, K * 2, ARMOR, { size: 0.3 });
+    press.face([s * mid, Y1, 0.62], [1, 0, 0], back, roof).clad(deep - 0.32, 1.7, SOFT, { size: 0.34, thick: 0.018, holes: 0.25 }); press.face([s * mid, Y0, 0.45], [1, 0, 0], back, [0, -1, 0]).clad(deep - 0.1, 2.1, SOFT, { size: 0.4, holes: 0.25 });
+    press.face([s * mid, Y - 0.02, Z0 - 0.1], [1, 0, 0], up, [0, 0, -1]).clad(deep * 0.68, 0.84, SOFT, { size: 0.24, thick: 0.014, holes: 0.2 });
+    // The long keel under the deck, and the sides of the engine house.
+    press.face([s * 0.8, 0.55, 2.7], back, [-s * 0.28, 1, 0], [s, 0.28, 0]).clad(2.4, 0.5, ARMOR, { size: 0.4 }); press.face([s * 1.28, 0.5, 2.72], back, [-s * 0.42, 1, 0], [s, 0.42, 0]).clad(2.4, 0.7, ARMOR, { size: 0.38, thick: 0.022, holes: 0.2 });
+    press.face([s * 1.13, -0.55, 2.75], back, [-s * 0.33, -1, 0], [s, -0.33, 0]).clad(2.4, 0.95, SOFT, { size: 0.4, holes: 0.25 });
+    press.face([s * 0.92, -0.4, 0.4], back, [-s * 0.3, -1, 0], [s, -0.3, 0]).clad(1.8, 0.8, SOFT, { size: 0.36, holes: 0.25 });
+  }
+  press.face([0, 1.09, 2.95], [1, 0, 0], [0, 0, 1], [0, 1, 0]).clad(1.7, 1.7, ARMOR, { size: 0.36, thick: 0.03, holes: 0.24 }); press.face([0, -1.2, 2.9], [1, 0, 0], [0, 0, 1], [0, -1, 0]).clad(1.6, 1.9, SOFT, { size: 0.4, thick: 0.03, holes: 0.3 });
+  press.face([0, 0, 4.1], [1, 0, 0], [0, 1, 0], [0, 0, 1]).clad(2.2, 2.1, SOFT, { size: 0.2, thick: 0.04, holes: 0.4 }); // machinery around the engines
+  for (const lane of [name, other]) { // plates on the deck, kept flat under the name
+    const mx = (lane.from + lane.to) / 2, wide = lane.to - lane.from; if (lane === other) press.face([mx, top - 0.002, (back + lane.nose) / 2], [1, 0, 0], [0, 0, 1], [0, 1, 0]).clad(wide - 0.08, back - lane.nose - 0.2, [DECK, DECK, [0.045, 0.048, 0.056, 0.3], [0.03, 0.033, 0.039, 0.3]], { size: 0.5, thick: 0.006, holes: 0 });
+    for (const x of [lane.from, lane.to]) press.face([x, top - 0.2, (back + lane.nose) / 2 + 0.2], [0, 0, 1], [0, 1, 0], [x === lane.from ? -1 : 1, 0, 0]).clad(back - lane.nose - 1, 0.2, SOFT, { size: 0.3, thick: 0.03, holes: 0.3 });
+  }
+
+  return join([press.done(),
     // Engine house, with the bridge low on top of it, looking over the deck.
     hull(GREY, [[-0.9, 0.9, 0.55, 0.6, 0.42, 0.05, -0.75], [0, 1.02, 0.78, 0.85, 0.5, 0.1, -1.12], [1.5, 1.1, 0.8, 0.88, 0.6, 0.1, -1.18]]), hull(PALE, [[1.45, 1.26, 0.92, 0.88, 0.98, 0.1, -1.16], [3.4, 1.34, 0.96, 0.88, 1.14, 0.1, -1.2], [4, 1.22, 0.86, 0.8, 1.08, 0.05, -1.16]]),
     hull(GREY, [[-7, 0.3, 0.2, 0.2, 0.3, 0.16, -0.02], [-6.4, 0.5, 0.3, 0.3, 0.34, 0.1, -0.16], [-3.6, 0.62, 0.42, 0.4, 0.34, 0.02, -0.4], [-0.8, 0.86, 0.6, 0.6, 0.34, 0, -0.72]]),
     block(GREY, [1.5, 0.26, 1.7], [0, 1.15, 2.5], { front: [0.86, 0.7], cut: 0.05 }), block(PALE, [1.02, 0.24, 0.95], [0, 1.36, 2.25], { front: [0.82, 0.8], cut: 0.05 }), bit(PORT, [0.74, 0.06, 0.02], [0, 1.36, 1.765]), block(DARK, [0.4, 0.22, 0.5], [0, 1.56, 2.5], { cut: 0.05 }), bit(YELLOW, [1.3, 0.02, 0.08], [0, 1.29, 3.1]),
     bar(PALE, [0.12, 1.6, 2.45], [0.12, 2.5, 2.5], 0.03), bit(HATCH, [0.035, 0.035, 0.035], [0.12, 2.52, 2.5]),
     // Engine wall, with its nozzles.
-    block(DARK, [2.3, 2.2, 0.2], [0, 0, 4]), ...JETS.flatMap(([x, y, z, w]) => [tube(GREY, w * 1.1, 0.5, [x, y, z - 0.2], 'z', w * 0.92, 12), tube(PIT, w * 0.98, 0.02, [x, y, z + 0.055], 'z', w * 0.98, 12), tube(JET, w * 0.8, 0.03, [x, y, z + 0.06], 'z', w * 0.8, 16)]),
+    block(DARK, [2.3, 2.2, 0.2], [0, 0, 4]), ...JETS.flatMap(([x, y, z, w]) => [bell([x, y, z, w]), tube(DARK, w * 0.66, 0.3, [x, y, z - 0.5], 'z', w * 0.8, 10)]),
     // The launch bay in the belly.
     block(GREY, [1.5, 0.34, 2.3], [0, -1.28, 1], { front: [0.9, 0.7] }), ...SLOTS.flatMap(([x, , z]) => [tube(PIT, 0.27, 0.04, [x, -1.455, z], 'y', 0.27, 6), tube(HATCH, 0.16, 0.05, [x, -1.46, z], 'y', 0.16, 6)]),
     plate(YELLOW, [-0.7, -1.462, -0.12], [0.7, -1.462, -0.12], [0.7, -1.462, -0.02], [-0.7, -1.462, -0.02]),
