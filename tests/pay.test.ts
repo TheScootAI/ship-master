@@ -12,7 +12,7 @@ import { SmokeRun } from '../src/game/smoke';
 import type { Skirmish } from '../src/game/skirmish';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const right = { requestId: 1, correct: true, seconds: 1, streak: 1 };
+const right = { requestId: 1, seconds: 1, streak: 1 };
 /** Plays until this is asked for, without the mini-games. */
 function asking(id: string): Game {
   const g = endless('standard', 7);
@@ -41,9 +41,6 @@ describe('requisition slips', () => {
     expect(total('standard', 2, 6)).toBeGreaterThan(total('standard', 2, 2));
     expect(total('standard', 2, 500)).toBe(total('standard', 2, 11));
     expect(total('veteran', 2, 1)).toBeGreaterThan(total('recruit', 2, 1));
-  });
-  it('pays nothing for the wrong stratagem, however well it is delivered', () => {
-    expect(payFor('veteran', { ...right, correct: false, streak: 0 }, 1)).toMatchObject({ total: 0, lines: [], grade: 'rejected' });
   });
   it('pays half for practice, and only for the mini-game', () => {
     expect(payFor('recruit', null, 1)).toMatchObject({ practice: true, total: PAY.job / 2, lines: [{ for: 'job' }] });
@@ -90,12 +87,12 @@ describe('getting paid', () => {
     expect(g.lastPay!.score).not.toBeNull();
     expect(g.stats.earned).toBe(before + g.lastPay!.total);
   });
-  it('a wrong pick is settled at nothing', () => {
+  it('a wrong pick gets no slip at all', () => {
     const g = asking('reinforce'), before = g.stats.earned, events: string[] = [];
     g.miniGames = false;
     g.onEvent = (e) => events.push(e);
     g.lock('shield');
-    expect(events).toEqual(['locked-wrong', 'unpaid']);
+    expect(events).toEqual(['locked-wrong']); expect(g.lastPay?.requestId).not.toBe(g.active.id);
     expect(g.stats.earned).toBe(before);
   });
   it('practice does not carry over the pick before it', () => {
@@ -131,8 +128,7 @@ describe('friendly fire', () => {
     expect(g.mission.killed).toBe(pay.killed);
     expect(g.mission.earned - before).toBe(pay.total + 1000 * pay.killed); // the report shows the fine by itself
   });
-  it('charges for a strike nobody asked for too, but never in practice', () => {
-    expect(payFor('standard', { ...right, correct: false }, 0.5, false, 1)).toMatchObject({ total: -1000, lines: [{ for: 'fine', amount: -1000 }], grade: 'fined' });
+  it('never charges in practice', () => {
     expect(payFor('standard', null, 0.5, true, 3)).toMatchObject({ killed: 0, total: 150 / 2 });
   });
   it('a diver the bots shoot is not on you', () => {

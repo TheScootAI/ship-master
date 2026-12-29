@@ -92,7 +92,6 @@ header button:hover, header button:active { color: var(--lit); }
 .window { grid-area: view; }
 .result { position: absolute; inset: auto 0 2px; margin: auto; width: fit-content; max-width: 100%; padding: 6px 12px; background: #0a0d0ddb; font-size: 15px; text-align: center; border-left: 3px solid var(--lit); animation: rise .25s ease-out; }
 .result.good b { color: var(--lit); }
-.result.bad { background: #5b170ce8; border-color: var(--red); }
 
 /* The first calls of a new player: what to do now, over the windows, and the part of the desk it is about lights up. */
 .lesson { position: absolute; inset: auto 0 4px; margin: auto; width: fit-content; max-width: min(100%, 460px); display: grid; gap: 3px; padding: 9px 14px 11px; text-align: center; text-wrap: balance; line-height: 1.2; color: #17150a; background: var(--lit); border-radius: 8px; box-shadow: 0 4px 18px #000b; pointer-events: none; animation: rise .25s ease-out; }
@@ -128,7 +127,7 @@ header button:hover, header button:active { color: var(--lit); }
 .slip .fine { color: #a8321c; font-weight: 700; } .printer:not(.over) .slip .fine { flex-wrap: wrap; row-gap: 0; } .slip .fine b { margin-left: auto; } .slip.fined .sum { color: #a8321c; } .debrief .sum.fine { color: #ff9a80; }
 .exemplary .stamp { color: #2f6a24; } .tolerated .stamp { color: #75642a; }
 .printer:not(.over) .slip { grid-template-columns: minmax(0, 1fr); padding: 12px 9px 8px; }
-.printer:not(.over) .slip ul { min-height: 0; font-size: 14px; line-height: 17px; } .printer:not(.over) .slip li { gap: 6px; } .printer:not(.over) .rejected li { white-space: normal; }
+.printer:not(.over) .slip ul { min-height: 0; font-size: 14px; line-height: 17px; } .printer:not(.over) .slip li { gap: 6px; }
 .printer:not(.over) .stamp { position: static; justify-self: center; margin-block: 5px 3px; font-size: 16px; rotate: -5deg; }
 .printer:not(.over) .slip .sum { grid-row: 3; margin: 0; font-size: 27px; min-width: 0; } .printer:not(.over) .slip .sum .slip-mark { width: 20px; height: 20px; }
 .console > .printer.over { grid-area: auto; position: fixed; z-index: 6; inset: max(14px, env(safe-area-inset-top)) 0 auto; width: min(336px, calc(100% - 36px)); filter: drop-shadow(0 6px 14px #000c); }

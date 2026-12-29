@@ -11,7 +11,7 @@ import { pickUp } from './drive';
 const ROUND = STRATAGEMS.length - FLEETS.flat().length + FLEETS.length - 2; // all that can come up once, without Eagle Rearm, which is not in every round, and the replacements come as needed
 const FOUR = ['Fibi', 'Axeboy', 'Firo-Argent', 'UncleBob'];
 const orders: Orders = { goal: 'factory', squad: FOUR };
-const call = (m: Mission, score: number | null, right = true, diver = FOUR[0], hit: string[] = []) => m.report({ diver, asked: m.down ? 'reinforce' : 'airstrike', sent: right ? (m.down ? 'reinforce' : 'airstrike') : 'eat', right, score }, hit);
+const call = (m: Mission, score: number | null, diver = FOUR[0], hit: string[] = []) => m.report({ diver, sent: m.down ? 'reinforce' : 'airstrike', score }, hit);
 const go = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 60; i++) g.advance(1 / 60); };
 /** Answers without a mini-game, with this score. */
 function answer(g: Game, score: number, pick = g.active.stratagemId): void {
@@ -40,10 +40,10 @@ describe('a mission', () => {
     const [poor, fine, best] = [0.3, 0.6, 1].map((s) => { const m = new Mission(orders, 1); call(m, s); return m.progress; });
     expect(poor).toBeLessThan(fine); expect(fine).toBeLessThan(best);
     const m = new Mission(orders, 1); let was = 0;
-    for (let i = 0; i < 60; i++) { call(m, (i % 5) / 4, i % 3 > 0, FOUR[i % 4]); expect(m.progress).toBeGreaterThanOrEqual(was); was = m.progress; }
+    for (let i = 0; i < 60; i++) { call(m, (i % 5) / 4, FOUR[i % 4]); expect(m.progress).toBeGreaterThanOrEqual(was); was = m.progress; }
   });
   it('gets further with a Hellbomb than with confetti', () => {
-    const [bomb, strike, paper] = ['hellbomb', 'airstrike', 'confetti'].map((id) => { const m = new Mission(orders, 1); m.report({ diver: FOUR[0], asked: id, sent: id, right: true, score: 0.9 }); return m.progress; });
+    const [bomb, strike, paper] = ['hellbomb', 'airstrike', 'confetti'].map((id) => { const m = new Mission(orders, 1); m.report({ diver: FOUR[0], sent: id, score: 0.9 }); return m.progress; });
     expect(bomb).toBeGreaterThan(strike); expect(strike).toBeGreaterThan(paper);
     for (const id of Object.keys(GEAR)) expect(byId.has(id)).toBe(true);
     const all = STRATAGEMS.filter((q) => q.id !== 'reinforce').map((q) => (GEAR[q.id] ?? LIGHT)[0]); expect(Math.abs(all.reduce((a, b) => a + b) / all.length - 1)).toBeLessThan(0.1); // or a mission gets shorter
@@ -59,19 +59,18 @@ describe('a mission', () => {
     while (!m.reached) { const { step } = call(m, 0.9); if (step !== null) steps.push(step); }
     expect(steps).toEqual([0, 1, 2]);
   });
-  it.each([['the wrong thing', 'wrong', FOUR[1]], ['a strike on their heads', 'hit', FOUR[2]], ['a job gone badly', 'poor', FOUR[1]]] as const)('loses a diver to %s, and goes nowhere until there is a new one', (_n, why, who) => {
+  it.each([['a strike on their heads', 'hit', FOUR[2]], ['a job gone badly', 'poor', FOUR[1]]] as const)('loses a diver to %s, and goes nowhere until there is a new one', (_n, why, who) => {
     const m = new Mission(orders, 1);
-    const move = call(m, why === 'poor' ? 0.1 : 0.7, why !== 'wrong', FOUR[1], why === 'hit' ? [FOUR[2], FOUR[3]] : []);
+    const move = call(m, why === 'poor' ? 0.1 : 0.7, FOUR[1], why === 'hit' ? [FOUR[2], FOUR[3]] : []);
     expect(move).toMatchObject({ down: who, why }); expect(m.down).toBe(who);
     const { progress } = m;
-    call(m, 0.9, false); expect(m.down).toBe(who); // not that either
     expect(call(m, 0.9).back).toBe(who);
     expect(m).toMatchObject({ down: null, sent: 1, progress });
     call(m, 0.9); expect(m.progress).toBeGreaterThan(progress);
   });
   it('nobody goes down on the call that finishes it', () => {
     const m = new Mission(orders, 1); m.progress = 0.99;
-    expect(call(m, 0.9, true, FOUR[0], [FOUR[1]])).toMatchObject({ to: 1, down: null, step: 2 });
+    expect(call(m, 0.9, FOUR[0], [FOUR[1]])).toMatchObject({ to: 1, down: null, step: 2 });
   });
   it('sometimes loses one to the bots near the end, and at most once', () => {
     let hit = 0;
@@ -99,9 +98,18 @@ describe('a mission in a shift', () => {
       }
     }
   });
+  it('a wrong pick sends nothing and costs nobody: the same call is still there', () => {
+    const g = new Game('standard', 2, orders), { active } = g, wrong = active.stratagemId === 'laser' ? 'eat' : 'laser', said: GameEvent[] = [];
+    g.onEvent = (e) => said.push(e);
+    g.arrow(byId.get(active.stratagemId)!.code[0]); g.lock(wrong); go(g, 3);
+    expect(said).toEqual(['arrow', 'locked-wrong', 'computer-back']); expect(g.away).toBe(false); expect(g.drops).toEqual([]); expect(g.lastPay).toBeNull();
+    expect(g.active).toBe(active); expect(active.entered).toHaveLength(1);
+    expect(g.mission).toMatchObject({ progress: 0, down: null, deeds: [], wrong: 1 });
+    expect(Mission.resume(g.mission.keep(), 1).wrong).toBe(1);
+  });
   it('after a mistake the next call is for a replacement, for whoever is down', () => {
     const g = new Game('standard', 2, orders), first = g.active.diver;
-    answer(g, 0.9, g.active.stratagemId === 'eat' ? 'laser' : 'eat');
+    answer(g, 0.05);
     expect(g.mission.down).toBe(first); expect(g.active.stratagemId).toBe('reinforce');
     g.lock('reinforce');
     expect(g.clone!.fallen).toBe(first);
@@ -169,11 +177,11 @@ describe('a mission in a shift', () => {
 });
 
 describe('mission levels', () => {
-  const at = (level: number, sent: string, score = 0.9) => { const m = new Mission({ ...orders, level }, 1); return { m, move: m.report({ diver: FOUR[0], asked: sent, sent, right: true, score }) }; };
+  const at = (level: number, sent: string, score = 0.9) => { const m = new Mission({ ...orders, level }, 1); return { m, move: m.report({ diver: FOUR[0], sent, score }) }; };
   /** Calls until it is done, and how many of them had to be replaced, with this in their hands. */
   const whole = (level: number, kit: string[], score = 0.8) => {
     let calls = 0, sent = 0;
-    for (let seed = 0; seed < 120; seed++) for (const m = new Mission({ ...orders, level }, seed); !m.reached; calls++) { const s = m.down ? 'reinforce' : kit[calls % kit.length]; if (m.down) sent++; m.report({ diver: FOUR[calls % 4], asked: s, sent: s, right: true, score }); }
+    for (let seed = 0; seed < 120; seed++) for (const m = new Mission({ ...orders, level }, seed); !m.reached; calls++) { const s = m.down ? 'reinforce' : kit[calls % kit.length]; if (m.down) sent++; m.report({ diver: FOUR[calls % 4], sent: s, score }); }
     return { calls: calls / 120, sent: sent / 120 };
   };
   const light = ['machinegun', 'strafing', 'precision', 'sentry'], heavy = ['bomb500', 'laser', 'barrage380', 'mech'];
@@ -220,7 +228,7 @@ describe('mission levels', () => {
 
 describe('the way home', () => {
   const back = (deeds: Mission['deeds'], waited: number | null = 120) => new LiftRun('standard', 3, { squad: FOUR, deeds }, waited === null ? null : { waited });
-  const deed = (diver: string, sent: string, score: number, down: string | null = null) => ({ diver, asked: sent, sent, score, right: true, down, why: down ? 'hit' as const : null });
+  const deed = (diver: string, sent: string, score: number, down: string | null = null) => ({ diver, sent, score, down, why: down ? 'hit' as const : null });
   it('everybody has one thing to say, the best first, and only one talks about being replaced', () => {
     const run = back([deed(FOUR[0], 'mech', 0.6), deed(FOUR[1], 'bomb500', 1), deed(FOUR[0], 'cluster', 0.8, FOUR[2]), deed(FOUR[1], 'gas', 0.7, FOUR[3])]);
     expect(run.tales.map((t) => t.diver).sort()).toEqual([...FOUR].sort());
@@ -231,7 +239,7 @@ describe('the way home', () => {
   it('every stratagem has a diver who tells about it, and everybody has words for everything else', () => {
     for (const s of STRATAGEMS) if (s.id !== 'reinforce') expect(telling({ diver: TELLS[s.id], about: 'saved', deed: deed('Almo', s.id, 1), why: null }, 5).text, s.id).toBeTruthy();
     for (const diver of SQUAD) for (const n of [0, 1, 2 ** 31]) {
-      for (const why of ['wrong', 'hit', 'poor', 'light', 'ambush'] as const) expect(telling({ diver, about: 'down', deed: null, why }, n).text).toBeTruthy();
+      for (const why of ['hit', 'poor', 'light', 'ambush'] as const) expect(telling({ diver, about: 'down', deed: null, why }, n).text).toBeTruthy();
       for (const about of ['frank', 'plain'] as const) expect(telling({ diver, about, deed: null, why: null }, n).text).toBeTruthy();
     }
   });

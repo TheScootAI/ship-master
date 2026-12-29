@@ -5,12 +5,13 @@ import { RearmRun } from '../src/game/rearm';
 import { SHOP, WITH_EAGLE, bringsRearm, kitOf, offer } from '../src/game/shop';
 import { STRATAGEMS, byId, colorOf } from '../src/game/stratagems';
 import { endless } from './endless';
+import { send } from './drive';
 
 const LEVELS = Object.keys(REARM) as DifficultyId[], FLIERS = STRATAGEMS.filter((s) => /^Eagle (?!Rearm)/.test(s.name)).map((s) => s.id);
 const go = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 60; i++) g.advance(1 / 60); };
 /** Answers with this stratagem, and its mini-game is over at once: this is about what is called for. */
 function call(g: Game, id: string): void {
-  g.lock(id);
+  send(g, id);
   Object.assign(g, { run: null, load: null, cart: null, drill: null, rearm: null, wire: null, mines: null, clone: null, pack: null, pedal: null, stink: null, race: null, confetti: null, stash: null, flyby: null, core: null, fluid: null, spin: null, fold: null, fling: null, sheet: null, waiting: null, unpaid: null, errorLeft: 0 });
 }
 const asking = (id: string) => { const g = endless('standard', 3); g.active.stratagemId = id; return g; };
@@ -27,7 +28,7 @@ describe('Eagle Rearm', () => {
     s.code.forEach((a) => g.arrow(a));
     expect(g.active.decodedId).toBe('rearm');
     const { id } = g.active;
-    g.lock('rearm');
+    send(g, 'rearm');
     expect(g.rearm).not.toBeNull();
     g.onEvent = (e) => said.push(e);
     for (const w of g.rearm!.order) w.in = w.loads;
@@ -45,7 +46,7 @@ describe('Eagle Rearm', () => {
       const g = new Game('standard', 3);
       g.mission.down = null;
       g.active.stratagemId = 'rearm';
-      g.lock('rearm');
+      send(g, 'rearm');
       if (well) for (const w of g.rearm!.order) w.in = w.loads;
       while (g.rearm) g.advance(1 / 60);
       expect(g.mission.progress).toBeGreaterThan(0);
@@ -64,7 +65,7 @@ describe('Eagle Rearm', () => {
   it('asks for what she dropped since the last time, and nobody has to send for her', () => {
     const g = endless('standard', 3);
     for (const id of ['airstrike', 'laser', 'bomb500', 'laser', 'laser']) { call(g, id); go(g, 6); expect(g.rearm).toBeNull(); }
-    g.lock('rearm');
+    send(g, 'rearm');
     expect(g.rearm!.order.slice(0, 2).map((w) => w.kind)).toEqual(['airstrike', 'heavy']);
     call(g, 'laser'); g.rearm = null;
     expect(g.spent).toEqual([]);
@@ -73,7 +74,7 @@ describe('Eagle Rearm', () => {
     const g = endless('standard', 3);
     call(g, 'airstrike');
     const back = Game.resume(JSON.parse(JSON.stringify(g.keep())), 99);
-    back.lock('rearm');
+    send(back, 'rearm');
     expect(back.rearm!.order[0].kind).toBe('airstrike');
   });
 });

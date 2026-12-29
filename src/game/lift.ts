@@ -28,7 +28,7 @@ export function tales(mission: Pick<Mission, 'squad' | 'deeds'>, flight: Pick<Fl
   const fallen = squad.filter((d) => deeds.some((q) => q.down === d)), joker = fallen.length ? fallen[rng.int(fallen.length)] : null; // one of them talks about it, and that is enough
   let frank = !!flight;
   for (const diver of squad) {
-    const own = deeds.filter((d) => TELLS[d.sent] === diver && d.right && d.score >= GOOD).sort((a, b) => b.score - a.score)[0];
+    const own = deeds.filter((d) => TELLS[d.sent] === diver && d.score >= GOOD).sort((a, b) => b.score - a.score)[0];
     if (diver === joker) out.push({ diver, about: 'down', deed: deeds.find((d) => d.down === diver)!, why: deeds.find((d) => d.down === diver)!.why });
     else if (own) out.push({ diver, about: 'saved', deed: own, why: null });
     else if (frank) { frank = false; out.push({ diver, about: 'frank', deed: null, why: null }); }
