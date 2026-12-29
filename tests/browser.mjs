@@ -2731,6 +2731,8 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   await page.screenshot({ path: `${name}-rich.png` });
   assert.equal(await page.locator('[data-shop] i').innerText(), 'New', 'no word of what is for sale now');
   await page.locator('[data-shop]').tap(); await wait(300);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.shop [data-item], .shop [data-item] b')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)), [], 'a price does not fit');
+  await page.locator('[data-item=maelstrom]').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${name}-dear.png` });
   await page.locator('[data-item=laser]').scrollIntoViewIfNeeded(); await page.locator('[data-item=laser]').tap();
   assert.equal(await page.locator('.buy').count(), 0, 'level 6 is not open');
   assert.match(await page.locator('.deal .locked').innerText(), /Finish level 5 first/);
