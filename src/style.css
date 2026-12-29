@@ -803,7 +803,7 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 
 /* The time limits on the Codes screen: a name for the row, and then the three. */
 .levels { grid-template-columns: auto repeat(3, minmax(0, 1fr)); align-items: center; } .levels > span { padding: 0 10px 0 12px; font-size: 15px; color: var(--bone); }
-.aside i, .to-shop i, .face .new { margin-left: 7px; padding: 2px 6px 3px; font-style: normal; font-size: 13px; line-height: 1; font-weight: 700; color: #1b1805; background: var(--lit); }
+.aside i, .to-shop i, .face .new { margin-left: 7px; padding: 2px 6px 3px; font-style: normal; font-size: 13px; line-height: 1; font-weight: 700; color: #1b1805; background: var(--lit); } .to-shop i { position: absolute; top: -6px; right: 0; color: var(--lit); background: #17150a; border: 1px solid var(--lit); }
 .face { position: relative; } .face .new { position: absolute; top: -7px; right: -7px; box-shadow: 0 0 0 2px #0a0c0d; }
 .pick svg { width: 21px; height: 21px; fill: var(--mid); }
 .aside { flex-wrap: wrap; } .aside [data-shop] { flex: 1 0 calc(100% - 28px); margin: 0 14px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 18px; min-height: 48px; color: var(--lit); border: 1px solid var(--mid); } .aside .slip-mark { width: 18px; height: 18px; }
@@ -811,7 +811,8 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 @media (hover: none) { .center:not(.lit) .face { box-shadow: inset 0 1px 0 #fff5, inset 0 -4px 0 #0005; } }
 /* Behind the menu the console has nothing to say yet, and no buttons that are on the menu too. */
 main:has(.sheet.start) > :is(header, .requests, .chip), main:has(.sheet.start) header button { visibility: hidden; }
-.ways { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px; } .to-shop { display: flex; align-items: center; justify-content: center; padding: 0 6px; font-size: 17px; font-weight: 700; color: var(--lit); border: 1px solid var(--mid); }
+.ways { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px; } .ways button { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 52px; padding: 0 4px; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.ways .bright { color: #1b1805; background: var(--lit); } .ways .plain { color: var(--lit); border: 1px solid var(--mid); } .ways .on svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: square; }
 .level.begin { text-align: center; }
 
 /* The shop: every stratagem on the shelf of its level, and the one in your hand below. */
@@ -848,8 +849,7 @@ main:has(.sheet.start) > :is(header, .requests, .chip), main:has(.sheet.start) h
   .debrief .opens { display: none; } .sheet:is(.start, .debrief) .card { gap: 7px; padding: 14px 16px; } .sheet:is(.start, .debrief) h2 { font-size: 30px; white-space: nowrap; }
   .start .card > p { font-size: 15px; line-height: 1.24; } .aside { margin-inline: -10px; } .aside [data-shop] { flex-basis: calc(100% - 20px); margin: 0 10px; font-size: 16px; min-height: 44px; } .pick { grid-template-columns: 46px minmax(0, 1fr) 46px; } .aside button { padding: 0 8px; font-size: 15px; white-space: nowrap; } .debrief dl > div { padding-block: 5px; }
 }
-/* On the report the word sits on the corner of the button, so the name keeps its room. */
-.pick p { text-wrap: balance; } .to-shop { position: relative; } .to-shop i { position: absolute; top: -9px; right: 0; box-shadow: 0 0 0 2px #17150a; }
+.pick p { text-wrap: balance; } .ways button { font-size: 16px; }
 
 /* Going home: the squad on the radio, a code that is new every time, and the phone to the hangar where the pad was. */
 .console > .onair { --c: 255 84 90; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 3px 10px 3px 4px; color: #fff; background: linear-gradient(90deg, rgb(var(--c) / .32), #0a0d0dd9 46%), #0a0d0d; border-left: 4px solid rgb(var(--c)); animation: onair .3s ease-out; }

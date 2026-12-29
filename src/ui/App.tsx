@@ -65,7 +65,7 @@ import { partied } from './confetti';
 import { DropView } from './DropView';
 import { GOALS, GOAL_IDS, asLevel, type GoalId, type Orders } from '../game/mission';
 import { LANDING, draw, land } from '../game/squad';
-import { SHOP, asOwned, forSale, kitOf, paceOf } from '../game/shop';
+import { SHOP, asOwned, forSale, kitOf, offer, paceOf } from '../game/shop';
 import { Debrief } from './Debrief';
 import { LevelPick } from './LevelPick';
 import { Lesson, learned, lessonOf, taughtBefore } from './Lesson';
@@ -685,7 +685,7 @@ export function App() {
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
         <div className={`sheet ${sheet}${ftl && sheet === 'start' && !opened.current ? ' landing' : ''}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : sheet === 'shop' ? 'Stratagems' : sheet === 'debrief' ? 'Mission done' : 'Ship Master'}>
-          {sheet === 'debrief' ? <Debrief game={game} purse={saved.slips} level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} news={news} onShop={openShop} onNext={next} /> : sheet === 'shop' ? (
+          {sheet === 'debrief' ? <Debrief game={game} purse={saved.slips} level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} news={news} complete={Object.keys(SHOP).every((id) => offer(id, saved.owned, saved.open, saved.slips) === 'owned')} onShop={openShop} onNext={next} /> : sheet === 'shop' ? (
             <Shop slips={purse} owned={saved.owned} open={saved.open} game={practice.current ? game : null} played={practice.current ? played.current : null} canPlay={!!stage}
               back={shift ? 'Done' : 'Back to the menu'} onBack={leaveCodes} onTry={rehearse} onBuy={buy} />
           ) : sheet === 'codes' ? (
@@ -705,7 +705,7 @@ export function App() {
                 <button type="button" className={sheet === 'start' ? 'go begin' : 'level begin'} onClick={() => (sheet === 'paused' && game.mission.progress > 0 && !sure ? setSure(true) : begin())}><b>{sheet === 'start' ? 'Man your console' : sure ? 'Tap again to give this one up' : `Leave, and start level ${saved.mission}`}</b></button>
               </>}
               {sheet === 'start' && <div className="aside">
-                <button type="button" data-shop onClick={openShop}><SlipMark />Get stratagems{news && <i>New</i>}</button>
+                <button type="button" data-shop onClick={openShop}><SlipMark />Buy stratagems{news && <i>New</i>}</button>
                 <button type="button" data-codes onClick={openCodes}>Codes</button>
                 <button type="button" data-sound aria-pressed={!saved.mute} onClick={sound}>{saved.mute ? 'Sound off' : 'Sound on'}</button>
               </div>}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Game } from '../game/game';
 import { byId } from '../game/stratagems';
 import { LiftRun } from '../game/lift';
+import { squadPods } from '../scene/pods';
 import { Stage, placesFor, type Place } from '../scene/stage';
 
 const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at 30 frames a second
@@ -135,7 +136,7 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
           ...g.drops.map((d) => ({ id: d.requestId + g.seed, beam: d.beam, x: d.x, active: true })),
         ]);
         if (!four) fourAt = 0; else fourAt ||= now;
-        const next = four ? [0.38, 0.56, 0.3, 0.66].map((x, i) => ({ id: -1 - i, color: 'yellow' as const, x, fall: (now - fourAt) / 1000 / 3 - i * 0.13 })).filter((q) => q.fall >= 0 && q.fall < 1) : [];
+        const next = four ? squadPods((now - fourAt) / 1000) : [];
         s.room.setPods([...next, ...g.drops.map((d) => ({
           id: d.requestId + g.seed, color: byId.get(d.stratagemId)!.pod!, x: d.x, fall: (g.seconds - d.launchedAt) / (d.landsAt - d.launchedAt),
         }))], still);

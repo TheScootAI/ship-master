@@ -57,13 +57,14 @@ import { BastionRun, BreakthroughRun, MaelstromRun, EmancipatorRun, FrvRun, Inci
 import { gunner, deliver, pilot } from './pilot';
 import { tuneIn } from './tuner';
 import { CARGO, DOGS, MINE_PODS, type CargoId, type DogId, type DifficultyId, type MineKind, type MortarKind } from '../src/game/config';
+import { squadPods } from '../src/scene/pods';
 import { Stage } from '../src/scene/stage';
 import { FrankRun } from '../src/game/frank';
 import { WireRun } from '../src/game/wire';
 import { drive, mind } from './drive';
 import { Hand } from './wire';
 
-interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'rearm' | 'wire' | MineKind | 'clone' | 'pack' | 'pedal' | 'stink' | 'stash' | 'flyby' | 'core' | 'fluid' | 'spin' | 'fold' | 'fling' | MortarKind | DogId | 'confetti' | 'frank' | 'lift' | 'dock' | 'drop' | 'bridge'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; /** When the shell of confetti goes, in parts of the green. */ at?: number; /** Eagle-1 does nothing else. */ only?: Figure; after?: boolean; light?: boolean; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'rearm' | 'wire' | MineKind | 'clone' | 'pack' | 'pedal' | 'stink' | 'stash' | 'flyby' | 'core' | 'fluid' | 'spin' | 'fold' | 'fling' | MortarKind | DogId | 'confetti' | 'frank' | 'lift' | 'dock' | 'drop' | 'bridge' | 'squad'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; /** When the shell of confetti goes, in parts of the green. */ at?: number; /** Eagle-1 does nothing else. */ only?: Figure; after?: boolean; light?: boolean; leave?: boolean }
 
 let stage: Stage | null = null;
 let mood: Shot['steer'] = 'auto';
@@ -194,6 +195,12 @@ async function shoot(s: Shot): Promise<string[]> {
     stage.room.visit(s.level);
     stage.room.setBeams([{ id: 1, beam: 'red', x: 0.3, active: true }, { id: 2, beam: 'blue', x: 0.75, active: false }]);
     for (const t of s.times) { stage.draw(0, false, false, null); for (let i = 0, n = 6; i < n; i++) { await new Promise(requestAnimationFrame); stage.draw((t - (shots.length ? s.times[shots.length - 1] : 0)) / n, false, false, null); } shots.push(canvas.toDataURL('image/png')); }
+    return shots;
+  }
+  if (s.strike === 'squad') { // the pods of a new mission from your seat. The level is the biome here
+    const shots: string[] = [], frame = () => new Promise(requestAnimationFrame);
+    stage.room.visit(s.level); stage.draw(0, true, false, null); await frame();
+    for (const t of s.times) { stage.room.setPods(squadPods(t), true); stage.draw(0, true, false, null); await frame(); stage.draw(0, true, false, null); shots.push(canvas.toDataURL('image/png')); }
     return shots;
   }
   if (s.strike === 'drop') { // the level is the biome here

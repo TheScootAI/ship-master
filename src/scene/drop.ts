@@ -24,7 +24,7 @@ const lerp = T.MathUtils.lerp;
 /** When each shot starts, in seconds. The first, `0`, is still on the bridge. */
 export const SHOTS = { ship: 1.9, burn: 4.75, brake: 9.4, fins: 10.9, hit: 12.9, dark: 13.7, end: 14.1 };
 /** When each of the four pods leaves the ship. */
-export const LEAVES = [2.7, 2.92, 3.1, 3.34];
+export const LEAVES = [2.7, 2.79, 2.9, 2.98];
 
 // The landing zone.
 const SIZE = 1700, INNER = 190;
@@ -381,7 +381,7 @@ export class Drop {
     this.falling.forEach((c, i) => {
       const s = t - (LEAVES[i] - SHOTS.ship), from = new T.Vector3(...SLOTS[i]).applyMatrix4(this.hull.matrixWorld), away = Math.max(0, s);
       c.group.visible = s > 0;
-      c.group.position.set(from.x + away * 0.12 * (i - 1.5), from.y - 1.2 - 13 * away - 6 * away * away, from.z + (i - 1.5) * 0.4);
+      c.group.position.set(from.x, from.y - 0.2 - 13 * away - 6 * away * away, from.z); // straight down, each on its own line
       c.group.scale.setScalar(0.3); c.heat.value = smooth(0, 0.5, s);
       c.tail.scale.y = 0.15 + 0.85 * smooth(0, 0.9, s);
     });
