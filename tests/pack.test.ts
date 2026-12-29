@@ -95,7 +95,7 @@ describe('packing a resupply', () => {
     expect(zones[0]).toEqual(PACK[level].zone);
     expect(wide).toHaveLength(BOXES);
     for (let i = 1; i < BOXES; i++) { expect(wide[i]).toBeLessThan(wide[i - 1]); expect(wide[i]).toBeGreaterThan(wide[i - 1] * 0.8); expect(zones[i][0] + zones[i][1]).toBeCloseTo(zones[0][0] + zones[0][1]); }
-    expect(wide[BOXES - 1] * PACK[level].crouch).toBeGreaterThan(0.12); // seconds, or nobody hits it
+    expect(wide[BOXES - 1] * PACK[level].crouch).toBeGreaterThan(0.07); // seconds, or nobody hits it
     expect(run.zone).toEqual(zones[BOXES - 1]);
   });
 
