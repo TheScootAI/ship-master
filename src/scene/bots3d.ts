@@ -1,7 +1,8 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, cameraPosition, normalWorld, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, normalWorld, positionLocal, positionWorld, smoothstep, texture, uniform, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mottle } from './daylight';
 import type { BotKind } from '../game/skirmish';
 import { Rng } from '../game/rng';
 
@@ -32,7 +33,8 @@ export function hotMaterial(): T.MeshBasicNodeMaterial {
   hot = new T.MeshBasicNodeMaterial();
   hot.colorNode = Fn(() => {
     const part = attribute<'float'>('temp', 'float'), to = cameraPosition.sub(positionWorld).normalize(), rim = normalWorld.dot(to).clamp(0, 1);
-    const heat = part.clamp(0, 1.15).mul(0.55).add(0.62).add(smoothstep(1.25, 1.5, part).mul(1.1));
+    const spots = texture(mottle, positionLocal.xz.add(positionLocal.y.mul(0.6)).div(3.1)).r.mul(0.7).add(0.65); // no plate is warm all over
+    const heat = part.clamp(0, 1.15).pow(1.6).mul(0.86).add(0.24).mul(spots).add(smoothstep(1.2, 1.5, part).mul(1.3));
     const sun = normalWorld.dot(sunward).mul(0.34).add(0.74), lines = smoothstep(0.05, 0.7, rim).mul(0.68).add(0.32); // dark edges, so one plate stands out from the next
     return vec3(heat.mul(sun).mul(lines));
   })();

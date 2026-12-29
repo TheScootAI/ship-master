@@ -5,7 +5,7 @@ import { COMES, LANDS, LOADS, RISES, TOLD, WRONG, type Filling, type Shell, type
 import type { Point } from '../game/parts';
 import { reflections } from './contact';
 import { Face, Person } from './crew';
-import { Puffs, SHELL, Sheep, ShellModel, Spill, ball, bare, bend, chance, cobweb, dusty, hearts, pants, plain, sock } from './fillings';
+import { Puffs, SHELL, Sheep, ShellModel, Spill, ball, bare, bend, chance, cobweb, dusty, fluffy, hearts, pants, plain, sock } from './fillings';
 import { block, patches, stencil } from './gear';
 import { LandingPicture } from './landing';
 import { smooth } from './planet';
@@ -228,7 +228,7 @@ export class SmokeRoom {
     this.sheep.group.position.set(0.36, top, 0.72); this.sheep.group.rotation.y = -0.35; this.sheep.group.scale.setScalar(0.86); scene.add(this.sheep.group);
     keep('sheep', this.sheep.group);
     // Cotton candy: the beard was in the way.
-    const fluff = group(head), pink = plain(0xf79cc4); this.add([ball(0.06, 0.03, 0.235, -0.02, 1.2, 0.7, 1), ball(0.042, -0.05, 0.226, 0.01), ball(0.04, 0.0, 0.265, 0.0), ball(0.032, 0.09, 0.215, 0.02)], pink, fluff);
+    const fluff = group(head), pink = fluffy(0xffa3cb); this.add([ball(0.06, 0.03, 0.235, -0.02, 1.2, 0.7, 1), ball(0.042, -0.05, 0.226, 0.01), ball(0.04, 0.0, 0.265, 0.0), ball(0.032, 0.09, 0.215, 0.02)], pink, fluff);
     const blob = group(scene); this.add([[0.3, 0.82, 0.1], [0.42, 0.76, 0.075], [0.2, 0.76, 0.07], [0.34, 0.7, 0.08], [-0.05, 0.92, 0.05]].map(([x, z, r]) => ball(r, x, top + r * 0.5, z, 1.1, 0.8, 1)), pink, blob);
     keep('candy', fluff, blob);
   }

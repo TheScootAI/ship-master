@@ -29,9 +29,13 @@ export class Wildfire {
       const body = edge(1.3, 0.5).add(edge(-0.5, 1.3)).add(edge(-1.3, -0.5)).add(edge(0.5, -1.3)).div(4);
       const fuel = smoothstep(0.1, 0.62, body.add(lump.sub(0.5).mul(0.8)).add(lick.sub(0.5).mul(0.4))).mul(smoothstep(0.02, 0.3, body));
       const hot = lump.mul(1.5).add(lick.sub(0.5).mul(0.8)).add(push.x.mul(1.1)).sub(0.52).mul(fuel);
+      // Where the fuel is nearly gone the flames open up, and the ground glows between them.
+      const gap = smoothstep(0.46, 0.3, texture(mottle, at.add(wind.mul(0.22)).div(23)).r.mul(0.6).add(big.b.mul(0.4))).mul(fuel), spark = smoothstep(0.8, 0.95, texture(mottle, at.div(1.9).add(quick.mul(0.12))).g).mul(texture(mottle, at.div(7).add(time.mul(0.11))).r);
       const color = mix(vec3(0.3, 0.03, 0.006), mix(vec3(1.25, 0.27, 0.022), vec3(2, 1.05, 0.34), smoothstep(0.7, 1.1, hot)), smoothstep(0.26, 0.66, hot));
-      const cover = fuel.mul(0.8); // it hides most of the ground, or a pale road would shine through
-      return vec4(color.mul(smoothstep(0.08, 0.42, hot)).add(vec3(0.13, 0.018, 0.003).mul(fuel)).div(cover.max(0.01)), cover);
+      // It lights the ground well beyond its edge.
+      const wide = edge(4.5, 1.5).add(edge(-1.5, 4.5)).add(edge(-4.5, -1.5)).add(edge(1.5, -4.5)).div(4), light = wide.mul(fuel.oneMinus()).mul(lick.mul(0.5).add(0.6));
+      const cover = fuel.mul(gap.mul(-0.55).add(0.8)).max(light.mul(0.16)); // it hides most of the ground, or a pale road would shine through
+      return vec4(color.mul(smoothstep(0.08, 0.42, hot)).mul(gap.mul(-0.8).add(1)).add(vec3(0.13, 0.018, 0.003).mul(fuel)).add(vec3(2.2, 0.55, 0.06).mul(spark).mul(fuel)).add(vec3(0.2, 0.052, 0.008).mul(light)).div(cover.max(0.01)), cover);
     })();
     this.mesh = new T.Mesh(new T.PlaneGeometry(CELLS, CELLS, CELLS, CELLS).rotateX(-Math.PI / 2), m);
     this.mesh.frustumCulled = false;

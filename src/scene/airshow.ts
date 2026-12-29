@@ -72,7 +72,7 @@ class Band {
         const k = i * 2 + s, m = s ? 1 : -1;
         pos[k * 3] = p[0] + out.x * w * m; pos[k * 3 + 1] = p[1] + out.y * w * m; pos[k * 3 + 2] = p[2] + out.z * w * m;
         side[k * 3] = out.x; side[k * 3 + 1] = out.y; side[k * 3 + 2] = out.z;
-        info[k * 4] = m; info[k * 4 + 1] = p[3]; info[k * 4 + 2] = along; info[k * 4 + 3] = p[4] * smooth(0.04, 0.2, broad);
+        info[k * 4] = m; info[k * 4 + 1] = p[3]; info[k * 4 + 2] = along; info[k * 4 + 3] = p[4] * smooth(0.05, 0.4, broad);
       }
     }
     const g = this.mesh.geometry; g.setDrawRange(0, Math.max(0, n - 1) * 6);
@@ -84,10 +84,10 @@ class Band {
 const smoke = (color: number[], life: number, much: number): T.Material => {
   const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false }), i = attribute<'vec4'>('info', 'vec4'), across = i.x, age = i.y, own = vec3(color[0], color[1], color[2]);
   const old = age.div(life).clamp(0, 1), q = vec2(i.z.mul(0.043), across.mul(0.1).mul(old.add(0.5)).add(color[2] * 0.37)), puff = texture(mottle, q).r.mul(0.55).add(texture(mottle, q.mul(vec2(2.6, 2.2))).g.mul(0.45)), round = across.mul(across).oneMinus().max(0).sqrt();
-  const ragged = across.abs().add(puff.sub(0.5).mul(old.mul(2.1).add(0.35))), sun = attribute<'vec3'>('side', 'vec3').dot(vec3(SUN.x, SUN.y, SUN.z)).mul(across).add(round.mul(0.62)).add(puff.sub(0.5).mul(0.9)).clamp(0, 1);
+  const ragged = across.abs().add(puff.sub(0.5).mul(old.mul(2.6).add(0.75))), sun = attribute<'vec3'>('side', 'vec3').dot(vec3(SUN.x, SUN.y, SUN.z)).mul(across).add(round.mul(0.62)).add(puff.sub(0.5).mul(0.9)).clamp(0, 1);
   const pale = mix(own, vec3(0.9, 0.93, 1), old.mul(0.22));
   m.colorNode = pale.mul(mix(vec3(0.42, 0.5, 0.66), vec3(1.22, 1.17, 1.06), sun)).add(own.mul(0.06));
-  m.opacityNode = smoothstep(0.98, 0.42, ragged).mul(smoothstep(1, 0.5, old)).mul(old.mul(0.5).oneMinus()).mul(i.w).mul(much);
+  m.opacityNode = smoothstep(0.98, 0.18, ragged).mul(smoothstep(1, 0.5, old)).mul(old.mul(0.5).oneMinus()).mul(i.w).mul(much);
   return m;
 };
 /** Soft round things that always face you: dust, and the light of a flare. */
@@ -264,7 +264,7 @@ export class Airshow {
     const stale = run.begunAt === null ? 1 : 1 - 0.68 * smooth(0, 0.7, t - run.begunAt); // a new figure gets the sky
     this.trails.forEach((band, i) => {
       const tip = TIPS[i], v = new T.Vector3();
-      band.lay(this.flown.map((f) => { v.copy(tip).multiplyScalar(SIZE).applyQuaternion(f.turn).add(f.at); const age = t - f.time; return [v.x + age * 0.35, v.y + age * 0.12, v.z, age, f.much * smooth(0, 0.05, age) * (f.time < run.begunAt! ? stale : 1)]; }), camera.position, (age) => (i === 1 ? 0.34 : 0.2) + 0.95 * (1 - Math.exp(-age * 0.8)), Math.floor((this.flown[0]?.time ?? 0) * 60) * 0.4);
+      band.lay(this.flown.map((f) => { v.copy(tip).multiplyScalar(SIZE).applyQuaternion(f.turn).add(f.at); const age = t - f.time; return [v.x + age * 0.35, v.y + age * 0.12, v.z, age, f.much * smooth(0, 0.05, age) * (run.begunAt === null ? 1 : stale + (1 - stale) * smooth(-0.3, 0.25, f.time - run.begunAt))]; }), camera.position, (age) => (i === 1 ? 0.34 : 0.2) + 1.5 * (1 - Math.exp(-age * 0.75)), Math.floor((this.flown[0]?.time ?? 0) * 60) * 0.4);
     });
 
     this.poseShow(run, t, at);
