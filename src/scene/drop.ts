@@ -4,7 +4,8 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { Rng } from '../game/rng';
 import { LANDING } from '../game/squad';
 import { mottle } from './daylight';
-import { JETS, SLOTS, destroyer } from './destroyer';
+import { JETS, SLOTS, destroyer, nameplate } from './destroyer';
+import { SHIP } from '../game/squad';
 import { bar, block, join, tube, type Skin } from './pelican';
 import { LOOKS, smooth, type Look } from './planet';
 
@@ -25,13 +26,15 @@ type Vec3 = T.Node<'vec3'>;
 const lerp = T.MathUtils.lerp;
 const noise = (at: Vec2) => texture(mottle, at);
 /** Added to what is behind it, and with alpha also covering it: fire and smoke in one. */
-const fiery = (m: T.MeshBasicNodeMaterial) => Object.assign(m, { transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor });
+export const fiery = (m: T.MeshBasicNodeMaterial) => Object.assign(m, { transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor });
 const linear = ([r, g, b]: readonly number[], k = 1) => { const c = new T.Color().setRGB(r / 255, g / 255, b / 255, T.SRGBColorSpace); return new T.Vector3(c.r * k, c.g * k, c.b * k); };
 
 /** What the planet looks like, for every material in here. */
 const world = { low: uniform(new T.Vector3()), high: uniform(new T.Vector3()), cloud: uniform(new T.Vector3()), air: uniform(new T.Vector3()), clouds: uniform(1), lava: uniform(0) };
 /** How high we are, in planets; which way the sun is; how far the ground has gone by; and how bright the dust in space is. */
 const alt = uniform(0.1), sun = uniform(new T.Vector3(0, 0.1, -1)), gone = uniform(0), nebula = uniform(0), fires = uniform(1), clock = uniform(0), deck = uniform(0), dim = uniform(1);
+/** What space looks like where there is nothing. */
+const EMPTY = new T.Vector3(0.0025, 0.0035, 0.005), empty = uniform(EMPTY.clone());
 const SUN_SHIP = new T.Vector3(-0.5, 0.62, 0.6).normalize();
 
 /** Space, the planet's edge and its ground, all worked out from the way you look. */
@@ -47,7 +50,7 @@ const heavens = Fn(() => {
   };
   const dust = noise(at.mul(0.42).add(0.13)).r.mul(0.6).add(noise(at.mul(1.3)).g.mul(0.28)).add(noise(at.mul(4.1)).r.mul(0.12));
   const veil = smoothstep(0.44, 0.74, dust.add(at.x.mul(-0.32)).add(0.02)), core = smoothstep(0.62, 0.8, dust.add(at.x.mul(-0.26)));
-  const space = vec3(0.0025, 0.0035, 0.005).add(vec3(0.95, 0.98, 1).mul(stars(38, 0.78, 0.085).mul(1.7).add(stars(83, 0.6, 0.095).mul(0.4)).mul(deck.mul(1.6).oneMinus().max(0))).mul(veil.mul(nebula).mul(0.7).oneMinus()))
+  const space = vec3(empty).add(vec3(0.95, 0.98, 1).mul(stars(38, 0.78, 0.085).mul(1.7).add(stars(83, 0.6, 0.095).mul(0.4)).mul(deck.mul(1.6).oneMinus().max(0))).mul(veil.mul(nebula).mul(0.7).oneMinus()))
     .add(mix(vec3(0.155, 0.07, 0.02), world.air, 0.16).mul(veil.mul(noise(at.mul(2.6)).g.mul(1.2).add(0.1))).add(vec3(0.9, 0.62, 0.2).mul(core.pow(3)).mul(0.55)).mul(nebula));
   const toSun = d.dot(sun).max(0), rim = near.sub(1).max(0).add(d.y.max(0).mul(0.034)).div(-0.016).exp().mul(toSun.pow(3).mul(1.5).add(0.6));
   // The ground under its air.
@@ -70,16 +73,16 @@ const heavens = Fn(() => {
 });
 
 /** The ship and the pods: painted plate in hard light, with the planet's shine from below. */
-const plated = (toward: T.Vector3, fire: Float | number = 0) => Fn(() => {
+export const plated = (toward: T.Vector3, fire: Float | number = 0, sunny = 1, fine = 1) => Fn(() => {
   const skin = attribute<'vec4'>('skin', 'vec4'), p = positionLocal, n = normalLocal.abs(), light = vec3(toward.x, toward.y, toward.z);
   const face = mix(mix(p.xy, p.zy, step(n.z, n.x)), p.xz, step(n.x.max(n.z), n.y));
   const line = (v: Float, every: number) => float(1).sub(smoothstep(0.004, 0.016, v.div(every).fract().sub(0.5).abs().mul(every)));
   const row = face.y.div(0.37).floor(), shift = rand(vec2(row, 3)).mul(0.6), tile = rand(vec2(face.x.add(shift).div(0.62).floor(), row));
-  const seams = line(face.y, 0.37).max(line(face.x.add(shift), 0.62)).mul(0.45).oneMinus(), worn = noise(face.mul(0.21)).r.mul(0.5).add(noise(face.mul(vec2(0.9, 0.17))).g.mul(0.35)).add(0.55);
-  const coat = skin.rgb.mul(seams).mul(worn).mul(tile.mul(0.34).add(0.8));
+  const seams = line(face.y, 0.37).max(line(face.x.add(shift), 0.62)).mul(0.45 * fine).oneMinus(), worn = noise(face.mul(0.21)).r.mul(0.5).add(noise(face.mul(vec2(0.9, 0.17))).g.mul(0.35)).add(0.55);
+  const coat = skin.rgb.mul(seams).mul(worn).mul(tile.mul(0.34 * fine).add(0.97 - 0.17 * fine));
   const eye = cameraPosition.sub(positionWorld).normalize(), key = normalWorld.dot(light).max(0), rim = normalWorld.dot(eye).abs().oneMinus().pow(4);
-  const lamp = vec3(2.9, 2.85, 2.7).mul(key).add(world.air.mul(normalWorld.y.mul(-0.5).add(0.5).pow(1.5)).mul(1.3)).add(vec3(0.05, 0.06, 0.08)).add(vec3(3.2, 1.15, 0.28).mul(fire).mul(normalWorld.y.mul(-0.5).add(0.5)));
-  const gloss = vec3(2.4).mul(normalWorld.dot(light.add(eye).normalize()).max(0).pow(40)).mul(skin.a.min(1)).add(vec3(0.35, 0.42, 0.5).mul(rim).mul(0.25));
+  const lamp = vec3(2.9, 2.85, 2.7).mul(sunny).mul(key).add(world.air.mul(normalWorld.y.mul(-0.5).add(0.5).pow(1.5)).mul(1.3)).add(vec3(0.05, 0.06, 0.08)).add(vec3(3.2, 1.15, 0.28).mul(fire).mul(normalWorld.y.mul(-0.5).add(0.5)));
+  const gloss = vec3(2.4 * sunny).mul(normalWorld.dot(light.add(eye).normalize()).max(0).pow(40)).mul(skin.a.min(1)).add(vec3(0.35, 0.42, 0.5).mul(rim).mul(0.25));
   return vec4(mix(coat.mul(lamp).add(gloss.mul(0.4)), skin.rgb.mul(skin.a), smoothstep(1.2, 1.6, skin.a)), 1);
 })();
 
@@ -272,17 +275,25 @@ function tagSprite(i: number): T.Sprite {
 interface Faller { group: T.Group; flaps: T.Group[]; at: T.Vector3; /** How far below you it falls. */ ahead: number; hit: number | null; ray: T.Mesh; flash: T.UniformNode<'float', number>; label: T.Sprite }
 
 /** The planet and one ship over it, for other scenes with a look outside. `hold` puts the sky the way this view wants it. */
-export function orbit(): { dome: T.Mesh; hull: () => T.Group; paint: T.Material; hold: (t: number) => void } {
+export function orbit(toward = SUN_SHIP, sunny = 1, fine = 1): { dome: T.Mesh; hull: () => T.Group; paint: T.Material; hold: (t: number, sky?: Partial<Sky>) => void } {
   const dome = new T.Mesh(new T.SphereGeometry(3000, 48, 32), new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, fog: false })), paint = new T.MeshBasicNodeMaterial({ fog: false }), jets = fiery(new T.MeshBasicNodeMaterial({ fog: false }));
   (dome.material as T.MeshBasicNodeMaterial).fragmentNode = Fn(() => vec4(heavens(), 1))();
   dome.renderOrder = -10; dome.frustumCulled = false;
-  paint.fragmentNode = plated(SUN_SHIP);
+  paint.fragmentNode = plated(toward, 0, sunny, fine);
   jets.fragmentNode = shine();
-  const g = destroyer(), glow = jetGlow();
+  const g = destroyer(), glow = jetGlow(), sign = named(toward, sunny);
   return {
-    dome, paint, hull: () => { const s = new T.Group(); s.add(new T.Mesh(g, paint), new T.Mesh(glow, jets)); return s; },
-    hold: (t) => { paintWorld(LOOKS.tundra); clock.value = t; alt.value = 0.055; nebula.value = 0.35; fires.value = 1; deck.value = 0; gone.value = 0.9 + t * 0.003; sun.value.set(0.25, 0.5, -0.6).normalize(); },
+    dome, paint, hull: () => { const s = new T.Group(); s.add(new T.Mesh(g, paint), new T.Mesh(glow, jets), sign()); return s; },
+    hold: (t, { biome = 'tundra', high = 0.055, dust = 0.35, from = 0.9, blue = null } = {}) => { empty.value.copy(blue ?? EMPTY); paintWorld(LOOKS[biome ?? 'tundra'] ?? LOOKS.tundra); clock.value = t; alt.value = high; nebula.value = dust; fires.value = 1; deck.value = 0; gone.value = from + t * 0.003; sun.value.set(0.25, 0.5, -0.6).normalize(); },
   };
+}
+/** What is under you, how high you are in planets, how much dust there is between the stars, and over which part of it you are. */
+interface Sky { biome: string | null; high: number; dust: number; from: number; blue: T.Vector3 | null }
+/** The name on the deck, in worn yellow paint. */
+function named(toward: T.Vector3, sunny = 1): () => T.Mesh {
+  const { map, geometry } = nameplate(SHIP), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, map });
+  m.fragmentNode = Fn(() => vec4(vec3(0.8, 0.56, 0.015).mul(vec3(2.9, 2.85, 2.7).mul(Math.max(0, toward.y) * sunny).add(world.air.mul(0.46)).add(0.06)), texture(map, uv()).a))();
+  return () => new T.Mesh(geometry, m);
 }
 /** The blue behind the engines. */
 const shine = () => Fn(() => { const r = uv().sub(0.5).length().mul(2), f = r.mul(-4.2).exp().mul(smoothstep(1, 0.4, r)); return vec4(vec3(0.09, 0.22, 0.42).mul(f).mul(clock.mul(31).sin().mul(0.05).add(0.95)), 0); })();
@@ -332,6 +343,7 @@ export class Drop {
   }
 
   look(biome: string | null): void {
+    empty.value.copy(EMPTY);
     paintWorld(LOOKS[biome ?? 'tundra'] ?? LOOKS.tundra);
   }
 
@@ -359,7 +371,8 @@ export class Drop {
     const exhaust = fiery(new T.MeshBasicNodeMaterial());
     exhaust.fragmentNode = shine();
     const glow = jetGlow();
-    for (const s of [this.hull, this.wing]) { s.rotation.order = 'YXZ'; s.add(new T.Mesh(glow, exhaust)); this.ship.add(s); }
+    const sign = named(SUN_SHIP);
+    for (const s of [this.hull, this.wing]) { s.rotation.order = 'YXZ'; s.add(new T.Mesh(glow, exhaust), sign()); this.ship.add(s); }
     const g2 = shell();
     this.falling = SLOTS.map((_, i) => new Comet(i + 11, g2, 30));
     for (const f of this.falling) this.ship.add(f.group);
@@ -474,7 +487,7 @@ export class Drop {
   private pose(t: number): void {
     alt.value = 0.13; nebula.value = 0.35; fires.value = 1; deck.value = 0; this.disc.value = 0; gone.value = 0.2 + t * 0.004;
     sun.value.set(0.25, 0.5, -0.6).normalize();
-    this.hull.position.set(-0.55 + t * 0.12, 2 + t * 0.03, -22); this.hull.rotation.set(0.2, -0.98, 0.07);
+    this.hull.position.set(-0.55 + t * 0.12, 2 + t * 0.03, -23); this.hull.rotation.set(0.2, -0.98, 0.07);
     this.wing.position.set(9.6 + t * 0.05, 12.5, -62); this.wing.rotation.set(0.16, -0.9, -0.04);
     this.hull.updateMatrixWorld();
     const first = LEAVES[0] - SHOTS.ship, down = smooth(first + 0.12, first + 1.75, t);

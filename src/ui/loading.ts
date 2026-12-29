@@ -2,7 +2,7 @@ import type { LoadResult } from '../game/load';
 import type { PartKind } from '../game/parts';
 
 const NAMES: Record<PartKind, [one: string, more: string]> = {
-  gun: ['gun', 'guns'], box: ['ammo crate', 'ammo crates'], tube: ['second launcher', 'launchers'], rocket: ['rocket', 'rockets'],
+  gun: ['gun', 'guns'], box: ['ammo crate', 'ammo crates'], tube: ['second launcher', 'launchers'],
   pack: ['backpack', 'backpacks'], crate: ['ammo', 'ammo'], grenade: ['grenade', 'grenades'], stim: ['stim', 'stims'],
 };
 const listed = (missing: PartKind[]): string => {
@@ -13,11 +13,10 @@ const listed = (missing: PartKind[]): string => {
 /** What the monitor says once the hatch is shut. */
 export function verdictOf(r: LoadResult): { title: string; line: string } {
   const { cargo, missing, diver, total, seconds } = r, lost = (k: PartKind) => missing.filter((m) => m === k).length;
-  if (seconds !== null) return { title: seconds < 5 ? 'Express delivery' : 'Packed', line: `All in, in ${seconds.toFixed(1)} s.` };
+  if (seconds !== null) return { title: seconds < (cargo === 'eat' ? 3.5 : 5) ? 'Express delivery' : 'Packed', line: `All in, in ${seconds.toFixed(1)} s.` };
   if (!missing.length) return { title: 'Timed out', line: 'Nobody was sure, so it launched itself.' };
   if (missing.length === total) return { title: 'Empty pod', line: `${diver} gets a very nice box.` };
   if (lost('gun')) return { title: 'No gun', line: `${diver} can throw the bullets.` };
-  if (lost('tube') === 2) return { title: 'No launchers', line: `${diver} can throw the ${lost('rocket') || total < 4 ? 'rocket' : 'rockets'}.` };
   if (lost('tube')) return { title: 'One launcher', line: `${diver} had better not miss.` };
   if (lost('pack')) return { title: 'No backpack', line: `${diver} is going to need big pockets.` };
   if (missing.length === total - 1 && cargo === 'machinegun') return { title: 'No ammo', line: `${diver} gets a heavy stick.` };

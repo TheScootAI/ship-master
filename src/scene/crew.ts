@@ -149,15 +149,18 @@ export class Person {
     this.walk(Math.PI / 2, -1, 0);
     this.legs.forEach((l, i) => { l.top.rotation.set(0, 0, (i ? 1 : -1) * 0.02); l.low.rotation.x = 0; }); this.hips.position.y = 0.9; this.hips.rotation.y = this.chest.rotation.y = 0;
     this.arms[0].top.rotation.set(0.03, 0, -0.06); this.arms[0].low.rotation.x = 0.08;
-    this.arms[1].top.rotation.set(1.1, 0, 1.15); this.arms[1].low.rotation.set(1.2, 0, -1.9);
+    this.raise(1);
   }
 
-  /** A salute to somebody up there, one that reads from behind: the elbow out, and the hand at the helmet. */
+  /** The arm of the salute of Super Earth: the elbow low and out, the forearm straight up, the fist beside the head. */
+  private raise(k: number): void { this.arms[1].top.rotation.set(0.6 * k, 0, 0.1 + 0.72 * k); this.arms[1].low.rotation.set(2.3 * k, 0, 0.6 * k); }
+
+  /** A salute to somebody up there, one that reads from behind. */
   hail(k = 1): void {
     this.squat(0, 0.05);
     this.chest.rotation.set(0.03, 0, 0);
     this.arms[0].top.rotation.set(0.03, 0, -0.08); this.arms[0].low.rotation.set(0.08, 0, 0);
-    this.arms[1].top.rotation.set(0.25 * k, 0, 0.1 + 1.45 * k); this.arms[1].low.rotation.set(0.15 * k, 0, 2.25 * k);
+    this.raise(k);
     this.head.rotation.set(0, 0, 0);
   }
 

@@ -1,19 +1,19 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import type { Game } from '../game/game';
-import type { LiftRun } from '../game/lift';
+import { LIFT, type LiftRun } from '../game/lift';
 import type { Homecoming } from '../scene/homecoming';
 import { telling } from './mission';
 
-interface Props { game: Game; bay: Homecoming; paused: boolean; onPause: () => void }
+interface Props { game: Game; bay: Homecoming; paused: boolean; /** Frank is still docking. */ outside: boolean; onPause: () => void }
 
 /** The squad comes back on board: a tap for the next one to talk, and a salute at the end. */
-export function LiftView({ game, bay, paused, onPause }: Props) {
+export function LiftView({ game, bay, paused, outside, onPause }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const names = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
-  const live = useRef({ game, paused });
-  live.current = { game, paused };
+  const live = useRef({ game, paused, outside });
+  live.current = { game, paused, outside };
   Object.assign(window, { homecoming: game.lift, hangarBay: bay }); // for tests/browser.mjs
 
   useEffect(() => {
@@ -25,9 +25,9 @@ export function LiftView({ game, bay, paused, onPause }: Props) {
       const dt = Math.min(0.1, (now - last) / 1000), on = live.current.game.lift;
       last = now;
       if (on && on !== run) { run = on; measure(); }
-      shown = Math.max(0, Math.min(1, shown + dt * (on && (still || on.time > 0.5) ? 4 : -6)));
+      shown = Math.max(0, Math.min(1, shown + dt * (on && !live.current.outside && (still || on.time > LIFT.still - 0.1) ? 4 : -6)));
       el.style.opacity = String(shown); el.style.visibility = shown > 0 ? 'visible' : 'hidden';
-      if (!run || shown === 0) return;
+      if (!on || !run || shown === 0) return;
       const up = run.height > 0.86, turn = run.tale ? run.squad.indexOf(run.tale.diver) : -1;
       [...names.current!.children].forEach((b, i) => {
         const e = b as HTMLElement, { x, y } = bay.over(i), half = e.offsetWidth / 2 + 6;

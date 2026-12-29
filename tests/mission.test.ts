@@ -5,6 +5,7 @@ import { LIFT, LiftRun } from '../src/game/lift';
 import { GOALS, GOAL_IDS, Mission, asLevel, match, type Orders } from '../src/game/mission';
 import { Rng } from '../src/game/rng';
 import { STRATAGEMS, byId } from '../src/game/stratagems';
+import { pickUp } from './drive';
 
 const ROUND = STRATAGEMS.length - FLEETS.flat().length + FLEETS.length - 1; // all that can come up once, and the replacements come as needed
 const FOUR = ['Fibi', 'Axeboy', 'Firo-Argent', 'UncleBob'];
@@ -110,7 +111,7 @@ describe('a mission in a shift', () => {
     const round = asked.filter((id) => id !== 'reinforce').slice(0, ROUND);
     expect(new Set(round).size).toBe(ROUND);
   });
-  it('then nobody asks for anything, the last pod lands, and Frank goes', () => {
+  it('then nobody asks for anything, the last pod lands, they send a code, and Frank goes when you call', () => {
     const g = new Game('standard', 5, orders), said: GameEvent[] = [];
     g.mission.progress = 0.95; g.onEvent = (e) => said.push(e);
     answer(g, 1, g.active.stratagemId);
@@ -118,12 +119,13 @@ describe('a mission in a shift', () => {
     const { calls } = g.stats;
     g.arrow(byId.get(g.active.stratagemId)!.code[0]); g.lock('laser'); g.work(99);
     expect(g.active.entered).toEqual([]); expect(g.stats.calls).toBe(calls);
-    go(g, MISSION.beat - 0.3); expect(g.frank).toBeNull();
-    go(g, 5); expect(g.frank).not.toBeNull(); expect(FOUR).toContain(g.frank!.diver);
+    go(g, MISSION.beat - 0.3); expect(g.pickup).toBeNull();
+    go(g, 30); expect(g.pickup).not.toBeNull(); expect(g.frank).toBeNull(); expect(FOUR).toContain(g.pickup!.diver);
+    pickUp(g); expect(g.frank).not.toBeNull(); expect(FOUR).toContain(g.frank!.diver);
   });
   it('then they come home, and the next mission goes on with the same purse', () => {
     const g = won(), said: GameEvent[] = [];
-    go(g, 6); expect(g.frank).not.toBeNull();
+    pickUp(g); expect(g.frank).not.toBeNull();
     g.onEvent = (e) => said.push(e);
     while (g.frank) { g.frank.step(); g.advance(1 / 60); }
     expect(g.lastPay).toMatchObject({ practice: false, requestId: 0 });
@@ -139,7 +141,7 @@ describe('a mission in a shift', () => {
     answer(g, 0.9); expect(g.mission.progress).toBeGreaterThan(0); expect(g.stats.calls).toBe(calls + 1);
   });
   it('where there is no 3D, they are home at once', () => {
-    const g = won(); g.miniGames = false; go(g, 6);
+    const g = won(); g.miniGames = false; pickUp(g);
     expect(g.frank).toBeNull(); expect(g.lift).toBeNull(); expect(g.debrief).toBe(true);
   });
   it('survives the page starting over, at every point', () => {
@@ -148,7 +150,8 @@ describe('a mission in a shift', () => {
     const back = copy();
     expect(back.mission.keep()).toEqual(g.mission.keep()); expect(back.active.stratagemId).toBe('reinforce'); expect(back.mission.down).toBe(g.mission.down);
     const done = won(), at = (o: object) => { const c = Game.resume(JSON.parse(JSON.stringify({ ...done.keep(), mission: { ...done.mission.keep(), ...o } })), 7); go(c, 6); return c; };
-    expect(at({}).frank).not.toBeNull();
+    expect(at({}).pickup).not.toBeNull();
+    const c = at({}); pickUp(c); expect(c.frank).not.toBeNull();
     expect(at({ flown: true }).lift).not.toBeNull();
     expect(at({ flown: true, home: true })).toMatchObject({ frank: null, lift: null, debrief: true });
     const { mission, ...old } = g.keep(); expect(mission).toBeTruthy(); // kept before there were missions

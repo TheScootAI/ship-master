@@ -43,6 +43,7 @@ import { draw, ground } from './squad';
 import { StashRun, type StashEvent, type StashResult } from './stash';
 import { WireRun, type WireEvent, type WireResult } from './wire';
 import type { RunEvent, RunResult, StrikeKind } from './skirmish';
+import { Pickup, type PickupEvent } from './pickup';
 import { STRATAGEMS, byId, decode, type Arrow, type Beam, type Stratagem } from './stratagems';
 
 export interface Request {
@@ -112,7 +113,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -296,7 +297,10 @@ export class Game {
   /** Busy on a monitor, so the console waits. */
   get away(): boolean { return !!(this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.frank ?? this.lift); }
 
-  /** They have done what they came for, and nobody asks for anything any more: first the last pod lands, and then Frank goes. */
+  /** They want to go home: their code, and then the call to Frank. */
+  pickup: Pickup | null = null;
+
+  /** They have done what they came for, and nobody asks for anything any more: first the last pod lands, then they send their code, and then Frank goes. */
   get homeward(): boolean { return this.mission.reached; }
   /** They are back, and the next mission waits for you. */
   get debrief(): boolean { return this.mission.home; }
@@ -346,6 +350,7 @@ export class Game {
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.lift) this.stepLift(this.lift);
       else if (this.mission.flown && !this.mission.home) this.raise(); // also when the page started over in between
+      else if (this.pickup) this.stepPickup(this.pickup);
       else if (this.timeToGo) this.takeBreak();
       else {
         this.active.workSeconds += SHARED.tickSeconds;
@@ -361,6 +366,7 @@ export class Game {
   }
 
   arrow(dir: Arrow): void {
+    if (this.pickup) { const e = this.pickup.press(dir); return e ? this.changed(e) : undefined; }
     const r = this.active;
     if (r.decodedId || this.away || this.homeward) return;
     if (this.errorLeft) return this.changed('dead-key');
@@ -377,7 +383,7 @@ export class Game {
   }
 
   work(requestId: number): void {
-    if (this.away || this.homeward || requestId === this.activeId || !this.requests.some((r) => r.id === requestId)) return;
+    if (this.away || this.homeward || this.pickup || requestId === this.activeId || !this.requests.some((r) => r.id === requestId)) return;
     if (this.errorLeft) return this.changed('dead-key');
     this.activeId = requestId;
     this.changed('switch');
@@ -385,7 +391,7 @@ export class Game {
 
   /** Lock in a rack tile, with or without entering the code. A wrong tile is accepted on purpose. */
   lock(stratagemId: string): void {
-    if (this.away || this.homeward) return;
+    if (this.away || this.homeward || this.pickup) return;
     const r = this.active;
     const last = this.lastPick;
     if (last?.pickedId === stratagemId && this.seconds - last.at < SHARED.doubleTapSeconds) return;
@@ -427,7 +433,7 @@ export class Game {
     this.overdue = false;
     this.breakAt = this.stats.calls;
     this.lastBreak = due;
-    if (due === 'frank') { if (this.miniGames) return this.sendFrank(false); this.mission.flown = true; this.home(); return this.changed('lift-home'); }
+    if (due === 'frank') return this.askForPickup(false);
     const { spent } = this;
     this.spent = [];
     this.homeAt = this.breakAt + LOADED_FOR;
@@ -473,17 +479,38 @@ export class Game {
     this.settle(this.lastWire.score);
   }
 
+  /** The squad wants to go home. */
+  private askForPickup(practice: boolean): void {
+    this.pickup = new Pickup(this.difficulty, this.rng, this.rng.shuffle([...this.mission.squad])[0], practice);
+  }
+
+  /** From the Codes screen: the code, the call and the flight. */
+  practicePickup(): void { this.askForPickup(true); this.changed('switch'); }
+
+  /** The code is in, and you pick up the phone. */
+  callFrank(): void { const e = this.pickup?.call(); if (e) this.changed(e); }
+
+  private stepPickup(pickup: Pickup): void {
+    for (const e of pickup.step(SHARED.tickSeconds)) this.changed(e);
+    if (!pickup.over) return;
+    this.pickup = null;
+    if (this.miniGames) return this.sendFrank(pickup.practice, pickup.diver);
+    this.mission.flown = true; // nothing to see here, so they are just back
+    this.home();
+    this.changed('lift-home');
+  }
+
   /** Fly a Pelican down to nobody. Frank likes these best. */
   practiceFrank(): void {
     this.sendFrank(true);
   }
 
   /** Fly a Pelican down to a squad that has had enough. */
-  private sendFrank(practice: boolean): void {
+  private sendFrank(practice: boolean, diver = this.active.diver): void {
     this.lastFlight = null;
     this.breakPractice = practice;
     ground(this.mission.squad);
-    this.frank = new FrankRun(this.difficulty, this.rng.int(2 ** 31), this.active.diver, this.wide);
+    this.frank = new FrankRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
     this.changed('switch');
   }
 
@@ -501,6 +528,7 @@ export class Game {
   private raise(practice = false): void {
     this.breakPractice = practice;
     this.lift = new LiftRun(this.difficulty, this.rng.int(2 ** 31), this.mission, this.lastFlight, this.wide);
+    this.carry = 0; // a slow phone does not start in the middle
     this.changed('switch');
   }
 
@@ -528,6 +556,7 @@ export class Game {
     this.difficulty = pace;
     this.mission = new Mission(orders, this.rng.int(2 ** 31));
     this.goalAt = -Infinity;
+    this.pickup = null;
     this.lastPick = this.lastPay = null;
     this.bag = orders.kit ? [...orders.fresh ?? []] : [...this.requests.map((r) => r.stratagemId).filter((id) => id !== 'reinforce'), ...this.bag]; // they never got to ask for it
     this.requests = [];

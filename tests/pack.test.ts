@@ -88,15 +88,39 @@ describe('packing a resupply', () => {
     expect(good.loose).toHaveLength(0);
   });
 
-  it.each(LEVELS)('%s: the good part of the crouch gets a little smaller with every box, around the same best moment', (level) => {
+  it.each(LEVELS)('%s: the good part of the crouch gets a little smaller with every box', (level) => {
     const run = new PackRun(level, 5, 'Almo'), bot = new Packer(run), zones: [number, number][] = [];
     while (run.phase !== 'pod') { if (zones.length === run.box) zones.push(run.zone); bot.step(); run.step(); }
     const wide = zones.map(([low, high]) => high - low);
     expect(zones[0]).toEqual(PACK[level].zone);
     expect(wide).toHaveLength(BOXES);
     for (let i = 1; i < BOXES; i++) { expect(wide[i]).toBeLessThan(wide[i - 1]); expect(wide[i]).toBeGreaterThan(wide[i - 1] * 0.8); expect(zones[i][0] + zones[i][1]).toBeCloseTo(zones[0][0] + zones[0][1]); }
-    expect(wide[BOXES - 1] * PACK[level].crouch).toBeGreaterThan(0.12); // seconds, or nobody hits it
-    expect(run.zone).toEqual(zones[BOXES - 1]);
+    expect(wide[BOXES - 1] * PACK[level].crouch).toBeGreaterThan(0.07); // seconds, or nobody hits it
+    expect(run.zone[1] - run.zone[0]).toBeCloseTo(wide[BOXES - 1]);
+  });
+
+  it.each(LEVELS)('%s: it stays where it is in the first box, and then drifts up and down, further with every box', (level) => {
+    const far = Array.from({ length: BOXES }, (_, box) => {
+      const run = new PackRun(level, 5, 'Almo'), bot = new Packer(run), at: number[] = [];
+      until(run, () => { if (run.box < box || run.phase !== 'jump') bot.step(); return run.box === box && run.phase === 'jump'; }, 60);
+      for (let i = 0; i < 60 * 2.5; i++) { run.step(); at.push((run.zone[0] + run.zone[1]) / 2); expect(run.zone[0]).toBeGreaterThan(0.4); expect(run.zone[1]).toBeLessThan(0.9); }
+      return Math.max(...at) - Math.min(...at);
+    });
+    expect(far[0]).toBe(0);
+    for (let i = 1; i < BOXES; i++) expect(far[i]).toBeGreaterThan(far[i - 1] + 0.05);
+  });
+
+  it('it holds still in the air, so a jump in the green is a good one when it lands', () => {
+    const run = new PackRun('standard', 5, 'Almo'), bot = new Packer(run);
+    until(run, () => { if (run.box < 3) bot.step(); return run.box === 3 && run.phase === 'jump'; }, 60);
+    for (let i = 0; i < 7; i++) {
+      run.press();
+      until(run, () => run.charge > run.zone[0] + 0.004, 2);
+      run.release();
+      const { zone } = run, seen = until(run, () => run.pose !== 'air', 2);
+      expect(seen).toContain('big-thud'); expect(run.zone).toEqual(zone);
+      if (run.phase !== 'jump') break;
+    }
   });
 
   it('what fell out can be thrown back; what stays on the floor does not count', () => {

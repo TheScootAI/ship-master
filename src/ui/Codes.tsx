@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { DIFFICULTIES, type DifficultyId } from '../game/config';
 import { Game } from '../game/game';
-import { STRATAGEMS } from '../game/stratagems';
+import { STRATAGEMS, colorOf } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
 import { wokenAs } from './clone';
 import { schooling } from './drill';
@@ -25,7 +25,7 @@ import { report } from './strikes';
 /** Games that no code calls for. They have their own group at the end of the list. */
 export const BONUS: { id: string; name: string; icon: string; start: (g: Game) => void }[] = [
   { id: 'rearm', name: 'Eagle reload', icon: 'eagle-rearm.svg', start: (g) => g.practiceRearm() },
-  { id: 'frank', name: 'Extraction, with Frank', icon: 'extraction.svg', start: (g) => g.practiceFrank() },
+  { id: 'frank', name: 'Extraction, with Frank', icon: 'extraction.svg', start: (g) => g.practicePickup() },
   { id: 'lift', name: 'The squad comes home', icon: 'extraction.svg', start: (g) => g.practiceLift() },
 ];
 
@@ -122,7 +122,7 @@ export function Codes({ game, played, level, purse, canPlay, back, onLevel, onPl
       </div>
       <div className="shelf" ref={list} onScroll={(e) => { scrolled = e.currentTarget.scrollTop; }}>
         <ul>
-          {STRATAGEMS.map((s) => row(s.id, s.name, s.icon, s.beam, canPlay && Game.playable(s),
+          {STRATAGEMS.map((s) => row(s.id, s.name, s.icon, colorOf(s), canPlay && Game.playable(s),
             <span className="code">{s.code.map((a, i) => <ArrowGlyph key={i} dir={a} />)}</span>))}
         </ul>
         {canPlay && <>

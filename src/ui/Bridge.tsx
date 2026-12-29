@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Game } from '../game/game';
 import { byId } from '../game/stratagems';
+import { LiftRun } from '../game/lift';
 import { Stage, type Place } from '../scene/stage';
 
 const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at 30 frames a second
 
 const OPEN_AFTER = 450; // ms that the loading animation gets to come up
+
+/** Nothing to wait for, the loading animation, a black page (before Frank comes, and after), or the ship from outside while he docks. */
+export type Waiting = boolean | 'night' | 'dock' | 'dark';
+const DARK = 380; // ms until the page is black
 
 interface Props {
   game: Game;
@@ -24,12 +29,14 @@ interface Props {
   /** Called with null when there are no 3D graphics here. The rest of the game still plays. */
   onStage: (stage: Stage | null) => void;
   /** Called with true when a mini-game has to wait for its place to be built, and with false when it can start. */
-  onOpening: (waiting: boolean) => void;
+  onOpening: (waiting: Waiting) => void;
+  /** What there is to hear while a squad is brought home. */
+  onHeard: (what: 'dock-in' | 'dock-stands' | 'dock-shut') => void;
   /** How much of the 3D there is to build has been built, 0 to 1. */
   onBuilt: (part: number) => void;
 }
 
-export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse, onStage, onOpening, onBuilt }: Props) {
+export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse, onStage, onOpening, onHeard, onBuilt }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
   const [life, setLife] = useState(0); // goes up when the graphics chip drops us and we start over
@@ -49,7 +56,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, openAt = 0, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, warmAt = Infinity, warming: { from: number; frames: number } | null = null;
+      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, warmAt = Infinity, warming: { from: number; frames: number } | null = null;
       const cold: Place[] = [...(live.current.early ? ['drop' as const] : [])], rooms = cold.length + 1; // built before it is needed. The other places wait until you go there: all of them together are more than a phone can hold
       const layout = () => {
         const v = view.current!.getBoundingClientRect();
@@ -78,6 +85,16 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
           return s.drawDrop(film.time, Math.min(0.1, gap / 1000));
         }
         const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.frank ?? g.lift;
+        if (run instanceof LiftRun && !s.aboard(run)) { // Frank brings them in while the hangar is built
+          const tell = (w: Waiting) => { if (told === w) return; told = w; openAt = now + (w === 'dock' ? 0 : DARK); s.opening = true; onOpening(w); };
+          const at = s.bringHome(run, p ? 0 : Math.min(0.1, gap / 1000), still, (told === 'dark' || told === 'night') && now >= openAt, onHeard);
+          if (at === 'over') { // too much for this phone? Then a softer picture from here on
+            if (s.cost > 34 && ratio > 0.7) { ratio = Math.max(0.7, ratio * Math.sqrt(28 / s.cost)); layout(); }
+            s.cost = slow = 0; s.opening = false; told = false; onOpening(false); s.draw(0, still, p, null);
+          } else tell(at === 'dock' ? 'dock' : told === 'dock' || told === 'dark' ? 'dark' : 'night');
+          seen = '';
+          return;
+        }
         if (run && (s.opening || s.missing(run))) {
           if (s.waiting) return; // the bridge stays as it is under the animation
           // The desk drops away and the animation comes up first, because the page can do nothing else while it builds.
@@ -95,13 +112,14 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
           s.draw(Math.min(0.1, gap / 1000), still, p, null);
           return;
         }
-        if (s.opening) { s.opening = false; onOpening(false); }
+        if (s.opening) { s.opening = false; told = false; onOpening(false); }
         const state = `${g.seed}.${g.version}.${g.activeId}.${up}.${quiet}`;
         const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p) && !four;
         if (resting && seen === state) return;
         seen = resting ? state : '';
         s.room.setBeams(up ? [] : [
           ...(quiet ? [] : g.requests).map((r) => ({ id: r.id + g.seed, beam: byId.get(r.stratagemId)!.beam, x: r.x, active: r.id === g.activeId })),
+          ...(g.pickup && g.pickup.phase !== 'code' ? [{ id: -9, beam: 'yellow' as const, x: 0.5, active: true }] : []),
           ...g.drops.map((d) => ({ id: d.requestId + g.seed, beam: d.beam, x: d.x, active: true })),
         ]);
         if (!four) fourAt = 0; else fourAt ||= now;
@@ -124,7 +142,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
       raf = requestAnimationFrame(frame);
       return () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', layout); removeEventListener('pointermove', lean); };
     }
-  }, [view, onStage, onOpening, onBuilt, life]);
+  }, [view, onStage, onOpening, onHeard, onBuilt, life]);
 
   useEffect(() => { if (pulse.kind) stage.current?.room.pulse(pulse.kind); }, [pulse]);
 

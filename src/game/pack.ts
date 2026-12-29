@@ -1,4 +1,4 @@
-import { PACK, PACK_LEFT, SHARED, type DifficultyId } from './config';
+import { PACK, PACK_DRIFT, PACK_LEFT, SHARED, type DifficultyId } from './config';
 import { packed } from './load';
 import { Rng } from './rng';
 
@@ -87,6 +87,8 @@ export class PackRun {
   stowaway = false;
   /** The last time things flew out. Most of them fall back in. */
   burst = -9;
+  /** Seconds that the good part has been on the move in this box. */
+  private drifted = 0;
   private held = false;
   private nextId = 0;
   private rng: Rng;
@@ -112,10 +114,10 @@ export class PackRun {
   get full(): number { return 100 + (ORDERS[this.box].full - 100) * this.heap; }
   /** Things that are out of the box and have not been thrown back. */
   get loose(): Stray[] { return this.strays.filter((s) => s.backAt === null); }
-  /** The good part of the crouch, a little smaller with every box. The pod keeps the last one. */
+  /** The good part of the crouch: smaller with every box, and from the second one on the move. For the pod it is as in the last box. It holds still for a jump, so that you can see where you let go. */
   get zone(): [number, number] {
-    const [low, high] = this.rules.zone, cut = ((high - low) * (1 - PACK_LEFT[this.box])) / 2;
-    return [low + cut, high - cut];
+    const [low, high] = this.rules.zone, cut = ((high - low) * (1 - PACK_LEFT[this.box])) / 2, off = PACK_DRIFT.far[this.box] * Math.sin((2 * Math.PI * this.drifted) / PACK_DRIFT.seconds);
+    return [low + cut + off, high - cut + off];
   }
 
   get result(): PackResult {
@@ -193,6 +195,7 @@ export class PackRun {
 
   private play(dt: number, passed: (at: number) => boolean): void {
     const { time: t, rules } = this;
+    if (this.pose === 'stand' || this.pose === 'crouch') this.drifted += dt;
     if (this.pose === 'crouch') this.charge = Math.min(1, this.charge + dt / rules.crouch);
     if (this.hop?.over && passed(this.hop.at + (this.hop.lands - this.hop.at) / 2)) { this.bonks++; this.events.push('bonk'); }
     if (this.pose === 'air' && t >= this.hop!.lands) this.land(this.hop!);
@@ -212,7 +215,7 @@ export class PackRun {
       }
     } else if (this.phase === 'swap' && passed(this.phaseAt + SWAP)) {
       this.phaseAt = t; this.latches = [null, null];
-      if (this.done < BOXES) { this.phase = 'pour'; this.box++; this.above = rules.jumps[this.box]; } else { this.phase = 'pod'; this.pose = 'leap'; this.above = 0; this.events.push('to-pod'); }
+      if (this.done < BOXES) { this.phase = 'pour'; this.box++; this.drifted = 0; this.above = rules.jumps[this.box]; } else { this.phase = 'pod'; this.pose = 'leap'; this.above = 0; this.events.push('to-pod'); }
     } else if (this.phase === 'pod' && this.pose === 'leap' && passed(this.phaseAt + LEAP)) { this.pose = 'stand'; this.landed = { at: t, power: 0.4, from: 0 }; this.events.push('thud'); if (this.held) this.duck(); }
   }
 

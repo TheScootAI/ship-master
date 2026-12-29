@@ -6,10 +6,15 @@
   /* Lit phosphor, the only warm light in the room. */
   --lit: #f4de55; --mid: #b5a43c; --low: #5d5418; --glass: #211d06; --glass-hi: #3a340c;
   --steel: #23282a; --steel-hi: #3b4345; --steel-lo: #0f1213; --plate: #57533f; --bone: #ece6cf;
-  --red: #ff6a45; --red-face: #8e2a18; --blue: #6cc0ff; --blue-face: #1d5488;
+  --red: #ff6a45; --red-face: #8e2a18; --blue: #6cc0ff; --blue-face: #1d5488; --green: #7ccb66; --green-face: #2f6424; --yellow-face: #7d6410;
+  --tone: var(--red); --ink: #1c0602; --face: linear-gradient(var(--red-face), #3d130b);
   --tile: 78px;
   --scan: repeating-linear-gradient(0deg, #0000 0 2px, #0000001f 2px 3px);
 }
+/* What belongs to a stratagem has the color of its icon. */
+.blue { --tone: var(--blue); --ink: #021220; --face: linear-gradient(var(--blue-face), #0c263f); }
+.green { --tone: var(--green); --ink: #071503; --face: linear-gradient(var(--green-face), #142d0f); }
+.yellow, .pickup { --tone: var(--lit); --ink: #17130a; --face: linear-gradient(var(--yellow-face), #3a2e07); }
 * { box-sizing: border-box; min-width: 0; margin: 0; }
 html, body, #root { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body {
@@ -142,10 +147,8 @@ header button:hover, header button:active { color: var(--lit); }
 .chip { position: relative; height: 56px; padding: 5px 7px 7px; display: grid; gap: 4px; align-content: center; justify-items: center; color: var(--mid); }
 /* The arm that holds each monitor up. */
 .chip::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 100%; width: 26px; height: 16px; margin-left: -13px; background: linear-gradient(90deg, #0b0d0e, #333a3c 40%, #0b0d0e); }
-.chip::after { content: ''; position: absolute; inset: auto 8px 3px; height: 3px; background: var(--red); opacity: .55; }
-.chip.blue::after { background: var(--blue); }
-.chip .code { color: var(--red); opacity: .6; }
-.chip.blue .code { color: var(--blue); }
+.chip::after { content: ''; position: absolute; inset: auto 8px 3px; height: 3px; background: var(--tone); opacity: .55; }
+.chip .code { color: var(--tone); opacity: .6; }
 .chip[aria-pressed=true] { color: var(--lit); box-shadow: inset 0 0 0 1px #000, 0 0 0 5px #15191a, 0 0 0 7px var(--lit), 0 0 26px 6px #f4de5538; }
 .chip[aria-pressed=true] .code, .chip[aria-pressed=true]::after { opacity: 1; }
 .who { font-size: 14px; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -156,12 +159,10 @@ header button:hover, header button:active { color: var(--lit); }
 .arrows { display: flex; min-width: 0; max-width: 100%; gap: clamp(3px, 1.5vw, 6px); justify-content: center; }
 .arrows span { flex: 0 1 auto; min-width: 0; align-self: center; width: min(38px, 11vw); aspect-ratio: 1; padding: 6px; border: 1px solid var(--low); color: var(--mid); }
 .arrows .next { color: var(--lit); border: 2px solid var(--lit); padding: 5px; }
-.arrows .in { color: #1c0602; background: var(--red); border-color: var(--red); }
-.blue .arrows .in { color: #021220; background: var(--blue); border-color: var(--blue); }
+.arrows .in { color: var(--ink); background: var(--tone); border-color: var(--tone); }
 .hint { font-size: 15px; color: var(--mid); line-height: 1; }
 .decoded { display: flex; align-items: center; gap: 12px; animation: rise .16s ease-out; }
-.decoded img { width: 58px; height: 58px; border: 2px solid var(--red); flex: none; }
-.blue .decoded img { border-color: var(--blue); }
+.decoded img { width: 58px; height: 58px; border: 2px solid var(--tone); flex: none; }
 .decoded strong { display: block; font-size: 21px; line-height: 1.1; }
 .decoded span { font-size: 15px; color: var(--mid); }
 
@@ -200,10 +201,9 @@ header button:hover, header button:active { color: var(--lit); }
 }
 .strip::-webkit-scrollbar { display: none; }
 .tile { flex: none; width: var(--tile); scroll-snap-align: center; touch-action: pan-x; display: grid; gap: 4px; justify-items: center; align-content: start; color: var(--bone); }
-.face { width: 62px; height: 62px; padding: 5px 5px 8px; border-radius: 7px; background: linear-gradient(var(--red-face), #3d130b); box-shadow: inset 0 1px 0 #667073, inset 0 -4px 0 #0c0e0f, 0 3px 5px #000; display: grid; place-items: center; transition: transform .12s; }
+.face { width: 62px; height: 62px; padding: 5px 5px 8px; border-radius: 7px; background: var(--face); box-shadow: inset 0 1px 0 #667073, inset 0 -4px 0 #0c0e0f, 0 3px 5px #000; display: grid; place-items: center; transition: transform .12s; }
 .face img { width: 100%; height: 100%; object-fit: contain; border-radius: 3px; pointer-events: none; }
 .face b { font-size: 24px; }
-.blue .face { background: linear-gradient(var(--blue-face), #0c263f); }
 .name { font-size: 13px; line-height: 1.05; height: 28px; text-align: center; overflow: hidden; }
 .center .face { box-shadow: inset 0 1px 0 #fff5, inset 0 -4px 0 #0005, 0 0 0 2px #0a0c0d, 0 0 0 4px var(--lit), 0 0 18px #f4de5566; }
 .tile:active .face { transform: translateY(3px); }
@@ -258,6 +258,11 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .dial img { inset: 38px; width: 72px; height: 72px; animation: lamp .9s ease-in-out infinite alternate; }
 .opening b { font-size: 27px; line-height: 1.1; color: var(--bone); } .opening span { font-size: 17px; color: var(--lit); }
 @keyframes dial { to { transform: rotate(360deg); } } @keyframes lamp { from { opacity: .55; } }
+
+/* The ship from outside, while Frank docks. What there is to read stays small, over the planet. */
+.console > .blackout { position: fixed; inset: 0; z-index: 5; background: #000; pointer-events: none; opacity: 0; transition: opacity .5s ease-out; } .console > .blackout.on { opacity: 1; transition: opacity .32s ease-in; }
+.console > .docking { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; padding: 0 20px calc(34px + env(safe-area-inset-bottom)); border: 0; border-radius: 0; background: none; box-shadow: none; text-align: center; text-shadow: 0 1px 7px #000, 0 0 2px #000; animation: docking .7s .5s both; -webkit-tap-highlight-color: transparent; }
+.docking b { font-size: 25px; line-height: 1.1; color: var(--bone); } .docking span { font-size: 17px; color: var(--lit); } @keyframes docking { from { opacity: 0; } }
 
 /* The gunship monitor. The bridge camera closes in on it while the desk drops away. */
 .console > header, .console > nav, .console > .window, .console > .deck, .console > .readout, .console > .rack, .console > .pad, .console > .tally { transition: opacity .3s, transform .45s, visibility .45s; }
@@ -445,7 +450,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .shelf li > * { width: 100%; min-height: 60px; display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; align-items: center; gap: 12px; padding: 7px 10px 7px 8px; text-align: left; border: 1px solid #0000; }
 .shelf li > button { border-color: var(--low); background: #0c0b0299; } .shelf li > button:active { background: var(--low); }
 .shelf img { width: 44px; height: 44px; } .shelf .what { display: grid; gap: 4px; justify-items: start; } .shelf .what > b { font-size: 17px; line-height: 1.1; }
-.shelf .code { color: var(--blue); } .shelf .red .code { color: var(--red); } .shelf .play { width: 18px; height: 18px; color: var(--lit); }
+.shelf .code { color: var(--tone); } .shelf .play { width: 18px; height: 18px; color: var(--lit); }
 .quit { text-align: center; }
 .last-run { font-size: 15px; line-height: 1.2; color: var(--lit); }
 .credit { font-size: 13px; line-height: 1.3; color: var(--mid); } .credit a { color: inherit; }
@@ -809,15 +814,15 @@ main:has(.sheet.start) > :is(header, .requests, .chip), main:has(.sheet.start) h
 .shop .shelf [aria-pressed=true] { background: #f4de5526; border-color: var(--lit); box-shadow: 0 0 0 1px var(--lit); }
 .shop .bought img { animation: stamp .4s; } .shop .bought::after { content: ''; position: absolute; inset: -5px; border: 5px solid var(--lit); animation: spent .5s ease-out both; pointer-events: none; }
 @keyframes spent { to { opacity: 0; } }
-.offer { display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 8px 12px; align-items: start; margin: 0 -8px; padding: 12px 10px 10px; background: #0a0903c9; border-top: 3px solid var(--blue); } .offer.red { border-top-color: var(--red); } .offer.green { border-top-color: #6fbf5f; } .offer.yellow { border-top-color: var(--lit); }
+.offer { display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 8px 12px; align-items: start; margin: 0 -8px; padding: 12px 10px 10px; background: #0a0903c9; border-top: 3px solid var(--tone); }
 .offer > img { width: 66px; height: 66px; } .offer .what { min-height: 66px; display: grid; gap: 3px; align-content: start; } .offer .what b { font-size: 20px; line-height: 1.08; color: var(--lit); } .offer .what p { font-size: 16px; line-height: 1.22; text-wrap: pretty; } .offer strong { color: var(--lit); }
 .offer dl { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; border-block: 1px solid #ffffff1c; } .offer dl div { display: flex; align-items: center; gap: 8px; } .offer dt { white-space: nowrap; font-size: 15px; color: var(--mid); } .offer dd { font-size: 16px; line-height: 1.1; font-weight: 700; }
 .offer .pips { display: flex; gap: 3px; } .offer .pips i { width: 13px; height: 13px; background: #ffffff1f; } .offer .pips .on { background: var(--lit); }
 .offer .deal { grid-column: 1 / -1; display: flex; gap: 8px; } .offer .deal > :last-child { flex: 1; }
 .offer .deal button { min-height: 48px; font-size: 18px; font-weight: 700; touch-action: manipulation; } .offer .try { padding: 0 18px; color: var(--lit); border: 1px solid var(--mid); } .offer .buy { padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 5px; color: #1b1805; background: var(--lit); font-variant-numeric: tabular-nums; } .offer .buy .slip-mark { width: 19px; height: 19px; margin-left: 5px; } .offer .buy:active { filter: brightness(.88); }
 .offer .deal p { min-height: 44px; display: grid; place-items: center; padding: 0 6px; font-size: 16px; line-height: 1.15; text-align: center; color: var(--mid); } .offer .deal .owned { color: var(--bone); }
-.offer .deal .in-hand { align-content: center; color: var(--bone); border: 2px solid var(--of); background: color-mix(in srgb, var(--of) 20%, #0000); animation: stamp .36s; } .offer .in-hand b { font-size: 18px; line-height: 1.05; text-transform: uppercase; color: #fff; }
-.offer { --of: var(--blue); } .offer.red { --of: var(--red); } .offer.green { --of: #6fbf5f; } .offer.yellow { --of: var(--lit); } .got > img { animation: punch .5s cubic-bezier(.2, 1.6, .4, 1); } @keyframes punch { 0% { scale: 1; } 30% { scale: 1.45; } }
+.offer .deal .in-hand { align-content: center; color: var(--bone); border: 2px solid var(--tone); background: color-mix(in srgb, var(--tone) 20%, #0000); animation: stamp .36s; } .offer .in-hand b { font-size: 18px; line-height: 1.05; text-transform: uppercase; color: #fff; }
+.got > img { animation: punch .5s cubic-bezier(.2, 1.6, .4, 1); } @keyframes punch { 0% { scale: 1; } 30% { scale: 1.45; } }
 .shop .shelf { mask: linear-gradient(#0000, #000 12px calc(100% - 14px), #0000); padding-block: 8px; }
 .shop > .go { min-height: 46px; color: var(--lit); background: none; border: 1px solid var(--mid); }
 @media (max-height: 640px) {
@@ -832,3 +837,20 @@ main:has(.sheet.start) > :is(header, .requests, .chip), main:has(.sheet.start) h
 }
 /* On the report the word sits on the corner of the button, so the name keeps its room. */
 .pick p { text-wrap: balance; } .to-shop { position: relative; } .to-shop i { position: absolute; top: -9px; right: 0; box-shadow: 0 0 0 2px #17150a; }
+
+/* Going home: the squad on the radio, a code that is new every time, and the phone to the hangar where the pad was. */
+.window .onair { --c: 255 84 90; position: absolute; inset: auto 0 8px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 14px 9px 8px; color: #fff; background: linear-gradient(90deg, rgb(var(--c) / .32), #0a0d0dd9 46%), #0a0d0de6; border-left: 5px solid rgb(var(--c)); animation: onair .3s ease-out; }
+.onair.p2 { --c: 82 160 255; } .onair.p3 { --c: 92 214 92; } .onair.p4 { --c: 190 104 255; } .onair.you { --c: 244 222 85; } .onair.pilot { --c: 255 150 60; }
+.onair > b { min-width: 46px; height: 46px; padding: 0 8px; display: grid; place-items: center; font-size: 22px; line-height: 1; color: #0c0e0f; background: rgb(var(--c)); } .onair span { font-size: 20px; line-height: 1.16; font-weight: 600; text-wrap: balance; } .onair small { display: block; font-size: 14px; font-weight: 700; line-height: 1.1; color: rgb(var(--c)); filter: brightness(1.25); }
+@keyframes onair { from { opacity: 0; transform: translateX(-22px); } } .console:has(.onair) > .caption { visibility: hidden; }
+.console > .onetime { grid-area: reqs; z-index: 1; margin: 3px 0; display: grid; place-items: center; background: repeating-linear-gradient(-45deg, #d9b227 0 15px, #14140f 15px 30px); box-shadow: inset 0 0 14px #0009; transition: opacity .3s; } .onetime b { padding: 2px 18px 3px; font-size: 22px; line-height: 1.15; color: var(--lit); background: #0b0d0e; } .away > .onetime { opacity: 0; }
+.incoming .blank { border-style: dashed; animation: listening .5s ease-in-out infinite alternate; } @keyframes listening { to { border-color: var(--mid); background: #f4de5514; } }
+.incoming span:not(.blank) .glyph { animation: heard .22s ease-out; } @keyframes heard { from { transform: scale(1.7); opacity: 0; } }
+.beacon { text-align: center; } .beacon strong { font-size: 25px; } .beacon span { font-size: 17px; }
+.homeward.coded > .pad { opacity: 1; pointer-events: auto; }
+.console > .hotline { grid-area: pad; z-index: 1; margin: 0; display: grid; align-content: center; justify-items: center; gap: 12px; border-radius: 12px; border: 9px solid #0000; color: #fff4ea; text-shadow: 0 2px 0 #5b1206; touch-action: manipulation; animation: rise .25s ease-out, armed-pods 1.1s ease-in-out .25s infinite alternate;
+  background: radial-gradient(80% 90% at 50% 18%, #ff8a5f, #0000 70%) padding-box, linear-gradient(#e2432a, #a01f0d) padding-box, repeating-linear-gradient(-45deg, #e8bd22 0 13px, #14140f 13px 26px) border-box; box-shadow: 0 0 0 5px #15191a, 0 0 0 6px var(--steel-hi), 0 8px 18px #000c, 0 0 46px 4px #ff5a3466; }
+.hotline b { font-size: 34px; line-height: 1; } .hotline svg { width: 104px; fill: #fff4ea; filter: drop-shadow(0 4px 0 #5b1206); } .away > .hotline { opacity: 0; visibility: hidden; }
+.hotline:active { filter: brightness(1.3); transform: translateY(3px); } .hotline.ringing, .hotline.answered { animation: none; filter: brightness(.72) saturate(.8); } .hotline.ringing svg { animation: ringing 1.1s linear .25s 2 both; } .hotline.answered svg { transform: translateY(-14px) rotate(-14deg); transition: transform .25s ease-out; }
+@keyframes ringing { 0%, 62%, 100% { rotate: 0deg; } 6%, 20%, 34%, 48% { rotate: -9deg; } 13%, 27%, 41%, 55% { rotate: 9deg; } }
+@media (max-height: 640px) { .window .onair { bottom: 2px; padding: 5px 9px 6px 6px; gap: 9px; } .onair > b { min-width: 36px; height: 36px; font-size: 18px; } .onair span { font-size: 16px; } .onair small { font-size: 12px; } .onetime b { font-size: 17px; } .hotline b { font-size: 27px; } .hotline svg { width: 78px; } .beacon strong { font-size: 19px; } .beacon span { font-size: 14px; } }
