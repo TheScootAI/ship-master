@@ -86,7 +86,7 @@ export const plated = (toward: T.Vector3 | Vec3, { fire = 0, sunny = 1, size = 2
   const k = plating(size, copies ? 0 : smoothstep(0.2, 0.1, skin.r.sub(skin.b)).mul(bump).mul(0.62)) /* narrow painted edges stay flat */, n = copies ? normalWorld : k.normal, glow = smoothstep(1.2, 1.6, skin.a), gloss = skin.a.min(1);
   // Paint: sheets of it that aged apart, then plate by plate, then streaks and soot that run along, and bare metal on the edges.
   const sheet = noise(face.div(size * 3.1)).r, grime = noise(face.div(size).mul(vec2(0.55, 2.6)).add(0.3)).g, drip = noise(face.div(size).mul(vec2(3.7, 0.42))).r, speck = noise(face.div(size * 0.11)).g;
-  const age = smoothstep(0.34, 0.66, sheet).mul(0.42).add(0.78), soot = smoothstep(0.46, 0.7, grime.mul(0.6).add(drip.mul(0.4))).mul(0.5).oneMinus();
+  const age = smoothstep(0.34, 0.66, sheet).mul(0.3).add(0.84), soot = smoothstep(0.46, 0.7, grime.mul(0.6).add(drip.mul(0.4))).mul(0.5).oneMinus();
   const chips = smoothstep(0.68, 0.84, k.tone.add(speck.sub(0.5).mul(0.3))).mul(gloss), clean = mix(skin.rgb.mul(k.tone.mul(1.25).add(0.12)).mul(age).mul(soot).mul(speck.mul(0.3).add(0.85)), vec3(0.3, 0.31, 0.33), chips.mul(0.35)), coat = char ? mix(clean, vec3(0.011, 0.01, 0.0095), char) : clean;
   const open = near ? unshut(near) : float(1), gap = open.mul(k.open), lit = shade ? inSun(shade, at) : float(1);
   const key = n.dot(light).max(0).mul(smoothstep(0, 0.06, normalWorld.dot(light))).mul(lit), below = n.y.mul(-0.5).add(0.5), hot = vec3(3.2, 1.15, 0.28).mul(fire);

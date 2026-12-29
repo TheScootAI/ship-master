@@ -74,7 +74,7 @@ export class Docking {
     const leaf = new T.Mesh(new T.PlaneGeometry(H * 2, K * 2).rotateY(Math.PI / 2).translate(X - 0.05, Y, Z), door); scene.add(leaf);
 
     // The light that comes out: a glow around the way in, and a beam over the first few meters of the way.
-    const halo = fiery(new T.MeshBasicNodeMaterial({ side: T.DoubleSide })); halo.fragmentNode = Fn(() => { const q = uv().sub(0.5).mul(vec2(4.4, 3.4)), off = vec2(q.x.abs().sub(H).max(0), q.y.abs().sub(K).max(0)).length(); return vec4(vec3(0.34, 0.5, 0.95).mul(off.mul(-5).exp()).mul(smoothstep(0, 0.04, off)).mul(0.34).mul(this.glow), 0); })();
+    const halo = fiery(new T.MeshBasicNodeMaterial({ side: T.DoubleSide })); halo.fragmentNode = Fn(() => { const q = uv().sub(0.5).mul(vec2(4.4, 3.4)), off = vec2(q.x.abs().sub(H).max(0), q.y.abs().sub(K).max(0)).length(); return vec4(vec3(0.17, 0.27, 0.55).mul(off.mul(-5).exp()).mul(smoothstep(0, 0.04, off)).mul(0.34).mul(this.glow), 0); })();
     const h = new T.Mesh(new T.PlaneGeometry(4.4, 3.4).rotateY(Math.PI / 2).translate(X + 0.06, Y, Z), halo); h.renderOrder = 4; scene.add(h);
     const beam = fiery(new T.MeshBasicNodeMaterial({ side: T.DoubleSide })); beam.fragmentNode = Fn(() => { const out = uv().x, side = uv().y.sub(0.5).abs().mul(2); return vec4(vec3(0.4, 0.55, 1).mul(out.oneMinus().pow(2)).mul(smoothstep(1, 0.35, side)).mul(0.05).mul(this.glow), 0); })();
     for (const q of [-1, 0, 1]) { const g = new T.PlaneGeometry(2.1, K * 1.9).translate(1.05, 0, 0).rotateY(-q * 0.13).translate(X, Y, Z + q * H * 0.55), m = new T.Mesh(g, beam); m.renderOrder = 5; scene.add(m); }

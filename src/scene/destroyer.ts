@@ -8,7 +8,7 @@ import { Press } from './plating';
  * the back between two folded armor cheeks, a hangar in a block on each side, and a very long flat gun deck in two
  * lanes with railings, that reads the ship's name. The hellpods leave through the slots in its belly.
  */
-const PALE: Skin = [0.205, 0.22, 0.25, 0.4], GREY: Skin = [0.115, 0.124, 0.142, 0.35], DARK: Skin = [0.062, 0.067, 0.077, 0.3], DECK: Skin = [0.036, 0.039, 0.046, 0.3], PIT: Skin = [0.012, 0.013, 0.016, 0], YELLOW: Skin = [0.5, 0.29, 0.008, 0.3], WHITE: Skin = [0.4, 0.42, 0.46, 0.5];
+const PALE: Skin = [0.16, 0.177, 0.21, 0.4], GREY: Skin = [0.115, 0.124, 0.142, 0.35], DARK: Skin = [0.062, 0.067, 0.077, 0.3], DECK: Skin = [0.036, 0.039, 0.046, 0.3], PIT: Skin = [0.012, 0.013, 0.016, 0], YELLOW: Skin = [0.5, 0.29, 0.008, 0.3], WHITE: Skin = [0.4, 0.42, 0.46, 0.5];
 const PORT: Skin = [1, 0.86, 0.6, 2.4], JET: Skin = [0.22, 0.6, 1, 2.6], TINY: Skin = [0.95, 0.97, 1, 3], HATCH: Skin = [1, 0.42, 0.1, 3];
 /** The engines, from the middle of the ship: across, up, how far back, and how wide. */
 export const JETS: [number, number, number, number][] = [
@@ -94,7 +94,7 @@ function build(): T.BufferGeometry {
       ...[-1, 1].flatMap((q) => [inner([0.06, 0.075, 0.115, 1.4], [s * IN, Y - K, Z + q * (H - 0.004)], [s * X, Y - K, Z + q * (H - 0.004)], [s * X, Y + K, Z + q * (H - 0.004)], [s * IN, Y + K, Z + q * (H - 0.004)]), ...[0, 1, 2, 3].map((i) => bit(glow(1.7, 0.1), [0.05, 0.02, 0.2], [s * (IN + 0.2 + i * 0.32), Y + K - 0.02, Z + q * 0.36])), bit([1, 0.72, 0.1, 1.9], [deep, 0.012, 0.022], [s * mid, Y - K + 0.012, Z + q * 0.44])]),
       // The frame around it, in yellow, and three windows over the way in.
       ...[-1, 1].flatMap((q) => [bit(YELLOW, [0.05, K * 2 + 0.1, 0.055], [s * (X + 0.012), Y, Z + q * (H + 0.028)]), bit(YELLOW, [0.05, 0.05, H * 2 + 0.1], [s * (X + 0.012), Y + q * (K + 0.024), Z])]),
-      ...[-0.5, 0, 0.5].flatMap((q) => [bit(YELLOW, [0.03, 0.19, 0.42], [s * (X + 0.004), Y1 - 0.13, Z + q]), bit(PIT, [0.03, 0.14, 0.37], [s * (X + 0.012), Y1 - 0.13, Z + q]), ...[-0.1, 0.03, 0.13].map((w, i) => bit(i === 1 ? PORT : TINY, [0.012, 0.03, 0.05], [s * (X + 0.026), Y1 - 0.15 + 0.03 * (i % 2), Z + q + w]))]),
+      ...[-0.5, 0, 0.5].flatMap((q) => [bit(YELLOW, [0.03, 0.19, 0.42], [s * (X + 0.004), Y1 - 0.13, Z + q]), bit(PIT, [0.03, 0.14, 0.37], [s * (X + 0.012), Y1 - 0.13, Z + q]), ...[-0.135, -0.081, -0.027, 0.027, 0.081, 0.135].map((w, i) => bit(i === (q + 1) * 2 ? [0.1, 0.16, 0.24, 1.7] : [1, 0.74, 0.42, 1.75], [0.012, 0.052, 0.04], [s * (X + 0.026), Y1 - 0.125, Z + q + w]))]),
       bit(YELLOW, [deep - 0.1, 0.02, 0.05], [s * mid, Y1 + 0.005, Z0 + 0.1]), bit(YELLOW, [0.05, 0.02, 1.7], [s * (X - 0.12), Y1 + 0.005, Z]), ...[0, 1].map((i) => block(DARK, [0.5, 0.06, 0.62], [s * mid, Y1 + 0.02, 0.05 + i * 0.86], { cut: 0.02 })),
       // Small blue engines in front, two of them, and a face for them.
       block(DARK, [deep * 0.8, 0.95, 0.12], [s * mid, Y + 0.02, Z0 - 0.04], { cut: 0.05 }), ...[-0.26, 0.22].flatMap((y) => [tube(GREY, 0.12, 0.12, [s * (mid + 0.28), Y + y, Z0 - 0.12], 'z', 0.14, 14), tube(JET, 0.095, 0.02, [s * (mid + 0.28), Y + y, Z0 - 0.19], 'z', 0.095, 14)]),
@@ -119,7 +119,7 @@ function build(): T.BufferGeometry {
     bits.push(bar(PALE, [s * 0.72, 1.15, 1.9], [s * 0.74, 2.05, 1.94], 0.026), bar(GREY, [s * 0.5, 1.15, 2.25], [s * 0.5, 1.75, 2.3], 0.022), bar(PALE, [s * 0.86, 1.1, 2.1], [s * 0.86, 1.6, 2.1], 0.018));
   }
   // Armor on every large face, in plates that throw shadows on each other.
-  const ARMOR: Skin[] = [PALE, PALE, [0.18, 0.194, 0.222, 0.4], [0.165, 0.177, 0.2, 0.35], GREY], SOFT: Skin[] = [GREY, GREY, [0.13, 0.14, 0.158, 0.35], [0.098, 0.105, 0.12, 0.35]], lean = Math.cos(0.5), rise = Math.sin(0.5);
+  const ARMOR: Skin[] = [PALE, PALE, [0.142, 0.157, 0.187, 0.4], [0.186, 0.202, 0.232, 0.35], GREY], SOFT: Skin[] = [GREY, GREY, [0.13, 0.14, 0.158, 0.35], [0.098, 0.105, 0.12, 0.35]], lean = Math.cos(0.5), rise = Math.sin(0.5);
   for (const s of [-1, 1]) {
     for (const v of [-1, 1]) { // the cheeks, outside and inside
       const at = (out: number, up: number, z: number): P3 => [s * (2.62 + out * lean - up * rise), v * (0.86 + out * rise + up * lean), z], n: P3 = [s * lean, v * rise, 0], up: P3 = [-s * rise, v * lean, 0], back: P3 = [0, 0, 1];
