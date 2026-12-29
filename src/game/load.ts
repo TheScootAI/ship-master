@@ -1,4 +1,4 @@
-import { CARGO, LOAD, SHARED, UNTIMED, type CargoId, type DifficultyId } from './config';
+import { CARGO, LAUNCHERS, LOAD, SHARED, UNTIMED, type CargoId, type DifficultyId } from './config';
 import { REACH, quarter, type PartKind, type Point } from './parts';
 import { Rng } from './rng';
 
@@ -62,7 +62,7 @@ export class LoadRun {
 
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false, readonly cargo: CargoId = 'machinegun') {
     const rules = LOAD[level], rng = new Rng(seed);
-    this.seconds = rules.seconds;
+    this.seconds = (cargo === 'eat' ? LAUNCHERS : LOAD)[level].seconds;
     this.snap = rules.snap;
     this.board = wide ? BOARD.wide : BOARD.tall;
     const flip = rng.int(2) * 2; // half the pods are packed the other way around
@@ -83,15 +83,11 @@ export class LoadRun {
     rng.shuffle(small).forEach((kind, i) => this.lay(kind, tray.x + (i - 1) * 1.52, tray.y - 0.68, this.wanted(kind) - 1 - rng.int(taps)));
   }
 
-  private eat(rng: Rng, flip: number, rockets: PartKind[]): void {
-    const { tray } = this.board, way = 1 + rng.int(2) * 2, turn = rockets.length > 1 ? 1 + rng.int(2) * 2 : rng.int(4), side = rng.int(2) * 2 - 1;
-    for (const x of [-0.71, 0.71]) this.cut(flip, 'tube', x, 0.7, way);
-    rockets.forEach((kind, i) => this.cut(flip, kind, (i - (rockets.length - 1) / 2) * 1.2, -1.74, turn));
-    // Everything is long, so it all lies flat on the tray.
-    const flat = (kind: PartKind) => { const want = this.wanted(kind); return want % 2 ? rng.int(2) * 2 : want + 2; };
-    this.lay('tube', tray.x - 0.45 * side, tray.y + 0.8, flat('tube'));
-    this.lay('tube', tray.x + 0.45 * side, tray.y - 0.14, flat('tube'));
-    rockets.forEach((kind, i) => this.lay(kind, tray.x + (i - (rockets.length - 1) / 2) * 1.7, tray.y - 0.99, flat(kind)));
+  private eat(rng: Rng, flip: number): void {
+    const { tray } = this.board, side = rng.int(2) * 2 - 1, way = rng.int(2) * 2, other = this.wide ? way : rng.int(2) * 2;
+    this.cut(flip, 'tube', -0.71, 0, 1 + way); this.cut(flip, 'tube', 0.71, 0, 1 + other); // side by side, or head to tail
+    // Both are too long to do anything but lie flat on the tray.
+    this.slots.forEach(({ turn }, i) => this.lay('tube', tray.x + (i ? 0.45 : -0.45) * side, tray.y + (i ? -0.7 : 0.6), turn % 2 ? rng.int(2) * 2 : turn + 2));
   }
 
   private supplypack(rng: Rng, flip: number, small: PartKind[], taps: number): void {

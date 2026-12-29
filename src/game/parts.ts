@@ -1,5 +1,5 @@
 /** What goes into a pod. The outlines are what the player matches, and what the pod's panel is cut to. */
-export type PartKind = 'gun' | 'box' | 'tube' | 'rocket' | 'pack' | 'crate' | 'grenade' | 'stim';
+export type PartKind = 'gun' | 'box' | 'tube' | 'pack' | 'crate' | 'grenade' | 'stim';
 /** The parts a pod is really about. The rest goes in beside them. */
 export const MAIN: ReadonlySet<PartKind> = new Set<PartKind>(['gun', 'tube', 'pack']);
 export interface Point { x: number; y: number }
@@ -19,8 +19,6 @@ const TUBE: Point[] = ([
   [1004, 73], [1004, 262], [424, 262], [416, 272], [192, 272], [184, 262], [24, 262], [3, 240],
 ] as const).map(([x, y]) => tubePoint(x, y)).reverse();
 
-/** How big the rocket is, next to the numbers it is drawn with. */
-export const ROCKET = 0.9;
 const at = (...list: [number, number][]): Point[] => list.map(([x, y]) => ({ x, y }));
 
 /** Outlines run counterclockwise, y up, around the point the part turns on. */
@@ -28,7 +26,6 @@ export const OUTLINES: Record<PartKind, Point[]> = {
   gun: GUN,
   box: [[-0.4, -0.5], [0.6, -0.5], [0.6, 0.24], [0.52, 0.24], [0.52, 0.5], [0.08, 0.5], [0.08, 0.24], [-0.6, 0.24], [-0.6, -0.3]].map(([x, y]) => ({ x, y })),
   tube: TUBE,
-  rocket: at([-0.58, -0.21], [-0.36, -0.21], [-0.27, -0.08], [-0.1, -0.08], [0, -0.18], [0.24, -0.18], [0.46, -0.07], [0.58, -0.07], [0.58, 0.07], [0.46, 0.07], [0.24, 0.18], [0, 0.18], [-0.1, 0.08], [-0.27, 0.08], [-0.36, 0.21], [-0.58, 0.21]).map((p) => ({ x: p.x * ROCKET, y: p.y * ROCKET })),
   pack: at([-0.82, -1.06], [0.82, -1.06], [0.96, -0.92], [0.96, 0.3], [1.06, 0.38], [1.06, 0.72], [0.96, 0.8], [0.82, 0.94], [0.36, 0.94], [0.28, 1.12], [-0.28, 1.12], [-0.36, 0.94], [-0.82, 0.94], [-0.96, 0.8], [-1.06, 0.72], [-1.06, 0.38], [-0.96, 0.3], [-0.96, -0.92]),
   crate: at([-0.27, -0.56], [0.27, -0.56], [0.27, -0.22], [0.46, -0.22], [0.46, -0.08], [0.58, -0.08], [0.58, 0.28], [0.46, 0.28], [0.46, 0.44], [-0.56, 0.44], [-0.56, -0.22], [-0.27, -0.22]),
   grenade: at([-0.18, -0.56], [0.18, -0.56], [0.27, -0.47], [0.27, -0.1], [0.38, -0.1], [0.38, 0.28], [0.24, 0.5], [0.12, 0.56], [-0.22, 0.56], [-0.22, 0.42], [-0.27, 0.34], [-0.27, -0.47]),

@@ -51,7 +51,7 @@ import { tuneIn } from './tuner';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH } = config;
+const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -65,7 +65,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);

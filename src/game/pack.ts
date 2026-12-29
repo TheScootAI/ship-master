@@ -1,4 +1,4 @@
-import { PACK, SHARED, type DifficultyId } from './config';
+import { PACK, PACK_LEFT, SHARED, type DifficultyId } from './config';
 import { packed } from './load';
 import { Rng } from './rng';
 
@@ -112,8 +112,11 @@ export class PackRun {
   get full(): number { return 100 + (ORDERS[this.box].full - 100) * this.heap; }
   /** Things that are out of the box and have not been thrown back. */
   get loose(): Stray[] { return this.strays.filter((s) => s.backAt === null); }
-  /** The good part of the crouch. */
-  get zone(): [number, number] { return this.rules.zone; }
+  /** The good part of the crouch, a little smaller with every box. The pod keeps the last one. */
+  get zone(): [number, number] {
+    const [low, high] = this.rules.zone, cut = ((high - low) * (1 - PACK_LEFT[this.box])) / 2;
+    return [low + cut, high - cut];
+  }
 
   get result(): PackResult {
     const seconds = this.shutAt < Infinity && !this.late ? this.shutAt - RAMMED - OPENS : null;

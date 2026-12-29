@@ -88,6 +88,17 @@ describe('packing a resupply', () => {
     expect(good.loose).toHaveLength(0);
   });
 
+  it.each(LEVELS)('%s: the good part of the crouch gets a little smaller with every box, around the same best moment', (level) => {
+    const run = new PackRun(level, 5, 'Almo'), bot = new Packer(run), zones: [number, number][] = [];
+    while (run.phase !== 'pod') { if (zones.length === run.box) zones.push(run.zone); bot.step(); run.step(); }
+    const wide = zones.map(([low, high]) => high - low);
+    expect(zones[0]).toEqual(PACK[level].zone);
+    expect(wide).toHaveLength(BOXES);
+    for (let i = 1; i < BOXES; i++) { expect(wide[i]).toBeLessThan(wide[i - 1]); expect(wide[i]).toBeGreaterThan(wide[i - 1] * 0.8); expect(zones[i][0] + zones[i][1]).toBeCloseTo(zones[0][0] + zones[0][1]); }
+    expect(wide[BOXES - 1] * PACK[level].crouch).toBeGreaterThan(0.07); // seconds, or nobody hits it
+    expect(run.zone).toEqual(zones[BOXES - 1]);
+  });
+
   it('what fell out can be thrown back; what stays on the floor does not count', () => {
     const run = new PackRun('standard', 5, 'Almo');
     jump(run, 0.95);

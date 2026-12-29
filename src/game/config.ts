@@ -275,11 +275,13 @@ export const EMS: Record<DifficultyId, { seconds: number; fit: number; drift: nu
 export const LOAD: Record<DifficultyId, { seconds: number; snap: number; taps: number }> = {
   recruit: { seconds: Infinity, snap: 0.75, taps: 2 }, standard: { seconds: 14, snap: 0.6, taps: 3 }, veteran: { seconds: 12, snap: 0.48, taps: 3 },
 };
+/** The EAT-17 has only its two launchers to pack, so its pod leaves sooner. */
+export const LAUNCHERS: Record<DifficultyId, { seconds: number }> = { recruit: { seconds: Infinity }, standard: { seconds: 8 }, veteran: { seconds: 6 } };
 /** The stratagems whose pods are loaded by hand, and what goes in beside the gun, the two launchers or the backpack. */
 export type CargoId = 'machinegun' | 'eat' | 'supplypack';
 export const CARGO: Record<CargoId, Record<DifficultyId, PartKind[]>> = {
   machinegun: { recruit: ['box', 'box', 'box'], standard: ['box', 'box', 'box'], veteran: ['box', 'box', 'box'] },
-  eat: { recruit: [], standard: ['rocket'], veteran: ['rocket', 'rocket'] },
+  eat: { recruit: [], standard: [], veteran: [] },
   supplypack: { recruit: ['crate'], standard: ['crate', 'grenade'], veteran: ['crate', 'grenade', 'stim'] },
 };
 
@@ -395,13 +397,15 @@ export const CLONE: Record<DifficultyId, { seconds: number; rings: number; memor
 /**
  * Packing the resupply: seconds before the pod leaves (Recruit has no clock), how many good jumps each of the
  * four boxes takes, seconds to go all the way down into a crouch, which part of that makes a good jump
- * (past it is too much), how many things too much throws out, and how long a shut lid waits for its latches.
+ * in the first box (past it is too much), how many things too much throws out, and how long a shut lid waits for its latches.
  */
 export const PACK: Record<DifficultyId, { seconds: number; jumps: [number, number, number, number]; crouch: number; zone: [number, number]; spills: number; holds: number }> = {
-  recruit: { seconds: Infinity, jumps: [2, 2, 3, 3], crouch: 1.15, zone: [0.5, 0.86], spills: 1, holds: 3.5 },
-  standard: { seconds: 32, jumps: [2, 3, 3, 4], crouch: 1, zone: [0.54, 0.83], spills: 2, holds: 2.2 },
-  veteran: { seconds: 29, jumps: [2, 3, 4, 4], crouch: 0.8, zone: [0.58, 0.81], spills: 3, holds: 1.5 },
+  recruit: { seconds: Infinity, jumps: [2, 2, 3, 3], crouch: 1.15, zone: [0.56, 0.8], spills: 1, holds: 3.5 },
+  standard: { seconds: 32, jumps: [2, 3, 3, 4], crouch: 1, zone: [0.59, 0.78], spills: 2, holds: 2.2 },
+  veteran: { seconds: 29, jumps: [2, 3, 4, 4], crouch: 0.8, zone: [0.615, 0.775], spills: 3, holds: 1.5 },
 };
+/** How much of that good part is left in each box. It shrinks from both ends, so the best moment stays where it was. */
+export const PACK_LEFT = [1, 0.87, 0.74, 0.6];
 
 /**
  * Charging the shield by bicycle: seconds until the grenade (Recruit has no clock), how many pushes a second
