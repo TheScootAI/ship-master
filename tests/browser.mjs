@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// Add one of loading, restart, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
@@ -17,7 +17,7 @@ const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 // Drawing in 3D without a graphics chip is slow, and starves the real flicks the touch part times.
 // These parts run on the plain background, which also checks the game plays without 3D. The rest draw it all.
-const run3d = !['touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'shop', 'colors'].includes(process.argv[2]);
+const run3d = !['lesson', 'touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'shop', 'colors'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -605,6 +605,45 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   assert.equal(await page.entered(), 1, 'the shift lost its place');
   assert.deepEqual(page.errors, []);
   console.log(`ok  codes ${w}x${h}: scrolls by touch, ${rows.length} to play, and the shift was still there`);
+  await page.context().close();
+}
+
+// 2a. A new player is shown how to answer a call: the code, the tile, and on the next call that the code can be skipped. Nothing of it covers what it is about.
+for (const [w, h] of [[390, 763], [320, 568], [440, 860]].filter(([w]) => run('lesson') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true, plain, null, {}), name = `${shots}lesson-${w}x${h}`;
+  const card = async (kind, text) => {
+    await page.waitForSelector(`.lesson[data-step=${kind}]`); await wait(350);
+    assert.match(await page.locator('.lesson').innerText(), text);
+    assert.deepEqual(await page.evaluate(() => { // on the screen, and over nothing that you need
+      const a = document.querySelector('.lesson').getBoundingClientRect(), over = (q) => [...document.querySelectorAll(q)].filter((e) => { const b = e.getBoundingClientRect(); return b.width && getComputedStyle(e).visibility !== 'hidden' && a.top < b.bottom && a.bottom > b.top && a.left < b.right && a.right > b.left; }).map(() => q);
+      return [a.left < 0 || a.right > innerWidth ? 'off the screen' : [], ['header button', '.mission h2', '.mission p', '.chip', '.readout', '.caption', '.result'].map(over)].flat(3);
+    }), [], `${kind} at ${w}`);
+    await page.screenshot({ path: `${name}-${kind}.png` });
+  };
+  const next = () => page.evaluate(() => window.shift.active.stratagemId), taught = () => page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')).taught);
+  await page.locator('.begin').tap();
+  await card('enter', /Enter this code[^]*Recognize it/);
+  const first = await next(), code = await page.code();
+  await page.locator(`.key.${code[0] === 'up' ? 'down' : 'up'}`).tap(); // a wrong one: the lesson stays, and points at the first arrow again
+  await page.waitForFunction(() => /Wrong arrow/.test(document.querySelector('.hint').textContent));
+  for (const a of code) { await page.waitForSelector(`.key.${a}.guide`); assert.equal(await page.locator('.key.guide').count(), 1); await page.locator(`.key.${a}`).tap(); await wait(60); }
+  await card('find', /Find the matching stratagem/);
+  assert.equal(await page.locator('.key.guide').count(), 0);
+  await page.locator('header button', { hasText: 'Pause' }).tap(); await page.locator('.go').tap(); // still there after a pause
+  await page.waitForSelector('.lesson[data-step=find]');
+  await page.waitForFunction((i) => { const b = document.querySelector(`[data-id=${i}] .face`).getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 12; }, first); // it comes to the middle by itself
+  await wait(200);
+  await page.locator(`[data-id=${first}] .face`).tap();
+  await card('skip', /Recognize this code[^]*Skip the arrows/);
+  assert.equal(await taught(), 1);
+  const second = await next();
+  await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), second); await wait(200);
+  await page.locator(`[data-id=${second}] .face`).tap();
+  await page.waitForFunction(() => !document.querySelector('.lesson') && window.shift.stats.correct === 2); await wait(300);
+  assert.equal(await page.locator('.lesson').count(), 0, 'it does not stop');
+  assert.equal(await taught(), 2);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  lesson ${w}x${h}: the code, the tile, and then without the code`);
   await page.context().close();
 }
 
