@@ -189,6 +189,9 @@ const EVERYBODY = Object.fromEntries(Object.entries(DIVERS).map(([who, said]) =>
 export const LINES = {
   ...EVERYBODY,
   ship: { ...intros,
+    learnenter: ['A diver is calling. Enter the arrows on your pad, in the same order. If you recognize the code already, just tap the right stratagem.'],
+    learnfind: ['Code accepted. Now find the matching stratagem, and tap it.'],
+    learnskip: ['Next call. If you recognize this code, skip the arrows and tap the stratagem. Freedom likes to be early.'],
     hmg: ['HMG Emplacement. The bearing is brand new. Please walk it until it is not.'],
     battlement: ['Grenadier Battlement. It opens in three seconds. Nobody has written down how it closes.'],
     battlementin: ['Battlement stored. If it knocks, do not answer.'], battlementcrushed: ['Battlement folded by the shaft. The shaft does not get tired.'],
