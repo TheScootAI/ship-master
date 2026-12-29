@@ -1,9 +1,13 @@
 import * as T from 'three/webgpu';
 import { Fn, attribute, cameraPosition, float, instanceColor, mix, normalLocal, normalWorld, positionLocal, positionView, positionWorld, smoothstep, step, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { sunward } from './bots3d';
+import grassUrl from '../textures/grass.webp';
+import landUrl from '../textures/land.webp';
+import rockUrl from '../textures/rock.webp';
+import soilUrl from '../textures/soil.webp';
+import { FAR } from './highland';
 import { SUN } from './outlands';
 import { noiseTexture } from './planet';
-import { Rng } from '../game/rng';
 
 /**
  * The planet as a person sees it, for when you fly low with Eagle-1: late sun,
@@ -15,7 +19,7 @@ type Float = T.Node<'float'>;
 type Vec2 = T.Node<'vec2'>;
 type Vec3 = T.Node<'vec3'>;
 
-const SUNLIGHT = vec3(4.2, 2.95, 1.75), SHADE = vec3(0.21, 0.3, 0.46), BOUNCE = vec3(0.13, 0.1, 0.07);
+const SUNLIGHT = vec3(4.9, 3.35, 1.85), SHADE = vec3(0.15, 0.225, 0.38), BOUNCE = vec3(0.13, 0.1, 0.07);
 /** How thick the air is. None for the strikes from orbit. */
 export const haze = uniform(0);
 
@@ -34,39 +38,29 @@ export const mottle = (() => {
   t.needsUpdate = true;
   return t;
 })();
-/** Dry grass from above: thousands of blades, some in the light and some in shade. */
-const blades = (() => {
-  const N = 512, c = document.createElement('canvas'), g = c.getContext('2d')!, r = new Rng(88);
-  c.width = c.height = N;
-  g.fillStyle = '#6a6a6a';
-  g.fillRect(0, 0, N, N);
-  g.lineCap = 'round';
-  for (let i = 0; i < 2100; i++) { // tufts, each a small fan
-    const x = r.next() * N, y = r.next() * N, turn = r.next() * 6.283, many = 3 + Math.floor(r.next() * 5), base = r.next();
-    for (let k = 0; k < many; k++) {
-      const a = turn + (r.next() - 0.5) * 2.4, l = 5 + r.next() * 13, v = Math.round(255 * Math.min(1, 0.12 + base * 0.55 + r.next() * 0.33));
-      g.strokeStyle = `rgba(${v},${v},${v},.75)`;
-      g.lineWidth = 0.7 + r.next() * 1.1;
-      for (const ox of x < 20 ? [0, N] : x > N - 20 ? [0, -N] : [0]) for (const oy of y < 20 ? [0, N] : y > N - 20 ? [0, -N] : [0]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l); g.stroke(); }
-    }
-  }
-  const t = new T.CanvasTexture(c);
-  t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.anisotropy = 4;
+/** A picture that repeats, or data. It shows up a moment after the page loads, long before anybody flies. */
+const picture = (url: string, wrap: T.Wrapping = T.RepeatWrapping, color = true): T.Texture => {
+  const t = new T.TextureLoader().load(url);
+  t.wrapS = t.wrapT = wrap; t.flipY = false; t.anisotropy = 4; t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace;
   return t;
-})();
+};
+// Real ground from above, already lit by this sun (tools/bake-ground.py). Each is 0.24 bright on average.
+const grassPhoto = picture(grassUrl), soilPhoto = picture(soilUrl), rockPhoto = picture(rockUrl);
+/** The land past the map: sunlight with the shadows of the mountains, wood to meadow to rock, and snow (tools/bake-land.mjs). */
+const landMap = picture(landUrl, T.ClampToEdgeWrapping, false);
+const bright = (c: Vec3): Float => c.dot(vec3(0.3, 0.59, 0.11)).div(0.24);
 export const noise = (at: Vec2, meters: number) => texture(mottle, at.div(meters));
 
 export const toEye = () => cameraPosition.sub(positionWorld).normalize();
 /** How much a look this way is into the sun. */
 const intoSun = (dir: Vec3): Float => dir.xz.normalize().dot(sunward.xz.normalize()).mul(0.5).add(0.5);
 /** The color of far-off air. */
-export const air = (dir: Vec3): Vec3 => mix(vec3(0.27, 0.36, 0.46), vec3(0.92, 0.62, 0.37), intoSun(dir).pow(4).mul(0.72));
+export const air = (dir: Vec3): Vec3 => mix(vec3(0.24, 0.335, 0.45), vec3(0.9, 0.56, 0.3), intoSun(dir).pow(5).mul(0.72));
 
-/** Haze over distance, thicker down in the valleys. */
+/** Haze over distance. It lies in the valleys, so each ridge stands out from the air behind it, and close by there is none. */
 export const hazeOver = Fn(() => {
-  const far = positionView.length().mul(haze), low = positionWorld.y.div(-26).exp().min(1.5).mul(0.55).add(0.6);
-  return vec4(air(toEye().negate()), float(1).sub(far.mul(low).pow(1.35).negate().exp()));
+  const d = positionView.length(), low = positionWorld.y.max(-20).div(-42).exp().mul(0.85).add(0.36);
+  return vec4(air(toEye().negate()), float(1).sub(d.mul(haze).mul(d.div(d.add(330))).mul(low).negate().exp()));
 });
 
 /** Broken cloud, lit from the side. `dir` is the way you look. */
@@ -88,32 +82,65 @@ const glareOn = (normal: Vec3): Vec3 => {
   return vec3(1, 0.6, 0.2).mul(glare.power.div(far.mul(far).mul(0.00055).add(1))).mul(normal.dot(to.div(far.max(1))).mul(0.7).add(0.3).max(0.06));
 };
 
+/** The shadows of the clouds, sliding over the land. */
+const passing = (): Float => smoothstep(0.52, 0.6, noise(positionWorld.xz.add(time.mul(5)), 1500).g).mul(0.62).oneMinus();
+/** The same light, where a picture knows how much sun there is. */
+const sunlight = (sun: Float, open: Float): Vec3 => SUNLIGHT.mul(sun.mul(open).mul(passing())).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
+
 /** What light does to a surface. `open` is 0 where something keeps the sun off it. */
 export const light = (open: Float | number = 1, wrap = 0): Vec3 => {
-  const cloud = smoothstep(0.47, 0.62, noise(positionWorld.xz.add(time.mul(5)), 1500).g).mul(0.62).oneMinus();
-  const sun = normalWorld.dot(sunward).add(wrap).div(1 + wrap).max(0).mul(open).mul(cloud);
+  const sun = normalWorld.dot(sunward).add(wrap).div(1 + wrap).max(0).mul(open).mul(passing());
   return SUNLIGHT.mul(sun).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
 };
 
-/** Bare ground, dry grass, rock on the steep parts, a dirt road, and snow up high. */
-export function ground(gravel: T.Texture, open: Float, char: Float): Vec3 {
+/**
+ * Hill country in late summer: tufts of dry grass, dark heather, bare soil with stones, slabs of rock that come through, and a dirt road.
+ * What lies next to each other meets along the blades and the stones, not in a blur. `map` is given on the map itself, where the ground
+ * has real shapes; past it, sunlight and snow come out of a picture. 11 reads of textures with the shadows, and 10 past the map.
+ */
+export function ground(map: { open: Float; char: Float; dug: Float } | null): Vec3 {
   const at = positionLocal.xz, wide = noise(at, 460), mid = noise(at.add(37), 97), fine = noise(at.add(11), 21);
+  const near = texture(grassPhoto, at.div(8.3)).rgb.mul(0.68).add(vec3(0.094, 0.078, 0.021)), broad = texture(grassPhoto, vec2(at.y.mul(0.83).add(at.x.mul(0.55)), at.x.mul(-0.83).add(at.y.mul(0.55))).div(29)).rgb, soil = texture(soilPhoto, at.div(5.6)).rgb;
+  const slab = texture(rockPhoto, at.div(33)).rgb, land = map ? null : texture(landMap, at.div(FAR * 2).add(0.5));
+  const tuft = bright(near), clump = bright(broad), stony = bright(soil);
   // Small rises and hollows the mesh is too coarse for, shaded by how the noise falls away from the sun.
-  const lumps = mid.b.sub(0.5).mul(1.9).add(fine.b.sub(0.5).mul(1.5)).add(wide.b.sub(0.5).mul(3).mul(smoothstep(40, 110, positionLocal.y))).add(1).clamp(0.45, 1.5), tufts = noise(at, 9).g;
-  const straw = texture(blades, at.div(9.5)).r.mul(texture(blades, vec2(at.y, at.x.negate()).div(23.7)).r.add(0.42)).mul(2.3);
-  const stones = texture(gravel, at.div(11)).r.mul(texture(gravel, at.div(29).add(0.37)).r).mul(3.6);
-  const off = at.y.mul(0.045).add(0.6).sin().mul(9).add(at.y.mul(0.11).sin().mul(4)).sub(at.x).abs().add(fine.r.sub(0.5).mul(1.6));
-  const road = float(1).sub(smoothstep(2, 3.5, off)), ruts = off.sub(1.1).div(0.34).pow(2).negate().exp().mul(road);
-  const grass = smoothstep(0.4, 0.56, wide.r.mul(0.45).add(mid.g.mul(0.36)).add(fine.g.mul(0.19))).mul(road.oneMinus());
-  const soil = mix(vec3(0.2, 0.125, 0.07), vec3(0.36, 0.245, 0.145), mid.r.mul(0.6).add(fine.r.mul(0.6)).clamp(0, 1));
-  const turf = mix(vec3(0.052, 0.082, 0.03), vec3(0.2, 0.172, 0.075), smoothstep(0.34, 0.66, wide.g.mul(0.42).add(mid.r.mul(0.38)).add(tufts.mul(0.2)))).mul(tufts.mul(0.9).add(0.55));
-  const rock = mix(vec3(0.13, 0.115, 0.105), vec3(0.3, 0.26, 0.225), fine.g);
-  const steep = smoothstep(0.1, 0.32, normalWorld.y.oneMinus().add(fine.r.sub(0.5).mul(0.12)));
-  const snow = smoothstep(80, 125, positionLocal.y.add(mid.r.mul(70)).sub(35)).mul(smoothstep(0.7, 0.84, normalWorld.y.add(fine.r.sub(0.5).mul(0.25)).add(mid.g.sub(0.5).mul(0.3))));
-  const packed = mix(vec3(0.38, 0.285, 0.19), vec3(0.2, 0.14, 0.09), ruts);
-  const bare = mix(mix(mix(soil, turf, grass.mul(0.92)), packed, road), rock, steep);
-  const grit = mix(mix(stones.pow(1.1).mul(0.85).add(0.2), straw.mul(0.5).add(0.56), grass), stones.mul(0.3).add(0.72), road);
-  return mix(bare.mul(grit), vec3(0.4, 0.43, 0.48).mul(fine.g.mul(0.5).add(0.75)), snow).mul(char).mul(light(open.mul(lumps)));
+  const lumps = mid.b.sub(0.5).mul(1.5).add(fine.b.sub(0.5).mul(1.1)).add(1).clamp(0.5, 1.5);
+
+  const dry = smoothstep(0.38, 0.62, wide.g.mul(0.45).add(mid.r.mul(0.35)).add(clump.sub(1).mul(0.1)).add(fine.g.mul(0.2)));
+  const tint = mix(vec3(0.34, 0.46, 0.5), vec3(0.6, 0.54, 0.8), dry).mul(mix(vec3(1), vec3(0.98, 0.78, 0.95), smoothstep(0.55, 0.68, mid.g.mul(0.7).add(fine.r.mul(0.3))).mul(0.7)));
+  const grass = near.mul(tint).mul(clump.mul(0.45).add(0.55));
+  const heather = smoothstep(0, 0.035, fine.r.mul(0.5).add(mid.r.mul(0.5)).sub(0.575).add(clump.sub(1).mul(0.05)).add(tuft.sub(1).mul(0.012)));
+  const shrub = vec3(0.085, 0.058, 0.044).mul(tuft.mul(clump).mul(0.75).add(0.3));
+  const cover = mix(grass, shrub, heather.mul(0.88));
+
+  const worn = wide.r.mul(0.4).add(mid.g.mul(0.38)).add(fine.g.mul(0.22)); // where the grass gives up
+  const thin = map ? map.dug : float(0), bare = smoothstep(0, 0.05, float(0.415).sub(worn).add(thin.mul(0.3)).add(stony.sub(tuft).mul(0.028)).add(clump.oneMinus().mul(0.03)));
+  const earth = soil.mul(mix(vec3(0.62, 0.6, 0.62), vec3(1.05, 1, 0.95), smoothstep(0.3, 0.7, fine.r))).mul(clump.mul(0.2).add(0.8));
+  let c = mix(cover, earth, bare);
+
+  // Rock comes through where it is steep, and here and there on the flat. The photo has moss between its slabs: there the grass stays.
+  const steep = land ? smoothstep(0.42, 0.75, land.g) : smoothstep(0.06, 0.2, normalWorld.y.oneMinus()), out = smoothstep(0.6, 0.65, wide.g.mul(0.5).add(fine.g.mul(0.5))).max(steep);
+  const stone = smoothstep(0.3, 0.5, slab.b.div(slab.g.max(0.01)).add(steep.mul(0.25))).mul(out);
+  const rock = mix(slab.mul(stony.mul(0.5).add(0.5)), vec3(bright(slab).mul(0.22)), 0.55).mul(vec3(0.8, 0.75, 0.76));
+  c = mix(c, rock, stone);
+
+  if (map) { // the road: two wheel tracks pressed into it, grass and stones down the middle, and mud where water stands
+    const from = at.x.sub(at.y.mul(0.045).add(0.6).sin().mul(9).add(at.y.mul(0.11).sin().mul(4))), off = from.abs().add(fine.r.sub(0.5).mul(1.1)).add(stony.sub(1).mul(0.12)), road = float(1).sub(smoothstep(2.1, 2.75, off));
+    const across = from.abs().sub(1.05).add(mid.g.sub(0.5).mul(0.5)).div(0.36), rut = across.mul(across).negate().exp().mul(road), side = across.mul(rut).mul(from.sign()).mul(-SUN.x * 1.15);
+    const middle = smoothstep(0.75, 0.3, from.abs().add(fine.g.sub(0.5).mul(0.9))), track = mix(soil.mul(1.12), soil.mul(vec3(0.7, 0.62, 0.55)), rut.mul(0.75));
+    const wet = rut.mul(smoothstep(0.54, 0.6, fine.g.mul(0.6).add(mid.r.mul(0.4))));
+    c = mix(c, mix(mix(track, grass.mul(0.8), middle.mul(smoothstep(0.8, 1.15, tuft)).mul(0.7)).mul(side.add(1)), vec3(0.12, 0.13, 0.14), wet.mul(0.75)), road);
+  }
+  if (!land) return c.mul(map!.char).mul(light(map!.open.mul(lumps)));
+  // Under the trees lie needles, and on the far slopes, past the last tree that is really there, the wood is only a color.
+  const inWood = smoothstep(0.32, 0.12, land.g.add(clump.sub(1).mul(0.03))), farWood = smoothstep(620, 800, at.length());
+  c = mix(c, mix(vec3(0.07, 0.052, 0.034), vec3(0.028, 0.04, 0.022), farWood).mul(tuft.mul(0.5).add(clump.mul(0.5))), inWood.mul(0.85));
+  // Mountains: beds of rock, laid down flat and then tilted, scree below them, and snow.
+  const p = positionLocal, high = smoothstep(700, 1100, at.length()), bed = texture(mottle, vec2(p.y.add(p.x.mul(0.16)).add(p.z.mul(0.07)).div(105), wide.r.mul(0.4))).r, big = bright(texture(rockPhoto, at.div(170)).rgb);
+  const cliff = mix(vec3(0.085, 0.08, 0.085), vec3(0.24, 0.21, 0.185), smoothstep(0.36, 0.62, bed)).mul(big.mul(0.5).add(0.5));
+  c = mix(c, cliff, high.mul(smoothstep(0.45, 0.7, land.g)));
+  c = mix(c, vec3(0.72, 0.77, 0.86).mul(big.mul(0.14).add(0.86)), smoothstep(0.35, 0.6, land.b.add(big.sub(1).mul(0.12))));
+  return c.mul(sunlight(land.r, mix(lumps, float(1), high)));
 }
 
 const cache = new Map<string, T.MeshBasicNodeMaterial>();
@@ -161,8 +188,14 @@ export const rock = still('rock', 0.07, (odd) => mix(mix(vec3(0.12, 0.105, 0.095
 export const stone = still('stone', 0.07, (odd) => mix(vec3(0.12, 0.105, 0.092), vec3(0.24, 0.205, 0.17), patches(2).r).mul(odd.mul(0.4).add(0.6)));
 export const wall = still('wall', 0.095, (odd) => mix(vec3(0.3, 0.235, 0.17), vec3(0.58, 0.47, 0.35), noise(positionWorld.xz.add(positionWorld.y), 14).g).mul(odd.mul(0.6).add(0.4)).mul(smoothstep(-0.45, 0.5, positionLocal.y).mul(0.6).add(0.4)));
 export const scrub = still('scrub', 0.14, (odd) => mix(vec3(0.05, 0.062, 0.022), vec3(0.15, 0.135, 0.05), odd.mul(0.6).clamp(0, 1)), 0.4);
-const pine = (odd: Float) => mix(vec3(0.032, 0.056, 0.026), vec3(0.11, 0.108, 0.035), odd.sub(0.55).clamp(0, 1).pow(1.6));
-export const woods = (usual = 0.1) => still(`woods${usual}`, usual, (odd) => pine(odd).mul(temp().mul(0.85).add(0.12)).mul(needles()).mul(1.35), 0.4, T.DoubleSide)();
+/** Conifers: dark by the trunk, pale at the tips, and bright green along the edges when the sun is behind them. Some are more yellow, some more blue. `usual` is as below. */
+export const woods = (usual = 0.1) => made(`woods${usual}`, () => {
+  const odd = instanceColor.r.div(usual), lit = temp(), bark = step(1.5, lit), open = lit.min(1.2);
+  const green = mix(vec3(0.026, 0.05, 0.03), vec3(0.12, 0.112, 0.036), odd.sub(0.5).clamp(0, 1)).mul(open.mul(open).mul(2.1).add(open.mul(0.6)).add(0.05)).mul(needles());
+  const through = toEye().negate().dot(sunward).max(0).pow(3).mul(smoothstep(0.55, 1, open));
+  const crown = green.mul(light(open.mul(0.75).add(0.3), 0.35)).add(vec3(0.42, 0.4, 0.07).mul(through).mul(0.5));
+  return mix(crown, vec3(1.05, 0.78, 0.6).mul(lit.sub(2).max(0)).mul(light(1, 0.2)), bark);
+}, T.DoubleSide);
 
 /** Scraps in the air: dirt and metal, still glowing at first. */
 export const scraps = () => made('scraps', () => vec3(0.085, 0.066, 0.052).mul(light()).add(instanceColor.mul(0.9)));

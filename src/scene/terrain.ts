@@ -1,10 +1,11 @@
 import * as T from 'three/webgpu';
-import { Fn, float, positionWorld, mix, normalWorld, smoothstep, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, float, positionLocal, positionWorld, mix, normalWorld, smoothstep, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
 import { bodyMaterial, sunward } from './bots3d';
-import { ground, rock, scrub, wall, woods } from './daylight';
-import { Outlands, SIDE, SUN, bush, roadX, spruce } from './outlands';
+import { ground, noise as mottled, rock, scrub, wall, woods } from './daylight';
+import { Outlands, SIDE, SUN, bush, roadX } from './outlands';
+import { type TreeKind, conifer } from './trees';
 import { noiseTexture, smooth } from './planet';
 
 const CELLS = 200;
@@ -13,7 +14,7 @@ const SCORCH = 384;
 const SHADE = 768;
 
 /** Something standing on the ground that can be taken away for a run, so nobody walks through it. */
-interface Prop { mesh: T.InstancedMesh; index: number; matrix: T.Matrix4; x: number; z: number; wide: number; tall: number; solid: boolean }
+interface Prop { mesh: T.InstancedMesh; index: number; matrix: T.Matrix4; x: number; z: number; wide: number; tall: number; solid: boolean; /** A piece of wall. */ box?: boolean; /** What stands there in daylight, if it is not the same. */ twin?: { mesh: T.InstancedMesh; index: number } }
 /** Ground a bot will cover. */
 export interface Track { x: number; z: number; radius: number; /** Trees may stay. */ solidOnly?: boolean }
 type Surface = (x: number, z: number) => number;
@@ -32,6 +33,9 @@ export class Terrain {
   private scorchMap: T.CanvasTexture;
   private dab = document.createElement('canvas');
   private props: Prop[] = [];
+  private standing: Prop[] = []; // those that are there in this run
+  private conifers!: T.InstancedMesh;
+  private pines: T.InstancedMesh[] = []; // the trees, in daylight: of different kinds
   private looks: { mesh: T.Mesh; heat: T.Material; day: T.Material; shape: T.BufferGeometry; dayShape: T.BufferGeometry }[] = [];
   private shade = document.createElement('canvas'); // shadows the props throw
   private shadeMap: T.CanvasTexture;
@@ -74,6 +78,11 @@ export class Terrain {
     const p = land.attributes.position;
     for (let i = 0; i < p.count; i++) { const y = height(p.getX(i), p.getZ(i)); p.setY(i, y); this.heights[i] = y; }
     land.computeVertexNormals();
+    // For daylight: bare soil down in the craters, thrown out over their rims and further out in streaks.
+    land.setAttribute('dug', new T.Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => craters.reduce((most, c) => {
+      const x = p.getX(i) - c.x, z = p.getZ(i) - c.z, d = Math.hypot(x, z) / c.q, ray = 0.5 + 0.5 * Math.sin(Math.atan2(z, x) * 7 + c.x) * Math.sin(Math.atan2(z, x) * 3 + c.z);
+      return Math.max(most, d < 1 ? 0.75 + 0.25 * d ** 4 : (1 - smooth(1, 1.35 + ray * 0.9, d)) * 0.9);
+    }, 0)), 1));
 
     const pic = document.createElement('canvas');
     pic.width = pic.height = PICTURE;
@@ -92,7 +101,7 @@ export class Terrain {
     map.anisotropy = 4;
 
     const gravel = this.gravel(r);
-    this.outlands = new Outlands(gravel);
+    this.outlands = new Outlands();
     this.group.add(this.outlands.group);
 
     const m = new T.MeshBasicNodeMaterial();
@@ -112,10 +121,10 @@ export class Terrain {
     })();
     const day = new T.MeshBasicNodeMaterial();
     day.fragmentNode = Fn(() => {
-      const shadow = texture(this.shadeMap, uv()).a, burnt = texture(this.scorchMap, uv()).a, rough = texture(gravel, uv().mul(SIDE / 11)).r;
+      const shadow = texture(this.shadeMap, uv()).a, burnt = texture(this.scorchMap, uv()).a, rough = mottled(positionLocal.xz, 2.3).r;
       const away = positionWorld.xz.sub(this.laserAt).length(), lit = this.laserOn.mul(float(1).div(away.mul(away).mul(0.05).add(1)));
       const embers = burnt.pow(5).mul(smoothstep(0.42, 0.7, rough)).mul(vec3(2.2, 0.5, 0.08));
-      return vec4(ground(gravel, shadow.mul(1.25).oneMinus().max(0), shadow.mul(0.35).add(smoothstep(0.1, 0.6, burnt).mul(0.45)).oneMinus()).mul(vec3(1, 0.5, 0.2).mul(lit).add(1)).add(embers), 1);
+      return vec4(ground({ open: shadow.mul(1.15).oneMinus().max(0), char: shadow.mul(0.38).add(smoothstep(0.1, 0.6, burnt).mul(0.45)).oneMinus(), dug: attribute<'float'>('dug', 'float') }).mul(vec3(1, 0.5, 0.2).mul(lit).add(1)).add(embers), 1);
     })();
     const mesh = new T.Mesh(land, m);
     this.looks.push({ mesh, heat: m, day, shape: land, dayShape: land });
@@ -123,7 +132,45 @@ export class Terrain {
   }
 
   /** Daylight for Eagle-1, or the heat camera for everything fired from orbit. */
-  daylight(on: boolean): void { for (const l of this.looks) { l.mesh.material = on ? l.day : l.heat; l.mesh.geometry = on ? l.dayShape : l.shape; } }
+  daylight(on: boolean): void {
+    for (const l of this.looks) { l.mesh.material = on ? l.day : l.heat; l.mesh.geometry = on ? l.dayShape : l.shape; }
+    for (const m of this.pines) m.visible = on;
+    this.conifers.visible = !on;
+    if (on) this.castShadows();
+  }
+
+  /** The shadows once more, sharp and in the shape of what throws them. The heat camera sees only the cold patch they leave. */
+  private castShadows(): void {
+    const s = this.shade.getContext('2d')!, k = SHADE / SIDE, slant = Math.hypot(SUN.x, SUN.z) / SUN.y, sx = -SUN.x / SUN.y, sz = -SUN.z / SUN.y, v = new T.Vector3();
+    s.clearRect(0, 0, SHADE, SHADE);
+    for (const p of this.standing) {
+      s.save();
+      s.scale(k, k); s.translate(SIDE / 2, SIDE / 2);
+      if (p.box) { // the outline of its eight corners, the upper ones pushed away from the sun
+        const y0 = p.matrix.elements[13] - 0.5 * p.matrix.elements[5] + 0.4, dots = [-0.5, 0.5].flatMap((a) => [-0.5, 0.5].flatMap((b) => [-0.5, 0.5].map((c) => { v.set(a, b, c).applyMatrix4(p.matrix); const up = Math.max(0, v.y - y0); return [v.x + up * sx, v.z + up * sz]; })));
+        const mx = dots.reduce((a, d) => a + d[0], 0) / 8, mz = dots.reduce((a, d) => a + d[1], 0) / 8, hull: number[][] = [];
+        for (let a = 0; a < 6.283; a += 0.2) { const c = Math.cos(a), z = Math.sin(a), far = dots.reduce((m, d) => (d[0] - mx) * c + (d[1] - mz) * z > (m[0] - mx) * c + (m[1] - mz) * z ? d : m); if (hull.at(-1) !== far) hull.push(far); }
+        s.fillStyle = 'rgba(0,0,0,.8)'; s.beginPath(); for (const [x, z] of hull) s.lineTo(x, z); s.fill();
+      } else {
+        s.translate(p.x, p.z);
+        const foot = s.createRadialGradient(0, 0, 0, 0, 0, p.wide * 1.35); // where it stands, the sky does not reach either
+        foot.addColorStop(0, 'rgba(0,0,0,.8)'); foot.addColorStop(0.6, 'rgba(0,0,0,.45)'); foot.addColorStop(1, 'rgba(0,0,0,0)');
+        s.fillStyle = foot; s.fillRect(-p.wide * 1.4, -p.wide * 1.4, p.wide * 2.8, p.wide * 2.8);
+        s.rotate(Math.atan2(-SUN.z, -SUN.x));
+        const long = p.tall * slant * (p.solid ? 1 : 1.35), dark = s.createLinearGradient(0, 0, long, 0);
+        dark.addColorStop(0, 'rgba(0,0,0,.84)'); dark.addColorStop(0.7, 'rgba(0,0,0,.7)'); dark.addColorStop(1, `rgba(0,0,0,${p.solid ? 0.6 : 0.3})`);
+        s.fillStyle = dark; s.beginPath();
+        if (p.solid) { s.ellipse(0, 0, p.wide * 0.95, p.wide * 0.95, 0, 0, 6.283); s.ellipse(long * 0.72, 0, p.wide * 0.7, p.wide * 0.62, 0, 0, 6.283); s.rect(0, -p.wide * 0.85, long * 0.72, p.wide * 1.7); } else {
+          const n = 9, edge = (i: number, out: boolean) => [long * (0.1 + 0.9 * (i + (out ? 0.25 : 0.8)) / n), p.wide * (1 - i / n) * (out ? 1 : 0.6) * (0.8 + 0.35 * Math.abs(Math.sin(i * 7.3 + p.x * 9)))];
+          s.moveTo(0, 0); for (let i = 0; i < n; i++) for (const q of [true, false]) { const [x, y] = edge(i, q); s.lineTo(x, y); }
+          s.lineTo(long, 0); for (let i = n - 1; i >= 0; i--) for (const q of [false, true]) { const [x, y] = edge(i, q); s.lineTo(x, -y); }
+        }
+        s.fill();
+      }
+      s.restore();
+    }
+    this.shadeMap.needsUpdate = true;
+  }
 
   /** New run: turn the ground, clear the burns, and clear the way for the bots. */
   reset(seed: number, tracks: Track[]): void {
@@ -133,11 +180,14 @@ export class Terrain {
     const s = this.shade.getContext('2d')!, k = SHADE / SIDE, slant = Math.hypot(SUN.x, SUN.z) / SUN.y, gone = new T.Matrix4().makeScale(0, 0, 0);
     const local = tracks.map((t) => { const [x, z] = this.toLocal(t.x, t.z); return { ...t, x, z }; });
     s.clearRect(0, 0, SHADE, SHADE);
+    this.standing = [];
     for (const p of this.props) {
       const inTheWay = local.some((t) => (p.solid || !t.solidOnly) && Math.hypot(t.x - p.x, t.z - p.z) < t.radius + p.wide);
       p.mesh.setMatrixAt(p.index, inTheWay ? gone : p.matrix);
       p.mesh.instanceMatrix.needsUpdate = true;
+      if (p.twin) { p.twin.mesh.setMatrixAt(p.twin.index, inTheWay ? gone : p.matrix); p.twin.mesh.instanceMatrix.needsUpdate = true; }
       if (inTheWay) continue;
+      this.standing.push(p);
       const len = p.tall * slant * 0.8;
       s.save();
       s.translate((p.x + SIDE / 2) * k, (p.z + SIDE / 2) * k);
@@ -268,7 +318,7 @@ export class Terrain {
         return { x, z, y: height(x, z) };
       }
     };
-    const place = ([day, dayShape]: [T.Material, T.BufferGeometry?], geometry: T.BufferGeometry, count: number, shade: () => number, pose: (o: T.Object3D) => { wide: number; tall: number; solid: boolean } | void, temp = new Float32Array(geometry.attributes.position.count).fill(1)) => {
+    const place = ([day, dayShape]: [T.Material, T.BufferGeometry?], geometry: T.BufferGeometry, count: number, shade: () => number, pose: (o: T.Object3D) => { wide: number; tall: number; solid: boolean; box?: boolean } | void, temp = new Float32Array(geometry.attributes.position.count).fill(1)) => {
       geometry.setAttribute('temp', new T.BufferAttribute(temp, 1));
       const mesh = new T.InstancedMesh(geometry, bodyMaterial(), count), o = new T.Object3D(), c = new T.Color();
       for (let i = 0; i < count; i++) {
@@ -281,6 +331,7 @@ export class Terrain {
       mesh.frustumCulled = false;
       this.looks.push({ mesh, heat: mesh.material as T.Material, day, shape: geometry, dayShape: dayShape ?? geometry });
       this.group.add(mesh);
+      return mesh;
     };
     // Ruined buildings: walls with gaps, a little warm from the day.
     const walls: { x: number; z: number; y: number; w: number; h: number; a: number }[] = [];
@@ -303,7 +354,7 @@ export class Terrain {
     let next = 0;
     place([wall()], new T.BoxGeometry(1, 1, 1), walls.length, () => 0.075 + r.next() * 0.045, (o) => {
       const q = walls[next++]; o.position.set(q.x, q.y + q.h / 2 - 0.4, q.z); o.scale.set(q.w, q.h + 0.8, 0.55); o.rotation.y = q.a;
-      return { wide: q.w / 2, tall: q.h, solid: true };
+      return { wide: q.w / 2, tall: q.h, solid: true, box: true };
     });
     // Boulders: a ball with flat faces broken off it, and rough all over.
     for (let kind = 0; kind < 3; kind++) {
@@ -340,10 +391,16 @@ export class Terrain {
       limbs.push(new T.ConeGeometry(0.27 - k * 0.025, long, 3).translate(0, long / 2, 0).rotateZ(-1.85 - r.next() * 0.25).rotateY((i / 9) * 6.283 + k * 0.37 + r.next() * 0.3).translate(0, 0.9 + k * 0.42, 0));
     }
     const tree = mergeGeometries(limbs)!;
-    place([woods(0.055), spruce(new Rng(9)).scale(0.8, 0.52, 0.8)], tree, 110, () => 0.04 + r.next() * 0.035, (o) => {
+    this.conifers = place([woods(0.055)], tree, 110, () => 0.04 + r.next() * 0.035, (o) => {
       const q = 0.6 + r.next() * 0.75, s = spot(q);
       o.position.set(s.x, s.y - 0.1, s.z); o.scale.set(q, q * (0.9 + r.next() * 0.5), q); o.rotation.set((r.next() - 0.5) * 0.2, r.next() * 6.3, (r.next() - 0.5) * 0.2);
       return { wide: 1.2 * q, tall: 3 * q, solid: false };
+    });
+    const own = this.props.filter((p) => p.mesh === this.conifers), grow = new Rng(9), kinds: TreeKind[] = ['spruce', 'old', 'young', 'spruce', 'dead', 'pine'], c = new T.Color();
+    kinds.forEach((kind, k) => {
+      const list = own.filter((_, i) => i % 11 % 7 % kinds.length === k), mesh = new T.InstancedMesh(conifer(grow, kind).scale(0.85, kind === 'young' ? 0.8 : 0.58, 0.85), woods(0.055), list.length);
+      list.forEach((p, i) => { p.twin = { mesh, index: i }; mesh.setMatrixAt(i, p.matrix); this.conifers.getColorAt(p.index, c); mesh.setColorAt(i, c); });
+      mesh.frustumCulled = false; mesh.visible = false; this.pines.push(mesh); this.group.add(mesh);
     });
   }
 }
