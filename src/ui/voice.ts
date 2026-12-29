@@ -16,7 +16,7 @@ import { SmokeRun } from '../game/smoke';
 import type { StashRun } from '../game/stash';
 import type { LessonId } from './Lesson';
 import { CAST, LINES, NAMES, type Cast } from './lines';
-import { line, telling } from './mission';
+import { line } from './mission';
 import { honk, playVoice, voiceSeconds, warmHorns } from './sound';
 
 const files = import.meta.glob<string>('../voices/*.mp3', { eager: true, query: '?inline', import: 'default' });
@@ -138,7 +138,6 @@ export function comment(e: GameEvent, game: Game): void {
     case 'extract-call': return read(line(by(game.pickup!.diver), 'home', 0));
     case 'extract-ready': return read(line(by(game.pickup!.diver), 'beacon', 0));
     case 'pickup-yes': return read(line('frank', 'fetch', game.seed));
-    case 'lift-word': return read(telling(game.lift!.tale!, game.lift!.seed + game.lift!.at));
     case 'fined': return say('ship', 'fined', Rank.Alert);
     case 'landed': {
       const hated = game.landed!.grudges;

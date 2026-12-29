@@ -303,7 +303,7 @@ export function App() {
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-      if (game.lift) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { if (game.lift.ready) game.lift.salute(); else game.lift.next(); } } else if (e.key === 'Escape') setSheet('paused'); return; }
+      if (game.lift) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { if (game.lift.ready) game.lift.salute(); else game.lift.hurry(); } } else if (e.key === 'Escape') setSheet('paused'); return; }
       if (game.frank) { // held down, he flies
         if (dir === 'left' || dir === 'right') { e.preventDefault(); held.add(dir); steer(); }
         else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); space = true; game.frank.hold(true); }

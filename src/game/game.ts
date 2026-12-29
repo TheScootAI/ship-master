@@ -18,7 +18,7 @@ import { HeavyRun } from './heavy';
 import { RocketRun } from './rockets';
 import { StrafeRun } from './strafe';
 import { LaserRun } from './laser';
-import { LiftRun, TELLS, type LiftEvent } from './lift';
+import { LiftRun, type LiftEvent } from './lift';
 import { LoadRun, type LoadEvent, type LoadResult } from './load';
 import { MinesRun, type MinesEvent, type MinesResult } from './mines';
 import { PackRun, type PackEvent, type PackResult } from './pack';
@@ -498,17 +498,15 @@ export class Game {
   /** The Pelican is in the hangar, and the lift brings the four of them up to you. */
   private raise(practice = false): void {
     this.breakPractice = practice;
-    this.lift = new LiftRun(this.difficulty, this.rng.int(2 ** 31), this.mission, this.lastFlight, this.wide);
+    this.lift = new LiftRun(this.difficulty, this.rng.int(2 ** 31), this.mission);
     this.carry = 0; // a slow phone does not start in the middle
     this.changed('switch');
   }
 
-  /** Meet a squad that has been through a bit of everything. */
+  /** Meet a squad that has been through a bit of everything: one of them is new. */
   practiceLift(): void {
-    const { squad } = this.mission, all = this.rng.shuffle(STRATAGEMS.map((s) => s.id).filter((id) => id !== 'reinforce')), sent = [...squad.map((d) => all.find((id) => TELLS[id] === d)!), all[0]];
-    this.mission.deeds = squad.map((diver, i) => ({ diver, sent: sent[i], score: 0.6 + this.rng.next() * 0.4, down: null, why: null }));
-    const [one, other] = this.rng.shuffle([...squad]);
-    this.mission.deeds.push({ diver: other, sent: sent[4], score: 0.6, down: one, why: 'hit' });
+    const [one, other] = this.rng.shuffle([...this.mission.squad]);
+    this.mission.deeds = [{ diver: other, sent: 'airstrike', score: 0.6, down: one, why: 'hit' }];
     this.raise(true);
   }
 

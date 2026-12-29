@@ -2,11 +2,10 @@ import { useEffect, useRef, type PointerEvent } from 'react';
 import type { Game } from '../game/game';
 import { LIFT, type LiftRun } from '../game/lift';
 import type { Homecoming } from '../scene/homecoming';
-import { telling } from './mission';
 
 interface Props { game: Game; bay: Homecoming; paused: boolean; /** Frank is still docking. */ outside: boolean; onPause: () => void }
 
-/** The squad comes back on board: a tap for the next one to talk, and a salute at the end. */
+/** The squad comes back on board: and you salute them. */
 export function LiftView({ game, bay, paused, outside, onPause }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const names = useRef<HTMLDivElement>(null);
@@ -28,11 +27,11 @@ export function LiftView({ game, bay, paused, outside, onPause }: Props) {
       shown = Math.max(0, Math.min(1, shown + dt * (on && !live.current.outside && (still || on.time > LIFT.still - 0.1) ? 4 : -6)));
       el.style.opacity = String(shown); el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!on || !run || shown === 0) return;
-      const up = run.height > 0.86, turn = run.tale ? run.squad.indexOf(run.tale.diver) : -1;
+      const up = run.height > 0.86;
       [...names.current!.children].forEach((b, i) => {
         const e = b as HTMLElement, { x, y } = bay.over(i), half = e.offsetWidth / 2 + 6;
         e.style.translate = `${Math.max(half, Math.min(innerWidth - half, x)) - e.offsetWidth / 2}px ${y - e.offsetHeight}px`;
-        e.classList.toggle('there', up && turn < 0 && x > -40 && x < innerWidth + 40); 
+        e.classList.toggle('there', up && x > -40 && x < innerWidth + 40); 
       });
     };
     raf = requestAnimationFrame(frame);
@@ -44,10 +43,10 @@ export function LiftView({ game, bay, paused, outside, onPause }: Props) {
   const tap = (e: PointerEvent<HTMLDivElement>) => {
     const run = game.lift;
     if (!run || paused || e.button !== 0 || (e.target as Element).closest('button')) return;
-    if (run.ready) { const who = bay.under(e.clientX, e.clientY); if (who !== null) run.poke(who); } else run.next();
+    if (run.ready) { const who = bay.under(e.clientX, e.clientY); if (who !== null) run.poke(who); } else run.hurry();
   };
 
-  const run = game.lift, tale = run?.tale ?? null, line = run && tale ? telling(tale, run.seed + run.at).text : '';
+  const run = game.lift;
   return (
     <div className="bench homecoming" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="The squad comes back on board" onPointerDown={tap} onContextMenu={(e) => e.preventDefault()}>
       <div className="names" ref={names} aria-hidden="true">{(run?.squad ?? []).map((name, i) => <b key={name} className={`p${i + 1}`}>{name}</b>)}</div>
@@ -55,10 +54,8 @@ export function LiftView({ game, bay, paused, outside, onPause }: Props) {
         <strong>Welcome home</strong>
         <button type="button" onClick={onPause}>Pause</button>
       </div>
-      <div className="said" ref={foot}>
-        {tale && <p key={run!.at} className={`p${run!.squad.indexOf(tale.diver) + 1}`} role="status"><b>{tale.diver}{tale.about === 'down' && <small> (the new one)</small>}</b>{line}</p>}
+      <div className="foot" ref={foot}>
         {run?.ready && <button type="button" className="salute" onClick={() => run.salute()}>Salute them</button>}
-        {run && run.up && !run.ended && !run.ready && <span className="more" aria-hidden="true">Tap for the next one</span>}
       </div>
     </div>
   );
