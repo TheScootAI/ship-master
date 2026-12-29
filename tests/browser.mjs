@@ -2585,7 +2585,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('shifts'
   assert.match(await page.locator('.pick b').innerText(), new RegExp(`Level ${LEVELS[level] + 1}`)); // finishing one opens the next
   const [paid, purse] = await page.evaluate(() => [window.shift.stats.earned, JSON.parse(localStorage.getItem('ship-master')).slips]);
   assert.equal(purse, paid, 'the report and the purse do not agree');
-  await page.locator('.debrief .go').tap();
+  await page.locator('.debrief .on').tap();
   await page.locator('.launch button').tap();
   await page.waitForFunction((k) => document.querySelector('.arrows') && window.shift.mission.level === k && !window.shift.mission.progress, LEVELS[level] + 1);
   assert.deepEqual(page.errors, []);
@@ -2697,10 +2697,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.screenshot({ path: `${name}-salute.png` });
   await page.waitForSelector('.debrief'); await wait(400);
   assert.equal(await page.evaluate(() => window.captions), 0, 'somebody talks up in the hangar');
-  assert.deepEqual(await inside('.card.debrief, .debrief dt, .debrief dd, .debrief .go, .debrief .to-shop, .pick button, .pick span'), []);
+  assert.deepEqual(await inside('.card.debrief, .debrief dt, .debrief dd, .debrief .on, .debrief .to-shop, .pick button, .pick span'), []);
   assert.match(await page.locator('.debrief dl').innerText(), /Friendly fire, 2 Helldivers\s*−2,000/);
   await page.screenshot({ path: `${name}-debrief.png` });
-  await page.locator('.debrief .go').tap();
+  await page.locator('.debrief .on').tap();
   await page.waitForSelector('.launch button');
   await page.locator('.launch button').tap();
   await page.waitForFunction(() => document.querySelector('.arrows') && document.querySelector('.launch') === null && window.shift.mission.level === 6);

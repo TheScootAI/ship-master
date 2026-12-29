@@ -5,7 +5,7 @@ import { podShape } from './hellpod';
 import type { Skin } from './pelican';
 import { plating } from './plating';
 
-export interface PodMark { id: number; color: PodColor; x: number; /** 0 at the hatch, 1 on the ground. */ fall: number }
+export interface PodMark { id: number; color: PodColor; x: number; /** 0 at the hatch, 1 on the ground. */ fall: number; /** Leaves right above where it lands, instead of from the hatch for supplies. */ straight?: boolean }
 
 const PAINT: Record<PodColor, number> = { yellow: 0xffc93c, blue: 0x4fb4ff, green: 0x6fd65a };
 const EYE = new T.Vector3(0, 2.05, 0);
@@ -44,6 +44,10 @@ function steel(hot: T.UniformNode<'float', number>): T.MeshBasicNodeMaterial {
 const HALO = (() => { const n = 64, d = new Uint8Array(n * n * 4).fill(255), t = new T.DataTexture(d, n, n); for (let i = 0; i < n * n; i++) { const r = Math.min(1, Math.hypot((i % n) - 31.5, Math.floor(i / n) - 31.5) / 31.5), v = 255 * (1 - r) ** 2.4; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; } t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; })();
 interface Pod { mark: PodMark; body: T.Mesh; hot: T.UniformNode<'float', number>; heat: T.Sprite; flame: T.Sprite; puffs: T.InstancedMesh; foot: T.Vector3; from: T.Vector3; to: T.Vector3; far: number }
 interface Landing { age: number; flash: T.Sprite; ring: T.Mesh<T.RingGeometry, T.MeshBasicMaterial>; dust: T.Sprite[]; dirs: number[] }
+
+/** The four of a new squad, this many seconds after the button: side by side across the windows, each straight down to the planet, one just after the other. */
+export const squadPods = (seconds: number): PodMark[] =>
+  ([[0.02, 0], [0.34, 0.2], [0.63, 0.1], [0.98, 0.3]] as const).map(([x, late], i) => ({ id: -1 - i, color: 'yellow' as const, x, fall: (seconds - late) / 3.4, straight: true })).filter((q) => q.fall >= 0 && q.fall < 1);
 
 /** Supply pods: out of the hatch overhead, past the windows, down the beam, and onto the ground. */
 export class Pods {
@@ -141,6 +145,7 @@ export class Pods {
     // Leaves on the same side of the big slanted strut as the beam it is heading for.
     const left = p.to.x < -0.45;
     p.from.set(left ? Math.min(-1.7, p.to.x * 0.4 - 1.2) : Math.max(2.9, p.to.x * 0.4 + 2), 5.7, 0);
+    if (mark.straight) p.from.x = p.to.x * 1.12; // a line that goes away from you leans in a little
     p.from.z = p.to.z = -GLASS;
     body.renderOrder = 1;
     this.group.add(p.puffs, body, p.flame, p.heat);

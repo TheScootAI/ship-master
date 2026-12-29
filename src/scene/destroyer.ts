@@ -15,8 +15,8 @@ export const JETS: [number, number, number, number][] = [
   ...[[0, 0.34], [0, -0.42], [0.72, -0.04], [-0.72, -0.04], [0.74, 0.74], [-0.74, 0.74], [0.74, -0.82], [-0.74, -0.82]].map(([x, y]) => [x, y, 4.35, 0.335] as [number, number, number, number]),
   [2.3, 0, 4.15, 0.36], [-2.3, 0, 4.15, 0.36],
 ];
-/** Where the four pods come out. */
-export const SLOTS: [number, number, number][] = [[-0.42, -1.5, 1.5], [0.42, -1.5, 1.5], [-0.42, -1.5, 0.5], [0.42, -1.5, 0.5]];
+/** Where the four pods come out: one behind the other along the keel, from the bow to the engines, so that they fall side by side. */
+export const SLOTS: [number, number, number][] = [[0, -0.62, -4.3], [0, -0.86, -2.1], [0, -1.5, 0.1], [0, -1.5, 2.3]];
 /** The way into the hangar: how far out it is, where its middle is along the ship and up, and half its width and height. */
 export const MOUTH = { x: 2.36, y: -0.28, z: 0.42, half: 0.72, tall: 0.4 };
 /** The lanes of the gun deck: from and to across, and where they end. The name is on the first one. */
@@ -175,8 +175,8 @@ function build(): T.BufferGeometry {
     // Engine wall, with its nozzles.
     block(DARK, [2.3, 2.2, 0.2], [0, 0, 4]), ...JETS.flatMap(([x, y, z, w]) => [bell([x, y, z, w]), tube(DARK, w * 0.66, 0.3, [x, y, z - 0.5], 'z', w * 0.8, 10)]),
     // The launch bay in the belly.
-    block(GREY, [1.5, 0.34, 2.3], [0, -1.28, 1], { front: [0.9, 0.7] }), ...SLOTS.flatMap(([x, , z]) => [tube(PIT, 0.27, 0.04, [x, -1.455, z], 'y', 0.27, 6), tube(HATCH, 0.16, 0.05, [x, -1.46, z], 'y', 0.16, 6)]),
-    plate(YELLOW, [-0.7, -1.462, -0.12], [0.7, -1.462, -0.12], [0.7, -1.462, -0.02], [-0.7, -1.462, -0.02]),
+    block(GREY, [1.5, 0.34, 3.1], [0, -1.28, 1.2], { front: [0.9, 0.7] }), ...SLOTS.slice(0, 2).map(([x, y, z]) => block(GREY, [0.7, 0.44, 0.9], [x, y + 0.26, z], { front: [0.85, 0.6] })), ...SLOTS.flatMap(([x, y, z]) => [tube(PIT, 0.27, 0.04, [x, y + 0.045, z], 'y', 0.27, 6), tube(HATCH, 0.16, 0.05, [x, y + 0.04, z], 'y', 0.16, 6)]),
+    plate(YELLOW, [-0.7, -1.462, 1.15], [0.7, -1.462, 1.15], [0.7, -1.462, 1.25], [-0.7, -1.462, 1.25]),
     ...bay, ...bits,
   ]);
 }
