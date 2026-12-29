@@ -437,15 +437,15 @@ export const HANG = 1.98;
 export class Face {
   readonly group = new T.Group();
   private mesh: T.SkinnedMesh;
-  private shut = 0;
+  private shut = 0; private lifted = 0;
   constructor(hair: number, moustache = true, skin = 1, /** How big a mouth. */ private wide = 1, /** Which head: one for each skin, and then three old ones. */ who = skin) {
     const m = (this.mesh = new T.SkinnedMesh(headShape(who, moustache, true), complexion())), beat = 3.1 + ((skin * 7 + (hair & 255)) % 17) * 0.13;
     m.userData = looks(SKIN[skin], hair, IRIS[who], who > 3 ? 0.35 : skin === 3 ? 0.25 : 0.65);
-    m.onBeforeRender = () => { const t = (performance.now() / 1000 + beat) % beat; m.morphTargetInfluences![3] = Math.max(this.shut, t < 0.16 ? Math.sin((t / 0.16) * Math.PI) : 0); };
+    m.onBeforeRender = () => { const t = (performance.now() / 1000 + beat) % beat; m.morphTargetInfluences![3] = Math.max(this.shut - this.lifted * (1 - this.shut), t < 0.16 ? Math.sin((t / 0.16) * Math.PI) : 0); };
     this.group.addEventListener('added', () => { const who = owners.get(this.group.parent!); if (who) { this.group.add(m); who.become(m); } });
   }
   /** Where the eyes point, in radians: to the side and up. */
-  look(x: number, y: number): this { (this.mesh.userData.gaze as T.Vector2).set(x, y); return this; }
+  look(x: number, y: number, lifted = 0): this { this.lifted = lifted; (this.mesh.userData.gaze as T.Vector2).set(x, y); return this; }
   /** `open` is the mouth, `worry` -1 (determined) to 1 (alarmed), `shut` the eyes. */
   set(open: number, worry: number, shut = 0): void {
     const to = this.mesh.morphTargetInfluences!, grin = open * Math.max(0, -worry);

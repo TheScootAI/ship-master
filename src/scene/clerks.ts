@@ -89,7 +89,7 @@ export class Office {
     this.add(mergeGeometries([bare(new T.SphereGeometry(0.108, 18, 10, 0, Math.PI * 2, 0, 1.25).scale(0.98, 1.05, 1.08)).translate(0, 0.118, 0.012), ...[-1, 1].map((s) => bare(new T.SphereGeometry(0.036, 10, 8).scale(0.7, 1.3, 1.2)).translate(s * 0.094, 0.1, 0.035))])!, hair, clerk.head);
     this.add(new T.ConeGeometry(0.078, 0.2, 28, 1, true).translate(0, 0.1, 0), stripes, hat);
     this.add(mergeGeometries(Array.from({ length: 14 }, (_, i) => bare(new T.SphereGeometry(0.014, 7, 5)).translate(Math.sin(i * 2.4) * 0.018, 0.205 + chance(i) * 0.026, Math.cos(i * 2.4) * 0.018)))!, new T.MeshStandardMaterial({ color: 0xf6c927, roughness: 0.9 }), hat);
-    hat.position.set(0.02, 0.2, 0.0); hat.rotation.z = -0.2; clerk.head.add(hat, face.look(0, 0.3).group);
+    hat.position.set(0.02, 0.2, 0.0); hat.rotation.z = -0.2; clerk.head.add(hat, face.look(0, 0.34, 0.75).group);
     // And in his good uniform: brass on the shoulders, a blue collar and white gloves.
     const chest = clerk.head.parent as T.Group;
     clerk.wear({ trim: { hex: 0xe3b02c, rough: 0.34 } });
