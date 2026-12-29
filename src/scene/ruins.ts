@@ -13,6 +13,8 @@ export interface Chunk { x: number; z: number; w: number; h: number; matrix: T.M
 type Point = [along: number, up: number, out: number];
 
 const STEP = 0.2, THICK = 0.21, COLUMNS = 4; // to a chunk
+/** What is left of a wall where people have to get through: they step over it. */
+const FOOTING = 0.13;
 const BRICK = 0, WOOD = 1;
 
 export class Ruins {
@@ -25,6 +27,7 @@ export class Ruins {
   /** Height over the ground, how far below the broken edge, what it is made of, and a number of its own. */
   private info: number[] = [];
   private whole!: Float32Array;
+  private flat!: Float32Array;
 
   constructor(r: Rng, height: Surface, spot: () => { x: number; z: number }) {
     for (let i = 0; i < 11; i++) {
@@ -34,15 +37,15 @@ export class Ruins {
     }
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(this.at, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.facing, 3)); g.setAttribute('info', new T.Float32BufferAttribute(this.info, 4));
-    this.whole = new Float32Array(this.at); this.at = this.facing = this.info = [];
+    this.whole = new Float32Array(this.at); this.flat = this.whole.map((v, i) => i % 3 === 1 ? v - Math.max(0, this.info[((i - 1) / 3) * 4] - FOOTING) : v); this.at = this.facing = this.info = [];
     this.mesh = new T.Mesh(g, masonry());
     this.mesh.frustumCulled = false;
   }
 
-  /** Takes a chunk away, or puts it back. */
+  /** Takes a chunk away down to its footing, or puts it back. */
   stand(chunk: Chunk, there: boolean): void {
     const p = this.mesh.geometry.attributes.position as T.BufferAttribute;
-    if (there) (p.array as Float32Array).set(this.whole.subarray(chunk.from * 3, chunk.to * 3), chunk.from * 3); else (p.array as Float32Array).fill(0, chunk.from * 3, chunk.to * 3);
+    (p.array as Float32Array).set((there ? this.whole : this.flat).subarray(chunk.from * 3, chunk.to * 3), chunk.from * 3);
     p.needsUpdate = true;
   }
 

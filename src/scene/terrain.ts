@@ -89,8 +89,8 @@ export class Terrain {
     for (const q of this.yards) for (let i = 0; i < p.count; i++) {
       const dx = p.getX(i) - q.x, dz = p.getZ(i) - q.z;
       if (Math.abs(dx) + Math.abs(dz) > 16) continue;
-      const lx = Math.abs(dx * Math.cos(q.a) - dz * Math.sin(q.a)) - q.w / 2, lz = Math.abs(dx * Math.sin(q.a) + dz * Math.cos(q.a)) - q.d / 2, out = Math.max(lx, lz);
-      dug.setX(i, Math.max(dug.getX(i), (1 - smooth(0.3, 1.9, out)) * 0.8));
+      const lx = Math.abs(dx * Math.cos(q.a) - dz * Math.sin(q.a)) - q.w / 2, lz = Math.abs(dx * Math.sin(q.a) + dz * Math.cos(q.a)) - q.d / 2, wx = p.getX(i), wz = p.getZ(i), out = Math.max(lx, lz) + 0.9 * Math.sin(wx * 1.3 + wz * 0.7) * Math.sin(wz * 1.1 - wx * 0.5) + 0.5 * Math.sin(wx * 2.9 - wz * 2.3);
+      dug.setX(i, Math.max(dug.getX(i), (1 - smooth(-1.2, 2.6, out)) * 0.72));
     }
     this.outlands = new Outlands();
     this.group.add(this.outlands.group);
