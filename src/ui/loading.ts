@@ -2,7 +2,7 @@ import type { LoadResult } from '../game/load';
 import type { PartKind } from '../game/parts';
 
 const NAMES: Record<PartKind, [one: string, more: string]> = {
-  gun: ['gun', 'guns'], box: ['ammo box', 'ammo boxes'], belt: ['ammo belt', 'ammo belts'], tube: ['second launcher', 'launchers'], rocket: ['rocket', 'rockets'],
+  gun: ['gun', 'guns'], box: ['ammo crate', 'ammo crates'], tube: ['second launcher', 'launchers'], rocket: ['rocket', 'rockets'],
   pack: ['backpack', 'backpacks'], crate: ['ammo', 'ammo'], grenade: ['grenade', 'grenades'], stim: ['stim', 'stims'],
 };
 const listed = (missing: PartKind[]): string => {

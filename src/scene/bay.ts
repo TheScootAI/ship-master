@@ -20,7 +20,6 @@ const YELLOW = new T.Color(1.7, 1.15, 0.1), WHITE = new T.Color(2.4, 2.2, 1.5), 
 const CLIPS: Record<PartKind, [Point, Point][]> = {
   gun: [[gunPoint(236, 306), { x: 0, y: 1 }], [gunPoint(236, 402), { x: 0, y: -1 }], [gunPoint(1010, 310), { x: 0, y: 1 }], [gunPoint(1010, 408), { x: 0, y: -1 }]],
   box: [[{ x: -0.6, y: 0 }, { x: -1, y: 0 }], [{ x: 0.6, y: -0.12 }, { x: 1, y: 0 }]],
-  belt: [[{ x: -0.62, y: 0 }, { x: -1, y: 0 }], [{ x: 0.62, y: 0 }, { x: 1, y: 0 }]],
   tube: [[tubePoint(420, 47), { x: 0, y: 1 }], [tubePoint(480, 262), { x: 0, y: -1 }], [tubePoint(900, 73), { x: 0, y: 1 }], [tubePoint(900, 262), { x: 0, y: -1 }]],
   rocket: [[{ x: 0.13, y: 0.18 }, { x: 0, y: 1 }], [{ x: 0.13, y: -0.18 }, { x: 0, y: -1 }]],
   pack: [[{ x: -0.96, y: -0.3 }, { x: -1, y: 0 }], [{ x: 0.96, y: -0.3 }, { x: 1, y: 0 }]],
@@ -32,7 +31,7 @@ const T0 = (px: number, py: number): [number, number] => { const p = tubePoint(p
 const loop = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
 /** Lines drawn on the floor of each cut-out: the part's own marks, to show which way around it goes. */
 const MARKS: Record<PartKind, [number, number][][]> = {
-  gun: [], box: [], belt: [],
+  gun: [], box: [],
   tube: [[T0(98, 80), T0(98, 255)], [T0(977, 80), T0(977, 255)], [T0(40, 86), T0(290, 86)], [T0(515, 86), T0(630, 86), T0(630, 112), T0(655, 134), T0(690, 134), T0(690, 78), T0(818, 86)]],
   rocket: [[[0.02, -0.12], [0.02, 0.12]], [[0.2, -0.12], [0.2, 0.12]], [[-0.48, 0], [-0.32, 0]]],
   pack: [...[[-0.43, 0.42], [0.43, 0.42], [-0.43, -0.49], [0.43, -0.49]].map(([x, y]) => loop(x - 0.35, y - 0.38, x + 0.35, y + 0.38)), [[-0.2, 1.02], [0.2, 1.02]]],
@@ -182,7 +181,7 @@ export class Bay {
 
     const spark = new T.MeshBasicMaterial({ color: new T.Color(3, 1.9, 0.7), transparent: true, blending: T.AdditiveBlending, depthWrite: false }), bit = new T.BoxGeometry(0.11, 0.016, 0.016);
     for (let i = 0; i < 42; i++) { const mesh = new T.Mesh(bit, spark); mesh.visible = false; scene.add(mesh); this.sparks.push({ mesh, vx: 0, vy: 0, vz: 0, life: 0 }); }
-    for (const kind of ['gun', 'box', 'box', 'belt', 'tube', 'tube', 'rocket', 'rocket', 'pack', 'crate', 'grenade', 'stim'] as const) this.spares.set(kind, [...(this.spares.get(kind) ?? []), model(kind, k)]);
+    for (const kind of ['gun', 'box', 'box', 'box', 'tube', 'tube', 'rocket', 'rocket', 'pack', 'crate', 'grenade', 'stim'] as const) this.spares.set(kind, [...(this.spares.get(kind) ?? []), model(kind, k)]);
   }
 
   resize(w: number, h: number, run: LoadRun): void {
@@ -311,7 +310,7 @@ export class Bay {
     const grip = slot.part ? smoothly(0.05, 0.16, run.time - slot.part.inAt!) : 0, kind = slot.kind;
     for (const c of s.clips) {
       const off = 0.13 - 0.18 * grip;
-      c.mesh.position.set(c.at.x + c.out.x * off, c.at.y + c.out.y * off, PANEL - AXIS + 0.05 + (HALF[kind] * 2 - DEEP) * grip + (kind === 'belt' ? 0.1 * grip : 0));
+      c.mesh.position.set(c.at.x + c.out.x * off, c.at.y + c.out.y * off, PANEL - AXIS + 0.05 + (HALF[kind] * 2 - DEEP) * grip);
     }
   }
 

@@ -79,8 +79,8 @@ describe('loading a pod', () => {
     run.grab(run.parts[1].x, run.parts[1].y);
     until(run, () => run.over);
     expect(run.held).toBeNull();
-    expect(run.result).toMatchObject({ seconds: null, total: 3 });
-    expect(run.result.missing.sort()).toEqual(['belt', 'box']);
+    expect(run.result).toMatchObject({ seconds: null, total: 4 });
+    expect(run.result.missing).toEqual(['box', 'box', 'box']);
   });
   it('can be done with the keyboard', () => {
     const run = opened('standard', 12);
@@ -111,7 +111,7 @@ describe('a pod that is loaded by hand', () => {
     expect(g.lastLoad).toMatchObject({ requestId: id, seconds: null });
     expect(g.drops).toHaveLength(1);
     expect(g.drops[0]).toMatchObject({ requestId: id, stratagemId: 'machinegun' });
-    expect(g.drops[0].missing).toHaveLength(3);
+    expect(g.drops[0].missing).toEqual(['gun', 'box', 'box', 'box']);
     for (let i = 0; i < 45; i++) g.advance(0.1);
     expect(g.landed?.requestId).toBe(id);
     expect(events).toEqual(expect.arrayContaining(['hatch', 'pod-away', 'run-done', 'landed']));
@@ -128,12 +128,13 @@ describe('a pod that is loaded by hand', () => {
     expect(STRATAGEMS.filter((s) => s.minigame === 'load').map((s) => s.id).sort()).toEqual(['eat', 'machinegun']);
     expect(STRATAGEMS.filter((s) => s.minigame === 'cart').map((s) => s.id)).toEqual(['supplypack']); // wheeled over from storage: tests/cart.test.ts
   });
+  it.each(LEVELS)('the Machine Gun goes with three ammo crates and nothing else, on %s', (level) => { expect(new LoadRun(level, 2, 'Almo').slots.map((s) => s.kind)).toEqual(['gun', 'box', 'box', 'box']); });
   it.each(CARGOES)('%s: opens its own pod', (cargo) => {
     const g = new Game('veteran', 3);
     g.lock(cargo);
     const load = g.load ?? g.cart!.pod;
     expect(!!g.cart).toBe(cargo === 'supplypack');
     expect(load.cargo).toBe(cargo);
-    expect(new Set(load.parts.map((p) => p.kind))).toEqual(new Set({ machinegun: ['gun', 'box', 'belt'], eat: ['tube', 'rocket'], supplypack: ['pack', 'crate', 'grenade', 'stim'] }[cargo]));
+    expect(new Set(load.parts.map((p) => p.kind))).toEqual(new Set({ machinegun: ['gun', 'box'], eat: ['tube', 'rocket'], supplypack: ['pack', 'crate', 'grenade', 'stim'] }[cargo]));
   });
 });
