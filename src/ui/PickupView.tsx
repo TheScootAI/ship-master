@@ -1,16 +1,18 @@
 import type { Game } from '../game/game';
 import type { Pickup } from '../game/pickup';
 import { ArrowGlyph } from './ArrowGlyph';
+import { useFit } from './Captions';
 import { CAST } from './lines';
 import { line } from './mission';
 
-/** On the radio, over the windows: the squad, then you, and then Frank. */
+/** On the radio, on the screen under the windows: the squad, then you, and then Frank. */
 export function PickupTalk({ game, pickup }: { game: Game; pickup: Pickup }) {
   const { diver, phase, answered } = pickup, seat = game.mission.squad.indexOf(diver);
   const [who, badge, kind, text] = answered ? ['Pelican-1', 'Frank', 'pilot', line('frank', 'fetch', game.seed).text]
     : phase === 'calling' ? ['Ship Master', 'You', 'you', 'Frank, Ship Master here. Four to bring home.']
     : [diver, `${diver[0]}${seat + 1}`, `p${seat + 1}`, line(CAST[diver], phase === 'ready' ? 'beacon' : 'home', 0).text];
-  return <p key={text} className={`onair ${kind}`} role="status"><b>{badge}</b><span><small>{who}</small>{text}</span></p>;
+  const box = useFit(text);
+  return <p ref={box} key={text} className={`onair ${kind}`} role="status"><b>{badge}</b><span className="words"><small>{who}</small> {text}</span></p>;
 }
 
 /** On the computer: the code, one arrow at a time as it comes in, and each lights up as you put it in. */
