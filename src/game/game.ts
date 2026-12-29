@@ -595,7 +595,7 @@ export class Game {
   private startPack(diver: string, requestId: number): void {
     this.lastPack = null;
     this.runFor = requestId;
-    this.pack = new PackRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+    this.pack = new PackRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide, this.unpaid ? this.mission.level : undefined); // a practice has no level
   }
 
   private stepPack(pack: PackRun): void {

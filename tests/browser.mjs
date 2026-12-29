@@ -1495,7 +1495,8 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
     if (green.length === s.box) { // the green part of the gauge, once for each box
       await frames(); green.push(await page.evaluate(() => document.querySelector('.squat > i').getBoundingClientRect().height));
       const was = await page.evaluate(() => window.packline.pack.drifted), at = [];
-      for (const t of [1.125, 0.375]) { await page.evaluate((t) => { window.packline.pack.drifted = t; }, t); await frames(); at.push(await page.evaluate(() => document.querySelector('.squat').getBoundingClientRect().bottom - document.querySelector('.squat > i').getBoundingClientRect().bottom)); if (s.box === 3) await page.screenshot({ path: `${name}-${t < 1 ? 'high' : 'low'}.png` }); }
+      const ends = await page.evaluate((was) => { const { pack } = window.packline, all = Array.from({ length: 120 }, (_, i) => { pack.drifted = i * 0.05; return [pack.zone[0], pack.drifted]; }).sort((a, b) => a[0] - b[0]); pack.drifted = was; return [all[0][1], all.at(-1)[1]]; }, was); // where it is lowest, and highest
+      for (const [i, t] of ends.entries()) { await page.evaluate((t) => { window.packline.pack.drifted = t; }, t); await frames(); at.push(await page.evaluate(() => document.querySelector('.squat').getBoundingClientRect().bottom - document.querySelector('.squat > i').getBoundingClientRect().bottom)); if (s.box === 3) await page.screenshot({ path: `${name}-${i ? 'high' : 'low'}.png` }); }
       await page.evaluate((t) => { window.packline.pack.drifted = t; }, was); await frames();
       drift.push(at[1] - at[0]);
       if (s.box === 3) await page.screenshot({ path: `${name}-last-box.png` });

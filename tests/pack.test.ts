@@ -1,6 +1,7 @@
 import { endless } from './endless';
 import { describe, expect, it } from 'vitest';
-import { PACK } from '../src/game/config';
+import { GREEN, PACK, TOP_LEVEL } from '../src/game/config';
+import { paceOf } from '../src/game/shop';
 import { Game } from '../src/game/game';
 import { BOXES, ORDERS, PackRun, SPOTS, THINGS } from '../src/game/pack';
 import { contents, tallyOf } from '../src/ui/pack';
@@ -92,10 +93,8 @@ describe('packing a resupply', () => {
     const run = new PackRun(level, 5, 'Almo'), bot = new Packer(run), zones: [number, number][] = [];
     while (run.phase !== 'pod') { if (zones.length === run.box) zones.push(run.zone); bot.step(); run.step(); }
     const wide = zones.map(([low, high]) => high - low);
-    expect(zones[0]).toEqual(PACK[level].zone);
     expect(wide).toHaveLength(BOXES);
-    for (let i = 1; i < BOXES; i++) { expect(wide[i]).toBeLessThan(wide[i - 1]); expect(wide[i]).toBeGreaterThan(wide[i - 1] * 0.8); expect(zones[i][0] + zones[i][1]).toBeCloseTo(zones[0][0] + zones[0][1]); }
-    expect(wide[BOXES - 1] * PACK[level].crouch).toBeGreaterThan(0.07); // seconds, or nobody hits it
+    for (let i = 1; i < BOXES; i++) { expect(wide[i]).toBeLessThan(wide[i - 1]); expect(wide[i]).toBeGreaterThan(wide[i - 1] * 0.8); }
     expect(run.zone[1] - run.zone[0]).toBeCloseTo(wide[BOXES - 1]);
   });
 
@@ -103,11 +102,35 @@ describe('packing a resupply', () => {
     const far = Array.from({ length: BOXES }, (_, box) => {
       const run = new PackRun(level, 5, 'Almo'), bot = new Packer(run), at: number[] = [];
       until(run, () => { if (run.box < box || run.phase !== 'jump') bot.step(); return run.box === box && run.phase === 'jump'; }, 60);
-      for (let i = 0; i < 60 * 2.5; i++) { run.step(); at.push((run.zone[0] + run.zone[1]) / 2); expect(run.zone[0]).toBeGreaterThan(0.4); expect(run.zone[1]).toBeLessThan(0.9); }
+      for (let i = 0; i < 60 * 9; i++) { run.step(); at.push((run.zone[0] + run.zone[1]) / 2); expect(run.zone[0]).toBeGreaterThan(0.4); expect(run.zone[1]).toBeLessThan(0.9); }
       return Math.max(...at) - Math.min(...at);
     });
     expect(far[0]).toBe(0);
     for (let i = 1; i < BOXES; i++) expect(far[i]).toBeGreaterThan(far[i - 1] + 0.05);
+  });
+
+  it('gets harder with every level of the mission, but the green can always be hit', () => {
+    const levels = Array.from({ length: TOP_LEVEL }, (_, i) => {
+      const run = new PackRun(paceOf(i + 1), 5, 'Almo', false, i + 1), { crouch } = run.rules, bot = new Packer(run), wide = (run.zone[1] - run.zone[0]) * crouch;
+      until(run, () => { if (run.box < 3 || run.phase !== 'jump') bot.step(); return run.box === 3 && run.phase === 'jump'; }, 60);
+      const last = (run.zone[1] - run.zone[0]) * crouch, at: number[] = [];
+      for (let t = 0; t < 60 * 9; t++) { run.step(); at.push(run.zone[0]); }
+      expect(Math.max(...at.slice(1).map((z, t) => Math.abs(z - at[t]) * 60)), 'the green runs away from the needle').toBeLessThan(1 / crouch);
+      expect(last).toBeGreaterThan(0.05); // seconds
+      return { wide, last, far: Math.max(...at) - Math.min(...at) };
+    });
+    for (let i = 1; i < TOP_LEVEL; i++) for (const k of ['wide', 'last'] as const) expect(levels[i][k], `level ${i + 1}`).toBeLessThan(levels[i - 1][k]);
+    expect(levels[TOP_LEVEL - 1].far).toBeGreaterThan(levels[0].far * 1.3);
+    expect(levels[2].last).toBeLessThan(0.11); // Scott never missed it with 0.16 seconds
+  });
+
+  it('it has no rhythm: every box moves in its own way', () => {
+    const paths = [1, 2, 3].map((box) => {
+      const run = new PackRun('standard', 5, 'Almo'), bot = new Packer(run);
+      until(run, () => { if (run.box < box || run.phase !== 'jump') bot.step(); return run.box === box && run.phase === 'jump'; }, 60);
+      return Array.from({ length: 180 }, () => { run.step(); return ((run.zone[0] + run.zone[1]) / 2 - GREEN.middle) / GREEN.far[1][box]; });
+    });
+    for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) expect(Math.max(...paths[a].map((v, i) => Math.abs(v - paths[b][i])))).toBeGreaterThan(0.4);
   });
 
   it('it holds still in the air, so a jump in the green is a good one when it lands', () => {
