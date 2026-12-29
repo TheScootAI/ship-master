@@ -66,6 +66,8 @@ export const SHARED = {
  * mini-game went (its score, 0 to 1, times `job`), all times the level.
  */
 export const PAY = {
+  /** Friendly fire: what every Helldiver costs that your own strike kills. */
+  fine: 1000,
   pick: 50, quick: 50, streak: 5, streakMost: 50, job: 200,
   level: { recruit: 1, standard: 1.5, veteran: 2 } satisfies Record<DifficultyId, number>,
   /** Practice pays this share. */

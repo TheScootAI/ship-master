@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { PAY } from '../game/config';
 import type { Game } from '../game/game';
 import { Purse, SlipMark } from './PaySlip';
 import { LevelPick } from './LevelPick';
@@ -6,13 +7,14 @@ import { waited } from './mission';
 
 /** Everybody is back on board: what your work came to, and the way to the next one. */
 export function Debrief({ game, purse, level, open, news, onLevel, onShop, onNext }: { game: Game; purse: number; /** For the next one, and the highest that they let you have. */ level: number; open: number; /** There is something new to buy. */ news: boolean; onLevel: (level: number) => void; onShop: () => void; onNext: () => void }) {
-  const { mission, lastFlight } = game, { deeds, right, sent, earned, reward, goal } = mission;
+  const { mission, lastFlight } = game, { deeds, right, sent, earned, killed, reward, goal } = mission;
   const go = useRef<HTMLButtonElement>(null);
   useEffect(() => go.current?.focus({ preventScroll: true }), []);
   const rows: [string, React.ReactNode][] = [
     ['Right picks', <>{right}<small> of {deeds.length}</small></>],
     ...(lastFlight ? [['Waited for Frank', waited(lastFlight.waited)] as [string, React.ReactNode]] : []),
     ['Slips for your work', <span className="sum"><SlipMark />{earned.toLocaleString('en-US')}</span>],
+    ...(killed ? [[`Friendly fire, ${killed} ${killed === 1 ? 'Helldiver' : 'Helldivers'}`, <span className="sum fine"><SlipMark />−{(killed * PAY.fine).toLocaleString('en-US')}</span>] as [string, React.ReactNode]] : []),
     [`Reward for level ${mission.level}`, <span className="sum"><SlipMark />{reward.toLocaleString('en-US')}</span>],
   ];
   return (

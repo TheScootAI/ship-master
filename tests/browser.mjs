@@ -2295,6 +2295,29 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   await page.context().close();
 }
 
+// 3i. Friendly fire: the slip bills it, the total goes down but never below nothing, and it is in the report at the end.
+for (const [w, h, slips] of [[390, 763, 1240], [320, 568, 300]].filter(([w]) => run('fine') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true, browser, null, { ...VETERAN, slips, mission: 5 });
+  await page.begin('Standard');
+  await page.waitForFunction(() => document.querySelector('.requests'));
+  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')).slips);
+  await page.evaluate(() => { const g = window.shift; g.requests = [{ ...g.requests[0], stratagemId: 'precision' }, ...g.requests.slice(1)]; g.activeId = g.requests[0].id; g.stats.streak = 4; g.lock('precision'); });
+  await page.waitForFunction(() => window.shift.run?.time > 1.8, null, { timeout: 60000 });
+  await page.evaluate(() => { const { run } = window.shift; run.fire(); const step = run.step.bind(run); run.step = () => { for (const d of run.divers.slice(0, 2)) if (run.shot) Object.assign(d, { x: run.shot.x, y: run.shot.y }); return step(); }; }); // two of them stand right under it
+  await page.waitForSelector('.slip.fined', { timeout: 60000 });
+  await wait(900);
+  await page.screenshot({ path: `${shots}fine-${w}x${h}.png` });
+  const cut = await page.evaluate(() => { const b = document.querySelector('.slip').getBoundingClientRect(), panel = document.querySelector('.tally').getBoundingClientRect(); return [(b.left < panel.left || b.right > panel.right || b.bottom > innerHeight) && 'off its panel', b.top < panel.top - 1 && `above its panel by ${panel.top - b.top}`, ...[...document.querySelectorAll('.slip li, .slip .sum')].map((l) => [l, ...l.children].some((c) => { const b = c.getBoundingClientRect(), p = document.querySelector('.slip').getBoundingClientRect(); return b.left < p.left + 3 || b.right > p.right - 3; }) && `cut: ${l.innerText}`)].filter(Boolean); });
+  assert.deepEqual(cut, []);
+  const pay = await page.evaluate(() => window.shift.lastPay);
+  assert.equal(pay.lines.at(-1).amount, -1000 * pay.killed);
+  assert.equal(await kept(), Math.max(0, slips + pay.total));
+  await page.waitForFunction((n) => !document.querySelector('.slip') && +document.querySelector('.tally .purse').innerText.replace(/\D/g, '') === n, Math.max(0, slips + pay.total));
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  fine ${w}x${h}: ${pay.killed} hit, ${pay.total} on the slip, ${await kept()} left of ${slips}`);
+  await page.context().close();
+}
+
 // 3j. Frank's flight: a thumb down makes him fly, a drag steers around the mountain, and lifted he goes back to his list.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('frank') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}frank-${w}x${h}`;
@@ -2390,7 +2413,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.evaluate(() => { // good work, call after call, until they have what they came for
     const g = window.shift; g.miniGames = false;
     for (let i = 0; i < 30 && !g.homeward; i++) { g.errorLeft = 0; g.lock(g.active.stratagemId); if (g.homeward) break; for (let k = 0; k < 300; k++) g.advance(1 / 60); }
-    g.miniGames = true;
+    g.miniGames = true; g.mission.killed = 2; // the report has a line for the fine
   });
   await page.waitForSelector('.achieved'); await wait(400);
   await page.screenshot({ path: `${name}-goal.png` });
@@ -2448,6 +2471,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.screenshot({ path: `${name}-salute.png` });
   await page.waitForSelector('.debrief'); await wait(400);
   assert.deepEqual(await inside('.card.debrief, .debrief dt, .debrief dd, .debrief .go, .debrief .to-shop, .pick button, .pick span'), []);
+  assert.match(await page.locator('.debrief dl').innerText(), /Friendly fire, 2 Helldivers\s*−2,000/);
   await page.screenshot({ path: `${name}-debrief.png` });
   await page.locator('.debrief .go').tap();
   await page.waitForSelector('.launch button');

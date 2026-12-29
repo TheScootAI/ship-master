@@ -112,6 +112,7 @@ header button:hover, header button:active { color: var(--lit); }
 .slip .sum { align-self: end; margin-bottom: -3px; justify-self: end; min-width: 92px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 33px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
 .slip .sum .slip-mark { width: 24px; height: 24px; }
 .stamp { position: absolute; right: 12px; top: 31px; padding: 2px 7px 3px; font-size: 17px; line-height: 1; font-weight: 700; color: #a8321c; border: 3px double currentColor; border-radius: 4px; rotate: -7deg; mix-blend-mode: multiply; animation: stamped .16s .6s ease-in both; }
+.slip .fine { color: #a8321c; font-weight: 700; } .printer:not(.over) .slip .fine { flex-wrap: wrap; row-gap: 0; } .slip .fine b { margin-left: auto; } .slip.fined .sum { color: #a8321c; } .debrief .sum.fine { color: #ff9a80; }
 .exemplary .stamp { color: #2f6a24; } .tolerated .stamp { color: #75642a; }
 .printer:not(.over) .slip { grid-template-columns: minmax(0, 1fr); padding: 12px 9px 8px; }
 .printer:not(.over) .slip ul { min-height: 0; font-size: 14px; line-height: 17px; } .printer:not(.over) .slip li { gap: 6px; } .printer:not(.over) .rejected li { white-space: normal; }
@@ -861,3 +862,8 @@ main:has(.sheet.start) > :is(header, .requests, .chip), main:has(.sheet.start) h
 .reset { display: grid; gap: 8px; margin-bottom: 6px; } .reset .level { min-height: 48px; }
 .really { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; border: 1px solid var(--red); background: #2a0d08; } .really p { grid-column: 1 / -1; font-size: 16px; line-height: 1.3; } .really p b { color: #ff9a80; }
 .really button { min-height: 48px; font-weight: 700; font-size: 17px; border: 1px solid var(--mid); color: var(--lit); } .really [data-wipe] { border-color: var(--red); background: var(--red-face); color: #fff; } .really button:disabled { opacity: .5; }
+
+/* A fine is the longest thing on a slip. */
+@media (max-width: 359px) {
+  .printer:not(.over) .slip.fined .sum { font-size: 20px; gap: 2px; } .printer:not(.over) .slip.fined .slip-mark { width: 14px; height: 14px; } .printer:not(.over) .slip .fine { font-size: 12px; }
+}

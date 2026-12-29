@@ -69,6 +69,8 @@ export interface RunResult {
   cluster?: { used: number };
   /** Smoke only: who made it to the other wall, and whether anyone saw them on the way. */
   smoke?: { across: number; squad: number; unseen: boolean };
+  /** Which of the burned ones the bots got. All the others are on you. */
+  byBots?: string[];
   /** Gas only: how many bots breathed it, and how many of those were shot by their own side. */
   gas?: { gassed: number; friendly: number };
   /** Rocket Pods only: how many of the big ones it got, salvos fired, and what else was the largest thing around. */

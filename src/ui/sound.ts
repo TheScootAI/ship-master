@@ -647,6 +647,12 @@ export function playBanked(coins: number): void {
   [1318, 1976].forEach((f, i) => tone(f, f, coins * 0.055 + i * 0.07, 0.3, 'triangle', 0.13));
 }
 
+/** A fine is paid: the total runs down, and the till shuts. */
+export function playFined(): void {
+  for (let i = 0; i < 9; i++) tone(1000 - i * 80, 960 - i * 80, i * 0.05, 0.04, 'square', 0.05);
+  rush(1100, 90, 0.47, 0.16, 0.5); tone(104, 40, 0.47, 0.3, 'square', 0.26);
+}
+
 /** Something new is yours: the stamp comes down hard, and then a small fanfare. */
 export function playBought(): void {
   rush(1500, 90, 0.02, 0.18, 0.7); tone(130, 40, 0.02, 0.22, 'square', 0.3);
@@ -973,8 +979,9 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'touchdown': rush(1400, 60, 0.9, 0.9, 0.6); return tone(88, 30, 0.95, 0.4, 'square', 0.3);
     case 'ramp': tone(90, 140, 0, 0.8, 'sawtooth', 0.07); rush(700, 300, 0, 0.8, 0.2); return tone(80, 40, 0.85, 0.2, 'square', 0.24);
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
-    case 'paid': case 'unpaid': // the printer feeds it out a line at a time, then the stamp comes down
+    case 'paid': case 'unpaid': case 'fined': // the printer feeds it out a line at a time, then the stamp comes down
       for (let i = 0; i < 6; i++) { rush(5200, 2600, i * 0.065, 0.05, 0.13); tone(390 + (i % 2) * 60, 380, i * 0.065, 0.045, 'square', 0.035); }
+      if (e === 'fined') [0.8, 1.02].forEach((t) => tone(233, 220, t, 0.17, 'sawtooth', 0.1));
       rush(1500, 90, 0.66, 0.16, 0.6); return tone(e === 'paid' ? 130 : 88, 44, 0.66, 0.2, 'square', 0.24);
     case 'drop-out': tone(130, 420, 0, 0.13, 'sine', 0.3); tone(660, 980, 0.07, 0.16, 'triangle', 0.09); return rush(900, 300, 0, 0.12, 0.14); // plop
     case 'drop-angry': return [0, 0.12].forEach((t) => tone(415, 392, t, 0.1, 'square', 0.09));
