@@ -433,7 +433,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     await wait(160);
     const [x, y] = await page.mid(`[data-id=${pick}] .face`);
     await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
-    const played = async () => { await page.waitForSelector('.console.away').catch(async (e) => { console.log('did not open', { level, n, pick: want.id, known, wrong: !!wrong, x, y, now: await page.mid(`[data-id=${want.id}] .face`), ...(await page.evaluate(() => { const s = window.shift; return { calls: s.stats.calls, last: s.lastPick, active: s.active, error: s.errorLeft, away: s.away, homeward: s.homeward, sheet: !!document.querySelector('.sheet'), console: document.querySelector('.console').className, data: { ...document.querySelector('canvas.bridge').dataset } }; })) }); await page.screenshot({ path: `${shots}not-open.png` }); throw e; }); await finish(page, want.id); if (level !== 'Standard') return back(page, want.id); await page.waitForFunction(() => { const s = window.shift; return !s.away || s.frank || s.rearm; }, null, { timeout: 150000 }); };
+    const played = async () => { await page.waitForSelector('.console.away', { timeout: 240000 }); /* a page without a graphics chip can be a minute behind */ await finish(page, want.id); if (level !== 'Standard') return back(page, want.id); await page.waitForFunction(() => { const s = window.shift; return !s.away || s.frank || s.rearm; }, null, { timeout: 150000 }); };
     if (wrong) { // the computer crashes, ignores the pad, and comes back by itself
       crashed = true;
       await page.waitForSelector('.crashed .error');
