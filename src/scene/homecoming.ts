@@ -8,7 +8,7 @@ import { block } from './gear';
 import { Batch, coating, type Coat } from './paint';
 import { smooth } from './planet';
 import { DIVERS } from './skies';
-import { BOTH, FIST, HIPS, PONDER, SALUTE, SHOW, STAND, OUTFITS, Trooper, between, closed, type Stance } from './trooper';
+import { BOTH, FIST, HIPS, PONDER, SALUTE, SHOW, STAND, OUTFITS, Trooper, between, gauntlet, type Stance } from './trooper';
 
 // The hangar, with the lift that brings a squad back up. You stand in front of it. In meters, looking toward -z,
 // with the plate of the lift around zero. After the picture that Scott sent.
@@ -16,12 +16,14 @@ import { BOTH, FIST, HIPS, PONDER, SALUTE, SHOW, STAND, OUTFITS, Trooper, betwee
 const FOV = 31, DEEP = 3.1; // how far down the plate starts
 const HOLE = 1.52;
 /** Where each of the four stands, in the order of the squad: two in front, and two half a step behind them. */
-export const SPOTS: readonly [x: number, z: number, turn: number][] = [[-0.375, 0.42, 0.1], [0.415, 0.42, -0.1], [-0.98, -0.22, 0.24], [0.98, -0.22, -0.24]];
+export const SPOTS: readonly [x: number, z: number, turn: number][] = [[-0.4, 0.46, 0.1], [0.45, 0.46, -0.1], [-1, -0.24, 0.24], [1.07, -0.24, -0.24]];
 const chance = (n: number) => { const v = Math.sin(n * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
 
 /** The lamps, as the walls see them: where, what color, and how far they carry. */
 const LAMPS: readonly [x: number, y: number, z: number, r: number, g: number, b: number, reach: number][] = [
   [-1.2, 3.7, -1.2, 4.6, 3.1, 1.6, 1.1], [1.2, 3.7, -1.2, 4.6, 3.1, 1.6, 1.1], [0, 1.35, -7.6, 2.2, 2.6, 4, 1.3], [0, 0.5, 0.3, 1.3, 1.35, 1.45, 0.8], [-2.6, 1.0, -2.6, 2.6, 1.2, 0.35, 0.6], [2.6, 1.0, -2.6, 2.6, 1.2, 0.35, 0.6], [-2.6, 1.0, 0.6, 2.2, 1, 0.3, 0.6], [2.6, 1.0, 0.6, 2.2, 1, 0.3, 0.6], [0, 4.2, 2.6, 1.7, 1.2, 0.7, 1.2],
+  // On the way from the door to the steps.
+  [-1.5, -0.1, 4.2, 2.6, 1.5, 0.6, 0.9], [1.5, -0.1, 4.2, 2.6, 1.5, 0.6, 0.9], [-1.5, -0.1, 6.2, 2.6, 1.5, 0.6, 0.9], [1.5, -0.1, 6.2, 2.6, 1.5, 0.6, 0.9], [0, 3.6, 5.4, 2.6, 1.9, 1.1, 1.1],
 ];
 
 /** The globe on the plate: a planet in stripes, with arcs around it. Red: how bright. */
@@ -114,7 +116,7 @@ export class Homecoming {
     b.add({ hex: 0x2c2822, rough: 0.55, metal: 0.45, tile: 'floor', scale: 0.7 }, floor);
     b.add({ hex: 0x15140f, rough: 0.6, tile: 'hazard', scale: 0.28 }, box(0, 0.006, 2.0, 5, 0.02, 0.1, 0.004), box(0, -0.214, 2.46, 5.6, 0.02, 0.1, 0.004));
     b.add({ hex: 0x3a352c, rough: 0.55, metal: 0.45, scale: 0.6 }, box(0, -0.12, 2.1, 5.4, 0.23, 0.1), box(0, -0.34, 2.53, 6.4, 0.24, 0.06));
-    for (let i = -5; i <= 5; i++) { b.add(dark, box(i * 0.46, -0.12, 2.152, 0.36, 0.13, 0.012, 0.004), box(i * 0.46 + 0.23, -0.35, 2.562, 0.36, 0.13, 0.012, 0.004)); b.add(steel, ...[-1, 0, 1].map((k) => box(i * 0.46, -0.12 + k * 0.034, 2.158, 0.34, 0.008, 0.012, 0.002)), ...[-1, 0, 1].map((k) => box(i * 0.46 + 0.23, -0.35 + k * 0.034, 2.568, 0.34, 0.008, 0.012, 0.002))); } b.add({ hex: 0x2c2822, rough: 0.6, metal: 0.4, tile: 'floor', scale: 0.7 }, box(0, -0.235, 2.32, 5.4, 0.03, 0.42)); b.add({ hex: 0x1d1b17, rough: 0.7, metal: 0.4, tile: 'grate', scale: 0.4 }, box(0, -0.47, 6.3, 9, 0.04, 7.5)); b.add(lamp(0xffb45e, 1.5), ...two((s) => Array.from({ length: 6 }, (_, i) => box(s * 1.5, -0.435, 3.3 + i * 0.72, 0.045, 0.02, 0.4, 0.004)))); b.add({ hex: 0x15140f, rough: 0.6, tile: 'hazard', scale: 0.3 }, box(0, -0.43, 7.4, 5.2, 0.03, 0.16, 0.004));
+    for (let i = -5; i <= 5; i++) { b.add(dark, box(i * 0.46, -0.12, 2.152, 0.36, 0.13, 0.012, 0.004), box(i * 0.46 + 0.23, -0.35, 2.562, 0.36, 0.13, 0.012, 0.004)); b.add(steel, ...[-1, 0, 1].map((k) => box(i * 0.46, -0.12 + k * 0.034, 2.158, 0.34, 0.008, 0.012, 0.002)), ...[-1, 0, 1].map((k) => box(i * 0.46 + 0.23, -0.35 + k * 0.034, 2.568, 0.34, 0.008, 0.012, 0.002))); } b.add({ hex: 0x2c2822, rough: 0.6, metal: 0.4, tile: 'floor', scale: 0.7 }, box(0, -0.235, 2.32, 5.4, 0.03, 0.42)); b.add({ hex: 0x4a443a, rough: 0.6, metal: 0.4, tile: 'grate', scale: 0.4 }, box(0, -0.47, 6.3, 9, 0.04, 7.5)); b.add(lamp(0xffb45e, 1.5), ...two((s) => Array.from({ length: 6 }, (_, i) => box(s * 1.5, -0.435, 3.3 + i * 0.72, 0.045, 0.02, 0.4, 0.004)))); b.add({ hex: 0x15140f, rough: 0.6, tile: 'hazard', scale: 0.3 }, box(0, -0.43, 7.4, 5.2, 0.03, 0.16, 0.004));
     b.add(steel, drum([[HOLE + 0.1, 0.0], [HOLE + 0.1, 0.02], [HOLE + 0.02, 0.022], [HOLE + 0.02, -0.12]], 72), drum([[HOLE + 0.32, 0], [HOLE + 0.32, 0.012], [HOLE + 0.27, 0.012], [HOLE + 0.27, 0]], 72));
     // The shaft, with lamps all the way down.
     const inside = (r: number, y0: number, y1: number) => new T.CylinderGeometry(r, r, y1 - y0, 48, 1, true).translate(0, (y0 + y1) / 2, 0).scale(-1, 1, 1);
@@ -201,8 +203,8 @@ export class Homecoming {
   /** Your own right arm, for the salute you give back: the dark sleeve of the bridge crew, and a glove. It hangs in front of the camera. */
   private arm = new T.Group();
   private buildArm(): void {
-    const b = new Batch(), cloth: Coat = { hex: 0x5b6672, rough: 0.92, metal: 0, tile: 'cloth', scale: 0.1 }, piping: Coat = { hex: 0xf0b820, rough: 0.55 }, glove: Coat = { hex: 0x8a6f4c, rough: 0.6, metal: 0 };
-    closed(b, 1, { hex: 0x9c7f58, rough: 0.55, metal: 0 }, glove); b.add(glove, drum([[0, -0.03], [0.031, -0.03], [0.034, 0], [0.03, 0.03]], 24));
+    const b = new Batch(), cloth: Coat = { hex: 0x5b6672, rough: 0.92, metal: 0, tile: 'cloth', scale: 0.1 }, piping: Coat = { hex: 0xf0b820, rough: 0.55 }, hem: Coat = { hex: 0x2a2c30, rough: 0.8 };
+    gauntlet(b, piping); b.add(hem, drum([[0.03, 0.006], [0.0415, 0.008], [0.0432, 0.013], [0.0425, 0.02]], 32));
     b.add(cloth, drum([[0.03, 0.012], [0.041, 0.016], [0.043, 0.03], [0.044, 0.075], [0.0425, 0.079], [0.046, 0.14], [0.051, 0.21], [0.056, 0.3], [0.06, 0.4], [0.06, 0.6]], 32));
     for (const y of [0.036, 0.064]) b.add(piping, drum([[0.0435, y], [0.0458, y + 0.001], [0.0459, y + 0.008], [0.0437, y + 0.009]], 32));
     const m = new T.Mesh(b.build(), this.plain); m.rotation.set(Math.PI, 0, 0); this.arm.add(m); this.arm.visible = false; this.scene.add(this.arm); // it was made hanging, and it stands up
@@ -322,14 +324,14 @@ export class Homecoming {
       const seen = 2 * Math.tan((FOV * Math.PI) / 360), closer = who >= 0 && !run.ended;
       let dist: number;
       if (closer) { const [x, z] = SPOTS[who], tall = this.squad[who].who.face(new T.Vector3()).y; dist = near; to.set(x * 0.93, tall - 0.16 - slide * seen * dist, z); eye.set(x * (Math.abs(x) > 0.6 ? 1.34 : 0.72), tall - 0.12 - slide * seen * dist, z + dist); }
-      else { dist = far * (run.up ? 1 : 1.06 - 0.06 * run.height); const low = run.up ? 0 : 0.34 * (1 - run.height); to.set(0, 1.28 - low - slide * seen * dist, 0); eye.set(still ? 0 : 0.1 * Math.sin(t * 0.22), 2.2 + 0.4 * low - slide * seen * dist, 0.2 + dist); }
+      else { dist = far * (run.up ? run.ended ? 1.12 : 1.03 : 1.06 - 0.03 * run.height); const low = run.up ? 0 : 0.34 * (1 - run.height); to.set(0, 1.28 - low - slide * seen * dist, 0); eye.set(still ? 0 : 0.1 * Math.sin(t * 0.22), 2.2 + 0.4 * low - slide * seen * dist, 0.2 + dist); }
       if (n) { c.position.copy(eye); c.lookAt(to); } else { this.eye.lerp(eye, k); this.to.lerp(to, k); c.position.copy(this.eye); c.lookAt(this.to); }
       c.updateMatrixWorld();
     });
     this.settled = true;
     const d = t - run.salutedAt, up = still ? +(d > 0 && d < 1.9) : smooth(0, 0.34, d) * smooth(2.25, 1.85, d);
     this.arm.visible = up > 0;
-    if (up > 0) { const { camera, arm } = this; arm.quaternion.copy(camera.quaternion).multiply(this.bent.setFromEuler(this.angle.set(-0.16 - 0.5 * (1 - up), -0.5, -0.05 - 0.5 * (1 - up)))); arm.position.set(0.34 * Math.min(0.42, camera.aspect * 0.62) + 0.06 * (1 - up), -0.2 - 0.4 * (1 - up), -1.45).applyQuaternion(camera.quaternion).add(camera.position); arm.updateMatrixWorld(true); }
+    if (up > 0) { const { camera, arm } = this; arm.quaternion.copy(camera.quaternion).multiply(this.bent.setFromEuler(this.angle.set(-0.2 - 0.5 * (1 - up), -1.85, 0.13 - 0.5 * (1 - up)))); arm.position.set(0.41 * Math.min(0.42, camera.aspect * 0.62) + 0.06 * (1 - up), -0.225 - 0.4 * (1 - up), -1.45).applyQuaternion(camera.quaternion).add(camera.position); arm.updateMatrixWorld(true); }
   }
   private bent = new T.Quaternion(); private angle = new T.Euler();
 

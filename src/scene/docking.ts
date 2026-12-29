@@ -21,16 +21,18 @@ const SUN = new T.Vector3(0.62, 0.66, -0.42).normalize();
 const { x: X, y: Y, z: Z, half: H, tall: K } = MOUTH, FLOOR = Y - K;
 /** The blue of space in the picture. */
 const DEEP = new T.Vector3(0.0035, 0.0085, 0.026);
+/** Seconds before and after that say where he is going, so that he rolls into a turn instead of snapping into it. */
+const WINDOW = 0.28;
 const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 
 /** Where Frank flies, with a time for each place. Past you, along the deck, around, a stop, and in. */
 const PATH: [t: number, at: T.Vector3][] = [
-  [-1, V(4.1, 3.2, -18.5)], [0, V(3.55, 3.75, -15.9)], [1, V(3, 3.1, -12.6)], [2, V(3.1, 1.75, -8.6)], [3, V(3.75, 0.65, -4)], [3.7, V(4.2, 0.05, -1.1)], [DOCK.stop, V(4.12, -0.24, 0.5)], [4.9, V(3.95, -0.3, 0.36)],
+  [-1, V(4.9, 4.4, -23)], [0, V(4.35, 4.5, -19.4)], [1, V(3.45, 3.5, -14.2)], [2, V(3.1, 1.75, -8.6)], [3, V(3.75, 0.65, -4)], [3.7, V(4.2, 0.05, -1.1)], [DOCK.stop, V(4.12, -0.24, 0.5)], [4.9, V(3.95, -0.3, 0.36)],
   [5.7, V(3.05, -0.4, 0.43)], [DOCK.inside, V(1.78, -0.45, Z)], [DOCK.stands, V(1.72, FLOOR + 0.075, Z)], [30, V(1.72, FLOOR + 0.075, Z)],
 ];
 /** Where you are and where you look: over the bow first, and then down to the way in. */
 const EYE: [t: number, eye: T.Vector3, to: T.Vector3][] = [
-  [0, V(3.8, 6, -18), V(0.55, 0.75, -4)], [1.8, V(4.5, 5.1, -15), V(1.05, 0.35, -2.6)], [4.2, V(6.35, 2.1, -7.6), V(3, -0.1, 0.3)], [6.4, V(5.9, 0.85, -3.4), V(2.15, -0.25, 0.32)], [9, V(5.95, 0.8, -2.6), V(1.85, -0.2, 0.3)], [40, V(8.6, 2.2, -4.2), V(1.6, 0, 0)],
+  [0, V(5.6, 7.4, -21.6), V(0.35, 0.5, -4.6)], [1.8, V(5.3, 5.6, -16.2), V(1.0, 0.35, -2.7)], [4.2, V(6.35, 2.1, -7.6), V(3, -0.1, 0.3)], [6.4, V(6.15, 0.8, -2.5), V(2.1, -0.25, 0.36)], [9, V(6.25, 0.72, -1.45), V(1.85, -0.2, 0.36)], [40, V(8.6, 2.2, -4.2), V(1.6, 0, 0)],
 ];
 /** Smoothly through a list of places. */
 function along<R extends [number, ...T.Vector3[]]>(list: R[], n: number, t: number, out: T.Vector3): T.Vector3 {
@@ -44,7 +46,7 @@ function along<R extends [number, ...T.Vector3[]]>(list: R[], n: number, t: numb
 export class Docking {
   readonly scene = new T.Scene();
   readonly camera = new T.PerspectiveCamera(46, 1, 0.05, 4000);
-  private sky = orbit(SUN, 0.52, 0.55);
+  private sky = orbit(SUN, 0.4, 0.45);
   private craft = new Pelican();
   private shut = uniform(0);
   private warn = uniform(0);
@@ -79,10 +81,13 @@ export class Docking {
     for (const q of [-1, 0, 1]) { const g = new T.PlaneGeometry(2.1, K * 1.9).translate(1.05, 0, 0).rotateY(-q * 0.13).translate(X, Y, Z + q * H * 0.55), m = new T.Mesh(g, beam); m.renderOrder = 5; scene.add(m); }
 
     // Lights along the way in that run toward it, and one big one on each side that turns while the door moves.
-    const ball = new T.SphereGeometry(0.02, 10, 8);
+    const ball = new T.SphereGeometry(0.011, 8, 6);
     for (let n = 0; n < 4; n++) for (const s of [-1, 1]) { const m = new T.Mesh(ball, fiery(new T.MeshBasicNodeMaterial())); m.position.set(X + 0.16 + n * 0.42, Y - K - 0.02 - n * 0.015, Z + s * (H + 0.02 + n * 0.05)); scene.add(m); this.beads.push({ m, n, s }); }
     const spin = new T.MeshBasicNodeMaterial(); spin.colorNode = mix(vec3(0.2, 0.07, 0.01), vec3(6, 2.1, 0.22), this.warn);
     for (const s of [-1, 1]) { const m = new T.Mesh(new T.SphereGeometry(0.036, 12, 10), spin); m.position.set(X + 0.05, Y + K + 0.1, Z + s * (H + 0.06)); scene.add(m); }
+
+    const dark = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); dark.fragmentNode = Fn(() => vec4(vec3(0.004, 0.006, 0.012), smoothstep(1, 0.25, uv().sub(0.5).length().mul(2)).mul(this.under)))();
+    this.shade = new T.Mesh(new T.PlaneGeometry(1.15, 0.95).rotateX(-Math.PI / 2), dark); this.shade.renderOrder = 6; scene.add(this.shade);
 
     // What he looks with: a lamp on the nose, and small puffs from the side while he lines it up.
     const flare = fiery(new T.MeshBasicNodeMaterial({ side: T.DoubleSide })); flare.fragmentNode = Fn(() => { const r = uv().sub(0.5).length().mul(2); return vec4(vec3(1, 0.93, 0.78).mul(r.mul(-7).exp()).mul(smoothstep(1, 0.5, r)).mul(this.lamp), 0); })();
@@ -93,6 +98,9 @@ export class Docking {
     }
   }
   private light: T.Mesh;
+  private shade: T.Mesh;
+  /** How dark it is under him: it comes in with him and gets sharper as he comes down. */
+  private under = uniform(0);
 
   resize(w: number, h: number): void {
     this.camera.aspect = w / h;
@@ -109,20 +117,21 @@ export class Docking {
     sky.dome.position.copy(camera.position);
 
     // Frank. His nose follows the way he goes until he stops, and then it points into the ship. He leans into every turn.
-    along(PATH, 1, t, at); along(PATH, 1, t - 0.12, was); along(PATH, 1, t + 0.12, then);
-    const way = then.clone().sub(was).divideScalar(0.24), push = then.clone().sub(at).sub(at.clone().sub(was)).divideScalar(0.0144), line = smooth(2.7, DOCK.stop - 0.1, t), fast = Math.atan2(-way.x, -way.z), nose = Math.PI / 2; // looking at -x
-    let yaw = fast + (nose - fast) * line; const over = still ? 0 : Math.exp(-Math.max(0, t - DOCK.stop + 0.2) * 2.4) * Math.sin(Math.max(0, t - DOCK.stop + 0.2) * 6.2); yaw += 0.17 * over;
+    along(PATH, 1, t, at); along(PATH, 1, t - WINDOW, was); along(PATH, 1, t + WINDOW, then);
+    const way = then.clone().sub(was).divideScalar(2 * WINDOW), push = then.clone().sub(at).sub(at.clone().sub(was)).divideScalar(WINDOW * WINDOW), line = smooth(2.7, DOCK.stop - 0.1, t), fast = (Math.atan2(-way.x, -way.z) + 2 * Math.PI) % (2 * Math.PI), nose = Math.PI / 2; // looking at -x
+    let yaw = fast + (nose - fast) * line; const over = still ? 0 : smooth(-0.05, 0.25, t - DOCK.stop + 0.2) * Math.exp(-Math.max(0, t - DOCK.stop + 0.2) * 2.4) * Math.sin(Math.max(0, t - DOCK.stop + 0.2) * 6.2); yaw += 0.17 * over;
     const right = V(Math.cos(yaw), 0, -Math.sin(yaw)), ahead = V(-Math.sin(yaw), 0, -Math.cos(yaw)), calm = 1 - smooth(DOCK.inside, DOCK.stands, t);
     const g = craft.group; g.position.copy(at); g.position.y += still ? 0 : (0.014 * Math.sin(t * 2.7) + 0.008 * Math.sin(t * 6.1)) * calm;
     g.rotation.set((Math.max(-0.4, Math.min(0.4, -push.dot(ahead) * 0.05)) + 0.05 * way.y) * calm, yaw, (Math.max(-0.6, Math.min(0.6, -push.dot(right) * 0.09)) - 0.16 * over) * calm);
     const hover = smooth(1.5, DOCK.stop - 0.5, t);
     craft.pose(hover, still ? 0 : 0.1 * over, (1.5 - 0.7 * hover) * (1 - smooth(DOCK.stands - 0.1, DOCK.stands + 0.5, t)));
+    this.under.value = 0.85 * (1 - smooth(X - 0.1, X + 0.5, at.x)) * (1 - 0.55 * smooth(0.05, 0.35, at.y - FLOOR)); this.shade.position.set(Math.min(at.x, X - 0.6), FLOOR + 0.008, at.z);
     this.lamp.value = smooth(2.2, 3, t) * (1 - smooth(DOCK.stands, DOCK.stands + 0.4, t));
     this.light.position.set(0, -1.1, -7.6).multiplyScalar(SMALL).applyQuaternion(g.quaternion).add(g.position); this.light.quaternion.copy(camera.quaternion); this.light.scale.setScalar(0.5 + 0.9 * Math.max(0, camera.position.clone().sub(g.position).normalize().dot(ahead)));
 
     this.shut.value = smooth(DOCK.stands + 0.1, DOCK.shut, t); this.glow.value = 1 - this.shut.value;
     const moving = t > DOCK.stop - 0.4 && t < DOCK.shut + 0.2; this.warn.value = moving ? (still ? 1 : 0.5 + 0.5 * Math.sin(t * 9)) : 0;
-    for (const { m, n } of this.beads) { const k = still ? 0.6 : Math.max(0, 1 - ((t * 1.7 + n / 4) % 1) * 2.4), on = 1 - smooth(DOCK.stands, DOCK.shut, t); (m.material as T.MeshBasicNodeMaterial).color.setRGB(3.4 * k * on, 4.4 * k * on, 5 * k * on); m.visible = k * on > 0.01; }
+    for (const { m, n } of this.beads) { const k = still ? 0.6 : Math.max(0, 1 - ((t * 1.7 + n / 4) % 1) * 2.4), on = 1 - smooth(DOCK.inside - 0.7, DOCK.inside, t); (m.material as T.MeshBasicNodeMaterial).color.setRGB(6 * k * on, 2.7 * k * on, 0.45 * k * on); m.visible = k * on > 0.01; }
     this.puffs.forEach(({ m, seen }, i) => {
       const from = DOCK.stop - 0.12 + Math.floor(i / 2) * 0.42, age = t - from, side = i % 4 < 2 ? 1 : -1; m.visible = !still && age > 0 && age < 0.6;
       if (!m.visible) return;

@@ -172,12 +172,12 @@ export interface Stance {
 const EASY = { hand: [0.33, -0.12, 0.055] as V3, elbow: [0.55, 0.1, -0.9] as V3, wrist: [0, 0, 0] as V3 };
 export const STAND: Stance = { sink: 0.012, shift: 0, tilt: 0, turn: 0, step: 0, chest: [0, 0, 0], head: [0, 0, 0], left: EASY, right: EASY };
 /** The salute of Super Earth, after the picture that Scott sent: the elbow low and out, the forearm straight up, and a fist beside the helmet. The other arm hangs. */
-const RAISED = { hand: [0.385, 0.475, 0.175] as V3, elbow: [0.5, -1, -0.25] as V3, wrist: [0, 0.35, 0] as V3 };
+const RAISED = { hand: [0.335, 0.49, 0.175] as V3, elbow: [0.4, -1, -0.12] as V3, wrist: [0, 0.35, 0] as V3 };
 export const SALUTE: Stance = { ...STAND, sink: 0, chest: [-0.05, 0, 0], head: [-0.09, 0, 0], right: RAISED, left: { hand: [0.29, -0.15, 0.01], elbow: [0.6, 0.1, -0.9], wrist: [0, 0, 0] }, grip: 1 };
 export const FIST: Stance = { ...STAND, sink: 0.02, chest: [-0.08, 0.1, 0.03], head: [-0.12, 0, 0], left: EASY, right: { hand: [0.3, 0.86, 0.12], elbow: [1, -0.3, 0.5], wrist: [0, 0.35, 0] }, grip: 1 };
 /** Telling something: a hand out in front, open. */
 export const SHOW: Stance = { ...STAND, sink: 0.02, shift: 0.02, chest: [0.03, -0.12, 0], head: [0.02, 0.06, 0.05], right: { hand: [0.36, 0.13, 0.32], elbow: [0.9, -0.3, -0.7], wrist: [-0.3, 0, 0] }, left: EASY };
-export const BOTH: Stance = { ...SHOW, chest: [-0.02, 0, 0], left: { hand: [0.4, 0.2, 0.29], elbow: [0.9, -0.4, -0.6], wrist: [-0.3, 0, 0] }, right: { hand: [0.4, 0.2, 0.29], elbow: [0.9, -0.4, -0.6], wrist: [-0.3, 0, 0] } };
+export const BOTH: Stance = { ...SHOW, chest: [-0.02, 0, 0], left: { hand: [0.27, 0.19, 0.36], elbow: [0.7, -0.8, -0.4], wrist: [-0.5, 0, 0] }, right: { hand: [0.27, 0.23, 0.36], elbow: [0.7, -0.8, -0.4], wrist: [-0.5, 0, 0] } };
 /** A hand at the helmet, thinking. */
 export const PONDER: Stance = { ...STAND, shift: -0.02, chest: [0.02, 0.1, 0], head: [0.1, -0.12, -0.1], right: { hand: [0.06, 0.36, 0.2], elbow: [0.8, -0.8, 0.1], wrist: [0, 0, 0] }, left: EASY };
 export const HIPS: Stance = { ...STAND, shift: 0.03, turn: 0.1, chest: [-0.02, -0.08, 0.02], head: [0, 0.08, 0], left: { hand: [0.2, -0.05, 0.1], elbow: [1, 0.05, -0.35], wrist: [0.5, 0, 0] }, right: { hand: [0.2, -0.05, 0.1], elbow: [1, 0.05, -0.35], wrist: [0.5, 0, 0] } };
@@ -195,6 +195,22 @@ export function closed(b: Batch, s: number, back: Coat, glove: Coat = BLACK): vo
     ...[0, 1, 2, 3].flatMap((i) => { const z = 0.033 - i * 0.0215; return [place(pill(0.0122, 0.022), s * 0.006, -0.094, z, 0, 0, Math.PI / 2), place(pill(0.0118, 0.026), -s * 0.021, -0.078, z), place(pill(0.0108, 0.016), -s * 0.027, -0.058, z, 0, 0, s * 0.5)]; }),
     place(pill(0.0125, 0.03), -s * 0.029, -0.064, 0.032, 0.35, 0, 0), place(pill(0.012, 0.024), -s * 0.036, -0.08, 0.014, 1.25, 0, 0));
   b.add(back, place(box(0.012, 0.056, 0.064, 0.005), s * 0.026, -0.05, 0.002), ...[0, 1, 2, 3].map((i) => place(box(0.013, 0.013, 0.015, 0.004), s * 0.019, -0.095, 0.033 - i * 0.0215)));
+}
+
+/**
+ * Your own right hand as a fist, in black leather, seen from behind: the back of it is what you look at, with a
+ * guard over the knuckles, seams to every finger and a strap around the wrist.
+ */
+export function gauntlet(b: Batch, trim: Coat): void {
+  const leather: Coat = { hex: 0x6a635a, rough: 0.46, metal: 0, tile: 'cloth', scale: 0.05 }, guard: Coat = { hex: 0x5a5e62, rough: 0.38, metal: 0.7, worn: 0.5, scale: 0.12 }, seam: Coat = { hex: 0x141414, rough: 0.8 };
+  closed(b, 1, leather, leather);
+  b.add(leather, place(box(0.03, 0.07, 0.088, 0.013), 0.017, -0.053, 0.002, 0, 0, -0.06), place(box(0.034, 0.05, 0.066, 0.014), 0.004, -0.014, 0));
+  const across = (i: number) => 0.0345 - i * 0.0218;
+  b.add(leather, ...[0, 1, 2, 3].map((i) => place(pill(0.0118, 0.012), 0.022, -0.09 + (i === 3 ? 0.005 : i === 0 ? 0.002 : 0), across(i), 0, 0, 0.35)));
+  b.add(guard, ...[0, 1, 2, 3].map((i) => place(box(0.012, 0.021, 0.0185, 0.005), 0.0345, -0.087 + (i === 3 ? 0.005 : i === 0 ? 0.002 : 0), across(i), 0, 0, 0.22)), place(box(0.007, 0.034, 0.05, 0.003), 0.033, -0.05, 0.002));
+  b.add(trim, place(box(0.004, 0.005, 0.05, 0.001), 0.0368, -0.0385, 0.002), place(box(0.004, 0.005, 0.05, 0.001), 0.0368, -0.0615, 0.002));
+  b.add(seam, ...[0, 1, 2].map((i) => place(box(0.003, 0.05, 0.0025, 0.001), 0.0325, -0.052, 0.0236 - i * 0.0218)), place(box(0.05, 0.0025, 0.07, 0.001), 0.002, -0.021, 0));
+  b.add(leather, place(box(0.066, 0.016, 0.076, 0.007), 0.002, 0.0, 0)); b.add(guard, place(box(0.006, 0.013, 0.02, 0.002), 0.0355, 0.0, -0.008));
 }
 
 /** One diver. */

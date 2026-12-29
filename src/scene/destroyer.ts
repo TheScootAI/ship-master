@@ -42,8 +42,8 @@ export function destroyer(): T.BufferGeometry {
     for (let i = 0; i * 0.62 < long - 0.4; i++) bits.push(bit(DARK, [wide - 0.1, 0.012, 0.018], [mid, top + 0.004, back - 0.4 - i * 0.62])); // seams between its plates
     for (const x of [from, to]) {
       const s = x === from ? -1 : 1;
-      bits.push(bit(GREY, [0.035, 0.07, long], [x, top - 0.03, z]), bit(PALE, [0.022, 0.018, long], [x, top + 0.17, z]), bit(GREY, [0.016, 0.014, long], [x, top + 0.095, z]));
-      for (let k = 0; k * 0.24 < long; k++) bits.push(bit(PALE, [0.024, 0.18, 0.024], [x, top + 0.08, back - k * 0.24]));
+      bits.push(bit(GREY, [0.035, 0.07, long], [x, top - 0.03, z]), bit(PALE, [0.014, 0.012, long], [x, top + 0.15, z]), bit(GREY, [0.01, 0.009, long], [x, top + 0.1, z]), bit(GREY, [0.01, 0.009, long], [x, top + 0.05, z]));
+      for (let k = 0; k * 0.2 < long; k++) bits.push(bit(PALE, [0.013, 0.16, 0.013], [x, top + 0.07, back - k * 0.2]));
       // Under the edge hang trusses and boxes, all of them different.
       for (let k = 0; k * 0.3 < long - 0.6; k++) {
         const at = back - 0.5 - k * 0.3, q = r.next(), deep = 0.1 + r.next() * 0.16;
@@ -71,7 +71,7 @@ export function destroyer(): T.BufferGeometry {
     return [
       slab(PALE, IN, X, Y + K, Y1, Z0, Z1), slab(GREY, IN, X, Y0, Y - K, Z0, Z1), slab(PALE, IN, X, Y - K, Y + K, Z0, Z - H), slab(PALE, IN, X, Y - K, Y + K, Z + H, Z1), slab(GREY, 0.6, IN + 0.02, Y0 + 0.1, Y1, Z0 + 0.1, Z1),
       // Inside: a bright back wall, a floor with a lit lane, lamps under the roof.
-      plate([0.075, 0.1, 0.17, 1.7], [s * (IN + 0.03), Y - K, Z - H], [s * (IN + 0.03), Y - K, Z + H], [s * (IN + 0.03), Y + K, Z + H], [s * (IN + 0.03), Y + K, Z - H]), tube(glow(1.5), 0.24, 0.02, [s * (IN + 0.05), Y + 0.02, Z], 'x', 0.24, 20), tube([0.02, 0.027, 0.05, 1.7], 0.31, 0.012, [s * (IN + 0.045), Y + 0.02, Z], 'x', 0.31, 20),
+      plate([0.075, 0.1, 0.17, 1.7], [s * (IN + 0.03), Y - K, Z - H], [s * (IN + 0.03), Y - K, Z + H], [s * (IN + 0.03), Y + K, Z + H], [s * (IN + 0.03), Y + K, Z - H]), tube(glow(0.42), 0.2, 0.02, [s * (IN + 0.05), Y + 0.02, Z], 'x', 0.2, 20), tube([0.02, 0.027, 0.05, 1.7], 0.3, 0.012, [s * (IN + 0.045), Y + 0.02, Z], 'x', 0.3, 20),
       plate([0.05, 0.06, 0.085, 1.7], [s * IN, Y - K + 0.004, Z - H], [s * X, Y - K + 0.004, Z - H], [s * X, Y - K + 0.004, Z + H], [s * IN, Y - K + 0.004, Z + H]), plate([0.02, 0.025, 0.04, 1.7], [s * IN, Y + K - 0.004, Z - H], [s * X, Y + K - 0.004, Z - H], [s * X, Y + K - 0.004, Z + H], [s * IN, Y + K - 0.004, Z + H]),
       ...[-1, 1].flatMap((q) => [plate([0.04, 0.052, 0.085, 1.7], [s * IN, Y - K, Z + q * (H - 0.004)], [s * X, Y - K, Z + q * (H - 0.004)], [s * X, Y + K, Z + q * (H - 0.004)], [s * IN, Y + K, Z + q * (H - 0.004)]), ...[0, 1, 2, 3].map((i) => bit(glow(1.7, 0.1), [0.05, 0.02, 0.2], [s * (IN + 0.2 + i * 0.32), Y + K - 0.02, Z + q * 0.36])), bit([1, 0.72, 0.1, 1.9], [deep, 0.012, 0.022], [s * mid, Y - K + 0.012, Z + q * 0.44])]),
       // The frame around it, in yellow, and three windows over the way in.
@@ -97,6 +97,7 @@ export function destroyer(): T.BufferGeometry {
   });
   for (const s of [-1, 1]) {
     lights((t) => [s * 1.335, 0.62, 1.7 + t * 2], 11, [0.03, 0.035, 0.085]);
+    for (const [out, up, from, long, n] of [[1.31, 0.42, 1.6, 2.2, 30], [1.3, 0.5, 1.6, 2.2, 26], [1.05, 0.24, 0.1, 1.3, 16], [2.4, 0.3, 1.85, 2, 26], [2.4, 0.2, 1.85, 2, 22], [3.2, 0.13, 1.8, 2.5, 34], [3.2, -0.09, 1.8, 2.5, 30]]) lights((t) => [s * out, up, from + t * long], n, [0.012, 0.014, 0.022], TINY, 0.62); // decks full of people
     lights((t) => [s * 1.2, -0.92, 0.2 + t * 3.4], 15, [0.4, 0.03, 0.06]);
     bits.push(bar(PALE, [s * 0.72, 1.15, 1.9], [s * 0.74, 2.05, 1.94], 0.026), bar(GREY, [s * 0.5, 1.15, 2.25], [s * 0.5, 1.75, 2.3], 0.022), bar(PALE, [s * 0.86, 1.1, 2.1], [s * 0.86, 1.6, 2.1], 0.018));
   }

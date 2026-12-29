@@ -431,12 +431,14 @@ export class BridgeScene {
     }
     for (const s of [-1, 1]) {
       const side = box(0.3, 6.4, 11, dark, s * 5.15, 2.5, 4.4); side.rotation.z = s * 0.16;
-      for (const at of [2.9, 4.95]) { const tube = box(0.05, 2.6, 0.09, warm, s * 4.52, 2.9, at); tube.rotation.z = s * 0.16; }
+      for (const at of [-1.75, 0.85, 2.9, 4.95]) { const tube = box(0.05, 2.6, 0.09, warm, s * 4.52, 2.9, at); tube.rotation.z = s * 0.16; }
       for (const at of [3.9, 6.6]) {
         const tex = new T.CanvasTexture(paintCabinet(60 + at * 10 + s)); tex.colorSpace = T.SRGBColorSpace;
-        box(0.55, 2.1, 1.5, hull, s * 4.5, 1.05, at);
-        const f = new T.Mesh(new T.PlaneGeometry(1.3, 1.9), new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.7 }));
-        f.position.set(s * 4.21, 1.08, at); f.rotation.y = -s * Math.PI / 2; scene.add(f);
+        const face = new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.7 }), front = new T.PlaneGeometry(1.3, 1.9);
+        for (const there of at < 5 ? [at, -0.45] : [at, 1.7]) { // the same again beside your seat, or the camera turns past a black wall
+          box(0.55, 2.1, 1.5, hull, s * 4.5, 1.05, there);
+          const f = new T.Mesh(front, face); f.position.set(s * 4.21, 1.08, there); f.rotation.y = -s * Math.PI / 2; scene.add(f);
+        }
       }
       const b = new T.Mesh(new T.PlaneGeometry(1.0, 3.2), banner); b.position.set(s * 3.45, 3.05, z - 0.42); b.rotation.y = Math.PI; scene.add(b);
     }
