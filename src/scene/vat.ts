@@ -280,7 +280,7 @@ export class Vat {
   }
 
   private paintPicture(): T.MeshBasicNodeMaterial {
-    const map = picture(sheetUrl);
+    const map = picture(sheetUrl, [152, 141, 130]);
     map.colorSpace = T.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = T.LinearFilter;
     const m = new T.MeshBasicNodeMaterial({ fog: false }), p = positionGeometry.xy.div(LENS.r), r = p.length();
     const span = attribute('span', 'float') as unknown as T.Node<'float'>, wide = attribute('wide', 'float') as unknown as T.Node<'float'>, lit = dial('lit');

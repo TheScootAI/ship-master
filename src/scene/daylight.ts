@@ -64,15 +64,15 @@ export const billow = (() => {
   return t;
 })();
 /** A picture that repeats, or data. It shows up a moment after the page loads, long before anybody flies. */
-const sheet = (url: string, wrap: T.Wrapping = T.RepeatWrapping, color = true): T.Texture => {
-  const t = picture(url);
+const sheet = (url: string, mean: [number, number, number], wrap: T.Wrapping = T.RepeatWrapping, color = true): T.Texture => {
+  const t = picture(url, mean);
   t.wrapS = t.wrapT = wrap; t.flipY = false; t.anisotropy = 4; t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace;
   return t;
 };
 // Real ground from above, already lit by this sun (tools/bake-ground.py). Each is 0.24 bright on average.
-export const grassPhoto = sheet(grassUrl), soilPhoto = sheet(soilUrl), rockPhoto = sheet(rockUrl);
+export const grassPhoto = sheet(grassUrl, [137, 126, 70]), soilPhoto = sheet(soilUrl, [149, 126, 96]), rockPhoto = sheet(rockUrl, [145, 122, 71]);
 /** The land past the map: sunlight with the shadows of the mountains, wood to meadow to rock, and snow (tools/bake-land.mjs). */
-const landMap = sheet(landUrl, T.ClampToEdgeWrapping, false);
+const landMap = sheet(landUrl, [103, 204, 72], T.ClampToEdgeWrapping, false);
 export const bright = (c: Vec3): Float => c.dot(vec3(0.3, 0.59, 0.11)).div(0.24);
 export const noise = (at: Vec2, meters: number) => texture(mottle, at.div(meters));
 

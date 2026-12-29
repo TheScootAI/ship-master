@@ -8,11 +8,13 @@ import { plates } from './plating';
 /**
  * A hellpod: a round steel can, smooth all around (Scott: "They should just be smooth all around"), with a hatch on top
  * and a blunt shield in front that takes the heat. The top is the same part that you look down on when it lands.
+ * Three pieces of the divers' hull are brakes. They lie flush in it all the way down and swing out only to land
+ * (Scott: "When the divers pods are landing they are not deploying their brakes now").
  */
 
 type Float = T.Node<'float'>;
 type Vec3 = T.Node<'vec3'>;
-const EDGE: Skin = [0.14, 0.14, 0.145, 0.6], BRASS: Skin = [0.5, 0.33, 0.03, 0.3];
+const EDGE: Skin = [0.14, 0.14, 0.145, 0.6], BRASS: Skin = [0.5, 0.33, 0.03, 0.3], HOT: Skin = [1, 0.36, 0.07, 2.4];
 const DARK: Skin = [0.022, 0.022, 0.025, 0.3], COAL: Skin = [0.038, 0.034, 0.031, 0.12], PLATE: Skin = [0.085, 0.086, 0.09, 0.5], PLATE2: Skin = [0.068, 0.069, 0.073, 0.45], PLATE3: Skin = [0.115, 0.117, 0.122, 0.5];
 
 /** Turned on a lathe, along a smooth line through these places. */
@@ -22,28 +24,65 @@ const round = (at: [number, number][], steps: number, around: number) => new T.L
 /** A stretch of the side in a coat of its own, from one height to another. Nothing on the side stands out: joints and stripes are only paint. */
 type Band = [from: number, to: number, skin: Skin];
 const JOINTS: Band[] = [[-3.4, -3.36, DARK], [-2.52, -2.495, DARK], [-1.62, -1.595, DARK], [-0.42, -0.39, DARK]], STRIPE: Band[] = [[-0.76, -0.7, BRASS]];
-/** From the hatch down to the shield, in the measure of the lid: it is 1 from the middle to the side. */
-function can(bands: Band[]): T.BufferGeometry {
+/** Where the brakes are: from one joint of the side to the next, half as wide as this, and a thin gap around them. All in the measure of the lid. */
+const BRAKES = { many: 3, low: -1.595, high: -0.42, half: 0.56, gap: 0.02, hinge: 0.9 };
+/** How far a place on the side is from the middle of the nearest brake, around the pod. */
+const beside = (way: number) => { const step = (Math.PI * 2) / BRAKES.many; return Math.abs(way - Math.round(way / step) * step); };
+const spread = (from: number, to: number, n: number) => Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
+/** From the hatch down to the shield, in the measure of the lid: it is 1 from the middle to the side. The brakes are not there, drawn on it as thin lines, or left out so that they can open. */
+function can(bands: Band[], brakes: 'none' | 'drawn' | 'open' = 'none'): T.BufferGeometry {
   const side = [...line([[0, -4.42], [0.2, -4.4], [0.42, -4.31], [0.62, -4.13], [0.78, -3.86], [0.9, -3.48], [0.97, -3.0], [1, -2.4]], 40), ...line([[1, -2.4], [1, -0.4]], 4).slice(1), ...line([[1, -0.4], [0.99, -0.18], [0.955, -0.02], [0.89, 0.075], [0.8, 0.11]], 14).slice(1), new T.Vector2(0.4, 0.125), new T.Vector2(0, 0.125)];
   // A corner wherever the coat changes, so that every joint is a clean line.
   for (const y of bands.flatMap(([from, to]) => [from, to])) { const i = side.findIndex((p) => p.y >= y - 1e-6), a = side[i - 1], b = side[i]; if (b.y - y > 1e-4) side.splice(i, 0, new T.Vector2(a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y), y)); }
-  const g = new T.LatheGeometry(side, 48).toNonIndexed(), p = g.attributes.position, skin = new Float32Array(p.count * 4);
+  const { many, low, high, half, gap } = BRAKES, step = (Math.PI * 2) / many, ways = brakes === 'none' ? spread(0, Math.PI * 2, 48) : [...Array.from({ length: many }, (_, k) => [...spread(k * step - half, k * step + half, 9), ...spread(k * step + half + gap, (k + 1) * step - half - gap, 6)]).flat(), many * step - half];
+  const lathe = new T.LatheGeometry(side, ways.length - 1), at = lathe.attributes.position, out = lathe.attributes.normal, v = new T.Vector3(), up = new T.Vector3(0, 1, 0), whole = lathe.attributes.uv;
+  for (let i = 0; i < at.count; i++) { const k = Math.round(whole.getX(i) * (ways.length - 1)), turn = ways[k] - (k / (ways.length - 1)) * Math.PI * 2; for (const q of [at, out]) { v.fromBufferAttribute(q, i).applyAxisAngle(up, turn); q.setXYZ(i, v.x, v.y, v.z); } }
+  const g = lathe.toNonIndexed(), p = g.attributes.position, skin = new Float32Array(p.count * 4), kept: number[] = [];
   for (let i = 0; i < p.count; i += 3) {
-    const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, own = bands.find(([from, to]) => y > from && y < to)?.[2] ?? (y < -3.4 ? COAL : y < -2.5 ? PLATE2 : y > 0.02 ? PLATE3 : PLATE);
-    for (let k = i; k < i + 3; k++) skin.set(own, k * 4);
+    const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, off = beside(Math.atan2(p.getX(i) + p.getX(i + 1) + p.getX(i + 2), p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2))), here = brakes !== 'none' && y > low && y < high && off < half + gap;
+    const own = here && off > half ? DARK : bands.find(([from, to]) => y > from && y < to)?.[2] ?? (y < -3.4 ? COAL : y < -2.5 ? PLATE2 : y > 0.02 ? PLATE3 : PLATE);
+    for (let k = i; k < i + 3; k++) { skin.set(own, k * 4); if (!(here && brakes === 'open')) kept.push(k); }
   }
-  g.deleteAttribute('uv'); g.setAttribute('skin', new T.BufferAttribute(skin, 4)); return g;
+  g.deleteAttribute('uv'); g.setAttribute('skin', new T.BufferAttribute(skin, 4)); g.setIndex(kept); return g.toNonIndexed();
 }
+/** A bent piece of the side: the places on it by how far out, which way and how high. Its front is where the ways run to the right and the heights go up. */
+function sheet(skin: Skin, rows: number, cols: number, place: (across: number, up: number) => [out: number, way: number, y: number]): T.BufferGeometry {
+  const at: number[] = [], index: number[] = [];
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const [out, way, y] = place(i / cols, j / rows); at.push(Math.sin(way) * out, y, Math.cos(way) * out); if (i && j) { const c = j * (cols + 1) + i; index.push(c - cols - 2, c - cols - 1, c, c - cols - 2, c, c - 1); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setIndex(index); g.computeVertexNormals();
+  const flat = g.toNonIndexed(); flat.setAttribute('skin', new T.Float32BufferAttribute(Array.from({ length: flat.attributes.position.count }, () => skin).flat(), 4)); return flat;
+}
+/** One brake: a piece of the hull with its own curve, as thick as a door, and two nozzles on its inside. Shut it hangs down from its hinge, which is at 0, and its outside is flush with the pod. */
+export function brake(): T.BufferGeometry {
+  const { low, high, half, hinge } = BRAKES, from = low + 0.012, to = high - 0.012, thin = 0.93, mix = T.MathUtils.lerp, way = (t: number) => mix(-half, half, t);
+  const coats: Band[] = [[from, -0.76, PLATE], [-0.76, -0.7, BRASS], [-0.7, to, PLATE]];
+  return join([
+    ...coats.map(([a, b, skin]) => sheet(skin, 1, 12, (t, u) => [1, way(t), mix(a, b, u)])), sheet(DARK, 1, 12, (t, u) => [thin, -way(t), mix(from, to, u)]),
+    ...[[from, false], [to, true]].map(([y, top]) => sheet(EDGE, 1, 12, (t, u) => [top ? mix(1, thin, u) : mix(thin, 1, u), way(t), y as number])),
+    ...[-1, 1].map((s) => sheet(EDGE, 1, 1, (t, u) => [s > 0 ? mix(1, thin, t) : mix(thin, 1, t), s * half, mix(from, to, u)])),
+    ...[-0.26, 0.26].flatMap((x) => [tube(EDGE, 0.085, 0.3, [x, from + 0.16, 0.82], 'y', 0.07, 10), tube(HOT, 0.06, 0.02, [x, from + 0.004, 0.82], 'y', 0.06, 10), block(PLATE2, [0.05, 0.7, 0.07], [x, -0.82, 0.89], { cut: 0 })]),
+  ]).translate(0, -high, -hinge);
+}
+/** Where a brake hangs: on this height and this far out, once for every turn. Closed it is at 0, and open it stands out nearly flat. */
+export const HINGE = { y: BRAKES.high, out: BRAKES.hinge, turns: Array.from({ length: BRAKES.many }, (_, k) => (k * Math.PI * 2) / BRAKES.many), open: -1.42 };
+/** The hollow that a brake leaves behind, dark, with the arm that pushes it. */
+const bay = (turn: number) => {
+  const { low, high, half, gap } = BRAKES, w = half + gap, deep = 0.72, mix = T.MathUtils.lerp;
+  return [
+    sheet(DARK, 1, 10, (t, u) => [deep, turn + mix(-w, w, t), mix(low, high, u)]), sheet(EDGE, 1, 10, (t, u) => [mix(1, deep, u), turn + mix(-w, w, t), low]), sheet(DARK, 1, 10, (t, u) => [mix(deep, 1, u), turn + mix(-w, w, t), high]),
+    ...[-1, 1].map((s) => sheet(DARK, 1, 1, (t, u) => [s > 0 ? mix(deep, 1, t) : mix(1, deep, t), turn + s * w, mix(low, high, u)])),
+  ];
+};
 /** A pod from above, where the divers never see it: a lid as smooth as the sides, with two doors that shut in the middle and a yellow line around them. 0 is about its middle. */
-export const lid = (bands = STRIPE) => join([
-  can([...JOINTS, ...bands]), tube(BRASS, 0.76, 0.012, [0, 0.124, 0], 'y', 0.755, 48), tube(PLATE, 0.7, 0.014, [0, 0.127, 0], 'y', 0.695, 48), tube(DARK, 0.585, 0.014, [0, 0.13, 0], 'y', 0.585, 48), tube(PLATE3, 0.56, 0.018, [0, 0.133, 0], 'y', 0.555, 48),
+export const lid = (bands = STRIPE, brakes: 'none' | 'drawn' | 'open' = 'none') => join([
+  can([...JOINTS, ...bands], brakes), ...(brakes === 'open' ? HINGE.turns.flatMap(bay) : []), tube(BRASS, 0.76, 0.012, [0, 0.124, 0], 'y', 0.755, 48), tube(PLATE, 0.7, 0.014, [0, 0.127, 0], 'y', 0.695, 48), tube(DARK, 0.585, 0.014, [0, 0.13, 0], 'y', 0.585, 48), tube(PLATE3, 0.56, 0.018, [0, 0.133, 0], 'y', 0.555, 48),
   block(DARK, [0.035, 0.012, 1.11], [0, 0.138, 0], { cut: 0 }), ...[-1, 1].flatMap((s) => [block(DARK, [0.1, 0.012, 0.34], [s * 0.17, 0.139, 0], { cut: 0.03 }), block(EDGE, [0.035, 0.016, 0.3], [s * 0.17, 0.141, 0], { cut: 0 }), block(BRASS, [0.1, 0.012, 0.045], [s * 0.4, 0.138, 0], { cut: 0 })]),
 ]);
 
 /** The whole pod as it falls, its nose at 0 and its hatch 2.5 above. `own` is the color of a pod's call: it gets broad stripes in it. */
 let whole: T.BufferGeometry | null = null;
 export function podShape(own?: Skin): T.BufferGeometry {
-  const make = (bands?: Band[]) => lid(bands).scale(0.55, 0.55, 0.55).translate(0, 0.55 * 4.42, 0);
+  const make = (bands?: Band[]) => lid(bands, bands ? 'none' : 'drawn').scale(0.55, 0.55, 0.55).translate(0, 0.55 * 4.42, 0);
   if (own) return make([[-0.84, -0.53, own], [-2.44, -2.28, own], [-3.2, -3.02, own]]);
   return (whole ??= make()).clone();
 }

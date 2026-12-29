@@ -5,7 +5,7 @@ import { Rng } from '../game/rng';
 import { LANDING } from '../game/squad';
 import { SLOTS, destroyer } from './destroyer';
 import { EMPTY, SUN_SHIP, TURN, alt, clock, deck, dim, empty, fiery, fires, gone, heavens, jetGlow, named, nebula, noise, paintWorld, plated, shine, shipPaint, sun, world } from './heavens';
-import { Comet, lid, podShape } from './hellpod';
+import { Comet, HINGE, brake, lid, podShape } from './hellpod';
 import { bar, block, join, tube, type Skin } from './pelican';
 import { LOOKS, smooth } from './planet';
 import { cumuli } from './skytex';
@@ -173,7 +173,7 @@ function tagSprite(i: number): T.Sprite {
   return s;
 }
 
-interface Faller { group: T.Group; at: T.Vector3; /** How far below you it falls. */ ahead: number; hit: number | null; ray: T.Mesh; flash: T.UniformNode<'float', number>; label: T.Sprite }
+interface Faller { group: T.Group; brakes: T.Group[]; at: T.Vector3; /** How far below you it falls. */ ahead: number; hit: number | null; ray: T.Mesh; flash: T.UniformNode<'float', number>; label: T.Sprite }
 
 /** Banks of cloud: how far to the side and off they stand, how wide they are (turned around if that is negative), how high they reach at the end, and which picture they are. All in shares of the distance. */
 const BANKS: [x: number, far: number, wide: number, top: number, sheet: number][] = [[-0.12, 1100, 1.05, 0.1, 1], [0.5, 1000, -0.95, 0.2, 0], [-0.42, 800, 0.8, 0.16, 2], [0.3, 640, -0.95, 0.02, 1], [-0.2, 480, 1.15, -0.1, 2], [0.34, 340, -1.3, -0.17, 3]];
@@ -317,18 +317,19 @@ export class Drop {
       const m = new T.Mesh(post, iron); m.position.set(x, heightAt(x, z) - HOME - 0.6, z); m.rotation.y = turn; m.scale.setScalar(s); land.add(m);
     }
     // The four of them, from above.
-    const metal = new T.MeshBasicNodeMaterial(), top = lid();
+    const metal = new T.MeshBasicNodeMaterial(), top = lid(undefined, 'open'), blade = brake();
     metal.fragmentNode = plated(DUSK, { fire: this.power.mul(0.5).add(0.25), size: 1.9, bump: 0, calm: 0.7 });
     const spots: [number, number, number][] = [[0, 0, 0], [-6.1, 8.5, 26], [7.4, -7.5, 34], [-9.5, -19, 47]];
     spots.forEach(([x, z, ahead], i) => {
-      const group = new T.Group();
+      const group = new T.Group(), brakes: T.Group[] = [];
       group.add(new T.Mesh(top, metal));
-      for (let k = 0; k < 6; k++) { // the jets that slow it down, out from under its edge all around
-        const turn = new T.Group(), f = new T.Mesh(new T.PlaneGeometry(0.72, 1.5).translate(0, 0.75, 0).rotateX(Math.PI / 2), jet(k * 0.3 + i, this.power));
-        turn.rotation.y = (k * Math.PI) / 3; f.position.set(0, -0.35, 0.9); f.renderOrder = 6; turn.add(f); group.add(turn);
-      }
+      HINGE.turns.forEach((way, k) => { // the brakes, shut and flush until they open, with the jets that slow it down in their ends
+        const turn = new T.Group(), hinge = new T.Group(); turn.rotation.y = way; hinge.position.set(0, HINGE.y, HINGE.out); hinge.add(new T.Mesh(blade, metal));
+        for (const x of [-0.26, 0.26]) { const f = new T.Mesh(new T.PlaneGeometry(0.62, 1.5).translate(0, 0.75, 0).rotateZ(Math.PI), jet(k * 0.3 + i + x, this.power)); f.position.set(x, -1.16, 0); f.renderOrder = 6; hinge.add(f); }
+        turn.add(hinge); group.add(turn); brakes.push(hinge);
+      });
       const ray = new T.Mesh(new T.PlaneGeometry(19, 19).rotateX(-Math.PI / 2), rays(i * 0.31, this.brake));
-      ray.position.y = -0.45; ray.renderOrder = 4; group.add(ray);
+      ray.renderOrder = 4; group.add(ray);
       const flash = uniform(0), blast = new T.Mesh(new T.PlaneGeometry(26, 26).rotateX(-Math.PI / 2), burst(i * 0.4, flash));
       blast.position.y = 0.6; blast.renderOrder = 5; (blast.material as T.Material).depthTest = false; group.add(blast);
       const label = tagSprite(i);
@@ -336,7 +337,7 @@ export class Drop {
       group.rotation.y = i * 0.7;
       label.position.applyAxisAngle(new T.Vector3(0, 1, 0), -i * 0.7);
       land.add(group);
-      this.fallers.push({ group, at: new T.Vector3(x, heightAt(x, z) - HOME, z), ahead, hit: null, ray, flash, label });
+      this.fallers.push({ group, brakes, at: new T.Vector3(x, heightAt(x, z) - HOME, z), ahead, hit: null, ray, flash, label });
     });
     // Clouds on the way down, fire from the ground, and what flies up when you hit it.
     for (let i = 0; i < 11; i++) {
@@ -434,11 +435,12 @@ export class Drop {
     this.fallers.forEach((f, i) => {
       const own = Math.max(0, high - f.ahead * smooth(0, 0.5, high / 60)), down = i ? high < f.ahead * 0.62 && own < 1.5 : after > 0;
       f.label.scale.set(0.93, 0.54, 1).multiplyScalar(Math.max(1, (0.75 * (f.group.position.y - high - 1.9 + 0) * -1 + 13.5) / 13.5));
-      f.ray.scale.setScalar(lerp(0.3, 1, smooth(0, 22, own))); // near the ground it would cut into it
+      f.ray.scale.setScalar(lerp(0.3, 1, smooth(0, 22, own))); f.ray.position.y = -Math.min(1.75, own + 1.4); // under the open brakes, and near the ground it would cut into it
       if (!down) f.hit = null; else f.hit ??= t;
       f.flash.value = f.hit === null ? 0 : Math.exp(-(t - f.hit) * 3.2);
       f.group.position.set(f.at.x * (1 + own * 0.0016) + 0.06 * Math.sin(t * 2.1 + i * 2), f.at.y + own + (down ? 0.5 : 1.9), f.at.z * (1 + own * 0.0016) + 0.06 * Math.cos(t * 1.7 + i));
       f.group.rotation.x = down ? 0.05 * (i - 1) : 0.03 * Math.sin(t * 2.3 + i); f.group.rotation.z = 0.03 * Math.sin(t * 1.9 + i * 3);
+      for (const b of f.brakes) { const go = t - cut - i * 0.07, open = go <= 0 ? 0 : 1 - Math.exp(-go * 9) * Math.cos(go * 13); b.rotation.x = HINGE.open * open + (0.02 * Math.sin(t * 40 + i) - 0.06 * kick) * brake; }
     });
     const me = this.fallers[0].group.position, shake = 0.03 + 0.05 * brake + 0.5 * kick + (after ? 1.1 * Math.exp(-after * 6) : 0);
     this.camera.position.set(me.x * 0.4 + shake * 0.3 * Math.sin(t * 71), me.y + 13.5 - 1.6 * kick + shake * 0.2 * Math.sin(t * 57), me.z * 0.4 - 0.9 + shake * 0.3 * Math.sin(t * 63 + 2));
