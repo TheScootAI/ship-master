@@ -677,7 +677,7 @@ export function App() {
               {practice.current && sheet === 'paused' ? <button type="button" className="level quit" onClick={quit}><b>{from.current === 'shop' ? 'Back to the stratagems' : 'Back to the codes'}</b></button> : <>
                 {sheet !== 'start' && <h3>Or start another mission</h3>}
                 <LevelPick level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} />
-                <button type="button" className={sheet === 'start' ? 'go begin' : 'level begin'} onClick={() => (sheet === 'paused' && game.mission.progress > 0 && !sure ? setSure(true) : begin())}><b>{sheet === 'start' ? 'Help them out' : sure ? 'Tap again to give this one up' : `Leave, and start level ${saved.mission}`}</b></button>
+                <button type="button" className={sheet === 'start' ? 'go begin' : 'level begin'} onClick={() => (sheet === 'paused' && game.mission.progress > 0 && !sure ? setSure(true) : begin())}><b>{sheet === 'start' ? 'Man your console' : sure ? 'Tap again to give this one up' : `Leave, and start level ${saved.mission}`}</b></button>
               </>}
               {sheet === 'start' && <div className="aside">
                 <button type="button" data-shop onClick={openShop}><SlipMark />Get stratagems{news && <i>New</i>}</button>
