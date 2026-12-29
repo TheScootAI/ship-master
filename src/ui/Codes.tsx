@@ -9,6 +9,7 @@ import { landing } from './FrankView';
 import { iconFor } from './icons';
 import { tossed } from './confetti';
 import { packing } from './loading';
+import { Reset, type Progress } from './Reset';
 import { Purse } from './PaySlip';
 import { PLACES } from './race';
 import { stocked } from './rearm';
@@ -78,10 +79,13 @@ interface Props {
   onLevel: (level: DifficultyId) => void;
   onPlay: (id: string) => void;
   onBack: () => void;
+  /** What there is to lose, and losing it. */
+  progress: Progress;
+  onReset: () => void;
 }
 
 /** Every code, and the mini-game behind it. */
-export function Codes({ game, played, level, purse, canPlay, back, onLevel, onPlay, onBack }: Props) {
+export function Codes({ game, played, level, purse, canPlay, back, onLevel, onPlay, onBack, progress, onReset }: Props) {
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { list.current!.scrollTop = scrolled; }, []);
   const result = game && outcome(game);
@@ -128,6 +132,7 @@ export function Codes({ game, played, level, purse, canPlay, back, onLevel, onPl
           <h3>No code needed</h3>
           <ul>{BONUS.map((b) => row(b.id, b.name, b.icon, 'bonus', true, null))}</ul>
         </>}
+        <Reset progress={progress} onReset={onReset} />
         <p className="credit">
           Icons from the <a href="https://helldivers.wiki.gg/wiki/Stratagems" target="_blank" rel="noreferrer">Helldivers Wiki</a>,
           {' '}<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>.
