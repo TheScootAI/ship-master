@@ -28,34 +28,41 @@ export const contacts = uniform(1);
 
 /**
  * How open each dot of the picture is, 0 to 1: dark in corners and where things stand on something. Worked out from the depth of the
- * picture alone, at half its size. `reach` is how far a thing darkens what is next to it, in meters.
+ * picture alone, at half its size. `reach` is how far a thing darkens what is next to it, in meters. Gives two pictures: as it was worked out, and made even, which is the one to use.
  */
-export function openness(depth: T.TextureNode, camera: T.PerspectiveCamera, reach = 0.8): T.Node & { setSize(w: number, h: number): void } {
+export function openness(depth: T.TextureNode, camera: T.PerspectiveCamera, reach = 0.8): (T.Node & { setSize(w: number, h: number): void })[] {
   const back = uniform(camera.projectionMatrixInverse), lens = uniform(new T.Vector2()).onRenderUpdate(() => new T.Vector2(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5])), TAPS = 10, r2 = reach * reach;
   const work = Fn(() => {
-    const at = uv(), size = vec2(depth.size(0 as never) as never), dot = vec2(2, 2).div(size);
+    const size = vec2(depth.size(0 as never) as never), dot = vec2(2, 2).div(size);
+    // The middle of a dot at half the size is the corner between four dots of the picture. Which of them that is may not be left to rounding, or it changes from row to row.
+    const at = screenCoordinate.xy.floor().mul(2).add(0.5).div(size).toVar();
     // Each depth belongs to the middle of its own dot. Taken for a place beside that, a floor seen at a slant would lie in stripes.
     const spot = (seen: T.Node<'vec2'>): T.Node<'vec3'> => { const mid = seen.mul(size).floor().add(0.5).div(size).toVar(); return getViewPosition(mid, depth.sample(mid).r as never, back) as unknown as T.Node<'vec3'>; }, p = spot(at).toVar();
     // The nearer neighbor on each side, or edges would get normals of neither side.
     const l = spot(at.sub(vec2(dot.x, 0))), r = spot(at.add(vec2(dot.x, 0))), u = spot(at.sub(vec2(0, dot.y))), d = spot(at.add(vec2(0, dot.y)));
     const px = r.z.sub(p.z).abs().lessThan(p.z.sub(l.z).abs()).select(r.sub(p), p.sub(l)), py = d.z.sub(p.z).abs().lessThan(p.z.sub(u.z).abs()).select(d.sub(p), p.sub(u));
     const n = cross(px, py).normalize().toVar(); n.assign(n.mul(n.dot(p).sign().negate())); // always toward the camera
-    const far = p.z.negate(), wide = lens.mul(reach / 2).div(far).min(0.16), cell = screenCoordinate.xy.floor().mod(4), turn = cell.x.mul(4).add(cell.y.mul(5)).mod(16).mul(6.2832 / 16); // sixteen turns, four by four
+    const far = p.z.negate(), wide = lens.mul(reach / 2).div(far).min(0.16), cell = screenCoordinate.xy.floor().mod(4), nth = cell.x.mul(4).add(cell.y.mul(5)).mod(16), turn = nth.mul(6.2832 / 16), out = nth.mul(7).add(3).mod(16).add(0.5).div(16).sub(0.5); // sixteen turns, four by four, and every one of them looks a little nearer or farther: the same rings for all draw ripples along straight edges
     let sum: Float = float(0);
     for (let i = 0; i < TAPS; i++) {
-      const k = (i + 0.6) / TAPS, a = turn.add(i * 2.39996), q = spot(at.add(vec2(a.cos(), a.sin()).mul(k).mul(wide))).sub(p), qq = q.dot(q), up = q.dot(n).sub(far.mul(0.0022).add(0.004));
+      const k = out.add(i + 0.6).div(TAPS), a = turn.add(i * 2.39996), q = spot(at.add(vec2(a.cos(), a.sin()).mul(k).mul(wide))).sub(p), qq = q.dot(q), up = q.dot(n).sub(far.mul(0.0022).add(0.004));
       sum = sum.add(float(r2).sub(qq).max(0).div(r2).mul(up.max(0)).div(qq.add(r2 * 0.02).sqrt()));
     }
     return vec4(float(1).sub(sum.mul(4.6 / TAPS)).clamp(0, 1), 0, 0, 1);
   })();
-  return rtt(work as never, null as never, null as never, { type: T.UnsignedByteType, format: T.RedFormat, depthBuffer: false, resolutionScale: 0.5 } as never) as never;
+  const half = (what: T.Node) => rtt(what as never, null as never, null as never, { type: T.UnsignedByteType, format: T.RedFormat, depthBuffer: false, resolutionScale: 0.5 } as never), raw = half(work as never);
+  // One look at a whole square of turns is not enough beside an edge: a fine grid stays, like static. Two squares, one after the other, leave nothing of it. This is the first, and `grounded` takes the second.
+  const even = Fn(() => { const map = raw as unknown as T.TextureNode, dot = vec2(1).div(vec2(map.size(0 as never) as never)), at = screenCoordinate.xy.floor().add(1).mul(dot); return vec4(square(map, at, dot), 0, 0, 1); })();
+  return [raw, half(even as never)] as never;
 }
+
+/** The mean of four by four dots around the corner between them. The turns repeat every four dots, and four looks, each right between four dots, take in one whole square of them. */
+const square = (map: T.TextureNode, at: T.Node<'vec2'>, dot: T.Node<'vec2'>): Float => map.sample(at.add(dot.mul(vec2(-1, -1)))).r.add(map.sample(at.add(dot.mul(vec2(1, -1)))).r).add(map.sample(at.add(dot.mul(vec2(-1, 1)))).r).add(map.sample(at.add(dot.mul(vec2(1, 1)))).r).mul(0.25);
 
 /** The picture with its corners darkened. What shines by itself keeps its light. */
 export const grounded = (picture: T.Node<'vec3'>, open: T.Node): T.Node<'vec3'> => {
-  const map = open as unknown as T.TextureNode, size = vec2(map.size(0 as never) as never), dot = vec2(1).div(size), at = uv().mul(size).round().div(size);
-  // The turns repeat every four dots. Four looks, each right between four dots, take in one whole square of them, so nothing of the pattern is left.
-  const seen = map.sample(at.add(dot.mul(vec2(-1, -1)))).r.add(map.sample(at.add(dot.mul(vec2(1, -1)))).r).add(map.sample(at.add(dot.mul(vec2(-1, 1)))).r).add(map.sample(at.add(dot.mul(vec2(1, 1)))).r).mul(0.25);
+  const map = open as unknown as T.TextureNode, size = vec2(map.size(0 as never) as never), dot = vec2(1).div(size), at = uv().mul(size).floor().div(size); // half a dot back, which the first square went ahead
+  const seen = square(map, at, dot);
   const bright = smoothstep(0.7, 1.8, picture.r.max(picture.g).max(picture.b)), dark = mix(seen, float(1), bright.max(contacts.oneMinus()));
   return picture.mul(vec3(dark.pow(1.12), dark.pow(1.2), dark.pow(1.24)));
 };

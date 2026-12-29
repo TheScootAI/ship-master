@@ -4,6 +4,7 @@ import type { Game } from '../game/game';
 import type { Vat } from '../scene/vat';
 import { showClock } from './clock';
 import { HIDDEN, fateOf, helpFor, nameOf, wakingOf } from './clone';
+import { follow } from './touches';
 
 interface Props { game: Game; vat: Vat; paused: boolean; onPause: () => void }
 
@@ -55,7 +56,7 @@ export function CloneView({ game, vat, paused, onPause }: Props) {
     if (!run || paused || drag.current || e.button !== 0 || (e.target as Element).closest('button')) return;
     const ring = run.twisting ? 0 : vat.pick(run, e.clientX, e.clientY);
     if (ring === null || !run.grab(ring)) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    follow(e.currentTarget, e.pointerId);
     drag.current = { id: e.pointerId, angle: angleAt(e.clientX, e.clientY) };
   };
   const move = (e: PointerEvent) => {

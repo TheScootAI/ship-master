@@ -5,11 +5,12 @@ import { MAIN } from '../game/parts';
 import type { Bay } from '../scene/bay';
 import { verdictOf } from './loading';
 import { showClock } from './clock';
+import { follow } from './touches';
 
 const TAP_PX = 10;
 
 interface Props { game: Game; bay: Bay; paused: boolean; onPause: () => void }
-interface Drag { id: number; part: Part; from: { x: number; y: number }; start: { x: number; y: number }; px: { x: number; y: number }; moved: number; touch: boolean }
+interface Drag { id: number; part: Part; from: { x: number; y: number }; start: { x: number; y: number }; px: { x: number; y: number }; moved: number; since: number; touch: boolean }
 
 /** The pod bay's monitor, filling the screen. Drag a part to move it, tap it to turn it. */
 export function LoadView({ game, bay, paused, onPause }: Props) {
@@ -58,11 +59,19 @@ export function LoadView({ game, bay, paused, onPause }: Props) {
   const start = (e: PointerEvent<HTMLDivElement>) => {
     const run = game.load;
     if (!run || paused || e.button !== 0 || (e.target as Element).closest('button')) return;
-    if (drag.current) { run.turn(drag.current.part); return; } // a tap from the other hand turns what this one holds
-    const at = bay.toBoard(e.clientX, e.clientY), part = run.grab(at.x, at.y);
+    const at = bay.toBoard(e.clientX, e.clientY), d = drag.current;
+    if (d && run.held === d.part) {
+      const other = run.at(at.x, at.y);
+      if (d.moved >= TAP_PX || !other || other === d.part) { run.turn(d.part); return; } // a tap from the other hand turns what this one holds
+      if (e.timeStamp - d.since < 250) run.turn(d.part); // two thumbs tapping in turn
+    }
+    // Any other finger has nothing left to do: it only rests there, or its part is already in.
+    run.release(true);
+    drag.current = null;
+    const part = run.grab(at.x, at.y);
     if (!part) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { id: e.pointerId, part, from: at, start: { x: part.x, y: part.y }, px: { x: e.clientX, y: e.clientY }, moved: 0, touch: e.pointerType !== 'mouse' };
+    drag.current = { id: e.pointerId, part, from: at, start: { x: part.x, y: part.y }, px: { x: e.clientX, y: e.clientY }, moved: 0, since: e.timeStamp, touch: e.pointerType !== 'mouse' };
+    follow(e.currentTarget, e.pointerId);
   };
   const move = (e: PointerEvent) => {
     const d = drag.current, run = game.load;
