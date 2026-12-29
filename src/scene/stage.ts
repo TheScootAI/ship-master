@@ -263,7 +263,7 @@ export class Stage {
 
   private shoot(scene: T.Scene, camera: T.Camera) { const p = pass(scene, camera); this.passes.set(scene, p); this.making.push(p); return p.getTextureNode('output'); }
   /** Contact shadows for a picture that `shoot` takes. */
-  private open(scene: T.Scene, camera: T.PerspectiveCamera, reach?: number) { const o = openness(this.passes.get(scene)!.getTextureNode('depth'), camera, reach); this.making.push(o); this.soft.push(o as never); return o; }
+  private open(scene: T.Scene, camera: T.PerspectiveCamera, reach?: number) { const both = openness(this.passes.get(scene)!.getTextureNode('depth'), camera, reach); this.making.push(...both); this.soft.push(...(both as never[])); return both[1]; }
   private soft: { autoUpdate: boolean }[] = [];
   /** Whether there is still something to leave out before the picture has to get coarser. */
   get rich(): boolean { return contacts.value > 0; }

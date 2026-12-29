@@ -10,6 +10,7 @@ import { PORT, cape, collar, helmet, sleeper } from './helmet';
 import sheetUrl from './memories.webp';
 import { smooth } from './planet';
 import { knob, post } from './tower';
+import { picture } from './picture';
 
 const FOV = 27, HALF = Math.tan((FOV * Math.PI) / 360);
 /** What the camera frames: how wide, what height has to fit, and where its middle is. The whole diver, the plug, and the picture. */
@@ -279,7 +280,7 @@ export class Vat {
   }
 
   private paintPicture(): T.MeshBasicNodeMaterial {
-    const map = new T.TextureLoader().load(sheetUrl);
+    const map = picture(sheetUrl);
     map.colorSpace = T.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = T.LinearFilter;
     const m = new T.MeshBasicNodeMaterial({ fog: false }), p = positionGeometry.xy.div(LENS.r), r = p.length();
     const span = attribute('span', 'float') as unknown as T.Node<'float'>, wide = attribute('wide', 'float') as unknown as T.Node<'float'>, lit = dial('lit');
