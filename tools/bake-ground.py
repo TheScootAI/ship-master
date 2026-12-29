@@ -34,7 +34,6 @@ def save(name, c, size=512, q=72, even=0.0):
         low = gaussian_filter(c, (c.shape[0] * 0.13, c.shape[1] * 0.13, 0), mode='wrap'); c = c * (c.mean((0, 1)) / low) ** even
     k = c.shape[0] // size; c = c.reshape(size, k, size, k, 3).mean((1, 3))
     print(name, 'mean', c.mean((0, 1)).round(3), 'lum', (c @ [0.3, 0.59, 0.11]).mean().round(3), 'dev', (c @ [0.3, 0.59, 0.11]).std().round(3))
-    im = Image.fromarray((np.clip(c, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype('uint8')); im.save(f'{OUT}/{name}.webp', quality=q, method=6); im.save(f'/tmp/w-out/{name}.png')
 
 def tussocks(N=2048, M=8.0):
     """Hill grass from above: tufts of bent blades, straw at the tips and green or brown down inside, short turf between them."""

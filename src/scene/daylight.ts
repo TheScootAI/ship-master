@@ -109,7 +109,7 @@ const glareOn = (normal: Vec3): Vec3 => {
 /** The shadows of the clouds, sliding over the land. */
 const passing = (): Float => smoothstep(0.52, 0.6, noise(positionWorld.xz.add(time.mul(5)), 1500).g).mul(0.62).oneMinus();
 /** The same light, where a picture knows how much sun there is. */
-const sunlight = (sun: Float, open: Float): Vec3 => SUNLIGHT.mul(sun.mul(open).mul(passing())).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
+const sunlight = (sun: Float, open: Float, high: Float): Vec3 => SUNLIGHT.mul(sun.mul(open).mul(mix(passing(), float(1), high))).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
 
 /** What light does to a surface. `open` is 0 where something keeps the sun off it. For leaves, `facing` is the way the whole crown faces there, whichever side of the leaf you see. */
 export const light = (open: Float | number = 1, wrap = 0, facing: Vec3 = normalWorld): Vec3 => {
@@ -120,7 +120,7 @@ export const light = (open: Float | number = 1, wrap = 0, facing: Vec3 = normalW
 /**
  * Hill country in late summer: tufts of dry grass, dark heather, bare soil with stones, slabs of rock that come through, and a dirt road.
  * What lies next to each other meets along the blades and the stones, not in a blur. `map` is given on the map itself, where the ground
- * has real shapes; past it, sunlight and snow come out of a picture. 11 reads of textures with the shadows, and 10 past the map.
+ * has real shapes; past it, sunlight and snow come out of a picture. 11 reads of textures with the shadows of clouds, and 12 past the map.
  */
 export function ground(map: { open: Float; char: Float; dug: Float } | null): Vec3 {
   const at = positionLocal.xz, wide = noise(at, 460), mid = noise(at.add(37), 97), fine = noise(at.add(11), 21);
@@ -162,11 +162,12 @@ export function ground(map: { open: Float; char: Float; dug: Float } | null): Ve
   c = mix(c, mix(mix(vec3(0.075, 0.058, 0.034), vec3(0.06, 0.072, 0.028), smoothstep(0.42, 0.58, fine.g.mul(0.6).add(mid.r.mul(0.4)))), vec3(0.028, 0.04, 0.022), farWood).mul(tuft.mul(0.5).add(clump.mul(0.5))), inWood.mul(0.85));
   // Mountains: moor at the foot, then scree, then beds of rock that were laid down flat and tilted later, and snow.
   const p = positionLocal, big = bright(texture(rockPhoto, at.div(390)).rgb).sub(1), bed = texture(mottle, vec2(p.y.add(p.x.mul(0.16)).add(p.z.mul(0.07)).div(120), wide.r.mul(0.3))).r;
-  const moor = mix(vec3(0.075, 0.08, 0.034), vec3(0.15, 0.115, 0.06), dry).mul(big.mul(0.25).add(1)), scree = mix(vec3(0.15, 0.135, 0.125), vec3(0.2, 0.18, 0.16), fine.r).mul(big.mul(0.2).add(1)), cliff = mix(vec3(0.07, 0.066, 0.072), vec3(0.215, 0.19, 0.17), smoothstep(0.38, 0.6, bed)).mul(big.mul(0.4).add(1));
-  const alp = mix(mix(moor, scree, smoothstep(0.42, 0.62, land.g.add(big.mul(0.05)))), cliff, smoothstep(0.68, 0.9, land.g.add(big.mul(0.06))));
+  const chute = texture(mottle, vec2(p.x.sub(p.z).add(big.mul(14)).div(105), p.y.div(560).add(wide.g.mul(0.2)))).g, worked = big.mul(0.55).add(1).mul(smoothstep(0.32, 0.6, chute).mul(0.55).add(0.6)); // stones and water have been coming down here for a long time
+  const moor = mix(vec3(0.05, 0.062, 0.026), vec3(0.088, 0.074, 0.038), dry).mul(worked), scree = mix(vec3(0.074, 0.068, 0.066), vec3(0.125, 0.112, 0.102), smoothstep(0.42, 0.6, chute)).mul(worked), cliff = mix(vec3(0.036, 0.035, 0.041), vec3(0.15, 0.13, 0.118), smoothstep(0.4, 0.58, bed)).mul(worked);
+  const alp = mix(mix(moor, scree, smoothstep(0.5, 0.62, land.g.add(big.mul(0.1)))), cliff, smoothstep(0.7, 0.8, land.g.add(big.mul(0.12)).add(chute.sub(0.5).mul(0.15))));
   c = mix(c, mix(alp, vec3(0.03, 0.043, 0.026), inWood.mul(farWood)), high);
-  c = mix(c, vec3(0.74, 0.79, 0.88), smoothstep(0.35, 0.55, land.b.add(big.mul(0.1))));
-  return c.mul(sunlight(land.r, mix(lumps, float(1), high)));
+  c = mix(c, vec3(0.74, 0.79, 0.88), smoothstep(0.35, 0.55, land.b.add(big.mul(0.16)).add(chute.sub(0.5).mul(0.2))));
+  return c.mul(sunlight(land.r, mix(lumps, float(1), high), high.mul(0.7)));
 }
 
 const cache = new Map<string, T.MeshBasicNodeMaterial>();

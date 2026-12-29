@@ -1,5 +1,5 @@
 // Works out how the late sun falls on the land around the map, where rock shows and where snow lies:
-// node tools/bake-land.mjs && python3 -c "from PIL import Image; Image.frombytes('RGB', (1024, 1024), open('/tmp/land.raw', 'rb').read()).save('src/textures/land.webp', quality=45, method=6)"
+// node tools/bake-land.mjs && python3 -c "from PIL import Image; Image.frombytes('RGB', (1024, 1024), open('/tmp/land.raw', 'rb').read()).save('src/textures/land.webp', quality=30, method=6)"
 // Do this again after a change to src/scene/highland.ts. Red: sunlight. Green: wood, meadow, then bare rock. Blue: snow.
 import { createServer } from 'vite';
 import { writeFileSync } from 'node:fs';
@@ -36,11 +36,11 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   // The big shape decides where rock shows and snow stays, not every crease.
   const wide = 3, sx = (look(i + wide, j) - look(i - wide, j)) / (2 * wide * S), sz = (look(i, j + wide) - look(i, j - wide)) / (2 * wide * S), slope = 1 - 1 / Math.hypot(sx, 1, sz), sharpest = 1 - 1 / l, patch = rough(x * 0.6 + 11, z * 0.6 + 5) - 0.5;
   const hollow = (look(i - 4, j) + look(i + 4, j) + look(i, j - 4) + look(i, j + 4)) / 4 - h[k], gully = smooth(1.5, 6, hollow);
-  const rock = smooth(0.12, 0.27, slope * 0.75 + sharpest * 0.25 + patch * 0.16 + smooth(90, 230, h[k]) * 0.14 - gully * 0.06), wood = wooded(x, z) * (1 - smooth(0.08, 0.17, slope)) * (1 - smooth(50, 105, h[k] + patch * 60)) * smooth(EDGE, EDGE + 40, Math.max(Math.abs(x), Math.abs(z)));
+  const rock = smooth(0.12, 0.27, slope * 0.75 + sharpest * 0.25 + patch * 0.16 + smooth(90, 230, h[k]) * 0.14 - gully * 0.06), wood = wooded(x, z) * (1 - smooth(0.13, 0.27, slope + patch * 0.08)) * (1 - smooth(92, 122, h[k] + patch * 110 - gully * 18)) * smooth(EDGE, EDGE + 40, Math.max(Math.abs(x), Math.abs(z)));
   // Snow: more of it higher up, none on the steep faces, long tongues of it down the gullies, and it lasts where the sun does not get to.
   const line = 205 - 62 * gully + patch * 90 + face * 40;
   const snow = smooth(line, line + 46, h[k]) * (1 - smooth(0.24, 0.36, slope * 0.6 + sharpest * 0.4 - gully * 0.12));
-  out[k * 3] = Math.max(0, Math.min(1, clear)) * face * 255; out[k * 3 + 1] = Math.max(rock, 0) > 0.001 ? (0.4 + 0.6 * rock) * 255 : 0.4 * (1 - wood) * 255; out[k * 3 + 2] = snow * 255;
+  out[k * 3] = Math.max(0, Math.min(1, clear)) * face * 255; out[k * 3 + 1] = (wood > 0.3 || rock < 0.001 ? 0.4 * (1 - wood) : 0.4 + 0.6 * rock) * 255; out[k * 3 + 2] = snow * 255;
 }
 // The mesh is coarser than this picture: past the hills the light is smoothed a little, or it crawls over shapes that are not there. Nothing is ever seen behind the mountains.
 const lit = Float32Array.from({ length: N * N }, (_, k) => out[k * 3]);

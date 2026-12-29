@@ -1,10 +1,11 @@
 import * as T from 'three/webgpu';
-import { Fn, float, positionWorld, smoothstep, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, float, positionWorld, smoothstep, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { Rng } from '../game/rng';
 import type { StrafeRun } from '../game/strafe';
 import { sunward } from './bots3d';
-import { light, noise, woods } from './daylight';
+import { bright, light, noise, soilPhoto, woods } from './daylight';
 import { spruce } from './outlands';
+import { conifer } from './trees';
 
 const MOST = 380;
 const CLEAR = 6.6; // meters from the middle of the road to the first trunks
@@ -23,7 +24,7 @@ export class Grove {
   private c = new T.Color();
 
   constructor() {
-    this.trees = new T.InstancedMesh(spruce(new Rng(61)), woods(), MOST);
+    this.trees = new T.InstancedMesh(conifer(new Rng(61), 'spruce', 2), woods(), MOST);
     for (let i = 0; i < MOST; i++) this.trees.setColorAt(i, this.c.setScalar(0.1));
     const dark = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x000000 });
     dark.opacityNode = Fn(() => { // a long cone, starting at the foot of the tree
@@ -33,10 +34,11 @@ export class Grove {
     this.shadows = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.47, 0, 0), dark, MOST);
     const dirt = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     dirt.fragmentNode = Fn(() => { // two ruts with dry grass between them, worn away unevenly at the edges
-      const off = uv().x.sub(0.5).abs().mul(2), lump = noise(positionWorld.xz, 7).r, fine = noise(positionWorld.xz, 1.7).g;
-      const rut = smoothstep(0.17, 0.05, off.sub(0.4).abs()), ends = smoothstep(0, 0.06, uv().y).mul(smoothstep(0, 0.06, uv().y.oneMinus()));
-      const c = vec3(0.4, 0.31, 0.215).mul(fine.mul(0.5).add(0.68)).mul(rut.mul(-0.36).add(1));
-      return vec4(c.mul(light()), smoothstep(1, 0.62, off.add(lump.sub(0.5).mul(0.7))).mul(ends).mul(0.78));
+      const wander = noise(positionWorld.xz, 23).r.sub(0.5).mul(0.2), off = uv().x.sub(0.5).add(wander.mul(0.5)).abs().mul(2), lump = noise(positionWorld.xz, 7).r, near = texture(soilPhoto, positionWorld.xz.div(3.7)).rgb, wide = texture(soilPhoto, positionWorld.zx.div(11)).rgb, grit = bright(near).mul(0.7).add(bright(wide).mul(0.3));
+      const deep = smoothstep(0.2, 0.08, off.sub(0.4).abs()), ends = smoothstep(0, 0.06, uv().y).mul(smoothstep(0, 0.06, uv().y.oneMinus()));
+      // The wall of a rut that faces the sun is bright and the other one is dark.
+      const wall = uv().x.sub(0.5).add(wander.mul(0.5)).sign().mul(off.sub(0.4)).mul(-6).clamp(-1, 1).mul(deep), c = near.mul(1.12).mul(bright(wide).mul(0.4).add(0.6)).mul(deep.mul(-0.32).add(1)).mul(wall.mul(0.32).add(1));
+      return vec4(c.mul(light()), smoothstep(-0.12, 0.12, float(0.86).sub(off).add(lump.sub(0.5).mul(0.7)).add(grit.sub(1).mul(0.22)).sub(smoothstep(0.17, 0.02, off).mul(0.72))).mul(ends).mul(0.94));
     })();
     const strip = new T.BufferGeometry(), index: number[] = [], side: number[] = [];
     strip.setAttribute('position', new T.BufferAttribute(new Float32Array((RUTS + 1) * 6), 3));
