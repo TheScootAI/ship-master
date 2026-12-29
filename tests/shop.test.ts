@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GEAR, LIGHT, TOP_LEVEL } from '../src/game/config';
+import { GEAR, LIGHT, MISSION_LEVELS, MISSION_PAY, PAY, TOP_LEVEL } from '../src/game/config';
 import { Game } from '../src/game/game';
 import { SHELVES, SHOP, STARTERS, WITH_EAGLE, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
 import { STRATAGEMS } from '../src/game/stratagems';
@@ -26,6 +26,17 @@ describe('the shop', () => {
     expect(offer('laser', [], 6, SHOP.laser[1] - 1)).toBe('dear');
     expect(offer('laser', [], 6, SHOP.laser[1])).toBe('yours-to-buy');
     expect(offer('laser', ['laser'], 1, 0)).toBe('owned');
+  });
+  it('costs one mission for one thing at the start, and more missions the higher the level', () => {
+    // About what five decent calls and the way home pay on a level.
+    const mission = (level: number) => MISSION_PAY + 6 * (PAY.pick + PAY.quick / 2 + PAY.job * 0.75) * PAY.level[paceOf(level)] * (1 + MISSION_LEVELS[level - 1].bonus);
+    const first = SHELVES[0].ids.map((id) => SHOP[id][1]);
+    expect(first[0]).toBeLessThan(mission(1) * 0.8); expect(first[0] + first[1]).toBeGreaterThan(mission(1)); // something new right away, but not two
+    const missions = SHELVES.map(({ level, ids: on }) => on.reduce((sum, id) => sum + SHOP[id][1], 0) / on.length / mission(level));
+    expect(missions[0]).toBeGreaterThan(1); expect(missions[0]).toBeLessThan(2);
+    const mean = (a: number[]) => a.reduce((x, y) => x + y) / a.length;
+    expect(mean(missions.slice(1, 4))).toBeGreaterThan(missions[0]); expect(mean(missions.slice(4, 7))).toBeGreaterThan(mean(missions.slice(1, 4))); expect(mean(missions.slice(7))).toBeGreaterThan(mean(missions.slice(4, 7)));
+    expect(Math.max(...missions)).toBeLessThan(8);
   });
   it('believes only what makes sense out of a browser', () => {
     expect(asOwned(['laser', 'laser', 'machinegun', 'x', 3])).toEqual(['laser']);

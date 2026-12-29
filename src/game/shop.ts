@@ -12,13 +12,16 @@ const flies = (owned: readonly string[]) => owned.some(isEagle);
 export const bringsRearm = (id: string, owned: readonly string[]): boolean => isEagle(id) && !flies(owned.filter((q) => q !== id));
 const has = (id: string, owned: readonly string[]) => STARTERS.includes(id) || owned.includes(id) || (id === WITH_EAGLE && flies(owned));
 
+/** What a price of Helldivers 2, divided by 2.5, is multiplied by here: more on every level, because the pay goes up as well. */
+export const dearer = (level: number): number => 1.5 + level / 2;
+
 /**
- * What a stratagem costs in slips, and the mission level that has to be open before you can have it.
- * From Helldivers 2 (Helldivers Wiki, December 2026): the prices are the real ones divided by 2.5, so a mission or two
- * pays for something new, and its player levels up to 30 are folded into our ten: 1, 3, 5, 8, 10, 15, 20, 25, 30.
+ * The mission level that has to be open before you can have it, and the price before `dearer`.
+ * From Helldivers 2 (Helldivers Wiki, December 2026): the prices are the real ones divided by 2.5, and its player
+ * levels up to 30 are folded into our ten: 1, 3, 5, 8, 10, 15, 20, 25, 30.
  * What costs medals there, or came from an event, has a price of our own.
  */
-export const SHOP: Record<string, readonly [level: number, price: number]> = {
+const WARES: Record<string, readonly [level: number, price: number]> = {
   strafing: [1, 600], gatling: [1, 600], sentry: [1, 600], mines: [1, 600], confetti: [1, 400], flyby: [1, 400],
   airstrike: [1, 1600], orbitalgas: [1, 1600], supplypack: [1, 1600], gas: [1, 2000],
   eat: [2, 1200], cluster: [2, 1600], dogbreath: [2, 1800],
@@ -32,6 +35,10 @@ export const SHOP: Record<string, readonly [level: number, price: number]> = {
   hellbomb: [10, 12000], maelstrom: [10, 14000],
 };
 
+/** What a stratagem costs in slips, and from which mission level on. One mission pays for one at the start, and later it takes a few (a test checks it). */
+export const SHOP: Record<string, readonly [level: number, price: number]> = Object.fromEntries(
+  Object.entries(WARES).map(([id, [level, price]]) => [id, [level, Math.round((price * dearer(level)) / 100) * 100]]));
+
 /** Everything on sale, in the order of the levels, and within one from cheap to dear. */
 export const SHELVES: readonly { level: number; ids: readonly string[] }[] = Array.from({ length: TOP_LEVEL }, (_, i) => ({
   level: i + 1, ids: Object.keys(SHOP).filter((id) => SHOP[id][0] === i + 1).sort((a, b) => SHOP[a][1] - SHOP[b][1]),
@@ -44,9 +51,9 @@ export const offer = (id: string, owned: readonly string[], open: number, slips:
 
 /** What the divers can ask for, in the order of the rack. */
 export const kitOf = (owned: readonly string[]): string[] => STRATAGEMS.map((s) => s.id).filter((id) => has(id, owned));
-/** Only what is really on sale, and each once: for a list that comes out of a browser. */
 /** What you could walk out with, one at a time. */
 export const forSale = (owned: readonly string[], open: number, slips: number): string[] => Object.keys(SHOP).filter((id) => offer(id, owned, open, slips) === 'yours-to-buy');
+/** Only what is really on sale, and each once: for a list that comes out of a browser. */
 export const asOwned = (list: unknown): string[] => (Array.isArray(list) ? Object.keys(SHOP).filter((id) => list.includes(id)) : []);
 
 /** How a mission of this level is played: the first ones have no time limits, the last ones short ones. */
