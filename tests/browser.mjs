@@ -1303,6 +1303,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
   });
   assert.deepEqual(bad, []);
   let jumps = 0, shot = 0, threw = 0;
+  const green = [];
   for (let s = await state(); s.phase !== 'done' && jumps < 40; s = await state()) {
     if (s.phase === 'latch') {
       await frames();
@@ -1318,6 +1319,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
     await go(much ? 'much' : 'middle');
     if (!shot) { shot = 1; await frames(); await page.screenshot({ path: `${name}-crouch.png` }); }
     if (much) { await frames(); await page.screenshot({ path: `${name}-much.png` }); }
+    if (green.length === s.box) { // the green part of the gauge, once for each box
+      await frames(); green.push(await page.evaluate(() => document.querySelector('.squat > i').getBoundingClientRect().height));
+      if (s.box === 3) await page.screenshot({ path: `${name}-last-box.png` });
+    }
     await page.touch('touchEnd', []);
     await page.waitForFunction(() => window.packline.pack.pose === 'air');
     if (much) { await go('hit'); await frames(); await page.evaluate(() => document.querySelector('.bonk b').getAnimations().forEach((a) => { a.pause(); a.currentTime = 250; })); await page.screenshot({ path: `${name}-bonk.png` }); }
@@ -1343,9 +1348,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
   const said = await page.locator('.last-run').innerText();
   assert.match(said, /4 of 4 boxes/);
   assert.equal(verdict, 'How?!?');
+  assert.ok(green.length === 4 && green.every((g, i) => !i || g < green[i - 1] - 1), `the green part does not shrink: ${green}`);
   assert.deepEqual(page.errors, []);
   await page.screenshot({ path: `${name}-sheet.png` });
-  console.log(`ok  pack ${w}x${h}: ${verdict} ${said} ${jumps} jumps, ${threw} thrown back`);
+  console.log(`ok  pack ${w}x${h}: ${verdict} ${said} ${jumps} jumps, ${threw} thrown back, green ${green.map(Math.round).join(', ')} pixels`);
   await page.context().close();
 }
 
