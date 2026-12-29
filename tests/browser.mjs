@@ -2467,14 +2467,14 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('shifts'
   await page.begin(level);
   await page.waitForSelector('.mission');
   assert.equal(await page.locator('.tile').count(), 6, 'the rack has more in it than the ship');
-  let calls = 0, asked;
+  let calls = 0, asked, missing;
   for (; calls < 30 && !(await page.locator('.debrief').count()); calls++) {
     await page.waitForFunction(() => document.querySelector('.debrief') || (!document.querySelector('.crashed') && document.querySelector('.arrows') && !window.shift.homeward) || window.shift.pickup, null, { timeout: 30000 });
     if (await page.evaluate(() => !!window.shift.pickup)) { await page.fetch(); await page.waitForSelector('.debrief', { timeout: 30000 }); }
     if (await page.locator('.debrief').count()) break;
     const { id, down } = await page.evaluate(() => ({ id: window.shift.active.stratagemId, down: window.shift.mission.down }));
-    if (calls === 2) { assert.equal(down, null, 'a wrong pick cost a diver'); assert.equal(id, asked, 'they ask for something else after a wrong pick'); }
-    asked = id;
+    if (calls === 2) { assert.equal(down, missing, 'a wrong pick cost a diver'); assert.equal(id, asked, 'they ask for something else after a wrong pick'); }
+    asked = id; missing = down;
     if (down) { assert.equal(id, 'reinforce', 'somebody is missing, and they ask for something else'); await page.waitForSelector('.mission li.lost'); }
     const pick = calls === 1 ? (id === 'eat' ? 'laser' : 'eat') : id;
     await page.evaluate((i) => { document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }); }, pick);
@@ -2484,7 +2484,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('shifts'
   }
   await page.waitForSelector('.debrief', { timeout: 30000 });
   assert.ok(calls >= 5 && calls <= 14, `a mission of ${calls} calls`);
-  assert.match(await page.locator('.card.debrief').innerText(), /back on board, after/);
+  assert.match(await page.locator('.card.debrief').innerText(), /All four are back on board/);
   assert.match(await page.locator('.pick b').innerText(), new RegExp(`Level ${LEVELS[level] + 1}`)); // finishing one opens the next
   const [paid, purse] = await page.evaluate(() => [window.shift.stats.earned, JSON.parse(localStorage.getItem('ship-master')).slips]);
   assert.equal(purse, paid, 'the report and the purse do not agree');
