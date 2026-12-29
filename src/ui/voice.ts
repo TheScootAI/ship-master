@@ -137,7 +137,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.fluid) return say(by(pick.diver), game.landed.fluid.loads > 1 ? 'warped' : 'short');
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
-        if (pick.pickedId === 'hellbomb') return say(by(pick.diver), game.landed.dud ? 'short' : 'hellbomb');
+        if (pick.pickedId === 'hellbomb') return game.landed.dud ? say(by(pick.diver), 'short') : undefined; // a good one they have already cheered on its way down
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
       if (pick?.correct) say(by(pick.diver), game.landed && game.landed.stratagemId in MINE_PODS ? game.landed.stratagemId : 'thanks', Rank.Chatter);
@@ -222,6 +222,8 @@ export function comment(e: GameEvent, game: Game): void {
     case 'core-last': return say('crew', 'corelast', Rank.Alert);
     case 'core-seated': return say('crew', 'corein', Rank.Alert);
     case 'bomb-shut': return say('ship', game.core!.end === 'armed' ? 'corearmed' : 'coredud', Rank.Alert);
+    // The other pods get their thanks at the landing, because those lines are about what is in there. This one they can cheer from afar.
+    case 'bomb-away': return game.core!.end === 'armed' && (pick?.pickedId !== 'hellbomb' || pick.correct) ? say(by(game.core!.diver), 'hellbomb') : undefined;
     case 'ship-new': return say('ship', 'newship', Rank.Alert);
     case 'gary-up': return soon(game, game.stash!, 0.55, () => { say('gary', 'wake', Rank.Alert); say('gary', 'hunt'); });
     case 'label-cloud': return say('gary', 'cloud', Rank.Alert);
