@@ -667,6 +667,11 @@ function bark(dog: DogId): void {
 
 export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'bar-up' | 'step-done' | 'diver-down', step = 0): void {
   switch (e) {
+    case 'extract-call': rush(900, 4200, 0, 0.22, 0.2); rush(3000, 1500, 0.24, 0.9, 0.07); return tone(1240, 1240, 0.1, 0.06, 'square', 0.07);
+    case 'extract-arrow': case 'extract-known': { const f = [660, 880, 740, 990, 830, 1110, 930, 1240][step % 8]; tone(f, f, 0, 0.07, 'square', 0.09); if (e === 'extract-known') { tone(1320, 1320, 0.16, 0.08, 'triangle', 0.18); tone(1760, 1760, 0.26, 0.16, 'triangle', 0.18); } return; }
+    case 'extract-ready': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.2, 'triangle', 0.2)); rush(300, 2600, 0.3, 0.7, 0.14); return tone(98, 196, 0.3, 0.8, 'sawtooth', 0.07);
+    case 'pickup-ring': rush(2400, 1200, 0, 0.06, 0.2); [0.25, 1.35].forEach((at) => { for (let i = 0; i < 12; i++) tone(i % 2 ? 1380 : 1100, i % 2 ? 1380 : 1100, at + i * 0.055, 0.06, 'triangle', 0.13); }); return;
+    case 'pickup-yes': rush(1800, 4200, 0, 0.09, 0.24); tone(300, 210, 0, 0.07, 'square', 0.1); return rush(2600, 1500, 0.12, 0.8, 0.05);
     case 'arrow': return tone(420 * 1.09 ** step, 400 * 1.09 ** step, 0, 0.09, 'triangle', 0.22);
     case 'wrong-arrow': return tone(170, 90, 0, 0.22, 'sawtooth', 0.14);
     case 'decoded': [620, 780, 1040].forEach((f, i) => tone(f, f, i * 0.07, 0.13, 'triangle', 0.2)); return;

@@ -71,6 +71,7 @@ import { LevelPick } from './LevelPick';
 import { Shop } from './Shop';
 import { LiftView } from './LiftView';
 import { MissionBar } from './MissionBar';
+import { Hotline, PickupCode, PickupTalk } from './PickupView';
 import { FETCHED, ftl } from '../boot/ftl';
 import { listenForTaps, play, playBought, playJump, playLaunch, playMarch, readyMarch, setMuted } from './sound';
 import { announce, begin as speak, comment, hush } from './voice';
@@ -205,7 +206,7 @@ export function App() {
 
   useEffect(() => {
     game.onEvent = (e) => {
-      play(e, e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.core ? (game.core.phase === 'carry' ? game.core.zone : game.core.notches) : game.stink ? (e === 'cap-turn' ? game.stink.turned : game.stink.puffs.length) : game.fluid ? game.fluid.loads.length : game.spin ? (e === 'spin-looser' ? Math.floor(game.spin.loose * 4) : game.spin.down) : game.fold ? (e === 'wing-boing' ? Math.max(...game.fold.wings.map((w) => w.boingAt === game.fold!.time ? w.lost : 0)) : e === 'belt-tick' ? game.fold.grenades : e === 'fold-told' ? +!game.fold.crushed : game.fold.folded) : game.fling ? (e === 'fling' ? game.fling.flights.length : game.fling.down) : game.sheet ? (e === 'shell-in' ? game.sheet.shells : e === 'sheet-told' ? +(game.sheet.shells < game.sheet.total) : game.sheet.things.length) : game.flyby ? (e === 'show-told' && game.flyby.morale < 0.5 ? -1 : game.flyby.last?.links ?? 0) : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
+      play(e, game.pickup ? (e === 'arrow' ? game.pickup.entered.length : game.pickup.arrived - 1) : e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.core ? (game.core.phase === 'carry' ? game.core.zone : game.core.notches) : game.stink ? (e === 'cap-turn' ? game.stink.turned : game.stink.puffs.length) : game.fluid ? game.fluid.loads.length : game.spin ? (e === 'spin-looser' ? Math.floor(game.spin.loose * 4) : game.spin.down) : game.fold ? (e === 'wing-boing' ? Math.max(...game.fold.wings.map((w) => w.boingAt === game.fold!.time ? w.lost : 0)) : e === 'belt-tick' ? game.fold.grenades : e === 'fold-told' ? +!game.fold.crushed : game.fold.folded) : game.fling ? (e === 'fling' ? game.fling.flights.length : game.fling.down) : game.sheet ? (e === 'shell-in' ? game.sheet.shells : e === 'sheet-told' ? +(game.sheet.shells < game.sheet.total) : game.sheet.things.length) : game.flyby ? (e === 'show-told' && game.flyby.morale < 0.5 ? -1 : game.flyby.last?.links ?? 0) : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
       comment(e, game);
       if (!practice.current && !game.away && underway(game)) keepShift(game);
       if (e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust' || e === 'hmg-fire' || e === 'cutout-up' || e === 'cutout-paint' || e === 'dizzy' || e === 'spin-looser' || e === 'wing-click' || e === 'wing-in' || e === 'wing-shakes' || e === 'wing-held' || e === 'wing-caught' || e === 'wing-boing' || e === 'belt-tick' || e === 'belt-jams' || e === 'tank-up' || e === 'spring-back' || e === 'fling' || e === 'fling-miss' || e === 'volunteer-on' || e === 'fling-last' || (game.sheet && e !== 'sheet-told' && e !== 'mortar-away') || QUIET.has(e)) return; // nothing on the screen waits for it
@@ -431,6 +432,12 @@ export function App() {
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
+      if (game.pickup) { // the arrows put the code in, and Enter picks up the phone
+        if (dir) { e.preventDefault(); if (!e.repeat) game.arrow(dir); }
+        else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); game.callFrank(); }
+        else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
       if (dir) {
         e.preventDefault();
         if (!game.active.decodedId) { if (!e.repeat) game.arrow(dir); }
@@ -503,8 +510,8 @@ export function App() {
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
 
   return (
-    <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${game.homeward && trip === 'done' ? ' homeward' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
-      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
+    <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || !!game.pickup || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
@@ -535,9 +542,12 @@ export function App() {
         })}
       </nav>
 
+      {game.pickup && trip === 'done' && <p className="onetime" aria-hidden="true"><b>Extraction</b></p>}
+
       <div className="window" ref={view}>
         {trip !== 'away' && trip !== 'jumping' && trip !== 'falling' && !practice.current && <MissionBar game={game} brief={trip === 'ready' || trip === 'dropping'} />}
-        {game.homeward && !game.away && !game.debrief && trip === 'done' && <p className="achieved" role="status"><b>{game.mission.goal.done}!</b><span>{game.mission.earned.toLocaleString('en-US')} slips earned. Time to bring them home.</span></p>}
+        {game.pickup && trip === 'done' && <PickupTalk game={game} pickup={game.pickup} />}
+        {game.homeward && !game.pickup && !game.away && !game.debrief && trip === 'done' && <p className="achieved" role="status"><b>{game.mission.goal.done}!</b><span>{game.mission.earned.toLocaleString('en-US')} slips earned. Time to bring them home.</span></p>}
         {pick && !game.away && !game.homeward && !practice.current && (
           <p key={pick.requestId} className={pick.correct ? 'result good' : 'result bad'} role="status">
             {game.lastCore?.requestId === pick.requestId && game.lastCore.end === 'boom'
@@ -551,9 +561,9 @@ export function App() {
         )}
       </div>
 
-      <section key={`r${active.id}`} className={`readout ${byId.get(active.stratagemId)!.beam}`} aria-label="Computer">
-        {game.homeward ? (
-          <div className="decoded"><div><strong>Mission done</strong><span>Extraction called. Frank is getting ready.</span></div></div>
+      <section key={game.pickup ? 'pickup' : `r${active.id}`} className={`readout ${game.pickup ? 'pickup' : byId.get(active.stratagemId)!.beam}`} aria-label="Computer">
+        {game.pickup ? <PickupCode pickup={game.pickup} slip={flash.kind === 'wrong-arrow' ? flash.n : 0} /> : game.homeward ? (
+          <div className="decoded"><div><strong>Mission done</strong><span>{game.mission.flown ? 'Everybody is on board.' : 'Waiting for their extraction code.'}</span></div></div>
         ) : game.errorLeft ? (
           <div className="error" role="alert">
             <strong>Computer error</strong>
@@ -580,9 +590,10 @@ export function App() {
         )}
       </section>
 
-      <Rack ref={rack} kit={game.mission.kit} news={saved.unused} litId={help === 'light-tile' && !game.homeward ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
+      <Rack ref={rack} kit={game.mission.kit} news={saved.unused} litId={help === 'light-tile' && !game.homeward && !game.pickup ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
 
-      <Pad onArrow={arrow} dimmed={!!decoded || game.errorLeft > 0 || game.homeward} />
+      <Pad onArrow={arrow} dimmed={game.pickup ? game.pickup.phase !== 'code' : !!decoded || game.errorLeft > 0 || game.homeward} />
+      {game.pickup && trip === 'done' && <Hotline pickup={game.pickup} onCall={() => game.callFrank()} />}
 
       <dl className="tally">
         <div className="money"><dt>Slips</dt><dd><Purse total={purse} /></dd></div>
@@ -626,15 +637,15 @@ export function App() {
       {stage && <RearmView game={game} hangar={stage.hangar} paused={!running} onPause={() => setSheet('paused')} />}
 
       {stage && <FrankView game={game} cutaway={stage.frank} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <LiftView game={game} bay={stage.lift} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <LiftView game={game} outside={!!opening} bay={stage.lift} paused={!running} onPause={() => setSheet('paused')} />}
       {trip === 'dropping' && clip.current && <DropView clip={clip.current} onDone={down} />}
       {trip === 'home' && <button type="button" className="home" autoFocus aria-label="Open the menu" onClick={() => setTrip('done')} />}
       {landed && (trip === 'home' || trip === 'done') && <div className="touchdown" aria-hidden="true" />}
       <div className={`opening${opening === true && game.away ? ' on' : ''}`} role="status">
         {opening === true && game.away && <OpeningCard id={practice.current ? played.current! : game.frank ? 'frank' : game.rearm ? 'rearm' : pick!.pickedId} why={game.rearm && usedUp(game.rearm.spent)} />}
       </div>
-      {game.lift && opening === 'dock' && <DockView onSkip={() => { if (stage) stage.skip = true; }} />}
-      <div className={`blackout${game.lift && opening === 'dark' ? ' on' : ''}`} aria-hidden="true" />
+      {game.lift && (opening === 'dock' || opening === 'night') && <DockView onSkip={() => { if (stage) stage.skip = true; }} />}
+      <div className={`blackout${game.lift && (opening === 'dark' || opening === 'night') ? ' on' : ''}`} aria-hidden="true" />
       <Captions />
       {slip?.practice && paper}
       {sheet && trip === 'done' && (

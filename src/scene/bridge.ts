@@ -9,10 +9,10 @@ import { stencil } from './gear';
 import { Pods, type PodMark } from './pods';
 import { LOOKS, PlanetPainter, horizonAt } from './planet';
 
-export interface BeamMark { id: number; beam: Beam; x: number; active: boolean }
+export interface BeamMark { id: number; /** Yellow is where they wait for Frank. */ beam: Beam | 'yellow'; x: number; active: boolean }
 export interface ViewRect { x: number; y: number; w: number; h: number }
 
-const BEAM_COLOR = { red: 0xff5a34, blue: 0x62bcff };
+const BEAM_COLOR = { red: 0xff5a34, blue: 0x62bcff, yellow: 0xffd23e };
 const SKY = { w: 72, h: 36, y: 2.6, z: -46 };
 const WINDOW_Z = -12;
 /** Which crew screen shows the mini-games: the middle station's left one. */

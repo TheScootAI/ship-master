@@ -1,3 +1,4 @@
+import type { Game } from '../src/game/game';
 import { PELICAN_HALF, SKY_LANE, type FrankRun } from '../src/game/frank';
 import { DOLLY, HALL, type CartRun } from '../src/game/cart';
 
@@ -30,4 +31,10 @@ export function mind(run: FrankRun, late = 0.35): void {
   if (!dodge) return;
   const { peak: p } = d!, need = p.half + PELICAN_HALF + 0.6, left = p.x - need, right = p.x + need;
   run.steer(left < -SKY_LANE ? right : right > SKY_LANE ? left : Math.abs(left - run.x) < Math.abs(right - run.x) ? left : right);
+}
+
+/** Puts the extraction code in and calls Frank, as soon as each of them can be done. */
+export function pickUp(g: Game): void {
+  for (let i = 0; i < 60 * 30 && !g.pickup; i++) g.advance(1 / 60);
+  while (g.pickup) { const p = g.pickup; if (p.entered.length < p.arrived) g.arrow(p.code[p.entered.length]); g.callFrank(); g.advance(1 / 60); }
 }

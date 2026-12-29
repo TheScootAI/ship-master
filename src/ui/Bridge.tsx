@@ -8,8 +8,8 @@ const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at
 
 const OPEN_AFTER = 450; // ms that the loading animation gets to come up
 
-/** Nothing to wait for, the loading animation, a black page, or the ship from outside while Frank docks. */
-export type Waiting = boolean | 'dark' | 'dock';
+/** Nothing to wait for, the loading animation, a black page (before Frank comes, and after), or the ship from outside while he docks. */
+export type Waiting = boolean | 'night' | 'dock' | 'dark';
 const DARK = 380; // ms until the page is black
 
 interface Props {
@@ -86,12 +86,12 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
         }
         const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.frank ?? g.lift;
         if (run instanceof LiftRun && !s.aboard(run)) { // Frank brings them in while the hangar is built
-          const tell = (w: Waiting) => { if (told === w) return; told = w; openAt = now + (w === 'dark' ? DARK : 0); s.opening = true; onOpening(w); };
-          const at = s.bringHome(run, p ? 0 : Math.min(0.1, gap / 1000), still, told === 'dark' && now >= openAt, onHeard);
+          const tell = (w: Waiting) => { if (told === w) return; told = w; openAt = now + (w === 'dock' ? 0 : DARK); s.opening = true; onOpening(w); };
+          const at = s.bringHome(run, p ? 0 : Math.min(0.1, gap / 1000), still, (told === 'dark' || told === 'night') && now >= openAt, onHeard);
           if (at === 'over') { // too much for this phone? Then a softer picture from here on
             if (s.cost > 34 && ratio > 0.7) { ratio = Math.max(0.7, ratio * Math.sqrt(28 / s.cost)); layout(); }
             s.cost = slow = 0; s.opening = false; told = false; onOpening(false); s.draw(0, still, p, null);
-          } else tell(at === 'dock' ? 'dock' : 'dark');
+          } else tell(at === 'dock' ? 'dock' : told === 'dock' || told === 'dark' ? 'dark' : 'night');
           seen = '';
           return;
         }
@@ -119,6 +119,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
         seen = resting ? state : '';
         s.room.setBeams(up ? [] : [
           ...(quiet ? [] : g.requests).map((r) => ({ id: r.id + g.seed, beam: byId.get(r.stratagemId)!.beam, x: r.x, active: r.id === g.activeId })),
+          ...(g.pickup && g.pickup.phase !== 'code' ? [{ id: -9, beam: 'yellow' as const, x: 0.5, active: true }] : []),
           ...g.drops.map((d) => ({ id: d.requestId + g.seed, beam: d.beam, x: d.x, active: true })),
         ]);
         if (!four) fourAt = 0; else fourAt ||= now;
