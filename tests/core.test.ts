@@ -5,6 +5,7 @@ import { Game } from '../src/game/game';
 import { comment, hush, onCaption } from '../src/ui/voice';
 import { sentWith, survived, tallyOf } from '../src/ui/core';
 import { Tongs } from './tongs';
+import { send } from './drive';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
 type Level = typeof LEVELS[number];
@@ -108,7 +109,7 @@ describe('the star in the hellbomb', () => {
 });
 
 describe('the hellbomb in a shift', () => {
-  const start = (level: Level) => { const g = new Game(level, 6); g.lock('hellbomb'); expect(g.core).not.toBeNull(); return g; };
+  const start = (level: Level) => { const g = new Game(level, 6); send(g, 'hellbomb'); expect(g.core).not.toBeNull(); return g; };
   const go = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 60; i++) g.advance(1 / 60); };
 
   it('goes down as a pod once the star is in', () => {
@@ -124,21 +125,20 @@ describe('the hellbomb in a shift', () => {
     for (let i = 0; i < 60 * 60 && !g.landed; i++) g.advance(1 / 60);
     expect(g.landed).toMatchObject({ stratagemId: 'hellbomb', dud: true });
   });
-  it.each([true, false])('is cheered on its way down when it was the right one (%s), and not again when it lands', (right) => {
+  it('is cheered on its way down, and not again when it lands', () => {
     vi.useFakeTimers();
     vi.stubGlobal('window', globalThis);
     try {
       const g = new Game('standard', 6), heard: { name: string; landed: boolean }[] = [], seen: string[] = [];
-      if (right) g.active.stratagemId = 'hellbomb'; else if (g.active.stratagemId === 'hellbomb') g.active.stratagemId = 'tesla';
       const { diver } = g.active, off = onCaption((c) => { if (c) heard.push({ name: c.name, landed: !!g.landed }); });
       g.onEvent = (e) => { seen.push(e); if (e === 'core-seated') heard.length = 0; comment(e, g); };
-      g.lock('hellbomb');
+      send(g, 'hellbomb');
       const hand = new Tongs(g.core!);
       for (let i = 0; i < 60 * 70 && !g.landed; i++) { if (g.core) hand.step(); g.advance(1 / 60); vi.advanceTimersByTime(1000 / 60); }
       off(); hush(true);
       expect(seen).toEqual(expect.arrayContaining(['bomb-away', 'landed']));
       expect(heard.filter((h) => h.name === diver && h.landed)).toHaveLength(0);
-      expect(heard.filter((h) => h.name === diver).length).toBe(right ? 1 : 0);
+      expect(heard.filter((h) => h.name === diver).length).toBe(1);
     } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
   });
   it('sends nothing at all when the ship blows up, and the shift goes on aboard the next one', () => {

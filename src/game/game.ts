@@ -235,7 +235,7 @@ export class Game {
   miniGames = true;
   /** The screen is wider than it is tall, so mini-games lay their map out that way. */
   wide = false;
-  /** Seconds until the computer works again after a wrong pick. It waits for a mini-game to end first. */
+  /** Seconds until the computer works again after a wrong pick. */
   errorLeft = 0;
   activeId = 0;
   seconds = 0;
@@ -372,7 +372,7 @@ export class Game {
     this.changed('switch');
   }
 
-  /** Lock in a rack tile, with or without entering the code. A wrong tile is accepted on purpose. */
+  /** Lock in a rack tile, with or without entering the code. A wrong one sends nothing. */
   lock(stratagemId: string): void {
     if (this.away || this.homeward || this.pickup) return;
     const r = this.active;
@@ -380,17 +380,22 @@ export class Game {
     if (last?.pickedId === stratagemId && this.seconds - last.at < SHARED.doubleTapSeconds) return;
     if (this.errorLeft) return this.changed('dead-key');
     const correct = stratagemId === r.stratagemId;
-    if (!correct) this.errorLeft = SHARED.errorSeconds;
     this.lastPick = {
       requestId: r.id, diver: r.diver, askedId: r.stratagemId, pickedId: stratagemId,
       correct, seconds: r.workSeconds, at: this.seconds,
     };
     this.stats.calls++;
+    if (!correct) { // nothing goes down: the computer has to start again, and the diver is still waiting for the same thing
+      this.errorLeft = SHARED.errorSeconds;
+      this.stats.streak = 0;
+      this.mission.wrong++;
+      return this.changed('locked-wrong');
+    }
     this.stats.totalSeconds += r.workSeconds;
-    this.stats.correct += correct ? 1 : 0;
-    this.stats.streak = correct ? this.stats.streak + 1 : 0;
+    this.stats.correct++;
+    this.stats.streak++;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null };
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: sent.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null };
     const bomb = EAGLES[stratagemId];
     if (this.miniGames && bomb) this.spent = [...this.spent.filter((b) => b !== bomb), bomb];
     ground(this.mission.squad);
@@ -398,8 +403,8 @@ export class Game {
     else this.launch();
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
     this.activeId = this.requests[0].id;
-    this.changed(correct ? 'locked-right' : 'locked-wrong');
-    this.unpaid = { requestId: r.id, correct, seconds: r.workSeconds, streak: this.stats.streak };
+    this.changed('locked-right');
+    this.unpaid = { requestId: r.id, seconds: r.workSeconds, streak: this.stats.streak };
     if (!this.away) this.settle(null);
   }
 
@@ -501,9 +506,9 @@ export class Game {
   /** Meet a squad that has been through a bit of everything. */
   practiceLift(): void {
     const { squad } = this.mission, all = this.rng.shuffle(STRATAGEMS.map((s) => s.id).filter((id) => id !== 'reinforce')), sent = [...squad.map((d) => all.find((id) => TELLS[id] === d)!), all[0]];
-    this.mission.deeds = squad.map((diver, i) => ({ diver, asked: sent[i], sent: sent[i], score: 0.6 + this.rng.next() * 0.4, right: true, down: null, why: null }));
+    this.mission.deeds = squad.map((diver, i) => ({ diver, sent: sent[i], score: 0.6 + this.rng.next() * 0.4, down: null, why: null }));
     const [one, other] = this.rng.shuffle([...squad]);
-    this.mission.deeds.push({ diver: other, asked: sent[4], sent: sent[4], score: 0.6, right: true, down: one, why: 'hit' });
+    this.mission.deeds.push({ diver: other, sent: sent[4], score: 0.6, down: one, why: 'hit' });
     this.raise(true);
   }
 
@@ -857,9 +862,9 @@ export class Game {
     this.stats.earned += earned;
     if (!practice) { mission.earned += earned; mission.killed += pay.killed; }
     if (call) {
-      const { diver, askedId, pickedId, correct } = call;
-      const move = mission.report({ diver, asked: askedId, sent: pickedId, right: correct, score }, burned);
-      if (move.down || (mission.down && !correct)) this.replace();
+      const { diver, pickedId } = call;
+      const move = mission.report({ diver, sent: pickedId, score }, burned);
+      if (move.down) this.replace();
       else if (!mission.reached) this.missing();
       if (mission.reached) this.goalAt = this.seconds;
     }

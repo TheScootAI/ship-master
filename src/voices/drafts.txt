@@ -14,7 +14,6 @@ almo-gotsmoke-0
 almo-home-0
 almo-newhit-0
 almo-newlost-0
-almo-newwrong-0
 almo-traffic-0
 axeboy-beacon-0
 axeboy-biggun-0
@@ -32,7 +31,6 @@ axeboy-gotstrafing-0
 axeboy-home-0
 axeboy-newhit-0
 axeboy-newlost-0
-axeboy-newwrong-0
 axeboy-traffic-0
 ballgame-beacon-0
 ballgame-biggun-0
@@ -50,7 +48,6 @@ ballgame-gottankmines-0
 ballgame-home-0
 ballgame-newhit-0
 ballgame-newlost-0
-ballgame-newwrong-0
 ballgame-traffic-0
 crew-flingaway-0
 crew-flingcaught-0
@@ -105,7 +102,6 @@ fibi-gotk9-0
 fibi-home-0
 fibi-newhit-0
 fibi-newlost-0
-fibi-newwrong-0
 fibi-traffic-0
 firo-beacon-0
 firo-biggun-0
@@ -123,7 +119,6 @@ firo-gotwarppack-0
 firo-home-0
 firo-newhit-0
 firo-newlost-0
-firo-newwrong-0
 firo-traffic-0
 frank-fetch-0
 frank-fetch-1
@@ -156,5 +151,4 @@ unclebob-gotsupplypack-0
 unclebob-home-0
 unclebob-newhit-0
 unclebob-newlost-0
-unclebob-newwrong-0
 unclebob-traffic-0

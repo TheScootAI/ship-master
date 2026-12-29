@@ -18,6 +18,7 @@ import { HeavyRun } from '../src/game/heavy';
 import { GatlingRun } from '../src/game/gatling';
 import { coldest, gunner, pilot, shellAt } from './pilot';
 import { INTRO, type Bot, type RunEvent, type Skirmish } from '../src/game/skirmish';
+import { send } from './drive';
 
 const TIMED = ['standard', 'veteran'] as const; // on Recruit nothing ends by itself: tests/levels.test.ts
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
@@ -329,7 +330,7 @@ describe('the Precision Strike', () => {
 describe('strikes inside a shift', () => {
   it.each([['barrage120', 'salvo120'], ['barrage380', 'salvo'], ['napalm', 'napalm'], ['railcannon', 'rail'], ['precision', 'precision'], ['laser', 'laser'], ['airburst', 'rhythm'], ['gatling', 'gatling'], ['strafing', 'strafe'], ['airstrike', 'eagle'], ['cluster', 'cluster'], ['smoke', 'smoke'], ['gas', 'gas'], ['rocketpods', 'rockets'], ['bomb500', 'heavy']] as const)('%s opens its own mini-game', (id, kind) => {
     const g = new Game('standard', 7), diver = g.active.diver;
-    g.lock(id);
+    send(g, id);
     expect(g.run?.kind).toBe(kind);
     while (g.run) g.advance(0.25);
     expect(g.lastRun).toMatchObject({ strike: kind, diver });

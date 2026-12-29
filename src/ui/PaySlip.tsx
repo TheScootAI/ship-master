@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Grade, Pay } from '../game/pay';
 import { playBanked, playFined } from './sound';
 
-const STAMPS: Record<Grade, string> = { exemplary: 'Exemplary', approved: 'Approved', tolerated: 'Tolerated', rejected: 'Rejected', fined: 'Fined' };
+const STAMPS: Record<Grade, string> = { exemplary: 'Exemplary', approved: 'Approved', tolerated: 'Tolerated', fined: 'Fined' };
 const HOLD = 2300, FLIGHT = 420; // milliseconds it can be read for, and that it takes to file it
 const COUNT = 520; // milliseconds for the total to run up
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

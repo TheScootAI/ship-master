@@ -4,6 +4,7 @@ import { Game } from '../src/game/game';
 import { BAY, LoadRun, type Part } from '../src/game/load';
 import { OUTLINES, REACH, grow, quarter, type Point } from '../src/game/parts';
 import { STRATAGEMS } from '../src/game/stratagems';
+import { send } from './drive';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const, CARGOES = Object.keys(CARGO) as CargoId[];
 const EACH = CARGOES.flatMap((cargo) => LEVELS.map((level) => [cargo, level] as const));
@@ -102,7 +103,7 @@ describe('a pod that is loaded by hand', () => {
   it('launches its pod once it is loaded, with a note of what is missing', () => {
     const g = asking(), { id } = g.active, events: string[] = [];
     g.onEvent = (e) => events.push(e);
-    g.lock('machinegun');
+    send(g, 'machinegun');
     expect(g.load).not.toBeNull();
     expect(g.drops).toEqual([]);
     g.lock('eat'); // the console is not listening
@@ -119,7 +120,7 @@ describe('a pod that is loaded by hand', () => {
   it('launches at once where there is nothing to show the loading on', () => {
     const g = asking();
     g.miniGames = false;
-    g.lock('machinegun');
+    send(g, 'machinegun');
     expect(g.load).toBeNull();
     expect(g.drops).toHaveLength(1);
   });
@@ -135,7 +136,7 @@ describe('a pod that is loaded by hand', () => {
   it.each(LEVELS)('the Machine Gun goes with three ammo crates and nothing else, on %s', (level) => { expect(new LoadRun(level, 2, 'Almo').slots.map((s) => s.kind)).toEqual(['gun', 'box', 'box', 'box']); });
   it.each(CARGOES)('%s: opens its own pod', (cargo) => {
     const g = new Game('veteran', 3);
-    g.lock(cargo);
+    send(g, cargo);
     const load = g.load ?? g.cart!.pod;
     expect(!!g.cart).toBe(cargo === 'supplypack');
     expect(load.cargo).toBe(cargo);
