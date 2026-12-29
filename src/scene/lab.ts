@@ -82,7 +82,7 @@ export class Lab {
   private litter = new T.Group();
   private lead = new Person(0, false, true);
   private mate = new Person(3, false, true);
-  private leadFace = new Face(0x9a948a, true, 0);
+  private leadFace = new Face(0x9a948a, true, 0, 1, 6);
   private mateFace = new Face(0x7a4a1c, false, 3, 1.35);
   private poses = new Map<T.Object3D, T.Quaternion>();
   private lamp = new T.PointLight(0x8a3cff, 0, 4.5, 1.5);

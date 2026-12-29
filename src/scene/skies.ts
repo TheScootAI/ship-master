@@ -448,7 +448,7 @@ const GEAR = { plate: new T.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0
 /** A Helldiver: the crew's build in black armor, with a helmet and a cape in their own color. */
 export function soldier(color: number): Person {
   const p = new Person();
-  p.body.traverse((o) => { if (!(o instanceof T.Mesh)) return; const c = (o.material as T.MeshStandardMaterial).color.getHex(); o.material = c === 0x8b887c ? GEAR.cloth : c === 0xc99a1d ? GEAR.gold : c === 0x8d9294 ? GEAR.gold : GEAR.plate; });
+  const plate = { hex: 0x1b1d20, rough: 0.5 }, gold = { hex: 0xd9a514, rough: 0.5 }; p.wear({ suit: { hex: 0x24262a, rough: 0.9 }, trim: gold, steel: gold, dark: plate, glove: plate, cuffs: plate });
   for (const o of [...p.head.children]) o.removeFromParent();
   const cape = new T.MeshStandardMaterial({ color, roughness: 0.85, side: T.DoubleSide });
   const put = (to: T.Object3D, m: T.Material, ...g: T.BufferGeometry[]) => { const q = new T.Mesh(mergeGeometries(g.map((x) => { const f = x.index ? x.toNonIndexed() : x; f.deleteAttribute('uv'); return f; }))!, m); q.castShadow = true; to.add(q); return q; };

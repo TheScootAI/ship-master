@@ -48,7 +48,7 @@ export class Office {
   private soft = new T.HemisphereLight(0xcfdadd, 0x4a3a26, 1.15);
   private glow = new T.PointLight(0xffa040, 0, 5, 1.5);
   private clerk = new Person(1);
-  private face = new Face(0x9a9890, true, 1);
+  private face = new Face(0x9a9890, true, 1, 1, 5);
   private hat = new T.Group();
   private shell = new T.Group();
   private cone = new T.Group();
@@ -83,19 +83,17 @@ export class Office {
     this.flags = this.buildFuse();
 
     // The clerk, dressed for the occasion.
-    const cap = this.clerk.head.children[0]; // the head comes first, and then what is on it
-    for (const o of cap.children.slice(1)) o.removeFromParent(); // no cap today
+    this.clerk.bare(); // no cap today
     const { clerk, hat, face } = this, hair = new T.MeshStandardMaterial({ color: 0x9a9890, roughness: 0.95 }), stripes = new T.MeshStandardNodeMaterial({ roughness: 0.6 }), h = positionLocal;
     stripes.colorNode = Fn(() => mix(color(0xc92f28), color(0xf6c927), smoothstep(0.46, 0.54, h.y.mul(9).add(h.x.atan(h.z).div(6.2832)).fract())))();
     this.add(mergeGeometries([bare(new T.SphereGeometry(0.108, 18, 10, 0, Math.PI * 2, 0, 1.25).scale(0.98, 1.05, 1.08)).translate(0, 0.118, 0.012), ...[-1, 1].map((s) => bare(new T.SphereGeometry(0.036, 10, 8).scale(0.7, 1.3, 1.2)).translate(s * 0.094, 0.1, 0.035))])!, hair, clerk.head);
     this.add(new T.ConeGeometry(0.078, 0.2, 28, 1, true).translate(0, 0.1, 0), stripes, hat);
     this.add(mergeGeometries(Array.from({ length: 14 }, (_, i) => bare(new T.SphereGeometry(0.014, 7, 5)).translate(Math.sin(i * 2.4) * 0.018, 0.205 + chance(i) * 0.026, Math.cos(i * 2.4) * 0.018)))!, new T.MeshStandardMaterial({ color: 0xf6c927, roughness: 0.9 }), hat);
     hat.position.set(0.02, 0.2, 0.0); hat.rotation.z = -0.2; clerk.head.add(hat, face.group);
-    // And in his good uniform: boards that lie on the shoulders, brass buttons, a collar and white gloves.
-    const chest = clerk.head.parent as T.Group, brass = finish(0xe3b02c, { rough: 0.36, metal: 0.45, worn: 0.4, bare: 0xffe9a8 }), board = (s: number) => mergeGeometries([block(0, 0, 0, 0.13, 0.014, 0.08, 0.005), block(s * 0.05, 0.008, 0, 0.012, 0.012, 0.08, 0.003), block(s * 0.025, 0.008, 0, 0.012, 0.012, 0.08, 0.003)])!.rotateZ(s * -0.52).translate(s * 0.166, 0.459, 0);
-    chest.children[0].children[2].removeFromParent();
-    this.add(mergeGeometries([board(-1), board(1), ...[0.1, 0.18, 0.26, 0.34].map((y) => bare(new T.SphereGeometry(0.0125, 10, 8).scale(1, 1, 0.6)).translate(0, y, -0.118 - 0.086 * y))])!, brass, chest);
-    this.add(new T.CylinderGeometry(0.079, 0.088, 0.05, 24, 1, true).translate(0, 0.485, 0.004), new T.MeshStandardMaterial({ color: 0x1f3d74, roughness: 0.8, side: T.DoubleSide }), chest);
+    // And in his good uniform: brass on the shoulders, a blue collar and white gloves.
+    const chest = clerk.head.parent as T.Group, brass = finish(0xe3b02c, { rough: 0.36, metal: 0.45, worn: 0.4, bare: 0xffe9a8 });
+    clerk.wear({ trim: { hex: 0xe3b02c, rough: 0.34 } });
+    this.add(new T.CylinderGeometry(0.0795, 0.092, 0.05, 28, 1, true).translate(0, 0.485, 0.012), new T.MeshStandardMaterial({ color: 0x1f3d74, roughness: 0.8, side: T.DoubleSide }), chest);
     clerk.glove(new T.MeshStandardMaterial({ color: 0xeeeadf, roughness: 0.8 }), brass);
     clerk.body.position.copy(CLERK.at); clerk.body.scale.setScalar(CLERK.size); clerk.body.rotation.y = Math.PI - 0.24;
     room.add(clerk.body, this.paper.mesh, this.sparks.mesh);

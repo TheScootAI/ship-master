@@ -39,7 +39,7 @@ export class SmokeRoom {
   clear = { top: 74, bottom: 170 };
   private size = { w: 1, h: 1 };
   private gary = new Person(1);
-  private face = new Face(0xb9b4a6, true, 1, 1.75);
+  private face = new Face(0xb9b4a6, true, 1, 1.75, 4);
   private beard: T.Mesh;
   private furs = [plain(0xb9b4a6), plain(0xf28cba)];
   private under = new Map<T.Mesh, { clean: T.Material; dusty: T.Material }>(); // what he looks like under the dust
@@ -111,7 +111,7 @@ export class SmokeRoom {
     // The same man, under years of dust.
     const twins = new Map<T.Material, T.Material>();
     gary.body.traverse((o) => {
-      if (!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial) || o.userData.eye || o === glass) return;
+      if (!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial) || o.userData.soot !== undefined || o === glass) return; // clothes and skin do it themselves
       const clean = o.material;
       if (!twins.has(clean)) twins.set(clean, dusty(clean.color.getHex(), { rough: 0.95, metal: 0, worn: 0 }, clean === fur ? 0.75 : 0.42));
       this.under.set(o, { clean, dusty: twins.get(clean)! });
@@ -351,6 +351,7 @@ export class SmokeRoom {
   private poseGary(run: StashRun, dt: number, still: boolean): void {
     const { gary, face, seen } = this, { phase, time: now } = run, t = still ? 0 : now, since = now - run.phaseAt, s = run.held;
     const dirty = !seen.up;
+    gary.dirty(dirty ? -1 : 0);
     for (const [m, how] of this.under) { const to = dirty ? how.dusty : how.clean; if (m !== this.beard && m.material !== to) m.material = to; }
     this.beard.material = dirty ? this.under.get(this.beard)!.dusty : this.furs[+run.went.includes('candy')];
     const over = run.fired ? smooth(HOLD, HOLD + 0.75, run.flown) : 0; // he has to see this
