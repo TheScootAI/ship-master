@@ -8,7 +8,7 @@ import { block } from './gear';
 import { Batch, coating, type Coat } from './paint';
 import { smooth } from './planet';
 import { DIVERS } from './skies';
-import { BOTH, FIST, HIPS, PONDER, SALUTE, SHOW, STAND, OUTFITS, Trooper, between, type Stance } from './trooper';
+import { BOTH, FIST, HIPS, PONDER, SALUTE, SHOW, STAND, OUTFITS, Trooper, between, closed, type Stance } from './trooper';
 
 // The hangar, with the lift that brings a squad back up. You stand in front of it. In meters, looking toward -z,
 // with the plate of the lift around zero. After the picture that Scott sent.
@@ -16,7 +16,7 @@ import { BOTH, FIST, HIPS, PONDER, SALUTE, SHOW, STAND, OUTFITS, Trooper, betwee
 const FOV = 31, DEEP = 3.1; // how far down the plate starts
 const HOLE = 1.52;
 /** Where each of the four stands, in the order of the squad: two in front, and two half a step behind them. */
-export const SPOTS: readonly [x: number, z: number, turn: number][] = [[-0.4, 0.42, 0.1], [0.4, 0.42, -0.1], [-0.98, -0.22, 0.24], [0.98, -0.22, -0.24]];
+export const SPOTS: readonly [x: number, z: number, turn: number][] = [[-0.375, 0.42, 0.1], [0.415, 0.42, -0.1], [-0.98, -0.22, 0.24], [0.98, -0.22, -0.24]];
 const chance = (n: number) => { const v = Math.sin(n * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
 
 /** The lamps, as the walls see them: where, what color, and how far they carry. */
@@ -92,7 +92,7 @@ export class Homecoming {
     const front = new T.DirectionalLight(0xffe4c4, 0.62); front.position.set(-2.2, 2.4, 6);
     this.glow.position.set(0, 0.55, 0.9); this.lift.add(this.glow);
     scene.add(cold, cold.target, front, this.lift);
-    this.build(); this.buildLift(); this.buildAir();
+    this.build(); this.buildLift(); this.buildAir(); this.buildArm();
   }
 
   private lit = (p: T.Vector3, n: T.Vector3, out: T.Color): void => {
@@ -198,6 +198,16 @@ export class Homecoming {
     const face = new T.Mesh(new T.CircleGeometry(1.2, 64).rotateX(-Math.PI / 2), lamp); face.position.y = 0.0045; face.receiveShadow = true; lift.add(face);
   }
 
+  /** Your own right arm, for the salute you give back: the dark sleeve of the bridge crew, and a glove. It hangs in front of the camera. */
+  private arm = new T.Group();
+  private buildArm(): void {
+    const b = new Batch(), cloth: Coat = { hex: 0x5b6672, rough: 0.92, metal: 0, tile: 'cloth', scale: 0.1 }, piping: Coat = { hex: 0xf0b820, rough: 0.55 }, glove: Coat = { hex: 0x8a6f4c, rough: 0.6, metal: 0 };
+    closed(b, 1, { hex: 0x9c7f58, rough: 0.55, metal: 0 }, glove); b.add(glove, drum([[0, -0.03], [0.031, -0.03], [0.034, 0], [0.03, 0.03]], 24));
+    b.add(cloth, drum([[0.03, 0.012], [0.041, 0.016], [0.043, 0.03], [0.044, 0.075], [0.0425, 0.079], [0.046, 0.14], [0.051, 0.21], [0.056, 0.3], [0.06, 0.4], [0.06, 0.6]], 32));
+    for (const y of [0.036, 0.064]) b.add(piping, drum([[0.0435, y], [0.0458, y + 0.001], [0.0459, y + 0.008], [0.0437, y + 0.009]], 32));
+    const m = new T.Mesh(b.build(), this.plain); m.rotation.set(Math.PI, 0, 0); this.arm.add(m); this.arm.visible = false; this.scene.add(this.arm); // it was made hanging, and it stands up
+  }
+
   /** Light you can see in the air, dust in it, and steam from the brakes. */
   private buildAir(): void {
     const { scene } = this, shaft = (power: T.Node<'float'>, tone: T.Node<'vec3'>) => { const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }); const slant = normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs(), smoke = texture(mottle, vec2(positionWorld.x.mul(0.35).add(time.mul(0.012)), positionWorld.y.mul(0.22).sub(time.mul(0.01)))).r.mul(0.9).add(0.35); m.colorNode = tone.mul(slant.pow(2.2)).mul(power).mul(smoke); return m; };
@@ -301,8 +311,12 @@ export class Homecoming {
       c.updateMatrixWorld();
     });
     this.settled = true;
+    const d = t - run.salutedAt, up = still ? +(d > 0 && d < 1.9) : smooth(0, 0.34, d) * smooth(2.25, 1.85, d);
+    this.arm.visible = up > 0;
+    if (up > 0) { const { camera, arm } = this; arm.quaternion.copy(camera.quaternion).multiply(this.bent.setFromEuler(this.angle.set(-0.16 - 0.5 * (1 - up), -0.5, -0.05 - 0.5 * (1 - up)))); arm.position.set(0.34 * Math.min(0.42, camera.aspect * 0.62) + 0.06 * (1 - up), -0.2 - 0.4 * (1 - up), -1.45).applyQuaternion(camera.quaternion).add(camera.position); arm.updateMatrixWorld(true); }
   }
+  private bent = new T.Quaternion(); private angle = new T.Euler();
 
   /** Everything at once, so that all of it gets built. */
-  showEverything(): void { for (const { m } of this.puffs) m.visible = true; for (const m of this.warn) m.visible = true; }
+  showEverything(): void { for (const { m } of this.puffs) m.visible = true; for (const m of this.warn) m.visible = true; this.arm.visible = true; }
 }

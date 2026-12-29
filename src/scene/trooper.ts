@@ -167,13 +167,14 @@ type V3 = [number, number, number];
 export interface Stance {
   sink: number; shift: number; tilt: number; /** The hips turn, and how far apart the feet are, ahead or back. */ turn: number; step: number;
   chest: V3; head: V3; left: { hand: V3; elbow: V3; wrist: V3 }; right: { hand: V3; elbow: V3; wrist: V3 };
+  /** How closed the right hand is, 0 to 1. */ grip?: number;
 }
 const EASY = { hand: [0.33, -0.12, 0.055] as V3, elbow: [0.55, 0.1, -0.9] as V3, wrist: [0, 0, 0] as V3 };
 export const STAND: Stance = { sink: 0.012, shift: 0, tilt: 0, turn: 0, step: 0, chest: [0, 0, 0], head: [0, 0, 0], left: EASY, right: EASY };
-const TEMPLE = { hand: [0.158, 0.628, 0.142] as V3, elbow: [1, -0.75, -0.55] as V3, wrist: [0.15, 0, 0.35] as V3 };
-/** The right hand at the helmet. */
-export const SALUTE: Stance = { ...STAND, sink: 0, chest: [-0.05, 0, 0], head: [-0.03, 0, 0], right: TEMPLE, left: { hand: [0.29, -0.15, 0.01], elbow: [0.6, 0.1, -0.9], wrist: [0, 0, 0] } };
-export const FIST: Stance = { ...STAND, sink: 0.02, chest: [-0.08, 0.1, 0.03], head: [-0.12, 0, 0], left: EASY, right: { hand: [0.24, 0.86, 0.12], elbow: [1, -0.3, 0.5], wrist: [0, 0, 0] } };
+/** The salute of Super Earth, after the picture that Scott sent: the elbow low and out, the forearm straight up, and a fist beside the helmet. The other arm hangs. */
+const RAISED = { hand: [0.385, 0.475, 0.175] as V3, elbow: [0.5, -1, -0.25] as V3, wrist: [0, 0.35, 0] as V3 };
+export const SALUTE: Stance = { ...STAND, sink: 0, chest: [-0.05, 0, 0], head: [-0.09, 0, 0], right: RAISED, left: { hand: [0.29, -0.15, 0.01], elbow: [0.6, 0.1, -0.9], wrist: [0, 0, 0] }, grip: 1 };
+export const FIST: Stance = { ...STAND, sink: 0.02, chest: [-0.08, 0.1, 0.03], head: [-0.12, 0, 0], left: EASY, right: { hand: [0.3, 0.86, 0.12], elbow: [1, -0.3, 0.5], wrist: [0, 0.35, 0] }, grip: 1 };
 /** Telling something: a hand out in front, open. */
 export const SHOW: Stance = { ...STAND, sink: 0.02, shift: 0.02, chest: [0.03, -0.12, 0], head: [0.02, 0.06, 0.05], right: { hand: [0.36, 0.13, 0.32], elbow: [0.9, -0.3, -0.7], wrist: [-0.3, 0, 0] }, left: EASY };
 export const BOTH: Stance = { ...SHOW, chest: [-0.02, 0, 0], left: { hand: [0.4, 0.2, 0.29], elbow: [0.9, -0.4, -0.6], wrist: [-0.3, 0, 0] }, right: { hand: [0.4, 0.2, 0.29], elbow: [0.9, -0.4, -0.6], wrist: [-0.3, 0, 0] } };
@@ -185,7 +186,15 @@ export function between(a: Stance, b: Stance, k: number): Stance {
   if (k <= 0) return a; if (k >= 1) return b;
   // A hand on its way up goes around the body and not through it.
   const arm = (p: Stance['left'], q: Stance['left']) => { const hand = mixed(p.hand, q.hand, k), bow = Math.sin(Math.PI * k) * Math.min(0.12, Math.abs(q.hand[1] - p.hand[1]) * 0.3); hand[0] += bow; hand[2] += bow; return { hand, elbow: mixed(p.elbow, q.elbow, k), wrist: mixed(p.wrist, q.wrist, k) }; };
-  return { sink: lerp(a.sink, b.sink, k), shift: lerp(a.shift, b.shift, k), tilt: lerp(a.tilt, b.tilt, k), turn: lerp(a.turn, b.turn, k), step: lerp(a.step, b.step, k), chest: mixed(a.chest, b.chest, k), head: mixed(a.head, b.head, k), left: arm(a.left, b.left), right: arm(a.right, b.right) };
+  return { sink: lerp(a.sink, b.sink, k), shift: lerp(a.shift, b.shift, k), tilt: lerp(a.tilt, b.tilt, k), turn: lerp(a.turn, b.turn, k), step: lerp(a.step, b.step, k), chest: mixed(a.chest, b.chest, k), head: mixed(a.head, b.head, k), left: arm(a.left, b.left), right: arm(a.right, b.right), grip: lerp(a.grip ?? 0, b.grip ?? 0, k) };
+}
+
+/** A fist in a glove, hanging from the wrist like the open hand: knuckles down, and the back of it out to side `s`. */
+export function closed(b: Batch, s: number, back: Coat, glove: Coat = BLACK): void {
+  b.add(glove, place(box(0.046, 0.078, 0.084, 0.016), s * 0.002, -0.052, 0.002), // the palm, and then four fingers folded into it
+    ...[0, 1, 2, 3].flatMap((i) => { const z = 0.033 - i * 0.0215; return [place(pill(0.0122, 0.022), s * 0.006, -0.094, z, 0, 0, Math.PI / 2), place(pill(0.0118, 0.026), -s * 0.021, -0.078, z), place(pill(0.0108, 0.016), -s * 0.027, -0.058, z, 0, 0, s * 0.5)]; }),
+    place(pill(0.0125, 0.03), -s * 0.029, -0.064, 0.032, 0.35, 0, 0), place(pill(0.012, 0.024), -s * 0.036, -0.08, 0.014, 1.25, 0, 0));
+  b.add(back, place(box(0.012, 0.056, 0.064, 0.005), s * 0.026, -0.05, 0.002), ...[0, 1, 2, 3].map((i) => place(box(0.013, 0.013, 0.015, 0.004), s * 0.019, -0.095, 0.033 - i * 0.0215)));
 }
 
 /** One diver. */
@@ -196,6 +205,7 @@ export class Trooper {
   readonly soot = uniform(0.7);
   /** How high the ground under them is: the mud starts there. */
   readonly ground = uniform(0);
+  private fist!: T.Group;
   private hips = new T.Group();
   private chest = new T.Group();
   private arms: { pad: T.Group; top: T.Group; low: T.Group; hand: T.Group; side: number }[] = [];
@@ -270,6 +280,9 @@ export class Trooper {
       // A hand in a glove, with the fingers a little bent. Its back faces out.
       h.add(BLACK, place(box(0.034, 0.088, 0.08, 0.014), 0, -0.05, 0.002), ...[0, 1, 2, 3].flatMap((i) => { const z = 0.031 - i * 0.02, l = [0.036, 0.04, 0.037, 0.03][i]; return [place(pill(0.0105, l), -s * 0.004, -0.108, z, 0, 0, -s * 0.18), place(pill(0.0095, l * 0.7), -s * 0.018, -0.108 - l * 0.9, z, 0, 0, -s * 0.75)]; }), place(pill(0.0115, 0.036), -s * 0.012, -0.062, 0.05, -0.55, 0, -s * 0.25));
       h.add(second, place(box(0.012, 0.062, 0.062, 0.005), s * 0.018, -0.045, 0.002));
+      if (s < 0) { // and the same hand closed, with the thumb over it
+        const g = new T.Group(), b = new Batch(); closed(b, s, second); put(g, b); g.visible = false; low.add(g); g.position.y = -RIG.arm[1]; this.fist = g;
+      }
       hand.position.y = -RIG.arm[1]; low.position.y = -RIG.arm[0]; top.position.set(s * RIG.shoulder[0], RIG.shoulder[1], RIG.shoulder[2]);
       pad.position.copy(top.position);
       put(pad, c); put(top, a); put(low, f); put(hand, h); low.add(hand); top.add(low); this.chest.add(top, pad); this.arms.push({ pad, top, low, hand, side: s });
@@ -356,6 +369,7 @@ export class Trooper {
       const way = new T.Vector3(0, -1, 0).applyQuaternion(top.quaternion); way.z = 0; // it hangs on the shoulder, so it goes only a part of the way, and never turns
       pad.quaternion.identity().slerp(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, -1, 0), way.normalize()), 0.72);
       hand.rotation.set(w[0], w[1] * side, w[2] * side);
+      if (side < 0) { this.fist.rotation.copy(hand.rotation); this.fist.visible = (p.grip ?? 0) > 0.35; hand.visible = !this.fist.visible; }
     }
     hips.updateMatrix();
     const back = hips.matrix.clone().invert(), turn = new T.Quaternion().setFromEuler(hips.rotation).invert();
