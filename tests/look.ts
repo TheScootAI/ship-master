@@ -30,6 +30,7 @@ import { FlingRun } from '../src/game/fling';
 import { Flinger } from './flinger';
 import { CatchRun } from '../src/game/catch';
 import { LiftRun } from '../src/game/lift';
+import type { Docking } from '../src/scene/docking';
 import { Catcher } from './catcher';
 import { FoldRun } from '../src/game/fold';
 import { Folder } from './folder';
@@ -62,7 +63,7 @@ import { WireRun } from '../src/game/wire';
 import { drive, mind } from './drive';
 import { Hand } from './wire';
 
-interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'rearm' | 'wire' | MineKind | 'clone' | 'pack' | 'pedal' | 'stink' | 'stash' | 'flyby' | 'core' | 'fluid' | 'spin' | 'fold' | 'fling' | MortarKind | DogId | 'confetti' | 'frank' | 'lift' | 'drop'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; /** When the shell of confetti goes, in parts of the green. */ at?: number; /** Eagle-1 does nothing else. */ only?: Figure; after?: boolean; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'rearm' | 'wire' | MineKind | 'clone' | 'pack' | 'pedal' | 'stink' | 'stash' | 'flyby' | 'core' | 'fluid' | 'spin' | 'fold' | 'fling' | MortarKind | DogId | 'confetti' | 'frank' | 'lift' | 'dock' | 'drop'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; /** When the shell of confetti goes, in parts of the green. */ at?: number; /** Eagle-1 does nothing else. */ only?: Figure; after?: boolean; leave?: boolean }
 
 let stage: Stage | null = null;
 let mood: Shot['steer'] = 'auto';
@@ -183,6 +184,11 @@ async function shoot(s: Shot): Promise<string[]> {
   stage = await Stage.open(canvas, () => console.log('graphics lost'));
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
+  if (s.strike === 'dock') { // the ship from outside, as it is while the hangar gets built. The level is the biome here
+    const shots: string[] = [], berth = (stage as unknown as { openBerth(): { docking: Docking; view: { render(): void } } }).openBerth(); berth.docking.biome = s.level; berth.docking.resize(s.w, s.h);
+    for (const t of s.times) { for (let i = 0; i < 3; i++) { await new Promise(requestAnimationFrame); berth.docking.update(t); (stage as unknown as { show(v: unknown): void }).show(berth.view); } shots.push(canvas.toDataURL('image/png')); }
+    return shots;
+  }
   if (s.strike === 'drop') { // the level is the biome here
     const shots: string[] = [];
     stage.room.visit(s.level); stage.warmUp('drop');
@@ -221,7 +227,7 @@ async function shoot(s: Shot): Promise<string[]> {
       stage.draw(since, false, false, inside ? run : null);
       out.push(canvas.toDataURL('image/png'));
     } else { // keep things moving between shots without drawing them
-      stage.room.zoom(inside, since, false, stage.feedMap, run instanceof RearmRun);
+      stage.room.zoom(inside, since, false, stage.feedMap, run instanceof RearmRun || run instanceof LiftRun);
       if (inside) { if (run instanceof CartRun) { if (run.atPod) { stage.bay.resize(s.w, s.h, run.pod); stage.bay.update(run.pod, since, false); } else { stage.hall.resize(s.w, s.h); stage.hall.update(run, since, false); } } else if (run instanceof RearmRun) { stage.hangar.resize(s.w, s.h); stage.hangar.update(run, since, false); } else if (run instanceof CloneRun) { stage.vat.resize(s.w, s.h, run); stage.vat.update(run, since, false); } else if (run instanceof PackRun) { stage.packing.resize(s.w, s.h); stage.packing.update(run, since, false); } else if (run instanceof StashRun) { stage.stash.resize(s.w, s.h); stage.stash.update(run, since, false); } else if (run instanceof PedalRun) { stage.gym.resize(s.w, s.h); stage.gym.update(run, since, false); } else if (run instanceof CoreRun) { stage.armory.resize(s.w, s.h); stage.armory.update(run, since, false); } else if (run instanceof StinkRun) { stage.den.resize(s.w, s.h); stage.den.update(run, since, false); } else if (run instanceof RaceRun) { stage.race.resize(s.w, s.h); stage.race.update(run, since, false); } else if (run instanceof ConfettiRun) { stage.office.resize(s.w, s.h); stage.office.update(run, since, false); } else if (run instanceof FlybyRun) { stage.airshow.resize(s.w, s.h); stage.airshow.update(run, since, false); } else if (run instanceof FluidRun) { stage.lab.resize(s.w, s.h); stage.lab.update(run, since, false); } else if (run instanceof SpinRun) { stage.rotunda.resize(s.w, s.h); stage.rotunda.update(run, since, false); } else if (run instanceof FoldRun) { stage.yard.resize(s.w, s.h); stage.yard.update(run, since, false); } else if (run instanceof FlingRun) { stage.gallery.resize(s.w, s.h); stage.gallery.update(run, since, false); } else if (run instanceof LiftRun) { stage.lift.resize(s.w, s.h); stage.lift.update(run, since, false); } else if (run instanceof CatchRun) { stage.well.resize(s.w, s.h); stage.well.update(run, since, false); } else if (run instanceof FrankRun) stage.frank.update(run, false); else if (run instanceof MinesRun) { stage.silo.resize(s.w, s.h, run); stage.silo.update(run, since, false); } else if (run instanceof DrillRun) { stage.range.resize(s.w, s.h, run); stage.range.update(run, since, false); } else if (run instanceof LoadRun) { stage.bay.resize(s.w, s.h, run); stage.bay.update(run, since, false); } else if (run instanceof WireRun) { stage.workshop.resize(s.w, s.h, run); stage.workshop.update(run, since, false); } else stage.field.update(run, false); }
     }
     since = 0;

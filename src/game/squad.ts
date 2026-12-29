@@ -5,6 +5,9 @@ const place = (names: readonly string[]): Mate[] => names.map((name, i) => ({ na
 /** Four of the divers, anyone, in any order. */
 export const draw = (random: () => number = Math.random): string[] => [...SQUAD].map((name) => ({ name, at: random() })).sort((a, b) => a.at - b.at).slice(0, 4).map((d) => d.name);
 
+/** What your ship is called. It is painted on her deck. */
+export const SHIP = 'SES Fist of Liberty';
+
 /** The four on this mission, in the order of their colors. Drawn when the page opens, and again for every new mission. */
 export let LANDING: Mate[] = place(draw());
 export function land(names: readonly string[]): void { LANDING = place(names); }

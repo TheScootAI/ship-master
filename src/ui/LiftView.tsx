@@ -1,6 +1,6 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import type { Game } from '../game/game';
-import type { LiftRun } from '../game/lift';
+import { LIFT, type LiftRun } from '../game/lift';
 import type { Homecoming } from '../scene/homecoming';
 import { telling } from './mission';
 
@@ -25,7 +25,7 @@ export function LiftView({ game, bay, paused, onPause }: Props) {
       const dt = Math.min(0.1, (now - last) / 1000), on = live.current.game.lift;
       last = now;
       if (on && on !== run) { run = on; measure(); }
-      shown = Math.max(0, Math.min(1, shown + dt * (on && (still || on.time > 0.5) ? 4 : -6)));
+      shown = Math.max(0, Math.min(1, shown + dt * (on && (still || on.time > LIFT.still - 0.1) ? 4 : -6)));
       el.style.opacity = String(shown); el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;
       const up = run.height > 0.86, turn = run.tale ? run.squad.indexOf(run.tale.diver) : -1;

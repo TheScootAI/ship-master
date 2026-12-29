@@ -88,7 +88,7 @@ export class Homecoming {
       const l = new T.SpotLight(0xffd9a8, 60, 9, 0.62, 0.7, 1.7); l.position.set(s * 1.25, 4.3, 1.5); l.target.position.set(s * -0.1, 0.9, 0); this.spots.push(l); scene.add(l, l.target);
     }
     const [key] = this.spots; key.castShadow = true; key.shadow.mapSize.set(1536, 1536); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.018; key.shadow.radius = 2.5; key.shadow.camera.near = 1.5; key.shadow.camera.far = 8;
-    const cold = new T.SpotLight(0xa9c4ff, 46, 12, 0.5, 0.8, 1.7); cold.position.set(0, 1.75, -6.5); cold.target.position.set(0, 1.72, 0);
+    const cold = new T.SpotLight(0xa9c4ff, 46, 12, 0.25, 0.8, 1.7); cold.position.set(0, 1.75, -6.5); cold.target.position.set(0, 1.72, 0);
     const front = new T.DirectionalLight(0xffe4c4, 0.62); front.position.set(-2.2, 2.4, 6);
     this.glow.position.set(0, 0.55, 0.9); this.lift.add(this.glow);
     scene.add(cold, cold.target, front, this.lift);
@@ -101,7 +101,7 @@ export class Homecoming {
       const dx = x - p.x, dy = y - p.y, dz = z - p.z, d = Math.max(0.35, Math.hypot(dx, dy, dz)), k = (Math.max(0, (dx * n.x + dy * n.y + dz * n.z) / d) * 0.85 + 0.15) / (1 + (d / reach) ** 2) * 0.3;
       out.r += r * k; out.g += g * k; out.b += b * k;
     }
-    const low = p.y < -0.3 ? Math.exp((p.y + 0.3) * 0.9) : 1; out.multiplyScalar(low);
+    const low = p.y < -0.3 && p.z < 2.6 ? Math.exp((p.y + 0.3) * 0.9) : 1; out.multiplyScalar(low);
   };
 
   private build(): void {
@@ -114,7 +114,7 @@ export class Homecoming {
     b.add({ hex: 0x2c2822, rough: 0.55, metal: 0.45, tile: 'floor', scale: 0.7 }, floor);
     b.add({ hex: 0x15140f, rough: 0.6, tile: 'hazard', scale: 0.28 }, box(0, 0.006, 2.0, 5, 0.02, 0.1, 0.004), box(0, -0.214, 2.46, 5.6, 0.02, 0.1, 0.004));
     b.add({ hex: 0x3a352c, rough: 0.55, metal: 0.45, scale: 0.6 }, box(0, -0.12, 2.1, 5.4, 0.23, 0.1), box(0, -0.34, 2.53, 6.4, 0.24, 0.06));
-    for (let i = -5; i <= 5; i++) { b.add(dark, box(i * 0.46, -0.12, 2.152, 0.36, 0.13, 0.012, 0.004), box(i * 0.46 + 0.23, -0.35, 2.562, 0.36, 0.13, 0.012, 0.004)); b.add(steel, ...[-1, 0, 1].map((k) => box(i * 0.46, -0.12 + k * 0.034, 2.158, 0.34, 0.008, 0.012, 0.002)), ...[-1, 0, 1].map((k) => box(i * 0.46 + 0.23, -0.35 + k * 0.034, 2.568, 0.34, 0.008, 0.012, 0.002))); } b.add({ hex: 0x2c2822, rough: 0.6, metal: 0.4, tile: 'floor', scale: 0.7 }, box(0, -0.235, 2.32, 5.4, 0.03, 0.42)); b.add({ hex: 0x1d1b17, rough: 0.7, metal: 0.4, tile: 'grate', scale: 0.4 }, box(0, -0.47, 4.8, 9, 0.04, 4.5));
+    for (let i = -5; i <= 5; i++) { b.add(dark, box(i * 0.46, -0.12, 2.152, 0.36, 0.13, 0.012, 0.004), box(i * 0.46 + 0.23, -0.35, 2.562, 0.36, 0.13, 0.012, 0.004)); b.add(steel, ...[-1, 0, 1].map((k) => box(i * 0.46, -0.12 + k * 0.034, 2.158, 0.34, 0.008, 0.012, 0.002)), ...[-1, 0, 1].map((k) => box(i * 0.46 + 0.23, -0.35 + k * 0.034, 2.568, 0.34, 0.008, 0.012, 0.002))); } b.add({ hex: 0x2c2822, rough: 0.6, metal: 0.4, tile: 'floor', scale: 0.7 }, box(0, -0.235, 2.32, 5.4, 0.03, 0.42)); b.add({ hex: 0x1d1b17, rough: 0.7, metal: 0.4, tile: 'grate', scale: 0.4 }, box(0, -0.47, 6.3, 9, 0.04, 7.5)); b.add(lamp(0xffb45e, 1.5), ...two((s) => Array.from({ length: 6 }, (_, i) => box(s * 1.5, -0.435, 3.3 + i * 0.72, 0.045, 0.02, 0.4, 0.004)))); b.add({ hex: 0x15140f, rough: 0.6, tile: 'hazard', scale: 0.3 }, box(0, -0.43, 7.4, 5.2, 0.03, 0.16, 0.004));
     b.add(steel, drum([[HOLE + 0.1, 0.0], [HOLE + 0.1, 0.02], [HOLE + 0.02, 0.022], [HOLE + 0.02, -0.12]], 72), drum([[HOLE + 0.32, 0], [HOLE + 0.32, 0.012], [HOLE + 0.27, 0.012], [HOLE + 0.27, 0]], 72));
     // The shaft, with lamps all the way down.
     const inside = (r: number, y0: number, y1: number) => new T.CylinderGeometry(r, r, y1 - y0, 48, 1, true).translate(0, (y0 + y1) / 2, 0).scale(-1, 1, 1);
@@ -124,9 +124,9 @@ export class Homecoming {
 
     // Walls that lean in over you, on frames. The slope is where the capes hang to dry.
     const IN = 0.52, slope = (s: number, z: number, w: number, d: number, off: number, along: number, h: number) => box(0, along, 0, w, h, d).rotateZ(s * IN).translate(s * (3.02 - off * Math.cos(IN)), 1.35 - off * Math.sin(IN), z);
-    b.add(wall, ...two((s) => [box(s * 3.1, 0.65, -2.3, 0.1, 1.5, 13.6), slope(s, -2.3, 0.08, 13.6, 0, 1.9, 3.8)]));
-    b.add(dark, box(0, 4.85, -2.3, 3, 0.1, 13.6));
-    for (let i = 0; i < 10; i++) {
+    b.add(wall, ...two((s) => [box(s * 3.1, 0.45, -0.3, 0.1, 1.9, 17.6), slope(s, -0.3, 0.08, 17.6, 0, 1.9, 3.8)]));
+    b.add(dark, box(0, 4.85, -0.3, 3, 0.1, 17.6));
+    for (let i = -3; i < 10; i++) {
       const z = 3.4 - i * 1.2;
       b.add(beam, ...two((s) => [box(s * 2.96, 0.62, z, 0.2, 1.5, 0.22, 0.02), slope(s, z, 0.24, 0.2, 0.12, 1.9, 3.9)])); b.add(steel, ...two((s) => [slope(s, z, 0.05, 0.24, 0.25, 1.9, 3.7)]));
       if (i < 9) {
@@ -231,6 +231,22 @@ export class Homecoming {
     if (!made) { made = new Trooper(name, this.wind, this.gust, Object.keys(OUTFITS).indexOf(name)); this.all.set(name, made); this.lift.add(made.body); }
     made.dress(DIVERS[i]);
     return made;
+  }
+
+  /** Gets one of them ready before the others, because each takes a moment to make. */
+  enlist(run: LiftRun, i: number): void { this.trooper(run.squad[i], i); }
+
+  /** How you are looking at it now, for the bridge camera to arrive with. */
+  get gaze(): { pitch: number; focal: number } { return { pitch: this.camera.rotation.x, focal: this.size.h / 2 / Math.tan((this.camera.fov * Math.PI) / 360) }; }
+  /** What you see from the bridge, through the door behind your seat. */
+  readonly doorCamera = new T.PerspectiveCamera(FOV, 1, 0.3, 60);
+  /** Puts the door camera where the bridge camera is. This place lies behind the bridge, so it is turned around, and `ledge` is the bridge's name for where you end up. */
+  lookFrom(eye: T.PerspectiveCamera, ledge: { y: number; z: number }): void {
+    const c = this.doorCamera, p = eye.position, own = this.camera.position;
+    c.position.set(own.x - p.x, own.y + p.y - ledge.y, own.z + ledge.z - p.z);
+    c.quaternion.setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI).multiply(eye.quaternion);
+    c.fov = eye.fov; c.aspect = eye.aspect; c.view = eye.view ? { ...eye.view } : null;
+    c.updateProjectionMatrix(); c.updateMatrixWorld();
   }
 
   resize(w: number, h: number): void {

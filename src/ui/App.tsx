@@ -11,7 +11,7 @@ import { nearest } from '../game/skirmish';
 import type { Pay } from '../game/pay';
 import { byId, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
-import { Bridge } from './Bridge';
+import { Bridge, type Waiting } from './Bridge';
 import { Codes, artOf, nameOf, playOne } from './Codes';
 import { usedUp } from './rearm';
 import type { Stage } from '../scene/stage';
@@ -124,7 +124,7 @@ export function App() {
   const [game, setGame] = useState(() => lost ?? newGame());
   const [sheet, setSheet] = useState<'start' | 'paused' | 'codes' | 'shop' | 'debrief' | null>(lost ? (lost.debrief ? 'debrief' : 'paused') : 'start');
   /** The mini-game on its way is waiting for its room to be built. */
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useState<Waiting>(false);
   const [, redraw] = useState(0);
   const [flash, setFlash] = useState<{ kind: GameEvent; n: number }>({ kind: 'switch', n: 0 });
   const rack = useRef<RackHandle>(null);
@@ -504,7 +504,7 @@ export function App() {
 
   return (
     <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${game.homeward && trip === 'done' ? ' homeward' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
-      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onBuilt={built} />
+      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
@@ -630,9 +630,11 @@ export function App() {
       {trip === 'dropping' && clip.current && <DropView clip={clip.current} onDone={down} />}
       {trip === 'home' && <button type="button" className="home" autoFocus aria-label="Open the menu" onClick={() => setTrip('done')} />}
       {landed && (trip === 'home' || trip === 'done') && <div className="touchdown" aria-hidden="true" />}
-      <div className={`opening${opening && game.away ? ' on' : ''}`} role="status">
-        {opening && game.away && <OpeningCard id={practice.current ? played.current! : game.frank ? 'frank' : game.lift ? 'lift' : game.rearm ? 'rearm' : pick!.pickedId} why={game.lift ? 'Four coming up' : game.rearm && usedUp(game.rearm.spent)} />}
+      <div className={`opening${opening === true && game.away ? ' on' : ''}`} role="status">
+        {opening === true && game.away && <OpeningCard id={practice.current ? played.current! : game.frank ? 'frank' : game.rearm ? 'rearm' : pick!.pickedId} why={game.rearm && usedUp(game.rearm.spent)} />}
       </div>
+      {game.lift && opening === 'dock' && <DockView onSkip={() => { if (stage) stage.skip = true; }} />}
+      <div className={`blackout${game.lift && opening === 'dark' ? ' on' : ''}`} aria-hidden="true" />
       <Captions />
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
@@ -665,6 +667,16 @@ export function App() {
         </div>
       )}
     </main>
+  );
+}
+
+/** The ship from outside, while Frank docks and the hangar is being built. A tap goes on, as soon as there is something to go to. */
+function DockView({ onSkip }: { onSkip: () => void }) {
+  const [asked, setAsked] = useState(false);
+  return (
+    <button type="button" className="docking" aria-label="Frank is docking. Tap to go on" onClick={() => { setAsked(true); onSkip(); }}>
+      <b>Pelican-1 coming home</b><span>{asked ? 'Opening the hangar' : 'Four on board'}</span>
+    </button>
   );
 }
 

@@ -18,7 +18,7 @@ const WINDOW_Z = -12;
 /** Which crew screen shows the mini-games: the middle station's left one. */
 const MONITOR = 4;
 const ZOOM_SECONDS = 0.95;
-/** The Eagle's bay is behind you: you turn around in your seat and go back to the door that opens onto it. */
+/** The hangar is behind you, with the Eagle's bay and the lift: you turn around in your seat and go back to the door that opens onto it. */
 export const TURN_SECONDS = 1.9;
 const DOOR = { z: 9, half: 2.35, top: 4.35 }, EYE = 2.05;
 /** Where you end up, at the edge of the bay. Stage lays the bay out from here. */
@@ -452,7 +452,7 @@ export class BridgeScene {
     for (const s of [-1, 1]) tape(3.1, 0.17, s * (half + 0.24), 1.6, z - 0.395, Math.PI / 2);
     tape(2.3, 0.17, 0, top + 0.24, z - 0.395);
     tape(half * 2 - 0.2, 0.42, 0, 0.026, z - 0.72).rotation.set(-Math.PI / 2, 0, 0);
-    const sign = stencil('EAGLE BAY', 1.7, 0.34, '#f2dfa0'); sign.position.set(0, top + 0.62, z - 0.4); sign.rotation.y = Math.PI; scene.add(sign);
+    const sign = stencil('HANGAR BAY', 1.86, 0.34, '#f2dfa0'); sign.position.set(0, top + 0.62, z - 0.4); sign.rotation.y = Math.PI; scene.add(sign);
     for (const s of [-1, 1]) box(0.34, 0.12, 0.08, warm, s * 1.25, top + 0.62, z - 0.42);
     // The two halves of the door slide into the wall.
     for (const s of [-1, 1]) {

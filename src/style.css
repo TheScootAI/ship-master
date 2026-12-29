@@ -259,6 +259,11 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .opening b { font-size: 27px; line-height: 1.1; color: var(--bone); } .opening span { font-size: 17px; color: var(--lit); }
 @keyframes dial { to { transform: rotate(360deg); } } @keyframes lamp { from { opacity: .55; } }
 
+/* The ship from outside, while Frank docks. What there is to read stays small, over the planet. */
+.console > .blackout { position: fixed; inset: 0; z-index: 5; background: #000; pointer-events: none; opacity: 0; transition: opacity .5s ease-out; } .console > .blackout.on { opacity: 1; transition: opacity .32s ease-in; }
+.console > .docking { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; padding: 0 20px calc(34px + env(safe-area-inset-bottom)); border: 0; border-radius: 0; background: none; box-shadow: none; text-align: center; text-shadow: 0 1px 7px #000, 0 0 2px #000; animation: docking .7s .5s both; -webkit-tap-highlight-color: transparent; }
+.docking b { font-size: 25px; line-height: 1.1; color: var(--bone); } .docking span { font-size: 17px; color: var(--lit); } @keyframes docking { from { opacity: 0; } }
+
 /* The gunship monitor. The bridge camera closes in on it while the desk drops away. */
 .console > header, .console > nav, .console > .window, .console > .deck, .console > .readout, .console > .rack, .console > .pad, .console > .tally { transition: opacity .3s, transform .45s, visibility .45s; }
 .away > header, .away > nav, .away > .window, .away > .deck, .away > .readout, .away > .rack, .away > .pad, .away > .tally { opacity: 0; visibility: hidden; transform: translateY(40px); }
