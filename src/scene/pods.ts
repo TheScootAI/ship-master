@@ -45,10 +45,6 @@ const HALO = (() => { const n = 64, d = new Uint8Array(n * n * 4).fill(255), t =
 interface Pod { mark: PodMark; body: T.Mesh; hot: T.UniformNode<'float', number>; heat: T.Sprite; flame: T.Sprite; puffs: T.InstancedMesh; foot: T.Vector3; from: T.Vector3; to: T.Vector3; far: number }
 interface Landing { age: number; flash: T.Sprite; ring: T.Mesh<T.RingGeometry, T.MeshBasicMaterial>; dust: T.Sprite[]; dirs: number[] }
 
-/** The four of a new squad, this many seconds after the button: side by side across the windows, each straight down to the planet, one a little after the other. */
-export const squadPods = (seconds: number): PodMark[] =>
-  ([[0.02, 0], [0.34, 0.36], [0.63, 0.66], [0.98, 1.04]] as const).map(([x, late], i) => ({ id: -1 - i, color: 'yellow' as const, x, fall: (seconds - late) / 3.2, straight: true })).filter((q) => q.fall >= 0 && q.fall < 1);
-
 /** Supply pods: out of the hatch overhead, past the windows, down the beam, and onto the ground. */
 export class Pods {
   readonly group = new T.Group();

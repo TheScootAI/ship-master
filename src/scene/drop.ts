@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { Fn, cameraPosition, float, instanceColor, mix, normalWorld, positionGeometry, positionLocal, positionView, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
-import { LANDING } from '../game/squad';
+import { LANDING, launchOrder } from '../game/squad';
 import { SLOTS, destroyer } from './destroyer';
 import { EMPTY, SUN_SHIP, TURN, alt, clock, deck, dim, empty, fiery, fires, gone, heavens, jetGlow, named, nebula, noise, paintWorld, plated, shine, shipPaint, sun, world } from './heavens';
 import { Comet, HINGE, brake, lid, podShape } from './hellpod';
@@ -193,6 +193,7 @@ export class Drop {
   private hull!: T.Mesh;
   private wing!: T.Mesh;
   private falling: Comet[] = [];
+  private order = launchOrder(); // the page shows this only once
   private dust: T.Mesh[] = [];
   private shade: T.Texture | null = null;
   private comets: Comet[] = [];
@@ -379,7 +380,7 @@ export class Drop {
     const first = LEAVES[0] - SHOTS.ship, down = smooth(first + 0.12, first + 1.75, t);
     this.camera.rotation.set(-1.02 * down + 0.02, 0.01 * Math.sin(t * 1.3), -0.17 * down);
     this.falling.forEach((c, i) => {
-      const s = t - (LEAVES[i] - SHOTS.ship), from = new T.Vector3(...SLOTS[i]).applyMatrix4(this.hull.matrixWorld), away = Math.max(0, s);
+      const s = t - (LEAVES[i] - SHOTS.ship), from = new T.Vector3(...SLOTS[this.order[i]]).applyMatrix4(this.hull.matrixWorld), away = Math.max(0, s);
       c.group.visible = s > 0;
       c.group.position.set(from.x, from.y - 0.2 - 13 * away - 6 * away * away, from.z); // straight down, each on its own line
       c.group.scale.setScalar(0.3); c.heat.value = smooth(0, 0.5, s);

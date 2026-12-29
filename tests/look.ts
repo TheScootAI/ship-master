@@ -57,7 +57,7 @@ import { BastionRun, BreakthroughRun, MaelstromRun, EmancipatorRun, FrvRun, Inci
 import { gunner, deliver, pilot } from './pilot';
 import { tuneIn } from './tuner';
 import { CARGO, DOGS, MINE_PODS, type CargoId, type DogId, type DifficultyId, type MineKind, type MortarKind } from '../src/game/config';
-import { squadPods } from '../src/scene/pods';
+import { launchOrder, squadPods } from '../src/game/squad';
 import { Stage } from '../src/scene/stage';
 import { FrankRun } from '../src/game/frank';
 import { WireRun } from '../src/game/wire';
@@ -199,8 +199,9 @@ async function shoot(s: Shot): Promise<string[]> {
   }
   if (s.strike === 'squad') { // the pods of a new mission from your seat. The level is the biome here
     const shots: string[] = [], frame = () => new Promise(requestAnimationFrame);
+    const order = launchOrder();
     stage.room.visit(s.level); stage.draw(0, true, false, null); await frame();
-    for (const t of s.times) { stage.room.setPods(squadPods(t), true); stage.draw(0, true, false, null); await frame(); stage.draw(0, true, false, null); shots.push(canvas.toDataURL('image/png')); }
+    for (const t of s.times) { stage.room.setPods(squadPods(t, order), true); stage.draw(0, true, false, null); await frame(); stage.draw(0, true, false, null); shots.push(canvas.toDataURL('image/png')); }
     return shots;
   }
   if (s.strike === 'drop') { // the level is the biome here

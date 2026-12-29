@@ -5,6 +5,14 @@ const place = (names: readonly string[]): Mate[] => names.map((name, i) => ({ na
 /** Four of the divers, anyone, in any order. */
 export const draw = (random: () => number = Math.random): string[] => [...SQUAD].map((name) => ({ name, at: random() })).sort((a, b) => a.at - b.at).slice(0, 4).map((d) => d.name);
 
+/** The spots that the four pods leave from, in the order in which they go: any order, new for every launch. */
+export const launchOrder = (random: () => number = Math.random): number[] => [0, 1, 2, 3].map((spot) => ({ spot, at: random() })).sort((a, b) => a.at - b.at).map((s) => s.spot);
+
+const SPOTS = [0.02, 0.34, 0.63, 0.98], LATE = [0, 0.36, 0.66, 1.04];
+/** The four of a new squad, this many seconds after the button: side by side across the windows, each straight down to the planet, one a little after the other. `order` is which spot goes when. */
+export const squadPods = (seconds: number, order: readonly number[]) =>
+  order.map((spot, i) => ({ id: -1 - i, color: 'yellow' as const, x: SPOTS[spot], fall: (seconds - LATE[i]) / 3.2, straight: true })).filter((q) => q.fall >= 0 && q.fall < 1);
+
 /** What your ship is called. It is painted on her deck. */
 export const SHIP = 'SES Fist of Liberty';
 

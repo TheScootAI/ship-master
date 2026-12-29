@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Game } from '../game/game';
 import { byId } from '../game/stratagems';
 import { LiftRun } from '../game/lift';
-import { squadPods } from '../scene/pods';
+import { launchOrder, squadPods } from '../game/squad';
 import { Stage, placesFor, type Place } from '../scene/stage';
 
 const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at 30 frames a second
@@ -59,7 +59,7 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, warmAt = Infinity, warming: { from: number; frames: number } | null = null, made: string | null = null;
+      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, order: number[] = [], warmAt = Infinity, warming: { from: number; frames: number } | null = null, made: string | null = null;
       const cold: Place[] = [...(live.current.early ? ['drop' as const] : [])], rooms = cold.length + 1; // built before it is needed. The other places wait until you go there: all of them together are more than a phone can hold
       const layout = () => {
         const v = view.current!.getBoundingClientRect();
@@ -135,8 +135,8 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
           ...(g.pickup && g.pickup.phase !== 'code' ? [{ id: -9, beam: 'yellow' as const, x: 0.5, active: true }] : []),
           ...g.drops.map((d) => ({ id: d.requestId + g.seed, beam: d.beam, x: d.x, active: true })),
         ]);
-        if (!four) fourAt = 0; else fourAt ||= now;
-        const next = four ? squadPods((now - fourAt) / 1000) : [];
+        if (!four) fourAt = 0; else if (!fourAt) { fourAt = now; order = launchOrder(); }
+        const next = four ? squadPods((now - fourAt) / 1000, order) : [];
         s.room.setPods([...next, ...g.drops.map((d) => ({
           id: d.requestId + g.seed, color: byId.get(d.stratagemId)!.pod!, x: d.x, fall: (g.seconds - d.launchedAt) / (d.landsAt - d.launchedAt),
         }))], still);
