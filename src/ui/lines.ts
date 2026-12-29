@@ -276,8 +276,6 @@ export const LINES = {
   },
 };
 export type Cast = keyof typeof LINES;
-/** Not recorded yet: these are only captions. Take them off the list once src/voices has them. */
-export const UNRECORDED = new Set(['ship-mortar', 'ship-emsmortar', 'ship-sheetfull', 'ship-sheethalf', 'crew-sheetgo', 'crew-sheetclonk', 'crew-sheetbang', 'crew-sheetzap', 'crew-sheetjunk', 'crew-sheetchief', 'crew-sheetsaved', 'crew-sheetsplat']);
 /** Which recordings belong to which diver. */
 export const CAST: Record<string, keyof typeof DIVERS> = { Axeboy: 'axeboy', Almo: 'almo', UncleBob: 'unclebob', Ballgame68: 'ballgame', 'Firo-Argent': 'firo', Fibi: 'fibi' };
 export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Argent', fibi: 'Fibi', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1', frank: 'Pelican-1', gary: 'Gary' };

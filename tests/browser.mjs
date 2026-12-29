@@ -608,6 +608,44 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   await page.context().close();
 }
 
+// 2b. Starting over, from the end of the Codes screen: asks first, and leaves nothing behind but the sound and the time limits.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('reset') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true, browser, 'veteran', { slips: 1240, mission: 4, open: 5, owned: ['gatling', 'strafing'], mute: true, best: { standard: 9 }, copies: { Almo: 7 }, ships: 3 });
+  const kept = () => page.evaluate(() => [localStorage.getItem('ship-master'), localStorage.getItem('ship-master-shift')]);
+  await page.locator('.begin').tap(); // with a mission on
+  await page.waitForFunction(() => document.querySelector('.requests'));
+  await page.locator(`.key.${(await page.code())[0]}`).tap();
+  await page.waitForFunction(() => document.querySelectorAll('.readout .in').length === 1);
+  await page.locator('header button', { hasText: 'Codes' }).tap();
+  const before = await kept();
+  assert.ok(before[1], 'no mission to lose');
+  await page.evaluate(() => { const l = document.querySelector('.shelf'); l.scrollTop = l.scrollHeight; });
+  await page.screenshot({ path: `${shots}reset-${w}x${h}.png` });
+  const at = await page.locator('[data-reset]').boundingBox(), twice = () => page.touchscreen.tap(at.x + at.width * 0.75, at.y + at.height / 2);
+  await twice(); await twice(); // a double tap does not get past the question
+  await page.waitForSelector('.really');
+  assert.deepEqual(await kept(), before, 'a double tap threw everything away');
+  await page.waitForSelector('[data-wipe]:not(:disabled)');
+  const text = await page.locator('.really p').innerText();
+  assert.match(text, /1,240 slips, the 2 stratagems you bought, missions up to level 5 and the mission you are on/);
+  assert.ok(await page.evaluate(() => { const b = document.querySelector('[data-wipe]').getBoundingClientRect(), l = document.querySelector('.shelf').getBoundingClientRect(); return b.bottom <= l.bottom + 1 && b.height >= 44; }), 'the question is out of sight');
+  await page.screenshot({ path: `${shots}reset-${w}x${h}-sure.png` });
+  await page.locator('[data-keep]').tap();
+  await page.waitForSelector('[data-reset]');
+  assert.deepEqual(await kept(), before, 'keeping it changed something');
+  await page.locator('[data-reset]').tap();
+  await Promise.all([page.waitForEvent('load'), page.locator('[data-wipe]').tap()]);
+  await page.jump();
+  const [saved, shift] = await kept(), now = JSON.parse(saved);
+  assert.deepEqual([shift, now.slips, now.open, now.mission, now.owned, now.copies, now.ships, now.best], [null, 0, 1, 1, [], {}, 1, {}]);
+  assert.deepEqual([now.mute, now.level], [true, 'veteran'], 'the settings went too');
+  assert.match(await page.locator('.pick b').innerText(), /1/);
+  await page.screenshot({ path: `${shots}reset-${w}x${h}-after.png` });
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  reset ${w}x${h}: asked first, then a new player with a ship of their own`);
+  await page.context().close();
+}
+
 // 3. The laser: steer it, pause it, burn things, come back.
 const laser = [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filter(() => run('laser'));
 for (const [w, h, touch] of laser) {
