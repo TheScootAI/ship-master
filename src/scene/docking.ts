@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { Fn, float, mix, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mottle } from './daylight';
 import { MOUTH } from './destroyer';
-import { fiery, orbit, plated } from './heavens';
+import { fiery, orbit, plated, shipShade } from './heavens';
 import { Pelican } from './pelican';
 import { smooth } from './planet';
 
@@ -61,8 +61,7 @@ export class Docking {
     const { scene, sky, craft } = this, ship = sky.hull();
     sky.dome.rotation.y = Math.PI; // its seam is behind you
     scene.add(sky.dome, ship, craft.group);
-    const paint = new T.MeshBasicNodeMaterial(); paint.fragmentNode = plated(SUN, { size: 5 });
-    craft.group.traverse((o) => { if (o instanceof T.Mesh && o.geometry.getAttribute('skin')) o.material = paint; });
+    craft.dress((near) => { const m = new T.MeshBasicNodeMaterial(); m.fragmentNode = plated(SUN, { size: 5, near, shade: shipShade(SUN), at: positionWorld }); return m; }); // the ship throws its shadow on him too
     craft.group.scale.setScalar(SMALL);
 
     // The door: it rolls down in front of the light, so that is all you see of what is behind it.

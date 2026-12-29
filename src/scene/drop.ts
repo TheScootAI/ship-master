@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, cameraPosition, float, instanceColor, mix, normalWorld, positionLocal, positionView, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, cameraPosition, float, instanceColor, mix, normalWorld, positionGeometry, positionLocal, positionView, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
 import { LANDING } from '../game/squad';
@@ -40,32 +40,47 @@ function heightAt(x: number, z: number): number {
 }
 const HOME = heightAt(0, 0);
 
+/** A broken boulder: a ball with flat pieces split off it, all the way around, and rough on what is left. */
+function boulder(seed: number): T.BufferGeometry {
+  const r = new Rng(seed), g = mergeVertices(new T.IcosahedronGeometry(1, 4).deleteAttribute('uv').deleteAttribute('normal')), p = g.attributes.position, v = new T.Vector3(), cuts = Array.from({ length: 13 }, () => ({ n: new T.Vector3(r.next() - 0.5, (r.next() - 0.5) * 0.9, r.next() - 0.5).normalize(), d: 0.6 + r.next() * 0.28 }));
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    for (const { n, d } of cuts) { const over = v.dot(n) - d; if (over > 0) v.addScaledVector(n, -over * 0.96); }
+    const k = 1 + 0.035 * Math.sin(v.x * 11 + v.z * 7 + seed) * Math.sin(v.y * 13 + v.x * 5) + 0.018 * Math.sin(v.y * 31 + v.z * 19);
+    p.setXYZ(i, v.x * k, v.y * k, v.z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /** The ground from straight above, in the planet's colors, with the pods' fire on it. */
 const flare = { power: uniform(0), near: uniform(0) };
 const DUSK = new T.Vector3(-0.8, 0.4, -0.5).normalize();
-const soil = Fn(() => {
+const soil = (shade: T.Texture, stone = false) => Fn(() => {
   const at = positionWorld.xz, turn = (c: number, s: number) => vec2(at.x.mul(c).sub(at.y.mul(s)), at.x.mul(s).add(at.y.mul(c)));
-  const wide = noise(turn(0.8, 0.6).div(530)), mid = noise(turn(0.28, 0.96).div(131)), fine = noise(turn(0.96, -0.28).div(29)), grit = noise(turn(0.6, -0.8).div(6.7)), dirt = noise(at.div(1.7));
+  const wide = noise(turn(0.8, 0.6).div(530)), mid = noise(turn(0.28, 0.96).div(131)), fine = noise(turn(0.96, -0.28).div(29)), grit = noise(turn(0.6, -0.8).div(6.7)), dirt = noise(at.div(1.7)), sand = noise(turn(0.8, -0.6).div(0.47));
   const dry = smoothstep(0.4, 0.62, wide.r.mul(0.5).add(mid.g.mul(0.3)).add(fine.r.mul(0.2)));
-  const lumps = mid.b.sub(0.5).mul(1.2).add(fine.b.sub(0.5).mul(1.3)).add(grit.b.sub(0.5).mul(1.4)).add(dirt.b.sub(0.5).mul(1.1)).add(1).clamp(0.12, 2.1);
+  const lumps = mid.b.sub(0.5).mul(1.2).add(fine.b.sub(0.5).mul(1.3)).add(grit.b.sub(0.5).mul(1.4)).add(dirt.b.sub(0.5).mul(1.2)).add(sand.b.sub(0.5).mul(1.1)).add(1).clamp(0.12, 2.2), open = smoothstep(INNER / 2, INNER / 2 - 12, at.x.abs().max(at.y.abs()));
   const key = normalWorld.dot(vec3(DUSK.x, DUSK.y, DUSK.z)).max(0), steep = smoothstep(0.05, 0.3, normalWorld.y.oneMinus());
-  const base = mix(mix(world.low, world.high, dry), world.high.mul(0.6).add(0.05), steep).mul(grit.r.mul(0.5).add(fine.g.mul(0.4)).add(0.5)).mul(dim);
+  const base = mix(mix(world.low, world.high, dry), world.high.mul(0.6).add(0.05), steep).mul(grit.r.mul(0.5).add(fine.g.mul(0.4)).add(dirt.g.mul(0.35)).add(0.33)).mul(dim);
+  // What the low sun leaves in the dark: hollows, and long shadows behind the stones. A stone is darkest where it stands on the ground, and has layers in it.
+  const lee = mix(float(1), texture(shade, at.div(INNER).add(0.5)).r, open), foot = stone ? smoothstep(-0.75, 0.25, positionGeometry.y).mul(0.75).add(0.25).mul(noise(vec2(positionGeometry.y.mul(0.9).add(positionGeometry.x.mul(0.12)), 0.3)).g.mul(0.9).add(0.55)) : lee.mul(0.45).add(0.55);
   const lava = world.low.mul(world.lava).mul(smoothstep(0.42, 0.34, mid.g.mul(0.6).add(fine.r.mul(0.4)))).mul(3);
   const off = at.length(), hot = vec3(2.6, 0.72, 0.11).mul(flare.power).div(off.mul(off).mul(0.035).add(1)).mul(flare.near);
-  const lit = base.mul(vec3(1.75, 1.45, 1.15).mul(key).mul(lumps).add(world.air.mul(lumps.mul(0.3).add(0.1))).add(0.02).add(hot.mul(lumps))).add(lava);
+  const lit = base.mul(vec3(2.5, 1.95, 1.4).mul(key).mul(lumps).mul(stone ? float(1) : lee).add(world.air.mul(lumps.mul(0.3).add(0.1)).mul(foot)).add(0.02).add(hot.mul(lumps).mul(foot))).add(lava);
   return vec4(mix(lit, world.air.mul(0.2).add(0.006), positionView.length().mul(-0.00135).exp().oneMinus()), 1);
-});
+})();
 
-/** Light and smoke that stream past a falling pod, from the middle of a round card. */
+/** Smoke that streams up past a falling pod and the light of its flames in it, from the middle of a round card: gusts of every width and length, never two alike. */
 function rays(seed: number, brake: T.UniformNode<'float', number>): T.MeshBasicNodeMaterial {
   const m = fiery(new T.MeshBasicNodeMaterial());
   m.fragmentNode = Fn(() => {
-    const q = uv().sub(0.5).mul(2), r = q.length(), way = q.div(r.max(0.001));
-    const beams = noise(way.mul(0.34).add(seed).add(time.mul(0.045))).r.mul(0.6).add(noise(way.mul(0.9).sub(time.mul(0.07)).add(seed)).g.mul(0.4)), puff = noise(way.mul(0.4).add(vec2(r.mul(-0.5).add(time.mul(0.8)), seed))).g;
-    const shaft = smoothstep(0.43, 0.7, beams).mul(r.mul(-2.6).exp()).mul(smoothstep(1, 0.5, r)), core = r.mul(-7.5).exp();
-    const orange = vec3(1.05, 0.38, 0.055).mul(shaft.mul(1.1).add(core.mul(1.5))), pale = vec3(0.2, 0.205, 0.19).mul(shaft).mul(puff.add(0.4));
-    const c = mix(orange.mul(1.2), orange.mul(0.55).add(pale.mul(1.5)), brake);
-    return vec4(c, shaft.mul(0.25));
+    const q = uv().sub(0.5).mul(2), r = q.length(), way = q.div(r.max(0.001)), run = time.mul(0.9);
+    // Streaks lie along the way out: noise that is stretched a lot from the middle outward, and hardly turns.
+    const gust = noise(way.mul(0.21).add(seed).add(time.mul(0.03))).r, wide = noise(way.mul(0.52).add(vec2(r.mul(0.16).sub(run.mul(0.22)), seed))).g, thin = noise(way.mul(1.35).add(vec2(seed * 3, r.mul(0.3).sub(run.mul(0.5))))).r, curl = noise(way.mul(0.8).add(vec2(seed, r.mul(0.7).sub(run.mul(0.6))))).g;
+    const long = gust.sub(0.3).mul(3.2).clamp(0.25, 1.7), body = wide.mul(0.55).add(thin.mul(0.25)).add(curl.mul(0.4)), shaft = smoothstep(0.44, 0.86, body).mul(r.div(long).mul(-2.7).exp()).mul(smoothstep(1, 0.45, r)), core = r.mul(-7.5).exp();
+    const orange = vec3(1.05, 0.38, 0.055).mul(shaft.mul(1.3).add(core.mul(1.4))), smoke = mix(vec3(0.75, 0.29, 0.07), world.high.mul(dim).mul(0.55).add(world.air.mul(0.28)).add(0.045), smoothstep(0.05, 0.5, r)).mul(shaft).mul(curl.mul(1.1).add(0.35));
+    return vec4(mix(orange.mul(1.2), orange.mul(0.42).add(smoke.mul(1.7)), brake), shaft.mul(mix(float(0.2), float(0.6), brake)).clamp(0, 0.8));
   })();
   return m;
 }
@@ -107,10 +122,10 @@ function bank(map: T.Texture, i: number): T.MeshBasicNodeMaterial {
   m.fragmentNode = Fn(() => {
     const at = vec2(uv().x, uv().y.oneMinus()), curl = noise(at.mul(vec2(9, 4.5)).add(i * 0.37)).rg.sub(0.5).mul(0.011).add(noise(at.mul(vec2(26, 13)).sub(clock.mul(0.004))).rg.sub(0.5).mul(0.004)), q = texture(map, at.add(curl)), fray = noise(at.mul(vec2(34, 17)).add(i)).r;
     const away = beyond(), near = away.mul(-2.6).exp(), key = q.r.pow(1.7), silver = q.g.pow(1.55);
-    const shade = mix(world.air, world.cloud, 0.45).mul(q.b.mul(0.62).add(0.12)), white = mix(world.cloud, vec3(1, 0.96, 0.9), 0.62);
-    const lit = shade.add(white.mul(key).mul(0.72)).add(white.mul(silver).mul(near.mul(1.5).add(0.18))).add(vec3(3.4, 3.1, 2.7).mul(silver.pow(2.5)).mul(near.pow(5))), far = mix(world.air.mul(0.75).add(0.12), vec3(1.25, 1.2, 1.1), near.pow(1.5).mul(0.7));
+    const shade = mix(world.air, world.cloud, 0.45).mul(q.b.mul(0.5).add(0.07)), white = mix(world.cloud, vec3(1, 0.96, 0.9), 0.62);
+    const lit = shade.add(white.mul(key).mul(0.95)).add(white.mul(silver).mul(near.mul(1.9).add(0.3))).add(vec3(4.4, 3.9, 3.2).mul(silver.pow(2.2)).mul(near.pow(4))), far = mix(world.air.mul(0.75).add(0.12), vec3(1.25, 1.2, 1.1), near.pow(1.5).mul(0.7));
     const thick = smoothstep(0.1, 0.62, q.a.sub(fray.mul(0.17).mul(q.a.oneMinus().add(0.25))));
-    return vec4(mix(lit, far, 0.42 - i * 0.09), thick.mul(deck.mul(1.6).min(1)));
+    return vec4(mix(lit, far, 0.26 - i * 0.07), thick.mul(deck.mul(1.6).min(1)));
   })();
   return m;
 }
@@ -120,7 +135,7 @@ function vapor(seed: number, much: Float): T.MeshBasicNodeMaterial {
   m.fragmentNode = Fn(() => {
     const thick = (q: Vec2) => { const n = noise(q.mul(0.5).add(seed)).r.mul(0.5).add(noise(q.mul(1.4).add(seed * 2)).g.mul(0.32)).add(noise(q.mul(4.3).add(seed * 3)).r.mul(0.18)); return smoothstep(0.52, 0.02, q.length().add(n.oneMinus().mul(0.86)).sub(0.32)); };
     const q = uv().sub(0.5), here = thick(q), toward = thick(q.add(vec2(0.035, 0.05))), near = beyond().mul(-2.2).exp(), open = toward.mul(-1.9).exp();
-    const white = mix(world.cloud, vec3(1, 0.97, 0.92), 0.6), c = mix(world.air, world.cloud, 0.5).mul(0.4).add(white.mul(open.mul(near.mul(1.5).add(0.55)))).add(here.sub(toward).mul(0.8).max(0).mul(white));
+    const white = mix(world.cloud, vec3(1, 0.97, 0.92), 0.6), c = mix(world.air, world.cloud, 0.5).mul(0.4).add(white.mul(open.mul(near.mul(2.1).add(0.6)))).add(here.sub(toward).mul(0.8).max(0).mul(white));
     return vec4(c, here.mul(much).clamp(0, 1));
   })();
   return m;
@@ -242,7 +257,9 @@ export class Drop {
 
   private buildLand(): void {
     const dirt = new T.MeshBasicNodeMaterial(), { land } = this;
-    dirt.fragmentNode = soil();
+    // Shadows for the middle of the place, painted once: the hills first, and then behind every stone.
+    const S = 512, paper = document.createElement('canvas'), pen = paper.getContext('2d')!, shade = new T.CanvasTexture(paper), px = S / INNER; paper.width = paper.height = S; shade.flipY = false; shade.generateMipmaps = true;
+    const stone = new T.MeshBasicNodeMaterial(); dirt.fragmentNode = soil(shade); stone.fragmentNode = soil(shade, true);
     const patch = (size: number, n: number, sink: (d: number) => number) => {
       const g = new T.PlaneGeometry(size, size, n, n).rotateX(-Math.PI / 2), p = g.attributes.position;
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, heightAt(x, z) - HOME - sink(Math.max(Math.abs(x), Math.abs(z)))); }
@@ -250,16 +267,26 @@ export class Drop {
       return g;
     };
     land.add(new T.Mesh(mergeGeometries([patch(SIZE, 170, (d) => (d < INNER / 2 - 11 ? 8 : 0)), patch(INNER, 130, (d) => 1.4 * smooth(INNER / 2 - 45, INNER / 2, d))])!, dirt));
-    // Boulders, and what the bots have put here.
-    const r = new Rng(515), o = new T.Object3D(), ball = mergeVertices(new T.IcosahedronGeometry(1, 4).deleteAttribute('uv').deleteAttribute('normal')), bp = ball.attributes.position, v = new T.Vector3();
-    for (let i = 0; i < bp.count; i++) { v.fromBufferAttribute(bp, i); const k = 0.84 + 0.24 * Math.sin(v.x * 3.1 + v.y * 2) * Math.cos(v.z * 2.7 - v.y) - 0.2 * Math.abs(Math.sin(v.x * 4.2 + v.z * 3.1 + v.y)) + 0.05 * Math.sin(v.x * 13 + v.z * 11); bp.setXYZ(i, v.x * k, v.y * k * 0.8, v.z * k); }
-    ball.computeVertexNormals();
-    const rock = new T.InstancedMesh(ball, dirt, 420);
-    for (let i = 0; i < 420; i++) {
-      const a = r.next() * 6.283, far = 4.5 + r.next() ** 2.2 * 420, x = Math.cos(a) * far, z = Math.sin(a) * far, s = (0.25 + r.next() ** 4 * 5) * (0.7 + far / 240);
-      o.position.set(x, heightAt(x, z) - HOME + s * 0.05, z); o.rotation.set(r.next() * 6, r.next() * 6, r.next() * 6); o.scale.set(s, s * (0.6 + r.next() * 0.6), s * (0.7 + r.next() * 0.6)); o.updateMatrix(); rock.setMatrixAt(i, o.matrix);
+    {
+      const n = 96, cell = INNER / n, hills = Array.from({ length: (n + 1) ** 2 }, (_, i) => heightAt((i % (n + 1)) * cell - INNER / 2, Math.floor(i / (n + 1)) * cell - INNER / 2)), rise = DUSK.y / Math.hypot(DUSK.x, DUSK.z), wx = DUSK.x / Math.hypot(DUSK.x, DUSK.z), wz = DUSK.z / Math.hypot(DUSK.x, DUSK.z), small = document.createElement('canvas'), g = small.getContext('2d')!, d = new ImageData(n, n); small.width = small.height = n;
+      for (let i = 0; i < n * n; i++) { const x = i % n, y = Math.floor(i / n), h = hills[y * (n + 1) + x]; let lit = 1; for (let k = 1.5; k < 26; k *= 1.22) { const a = Math.round(x + wx * k), b = Math.round(y + wz * k); if (a < 0 || b < 0 || a > n || b > n) break; lit = Math.min(lit, 1 - Math.max(0, Math.min(1, (hills[b * (n + 1) + a] - h - k * cell * rise) / (0.5 + k * 0.12)))); } d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = 30 + 225 * lit; d.data[i * 4 + 3] = 255; }
+      g.putImageData(d, 0, 0); pen.imageSmoothingQuality = 'high'; pen.drawImage(small, 0, 0, S, S);
     }
-    land.add(rock);
+    const behind = (x: number, z: number, s: number) => { // dark right behind the stone, and softer further off
+      pen.save(); pen.translate((x + INNER / 2) * px, (z + INNER / 2) * px); pen.rotate(Math.atan2(-DUSK.z, -DUSK.x)); const long = s * 2.6 * px, wide = Math.max(1.2, s * 0.95 * px), q = pen.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, 'rgba(18,18,18,.95)'); q.addColorStop(0.55, 'rgba(18,18,18,.8)'); q.addColorStop(1, 'rgba(18,18,18,0)');
+      pen.translate(long * 0.38, 0); pen.scale(long * 0.72, wide); pen.fillStyle = q; pen.beginPath(); pen.arc(0, 0, 1, 0, 7); pen.fill(); pen.restore();
+    };
+    // Boulders, and what the bots have put here.
+    const r = new Rng(515), o = new T.Object3D();
+    for (const kind of [0, 1, 2]) {
+      const rock = new T.InstancedMesh(boulder(40 + kind), stone, 130); rock.frustumCulled = false;
+      for (let i = 0; i < 130; i++) {
+        const near = i % 5 > 2, a = r.next() * 6.283, far = 5.5 + r.next() ** 2.2 * 420, home = craters[6 + Math.floor(r.next() * 14)], x = near ? home.x + Math.cos(a) * home.r * (0.8 + r.next() * 0.9) : Math.cos(a) * far, z = near ? home.z + Math.sin(a) * home.r * (0.8 + r.next() * 0.9) : Math.sin(a) * far, off = Math.hypot(x, z); // many lie where a crater threw them
+        const s = off < 4.5 ? 0 : (0.18 + r.next() ** 5 * 4.6) * (0.7 + off / 240) * (near ? 0.62 : 1);
+        o.position.set(x, heightAt(x, z) - HOME - s * 0.22, z); o.rotation.set((r.next() - 0.5) * 0.7, r.next() * 6.283, (r.next() - 0.5) * 0.7); o.scale.set(s, s * (0.5 + r.next() * 0.45), s * (0.65 + r.next() * 0.6)); o.updateMatrix(); rock.setMatrixAt(i, o.matrix); if (s && Math.max(Math.abs(x), Math.abs(z)) < INNER / 2) behind(x, z, s);
+      }
+      land.add(rock);
+    }
     const STEEL: Skin = [0.05, 0.048, 0.05, 0.4], RUST: Skin = [0.13, 0.06, 0.035, 0.2], EYE: Skin = [1, 0.05, 0.02, 4];
     const post = join([block(STEEL, [9, 4, 6], [0, 1.6, 0], { top: [0.8, 0.8], cut: 0.6 }), block(RUST, [6.4, 0.5, 4], [0, 3.8, 0]), block(STEEL, [3, 1.6, 3], [0.8, 4.6, 0], { top: [0.7, 0.7] }), block(EYE, [4.6, 0.14, 0.24], [0, 4.1, 1.5], { cut: 0 }), block(EYE, [0.24, 0.14, 2.6], [-2.6, 4.1, 0], { cut: 0 }), tube(STEEL, 0.9, 5, [5.6, 2.4, 1.4], 'y', 0.7, 8), tube(EYE, 0.45, 0.12, [5.6, 4.96, 1.4], 'y', 0.45, 8), bar(RUST, [-4, 0.4, 3.4], [6, 0.4, 5.4], 0.7), bar(STEEL, [0.8, 5.2, 0.4], [1.6, 5.6, 4.4], 0.4)]);
     const iron = new T.MeshBasicNodeMaterial();
