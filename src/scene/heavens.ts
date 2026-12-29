@@ -79,11 +79,11 @@ export const heavens = Fn(() => {
 });
 
 /** How a painted thing is lit. `sunny` is how strong the sun is, `fire` how much light comes from flames under it, `size` how much of it one picture of plating covers, and `bump` how deep that is. `turned` is where the sun is as the thing itself sees it. */
-interface Plated { fire?: Float | number; sunny?: number; size?: number; bump?: number; near?: Crowd; shade?: Sunlit; at?: Vec3; copies?: boolean; /** Black from fire, 0 to 1. */ char?: Float; /** How bright its lamps and hot parts are. */ power?: Float; /** What it gives off itself. */ ember?: Vec3 }
+interface Plated { fire?: Float | number; sunny?: number; size?: number; bump?: number; /** How much of the plating is painted over, 0 to 1. */ calm?: number; near?: Crowd; shade?: Sunlit; at?: Vec3; copies?: boolean; /** Black from fire, 0 to 1. */ char?: Float; /** How bright its lamps and hot parts are. */ power?: Float; /** What it gives off itself. */ ember?: Vec3 }
 /** The ship, the pods, and what stands on the ground: painted plate in hard light, with the planet's shine from below and next to nothing from above. */
-export const plated = (toward: T.Vector3 | Vec3, { fire = 0, sunny = 1, size = 2.6, bump = 1, near, shade, at = positionLocal, copies = false, char, ember, power = float(1) }: Plated = {}) => Fn(() => {
+export const plated = (toward: T.Vector3 | Vec3, { fire = 0, sunny = 1, size = 2.6, bump = 1, calm = 0, near, shade, at = positionLocal, copies = false, char, ember, power = float(1) }: Plated = {}) => Fn(() => {
   const skin = attribute<'vec4'>('skin', 'vec4'), face = faced(), light = toward instanceof T.Vector3 ? vec3(toward.x, toward.y, toward.z) : toward, eye = cameraPosition.sub(positionWorld).normalize();
-  const k = plating(size, copies ? 0 : smoothstep(0.2, 0.1, skin.r.sub(skin.b)).mul(bump).mul(0.62)) /* narrow painted edges stay flat */, n = copies ? normalWorld : k.normal, glow = smoothstep(1.2, 1.6, skin.a), gloss = skin.a.min(1);
+  const k = plating(size, copies ? 0 : smoothstep(0.2, 0.1, skin.r.sub(skin.b)).mul(bump).mul(0.62), 1, calm) /* narrow painted edges stay flat */, n = copies ? normalWorld : k.normal, glow = smoothstep(1.2, 1.6, skin.a), gloss = skin.a.min(1);
   // Paint: sheets of it that aged apart, then plate by plate, then streaks and soot that run along, and bare metal on the edges.
   const sheet = noise(face.div(size * 3.1)).r, grime = noise(face.div(size).mul(vec2(0.55, 2.6)).add(0.3)).g, drip = noise(face.div(size).mul(vec2(3.7, 0.42))).r, speck = noise(face.div(size * 0.11)).g;
   const age = smoothstep(0.34, 0.66, sheet).mul(0.3).add(0.84), soot = smoothstep(0.46, 0.7, grime.mul(0.6).add(drip.mul(0.4))).mul(0.5).oneMinus();
