@@ -108,6 +108,12 @@ function lostShift(): Game | null {
   } catch { return null; }
 }
 
+/** Everything there was is gone, but not how you like it: the sound and the pace of the Codes screen. The page starts again, so nothing in memory can stay behind either. */
+function startOver({ mute, level }: Saved): void {
+  try { localStorage.removeItem(SHIFT); localStorage.setItem('ship-master', JSON.stringify({ mute, level })); } catch { /* private mode: nothing was kept */ }
+  location.reload();
+}
+
 /** A shift that has begun, so it is worth coming back to. */
 const underway = (g: Game) => g.stats.calls > 0 || g.active.workSeconds > 0;
 /** The next thing to do down there: never the same as the last time. */
@@ -655,7 +661,8 @@ export function App() {
               back={shift ? 'Done' : 'Back to the menu'} onBack={leaveCodes} onTry={rehearse} onBuy={buy} />
           ) : sheet === 'codes' ? (
             <Codes game={practice.current ? game : null} played={played.current} level={saved.level} purse={purse} canPlay={!!stage}
-              back={shift ? 'Back to the bridge' : 'Back to the menu'} onBack={leaveCodes} onPlay={rehearse} onLevel={(level) => setSaved((s) => ({ ...s, level }))} />
+              back={shift ? 'Back to the bridge' : 'Back to the menu'} onBack={leaveCodes} onPlay={rehearse} onLevel={(level) => setSaved((s) => ({ ...s, level }))}
+              progress={{ slips: purse, bought: saved.owned.length, level: saved.open, mission: !!shift }} onReset={() => startOver(saved)} />
           ) : (
             <div className="card">
               <div className="title"><h2>{sheet === 'start' ? 'Ship Master' : recovered ? 'Welcome back' : 'Paused'}</h2>
