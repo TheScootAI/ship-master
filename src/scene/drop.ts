@@ -24,7 +24,7 @@ const lerp = T.MathUtils.lerp;
 /** When each shot starts, in seconds. The first, `0`, is still on the bridge. */
 export const SHOTS = { ship: 1.9, burn: 4.75, brake: 9.4, fins: 10.9, hit: 12.9, dark: 13.7, end: 14.1 };
 /** When each of the four pods leaves the ship. */
-export const LEAVES = [2.7, 2.79, 2.9, 2.98];
+export const LEAVES = [2.7, 2.9, 3.07, 3.3];
 
 // The landing zone.
 const SIZE = 1700, INNER = 190;
