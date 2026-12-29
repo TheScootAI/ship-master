@@ -47,7 +47,7 @@ export function LiftView({ game, bay, paused, outside, onPause }: Props) {
     if (run.ready) { const who = bay.under(e.clientX, e.clientY); if (who !== null) run.poke(who); } else run.next();
   };
 
-  const run = game.lift, tale = run?.tale ?? null, line = run && tale ? telling(tale, run.seed + run.at, game.lastFlight?.waited ?? null) : '';
+  const run = game.lift, tale = run?.tale ?? null, line = run && tale ? telling(tale, run.seed + run.at).text : '';
   return (
     <div className="bench homecoming" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="The squad comes back on board" onPointerDown={tap} onContextMenu={(e) => e.preventDefault()}>
       <div className="names" ref={names} aria-hidden="true">{(run?.squad ?? []).map((name, i) => <b key={name} className={`p${i + 1}`}>{name}</b>)}</div>

@@ -1,31 +1,16 @@
 import type { Game } from '../game/game';
 import type { Pickup } from '../game/pickup';
 import { ArrowGlyph } from './ArrowGlyph';
-
-/** How each of them asks to go home. */
-export const PLEAS: Record<string, string> = {
-  Axeboy: 'We are done here. Get us out!',
-  Almo: 'All finished down here. Could we get a ride, please?',
-  UncleBob: 'Job’s done, and my knees want to go home.',
-  Ballgame68: 'That’s the ball game! Bring us home.',
-  'Firo-Argent': 'Objective complete. Sending our code.',
-  Fibi: 'Done and dusted! Come and get us.',
-};
-/** What Frank says when he picks up. He is never in a hurry. */
-export const EXCUSES = [
-  'Already? I just put the kettle on. On my way.',
-  'Right now? Let me finish this row. On my way.',
-  'Four seats, coming down. Three minutes. Maybe.',
-  'Pelican-1 here. I was not asleep. On my way.',
-];
+import { CAST } from './lines';
+import { line } from './mission';
 
 /** On the radio, over the windows: the squad, then you, and then Frank. */
 export function PickupTalk({ game, pickup }: { game: Game; pickup: Pickup }) {
   const { diver, phase, answered } = pickup, seat = game.mission.squad.indexOf(diver);
-  const [who, badge, kind, line] = answered ? ['Pelican-1', 'Frank', 'pilot', EXCUSES[game.seed % EXCUSES.length]]
+  const [who, badge, kind, text] = answered ? ['Pelican-1', 'Frank', 'pilot', line('frank', 'fetch', game.seed).text]
     : phase === 'calling' ? ['Ship Master', 'You', 'you', 'Frank, Ship Master here. Four to bring home.']
-    : [diver, `${diver[0]}${seat + 1}`, `p${seat + 1}`, phase === 'ready' ? 'Code is good. We are at the beacon!' : PLEAS[diver]];
-  return <p key={line} className={`onair ${kind}`} role="status"><b>{badge}</b><span><small>{who}</small>{line}</span></p>;
+    : [diver, `${diver[0]}${seat + 1}`, `p${seat + 1}`, line(CAST[diver], phase === 'ready' ? 'beacon' : 'home', 0).text];
+  return <p key={text} className={`onair ${kind}`} role="status"><b>{badge}</b><span><small>{who}</small>{text}</span></p>;
 }
 
 /** On the computer: the code, one arrow at a time as it comes in, and each lights up as you put it in. */
