@@ -161,15 +161,14 @@ export function comment(e: GameEvent, game: Game): void {
     case 'memory-bad': return say('ship', 'secret', Rank.Alert);
     case 'forgot-good': return say('ship', 'useful', Rank.Alert);
     case 'clone-done': return say('ship', { fine: 'woken', blank: 'patchy', knows: 'remembers' }[game.clone!.result.mind], Rank.Alert);
-    case 'lid-on': return game.pack!.box ? undefined : say('crew', 'fits', Rank.Talk, 0); // after the ship has said what it is
-    case 'pour': { const { box } = game.pack!; return box ? say('crew', 'fits', Rank.Talk, box) : undefined; }
-    case 'bonk': return say('crew', 'bonk', Rank.Alert);
-    case 'lid-pop': return say('crew', 'lidpop', Rank.Alert);
-    case 'box-shut': return game.pack!.done % 2 ? undefined : say('crew', 'shut'); // the next box has a line too
+    // The packer only talks over the first box, and then not again until the pod is shut: with four boxes it got too much.
+    case 'lid-on': return game.pack!.box ? undefined : say('crew', 'fits'); // after the ship has said what it is
+    case 'bonk': return game.pack!.box ? undefined : say('crew', 'bonk', Rank.Alert);
+    case 'lid-pop': return game.pack!.box ? undefined : say('crew', 'lidpop', Rank.Alert);
     case 'supplies-away': {
       const { stowaway, boxes } = game.pack!.result;
       if (stowaway) { say('crew', 'aboard', Rank.Alert); return say('ship', 'stowaway'); }
-      return say('ship', boxes < BOXES ? 'unpacked' : 'podded', Rank.Alert);
+      return boxes < BOXES ? say('ship', 'unpacked', Rank.Alert) : say('crew', 'shut', Rank.Alert);
     }
     case 'race-lamp': return !current && game.race!.time < 1.5 ? say('crew', 'racego', Rank.Alert, 1) : undefined; // its "Go!" is right on time
     case 'race-go': return current ? undefined : say('crew', 'racego', Rank.Alert, 0);
