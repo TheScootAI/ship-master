@@ -640,6 +640,12 @@ for (const [w, h] of [[390, 763], [320, 568], [440, 860]].filter(([w]) => run('l
   await page.waitForSelector('.lesson[data-step=find]');
   await page.waitForFunction((i) => { const b = document.querySelector(`[data-id=${i}] .face`).getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 12; }, first); // it comes to the middle by itself
   await wait(200);
+  await page.evaluate((i) => document.querySelector(`.tile:not([data-id=${i}]) .face`).scrollIntoView({ inline: 'center', behavior: 'instant' }), first); await wait(200);
+  await page.locator(`.tile:not([data-id=${first}]) .face`).first().tap(); // the wrong tile: only the error, and then the same step again
+  await page.waitForSelector('.crashed .error'); assert.equal(await page.locator('.lesson').count(), 0); await page.screenshot({ path: `${name}-error.png` });
+  await card('find', /Find the matching stratagem/); assert.equal(await next(), first);
+  await page.waitForFunction((i) => { const b = document.querySelector(`[data-id=${i}] .face`).getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 12; }, first);
+  await wait(200); await page.screenshot({ path: `${name}-again.png` });
   await page.locator(`[data-id=${first}] .face`).tap();
   await card('skip', /Recognize this code[^]*Skip the arrows/);
   assert.equal(await taught(), 1);
