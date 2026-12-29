@@ -63,7 +63,7 @@ import { WireRun } from '../src/game/wire';
 import { drive, mind } from './drive';
 import { Hand } from './wire';
 
-interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'rearm' | 'wire' | MineKind | 'clone' | 'pack' | 'pedal' | 'stink' | 'stash' | 'flyby' | 'core' | 'fluid' | 'spin' | 'fold' | 'fling' | MortarKind | DogId | 'confetti' | 'frank' | 'lift' | 'dock' | 'drop'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; /** When the shell of confetti goes, in parts of the green. */ at?: number; /** Eagle-1 does nothing else. */ only?: Figure; after?: boolean; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'rearm' | 'wire' | MineKind | 'clone' | 'pack' | 'pedal' | 'stink' | 'stash' | 'flyby' | 'core' | 'fluid' | 'spin' | 'fold' | 'fling' | MortarKind | DogId | 'confetti' | 'frank' | 'lift' | 'dock' | 'drop' | 'bridge'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; /** When the shell of confetti goes, in parts of the green. */ at?: number; /** Eagle-1 does nothing else. */ only?: Figure; after?: boolean; leave?: boolean }
 
 let stage: Stage | null = null;
 let mood: Shot['steer'] = 'auto';
@@ -186,6 +186,13 @@ async function shoot(s: Shot): Promise<string[]> {
   if (s.strike === 'dock') { // the ship from outside, as it is while the hangar gets built. The level is the biome here
     const shots: string[] = [], berth = (stage as unknown as { openBerth(): { docking: Docking; view: { render(): void } } }).openBerth(); berth.docking.biome = s.level; berth.docking.resize(s.w, s.h);
     for (const t of s.times) { for (let i = 0; i < 3; i++) { await new Promise(requestAnimationFrame); berth.docking.update(t); (stage as unknown as { show(v: unknown): void }).show(berth.view); } shots.push(canvas.toDataURL('image/png')); }
+    return shots;
+  }
+  if (s.strike === 'bridge') { // your seat. The level is the biome here, and the times count from a call
+    const shots: string[] = [];
+    stage.room.visit(s.level);
+    stage.room.setBeams([{ id: 1, beam: 'red', x: 0.3, active: true }, { id: 2, beam: 'blue', x: 0.75, active: false }]);
+    for (const t of s.times) { stage.draw(0, false, false, null); for (let i = 0, n = 6; i < n; i++) { await new Promise(requestAnimationFrame); stage.draw((t - (shots.length ? s.times[shots.length - 1] : 0)) / n, false, false, null); } shots.push(canvas.toDataURL('image/png')); }
     return shots;
   }
   if (s.strike === 'drop') { // the level is the biome here

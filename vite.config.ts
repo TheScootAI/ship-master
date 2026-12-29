@@ -48,6 +48,7 @@ function gameInPieces(): Plugin {
 export default defineConfig({
   plugins: [react(), earlyScreen(), viteSingleFile(), gameInPieces()],
   build: { assetsInlineLimit: 10_000_000 },
+  assetsInclude: ['**/*.bin'], // the people, sculpted by tools/people
   // Some tests play a hundred whole strikes, which takes GitHub's machine more than the usual 5 seconds.
   test: { testTimeout: 30_000 },
 });

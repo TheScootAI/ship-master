@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { Fn, float, mix, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mottle } from './daylight';
 import { MOUTH } from './destroyer';
-import { fiery, orbit, plated } from './drop';
+import { fiery, orbit, plated, shipShade } from './heavens';
 import { Pelican } from './pelican';
 import { smooth } from './planet';
 
@@ -17,7 +17,7 @@ export const DOCK = { near: 0.9, stop: 4.3, inside: 6.6, stands: 7.1, shut: 8.3,
 /** Meters to the ship's own measure. */
 const SMALL = 0.062;
 /** The sun is on the side that you see. */
-const SUN = new T.Vector3(0.62, 0.66, -0.42).normalize();
+const SUN = new T.Vector3(0.66, 0.5, -0.3).normalize();
 const { x: X, y: Y, z: Z, half: H, tall: K } = MOUTH, FLOOR = Y - K;
 /** The blue of space in the picture. */
 const DEEP = new T.Vector3(0.0035, 0.0085, 0.026);
@@ -46,7 +46,7 @@ function along<R extends [number, ...T.Vector3[]]>(list: R[], n: number, t: numb
 export class Docking {
   readonly scene = new T.Scene();
   readonly camera = new T.PerspectiveCamera(46, 1, 0.05, 4000);
-  private sky = orbit(SUN, 0.4, 0.45);
+  private sky = orbit(SUN, 0.9);
   private craft = new Pelican();
   private shut = uniform(0);
   private warn = uniform(0);
@@ -61,8 +61,7 @@ export class Docking {
     const { scene, sky, craft } = this, ship = sky.hull();
     sky.dome.rotation.y = Math.PI; // its seam is behind you
     scene.add(sky.dome, ship, craft.group);
-    const paint = new T.MeshBasicNodeMaterial(); paint.fragmentNode = plated(SUN, 0, 0.85, 0.4);
-    craft.group.traverse((o) => { if (o instanceof T.Mesh && o.geometry.getAttribute('skin')) o.material = paint; });
+    craft.dress((near) => { const m = new T.MeshBasicNodeMaterial(); m.fragmentNode = plated(SUN, { size: 5, near, shade: shipShade(SUN), at: positionWorld }); return m; }); // the ship throws its shadow on him too
     craft.group.scale.setScalar(SMALL);
 
     // The door: it rolls down in front of the light, so that is all you see of what is behind it.
@@ -75,7 +74,7 @@ export class Docking {
     const leaf = new T.Mesh(new T.PlaneGeometry(H * 2, K * 2).rotateY(Math.PI / 2).translate(X - 0.05, Y, Z), door); scene.add(leaf);
 
     // The light that comes out: a glow around the way in, and a beam over the first few meters of the way.
-    const halo = fiery(new T.MeshBasicNodeMaterial({ side: T.DoubleSide })); halo.fragmentNode = Fn(() => { const q = uv().sub(0.5).mul(vec2(4.4, 3.4)), off = vec2(q.x.abs().sub(H).max(0), q.y.abs().sub(K).max(0)).length(); return vec4(vec3(0.34, 0.5, 0.95).mul(off.mul(-5).exp()).mul(smoothstep(0, 0.04, off)).mul(0.34).mul(this.glow), 0); })();
+    const halo = fiery(new T.MeshBasicNodeMaterial({ side: T.DoubleSide })); halo.fragmentNode = Fn(() => { const q = uv().sub(0.5).mul(vec2(4.4, 3.4)), off = vec2(q.x.abs().sub(H).max(0), q.y.abs().sub(K).max(0)).length(); return vec4(vec3(0.17, 0.27, 0.55).mul(off.mul(-5).exp()).mul(smoothstep(0, 0.04, off)).mul(0.34).mul(this.glow), 0); })();
     const h = new T.Mesh(new T.PlaneGeometry(4.4, 3.4).rotateY(Math.PI / 2).translate(X + 0.06, Y, Z), halo); h.renderOrder = 4; scene.add(h);
     const beam = fiery(new T.MeshBasicNodeMaterial({ side: T.DoubleSide })); beam.fragmentNode = Fn(() => { const out = uv().x, side = uv().y.sub(0.5).abs().mul(2); return vec4(vec3(0.4, 0.55, 1).mul(out.oneMinus().pow(2)).mul(smoothstep(1, 0.35, side)).mul(0.05).mul(this.glow), 0); })();
     for (const q of [-1, 0, 1]) { const g = new T.PlaneGeometry(2.1, K * 1.9).translate(1.05, 0, 0).rotateY(-q * 0.13).translate(X, Y, Z + q * H * 0.55), m = new T.Mesh(g, beam); m.renderOrder = 5; scene.add(m); }
@@ -112,7 +111,7 @@ export class Docking {
   /** `t` seconds in. After the end it only drifts, for as long as it takes. */
   update(t: number, still = false): void {
     const { craft, camera, sky, at, was, then } = this;
-    sky.hold(t, { biome: this.biome, high: 0.15, dust: 0.05, from: 0.45, blue: DEEP });
+    sky.hold(t, { biome: this.biome, high: 0.15, dust: 0.05, from: 0.45, blue: DEEP, tall: 0.6 });
     along(EYE, 1, still ? 5 : t, camera.position); along(EYE, 2, still ? 5 : t, this.to); camera.lookAt(this.to);
     sky.dome.position.copy(camera.position);
 

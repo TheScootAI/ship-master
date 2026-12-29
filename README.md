@@ -79,6 +79,7 @@ Eagle Rearm (yellow) is reloading an Eagle. The crane carries it in empty, and i
 - `src/data/stratagems.json` holds the stratagems. Adding one needs no code.
 - `Game.MINIGAMES` in `src/game/game.ts` lists the mini-games by the `minigame` of their stratagem. One line there opens it on a call and makes it playable on the Codes screen (`src/ui/Codes.tsx`). The line for its result goes in `outcome` there, and a game without a code goes in `BONUS`.
 - `src/scene` draws the bridge and the battlefield with three.js on WebGPU, or WebGL 2 where a browser has no WebGPU. Without 3D graphics the game still plays, minus the mini-game.
+- `src/scene/crew.ts` is everyone who works on the ship, and `people.ts` unpacks their heads and clothes from `src/people`. `tools/people/make.sh` makes those, and `tests/people.html` shows them (see the top of each file).
 - `src/icons` holds the icons, found by the file name in the data. Replace a file to replace an icon.
 
 The stratagem icons come from the Helldivers Wiki under CC BY-NC-SA 4.0. See `src/icons/CREDITS.md`. This is an unofficial, non-commercial fan game.

@@ -75,7 +75,7 @@ export class Well {
       const b = new Batch(), brim = new T.Shape(); brim.absellipse(0, 0, 0.165, 0.205, 0, Math.PI * 2);
       b.add({ hex, rough: 0.3, metal: 0.1 }, bare(new T.SphereGeometry(0.142, 24, 12, 0, Math.PI * 2, 0, 1.7).scale(0.97, 1.05, 1.1)).translate(0, 0.13, 0.008), bare(new T.ExtrudeGeometry(brim, { depth: 0.014, bevelEnabled: false, curveSegments: 18 }).rotateX(-Math.PI / 2 + 0.1)).translate(0, 0.118, 0.03));
       if (comb) b.add({ hex: trim, rough: 0.4, metal: 0.3 }, block(0, 0.27, 0.01, 0.028, 0.045, 0.23, 0.008), block(0, 0.2, -0.142, 0.07, 0.075, 0.02, 0.008));
-      const m = new T.Mesh(b.build(), this.coat); m.castShadow = true; to.person.head.add(m);
+      const m = new T.Mesh(b.build(), this.coat); m.castShadow = true; to.person.bare(); to.person.head.add(m);
     };
     for (const c of this.catchers) hat(0xb92a16, 0xe0b21c, c, true); hat(0xbdb9ab, 0x20262a, this.boss, false);
     const board = new Batch(); board.add({ hex: 0x6b4a22, rough: 0.8 }, block(0, -0.02, -0.02, 0.24, 0.32, 0.014, 0.004)); board.add({ hex: 0xf2efe2, rough: 0.9 }, block(0, -0.03, -0.031, 0.2, 0.26, 0.006, 0)); board.add({ hex: 0xb9c0c2, rough: 0.3, metal: 0.8 }, block(0, 0.13, -0.034, 0.09, 0.03, 0.014, 0.003));

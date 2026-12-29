@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../game/parts';
 import { Rng } from '../game/rng';
 import { Person } from './crew';
+import { posed } from './people';
 import { paintBanner } from './displays';
 import { block, finish, patches, plate, turned, type Kit } from './gear';
 
@@ -35,9 +36,9 @@ const RAFTER = Math.hypot(RIB.foot.x - RIB.knee.x, RIB.knee.y - RIB.foot.y);
 /** One mesh for each material, so that somebody standing still costs next to nothing. `light` is how well lit they are. */
 export function still(who: T.Object3D, light = 0.28): T.Mesh[] {
   who.updateMatrixWorld(true);
-  const parts = new Map<T.Material, T.BufferGeometry[]>();
-  who.traverse((o) => { if (o instanceof T.Mesh) { const m = o.material as T.Material; parts.set(m, [...(parts.get(m) ?? []), (o.geometry as T.BufferGeometry).clone().applyMatrix4(o.matrixWorld)]); } });
-  return [...parts].map(([m, list]) => new T.Mesh(mergeGeometries(list)!, shaded(m, light)));
+  const parts = new Map<T.Material, T.BufferGeometry[]>(), whose = new Map<T.Material, T.Mesh>();
+  who.traverse((o) => { if (o instanceof T.Mesh) { const m = o.material as T.Material; parts.set(m, [...(parts.get(m) ?? []), posed(o)]); whose.set(m, o); } });
+  return [...parts].map(([m, list]) => Object.assign(new T.Mesh(mergeGeometries(list)!, shaded(m, light)), { userData: whose.get(m)!.userData }));
 }
 /** The same cloth in poor light. */
 function shaded(m: T.Material, light = 0.28): T.Material { const d = m.clone() as T.MeshStandardMaterial; d.color.multiplyScalar(light); d.emissiveIntensity *= 0.35; return d; }

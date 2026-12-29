@@ -1,5 +1,9 @@
 import * as T from 'three/webgpu';
+import { Fn, attribute, cameraPosition, mix, normalWorld, positionGeometry, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 import type { PodColor } from '../game/stratagems';
+import { podShape } from './hellpod';
+import { join, tube, type Skin } from './pelican';
+import { plating } from './plating';
 
 export interface PodMark { id: number; color: PodColor; x: number; /** 0 at the hatch, 1 on the ground. */ fall: number }
 
@@ -12,7 +16,33 @@ const LANDING_SECONDS = 1.8;
 /** Shrinks more than distance alone would, so it looms at the window and still reads on the ground. */
 const sizeAt = (fall: number) => 0.7 + 1.2 * (1 - Math.max(0, Math.min(1, fall))) ** 2;
 
-interface Pod { mark: PodMark; body: T.Group; heat: T.Sprite; flame: T.Sprite; puffs: T.Sprite[]; foot: T.Vector3; from: T.Vector3; to: T.Vector3; far: number }
+const HULL = new Map<PodColor, T.BufferGeometry>();
+/** The same pod as the ones divers ride in, with bands in the color of its call. */
+function shape(color: PodColor): T.BufferGeometry {
+  let g = HULL.get(color);
+  if (!g) {
+    const c = new T.Color(PAINT[color]), own: Skin = [c.r, c.g, c.b, 1.1], steel = podShape(), s = steel.attributes.skin, y = steel.attributes.position;
+    for (let i = 0; i < s.count; i++) if ((s.getX(i) - s.getZ(i) > 0.3 || (y.getY(i) > 2.4 && s.getX(i) > 0.12)) && s.getW(i) < 1) s.setXYZW(i, ...own); // what is yellow on theirs, and the rims of the hatch: the end that you see longest
+    g = join([steel, tube(own, 0.572, 0.17, [0, 2.05, 0], 'y', 0.572, 6), tube(own, 0.56, 0.1, [0, 1.06, 0], 'y', 0.56, 6), tube(own, 0.41, 0.1, [0, 0.72, 0], 'y', 0.45, 6)]).translate(0, -1.25, 0).scale(1.08, 1.08, 1.08);
+    HULL.set(color, g);
+  }
+  return g;
+}
+/** Steel in the light of the planet, with the sun from the upper left, and a nose that starts to glow. The bands shine a little by themselves, so that you know which pod it is. */
+function steel(hot: T.UniformNode<'float', number>): T.MeshBasicNodeMaterial {
+  const m = new T.MeshBasicNodeMaterial({ fog: false, transparent: true }); // drawn after its fire, which burns in front of the nose: from behind you see a dark pod in a halo
+  m.fragmentNode = Fn(() => {
+    const skin = attribute<'vec4'>('skin', 'vec4'), k = plating(1.5, 0.7, 0.5), own = smoothstep(1.02, 1.08, skin.a).mul(smoothstep(1.3, 1.2, skin.a)), glow = smoothstep(1.4, 1.8, skin.a), eye = cameraPosition.sub(positionWorld).normalize(), n = k.normal;
+    const sun = vec3(-0.52, 0.66, 0.54), lamp = vec3(2.5, 2.35, 2.1).mul(n.dot(sun).max(0)).add(vec3(0.12, 0.27, 0.29).mul(n.y.mul(-0.5).add(0.6))).add(vec3(0.05)), rim = normalWorld.dot(eye).abs().oneMinus().pow(3);
+    const coat = mix(skin.rgb, skin.rgb.mul(0.5), own).mul(k.tone.mul(0.9).add(0.5)).mul(k.open.mul(0.6).add(0.4)), heat = smoothstep(0.5, -1.35, positionGeometry.y).pow(1.8).mul(hot);
+    return vec4(mix(coat.mul(lamp).add(skin.rgb.mul(own).mul(0.3)).add(vec3(0.3, 0.42, 0.45).mul(rim).mul(0.5)), skin.rgb.mul(skin.a), glow).add(vec3(3.6, 1.3, 0.35).mul(heat)), 1);
+  })();
+  return m;
+}
+
+/** Light without a rim: it fades all the way out. */
+const HALO = (() => { const n = 64, d = new Uint8Array(n * n * 4).fill(255), t = new T.DataTexture(d, n, n); for (let i = 0; i < n * n; i++) { const r = Math.min(1, Math.hypot((i % n) - 31.5, Math.floor(i / n) - 31.5) / 31.5), v = 255 * (1 - r) ** 2.4; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; } t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; })();
+interface Pod { mark: PodMark; body: T.Mesh; hot: T.UniformNode<'float', number>; heat: T.Sprite; flame: T.Sprite; puffs: T.InstancedMesh; foot: T.Vector3; from: T.Vector3; to: T.Vector3; far: number }
 interface Landing { age: number; flash: T.Sprite; ring: T.Mesh<T.RingGeometry, T.MeshBasicMaterial>; dust: T.Sprite[]; dirs: number[] }
 
 /** Supply pods: out of the hatch overhead, past the windows, down the beam, and onto the ground. */
@@ -29,7 +59,7 @@ export class Pods {
     for (const [id, p] of this.pods) if (!marks.some((m) => m.id === id)) {
       // Gone near the end of its fall means it landed. Gone earlier means a new game.
       if (p.mark.fall > 0.9) this.land(p);
-      this.discard(p.body, p.heat, p.flame, ...p.puffs);
+      this.discard(p.heat, p.flame); this.group.remove(p.body, p.puffs); (p.body.material as T.Material).dispose(); p.puffs.dispose();
       this.pods.delete(id);
     }
     for (const m of marks) {
@@ -81,50 +111,39 @@ export class Pods {
     const hot = Math.max(0, Math.min(1, (fall - 0.3) / 0.25));
     p.heat.position.copy(now).addScaledVector(way, 0.7 * size);
     p.heat.position.z += 0.8;
-    p.heat.scale.setScalar(3.4 * size);
-    p.heat.material.opacity = hot * 0.95;
+    p.heat.scale.setScalar(5.2 * size);
+    p.heat.material.opacity = hot;
     p.flame.position.copy(now).addScaledVector(way, -1.9 * size);
-    p.flame.scale.setScalar(2.6 * size);
-    p.flame.material.opacity = 0.9 * (1 - hot);
-    p.puffs.forEach((s, i) => {
-      const then = fall - (i + 1) * 0.013;
-      s.visible = then > 0;
-      if (!s.visible) return;
-      const old = i / PUFFS;
-      s.position.copy(this.at(p, then));
-      s.scale.setScalar((0.75 + 1.1 * old) * sizeAt(then));
-      s.material.opacity = (1 - old) ** 1.5 * (0.3 + 0.35 * hot);
-      s.material.color.setHex(0x9db4b8).lerp(new T.Color(0xff7a30), hot * (1 - old));
-    });
+    p.flame.scale.setScalar(3.6 * size);
+    p.flame.material.opacity = 0.5 * (1 - hot);
+    p.hot.value = hot;
+    const o = this.dummy, c = this.shade;
+    for (let i = 0; i < PUFFS; i++) {
+      const then = fall - (i + 1) * 0.013, old = i / PUFFS, size = then > 0 ? (1 + 1.4 * old) * sizeAt(then) : 0;
+      o.position.copy(this.at(p, Math.max(0, then))); o.scale.setScalar(size); o.updateMatrix(); p.puffs.setMatrixAt(i, o.matrix);
+      p.puffs.setColorAt(i, c.setHex(0x9db4b8).lerp(this.fire, hot * (1 - old)).multiplyScalar((1 - old) ** 1.5 * (0.3 + 0.35 * hot)));
+    }
+    p.puffs.instanceMatrix.needsUpdate = true; p.puffs.instanceColor!.needsUpdate = true;
   }
+  private dummy = new T.Object3D(); private shade = new T.Color(); private fire = new T.Color(0xff7a30);
+  /** Smoke and fire behind a pod: cards that face the seat, all of them in one go, added to what is behind them. */
+  private smoke = new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+  private card = new T.PlaneGeometry(1, 1);
 
   private make(mark: PodMark, foot: T.Vector3): Pod {
-    const paint = PAINT[mark.color];
-    const body = new T.Group();
-    const steel = new T.MeshStandardMaterial({ color: 0x59646a, roughness: 0.45, metalness: 0.4, emissive: 0x232c30, fog: false });
-    const color = new T.MeshStandardMaterial({ color: paint, roughness: 0.5, emissive: paint, emissiveIntensity: 0.55, fog: false });
-    const part = (g: T.BufferGeometry, m: T.Material, y: number) => { const o = new T.Mesh(g, m); o.position.y = y; body.add(o); return o; };
-    part(new T.CylinderGeometry(0.5, 0.5, 1.7, 8), steel, 0.25);
-    part(new T.CylinderGeometry(0.5, 0.16, 0.75, 8), color, -0.97);
-    part(new T.CylinderGeometry(0.53, 0.53, 0.3, 8), color, 0.55);
-    part(new T.CylinderGeometry(0.3, 0.42, 0.3, 8), steel, 1.25);
-    for (let i = 0; i < 4; i++) {
-      const fin = part(new T.BoxGeometry(0.42, 0.75, 0.07), color, 1.0);
-      fin.position.x = Math.cos((i * Math.PI) / 2) * 0.66;
-      fin.position.z = Math.sin((i * Math.PI) / 2) * 0.66;
-      fin.rotation.y = (-i * Math.PI) / 2;
-    }
+    const hot = uniform(0), body = new T.Mesh(shape(mark.color), steel(hot)), puffs = new T.InstancedMesh(this.card, this.smoke, PUFFS); this.smoke.map = HALO; puffs.frustumCulled = false;
     const p: Pod = {
-      mark, body, foot, far: EYE.z - foot.z - 0.5,
-      heat: this.light(0xff9040), flame: this.light(0xffd9a0),
-      puffs: Array.from({ length: PUFFS }, () => this.light(0x9db4b8)),
+      mark, body, hot, foot, far: EYE.z - foot.z - 0.5,
+      heat: this.light(0xff9040, HALO), flame: this.light(0xffd9a0, HALO),
+      puffs,
       to: foot.clone().sub(EYE).multiplyScalar(GLASS / (EYE.z - foot.z)).add(EYE), from: new T.Vector3(),
     };
     // Leaves on the same side of the big slanted strut as the beam it is heading for.
     const left = p.to.x < -0.45;
     p.from.set(left ? Math.min(-1.7, p.to.x * 0.4 - 1.2) : Math.max(2.9, p.to.x * 0.4 + 2), 5.7, 0);
     p.from.z = p.to.z = -GLASS;
-    this.group.add(...p.puffs, body, p.flame, p.heat);
+    body.renderOrder = 1;
+    this.group.add(p.puffs, body, p.flame, p.heat);
     return p;
   }
 
@@ -137,8 +156,8 @@ export class Pods {
     this.landings.push({ age: 0, flash, ring, dust, dirs: dust.map((_, i) => 0.25 + (i / 7) * (Math.PI - 0.5)) });
   }
 
-  private light(color: number): T.Sprite {
-    return new T.Sprite(new T.SpriteMaterial({ map: this.glow, color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+  private light(color: number, map = this.glow): T.Sprite {
+    return new T.Sprite(new T.SpriteMaterial({ map, color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
   }
 
   private discard(...things: T.Object3D[]): void {
