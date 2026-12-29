@@ -89,11 +89,11 @@ export class Meadow {
     m.emissiveNode = air(positionWorld.normalize()).mul(far).mul(0.62).add(vec3(0.5, 0.3, 0.06).mul(this.lit).mul(cover));
     const land = new T.Mesh(g, m); land.receiveShadow = true; this.group.add(land, ...grassField(this.wind, float(0.7), green, dry, vec3(0.9, 0.42, 0.12)), farWoods((d) => air(d), vec3(1.4, 0.6, 0.22), vec3(0.06, 0.08, 0.15), 0.12));
     // Mountains, one row behind the other, each with more air in front of it.
-    [[95, 13, 0.16, 5], [170, 34, 0.34, 9], [330, 92, 0.5, 14]].forEach(([dist, tall, faded, seed], row) => {
-      const s = ridge(dist, tall, seed, row);
-      const r = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, fog: false }), q = positionLocal, up = q.y.div(tall), tex = texture(mottle, vec2(q.x.div(tall * 2.6).add(up.mul(0.35)), up.mul(0.42))), slope = texture(mottle, vec2(q.x.div(tall * 0.9).sub(up.mul(0.8)), up.mul(0.9))).b;
-      const rock = mix(vec3(0.012, 0.018, 0.034), vec3(0.16, 0.085, 0.05), slope.mul(tex.g.add(0.4)).pow(1.6)), snow = vec3(0.5, 0.34, 0.3).mul(slope.mul(0.9).add(0.35)).mul(smoothstep(0.62, 0.8, up.add(tex.r.sub(0.5).mul(0.4)))).mul(row > 1 ? 0.6 : 0);
-      r.colorNode = Fn(() => mix(rock.add(snow), air(positionWorld.normalize()), float(faded).add(smoothstep(0.35, 0, up).mul(1 - faded).mul(0.85))))();
+    [[95, 13, 0.16, 5], [170, 34, 0.34, 9], [330, 92, 0.5, 14]].forEach(([dist, tall, pale, seed], row) => {
+      const high = uniform(tall), faded = uniform(pale), s = ridge(dist, tall, seed, row);
+      const r = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, fog: false }), q = positionLocal, up = q.y.div(high), tex = texture(mottle, vec2(q.x.div(high.mul(2.6)).add(up.mul(0.35)), up.mul(0.42))), slope = texture(mottle, vec2(q.x.div(high.mul(0.9)).sub(up.mul(0.8)), up.mul(0.9))).b;
+      const rock = mix(vec3(0.012, 0.018, 0.034), vec3(0.16, 0.085, 0.05), slope.mul(tex.g.add(0.4)).pow(1.6)), snow = vec3(0.5, 0.34, 0.3).mul(slope.mul(0.9).add(0.35)).mul(smoothstep(0.62, 0.8, up.add(tex.r.sub(0.5).mul(0.4)))).mul(uniform(row > 1 ? 0.6 : 0));
+      r.colorNode = Fn(() => mix(rock.add(snow), air(positionWorld.normalize()), faded.add(smoothstep(0.35, 0, up).mul(faded.oneMinus()).mul(0.85))))();
       const o = new T.Mesh(s, r); o.position.set(0, 0, -dist); o.renderOrder = -5 + row * -1; this.group.add(o);
     });
   }

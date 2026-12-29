@@ -55,7 +55,7 @@ export class Doomsday {
     const light = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false } as const, q = uv().sub(0.5).mul(2), d = q.length();
     // Fire that rolls outward, cools to brown, and is gone. In space nobody minds that it is round.
     for (let i = 0; i < 13; i++) {
-      const k = uniform(0), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }), at = q.mul(0.42).add(vec2(i * 0.37, i * 0.21));
+      const k = uniform(0), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }), at = q.mul(0.42).add(uniform(new T.Vector2(i * 0.37, i * 0.21)));
       m.fragmentNode = Fn(() => {
         const lump = patches(at.sub(q.mul(k.mul(0.12)))).mul(0.55).add(patches(at.mul(2.7).sub(q.mul(k.mul(0.2)))).mul(0.3)).add(patches(at.mul(6.3)).mul(0.15)), body = smoothstep(1, 0.42, d.add(lump.oneMinus().mul(0.6))), hot = lump.mul(1.15).sub(k.mul(1.25)).add(0.12);
         const fire = mix(mix(vec3(0.05, 0.03, 0.026), vec3(0.95, 0.17, 0.02), smoothstep(0.12, 0.5, hot)), vec3(2.3, 1.15, 0.36), smoothstep(0.55, 1.05, hot)), much = body.mul(smoothstep(1, 0.55, k)).toVar();

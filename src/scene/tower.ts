@@ -197,7 +197,7 @@ export class Tower {
 const shared = new Map<string, ReturnType<typeof finish>>();
 const once = (key: string, make: () => ReturnType<typeof finish>) => { let m = shared.get(key); if (!m) { m = make(); shared.set(key, m); } return m; };
 const china = () => once('china', () => finish(0xd9d6c8, { rough: 0.22, metal: 0, worn: 0 })), cream = () => once('cream', () => finish(0xf3efe2, { rough: 0.5, metal: 0, worn: 0.1 }));
-const enamel = (mark: Mark) => once(mark, () => { const m = finish(INKS[mark], { rough: 0.4, metal: 0.05, worn: 0.22 }); m.emissiveNode = color(INKS[mark]).mul(0.1); return m; });
+const enamel = (mark: Mark) => once(mark, () => { const m = finish(INKS[mark], { rough: 0.4, metal: 0.05, worn: 0.22 }); m.emissiveNode = uniform(new T.Color(INKS[mark])).mul(0.1); return m; });
 
 /** What a cable is made of: rubber in the color of its plug, and light that runs along it once it is live. */
 function jacket(): T.MeshStandardNodeMaterial {

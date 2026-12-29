@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, color, float, mix, normalGeometry, positionGeometry, smoothstep, texture, vec2 } from 'three/tsl';
+import { Fn, mix, normalGeometry, positionGeometry, smoothstep, texture, uniform, vec2 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TUBE_UNIT, gunPoint, tubePoint, type PartKind, type Point } from '../game/parts';
 import { noiseTexture } from './planet';
@@ -15,16 +15,21 @@ grime.needsUpdate = true;
 export const patches = (at: T.Node<'vec2'>): T.Node<'float'> => smoothstep(0.3, 0.72, texture(grime, at).r) as unknown as T.Node<'float'>;
 
 export interface Finish { rough?: number; metal?: number; /** How much bare metal shows on the edges. */ worn?: number; bare?: number }
-/** Painted or bare metal that has been used: smudges, scratches along it, and edges rubbed bright. */
-export function finish(hex: number, { rough = 0.5, metal = 0.6, worn = 0.5, bare = 0x9aa3a6 }: Finish = {}): T.MeshStandardNodeMaterial {
+/**
+ * Painted or bare metal that has been used: smudges, scratches along it, and edges rubbed bright.
+ * What differs from one to the next goes in as a `uniform` and not as a number, so that all of them are one and the same shader.
+ * Translating shaders is what a phone spends its time on before a new place, and a room has up to thirty of these.
+ */
+export function finish(hex: number, look: Finish = {}): T.MeshStandardNodeMaterial {
+  const paint = uniform(new T.Color(hex)), bare = uniform(new T.Color(look.bare ?? 0x9aa3a6)), rough = uniform(look.rough ?? 0.5), metal = uniform(look.metal ?? 0.6), worn = uniform(look.worn ?? 0.5);
   const m = new T.MeshStandardNodeMaterial({ side: T.DoubleSide });
   const p = positionGeometry, smudge = patches(vec2(p.x.add(p.z.mul(0.7)), p.y.sub(p.z.mul(0.4))).mul(0.55)), streak = patches(vec2(p.x.mul(0.16), p.y.mul(3.3).add(p.z.mul(1.7)))).pow(3), grain = patches(vec2(p.x.add(p.z), p.y.sub(p.z)).mul(5.3));
   // On a flat plate only the bevels lean, so that is where the paint goes first.
   const lean = normalGeometry.z.abs(), edge = smoothstep(0.35, 0.6, lean).mul(smoothstep(0.985, 0.9, lean));
   const rubbed = edge.mul(smudge.mul(0.7).add(0.3)).mul(worn);
-  m.colorNode = Fn(() => mix(color(hex).mul(smudge.mul(0.09).add(grain.mul(0.03)).add(0.88)), color(bare), rubbed.add(streak.mul(worn * 0.1))))();
-  m.roughnessNode = float(rough).add(smudge.sub(0.5).mul(0.07)).add(grain.sub(0.5).mul(0.03)).sub(rubbed.mul(0.15)).clamp(0.08, 1);
-  m.metalnessNode = float(metal).add(rubbed.mul(0.3)).clamp(0, 1);
+  m.colorNode = Fn(() => mix(paint.mul(smudge.mul(0.09).add(grain.mul(0.03)).add(0.88)), bare, rubbed.add(streak.mul(worn.mul(0.1)))))();
+  m.roughnessNode = rough.add(smudge.sub(0.5).mul(0.07)).add(grain.sub(0.5).mul(0.03)).sub(rubbed.mul(0.15)).clamp(0.08, 1);
+  m.metalnessNode = metal.add(rubbed.mul(0.3)).clamp(0, 1);
   return m;
 }
 

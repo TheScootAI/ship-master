@@ -18,7 +18,7 @@ export function fluffy(hex: number, strand = 1): T.MeshStandardNodeMaterial {
   const fine = texture(grime, vec2(p.x.add(p.z.mul(0.6)).mul(k), p.y.sub(p.z.mul(0.5)).mul(k * 0.55))).r.mul(0.5).add(texture(grime, vec2(p.y.sub(p.x.mul(0.4)).mul(k * 1.9), p.z.add(p.x).mul(k * 0.8))).g.mul(0.5));
   const facing = normalWorld.dot(look).abs(), thread = smoothstep(0.3, 0.7, fine);
   m.normalNode = normalView.add(vec3(thread.sub(0.5), fine.sub(0.5).mul(2), 0).mul(0.5)).normalize();
-  m.colorNode = color(hex).mul(thread.mul(0.35).add(0.75)); m.emissiveNode = color(hex).mul(facing.oneMinus().pow(2).mul(0.12)).mul(thread);
+  const own = uniform(new T.Color(hex)); m.colorNode = own.mul(thread.mul(0.35).add(0.75)); m.emissiveNode = own.mul(facing.oneMinus().pow(2).mul(0.12)).mul(thread);
   m.opacityNode = smoothstep(0.02, 0.5, facing).add(thread.sub(0.5).mul(0.9)); m.alphaTest = 0.32;
   return m;
 }
@@ -27,7 +27,7 @@ const DUST = vec3(0.2, 0.17, 0.13);
 /** Years of dust on whatever faces up. `all` is how much there is on the sides too. */
 export function dusty(hex: number, how: Finish = {}, all = 0.12): T.MeshStandardNodeMaterial {
   const m = finish(hex, how), p = positionWorld, thick = patches(vec2(p.x.add(p.y.mul(0.3)), p.z.sub(p.y.mul(0.6))).mul(0.8));
-  const lies = smoothstep(0.35, 0.85, normalWorld.y).mul(thick.mul(0.35).add(0.62)).add(thick.mul(all)).clamp(0, 1);
+  const lies = smoothstep(0.35, 0.85, normalWorld.y).mul(thick.mul(0.35).add(0.62)).add(thick.mul(uniform(all))).clamp(0, 1);
   m.colorNode = mix(m.colorNode as T.Node<'vec3'>, DUST.mul(thick.mul(0.3).add(0.8)), lies);
   m.roughnessNode = mix(m.roughnessNode as T.Node<'float'>, float(1), lies); m.metalnessNode = (m.metalnessNode as T.Node<'float'>).mul(lies.oneMinus());
   return m;
@@ -107,15 +107,15 @@ export class ShellModel {
     mask.minFilter = mask.magFilter = T.LinearFilter; mask.needsUpdate = true;
     const { r, back, front } = SHELL, steps = [[back, 0], [back, r * 0.9], [back + 0.03, r * 0.96], [back + 0.05, r * 0.96], [back + 0.06, r * 1.0], [back + 0.13, r * 1.0], [back + 0.14, r * 0.965], [0.64, r * 0.965], [0.7, r * 0.95], [0.78, r * 0.86], [0.86, r * 0.68], [0.92, r * 0.44], [0.93, r * 0.36], [front - 0.02, r * 0.26], [front, r * 0.16], [front, 0]];
     const g = bare(new T.LatheGeometry(steps.map(([x, q]) => new T.Vector2(q, x)), 44).rotateZ(-Math.PI / 2));
-    const m = new T.MeshStandardNodeMaterial(), p = positionGeometry, wear = patches(vec2(p.x.mul(0.5), p.y.add(p.z).mul(0.8)).add(n * 0.37)), fine = patches(vec2(p.x.mul(1.9), p.y.sub(p.z).mul(2.3)).add(n * 0.21)), streak = patches(vec2(p.x.mul(0.25), p.y.mul(3.1).add(p.z)).add(n * 0.5)).pow(3);
+    const m = new T.MeshStandardNodeMaterial(), nth = uniform(n), p = positionGeometry, wear = patches(vec2(p.x.mul(0.5), p.y.add(p.z).mul(0.8)).add(nth.mul(0.37))), fine = patches(vec2(p.x.mul(1.9), p.y.sub(p.z).mul(2.3)).add(nth.mul(0.21))), streak = patches(vec2(p.x.mul(0.25), p.y.mul(3.1).add(p.z)).add(nth.mul(0.5))).pow(3);
     const round = p.y.atan(p.z).mul(r), at = vec2(p.x.div(LABEL.w).add(0.5), round.div(LABEL.h).add(0.5)), inside = smoothstep(0.5, 0.49, at.x.sub(0.5).abs()).mul(smoothstep(0.5, 0.485, at.y.sub(0.5).abs())).mul(smoothstep(-0.01, 0.01, p.z));
     const ring = (a: number, b: number) => smoothstep(a - 0.004, a, p.x).mul(smoothstep(b + 0.004, b, p.x));
-    const paint = [0x4d5244, 0x565d62, 0x5b4a3c, 0x46525e][n % 4], copper = ring(back + 0.055, back + 0.135), nose = ring(0.68, 0.76), tip = ring(0.925, 1);
+    const paint = uniform(new T.Color([0x4d5244, 0x565d62, 0x5b4a3c, 0x46525e][n % 4])), copper = ring(back + 0.055, back + 0.135), nose = ring(0.68, 0.76), tip = ring(0.925, 1);
     const off = texture(mask, at).r, dust = mix(wear.mul(0.35).add(0.6).add(fine.mul(0.1)), off, inside).mul(0.985);
     // Where a thumb has been the edge of the dust is torn, not soft.
     const lies = mix(dust, smoothstep(0.3, 0.62, off.add(fine.sub(0.5).mul(0.35))).mul(0.985), inside).clamp(0, 1);
     m.colorNode = Fn(() => {
-      const metal = mix(color(paint), color(0x9aa39c), streak.mul(0.25).add(fine.mul(0.05)));
+      const metal = mix(paint, color(0x9aa39c), streak.mul(0.25).add(fine.mul(0.05)));
       const banded = mix(mix(mix(metal, color(0xb8663a), copper), color(0xd3a11c), nose), color(0x8d9294), tip);
       const print = texture(labels(), vec2(at.x.clamp(0.004, 0.996), at.y.clamp(0.008, 0.992)).add(this.tile).mul(vec2(0.25, 0.5))).rgb;
       return mix(mix(banded, print.mul(wear.mul(0.12).add(0.88)), inside), DUST.mul(fine.mul(0.35).add(wear.mul(0.25)).add(0.68)), lies);

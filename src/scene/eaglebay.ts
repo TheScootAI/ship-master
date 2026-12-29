@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, float, fog, mix, positionView, positionWorld, smoothstep, time, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, float, fog, mix, positionView, positionWorld, smoothstep, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../game/parts';
 import { Rng } from '../game/rng';
@@ -151,16 +151,16 @@ export class EagleBay {
 
     // Floodlights in the rafters: a bright lamp, its glow, and a cone of dust.
     const flare = (hex: number, x: number, y: number, z: number, size: number, power: number) => {
-      const m = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), q = new T.Mesh(new T.PlaneGeometry(size, size), m), c = new T.Color(hex);
-      m.colorNode = Fn(() => { const d = uv().sub(0.5).length().mul(2); return vec3(c.r, c.g, c.b).mul(d.mul(-5.5).exp().add(smoothstep(0.17, 0.09, d).mul(1.6))).mul(smoothstep(1, 0.4, d)).mul(power); })();
+      const m = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), q = new T.Mesh(new T.PlaneGeometry(size, size), m), c = uniform(new T.Color(hex)), strong = uniform(power);
+      m.colorNode = Fn(() => { const d = uv().sub(0.5).length().mul(2); return c.mul(d.mul(-5.5).exp().add(smoothstep(0.17, 0.09, d).mul(1.6))).mul(smoothstep(1, 0.4, d)).mul(strong); })();
       q.position.set(x, y, z); group.add(q);
     };
     const shaft = (hex: number, power: number) => {
-      const m = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }), c = new T.Color(hex);
+      const m = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }), c = uniform(new T.Color(hex)), strong = uniform(power);
       m.colorNode = Fn(() => {
         const down = uv().y.oneMinus(), off = uv().x.sub(0.5).abs().mul(2), body = smoothstep(down.mul(0.85).add(0.12), 0, off).pow(1.4);
         const air = patches(vec2(uv().x.mul(0.5).add(time.mul(0.012)), down.mul(0.5).sub(time.mul(0.008)))).mul(0.6).add(0.55);
-        return vec3(c.r, c.g, c.b).mul(body).mul(down.mul(-2.3).exp()).mul(smoothstep(1, 0.6, down)).mul(air).mul(power);
+        return c.mul(body).mul(down.mul(-2.3).exp()).mul(smoothstep(1, 0.6, down)).mul(air).mul(strong);
       })();
       return m;
     };

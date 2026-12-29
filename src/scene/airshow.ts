@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, float, mix, positionLocal, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, mix, positionLocal, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLARES, INTRO, type FlybyRun, type Point } from '../game/flyby';
 import { sunward } from './bots3d';
@@ -82,12 +82,12 @@ class Band {
 }
 /** Colored smoke in the sun: round, soft, and more and more ragged. */
 const smoke = (color: number[], life: number, much: number): T.Material => {
-  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false }), i = attribute<'vec4'>('info', 'vec4'), across = i.x, age = i.y, own = vec3(color[0], color[1], color[2]);
-  const old = age.div(life).clamp(0, 1), q = vec2(i.z.mul(0.043), across.mul(0.1).mul(old.add(0.5)).add(color[2] * 0.37)), puff = texture(mottle, q).r.mul(0.55).add(texture(mottle, q.mul(vec2(2.6, 2.2))).g.mul(0.45)), round = across.mul(across).oneMinus().max(0).sqrt();
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false }), i = attribute<'vec4'>('info', 'vec4'), across = i.x, age = i.y, own = uniform(new T.Vector3(color[0], color[1], color[2]));
+  const old = age.div(uniform(life)).clamp(0, 1), q = vec2(i.z.mul(0.043), across.mul(0.1).mul(old.add(0.5)).add(own.z.mul(0.37))), puff = texture(mottle, q).r.mul(0.55).add(texture(mottle, q.mul(vec2(2.6, 2.2))).g.mul(0.45)), round = across.mul(across).oneMinus().max(0).sqrt();
   const ragged = across.abs().add(puff.sub(0.5).mul(old.mul(2.6).add(0.75))), sun = attribute<'vec3'>('side', 'vec3').dot(vec3(SUN.x, SUN.y, SUN.z)).mul(across).add(round.mul(0.62)).add(puff.sub(0.5).mul(0.9)).clamp(0, 1);
   const pale = mix(own, vec3(0.9, 0.93, 1), old.mul(0.22));
   m.colorNode = pale.mul(mix(vec3(0.42, 0.5, 0.66), vec3(1.22, 1.17, 1.06), sun)).add(own.mul(0.06));
-  m.opacityNode = smoothstep(0.98, 0.18, ragged).mul(smoothstep(1, 0.5, old)).mul(old.mul(0.5).oneMinus()).mul(i.w).mul(much);
+  m.opacityNode = smoothstep(0.98, 0.18, ragged).mul(smoothstep(1, 0.5, old)).mul(old.mul(0.5).oneMinus()).mul(i.w).mul(uniform(much));
   return m;
 };
 /** Soft round things that always face you: dust, and the light of a flare. */
@@ -185,10 +185,10 @@ export class Airshow {
     m.colorNode = Fn(() => cover.mul(far.mul(0.6).oneMinus()).mul(dark))(); m.emissiveNode = haze(positionWorld.normalize()).mul(far.mul(far)).mul(0.42);
     const land = new T.Mesh(ground(), m); land.receiveShadow = true;
     this.scene.add(land, ...grassField(this.wind, this.gust, green, dry, vec3(0.12, 0.12, 0.05)), farWoods((d) => haze(d).mul(0.62), vec3(1.75, 1.55, 1.25), vec3(0.15, 0.21, 0.32), 0.3));
-    [[95, 12, 0.18, 5], [170, 30, 0.36, 9], [330, 84, 0.52, 14]].forEach(([dist, tall, faded, seed], row) => {
-      const r = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, fog: false }), q = positionLocal, up = q.y.div(tall), tex = texture(mottle, vec2(q.x.div(tall * 2.6).add(up.mul(0.35)), up.mul(0.42))), slope = texture(mottle, vec2(q.x.div(tall * 1.7).sub(up.mul(0.3)), up.mul(0.5))).b.mul(0.7).add(texture(mottle, vec2(q.x.div(tall * 0.6).add(up.mul(0.5)), up.mul(1.1))).b.mul(0.3));
-      const lit = slope.mul(tex.g.add(0.5)).clamp(0, 1), rock = mix(vec3(0.05, 0.075, 0.07), row ? vec3(0.62, 0.55, 0.44) : vec3(0.3, 0.36, 0.13), lit.mul(lit).mul(1.5).min(1)), snow = smoothstep(0.42, 0.56, up.add(tex.r.sub(0.5).mul(0.4))).mul(row > 1 ? 1 : 0);
-      r.colorNode = Fn(() => mix(mix(rock, vec3(0.45, 0.52, 0.66).add(lit.mul(0.6)), snow), haze(positionWorld.normalize()), float(faded).add(smoothstep(0.4, 0, up).mul(1 - faded).mul(0.7))))();
+    [[95, 12, 0.18, 5], [170, 30, 0.36, 9], [330, 84, 0.52, 14]].forEach(([dist, tall, pale, seed], row) => {
+      const high = uniform(tall), faded = uniform(pale), r = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, fog: false }), q = positionLocal, up = q.y.div(high), tex = texture(mottle, vec2(q.x.div(high.mul(2.6)).add(up.mul(0.35)), up.mul(0.42))), slope = texture(mottle, vec2(q.x.div(high.mul(1.7)).sub(up.mul(0.3)), up.mul(0.5))).b.mul(0.7).add(texture(mottle, vec2(q.x.div(high.mul(0.6)).add(up.mul(0.5)), up.mul(1.1))).b.mul(0.3));
+      const lit = slope.mul(tex.g.add(0.5)).clamp(0, 1), rock = mix(vec3(0.05, 0.075, 0.07), uniform(row ? new T.Vector3(0.62, 0.55, 0.44) : new T.Vector3(0.3, 0.36, 0.13)), lit.mul(lit).mul(1.5).min(1)), snow = smoothstep(0.42, 0.56, up.add(tex.r.sub(0.5).mul(0.4))).mul(uniform(row > 1 ? 1 : 0));
+      r.colorNode = Fn(() => mix(mix(rock, vec3(0.45, 0.52, 0.66).add(lit.mul(0.6)), snow), haze(positionWorld.normalize()), faded.add(smoothstep(0.4, 0, up).mul(faded.oneMinus()).mul(0.7))))();
       const o = new T.Mesh(ridge(dist, tall, seed, row), r); o.position.z = -dist; o.renderOrder = -5 - row; this.scene.add(o);
     });
   }

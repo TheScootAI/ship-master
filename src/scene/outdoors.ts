@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, instanceColor, mix, normalWorld, normalWorldGeometry, positionLocal, positionWorld, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, instanceColor, mix, normalWorld, normalWorldGeometry, positionLocal, positionWorld, smoothstep, texture, transformNormalToView, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type MODELS, sunward } from './bots3d';
 import { modelNear } from './closeup';
@@ -127,7 +127,7 @@ export const cloth = () => sewn ??= (() => {
   return g;
 })();
 export const weave = (hex: number | T.Node<'vec3'>, wind: Wind, gust: Wind, trim = 0.045): T.Material => {
-  const m = new T.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0, side: T.DoubleSide }), q = uv(), own = typeof hex === 'number' ? new T.Color(hex) : null, v3 = own ? vec3(own.r, own.g, own.b) : (hex as T.Node<'vec3'>), worn = texture(mottle, q.mul(vec2(1.4, 1.1)).add(own?.r ?? 0.4)).r, thread = q.x.mul(900).sin().mul(q.y.mul(760).sin()).mul(0.12).add(0.94);
+  const m = new T.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0, side: T.DoubleSide }), q = uv(), own = typeof hex === 'number' ? new T.Color(hex) : null, v3 = own ? (uniform(own) as unknown as T.Node<'vec3'>) : (hex as T.Node<'vec3'>), worn = texture(mottle, q.mul(vec2(1.4, 1.1)).add(uniform(own?.r ?? 0.4))).r, thread = q.x.mul(900).sin().mul(q.y.mul(760).sin()).mul(0.12).add(0.94);
   const edge = smoothstep(trim, trim - 0.005, q.x.min(q.x.oneMinus())).max(smoothstep(1 - trim, 1.005 - trim, q.y)).max(smoothstep(0.012, 0.009, q.y.sub(0.9).abs()));
   // A star between the shoulders, like on everything else.
   const at = q.sub(vec2(0.5, 0.34)).mul(vec2(0.86, 1.15)), r = at.length().div(0.115), turn = at.x.atan(at.y.negate()).add(Math.PI / 5).div((Math.PI * 2) / 5).fract().sub(0.5).abs().mul((Math.PI * 2) / 5), star = smoothstep(0.02, -0.02, r.mul(turn.cos().mul(0.588).add(turn.sin().mul(0.809))).sub(0.36).max(r.sub(1)));

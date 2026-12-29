@@ -105,9 +105,14 @@ export class Shipway {
   private rng = new Rng(4242);
   corners = 0;
 
-  constructor(scene: T.Scene) {
-    for (const d of DECKS) { this.shell(d); this[d.id](d); }
+  constructor(private scene: T.Scene) {}
+
+  /** Puts it together, a piece at a time: four hundred meters of ship are too much for one frame. */
+  *build(): Generator<void> {
+    const { scene } = this;
+    for (const d of DECKS) { this.shell(d); this[d.id](d); yield; }
     this.gates();
+    yield;
     const skin = coating(true), soft = new T.CanvasTexture(paintGlow()), hue = attribute('hue', 'vec3') as unknown as T.Node<'vec3'>;
     const shine = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide }), show = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
     shine.colorNode = Fn(() => hue.mul(texture(soft).a.pow(1.3)))();
@@ -119,6 +124,7 @@ export class Shipway {
       add(this.pictures.get(i)?.build() ?? null, show); add(this.halos.get(i)?.build() ?? null, shine, 5);
       group.visible = false; scene.add(group);
       this.stretches.push({ from: i * LONG, to: (i + 1) * LONG, group });
+      yield;
     }
     DECKS.slice(1).forEach((d, i) => {
       const w = 1.9, g = new T.PlaneGeometry(w, w / 8), uv = g.attributes.uv, n = SIGNS.length;
@@ -174,14 +180,16 @@ export class Shipway {
     this.put(s, coat, g.translate((x0 + x1) / 2, (y0 + y1) / 2, 0));
   }
 
+  private moods: Record<string, { c: T.Color; low: T.Color }> = {};
+  private near: Record<number, Lamp[]> = {};
   /** How much light falls on a corner of something. */
   private light(p: T.Vector3, n: T.Vector3, out: T.Color): void {
-    const s = -p.z, d = deckAt(s), m = MOODS[d.id], up = n.y * 0.5 + 0.5, c = new T.Color(m.sky), low = new T.Color(m.ground);
+    const s = -p.z, d = deckAt(s), { c, low } = this.moods[d.id] ??= { c: new T.Color(MOODS[d.id].sky), low: new T.Color(MOODS[d.id].ground) }, up = n.y * 0.5 + 0.5, cell = Math.floor(s / 3);
     // Corners are darker, and so is what stands on the deck.
     const near = (far: number, facing: number) => 1 - 0.55 * Math.exp(-Math.max(0, far) / 0.45) * (1 - Math.min(1, Math.max(0, facing)));
     const open = near(p.y - d.floor, n.y) * near(d.ceil - p.y, -n.y) * near(d.half - Math.abs(p.x), -n.x * Math.sign(p.x)), soft = 0.13 * open;
     let r = (low.r + (c.r - low.r) * up) * soft, g = (low.g + (c.g - low.g) * up) * soft, b = (low.b + (c.b - low.b) * up) * soft;
-    for (const l of this.lamps) {
+    for (const l of this.near[cell] ??= this.lamps.filter((q) => Math.abs(q.s - (cell + 0.5) * 3) <= q.reach * 2.4 + 1.6)) { // the ship has hundreds of lamps, and each corner only sees a few
       const dz = -(l.s - s), dx = l.x - p.x, dy = l.y - p.y;
       if (Math.abs(dz) > l.reach * 2.4) continue;
       const far = Math.hypot(dx, dy, dz), k = far / l.reach, face = Math.max(0, (n.x * dx + n.y * dy + n.z * dz) / (far || 1)) * 0.85 + 0.15, e = (face / (1 + k * k * 5)) * Math.max(0, 1 - (k / 2.4) ** 2) * open;
