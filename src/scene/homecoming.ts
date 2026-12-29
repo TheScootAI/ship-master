@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { Fn, attribute, cameraPosition, instanceColor, mix, normalWorld, positionLocal, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { LIFT, type LiftRun } from '../game/lift';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { mottle } from './daylight';
 import { drum, rod } from './emplacement';
 import { block } from './gear';

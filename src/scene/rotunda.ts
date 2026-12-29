@@ -3,7 +3,7 @@ import { Fn, float, mix, positionGeometry, smoothstep, uniform, uv, vec2, vec3 }
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../game/parts';
 import { OPENS, RISES, type CutOut, type Rolling, type SpinRun } from '../game/spin';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Face, Person } from './crew';
 import { drum, Emplacement, rod, SEAT, Shaft } from './emplacement';
 import { ball, bare, chance } from './fillings';
@@ -69,7 +69,7 @@ export class Rotunda {
     scene.background = new T.Color(0x07090a);
     scene.fog = new T.Fog(0x0b0f11, 24, 46);
     scene.environment = reflections(); scene.environmentIntensity = 0.7;
-    scene.add(new T.HemisphereLight(0xb9cdd6, 0x3a2f22, 1.25));
+    scene.add(new T.HemisphereLight(0xb9cdd6, 0x3a2f22, 0.75));
     const sun = new T.DirectionalLight(0xffeed6, 3.4);
     sun.position.set(-5, 12, 3.5); sun.target.position.set(0, 0, -0.8);
     sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.025; sun.shadow.radius = 2.5;

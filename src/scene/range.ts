@@ -3,7 +3,7 @@ import { Fn, color, float, mix, positionGeometry, smoothstep, texture, uniform, 
 import type { DrillRun, Figure, Target } from '../game/drill';
 import type { Point } from '../game/parts';
 import { Rng } from '../game/rng';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { block, finish, kit, patches, stencil } from './gear';
 import { smooth } from './planet';
 import { GUN, Sentry } from './sentry';
@@ -104,7 +104,7 @@ export class Range {
   private run: DrillRun | null = null;
   private last = 0;
   private alarm = uniform(0);
-  private hemi = new T.HemisphereLight(0xb7cdd6, 0x1a140c, 0.85);
+  private hemi = new T.HemisphereLight(0xb7cdd6, 0x1a140c, 0.51);
   private sun = new T.DirectionalLight(0xfff1dc, 2.9);
   private flash = new T.PointLight(0xffb25c, 0, 16, 1.3);
   private flame: T.Mesh;
@@ -219,7 +219,7 @@ export class Range {
     this.last = t;
     const solo = run.teaching ? 0 : smooth(run.soloAt - 1, run.soloAt - 0.5, t) * smooth(run.endAt + 0.6, run.endAt + 0.1, t);
     this.alarm.value = solo;
-    this.hemi.intensity = 0.85 - 0.5 * solo; this.sun.intensity = 2.9 - 1.3 * solo;
+    this.hemi.intensity = 0.51 - 0.3 * solo; this.sun.intensity = 2.9 - 1.3 * solo;
     this.tubes.color.lerpColors(LIT, OUT, solo);
     const beat = still ? 0.7 : 0.5 + 0.5 * Math.sin(t * 11);
     this.beacons.forEach((b, i) => { const k = solo * (i ? beat : 1 - beat); b.material.color.setRGB(0.25 + 7 * k, 0.02 + 0.5 * k, 0.01 + 0.15 * k); });

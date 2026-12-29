@@ -1,6 +1,6 @@
 // The crew on their own, close up: URL=http://localhost:4602/tests/people.html node tests/jet.mjs crew heads,looks,1.stroll 900. Not part of the game.
 import * as T from 'three/webgpu';
-import { reflections } from '../src/scene/bay';
+import { reflections } from '../src/scene/contact';
 import { Face, Person } from '../src/scene/crew';
 import { complexion, headShape, LOOKS } from '../src/scene/people';
 

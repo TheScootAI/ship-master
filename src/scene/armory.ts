@@ -3,7 +3,7 @@ import { smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import { OPENS, type CoreRun } from '../game/core';
 import type { Point } from '../game/parts';
 import { Rng } from '../game/rng';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Face, Person } from './crew';
 import { CUT, Doomsday } from './doomsday';
 import { block, kit, stencil } from './gear';
@@ -44,7 +44,7 @@ export class Armory {
   private white: T.Mesh; private veil = uniform(0);
   private alarm = uniform(0);
   private beacons: T.PointLight[] = [];
-  private hemi = new T.HemisphereLight(0xaebfc6, 0x1c1710, 0.9);
+  private hemi = new T.HemisphereLight(0xaebfc6, 0x1c1710, 0.54);
   private sun = new T.DirectionalLight(0xffefd8, 2.5);
   private fill = new T.DirectionalLight(0x86a8c8, 0.7);
   private run: CoreRun | null = null;
@@ -172,7 +172,7 @@ export class Armory {
     this.alarm.value = cross * blink; for (const b of this.beacons) b.intensity = 130 * cross * blink;
     // Everything else gets darker while the star is out, and darker still when it is upset.
     const dim = 1.35 - 0.77 * (1 - back) - 0.18 * heat * (1 - back);
-    this.hemi.intensity = 0.9 * dim; this.sun.intensity = 2.5 * dim; this.fill.intensity = 0.7 * dim; this.scene.environmentIntensity = 0.7 * (0.45 + 0.55 * dim);
+    this.hemi.intensity = 0.54 * dim; this.sun.intensity = 2.5 * dim; this.fill.intensity = 0.7 * dim; this.scene.environmentIntensity = 0.7 * (0.45 + 0.55 * dim);
     this.poseCrew(run, t, over, since, still);
     this.look(back, still ? 0 : this.jolt + (boom ? 2.2 * smooth(0, 0.7, over) : 0) + (fall > 0 && fall < 0.5 ? 0.6 : 0), t);
     if (blast) { this.white.position.copy(this.camera.position).add(new T.Vector3(0, 0, -4).applyQuaternion(this.camera.quaternion)); this.white.quaternion.copy(this.camera.quaternion); }

@@ -3,7 +3,7 @@ import { float, smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../game/parts';
 import { AWAY, CRUNCH, DONGS, GRENADES, LANDS, OPENS, OUT, PANELS, RISES, SHUTS, type FoldRun } from '../game/fold';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Face, Person } from './crew';
 import { drum, rod, Shaft } from './emplacement';
 import { bare, chance, Puffs } from './fillings';
@@ -72,7 +72,7 @@ export class Yard {
     const { scene, kit: k } = this;
     scene.background = new T.Color(0x0a0d0e);
     scene.environment = reflections(); scene.environmentIntensity = 0.75;
-    scene.add(new T.HemisphereLight(0xc3d3dc, 0x3d3226, 1.1));
+    scene.add(new T.HemisphereLight(0xc3d3dc, 0x3d3226, 0.66));
     const sun = new T.DirectionalLight(0xffedd2, 3.3);
     sun.position.set(-3.2, 7.5, 6.2); sun.target.position.set(0, 0.9, -0.2);
     sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.018; sun.shadow.radius = 2.5;

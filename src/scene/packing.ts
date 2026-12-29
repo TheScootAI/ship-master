@@ -3,7 +3,7 @@ import { Fn, color, float, mix, positionGeometry, positionWorld, smoothstep, uni
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOXES, ORDERS, type PackRun, type Stray, type Stuff } from '../game/pack';
 import type { Point } from '../game/parts';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Face, HANG, Person } from './crew';
 import { assemble, block, finish, kit, patches, plate, rect, stencil } from './gear';
 import { smooth } from './planet';
@@ -79,7 +79,7 @@ export class Packing {
     scene.fog = new T.Fog(0x0e1214, 13, 26);
     scene.environment = reflections();
     scene.environmentIntensity = 0.8;
-    scene.add(new T.HemisphereLight(0xc3d2d8, 0x3a2f22, 1.15));
+    scene.add(new T.HemisphereLight(0xc3d2d8, 0x3a2f22, 0.69));
     sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536);
     Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 3.1, bottom: -2.6, near: 2, far: 18 });
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.015; sun.shadow.radius = 2.5;

@@ -3,7 +3,7 @@ import { Fn, attribute, color, float, mix, positionGeometry, positionLocal, posi
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLOOR, HANGS, MISSES, SACS, SNUG, type Puff, type SacId, type StinkRun } from '../game/stink';
 import type { Point } from '../game/parts';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Charger, type Stance } from './charger';
 import { Face, Person } from './crew';
 import { assemble, block, finish, kit, patches } from './gear';
@@ -139,7 +139,7 @@ export class Den {
     scene.background = new T.Color(0x0a0d0e);
     scene.fog = new T.Fog(0x0e1312, 20, 44);
     scene.environment = reflections(); scene.environmentIntensity = 0.8;
-    scene.add(new T.HemisphereLight(0xc6d4cf, 0x3a3420, 1));
+    scene.add(new T.HemisphereLight(0xc6d4cf, 0x3a3420, 0.6));
     sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536);
     Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4.6, bottom: -4.4, near: 2, far: 26 });
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.025; sun.shadow.radius = 2.5;

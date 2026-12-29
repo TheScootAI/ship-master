@@ -1,0 +1,80 @@
+import * as T from 'three/webgpu';
+import { Fn, dFdx, dFdy, cross, float, getViewPosition, mix, normalView, positionView, positionWorld, rtt, screenCoordinate, smoothstep, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import hangarLight from '../light/hangar.bin?inline';
+
+// What makes things look like they are in the same room: the light of that room in everything shiny, and a soft shadow where two things meet.
+
+let lamps: T.DataTexture | null = null;
+/** What shows in shiny metal: a dark hangar with rows of lamps, far brighter than white (tools/bake-light.mjs). One for all places, or each would keep 6 MB of its own. */
+export function reflections(): T.Texture {
+  if (lamps) return lamps;
+  const raw = atob(hangarLight.slice(hangarLight.indexOf(',') + 1)), W = 256, H = 128, half = new Uint16Array(W * H * 4), one = T.DataUtils.toHalfFloat(1), step = Uint16Array.from({ length: 256 }, (_, v) => T.DataUtils.toHalfFloat((v / 255) ** 4 * 24));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const from = (y * W + x) * 3, to = ((H - 1 - y) * W + x) * 4; for (let c = 0; c < 3; c++) half[to + c] = step[raw.charCodeAt(from + c)]; half[to + 3] = one; }
+  lamps = new T.DataTexture(half, W, H, T.RGBAFormat, T.HalfFloatType);
+  lamps.mapping = T.EquirectangularReflectionMapping; lamps.colorSpace = T.LinearSRGBColorSpace; lamps.minFilter = lamps.magFilter = T.LinearFilter; lamps.generateMipmaps = false; lamps.needsUpdate = true;
+  return lamps;
+}
+
+type Float = T.Node<'float'>;
+/** A normal that leans with a pattern of highs and lows, `deep` meters of them. Only for patterns that are read from a picture anyway. */
+export const embossed = (high: Float, deep: Float | number): T.Node<'vec3'> => Fn(() => {
+  const n = normalView, px = dFdx(positionView), py = dFdy(positionView), hx = dFdx(high).mul(deep), hy = dFdy(high).mul(deep);
+  const a = cross(py, n), b = cross(n, px), d = px.dot(a);
+  return n.mul(d.abs()).sub(a.mul(hx).add(b.mul(hy)).mul(d.sign())).normalize();
+})() as unknown as T.Node<'vec3'>;
+
+/** 1 with contact shadows, 0 without. A phone that cannot keep up does without them first. */
+export const contacts = uniform(1);
+
+/**
+ * How open each dot of the picture is, 0 to 1: dark in corners and where things stand on something. Worked out from the depth of the
+ * picture alone, at half its size. `reach` is how far a thing darkens what is next to it, in meters.
+ */
+export function openness(depth: T.TextureNode, camera: T.PerspectiveCamera, reach = 0.8): T.Node & { setSize(w: number, h: number): void } {
+  const back = uniform(camera.projectionMatrixInverse), lens = uniform(new T.Vector2()).onRenderUpdate(() => new T.Vector2(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5])), TAPS = 10, r2 = reach * reach;
+  const spot = (at: T.Node<'vec2'>): T.Node<'vec3'> => getViewPosition(at, depth.sample(at).r as never, back) as unknown as T.Node<'vec3'>;
+  const work = Fn(() => {
+    const at = uv(), size = vec2(depth.size(0 as never) as never), dot = vec2(2, 2).div(size), p = spot(at).toVar();
+    // The nearer neighbor on each side, or edges would get normals of neither side.
+    const l = spot(at.sub(vec2(dot.x, 0))), r = spot(at.add(vec2(dot.x, 0))), u = spot(at.sub(vec2(0, dot.y))), d = spot(at.add(vec2(0, dot.y)));
+    const px = r.z.sub(p.z).abs().lessThan(p.z.sub(l.z).abs()).select(r.sub(p), p.sub(l)), py = d.z.sub(p.z).abs().lessThan(p.z.sub(u.z).abs()).select(d.sub(p), p.sub(u));
+    const n = cross(px, py).normalize().toVar(); n.assign(n.mul(n.dot(p).sign().negate())); // always toward the camera
+    const far = p.z.negate(), wide = lens.mul(reach / 2).div(far).min(0.16), cell = screenCoordinate.xy.floor().mod(4), turn = cell.x.mul(4).add(cell.y.mul(5)).mod(16).mul(6.2832 / 16); // sixteen turns, four by four
+    let sum: Float = float(0);
+    for (let i = 0; i < TAPS; i++) {
+      const k = (i + 0.6) / TAPS, a = turn.add(i * 2.39996), q = spot(at.add(vec2(a.cos(), a.sin()).mul(k).mul(wide))).sub(p), qq = q.dot(q), up = q.dot(n).sub(far.mul(0.0022).add(0.004));
+      sum = sum.add(float(r2).sub(qq).max(0).div(r2).mul(up.max(0)).div(qq.add(r2 * 0.02).sqrt()));
+    }
+    return vec4(float(1).sub(sum.mul(4.6 / TAPS)).clamp(0, 1), 0, 0, 1);
+  })();
+  return rtt(work as never, null as never, null as never, { type: T.UnsignedByteType, format: T.RedFormat, depthBuffer: false, resolutionScale: 0.5 } as never) as never;
+}
+
+/** The picture with its corners darkened. What shines by itself keeps its light. */
+export const grounded = (picture: T.Node<'vec3'>, open: T.Node): T.Node<'vec3'> => {
+  const map = open as unknown as T.TextureNode, size = vec2(map.size(0 as never) as never), dot = vec2(1).div(size), at = uv().mul(size).round().div(size);
+  // The turns repeat every four dots. Four looks, each right between four dots, take in one whole square of them, so nothing of the pattern is left.
+  const seen = map.sample(at.add(dot.mul(vec2(-1, -1)))).r.add(map.sample(at.add(dot.mul(vec2(1, -1)))).r).add(map.sample(at.add(dot.mul(vec2(-1, 1)))).r).add(map.sample(at.add(dot.mul(vec2(1, 1)))).r).mul(0.25);
+  const bright = smoothstep(0.7, 1.8, picture.r.max(picture.g).max(picture.b)), dark = mix(seen, float(1), bright.max(contacts.oneMinus()));
+  return picture.mul(vec3(dark.pow(1.12), dark.pow(1.2), dark.pow(1.24)));
+};
+
+/** The film for everything on board: deeper shadows that lean to blue, lamps that lean to gold, and a little more color in between. */
+export const graded = (picture: T.Node<'vec3'>): T.Node<'vec3'> => {
+  const p = picture.max(0), light = p.dot(vec3(0.25, 0.65, 0.1)).max(1e-5), k = light.div(0.2).pow(0.24).min(1.18), tone = smoothstep(0.02, 0.5, light); // around a middle gray that stays where it is
+  return mix(vec3(light), p, 1.1).max(0).mul(k).mul(mix(vec3(0.93, 1, 1.12), vec3(1.035, 1.005, 0.95), tone));
+};
+
+/**
+ * Breaks up the main lamp of a room, as if it hung above rafters and pipes: bright pools with soft bands of half light between them.
+ * An even lamp makes a room look like a drawing of one. The bands lie across the way the light falls, so they bend over whatever they meet.
+ */
+export function rafters(lamp: T.DirectionalLight): void {
+  const across = new T.Vector3(), up = new T.Vector3(), way = new T.Vector3(), mid = new T.Vector3(), view = lamp.shadow.camera, span = Math.min(view.right - view.left, view.top - view.bottom), light = new T.Color();
+  const look = () => { mid.setFromMatrixPosition(lamp.target.matrixWorld); way.setFromMatrixPosition(lamp.matrixWorld).sub(mid).normalize(); across.set(0, 1, 0).cross(way); if (across.lengthSq() < 0.01) across.set(1, 0, 0); across.normalize(); up.crossVectors(way, across); };
+  const color = uniform(light).onFrameUpdate(() => { look(); return light.copy(lamp.color).multiplyScalar(lamp.intensity); }), a = uniform(across), b = uniform(up), c = uniform(mid);
+  const at = positionWorld.sub(c), x = at.dot(a).div(span), y = at.dot(b).div(span);
+  const band = (v: Float, every: number, wide: number, soft: number) => smoothstep(wide, wide + soft, v.mul(every).fract().sub(0.5).abs());
+  const lean = x.add(y.mul(0.32)), beams = band(lean.add(0.13), 3.1, 0.05, 0.16).mul(0.5).add(0.5), cross = band(y.sub(x.mul(0.1)).add(0.21), 1.7, 0.03, 0.12).mul(0.35).add(0.65), pool = x.mul(5.1).sin().mul(y.mul(4.3).add(1).sin()).mul(0.16).add(0.98);
+  (lamp as unknown as { colorNode: T.Node }).colorNode = color.mul(beams.mul(cross).mul(pool).mul(1.22) as never) as never;
+}

@@ -3,7 +3,7 @@ import { Fn, attribute, color, float, instanceIndex, mix, normalView, positionGe
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MEMORIES, isGood, type CloneRun } from '../game/clone';
 import type { Point } from '../game/parts';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Dial, dial } from './bolt';
 import { block, finish, kit, patches, plate, stencil } from './gear';
 import { PORT, cape, collar, helmet, sleeper } from './helmet';
@@ -76,7 +76,7 @@ export class Vat {
     scene.fog = new T.Fog(0x06110f, 17, 46);
     scene.environment = reflections();
     scene.environmentIntensity = 1.05;
-    scene.add(new T.HemisphereLight(0xbcd0d2, 0x1c2a22, 0.85));
+    scene.add(new T.HemisphereLight(0xbcd0d2, 0x1c2a22, 0.51));
     const sun = new T.DirectionalLight(0xfff2dc, 3.3);
     sun.position.set(-4.5, 6.5, 8); sun.target.position.set(0, -0.8, 0);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);

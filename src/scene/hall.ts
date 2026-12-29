@@ -3,7 +3,7 @@ import { Fn, color, float, mix, positionWorld, smoothstep, texture, uniform, uv,
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DOLLY, DOOR, HALL, type Block, type CartRun, type Item } from '../game/cart';
 import type { PartKind } from '../game/parts';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Person } from './crew';
 import { paintDisplay, paintGlow } from './displays';
 import { assemble, block, finish, kit, model, patches, plate, rect, stencil, turned } from './gear';
@@ -112,7 +112,7 @@ export class Hall {
   private stretches: T.Group[] = [];
   private strips: T.PointLight[] = [];
   private key = new T.DirectionalLight(LIGHT, 1.7);
-  private fill = new T.HemisphereLight(0xc3cbd0, 0x3a332b, 1.35);
+  private fill = new T.HemisphereLight(0xc3cbd0, 0x3a332b, 0.81);
   private cart = new T.Group();
   private pile = new T.Group();
   private wheels: T.Mesh[] = [];
@@ -154,7 +154,7 @@ export class Hall {
     const wide = w / h;
     // Both walls of the lane have to be in the picture where the cart is.
     this.look.fov = wide < 1 ? Math.min(74, (2 * Math.atan(0.37 / wide * 0.82) * 180) / Math.PI) : 52;
-    this.fill.intensity = wide < 1 ? 1.35 : 2.3; // a wide picture shows more of the walls, away from the lamps
+    this.fill.intensity = wide < 1 ? 0.8 : 1.5; // a wide picture shows more of the walls, away from the lamps
     this.camera.fov = this.look.fov; this.camera.aspect = wide;
     const off = ((this.clear.bottom - this.clear.top) / 2) * 0.6;
     if (off) this.camera.setViewOffset(w, h, 0, off, w, h); else this.camera.clearViewOffset();

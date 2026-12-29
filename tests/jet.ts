@@ -1,6 +1,6 @@
 // Eagle-1's jet on its own, from set places, to hold next to the pictures it was made from. Used by tests/jet.mjs. Not part of the game.
 import * as T from 'three/webgpu';
-import { reflections } from '../src/scene/bay';
+import { reflections } from '../src/scene/contact';
 import { eagle1 } from '../src/scene/eagle1';
 
 /** `wiki` stands where the camera of the Helldivers Wiki's picture (Eagle-1A.png) stood, worked out from the corners in it. */

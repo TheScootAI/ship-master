@@ -1,7 +1,7 @@
 // The five Guard Dogs on their own, to hold next to the pictures they were made from: URL=http://localhost:4602/tests/dogs.html node tests/jet.mjs dogs guarddog,rover-back 700. Not part of the game.
 import * as T from 'three/webgpu';
 import type { DogId } from '../src/game/config';
-import { reflections } from '../src/scene/bay';
+import { reflections } from '../src/scene/contact';
 import { Kennel, kennelPack } from '../src/scene/drones';
 
 const FROM: Record<string, [number, number, number]> = { front: [-1.1, 0.15, -1.25], back: [0.25, 0.75, 1.7], side: [1.8, 0, 0], face: [0, 0.05, -1.5] };

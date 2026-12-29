@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Chore, FrankRun } from '../game/frank';
 import { SKY_LANE } from '../game/frank';
 import { Rng } from '../game/rng';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import type { Person } from './crew';
 import { paintDisplay, paintGlow } from './displays';
 import { Pilot, blend, type Pose } from './frank';
@@ -114,7 +114,7 @@ export class Cabin {
     const { scene, sun } = this;
     scene.background = new T.Color(0x07090b);
     scene.environment = reflections(); scene.environmentIntensity = 0.7;
-    scene.add(new T.HemisphereLight(0xbfd6e6, 0x3a2c1c, 0.85), this.frank.body, this.yoke, this.alarm, this.fill, this.hold, this.outside, sun, sun.target, this.legs);
+    scene.add(new T.HemisphereLight(0xbfd6e6, 0x3a2c1c, 0.51), this.frank.body, this.yoke, this.alarm, this.fill, this.hold, this.outside, sun, sun.target, this.legs);
     sun.position.set(0.95, 1.75, 2.1); sun.target.position.set(0, 0.45, 0); sun.castShadow = true;
     sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -0.95, right: 0.95, top: 0.95, bottom: -0.95, near: 0.6, far: 5 });
     sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.006; sun.shadow.radius = 3;

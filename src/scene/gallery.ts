@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { Fn, float, mix, normalGeometry, positionGeometry, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Point } from '../game/parts';
 import { airtime, VOLUNTEERS, type Flight, type FlingRun, type Tank } from '../game/fling';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Face, HANG, Person } from './crew';
 import { drum, Emplacement, rod, Shaft } from './emplacement';
 import { ball, bare, chance, Puffs } from './fillings';
@@ -59,7 +59,7 @@ export class Gallery {
     const { scene, kit: k } = this;
     scene.background = new T.Color(0x0b1013); scene.fog = new T.Fog(0x10181c, 22, 62);
     scene.environment = reflections(); scene.environmentIntensity = 0.65;
-    scene.add(new T.HemisphereLight(0xbfd2dc, 0x3a3026, 1.35));
+    scene.add(new T.HemisphereLight(0xbfd2dc, 0x3a3026, 0.81));
     const sun = new T.DirectionalLight(0xffeed4, 3.1);
     sun.position.set(-7, 15, -4); sun.target.position.set(0, 0, -14);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.5;

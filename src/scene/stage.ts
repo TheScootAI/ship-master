@@ -30,6 +30,7 @@ import { SpinRun } from '../game/spin';
 import { Bay } from './bay';
 import { Battlefield } from './battlefield';
 import { BridgeScene, LEDGE, TURN_SECONDS, type ViewRect } from './bridge';
+import { contacts, graded, grounded, openness, rafters } from './contact';
 import { Cutaway } from './cutaway';
 import { Hall } from './hall';
 import { Hangar } from './hangar';
@@ -224,6 +225,13 @@ export class Stage {
   get feedMap(): T.Texture { return this.feed.texture; }
 
   private shoot(scene: T.Scene, camera: T.Camera) { const p = pass(scene, camera); this.passes.set(scene, p); this.making.push(p); return p.getTextureNode('output'); }
+  /** Contact shadows for a picture that `shoot` takes. */
+  private open(scene: T.Scene, camera: T.PerspectiveCamera, reach?: number) { const o = openness(this.passes.get(scene)!.getTextureNode('depth'), camera, reach); this.making.push(o); this.soft.push(o as never); return o; }
+  private soft: { autoUpdate: boolean }[] = [];
+  /** Whether there is still something to leave out before the picture has to get coarser. */
+  get rich(): boolean { return contacts.value > 0; }
+  /** Leaves out what costs most and is missed least: the contact shadows. */
+  lighter(): void { contacts.value = 0; for (const o of this.soft) o.autoUpdate = false; }
   private bloom(...of: Parameters<typeof bloom>) { const b = bloom(...of); this.making.push(b); return b; }
   private film(output: T.Node): T.RenderPipeline { const v = new T.RenderPipeline(this.renderer, output); this.pictures.set(v, this.making); this.making = []; return v; }
 
@@ -269,9 +277,10 @@ export class Stage {
     this.fieldView = this.film(mix(renderOutput(shot, T.ACESFilmicToneMapping, T.SRGBColorSpace), renderOutput(shot.mul(1.12), T.NeutralToneMapping, T.SRGBColorSpace), this.settled.mul(this.field.natural.oneMinus())));
     this.fieldView.outputColorTransform = false;
 
-    const indoors = (scene: T.Scene, camera: T.Camera, glow = 0.28) => {
-      const bench = this.shoot(scene, camera), shine = this.bloom(bench, glow, 0.45, 1.1); // not made inside Fn: that runs later, and `film` would miss it
-      return Fn(() => bench.rgb.add(shine.rgb.mul(this.settled.mul(0.7).add(0.3))).mul(mix(float(1), float(1).sub(screenUV.sub(0.5).length().pow(3).mul(1.25)).clamp(0.25, 1), this.settled)))();
+    const indoors = (scene: T.Scene, camera: T.PerspectiveCamera, glow = 0.28, reach?: number) => {
+      scene.traverse((o) => { if (o instanceof T.DirectionalLight && o.castShadow) rafters(o); });
+      const bench = this.shoot(scene, camera), open = this.open(scene, camera, reach), shine = this.bloom(bench, glow, 0.45, 1.1); // not made inside Fn: that runs later, and `film` would miss it
+      return Fn(() => graded(grounded(bench.rgb as never, open)).add(shine.rgb.mul(this.settled.mul(0.7).add(0.3))).mul(mix(float(1), float(1).sub(screenUV.sub(0.5).length().pow(3).mul(1.25)).clamp(0.25, 1), this.settled)))();
     };
     this.bayView = this.film(vec4(indoors(this.bay.scene, this.bay.camera), 1));
     this.hallView = this.film(vec4(indoors(this.hall.scene, this.hall.camera), 1));
