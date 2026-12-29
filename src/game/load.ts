@@ -72,16 +72,15 @@ export class LoadRun {
   // Each pod is laid out standing up, with the first part at the top or the left.
 
   private machinegun(rng: Rng, flip: number, small: PartKind[], taps: number): void {
-    const { tray } = this.board, foot = small[0], top = small.slice(1);
+    const { tray } = this.board, [foot, ...top] = small;
     this.cut(flip, 'gun', -0.78, 0.03, 1);
     const footTurn = rng.int(4);
-    if (foot) this.cut(flip, foot, footTurn % 2 ? 0.76 : 0.62, footTurn % 2 ? -1.7 : -1.86, footTurn);
-    top.forEach((kind, i) => this.cut(flip, kind, 0.52, top.length > 1 ? 0.42 + i * 1.33 : 1.1, top.length > 1 ? rng.int(2) * 2 : rng.int(4)));
+    this.cut(flip, foot, footTurn % 2 ? 0.76 : 0.62, footTurn % 2 ? -1.7 : -1.86, footTurn);
+    top.forEach((kind, i) => this.cut(flip, kind, 0.52, 0.42 + i * 1.33, rng.int(2) * 2));
 
-    const { length: n } = small;
     const way = (this.wide ? this.slots[0].turn + 2 : rng.int(2) * 2) % 4;
     this.lay('gun', tray.x, tray.y + (way ? 0.5 : 0.82), way); // the grip stays inside the tray's edge
-    rng.shuffle(small).forEach((kind, i) => this.lay(kind, tray.x + (i - (n - 1) / 2) * (n > 2 ? 1.52 : 1.9), tray.y - 0.68, this.wanted(kind) - 1 - rng.int(taps)));
+    rng.shuffle(small).forEach((kind, i) => this.lay(kind, tray.x + (i - 1) * 1.52, tray.y - 0.68, this.wanted(kind) - 1 - rng.int(taps)));
   }
 
   private eat(rng: Rng, flip: number, rockets: PartKind[]): void {

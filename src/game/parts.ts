@@ -1,5 +1,5 @@
 /** What goes into a pod. The outlines are what the player matches, and what the pod's panel is cut to. */
-export type PartKind = 'gun' | 'box' | 'belt' | 'tube' | 'rocket' | 'pack' | 'crate' | 'grenade' | 'stim';
+export type PartKind = 'gun' | 'box' | 'tube' | 'rocket' | 'pack' | 'crate' | 'grenade' | 'stim';
 /** The parts a pod is really about. The rest goes in beside them. */
 export const MAIN: ReadonlySet<PartKind> = new Set<PartKind>(['gun', 'tube', 'pack']);
 export interface Point { x: number; y: number }
@@ -19,20 +19,6 @@ const TUBE: Point[] = ([
   [1004, 73], [1004, 262], [424, 262], [416, 272], [192, 272], [184, 262], [24, 262], [3, 240],
 ] as const).map(([x, y]) => tubePoint(x, y)).reverse();
 
-/** The belt lies in a curve: this many rounds, fanned around a point below it. */
-export const BELT = { rounds: 7, step: 0.112, inner: 1.15, outer: 1.83, down: 1.5, half: 0.075 };
-const fan = (r: number, a: number): Point => ({ x: Math.sin(a) * r, y: Math.cos(a) * r - BELT.down });
-function beltOutline(): Point[] {
-  const { rounds, step, inner, outer } = BELT, end = ((rounds - 1) / 2) * step, out: Point[] = [];
-  for (let i = 0; i <= 8; i++) out.push(fan(inner, -end - step / 2 + ((2 * end + step) * i) / 8)); // along the case heads, left to right
-  for (let i = rounds - 1; i >= 0; i--) { // back over the tips
-    const a = -end + i * step;
-    if (i === rounds - 1) out.push(fan(outer - 0.13, a + step * 0.5));
-    out.push(fan(outer, a), fan(outer - (i ? 0.055 : 0.13), a - step * 0.5)); // shallow, so it still reads once it is cut a little wider
-  }
-  return out;
-}
-
 /** How big the rocket is, next to the numbers it is drawn with. */
 export const ROCKET = 0.9;
 const at = (...list: [number, number][]): Point[] => list.map(([x, y]) => ({ x, y }));
@@ -41,7 +27,6 @@ const at = (...list: [number, number][]): Point[] => list.map(([x, y]) => ({ x, 
 export const OUTLINES: Record<PartKind, Point[]> = {
   gun: GUN,
   box: [[-0.4, -0.5], [0.6, -0.5], [0.6, 0.24], [0.52, 0.24], [0.52, 0.5], [0.08, 0.5], [0.08, 0.24], [-0.6, 0.24], [-0.6, -0.3]].map(([x, y]) => ({ x, y })),
-  belt: beltOutline(),
   tube: TUBE,
   rocket: at([-0.58, -0.21], [-0.36, -0.21], [-0.27, -0.08], [-0.1, -0.08], [0, -0.18], [0.24, -0.18], [0.46, -0.07], [0.58, -0.07], [0.58, 0.07], [0.46, 0.07], [0.24, 0.18], [0, 0.18], [-0.1, 0.08], [-0.27, 0.08], [-0.36, 0.21], [-0.58, 0.21]).map((p) => ({ x: p.x * ROCKET, y: p.y * ROCKET })),
   pack: at([-0.82, -1.06], [0.82, -1.06], [0.96, -0.92], [0.96, 0.3], [1.06, 0.38], [1.06, 0.72], [0.96, 0.8], [0.82, 0.94], [0.36, 0.94], [0.28, 1.12], [-0.28, 1.12], [-0.36, 0.94], [-0.82, 0.94], [-0.96, 0.8], [-1.06, 0.72], [-1.06, 0.38], [-0.96, 0.3], [-0.96, -0.92]),

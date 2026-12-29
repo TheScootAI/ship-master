@@ -10,7 +10,7 @@ The page is one big file, so a loading screen comes up first (`src/boot/early.js
 
 A phone gives a page only so much memory, and starts it over when it takes more. So only the place on the screen keeps its full-size pictures (`show` in `src/scene/stage.ts`, about 100 MB; a dozen places at once were more than 1000), and a place is built when you first go there, behind a loading animation (`missing` and `warmUp`), while the clock of its mini-game waits. A new place needs its view made with `shoot`, `bloom` and `film`, and a line in `missing`. If the page does start over within half an hour, the shift goes on from before the call you were on (`keepShift` in `src/ui/App.tsx`).
 
-Blue stratagems send a pod, and it has to be loaded first: turn each part and drop it into the cut-out of its own shape before the hatch closes. The Machine Gun goes with its ammo boxes and belt, and the EAT-17 is two launchers and spare rockets. Harder levels pack more, and only Recruit has no time limit. Whatever is not in stays behind.
+Blue stratagems send a pod, and it has to be loaded first: turn each part and drop it into the cut-out of its own shape before the hatch closes. The Machine Gun goes with three ammo crates, and the EAT-17 is two launchers and spare rockets. Harder levels pack more, and only Recruit has no time limit. Whatever is not in stays behind.
 
 Backpacks take longer, as they do in Helldivers 2: the Supply Pack comes from storage on a hand cart. Steer it through the hall without tipping the pile, and then answer every "are you sure?" box at the pod.
 

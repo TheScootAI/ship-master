@@ -278,7 +278,7 @@ export const LOAD: Record<DifficultyId, { seconds: number; snap: number; taps: n
 /** The stratagems whose pods are loaded by hand, and what goes in beside the gun, the two launchers or the backpack. */
 export type CargoId = 'machinegun' | 'eat' | 'supplypack';
 export const CARGO: Record<CargoId, Record<DifficultyId, PartKind[]>> = {
-  machinegun: { recruit: ['box'], standard: ['box', 'belt'], veteran: ['box', 'box', 'belt'] },
+  machinegun: { recruit: ['box', 'box', 'box'], standard: ['box', 'box', 'box'], veteran: ['box', 'box', 'box'] },
   eat: { recruit: [], standard: ['rocket'], veteran: ['rocket', 'rocket'] },
   supplypack: { recruit: ['crate'], standard: ['crate', 'grenade'], veteran: ['crate', 'grenade', 'stim'] },
 };
