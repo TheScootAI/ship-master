@@ -15,6 +15,7 @@ import { StrafeRun } from '../game/strafe';
 import { SmokeRun } from '../game/smoke';
 import type { StashRun } from '../game/stash';
 import { CAST, LINES, NAMES, type Cast } from './lines';
+import { line, telling } from './mission';
 import { honk, playVoice, voiceSeconds, warmHorns } from './sound';
 
 const files = import.meta.glob<string>('../voices/*.mp3', { eager: true, query: '?inline', import: 'default' });
@@ -26,7 +27,7 @@ const HUSH = 2.2; // seconds of quiet before anyone makes small talk
 const STALE = 4; // a line that had to wait longer than this is no longer worth saying
 
 export interface Caption { who: Cast; name: string; text: string; n: number }
-interface Line { caption: Caption; what: string; file: string; rank: Rank; asked: number }
+interface Line { caption: Caption; /** Whatever is on the screen shows the words itself. */ shown: boolean; what: string; file: string; rank: Rank; asked: number }
 
 let current: { line: Line; stop: () => void; timer: number } | null = null;
 let queue: Line[] = [];
@@ -41,12 +42,12 @@ const by = (name: string) => CAST[name];
 /** Where captions go. */
 export function onCaption(f: (c: Caption | null) => void): () => void { show = f; return () => { show = () => {}; }; }
 
-function say(who: Cast, what: string, rank = Rank.Talk, only?: number): void {
+function say(who: Cast, what: string, rank = Rank.Talk, only?: number, shown = false): void {
   const lines = (LINES[who] as Record<string, string[]>)[what], key = `${who}-${what}`;
   if (rank === Rank.Chatter && (current || queue.length || clock() - quietSince < HUSH)) return;
   const last = said.get(key) ?? -1, pick = only ?? (lines.length < 2 ? 0 : last < 0 ? Math.floor(Math.random() * lines.length) : (last + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length);
   said.set(key, pick);
-  const line: Line = { caption: { who, name: NAMES[who], text: lines[pick], n: ++count }, what, file: files[`../voices/${key}-${pick}.mp3`], rank, asked: clock() };
+  const line: Line = { caption: { who, name: NAMES[who], text: lines[pick], n: ++count }, shown, what, file: files[`../voices/${key}-${pick}.mp3`], rank, asked: clock() };
   if (rank === Rank.Alert) { queue = []; cut(); }
   queue.push(line);
   if (!current) next();
@@ -63,7 +64,7 @@ function next(): void {
   const line = queue.shift();
   if (!line) { quietSince = clock(); show(null); return; }
   if (clock() - line.asked > STALE) return next();
-  show(line.caption);
+  show(line.shown ? null : line.caption);
   const { file } = line;
   current = { line, stop: playVoice(file), timer: window.setTimeout(() => { current = null; next(); }, voiceSeconds(file) * 1000 + 120) };
 }
@@ -119,6 +120,9 @@ function toot(game: Game, wait: number, broken = false): void {
   });
 }
 
+/** Says a line that the screen shows by itself. */
+function read({ who, what, i }: ReturnType<typeof line>): void { say(who, what, Rank.Alert, i, true); }
+
 /** Who has something to say about what just happened. */
 export function comment(e: GameEvent, game: Game): void {
   const { run, lastPick: pick } = game;
@@ -128,6 +132,10 @@ export function comment(e: GameEvent, game: Game): void {
       if (game.away) return begin(game, e === 'locked-wrong' ? Rank.Talk : Rank.Alert);
       if (e === 'locked-wrong') return say(by(pick!.diver), 'wrong');
       return say(by(game.active.diver), 'call', Rank.Chatter);
+    case 'extract-call': return read(line(by(game.pickup!.diver), 'home', 0));
+    case 'extract-ready': return read(line(by(game.pickup!.diver), 'beacon', 0));
+    case 'pickup-yes': return read(line('frank', 'fetch', game.seed));
+    case 'lift-word': return read(telling(game.lift!.tale!, game.lift!.seed + game.lift!.at));
     case 'fined': return say('ship', 'fined', Rank.Alert);
     case 'landed': {
       const hated = game.landed!.grudges;

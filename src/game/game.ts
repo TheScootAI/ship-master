@@ -18,7 +18,7 @@ import { HeavyRun } from './heavy';
 import { RocketRun } from './rockets';
 import { StrafeRun } from './strafe';
 import { LaserRun } from './laser';
-import { LiftRun, type LiftEvent } from './lift';
+import { LiftRun, TELLS, type LiftEvent } from './lift';
 import { LoadRun, type LoadEvent, type LoadResult } from './load';
 import { MinesRun, type MinesEvent, type MinesResult } from './mines';
 import { PackRun, type PackEvent, type PackResult } from './pack';
@@ -500,7 +500,7 @@ export class Game {
 
   /** Meet a squad that has been through a bit of everything. */
   practiceLift(): void {
-    const { squad } = this.mission, sent = this.rng.shuffle(STRATAGEMS.map((s) => s.id).filter((id) => id !== 'reinforce'));
+    const { squad } = this.mission, all = this.rng.shuffle(STRATAGEMS.map((s) => s.id).filter((id) => id !== 'reinforce')), sent = [...squad.map((d) => all.find((id) => TELLS[id] === d)!), all[0]];
     this.mission.deeds = squad.map((diver, i) => ({ diver, asked: sent[i], sent: sent[i], score: 0.6 + this.rng.next() * 0.4, right: true, down: null, why: null }));
     const [one, other] = this.rng.shuffle([...squad]);
     this.mission.deeds.push({ diver: other, asked: sent[4], sent: sent[4], score: 0.6, right: true, down: one, why: 'hit' });

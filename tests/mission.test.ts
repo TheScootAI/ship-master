@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { GEAR, LIGHT, MISSION, MISSION_LEVELS, MISSION_PAY, SHARED, SQUAD, TOP_LEVEL, ambushes, type DifficultyId } from '../src/game/config';
 import { FLEETS, Game, type GameEvent } from '../src/game/game';
-import { LIFT, LiftRun } from '../src/game/lift';
+import { LIFT, LiftRun, TELLS } from '../src/game/lift';
 import { GOALS, GOAL_IDS, Mission, asLevel, match, type Orders } from '../src/game/mission';
 import { Rng } from '../src/game/rng';
 import { STRATAGEMS, byId } from '../src/game/stratagems';
+import { telling } from '../src/ui/mission';
 import { pickUp } from './drive';
 
 const ROUND = STRATAGEMS.length - FLEETS.flat().length + FLEETS.length - 2; // all that can come up once, without Eagle Rearm, which is not in every round, and the replacements come as needed
@@ -221,11 +222,18 @@ describe('the way home', () => {
   const back = (deeds: Mission['deeds'], waited: number | null = 120) => new LiftRun('standard', 3, { squad: FOUR, deeds }, waited === null ? null : { waited });
   const deed = (diver: string, sent: string, score: number, down: string | null = null) => ({ diver, asked: sent, sent, score, right: true, down, why: down ? 'hit' as const : null });
   it('everybody has one thing to say, the best first, and only one talks about being replaced', () => {
-    const run = back([deed(FOUR[0], 'laser', 0.6), deed(FOUR[1], 'bomb500', 1), deed(FOUR[0], 'eat', 0.8, FOUR[2]), deed(FOUR[1], 'gas', 0.7, FOUR[3])]);
+    const run = back([deed(FOUR[0], 'mech', 0.6), deed(FOUR[1], 'bomb500', 1), deed(FOUR[0], 'cluster', 0.8, FOUR[2]), deed(FOUR[1], 'gas', 0.7, FOUR[3])]);
     expect(run.tales.map((t) => t.diver).sort()).toEqual([...FOUR].sort());
-    expect(run.tales[0]).toMatchObject({ diver: FOUR[1], about: 'saved' }); expect(run.tales[0].deed!.sent).toBe('bomb500');
+    expect(run.tales[0]).toMatchObject({ diver: TELLS.bomb500, about: 'saved' }); expect(run.tales[0].deed!.sent).toBe('bomb500');
     expect(run.tales.filter((t) => t.about === 'down')).toHaveLength(1); expect(run.tales.filter((t) => t.about === 'frank')).toHaveLength(1);
     expect(run.fresh).toEqual([FOUR[2], FOUR[3]]);
+  });
+  it('every stratagem has a diver who tells about it, and everybody has words for everything else', () => {
+    for (const s of STRATAGEMS) if (s.id !== 'reinforce') expect(telling({ diver: TELLS[s.id], about: 'saved', deed: deed('Almo', s.id, 1), why: null }, 5).text, s.id).toBeTruthy();
+    for (const diver of SQUAD) for (const n of [0, 1, 2 ** 31]) {
+      for (const why of ['wrong', 'hit', 'poor', 'light', 'ambush'] as const) expect(telling({ diver, about: 'down', deed: null, why }, n).text).toBeTruthy();
+      for (const about of ['frank', 'plain'] as const) expect(telling({ diver, about, deed: null, why: null }, n).text).toBeTruthy();
+    }
   });
   it('nobody says the same thing twice, whatever happened', () => {
     const rng = new Rng(4), ids = STRATAGEMS.map((s) => s.id);
