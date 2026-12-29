@@ -66,15 +66,16 @@ export class PlanetPainter {
   /** Per pixel of the globe: index, texture u and v, sunlight, air at the rim, edge opacity. */
   private globe: Float32Array;
 
-  constructor(readonly w = 512, readonly h = 256) {
+  /** `deep` is how far down the picture goes, in heights: 1 is what the windows show from the seat, and more is for a look down from the glass. */
+  constructor(deep = 1, readonly w = 512, readonly h = 256) {
+    const rows = this.planet.height = this.canvas.height = Math.round(h * deep);
     this.canvas.width = this.planet.width = w;
-    this.canvas.height = this.planet.height = h;
     this.g = this.canvas.getContext('2d')!;
     this.pg = this.planet.getContext('2d')!;
     const r = new Rng(5);
     this.stars = Array.from({ length: 130 }, () => [r.next() * w, r.next() * h * 0.5, r.next()]);
     const px: number[] = [];
-    for (let y = Math.floor(h * (TOP - 0.02)); y < h; y++) for (let x = 0; x < w; x++) {
+    for (let y = Math.floor(h * (TOP - 0.02)); y < rows; y++) for (let x = 0; x < w; x++) {
       const nx = (x - w / 2) / h / R, ny = (y / h - TOP - R) / R;
       const rr = nx * nx + ny * ny;
       if (rr > 1) continue;
@@ -85,8 +86,8 @@ export class PlanetPainter {
   }
 
   paint(spin: number): void {
-    const { g, pg, w, h } = this, { low, high, cloud: white, air: rimmed, clouds = 1, glow = 0 } = this.look;
-    const img = pg.createImageData(w, h), d = img.data, q = this.globe;
+    const { g, pg, w, h } = this, rows = this.canvas.height, { low, high, cloud: white, air: rimmed, clouds = 1, glow = 0 } = this.look;
+    const img = pg.createImageData(w, rows), d = img.data, q = this.globe;
     for (let n = 0; n < q.length; n += 6) {
       const i = q[n], u = q[n + 1], v = q[n + 2], rim = q[n + 4];
       const at = (t: Float32Array, du: number, dv: number) => t[((v + dv) & (N - 1)) * N + ((u + du) & (N - 1))];
@@ -107,7 +108,7 @@ export class PlanetPainter {
     const cy = (TOP + R) * h, air = g.createRadialGradient(w / 2, cy, R * h * 0.99, w / 2, cy, R * h * 1.1);
     const veil = Math.min(1, Math.max(...rimmed) / 120); // a moon has hardly any air
     air.addColorStop(0, rgb(rimmed, 1.65, 0.7 * veil)); air.addColorStop(0.12, rgb(rimmed, 0.95, 0.42 * veil)); air.addColorStop(1, rgb(rimmed, 0.8, 0));
-    g.fillStyle = air; g.fillRect(0, 0, w, h);
+    g.fillStyle = air; g.fillRect(0, 0, w, rows);
     g.drawImage(this.planet, 0, 0);
   }
 }
