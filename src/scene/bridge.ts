@@ -9,16 +9,16 @@ import { stencil } from './gear';
 import { Pods, type PodMark } from './pods';
 import { LOOKS, PlanetPainter, horizonAt } from './planet';
 
-export interface BeamMark { id: number; beam: Beam; x: number; active: boolean }
+export interface BeamMark { id: number; /** Yellow is where they wait for Frank. */ beam: Beam | 'yellow'; x: number; active: boolean }
 export interface ViewRect { x: number; y: number; w: number; h: number }
 
-const BEAM_COLOR = { red: 0xff5a34, blue: 0x62bcff };
+const BEAM_COLOR = { red: 0xff5a34, blue: 0x62bcff, yellow: 0xffd23e };
 const SKY = { w: 72, h: 36, y: 2.6, z: -46 };
 const WINDOW_Z = -12;
 /** Which crew screen shows the mini-games: the middle station's left one. */
 const MONITOR = 4;
 const ZOOM_SECONDS = 0.95;
-/** The Eagle's bay is behind you: you turn around in your seat and go back to the door that opens onto it. */
+/** The hangar is behind you, with the Eagle's bay and the lift: you turn around in your seat and go back to the door that opens onto it. */
 export const TURN_SECONDS = 1.9;
 const DOOR = { z: 9, half: 2.35, top: 4.35 }, EYE = 2.05;
 /** Where you end up, at the edge of the bay. Stage lays the bay out from here. */
@@ -431,12 +431,14 @@ export class BridgeScene {
     }
     for (const s of [-1, 1]) {
       const side = box(0.3, 6.4, 11, dark, s * 5.15, 2.5, 4.4); side.rotation.z = s * 0.16;
-      for (const at of [2.9, 4.95]) { const tube = box(0.05, 2.6, 0.09, warm, s * 4.52, 2.9, at); tube.rotation.z = s * 0.16; }
+      for (const at of [-1.75, 0.85, 2.9, 4.95]) { const tube = box(0.05, 2.6, 0.09, warm, s * 4.52, 2.9, at); tube.rotation.z = s * 0.16; }
       for (const at of [3.9, 6.6]) {
         const tex = new T.CanvasTexture(paintCabinet(60 + at * 10 + s)); tex.colorSpace = T.SRGBColorSpace;
-        box(0.55, 2.1, 1.5, hull, s * 4.5, 1.05, at);
-        const f = new T.Mesh(new T.PlaneGeometry(1.3, 1.9), new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.7 }));
-        f.position.set(s * 4.21, 1.08, at); f.rotation.y = -s * Math.PI / 2; scene.add(f);
+        const face = new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.7 }), front = new T.PlaneGeometry(1.3, 1.9);
+        for (const there of at < 5 ? [at, -0.45] : [at, 1.7]) { // the same again beside your seat, or the camera turns past a black wall
+          box(0.55, 2.1, 1.5, hull, s * 4.5, 1.05, there);
+          const f = new T.Mesh(front, face); f.position.set(s * 4.21, 1.08, there); f.rotation.y = -s * Math.PI / 2; scene.add(f);
+        }
       }
       const b = new T.Mesh(new T.PlaneGeometry(1.0, 3.2), banner); b.position.set(s * 3.45, 3.05, z - 0.42); b.rotation.y = Math.PI; scene.add(b);
     }
@@ -452,7 +454,7 @@ export class BridgeScene {
     for (const s of [-1, 1]) tape(3.1, 0.17, s * (half + 0.24), 1.6, z - 0.395, Math.PI / 2);
     tape(2.3, 0.17, 0, top + 0.24, z - 0.395);
     tape(half * 2 - 0.2, 0.42, 0, 0.026, z - 0.72).rotation.set(-Math.PI / 2, 0, 0);
-    const sign = stencil('EAGLE BAY', 1.7, 0.34, '#f2dfa0'); sign.position.set(0, top + 0.62, z - 0.4); sign.rotation.y = Math.PI; scene.add(sign);
+    const sign = stencil('HANGAR BAY', 1.86, 0.34, '#f2dfa0'); sign.position.set(0, top + 0.62, z - 0.4); sign.rotation.y = Math.PI; scene.add(sign);
     for (const s of [-1, 1]) box(0.34, 0.12, 0.08, warm, s * 1.25, top + 0.62, z - 0.42);
     // The two halves of the door slide into the wall.
     for (const s of [-1, 1]) {

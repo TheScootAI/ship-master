@@ -47,7 +47,7 @@ export function MissionBar({ game, brief }: { game: Game; /** Before the launch:
       <div className="trek" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(at * 100)}>
         {goal.steps.map((s, i) => <span key={s} className={at * 3 >= i + 1 - 1e-6 ? 'done' : i === step ? 'now' : ''}><i style={{ transform: `scaleX(${Math.max(0, Math.min(1, at * 3 - i))})` }} />{brief && <b>{s}</b>}</span>)}
       </div>
-      {!brief && <p key={line?.text ?? step} role="status">{line?.text ?? (at >= 1 ? mission.home ? 'Done, and everybody is home.' : 'Done. Frank is on his way.' : `Level ${mission.level}, step ${step + 1} of 3: ${goal.steps[step]}`)}</p>}
+      {!brief && <p key={line?.text ?? step} role="status">{line?.text ?? (at >= 1 ? mission.home ? 'Done, and everybody is home.' : mission.flown ? 'Done. Everybody is on board.' : game.pickup ? 'Done. Now get them home.' : 'Done. They want to go home.' : `Level ${mission.level}, step ${step + 1} of 3: ${goal.steps[step]}`)}</p>}
     </section>
   );
 }

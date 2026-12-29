@@ -52,6 +52,7 @@ import { Well } from './well';
 import { Yard } from './yard';
 import { Rotunda } from './rotunda';
 import { Drop, SHOTS } from './drop';
+import { DOCK, Docking } from './docking';
 
 /** Whichever mini-game is being played. */
 type Job = Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | StinkRun | RaceRun | StashRun | LiftRun | FrankRun | ConfettiRun | FlybyRun | CoreRun | FluidRun | SpinRun | FoldRun | FlingRun | CatchRun | null;
@@ -124,6 +125,7 @@ export class Stage {
   /** The full-size pictures each view is drawn through, about 100 MB of them. */
   private pictures = new Map<T.RenderPipeline, { setSize(w: number, h: number): void }[]>();
   private making: { setSize(w: number, h: number): void }[] = [];
+  private passes = new Map<T.Scene, T.PassNode>();
   private shown: T.RenderPipeline | null = null;
 
   /** Places whose shaders are built. The rest are built when someone first goes there, behind the loading animation. */
@@ -142,8 +144,6 @@ export class Stage {
   /** The graphics chip is still at work on what `prepare` gave it. Give it nothing else, or it takes longer. */
   waiting = false;
   private rehearsed: Job = null;
-  /** The squad that is on its way up. Another four next time. */
-  private coming: LiftRun | null = null;
   /** How long the graphics chip takes for one frame of the way to the Eagle's bay, or of a race, in ms. Known once `prepare` is done. */
   cost = 0;
 
@@ -154,16 +154,8 @@ export class Stage {
   prepare(run: NonNullable<Job>): boolean {
     if (this.waiting) return false;
     if (run instanceof RaceRun && this.rehearsed !== run) { this.tour(run); return false; }
-    if (run instanceof LiftRun) this.coming = run;
     const next = this.missing(run);
-    if (run instanceof LiftRun && next) this.rehearsed = run;
     if (next) { this.warmUp(next); this.wait(); return false; }
-    if (run instanceof LiftRun && this.rehearsed !== run) { // the hangar is there, but not everybody in it
-      this.rehearsed = run; this.place = 'lift';
-      this.lift.resize(this.size.w, this.size.h); this.lift.update(run, 0, true);
-      this.whole(() => this.show(this.liftView)); this.wait();
-      return false;
-    }
     if (run instanceof RearmRun && this.rehearsed !== run) { // a trip through two places, and nothing on it may be new
       this.rehearsed = run;
       this.whole(() => this.rehearse(run, [0.45, 0.7, 0.95], true));
@@ -186,18 +178,20 @@ export class Stage {
     this.wait(() => { const from = performance.now(); for (let i = 0; i < 4; i++) this.show(this.raceView); this.wait(() => { this.cost = (performance.now() - from) / 4; }); });
   }
 
-  /** Goes the way to the Eagle's bay without showing it: past the seat, through the door, and the bay itself. */
-  private rehearse(run: RearmRun, stops: number[], first = false): void {
-    const { room, hangar } = this, { time: now } = run;
-    this.place = 'hangar';
-    hangar.resize(this.size.w, this.size.h);
-    const look = (at: number) => { run.time = at; hangar.update(run, 0, false); };
-    if (first) { look(COMES); this.show(this.hangarView); }
+  /** What lies behind the door at your back: the Eagle's bay, or the lift in front of the hangar. */
+  private get rear(): Hangar | Homecoming { return this.place === 'lift' ? this.lift : this.hangar; }
+  /** Goes the way through that door without showing it: past the seat, through the door, and the bay itself. */
+  private rehearse(run: RearmRun | LiftRun, stops: number[], first = false): void {
+    const { room } = this, { time: now } = run, lifts = run instanceof LiftRun;
+    this.place = lifts ? 'lift' : 'hangar';
+    this.rear.resize(this.size.w, this.size.h);
+    const look = (at: number) => { run.time = at; if (lifts) this.lift.update(run, 0, false); else this.hangar.update(run, 0, false); };
+    if (first) { look(lifts ? 0 : COMES); this.show(this.view); }
     for (const near of stops) {
       look(near * TURN_SECONDS);
       room.zoom(false, 9, false, this.feedMap);
       room.zoom(true, near * TURN_SECONDS, false, this.feedMap, true);
-      room.bay = hangar.gaze;
+      room.bay = this.rear.gaze;
       room.update(0, true);
       this.drawBeyond();
       this.show(this.roomView);
@@ -209,7 +203,7 @@ export class Stage {
   /** Draws with nothing left out, so that what is out of sight gets built too. */
   private whole(draw: () => void): void {
     const all: T.Object3D[] = [];
-    for (const scene of this.place === 'race' ? [this.race.scene] : [this.room.scene, this.hangar.scene]) scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; all.push(o); } });
+    for (const scene of this.place === 'race' ? [this.race.scene] : [this.room.scene, this.rear.scene]) scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; all.push(o); } });
     draw();
     for (const o of all) o.frustumCulled = true;
   }
@@ -229,7 +223,7 @@ export class Stage {
 
   get feedMap(): T.Texture { return this.feed.texture; }
 
-  private shoot(scene: T.Scene, camera: T.Camera) { const p = pass(scene, camera); this.making.push(p); return p.getTextureNode('output'); }
+  private shoot(scene: T.Scene, camera: T.Camera) { const p = pass(scene, camera); this.passes.set(scene, p); this.making.push(p); return p.getTextureNode('output'); }
   private bloom(...of: Parameters<typeof bloom>) { const b = bloom(...of); this.making.push(b); return b; }
   private film(output: T.Node): T.RenderPipeline { const v = new T.RenderPipeline(this.renderer, output); this.pictures.set(v, this.making); this.making = []; return v; }
 
@@ -416,10 +410,10 @@ export class Stage {
       this.well.update(turn, 0, true);
       this.well.showEverything();
     } else if (place === 'lift') {
-      const turn = this.coming ?? new LiftRun('recruit', 1, { squad: ['Axeboy', 'Almo', 'UncleBob', 'Firo-Argent'], deeds: [] }, null);
-      this.lift.resize(this.size.w, this.size.h);
-      this.lift.update(turn, 0, true);
-      this.lift.showEverything();
+      const turn = new LiftRun('recruit', 1, { squad: ['Axeboy', 'Almo', 'UncleBob', 'Firo-Argent'], deeds: [] }, null);
+      for (const _ of this.assemble(turn, 1e4)) { /* all of it at once */ }
+      this.whole(() => this.rehearse(turn, [0.8], true));
+      return;
     } else if (place === 'yard') {
       const turn = new FoldRun('veteran', 1, '');
       this.yard.resize(this.size.w, this.size.h);
@@ -460,7 +454,7 @@ export class Stage {
    */
   draw(dt: number, still: boolean, paused: boolean, run: Job): void {
     const { room, field, bay, hall, range, hangar, workshop, silo, vat, packing, gym, den, race, office, stash, airshow, armory, lab, gallery, yard, rotunda, well, lift, frank, renderer } = this;
-    room.zoom(!!run, dt, still, this.feedMap, run instanceof RearmRun);
+    room.zoom(!!run, dt, still, this.feedMap, run instanceof RearmRun || run instanceof LiftRun);
     if (run) {
       const pod = run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
       this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof StinkRun ? 'den' : run instanceof RaceRun ? 'race' : run instanceof ConfettiRun ? 'office' : run instanceof StashRun ? 'stash' : run instanceof FlybyRun ? 'airshow' : run instanceof CoreRun ? 'armory' : run instanceof FluidRun ? 'lab' : run instanceof FlingRun ? 'gallery' : run instanceof FoldRun ? 'yard' : run instanceof SpinRun ? 'rotunda' : run instanceof CatchRun ? 'well' : run instanceof LiftRun ? 'lift' : run instanceof FrankRun ? 'frank' : 'field';
@@ -496,7 +490,7 @@ export class Stage {
     }
     this.settled.value = 0;
     if (room.zooming && !room.turned) this.drawFeed();
-    if (room.turned) room.bay = hangar.gaze;
+    if (room.turned) room.bay = this.rear.gaze;
     room.update(dt, still || (paused && !room.zooming));
     if (room.turned) this.drawBeyond(); else this.forgetBeyond();
     renderer.setRenderTarget(null);
@@ -539,14 +533,100 @@ export class Stage {
     this.squad = null;
   }
 
-  close(): void { this.endDrop(); this.feed.dispose(); this.room.beyond.dispose(); this.frank.close(); this.renderer.dispose(); }
+  /** The ship from outside. Built when a squad first comes home, and kept: it is small. */
+  private berth: { docking: Docking; view: T.RenderPipeline } | null = null;
+  private openBerth() {
+    if (this.berth) return this.berth;
+    const docking = new Docking(), shot = this.shoot(docking.scene, docking.camera), shine = this.bloom(shot, 0.4, 0.55, 0.9);
+    const view = this.film(Fn(() => {
+      const edge = float(1).sub(screenUV.sub(0.5).length().pow(2.8).mul(1.4)).clamp(0.3, 1), grain = rand(uv().add(vec2(time.mul(0.37).fract(), time.mul(0.73).fract()))).sub(0.5).mul(0.012);
+      return vec4(shot.rgb.add(shine.rgb).mul(edge).add(grain).max(0), 1);
+    })());
+    return this.berth = { docking, view };
+  }
+
+  private trip: { run: LiftRun; time: number; work: Iterator<void> | null; state: 'new' | 'dock' | 'last' | 'over' } | null = null;
+  /** Somebody has seen enough. It goes on as soon as there is something to go to. */
+  skip = false;
+  /** Whether this squad has been brought in, and all of the way to them is built. */
+  aboard(run: LiftRun): boolean { return this.trip?.run === run && this.trip.state === 'over'; }
+
+  /**
+   * One frame of the squad coming home, seen from outside: Frank docks, and meanwhile the hangar gets built, a little every frame.
+   * The page has to be dark in the state `new`, before the first frame, and in the state `last`, after it.
+   */
+  bringHome(run: LiftRun, dt: number, still: boolean, dark: boolean, heard?: (what: 'dock-in' | 'dock-stands' | 'dock-shut') => void): 'new' | 'dock' | 'last' | 'over' {
+    if (this.trip?.run !== run) { this.trip = { run, time: 0, work: null, state: 'new' }; this.skip = false; }
+    const { trip } = this;
+    if (this.waiting) return trip.state;
+    if (trip.state === 'new') {
+      if (!dark) return 'new';
+      const { docking, view } = this.openBerth();
+      this.room.zoom(false, 9, false, this.feedMap);
+      docking.biome = this.room.biome; docking.resize(this.size.w, this.size.h); docking.showEverything();
+      this.renderer.setRenderTarget(null); this.show(view); docking.update(0, still); this.show(view);
+      this.wait(() => { trip.state = 'dock'; trip.work = this.assemble(run, 7); });
+      return 'new';
+    }
+    if (trip.state === 'dock') {
+      const { docking, view } = this.berth!, was = trip.time, passed = (t: number) => (was < t || (!t && !was)) && trip.time >= t;
+      if (trip.work && trip.time > 0.2 && trip.work.next().done) trip.work = null;
+      trip.time += Math.min(dt, 0.05); // when it has to wait for the work, it only gets slower
+      if (heard) { if (!was) heard('dock-in'); if (passed(DOCK.stands)) heard('dock-stands'); if (passed(DOCK.shut)) heard('dock-shut'); }
+      docking.resize(this.size.w, this.size.h); docking.update(trip.time, still);
+      this.renderer.setRenderTarget(null); this.show(view);
+      if (!trip.work && (this.skip || trip.time >= DOCK.end)) trip.state = 'last';
+      return trip.state;
+    }
+    if (trip.state === 'last' && dark) {
+      this.whole(() => this.rehearse(run, [0.45, 0.7, 0.95], true));
+      this.wait(() => { const from = performance.now(); this.rehearse(run, [0.8, 0.85, 0.9, 0.95]); this.wait(() => { this.cost = (performance.now() - from) / 4; trip.state = 'over'; }); });
+    }
+    return trip.state;
+  }
+
+  /** Builds the hangar with this squad in it, piece by piece, about `ms` at a time. Draws nothing on the page. */
+  private *assemble(run: LiftRun, ms: number): Generator<void> {
+    const { lift, room } = this;
+    this.built.add('lift');
+    lift.resize(this.size.w, this.size.h);
+    for (let i = 0; i < run.squad.length; i++) { lift.enlist(run, i); yield; }
+    lift.update(run, 0, true); lift.showEverything();
+    yield* this.pieces(lift.scene, lift.camera, this.passes.get(lift.scene)!.renderTarget, ms);
+    lift.update(run, 0, true);
+    // The bridge from behind, with its door open, and what you see through that. The bridge is not on the page now, so it can stand like this for a moment.
+    const turned = () => { room.zoom(true, 9, false, this.feedMap, true); room.zoom(true, 0, false, this.feedMap, true); room.update(0, true); }, back = () => { room.zoom(false, 9, false, this.feedMap); room.update(0, true); };
+    turned();
+    yield* this.pieces(room.scene, room.camera, this.passes.get(room.scene)!.renderTarget, ms);
+    back();
+  }
+
+  /** Draws this scene once into a tiny picture, but only a few things of it each time, so that no frame has to wait for more than one new shader or two. */
+  private *pieces(scene: T.Scene, camera: T.Camera, target: T.RenderTarget, ms: number): Generator<void> {
+    const all: T.Object3D[] = [];
+    scene.traverseVisible((o) => { if (o instanceof T.Mesh || o instanceof T.Sprite || o instanceof T.Points || o instanceof T.Line) all.push(o); });
+    const layers = all.map((o) => o.layers.mask), culled = all.map((o) => o.frustumCulled), restore = () => all.forEach((o, i) => { o.layers.mask = layers[i]; o.frustumCulled = culled[i]; });
+    target.setSize(32, 32);
+    let from = performance.now();
+    for (let i = 0; i < all.length; i++) {
+      all.forEach((o, k) => { o.layers.mask = k === i ? layers[k] : 0; }); all[i].frustumCulled = false;
+      this.renderer.setRenderTarget(target); this.renderer.render(scene, camera); this.renderer.setRenderTarget(null);
+      if (performance.now() - from < ms) continue;
+      restore();
+      yield;
+      from = performance.now();
+    }
+    restore();
+  }
+
+  close(): void { this.endDrop(); this.berth?.docking.dispose(); this.feed.dispose(); this.room.beyond.dispose(); this.frank.close(); this.renderer.dispose(); }
 
   /** The bay as seen through the door, from wherever the bridge camera is on its way there. */
   private drawBeyond(): void {
     this.seen = true;
-    this.hangar.lookFrom(this.room.camera, LEDGE);
+    this.rear.lookFrom(this.room.camera, LEDGE);
     this.renderer.setRenderTarget(this.room.beyond);
-    this.renderer.render(this.hangar.scene, this.hangar.doorCamera);
+    this.renderer.render(this.rear.scene, this.rear.doorCamera);
     this.renderer.setRenderTarget(null);
   }
 

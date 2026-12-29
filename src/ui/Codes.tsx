@@ -25,7 +25,7 @@ import { report } from './strikes';
 /** Games that no code calls for. They have their own group at the end of the list. */
 export const BONUS: { id: string; name: string; icon: string; start: (g: Game) => void }[] = [
   { id: 'rearm', name: 'Eagle reload', icon: 'eagle-rearm.svg', start: (g) => g.practiceRearm() },
-  { id: 'frank', name: 'Extraction, with Frank', icon: 'extraction.svg', start: (g) => g.practiceFrank() },
+  { id: 'frank', name: 'Extraction, with Frank', icon: 'extraction.svg', start: (g) => g.practicePickup() },
   { id: 'lift', name: 'The squad comes home', icon: 'extraction.svg', start: (g) => g.practiceLift() },
 ];
 

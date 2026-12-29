@@ -7,8 +7,8 @@ export type LiftEvent = 'lift-start' | 'lift-top' | 'lift-word' | 'lift-ready' |
 /** What one of them has to say: about something you sent that helped, about how they had to be replaced, about Frank, or just hello. */
 export interface Tale { diver: string; about: 'saved' | 'down' | 'frank' | 'plain'; deed: Deed | null; why: Fall | null }
 
-/** Seconds: before the plate moves, on the way up, until the first one talks, how long a line stays, and from the salute to the end. */
-export const LIFT = { still: 1.1, rise: 5.2, settle: 1, line: 6, soonest: 0.35, over: 3.6 };
+/** Seconds: before the plate moves (you turn around in your seat and go to the door behind you first), on the way up, until the first one talks, how long a line stays, and from the salute to the end. */
+export const LIFT = { still: 2, rise: 5.2, settle: 1, line: 6, soonest: 0.35, over: 3.6 };
 const GOOD = 0.5;
 
 /** Who tells what. One each, about their own calls, with the best thing you did first. */

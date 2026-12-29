@@ -54,6 +54,16 @@ async function open(w, h, touch = true, chrome = browser, level = null, saved = 
     for (let at; (at = await now()) !== want;) await page.locator(at > want ? '[data-easier]' : '[data-harder]')[touch ? 'tap' : 'click']();
     await page.locator('.begin')[touch ? 'tap' : 'click']();
   };
+  /** They want to go home: puts in the code that comes in, with the keys on the pad, and calls Frank. */
+  page.fetch = async () => {
+    await page.waitForFunction(() => window.shift.pickup && window.shift.pickup.arrived === window.shift.pickup.code.length, null, { timeout: 60000 });
+    const code = await page.code();
+    assert.deepEqual(code, await page.evaluate(() => window.shift.pickup.code), 'the screen shows another code');
+    for (const [i, a] of code.entries()) { await page.locator(`.key.${a}`)[touch ? 'tap' : 'click'](); await page.waitForFunction((n) => window.shift.pickup.phase === 'ready' || window.shift.pickup.entered.length === n, i + 1); }
+    await page.waitForSelector('.hotline'); await wait(700);
+    assert.equal(await page.evaluate(() => window.shift.pickup.phase), 'ready', 'the last arrow made the call');
+    await page.locator('.hotline')[touch ? 'tap' : 'click']();
+  };
   /** One mini-game, by the id of its stratagem, from the Codes screen. */
   page.play = async (id) => {
     if (await page.locator('.sheet.start').count()) await page.locator('[data-codes]').click();
@@ -2222,7 +2232,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
 // 3j. Frank's flight: a thumb down makes him fly, a drag steers around the mountain, and lifted he goes back to his list.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('frank') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}frank-${w}x${h}`;
-  await page.play('frank');
+  await page.play('frank'); await page.fetch();
   await page.waitForFunction(() => window.flight?.phase === 'fly' && getComputedStyle(document.querySelector('.bench.frank')).opacity === '1', null, { timeout: 60000 });
   // Without a graphics chip the page is slower than the clock, so it is moved on by hand up to the moments that matter. tests/frank.test.ts covers the rules.
   const until = (what) => page.evaluate((what) => { const f = window.flight, ok = { busy: () => f.busy, peak: () => f.danger && f.danger.eta < 2.2, ring: () => f.call && !f.onAir }[what]; for (let i = 0; i < 1800 && !ok(); i++) f.step(); return ok(); }, what);
@@ -2273,7 +2283,8 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('shifts'
   assert.equal(await page.locator('.tile').count(), 6, 'the rack has more in it than the ship');
   let calls = 0;
   for (; calls < 30 && !(await page.locator('.debrief').count()); calls++) {
-    await page.waitForFunction(() => document.querySelector('.debrief') || (!document.querySelector('.crashed') && document.querySelector('.arrows') && !window.shift.homeward), null, { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector('.debrief') || (!document.querySelector('.crashed') && document.querySelector('.arrows') && !window.shift.homeward) || window.shift.pickup, null, { timeout: 30000 });
+    if (await page.evaluate(() => !!window.shift.pickup)) { await page.fetch(); await page.waitForSelector('.debrief', { timeout: 30000 }); }
     if (await page.locator('.debrief').count()) break;
     const { id, down } = await page.evaluate(() => ({ id: window.shift.active.stratagemId, down: window.shift.mission.down }));
     if (calls === 2) assert.ok(down, 'the wrong pod hurt nobody');
@@ -2317,12 +2328,39 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   });
   await page.waitForSelector('.achieved'); await wait(400);
   await page.screenshot({ path: `${name}-goal.png` });
+  await page.waitForFunction(() => window.shift.pickup?.arrived > 2);
+  assert.deepEqual(await inside('.onair, .onair span, .onetime b, .incoming, .readout .hint'), []);
+  await page.screenshot({ path: `${name}-code.png` });
+  const first = await page.evaluate(() => window.shift.pickup.code.join()), wrong = await page.evaluate(() => (window.shift.pickup.code[0] === 'up' ? 'down' : 'up'));
+  await page.locator(`.key.${wrong}`).tap();
+  await page.waitForFunction(() => /Wrong arrow/.test(document.querySelector('.readout .hint')?.textContent) && !window.shift.pickup.entered.length);
+  await page.fetch();
+  await wait(450); // it slides in
+  assert.deepEqual(await inside('.onair, .onair span, .hotline, .hotline b, .beacon span'), []);
+  await page.screenshot({ path: `${name}-call.png` });
   await page.waitForFunction(() => window.shift.frank);
-  await page.evaluate(() => { const f = window.shift.frank; while (!f.over) f.step(); });
-  await page.waitForFunction(() => window.shift.lift?.time > 0.3);
+  await page.evaluate(() => { // nothing on the way to the hangar may be new to the graphics chip
+    window.shaders = { all: 0, late: 0 };
+    for (const [on, name] of [[window.WebGL2RenderingContext, 'linkProgram'], [window.GPUDevice, 'createRenderPipeline']]) if (on) {
+      const make = on.prototype[name];
+      on.prototype[name] = function (...a) { window.shaders.all++; if (window.shift.lift?.time > 0 && !document.querySelector('.docking, .blackout.on')) window.shaders.late++; return make.apply(this, a); };
+    }
+    const f = window.shift.frank; while (!f.over) f.step();
+  });
+  await page.waitForSelector('.docking'); await page.waitForFunction(() => !document.querySelector('.blackout.on')); await wait(1500);
+  assert.deepEqual(await inside('.docking b, .docking span'), []);
+  await page.screenshot({ path: `${name}-dock.png` });
+  assert.ok(await page.evaluate(() => window.shift.lift.time) < 0.3, 'the lift goes up while they are still outside');
+  await page.locator('.docking').tap();
+  await page.waitForFunction(() => window.shift.lift?.time > 2.2);
+  await page.screenshot({ path: `${name}-hangar.png` });
+  const { all, late } = await page.evaluate(() => window.shaders);
+  assert.ok(all > 20, 'the shaders were not counted'); assert.equal(late, 0, `${late} shaders were still made on the way to the hangar`);
+  assert.ok(first.split(',').length > 4);
   await page.reload(); // a phone that ran out of memory, just now
   await page.waitForSelector('#ftl.ready'); await page.locator('#ftl-go').tap();
-  await Promise.race([page.locator('.sheet .go').tap(), page.waitForFunction(() => window.shift?.lift?.time > 0.3)]);
+  await page.locator('.sheet .go').tap();
+  await page.locator('.docking').tap();
   await page.waitForFunction(() => window.shift.lift?.time > 0.3 && window.shift.mission.reached);
   await page.locator('.homecoming .top button').click(); // a pause on the way up
   const at = await page.evaluate(() => window.shift.lift.time);
