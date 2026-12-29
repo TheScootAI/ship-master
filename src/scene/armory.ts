@@ -107,7 +107,7 @@ export class Armory {
 
   private buildCrew(): void {
     const { room, brave } = this, turn = (p: Person, f: Face) => { p.head.add(f.group); p.body.rotation.y = Math.PI; p.body.scale.setScalar(TALL); room.add(p.body); };
-    turn(brave, this.face); brave.glove(this.kit.rubber, this.kit.yellow);
+    turn(brave, this.face); brave.glove(0x1b1d1e, 0xd9a21b);
     this.others.forEach((p, i) => { turn(p, this.faces[i]); p.body.position.set([-4.4, 3.2, 5.6][i], 9.3 - 1.36 * TALL, WALL - 2.4 - (i % 2)); });
   }
 

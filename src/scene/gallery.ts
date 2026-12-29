@@ -70,7 +70,7 @@ export class Gallery {
     scene.add(this.shaft.group, this.gun.group);
     this.gun.cradle.add(assemble(k, { mustard: [block(0, 0.125, -STAND, 0.62, 0.035, 0.26, 0.006)], dark: [-0.07, 0.07].map((z) => block(0, 0.02, -STAND + z, 0.2, 0.2, 0.03, 0.006)) })); // a plank, strapped on, because the barrel is round
     for (let i = 0; i < VOLUNTEERS; i++) {
-      const person = new Person(i), face = new Face(HAIR[i], i % 2 === 1, i % 4); person.head.add(face.group);
+      const person = new Person(i), face = new Face(HAIR[i], i % 2 === 1, i % 4); person.head.add(face.group); person.bare();
       const shell = new T.MeshStandardMaterial({ color: COLORS[i], roughness: 0.28, metalness: 0.1 }), add = (g: T.BufferGeometry, m: T.Material) => { const o = new T.Mesh(g, m); o.castShadow = true; person.head.add(o); };
       add(bare(new T.SphereGeometry(0.142, 24, 12, 0, Math.PI * 2, 0, 1.75).scale(0.95, 1.02, 1.1)).translate(0, 0.128, 0.008), shell); add(block(0, 0.13, -0.15, 0.2, 0.014, 0.08, 0.004), shell); add(block(0, 0.272, 0.01, 0.045, 0.012, 0.2, 0.004), k.black);
       const body = new T.Group(); body.rotation.order = 'YXZ'; body.add(person.body); scene.add(body); this.crew.push({ body, person, face });
