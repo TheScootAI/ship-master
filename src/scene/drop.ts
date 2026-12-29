@@ -194,6 +194,7 @@ export class Drop {
   private wing!: T.Mesh;
   private falling: Comet[] = [];
   private dust: T.Mesh[] = [];
+  private shade: T.Texture | null = null;
   private comets: Comet[] = [];
   private banks: T.Mesh[] = [];
   private mist: { mesh: T.Mesh; much: T.UniformNode<'float', number> }[] = [];
@@ -237,6 +238,7 @@ export class Drop {
   showEverything(): void { this.update(SHOTS.burn + 1); this.ship.visible = this.burn.visible = this.land.visible = this.dome.visible = true; for (const g of [this.ship, this.burn, this.land]) g.traverse((o) => { o.frustumCulled = false; }); }
 
   dispose(): void {
+    for (const t of [this.shade, ...cumuli]) t?.dispose(); // they go back to the graphics chip when somebody drops again
     this.scene.traverse((o) => {
       if (!(o instanceof T.Mesh || o instanceof T.Sprite)) return;
       if (o instanceof T.Mesh) o.geometry.dispose();
@@ -278,7 +280,7 @@ export class Drop {
   private buildLand(): void {
     const dirt = new T.MeshBasicNodeMaterial(), { land } = this;
     // Shadows for the middle of the place, painted once: the hills first, and then behind every stone.
-    const S = 512, paper = document.createElement('canvas'), pen = paper.getContext('2d')!, shade = new T.CanvasTexture(paper), px = S / INNER; paper.width = paper.height = S; shade.flipY = false; shade.generateMipmaps = true;
+    const S = 512, paper = document.createElement('canvas'), pen = paper.getContext('2d')!, shade = new T.CanvasTexture(paper), px = S / INNER; paper.width = paper.height = S; shade.flipY = false; shade.generateMipmaps = true; this.shade = shade;
     const stone = new T.MeshBasicNodeMaterial(); dirt.fragmentNode = soil(shade); stone.fragmentNode = soil(shade, true);
     const patch = (size: number, n: number, sink: (d: number) => number) => {
       const g = new T.PlaneGeometry(size, size, n, n).rotateX(-Math.PI / 2), p = g.attributes.position;

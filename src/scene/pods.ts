@@ -40,6 +40,8 @@ function steel(hot: T.UniformNode<'float', number>): T.MeshBasicNodeMaterial {
   return m;
 }
 
+/** Light without a rim: it fades all the way out. */
+const HALO = (() => { const n = 64, d = new Uint8Array(n * n * 4).fill(255), t = new T.DataTexture(d, n, n); for (let i = 0; i < n * n; i++) { const r = Math.min(1, Math.hypot((i % n) - 31.5, Math.floor(i / n) - 31.5) / 31.5), v = 255 * (1 - r) ** 2.4; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; } t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; })();
 interface Pod { mark: PodMark; body: T.Mesh; hot: T.UniformNode<'float', number>; heat: T.Sprite; flame: T.Sprite; puffs: T.InstancedMesh; foot: T.Vector3; from: T.Vector3; to: T.Vector3; far: number }
 interface Landing { age: number; flash: T.Sprite; ring: T.Mesh<T.RingGeometry, T.MeshBasicMaterial>; dust: T.Sprite[]; dirs: number[] }
 
@@ -109,15 +111,15 @@ export class Pods {
     const hot = Math.max(0, Math.min(1, (fall - 0.3) / 0.25));
     p.heat.position.copy(now).addScaledVector(way, 0.7 * size);
     p.heat.position.z += 0.8;
-    p.heat.scale.setScalar(3.4 * size);
+    p.heat.scale.setScalar(5.2 * size);
     p.heat.material.opacity = hot;
     p.flame.position.copy(now).addScaledVector(way, -1.9 * size);
-    p.flame.scale.setScalar(2.6 * size);
+    p.flame.scale.setScalar(3.6 * size);
     p.flame.material.opacity = 0.5 * (1 - hot);
     p.hot.value = hot;
     const o = this.dummy, c = this.shade;
     for (let i = 0; i < PUFFS; i++) {
-      const then = fall - (i + 1) * 0.013, old = i / PUFFS, size = then > 0 ? (0.75 + 1.1 * old) * sizeAt(then) : 0;
+      const then = fall - (i + 1) * 0.013, old = i / PUFFS, size = then > 0 ? (1 + 1.4 * old) * sizeAt(then) : 0;
       o.position.copy(this.at(p, Math.max(0, then))); o.scale.setScalar(size); o.updateMatrix(); p.puffs.setMatrixAt(i, o.matrix);
       p.puffs.setColorAt(i, c.setHex(0x9db4b8).lerp(this.fire, hot * (1 - old)).multiplyScalar((1 - old) ** 1.5 * (0.3 + 0.35 * hot)));
     }
@@ -129,10 +131,10 @@ export class Pods {
   private card = new T.PlaneGeometry(1, 1);
 
   private make(mark: PodMark, foot: T.Vector3): Pod {
-    const hot = uniform(0), body = new T.Mesh(shape(mark.color), steel(hot)), puffs = new T.InstancedMesh(this.card, this.smoke, PUFFS); this.smoke.map = this.glow; puffs.frustumCulled = false;
+    const hot = uniform(0), body = new T.Mesh(shape(mark.color), steel(hot)), puffs = new T.InstancedMesh(this.card, this.smoke, PUFFS); this.smoke.map = HALO; puffs.frustumCulled = false;
     const p: Pod = {
       mark, body, hot, foot, far: EYE.z - foot.z - 0.5,
-      heat: this.light(0xff9040), flame: this.light(0xffd9a0),
+      heat: this.light(0xff9040, HALO), flame: this.light(0xffd9a0, HALO),
       puffs,
       to: foot.clone().sub(EYE).multiplyScalar(GLASS / (EYE.z - foot.z)).add(EYE), from: new T.Vector3(),
     };
@@ -154,8 +156,8 @@ export class Pods {
     this.landings.push({ age: 0, flash, ring, dust, dirs: dust.map((_, i) => 0.25 + (i / 7) * (Math.PI - 0.5)) });
   }
 
-  private light(color: number): T.Sprite {
-    return new T.Sprite(new T.SpriteMaterial({ map: this.glow, color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+  private light(color: number, map = this.glow): T.Sprite {
+    return new T.Sprite(new T.SpriteMaterial({ map, color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
   }
 
   private discard(...things: T.Object3D[]): void {

@@ -24,6 +24,8 @@ export const lid = () => join([
 export const flap = () => join([block(IRON, [0.62, 0.2, 1.05], [0, 0, 0.5], { front: [1.15, 1], cut: 0.05 }), block(EDGE, [0.5, 0.05, 0.8], [0, 0.12, 0.5], { cut: 0.02 }), block(IRON, [0.3, 0.3, 0.34], [0, 0.02, 0]), block(BRASS, [0.62, 0.03, 0.08], [0, 0.155, 0.78], { cut: 0 }), ...[-0.18, 0.18].flatMap((x) => [tube(EDGE, 0.1, 0.24, [x, 0.02, 1.08], 'z', 0.13, 8), tube(HOT, 0.09, 0.03, [x, 0.02, 1.2], 'z', 0.09, 8)])]);
 
 
+/** Turned on a lathe, along a smooth line through these places. */
+const round = (line: [number, number][], steps: number, around: number) => new T.LatheGeometry(new T.SplineCurve(line.map(([x, y]) => new T.Vector2(x, y))).getPoints(steps).map((p) => p.setX(Math.max(0, p.x))), around);
 /** From under the lid down to the shield, in the measure of the lid: its corners are 1 from the middle. */
 function can(): T.BufferGeometry {
   const press = new Press(new Rng(31)), PLATE: Skin = [0.085, 0.086, 0.09, 0.5], PLATE2: Skin = [0.066, 0.068, 0.072, 0.45], DARK: Skin = [0.03, 0.03, 0.033, 0.3], COAL: Skin = [0.038, 0.034, 0.031, 0.12], S = Math.PI / 3;
@@ -33,8 +35,8 @@ function can(): T.BufferGeometry {
     if (i % 2) { press.plate(-0.3, 0.34, 0.6, 0.12, 0.03, 0.062, BRASS, 0.01); press.plate(-0.3, -0.52, 0.07, 0.5, 0.03, 0.055, BRASS, 0.005); }
     press.face(at(0.735, -2.98), u, [0, 1, 0], [n[0], -0.2, n[2]]).clad(0.62, 0.62, [PLATE2, DARK, PLATE2], { size: 0.4, thick: 0.03, gap: 0.03, holes: 0.2, dark: COAL });
   }
-  const shield = new T.LatheGeometry([[0, -4.42], [0.2, -4.4], [0.42, -4.29], [0.62, -4.06], [0.76, -3.74], [0.8, -3.5], [0.8, -3.42], [0.7, -3.4]].map(([x, y]) => new T.Vector2(x, y)), 24).toNonIndexed();
-  const round = shield.attributes.normal.clone(), cap = flat(shield, COAL); cap.setAttribute('normal', round);
+  const shield = round([[0, -4.42], [0.2, -4.4], [0.42, -4.29], [0.62, -4.06], [0.76, -3.74], [0.81, -3.5], [0.8, -3.39]], 16, 32).toNonIndexed();
+  const soft = shield.attributes.normal.clone(), cap = flat(shield, COAL); cap.setAttribute('normal', soft);
   return join([
     press.done(), cap, tube(DARK, 0.9, 0.34, [0, -0.86, 0], 'y', 0.94, 6), tube(IRON, 0.94, 1.6, [0, -1.8, 0], 'y', 0.94, 6), tube(EDGE, 1.0, 0.09, [0, -1.02, 0], 'y', 1.03, 6), tube(EDGE, 1.02, 0.14, [0, -2.58, 0], 'y', 1.0, 6), tube(IRON, 0.98, 0.06, [0, -2.5, 0], 'y', 0.98, 6),
     tube(IRON, 0.74, 0.8, [0, -3.0, 0], 'y', 0.95, 6), tube(EDGE, 0.84, 0.07, [0, -3.38, 0], 'y', 0.84, 24),
@@ -72,7 +74,7 @@ function burning({ heat, seed }: Heat): T.MeshBasicNodeMaterial {
 }
 
 /** The air in front of it, pressed until it shines: it wraps the nose, stands off a little, and streams away past the sides. Brightest where you look along it. */
-const bow = (): T.BufferGeometry => new T.LatheGeometry([[0, -0.2], [0.16, -0.19], [0.32, -0.13], [0.47, 0], [0.58, 0.2], [0.7, 0.5], [0.8, 0.9], [0.87, 1.4], [0.93, 2.1], [0.98, 3], [1.02, 4.2], [1.05, 5.8]].map(([x, y]) => new T.Vector2(x, y)), 32);
+const bow = (): T.BufferGeometry => round([[0, -0.2], [0.16, -0.19], [0.32, -0.13], [0.47, 0], [0.58, 0.2], [0.7, 0.5], [0.8, 0.9], [0.87, 1.4], [0.93, 2.1], [0.98, 3], [1.02, 4.2], [1.05, 5.8]], 30, 40);
 function sheath({ heat, seed }: Heat): T.MeshBasicNodeMaterial {
   const m = fiery(new T.MeshBasicNodeMaterial());
   m.fragmentNode = Fn(() => {
