@@ -9,7 +9,7 @@ import { GatlingRun } from '../game/gatling';
 import { LANES, RhythmRun } from '../game/rhythm';
 import { nearest } from '../game/skirmish';
 import type { Pay } from '../game/pay';
-import { byId, type Arrow } from '../game/stratagems';
+import { byId, colorOf, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
 import { Bridge, type Waiting } from './Bridge';
 import { Codes, artOf, nameOf, playOne } from './Codes';
@@ -533,7 +533,7 @@ export function App() {
           const s = byId.get(r.stratagemId)!;
           return (
             // Switches on touch: right after a flick of the rack, phones can swallow the click.
-            <button key={r.id} type="button" className={`chip ${s.beam}`} aria-pressed={r.id === active.id}
+            <button key={r.id} type="button" className={`chip ${colorOf(s)}`} aria-pressed={r.id === active.id}
               onPointerDown={() => game.work(r.id)} onClick={() => game.work(r.id)}>
               <span className="who">{r.diver}</span>
               <span className="code">{s.code.map((a, i) => <ArrowGlyph key={i} dir={a} />)}</span>
@@ -561,7 +561,7 @@ export function App() {
         )}
       </div>
 
-      <section key={game.pickup ? 'pickup' : `r${active.id}`} className={`readout ${game.pickup ? 'pickup' : byId.get(active.stratagemId)!.beam}`} aria-label="Computer">
+      <section key={game.pickup ? 'pickup' : `r${active.id}`} className={`readout ${game.pickup ? 'pickup' : colorOf(byId.get(active.stratagemId)!)}`} aria-label="Computer">
         {game.pickup ? <PickupCode pickup={game.pickup} slip={flash.kind === 'wrong-arrow' ? flash.n : 0} /> : game.homeward ? (
           <div className="decoded"><div><strong>Mission done</strong><span>{game.mission.flown ? 'Everybody is on board.' : 'Waiting for their extraction code.'}</span></div></div>
         ) : game.errorLeft ? (

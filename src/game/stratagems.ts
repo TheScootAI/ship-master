@@ -7,6 +7,7 @@ export type PodColor = 'yellow' | 'blue' | 'green';
 export interface Stratagem {
   id: string;
   name: string;
+  /** The light over the spot: red for a strike, blue for everything else. For its code and its key, use colorOf. */
   beam: Beam;
   /** Color of the pod it is dropped in. Strikes have none. */
   pod?: PodColor;
@@ -22,6 +23,8 @@ export interface Stratagem {
 
 export const STRATAGEMS = raw as Stratagem[];
 export const byId = new Map(STRATAGEMS.map((s) => [s.id, s]));
+/** The color of its icon, and so of its code and its key. */
+export const colorOf = (s: Stratagem): Beam | PodColor => s.pod ?? s.beam;
 
 /** The stratagem whose full code is exactly these arrows, if there is one. */
 export function decode(arrows: readonly Arrow[]): Stratagem | undefined {

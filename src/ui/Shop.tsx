@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { GEAR, LIGHT, TOP_LEVEL } from '../game/config';
 import { Game } from '../game/game';
 import { SHELVES, SHOP, STARTERS, offer } from '../game/shop';
-import { byId } from '../game/stratagems';
+import { byId, colorOf } from '../game/stratagems';
 import { outcome } from './Codes';
 import { iconFor } from './icons';
 import { Purse, SlipMark } from './PaySlip';
@@ -66,7 +66,7 @@ export function Shop({ slips, owned, open, game, played, canPlay, back, onBuy, o
           </section>
         ))}
       </div>
-      <div className={`offer ${it.pod ?? it.beam}${bought === id ? ' got' : ''}`} key={id}>
+      <div className={`offer ${colorOf(it)}${bought === id ? ' got' : ''}`} key={id}>
         <img src={iconFor(it)} alt="" />
         <div className="what"><b>{it.name}</b><p>{result ? <><strong>{result[0]}</strong>{result[1]}</> : PITCH[id]}</p></div>
         <dl>
