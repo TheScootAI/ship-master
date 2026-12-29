@@ -258,6 +258,14 @@ const same = (code) => data.find((s) => s.code.join() === code.join());
 const only = process.argv[2];
 const run = (part) => !only || only === part;
 
+/** For a page that is about to load: `marches` is how many times the march is playing. */
+const countMarches = () => { // what is playing in a loop for its whole length is the march
+  window.marches = 0;
+  const { start, stop } = AudioBufferSourceNode.prototype;
+  AudioBufferSourceNode.prototype.start = function (...a) { if (this.loopEnd > 30) { window.marches++; this.march = true; } return start.apply(this, a); };
+  AudioBufferSourceNode.prototype.stop = function (...a) { if (this.march) { window.marches--; this.march = false; } return stop.apply(this, a); };
+};
+
 // 0. The loading screen is there before the game is, its button works once everything is ready, and the music follows the menu.
 if (run('loading')) {
   const html = readFileSync(new URL('../dist/index.html', import.meta.url));
@@ -271,12 +279,7 @@ if (run('loading')) {
   const page = await ctx.newPage(), errors = [];
   page.setDefaultTimeout(40000);
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(() => { // what is playing in a loop for its whole length is the march
-    window.marches = 0;
-    const { start, stop } = AudioBufferSourceNode.prototype;
-    AudioBufferSourceNode.prototype.start = function (...a) { if (this.loopEnd > 30) { window.marches++; this.march = true; } return start.apply(this, a); };
-    AudioBufferSourceNode.prototype.stop = function (...a) { if (this.march) { window.marches--; this.march = false; } return stop.apply(this, a); };
-  });
+  await page.addInitScript(countMarches);
   await page.goto(`http://localhost:${server.address().port}/?planet=Vega%20Bay`, { waitUntil: 'commit' });
   await page.waitForFunction(() => /\d+%/.exec(document.querySelector('#ftl-go')?.textContent ?? '')?.[0].length > 2);
   assert.equal(await page.locator('#ftl-name').innerText(), 'Vega Bay');
@@ -346,13 +349,16 @@ if (run('restart')) {
   await page.waitForFunction(() => window.seen.shown && !document.querySelector('.opening.on'));
   assert.equal(await page.evaluate(() => window.seen.name), 'Orbital Laser');
   await page.waitForFunction(() => document.querySelector('.strike').style.opacity === '1');
+  await page.addInitScript(countMarches);
   await page.reload();
   await page.waitForSelector('#ftl.ready');
   await page.locator('#ftl-go').tap();
   await page.waitForSelector('.sheet.paused');
   assert.equal(await page.locator('.launch').count(), 0, 'the squad drops again in the middle of a shift');
   assert.match(await page.locator('.sheet.paused .card > p').innerText(), /mission is still on/);
+  await page.waitForFunction(() => window.marches === 1, null, { timeout: 5000 }).catch(() => { throw new Error('no music on the way back in'); });
   await page.locator('.go').tap();
+  await page.waitForFunction(() => window.marches === 0, null, { timeout: 5000 }).catch(() => { throw new Error('music during a shift'); });
   assert.equal(await page.locator('.chip .who').innerText(), who);
   assert.equal((await page.code()).join(), code, 'the diver who was waiting wants something else now');
   assert.match(await page.locator('.picks dd').innerText(), /0\s*of 1/);

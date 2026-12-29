@@ -208,13 +208,15 @@ export function App() {
     land(orders.squad);
     game.deploy(orders, paceOf(saved.mission));
     keepShift(game);
+    setRecovered(false);
     setSlip(null);
     setTrip('ready');
   };
   const shift = practice.current ? waiting.current : underway(game) ? game : null;
   const menu = sheet === 'start' || ((sheet === 'codes' || sheet === 'shop') && !shift);
   const proud = !!game.lift && running; // they come home to it
-  useEffect(() => { playMarch((menu && trip !== 'away') || proud); }, [menu, trip, proud]);
+  const hello = menu || (recovered && !running); // coming back to a mission is an opening too
+  useEffect(() => { playMarch((hello && trip !== 'away') || proud); }, [hello, trip, proud]);
 
   useEffect(() => {
     game.onEvent = (e) => {

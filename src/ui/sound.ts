@@ -169,7 +169,13 @@ let song: AudioBuffer | null = null, wanted = false, playing: { ctx: AudioContex
 
 /** Unpacks the march, which takes a phone a moment. Do it while the loading screen is up. */
 export async function readyMarch(): Promise<void> {
-  try { song = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(unpack(march).bytes.slice(0)); packed.delete(march); tune(); } catch { /* no music on this device */ }
+  await unroll(new OfflineAudioContext(2, 1, 44100));
+}
+/** A phone that is short of memory can fail at this while everything loads. Then it is tried again on the menu, with every tap. */
+let missed = false;
+async function unroll(by: BaseAudioContext): Promise<void> {
+  missed = false;
+  try { song = await by.decodeAudioData(unpack(march).bytes.slice(0)); packed.delete(march); tune(); } catch { missed = true; }
 }
 /** Music on or off. It comes back where it left off. */
 export function playMarch(on: boolean): void { wanted = on; tune(); }
@@ -184,6 +190,7 @@ function tune(): void {
     src.stop(c.currentTime + 2);
     playing = null;
   }
+  if (on && ctx && missed) void unroll(ctx);
   if (!on || playing || !ctx || !song) return;
   const src = ctx.createBufferSource(), level = ctx.createGain();
   src.buffer = song; src.loop = true; src.loopStart = MARCH.from; src.loopEnd = MARCH.to;
