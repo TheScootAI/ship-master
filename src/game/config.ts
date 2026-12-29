@@ -254,8 +254,8 @@ export const RAIL: Record<DifficultyId, { closest: number; line: (seed: number) 
  */
 export const PRECISION: Record<DifficultyId, { seconds: number; leg: number; feints: number; radius: number; prey: BotKind[]; bots: Partial<Record<BotKind, number>> }> = {
   recruit: { seconds: Infinity, leg: 1.7, feints: 0, radius: 6.5, prey: ['fabricator', 'tank'], bots: { trooper: 9, berserker: 1, devastator: 1 } },
-  standard: { seconds: 12, leg: 1.2, feints: 0.3, radius: 6.5, prey: ['tank', 'fabricator', 'hulk'], bots: { trooper: 10, berserker: 2, devastator: 2 } },
-  veteran: { seconds: 10, leg: 1, feints: 0.4, radius: 6.5, prey: ['hulk', 'tank'], bots: { trooper: 11, berserker: 3, devastator: 3 } },
+  standard: { seconds: 5, leg: 1.2, feints: 0.3, radius: 6.5, prey: ['tank', 'fabricator', 'hulk'], bots: { trooper: 10, berserker: 2, devastator: 2 } },
+  veteran: { seconds: 4.2, leg: 1.05, feints: 0.4, radius: 6.5, prey: ['hulk', 'tank'], bots: { trooper: 11, berserker: 3, devastator: 3 } },
 };
 
 /**

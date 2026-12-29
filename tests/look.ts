@@ -143,7 +143,7 @@ function straight(run: RocketRun): void {
   run.stick = Math.max(-1, Math.min(1, Math.atan2(Math.sin(a), Math.cos(a)) * 2.5));
   if (Math.hypot(run.pip.x - run.mark.x, run.pip.y - run.mark.y) < 4) run.press();
 }
-const FIRE_AT = 4; // the Precision Strike lets a pass or two go by, to be looked at
+const FIRE_AT = 3; // the Precision Strike floats around a while first, to be looked at
 
 /** Steers like a decent player: to the nearest bot, going around the divers. */
 function steer(run: Strike): void {
