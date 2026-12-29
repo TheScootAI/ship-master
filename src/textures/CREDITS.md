@@ -9,3 +9,7 @@
 # Pictures on surfaces
 
 - `cloth.webp`, `face-paint.webp` and `face-normal.webp` are our own, painted and baked by `tools/people`. The body and the heads under them (also in `src/people`) are shaped from the base mesh and targets of [MakeHuman](https://github.com/makehumancommunity/makehuman), which are CC0.
+
+# Light
+
+- `src/light/hangar.bin`, what shiny things on the ship mirror: from "Empty Warehouse 01" by Poly Haven, CC0. https://polyhaven.com/a/empty_warehouse_01 (made small by `tools/bake-light.mjs`)

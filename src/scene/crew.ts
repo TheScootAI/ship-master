@@ -289,6 +289,23 @@ soot(on: boolean): void {
   /** Where a hand is in the world, 0 the left one. The body has to be in its place. */
   hand(i: number, out = new T.Vector3()): T.Vector3 { const { low } = this.arms[i]; low.updateWorldMatrix(true, false); return low.localToWorld(out.set(0, -0.3, -0.01)); }
 
+  /** At ease: straight up, feet apart, hands behind the back. */
+  stand(): void {
+    this.hips.position.y = 0.895; this.hips.rotation.set(0, 0, 0); this.legs.forEach((l, i) => { l.top.rotation.set(0.02, 0, (i ? 1 : -1) * 0.14); l.low.rotation.set(-0.03, 0, 0); });
+    this.chest.rotation.set(0.05, 0, 0); this.head.rotation.set(0.02, 0.12, 0);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(-0.5, 0, s * 0.3); a.low.rotation.set(0.75, 0, -s * 1.05); });
+    this.hands(0.7); this.feet(1);
+  }
+  /** At a desk with keys and screens, for hours. The hips are where `body` is. `who` keeps two of them from moving alike. */
+  operate(t: number, who: number): void {
+    const wander = Math.sin(t * 0.31 + who) + 0.45 * Math.sin(t * 0.83 + who * 2.1), look = Math.max(-1, Math.min(1, wander * 1.6)), busy = Math.max(0, Math.sin(t * 0.47 + who * 1.7));
+    this.hips.position.set(0, 0, 0); this.hips.rotation.set(0, 0, 0);
+    this.legs.forEach((l, i) => { const s = i ? 1 : -1; l.top.rotation.set(1.42 + (i ? 0.05 : 0), 0, s * 0.13); l.low.rotation.set(-1.32 - (i ? 0.12 : 0), 0, 0); });
+    this.chest.rotation.set(-0.1 - 0.05 * busy + 0.012 * Math.sin(t * 1.4 + who), -0.1 * look, 0);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1, tap = busy * (0.02 * Math.sin(t * 11 + i * 2 + who) + 0.012 * Math.sin(t * 17 + i)), roam = Math.sin(t * 0.6 + i * 2.4 + who) * 0.07; a.top.rotation.set(0.62 + roam * 0.6 + tap, 0, s * (0.1 + roam)); a.low.rotation.set(1.02 - roam - tap, 0, -s * 0.16); });
+    this.head.rotation.set(0.05 - 0.1 * busy + 0.05 * Math.sin(t * 0.47 + who), 0.42 * look, 0);
+    this.hands(0.45, 0.45, 1); this.feet(1);
+  }
   /** In a chair, fast asleep: the chin has dropped to one side, and only the breath moves. */
   doze(t: number, twitch = 0): void {
     const breath = 0.5 + 0.5 * Math.sin(t * 1.7);

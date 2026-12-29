@@ -239,7 +239,7 @@ export class Stage {
    * Draws one view on the page. Only the view on the page keeps its pictures: with a dozen places that is the
    * difference between 100 MB and more than 1000, and an iPhone starts a page over that takes that much.
    */
-  private show(view: T.RenderPipeline): void { this.turnTo(view); view.render(); }
+  private show(view: T.RenderPipeline): void { this.turnTo(view); if (view === this.roomView) this.room.space.draw(this.renderer); view.render(); }
   private turnTo(view: T.RenderPipeline): void { if (this.shown !== view) { if (this.shown) this.shrink(this.shown); this.shown = view; } }
   private shrink(view: T.RenderPipeline): void { for (const p of this.pictures.get(view) ?? []) p.setSize(32, 32); } // each goes back to full size by itself when it is drawn
 
@@ -260,7 +260,8 @@ export class Stage {
     renderer.shadowMap.enabled = true; // only the pod bay and the hall cast any
     renderer.shadowMap.type = T.PCFShadowMap;
     const room = this.shoot(this.room.scene, this.room.camera);
-    this.roomView = this.film(room.add(this.bloom(room, 0.32, 0.55, 0.62)));
+    const sat = this.open(this.room.scene, this.room.camera, 0.7), glare = this.bloom(room, 0.3, 0.55, 0.62);
+    this.roomView = this.film(vec4(Fn(() => graded(grounded(room.rgb as never, sat)).add(glare.rgb))(), 1));
 
     const ground = this.shoot(this.field.scene, this.field.camera);
     const glow = this.bloom(ground, 0.38, 0.55, 1);

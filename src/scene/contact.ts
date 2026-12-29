@@ -18,7 +18,7 @@ export function reflections(): T.Texture {
 type Float = T.Node<'float'>;
 /** A normal that leans with a pattern of highs and lows, `deep` meters of them. Only for patterns that are read from a picture anyway. */
 export const embossed = (high: Float, deep: Float | number): T.Node<'vec3'> => Fn(() => {
-  const n = normalView, px = dFdx(positionView), py = dFdy(positionView), hx = dFdx(high).mul(deep), hy = dFdy(high).mul(deep);
+  const n = normalView, px = dFdx(positionView), py = dFdy(positionView), k = smoothstep(0.016, 0.004, px.length().max(py.length())).mul(deep), hx = dFdx(high).mul(k), hy = dFdy(high).mul(k); // from far away it would only glitter
   const a = cross(py, n), b = cross(n, px), d = px.dot(a);
   return n.mul(d.abs()).sub(a.mul(hx).add(b.mul(hy)).mul(d.sign())).normalize();
 })() as unknown as T.Node<'vec3'>;
@@ -32,9 +32,10 @@ export const contacts = uniform(1);
  */
 export function openness(depth: T.TextureNode, camera: T.PerspectiveCamera, reach = 0.8): T.Node & { setSize(w: number, h: number): void } {
   const back = uniform(camera.projectionMatrixInverse), lens = uniform(new T.Vector2()).onRenderUpdate(() => new T.Vector2(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5])), TAPS = 10, r2 = reach * reach;
-  const spot = (at: T.Node<'vec2'>): T.Node<'vec3'> => getViewPosition(at, depth.sample(at).r as never, back) as unknown as T.Node<'vec3'>;
   const work = Fn(() => {
-    const at = uv(), size = vec2(depth.size(0 as never) as never), dot = vec2(2, 2).div(size), p = spot(at).toVar();
+    const at = uv(), size = vec2(depth.size(0 as never) as never), dot = vec2(2, 2).div(size);
+    // Each depth belongs to the middle of its own dot. Taken for a place beside that, a floor seen at a slant would lie in stripes.
+    const spot = (seen: T.Node<'vec2'>): T.Node<'vec3'> => { const mid = seen.mul(size).floor().add(0.5).div(size).toVar(); return getViewPosition(mid, depth.sample(mid).r as never, back) as unknown as T.Node<'vec3'>; }, p = spot(at).toVar();
     // The nearer neighbor on each side, or edges would get normals of neither side.
     const l = spot(at.sub(vec2(dot.x, 0))), r = spot(at.add(vec2(dot.x, 0))), u = spot(at.sub(vec2(0, dot.y))), d = spot(at.add(vec2(0, dot.y)));
     const px = r.z.sub(p.z).abs().lessThan(p.z.sub(l.z).abs()).select(r.sub(p), p.sub(l)), py = d.z.sub(p.z).abs().lessThan(p.z.sub(u.z).abs()).select(d.sub(p), p.sub(u));
