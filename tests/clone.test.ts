@@ -5,6 +5,7 @@ import { CloneRun, isGood, MEMORIES, type Memory } from '../src/game/clone';
 import { Rng } from '../src/game/rng';
 import { comment, hush, onCaption } from '../src/ui/voice';
 import { helpFor, nameOf, wakingOf, wokenAs } from '../src/ui/clone';
+import { send } from './drive';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
 const all = (m: Memory) => m.in.every(Boolean);
@@ -144,7 +145,7 @@ describe('waking a clone', () => {
       let went = 0;
       const off = onCaption((c) => { if (c) heard.push({ name: c.name, at: game.seconds }); });
       game.onEvent = (e) => { events.push(e); if (e === 'pod-away') went = game.seconds; comment(e, game); };
-      game.lock('reinforce');
+      send(game, 'reinforce');
       const clone = game.clone!, step = clone.step.bind(clone), forget = !keep({ id: 'salute' } as Memory);
       clone.step = () => { // a very quick hand
         const m = clone.memory;
@@ -169,7 +170,7 @@ describe('waking a clone', () => {
     for (let i = 0; i < 200 && game.active.stratagemId !== 'reinforce'; i++) { game.lock(game.active.stratagemId); game.advance(0.25); game.advance(0.25); }
     const { diver } = game.active;
     game.miniGames = true;
-    game.lock('reinforce');
+    send(game, 'reinforce');
     const clone = game.clone!, before = game.copies[clone.fallen];
     expect(clone.diver).toBe(diver);
     expect(clone.copy).toBe(before);

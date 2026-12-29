@@ -232,7 +232,7 @@ export function App() {
         return;
       }
       if (e === 'locked-right' || e === 'locked-wrong') setSlip(null);
-      if (e === 'locked-right' || e === 'locked-wrong') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.away) playLaunch(); }
+      if (e === 'locked-right') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.away) playLaunch(); }
       if (e === 'pod-away' || e === 'supplies-away' || e === 'relay-away' || e === 'dog-packed' || e === 'party-away' || e === 'gas-away' || e === 'bomb-away' || e === 'pack-away' || e === 'gun-away' || e === 'fold-away' || e === 'mortar-away') playLaunch();
       if (e === 'decoded') read.current = game.activeId;
       if (e === 'locked-right' && !practice.current) { const entered = read.current === game.lastPick!.requestId; setSaved((s) => ({ ...s, taught: learned(s.taught, entered) })); }
@@ -512,7 +512,7 @@ export function App() {
   const sound = () => { setMuted(!saved.mute); play('decoded'); setSaved((s) => ({ ...s, mute: !s.mute })); };
 
   const pick = game.lastPick;
-  const stamp = useMemo(() => pick && { id: pick.pickedId, correct: pick.correct, n: pick.requestId }, [pick]);
+  const stamp = useMemo(() => pick && { id: pick.pickedId, correct: pick.correct, n: pick.at }, [pick]);
   const pulse = useMemo(() => ({
     kind: flash.kind === 'locked-right' ? 'good' as const : flash.kind === 'locked-wrong' ? 'bad' as const : flash.kind === 'wrong-arrow' ? 'slip' as const : null,
     n: flash.n,
@@ -521,7 +521,7 @@ export function App() {
   Object.assign(window, { shift: game }); // for tests/browser.mjs, which has to know what comes next
   const paper = slip && !game.away && (
     <PaySlip key={`${game.seed}.${slip.requestId}`} pay={slip} onFiled={() => setSlip(null)}
-      title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : 'Extraction'} excuse={slip.grade === 'rejected' ? 'Wrong order.' : 'Nothing to pay for.'} />
+      title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : 'Extraction'} excuse="Nothing to pay for." />
   );
   const lesson = trip === 'done' && !practice.current ? lessonOf(saved.taught, game) : null;
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
@@ -575,15 +575,13 @@ export function App() {
         {trip !== 'away' && trip !== 'jumping' && trip !== 'falling' && !practice.current && <MissionBar game={game} brief={trip === 'ready' || trip === 'dropping'} />}
         {game.pickup && trip === 'done' && <PickupTalk game={game} pickup={game.pickup} />}
         {game.homeward && !game.pickup && !game.away && !game.debrief && trip === 'done' && <p className="achieved" role="status"><b>{game.mission.goal.done}!</b><span>{game.mission.earned.toLocaleString('en-US')} slips earned. Time to bring them home.</span></p>}
-        {pick && !game.away && !game.homeward && !practice.current && (
-          <p key={pick.requestId} className={pick.correct ? 'result good' : 'result bad'} role="status">
+        {pick?.correct && !game.away && !game.homeward && !practice.current && (
+          <p key={pick.requestId} className="result good" role="status">
             {game.lastCore?.requestId === pick.requestId && game.lastCore.end === 'boom'
               ? <><b>{byId.get(pick.pickedId)!.name}</b> went off on board. This is ship no. {game.ships}, and {pick.diver} is still waiting</>
               : game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
-              : pick.correct
-              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastCore?.requestId === pick.requestId ? sentWith(game.lastCore) : game.lastStink?.requestId === pick.requestId ? smelling(game.lastStink) : game.lastFluid?.requestId === pick.requestId ? warping(game.lastFluid) : game.lastSpin?.requestId === pick.requestId ? turning(game.lastSpin) : game.lastFold?.requestId === pick.requestId ? stowed(game.lastFold) : game.lastFling?.requestId === pick.requestId ? sprung(game.lastFling) : game.lastSheet?.requestId === pick.requestId ? caught(game.lastSheet) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : game.lastRearm?.requestId === pick.requestId ? restocked(game.lastRearm) : game.lastFlyby?.requestId === pick.requestId ? cheered(game.lastFlyby) : `${pick.seconds.toFixed(1)} s`}</>
-              : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
+              : <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastCore?.requestId === pick.requestId ? sentWith(game.lastCore) : game.lastStink?.requestId === pick.requestId ? smelling(game.lastStink) : game.lastFluid?.requestId === pick.requestId ? warping(game.lastFluid) : game.lastSpin?.requestId === pick.requestId ? turning(game.lastSpin) : game.lastFold?.requestId === pick.requestId ? stowed(game.lastFold) : game.lastFling?.requestId === pick.requestId ? sprung(game.lastFling) : game.lastSheet?.requestId === pick.requestId ? caught(game.lastSheet) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : game.lastRearm?.requestId === pick.requestId ? restocked(game.lastRearm) : game.lastFlyby?.requestId === pick.requestId ? cheered(game.lastFlyby) : `${pick.seconds.toFixed(1)} s`}</>}
           </p>
         )}
         {lesson && <Lesson lesson={lesson} game={game} />}
@@ -626,7 +624,7 @@ export function App() {
       <dl className="tally">
         <div className="money"><dt>Slips</dt><dd><Purse total={purse} /></dd></div>
         <div className="picks"><dt>Right picks</dt><dd>{stats.correct}<small> of {stats.calls}</small></dd></div>
-        <div className="pace"><dt>Average call</dt><dd>{stats.calls ? (stats.totalSeconds / stats.calls).toFixed(1) : '0.0'}<small> s</small></dd></div>
+        <div className="pace"><dt>Average call</dt><dd>{stats.correct ? (stats.totalSeconds / stats.correct).toFixed(1) : '0.0'}<small> s</small></dd></div>
         <div><dt>Streak</dt><dd>{stats.streak}<small> best {saved.best[game.difficulty] ?? 0}</small></dd></div>
       </dl>
       {!slip?.practice && paper}

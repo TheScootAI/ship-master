@@ -3,6 +3,7 @@ import { EMS } from '../src/game/config';
 import { DROP, EmsRun, GOOD } from '../src/game/ems';
 import { Game } from '../src/game/game';
 import { tuneIn } from './tuner';
+import { send } from './drive';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
 const play = (run: EmsRun, hand: (r: EmsRun) => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < 90 * 60 && !run.over; i++) { hand(run); seen.push(...run.step()); } return seen; };
@@ -80,7 +81,7 @@ describe('the Orbital EMS Strike', () => {
   });
   it('opens on a call and pays for how well it went', () => {
     const g = new Game('standard', 7), diver = g.active.diver;
-    g.lock('ems');
+    send(g, 'ems');
     expect(g.run?.kind).toBe('ems');
     while (g.run) { tuneIn(g.run as EmsRun); g.advance(1 / 60); }
     expect(g.lastRun).toMatchObject({ strike: 'ems', diver });

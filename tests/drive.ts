@@ -38,3 +38,6 @@ export function pickUp(g: Game): void {
   for (let i = 0; i < 60 * 30 && !g.pickup; i++) g.advance(1 / 60);
   while (g.pickup) { const p = g.pickup; if (p.entered.length < p.arrived) g.arrow(p.code[p.entered.length]); g.callFrank(); g.advance(1 / 60); }
 }
+
+/** Picks this stratagem for a diver who asked for just that. */
+export function send(g: Game, id: string): void { g.active.stratagemId = id; g.lock(id); }

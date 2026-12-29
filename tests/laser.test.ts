@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { LaserRun } from '../src/game/laser';
 import { BOTS } from '../src/game/skirmish';
+import { send } from './drive';
 
 const TIMED = ['standard', 'veteran'] as const; // on Recruit nothing ends by itself: tests/levels.test.ts
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
@@ -78,7 +79,7 @@ describe('the laser inside a shift', () => {
   const second = (g: Game, n = 1) => { for (let i = 0; i < n * 60; i++) g.advance(1 / 60); };
   it('starts when the laser is picked, holds the calls, and reports back', () => {
     const g = new Game('standard', 7), diver = g.active.diver, call = g.active.id;
-    g.lock('laser');
+    send(g, 'laser');
     expect(g.run?.diver).toBe(diver);
     const waiting = g.active, before = waiting.workSeconds;
     g.lock('eat'); g.arrow('up');
@@ -89,13 +90,13 @@ describe('the laser inside a shift', () => {
     expect(g.lastRun).toMatchObject({ diver, requestId: call });
     expect(waiting.workSeconds - before).toBeLessThan(8); // only the time after the run ended
   });
-  it('a pod does not open it, and a wrong laser still burns', () => {
+  it('neither a pod nor a wrong laser opens it', () => {
     const g = new Game('standard', 7);
-    g.miniGames = false; g.lock('shield'); g.miniGames = true;
+    g.miniGames = false; send(g, 'shield'); g.miniGames = true;
     expect(g.run).toBeNull();
-    const wrong = g.active.stratagemId === 'laser' ? 'eat' : 'laser';
-    second(g, 3); g.lock(wrong); // long enough for a crashed computer to come back
-    expect(!!g.run).toBe(wrong === 'laser');
+    second(g, 3); if (g.active.stratagemId === 'laser') g.active.stratagemId = 'eat';
+    g.lock('laser');
+    expect(g.run).toBeNull();
   });
   it('practice does not count as a call, and without graphics the strike just counts', () => {
     const g = new Game('standard', 7);
@@ -104,7 +105,7 @@ describe('the laser inside a shift', () => {
     expect(g.stats.calls).toBe(0);
     const plain = new Game('standard', 7);
     plain.miniGames = false;
-    plain.lock('laser');
+    send(plain, 'laser');
     expect(plain.run).toBeNull();
     expect(plain.stats.calls).toBe(1);
   });
