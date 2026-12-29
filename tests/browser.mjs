@@ -31,6 +31,9 @@ const LEVELS = { Recruit: 1, Standard: 5, Veteran: 9 }; // a mission level at ea
 
 async function open(w, h, touch = true, chrome = browser, level = null, saved = VETERAN) {
   const ctx = await chrome.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
+  await ctx.addInitScript(() => { // a phone that never says a finger was lifted
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(t, (e) => { if (window.deaf && e.isTrusted) e.stopImmediatePropagation(); }, true);
+  });
   await ctx.addInitScript(([l, saved]) => { // the first time only, so that what the game writes down stays
     if (!localStorage.getItem('ship-master')) localStorage.setItem('ship-master', JSON.stringify({ ...saved, ...(l && { level: l }) })); // and the pace of the Codes screen
   }, [level, saved]);
@@ -1150,7 +1153,7 @@ for (const trouble of ['thumb', 'thumb-near', 'lost', 'gone', 'away'].filter((t)
   const crate = (i) => page.evaluate((n) => { const { bay, load } = window.pod, p = load.parts.filter((q) => q.kind === 'box')[n], at = bay.toPage(p.x, p.y); return { at: [at.x, at.y], turn: p.turn, out: p.out, in: p.inAt !== null, held: load.held === p }; }, i);
   const left = await crate(0), other = await crate(2), second = [...left.at, 1];
   const tap = async (rest) => { await page.touch('touchStart', [...rest, second]); await wait(60); await page.touch('touchEnd', rest.length ? [second] : []); await wait(300); };
-  const deaf = () => page.evaluate(() => { const stop = (e) => { if (window.deaf) e.stopImmediatePropagation(); }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(t, stop, true); window.deaf = true; });
+  const deaf = () => page.evaluate(() => { window.deaf = true; });
   let rest = [];
   if (trouble === 'thumb') { // it put a crate in its place, and stays there
     await page.evaluate(() => { const { load } = window.pod, p = load.parts.filter((q) => q.kind === 'box')[2]; p.turn = load.slots.find((s) => s.kind === 'box').turn; });
@@ -1189,7 +1192,7 @@ if (run('hands') && (!process.argv[3] || process.argv[3] === 'cart')) { // the c
   const page = await open(390, 763, true);
   await page.play('supplypack');
   await page.waitForFunction(() => window.cart?.rolling && getComputedStyle(document.querySelector('.cart')).opacity === '1', null, { timeout: 60000 });
-  await page.evaluate(() => { const { cart } = window; cart.step = () => []; const stop = (e) => { if (window.deaf) e.stopImmediatePropagation(); }; for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, stop, true); window.deaf = true; });
+  await page.evaluate(() => { const { cart } = window; cart.step = () => []; window.deaf = true; });
   await page.touch('touchStart', [[195, 550]]); await page.touch('touchEnd', []); await page.evaluate(() => { window.deaf = false; }); await wait(200);
   const was = await page.evaluate(() => window.cart.hand), way = was > 0 ? -1 : 1;
   await page.drag(195, 550, way * 60, 0); await wait(200);
