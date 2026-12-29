@@ -41,8 +41,8 @@ function heightAt(x: number, z: number): number {
 const HOME = heightAt(0, 0);
 
 /** A broken boulder: a ball with flat pieces split off it, all the way around, and rough on what is left. */
-function boulder(seed: number): T.BufferGeometry {
-  const r = new Rng(seed), g = mergeVertices(new T.IcosahedronGeometry(1, 4).deleteAttribute('uv').deleteAttribute('normal')), p = g.attributes.position, v = new T.Vector3(), cuts = Array.from({ length: 13 }, () => ({ n: new T.Vector3(r.next() - 0.5, (r.next() - 0.5) * 0.9, r.next() - 0.5).normalize(), d: 0.6 + r.next() * 0.28 }));
+function boulder(seed: number, fine = 4): T.BufferGeometry {
+  const r = new Rng(seed), g = mergeVertices(new T.IcosahedronGeometry(1, fine).deleteAttribute('uv').deleteAttribute('normal')), p = g.attributes.position, v = new T.Vector3(), cuts = Array.from({ length: 13 }, () => ({ n: new T.Vector3(r.next() - 0.5, (r.next() - 0.5) * 0.9, r.next() - 0.5).normalize(), d: 0.6 + r.next() * 0.28 }));
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     for (const { n, d } of cuts) { const over = v.dot(n) - d; if (over > 0) v.addScaledVector(n, -over * 0.96); }
@@ -103,6 +103,25 @@ function jet(seed: number, power: T.UniformNode<'float', number>): T.MeshBasicNo
   })();
   return m;
 }
+/** What a pod blows up from the ground, seen from above: `blow` is the dust that its jets chase over the ground, and `front` how far the wall of dust from its blow has come, in meters from the middle. Lit by the low sun on one side, and by the fire in the middle. */
+const wash = { blow: uniform(0), front: uniform(0), run: uniform(0), fire: uniform(0), thin: uniform(1) }, WASH = 17;
+function skirt(depthTest: boolean): T.MeshBasicNodeMaterial {
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest });
+  m.fragmentNode = Fn(() => {
+    const q = positionLocal.xz, side = vec2(DUSK.x, DUSK.z).normalize(), a = wash.run.fract(), b = wash.run.add(0.5).fract(), turnA = wash.run.floor().mul(0.37), turnB = wash.run.add(0.5).floor().mul(0.37).add(0.19), much = a.sub(0.5).abs().mul(2);
+    // It flows outward: the same lumps grow from the middle, twice, and each pair fades out before it starts again.
+    const lumps = (at: Vec2) => { const n = (k: Float, turn: Float) => { const g = at.div(k.mul(1.1).add(0.7)); return noise(g.div(21).add(turn)).r.mul(0.5).add(noise(g.div(8.3).add(turn)).g.mul(0.32)).add(noise(g.div(2.9).add(turn)).r.mul(0.18)); }; return mix(n(a, turnA), n(b, turnB), much); };
+    const thick = (at: Vec2) => {
+      const r = at.length(), n = lumps(at).sub(0.5), torn = r.add(n.mul(9)), wall = smoothstep(wash.front, wash.front.mul(0.55), torn).mul(smoothstep(-0.1, 0.75, torn.div(wash.front.max(0.1))).mul(0.6).add(0.4)).mul(wash.thin);
+      return smoothstep(-0.16, 0.3, n).mul(smoothstep(0.4, 2.6, r)).mul(smoothstep(11, 3.5, r.add(n.mul(8)))).mul(wash.blow).mul(0.62).add(wall.mul(n.mul(1.6).add(0.95).max(0)));
+    };
+    const here = thick(q), sunward = thick(q.add(side.mul(0.9))), inward = thick(q.sub(q.normalize().mul(0.8))), r = q.length();
+    const dust = mix(world.high, world.low, 0.3).mul(0.55).add(vec3(0.1, 0.068, 0.042)), lit = here.sub(sunward).mul(2.2).add(0.42).clamp(0.05, 1.7), glow = here.sub(inward).mul(2).add(0.55).clamp(0.06, 1.6);
+    const c = dust.mul(vec3(2.3, 1.75, 1.25).mul(lit).mul(dim).add(world.air.mul(0.3)).add(vec3(4.2, 1.35, 0.26).mul(wash.fire).mul(glow).mul(r.mul(-0.26).exp())));
+    return vec4(c, here.clamp(0, 0.96).mul(smoothstep(WASH, WASH * 0.75, r)));
+  })();
+  return m;
+}
 /** A rag of cloud or dust on a flat card. `much` is its own opacity. */
 function rag(seed: number, color: Vec3, much: Float): T.MeshBasicNodeMaterial {
   const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
@@ -121,11 +140,11 @@ function bank(map: T.Texture, i: number): T.MeshBasicNodeMaterial {
   const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
   m.fragmentNode = Fn(() => {
     const at = vec2(uv().x, uv().y.oneMinus()), curl = noise(at.mul(vec2(9, 4.5)).add(i * 0.37)).rg.sub(0.5).mul(0.011).add(noise(at.mul(vec2(26, 13)).sub(clock.mul(0.004))).rg.sub(0.5).mul(0.004)), q = texture(map, at.add(curl)), fray = noise(at.mul(vec2(34, 17)).add(i)).r;
-    const away = beyond(), near = away.mul(-2.6).exp(), key = q.r.pow(1.7), silver = q.g.pow(1.55);
-    const shade = mix(world.air, world.cloud, 0.45).mul(q.b.mul(0.5).add(0.07)), white = mix(world.cloud, vec3(1, 0.96, 0.9), 0.62);
-    const lit = shade.add(white.mul(key).mul(0.95)).add(white.mul(silver).mul(near.mul(1.9).add(0.3))).add(vec3(4.4, 3.9, 3.2).mul(silver.pow(2.2)).mul(near.pow(4))), far = mix(world.air.mul(0.75).add(0.12), vec3(1.25, 1.2, 1.1), near.pow(1.5).mul(0.7));
+    const away = beyond(), near = away.mul(-2.6).exp(), key = smoothstep(0.42, 0.95, q.r).pow(1.25), silver = q.g.pow(1.55);
+    const shade = mix(world.air, world.cloud, 0.45).mul(q.b.pow(1.8).mul(0.46).add(0.045)), white = mix(world.cloud, vec3(1, 0.96, 0.9), 0.62);
+    const lit = shade.add(white.mul(key).mul(0.8)).add(white.mul(silver).mul(near.mul(2.3).add(0.35))).add(vec3(4.4, 3.9, 3.2).mul(silver.pow(2.2)).mul(near.pow(4))), far = mix(world.air.mul(0.75).add(0.12), vec3(1.25, 1.2, 1.1), near.pow(1.5).mul(0.7));
     const thick = smoothstep(0.1, 0.62, q.a.sub(fray.mul(0.17).mul(q.a.oneMinus().add(0.25))));
-    return vec4(mix(lit, far, 0.26 - i * 0.07), thick.mul(deck.mul(1.6).min(1)));
+    return vec4(mix(lit, far, Math.max(0.03, 0.2 - i * 0.06)), thick.mul(deck.mul(1.6).min(1)));
   })();
   return m;
 }
@@ -135,7 +154,7 @@ function vapor(seed: number, much: Float): T.MeshBasicNodeMaterial {
   m.fragmentNode = Fn(() => {
     const thick = (q: Vec2) => { const n = noise(q.mul(0.5).add(seed)).r.mul(0.5).add(noise(q.mul(1.4).add(seed * 2)).g.mul(0.32)).add(noise(q.mul(4.3).add(seed * 3)).r.mul(0.18)); return smoothstep(0.52, 0.02, q.length().add(n.oneMinus().mul(0.86)).sub(0.32)); };
     const q = uv().sub(0.5), here = thick(q), toward = thick(q.add(vec2(0.035, 0.05))), near = beyond().mul(-2.2).exp(), open = toward.mul(-1.9).exp();
-    const white = mix(world.cloud, vec3(1, 0.97, 0.92), 0.6), c = mix(world.air, world.cloud, 0.5).mul(0.4).add(white.mul(open.mul(near.mul(2.1).add(0.6)))).add(here.sub(toward).mul(0.8).max(0).mul(white));
+    const white = mix(world.cloud, vec3(1, 0.97, 0.92), 0.6), c = mix(world.air, world.cloud, 0.4).mul(0.26).add(white.mul(open.mul(near.mul(2.3).add(0.42)))).add(here.sub(toward).mul(0.8).max(0).mul(white));
     return vec4(c, here.mul(much).clamp(0, 1));
   })();
   return m;
@@ -158,7 +177,7 @@ interface Faller { group: T.Group; flaps: T.Group[]; at: T.Vector3; /** How far 
 /** Banks of cloud: how far to the side and off they stand, how wide they are (turned around if that is negative), how high they reach at the end, and which picture they are. All in shares of the distance. */
 const BANKS: [x: number, far: number, wide: number, top: number, sheet: number][] = [[-0.12, 1100, 1.05, 0.1, 1], [0.5, 1000, -0.95, 0.2, 0], [-0.42, 800, 0.8, 0.16, 2], [0.3, 640, -0.95, 0.02, 1], [-0.2, 480, 1.15, -0.1, 2], [0.34, 340, -1.3, -0.17, 3]];
 /** Lumps of cloud on the way: to which side, how far off, how fast they go by, when they start, and how thick they are. */
-const PUFFS: [x: number, z: number, speed: number, from: number, thick: number][] = [[0.6, -34, 0.5, 0.2, 0.9], [-0.7, -28, 0.62, 0.72, 0.9], [0.3, -20, 0.8, 0.45, 0.8], [-0.5, -13.5, 1.05, 0.1, 0.62], [0.75, -7.6, 1.5, 0.55, 0.5], [-0.8, -6, 1.8, 0.05, 0.42]];
+const PUFFS: [x: number, z: number, speed: number, from: number, thick: number][] = [[0.6, -34, 0.5, 0.2, 0.75], [-0.7, -28, 0.62, 0.72, 0.75], [0.3, -20, 0.8, 0.45, 0.6], [-0.5, -13.5, 1.05, 0.1, 0.62], [0.75, -7.6, 1.5, 0.55, 0.5], [-0.8, -6, 1.8, 0.05, 0.42]];
 
 export class Drop {
   readonly scene = new T.Scene();
@@ -173,6 +192,7 @@ export class Drop {
   private hull!: T.Mesh;
   private wing!: T.Mesh;
   private falling: Comet[] = [];
+  private dust: T.Mesh[] = [];
   private comets: Comet[] = [];
   private banks: T.Mesh[] = [];
   private mist: { mesh: T.Mesh; much: T.UniformNode<'float', number> }[] = [];
@@ -180,7 +200,6 @@ export class Drop {
   private brake = uniform(0);
   private power = uniform(0);
   private rags: { mesh: T.Mesh; y: number; much: T.UniformNode<'float', number> }[] = [];
-  private dust: { mesh: T.Mesh; way: T.Vector3; much: T.UniformNode<'float', number> }[] = [];
   private clods!: T.InstancedMesh;
   private ways: T.Vector3[] = [];
   private bolts!: T.InstancedMesh;
@@ -328,13 +347,12 @@ export class Drop {
     this.bolts = new T.InstancedMesh(new T.BoxGeometry(0.16, 0.16, 5), red, 26); this.bolts.frustumCulled = false; land.add(this.bolts);
     for (let i = 0; i < 26; i++) { const a = r.next() * 6.283, far = 30 + r.next() * 110, at = new T.Vector3(Math.cos(a) * far, 2, Math.sin(a) * far), aim = new T.Vector3((r.next() - 0.5) * 34, 100 + r.next() * 90, (r.next() - 0.5) * 34); this.shots.push({ at, way: aim.sub(at).normalize(), from: 0.5 + r.next() * 2.7 }); }
     const clod = new T.MeshBasicNodeMaterial();
-    clod.fragmentNode = Fn(() => vec4(world.high.mul(0.35).add(0.02).mul(normalWorld.y.mul(0.5).add(0.7)).add(vec3(3, 0.9, 0.16).mul(instanceColor.r)), 1))();
-    this.clods = new T.InstancedMesh(new T.TetrahedronGeometry(0.12, 1).scale(1, 0.6, 1.5), clod, 90); this.clods.frustumCulled = false; land.add(this.clods);
+    clod.fragmentNode = Fn(() => vec4(world.high.mul(0.35).add(0.02).mul(normalWorld.dot(vec3(DUSK.x, DUSK.y, DUSK.z)).max(0).mul(2.4).add(0.3)).mul(vec3(1.5, 1, 0.62)).add(vec3(3, 0.9, 0.16).mul(instanceColor.r.mul(normalWorld.y.mul(-0.4).add(0.6)))), 1))();
+    this.clods = new T.InstancedMesh(boulder(71, 1).scale(0.13, 0.09, 0.17), clod, 90); this.clods.frustumCulled = false; land.add(this.clods);
     for (let i = 0; i < 90; i++) { const a = r.next() * 6.283, out = 2 + r.next() * 7; this.ways.push(new T.Vector3(Math.cos(a) * out, 5 + r.next() * 15, Math.sin(a) * out)); this.clods.setColorAt(i, new T.Color(r.next() < 0.3 ? r.next() : 0, 0, 0)); }
-    for (let i = 0; i < 12; i++) {
-      const much = uniform(0), a = (i / 12) * 6.283 + r.next(), mesh = new T.Mesh(new T.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), rag(r.next(), mix(world.high, world.low, 0.3).mul(dim).mul(0.3).add(vec3(0.05, 0.034, 0.021)), much));
-      mesh.renderOrder = 10 + i; this.dust.push({ mesh, way: new T.Vector3(Math.cos(a), 0.35 + r.next() * 1.1, Math.sin(a)), much }); land.add(mesh);
-    }
+    const over = new T.PlaneGeometry(WASH * 2, WASH * 2, 40, 40).rotateX(-Math.PI / 2), lie = over.attributes.position;
+    for (let i = 0; i < lie.count; i++) lie.setY(i, heightAt(lie.getX(i), lie.getZ(i)) - HOME + 0.1); // it hugs the hills
+    this.dust = [true, false].map((under) => { const d = new T.Mesh(over, skirt(under)); d.position.y = under ? 0.35 : 0.8; d.renderOrder = under ? 3 : 7; land.add(d); return d; }); // first it runs over the ground under the pod, and then the blow throws it over everything
   }
 
   /** The picture `t` seconds after the button. */
@@ -434,12 +452,10 @@ export class Drop {
       this.ways.forEach((w, i) => { o.position.set(w.x * after * 0.9 + w.x * 0.1, w.y * after - 9 * after * after, w.z * after * 0.9 + w.z * 0.1); o.rotation.set(after * 9 + i, after * 7 + i * 2, 0); o.scale.setScalar(0.35 + ((i * 37) % 11) / 8); o.updateMatrix(); this.clods.setMatrixAt(i, o.matrix); });
       this.clods.instanceMatrix.needsUpdate = true;
     }
-    this.dust.forEach(({ mesh, way, much }) => {
-      const pre = smooth(26, 3, high), out = after ? 1.2 + 6.5 * (1 - Math.exp(-after * 3.4)) : 2.6; // the jets already blow dust before you are down
-      mesh.position.set(way.x * out, 0.4 + (after ? way.y * out * 1.1 : 0.2), way.z * out);
-      mesh.scale.setScalar(after ? 0.9 + 1.7 * (1 - Math.exp(-after * 3)) : 0.9);
-      much.value = after ? 1.3 * smooth(0, 0.1, after) : 0.45 * pre;
-    });
-    this.white.value = after ? 0.42 * Math.exp(-after * 12) : 0.12 * kick;
+    // The jets blow dust before you are down, and the blow throws up a wall of it.
+    wash.blow.value = after ? Math.max(0, 1 - after * 4) : brake * smooth(34, 4, high); wash.front.value = after ? 3 + 10.5 * (1 - Math.exp(-after * 5)) : 0; wash.run.value = t * 1.7 + (after ? 1.5 * (1 - Math.exp(-after * 4)) : 0);
+    this.dust[0].visible = !after; this.dust[1].visible = after > 0;
+    wash.fire.value = after ? 0.25 + 1.5 * Math.exp(-after * 5) : 0.75 * smooth(30, 3, high); wash.thin.value = 1 - 0.35 * smooth(0.15, 0.8, after);
+    this.white.value = after ? 0.3 * Math.exp(-after * 22) : 0.12 * kick;
   }
 }

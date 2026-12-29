@@ -124,10 +124,10 @@ def cumulus():
         many = 58
         for i in range(many):
             x = r.beta(1.7, 1.7); top = (0.74 if which == 0 else 0.5) * np.sin(np.pi * np.clip(x, 0.06, 0.94)) ** 0.8 * (0.5 + 0.5 * np.sin(x * 11 + which * 2) ** 2) * (0.55 + 0.45 * r.random()); size = (0.055 + 0.075 * r.random()) * (1.15 - 0.5 * i / many)
-            y = top * r.random() ** 0.35; z = r.normal() * 0.32; squash = 0.85
+            y = top * r.random() ** 0.35; z = np.clip(r.normal() * 0.3 + 0.08, -0.62 + size * 2.6, 0.7); squash = 0.85
             d = 1 - np.sqrt((((across - x) * 2 / (size * 2))[None, :, None]) ** 2 + (((up - y) / (size * 2 * squash))[:, None, None]) ** 2 + (((deep - z) * D / H / 2 / (size * 2))[None, None, :]) ** 2)
             np.maximum(shape, d, out=shape)
-        base = 0.16 + 0.05 * np.sin(across * 9 + which)[None, :, None]; shape = np.maximum(shape, np.broadcast_to((base - up[:, None, None]) * 4, shape.shape).astype(np.float32) * np.sin(np.pi * across).astype(np.float32)[None, :, None] ** 0.5)
+        base = 0.16 + 0.05 * np.sin(across * 9 + which)[None, :, None]; shape = np.maximum(shape, np.broadcast_to((base - up[:, None, None] - np.maximum(0, -0.25 - deep)[None, None, :] * 0.42) * 4, shape.shape).astype(np.float32) * np.sin(np.pi * across).astype(np.float32)[None, :, None] ** 0.5)
         body = shape * 1.0 + (lumps(13, 5 + which) - 0.45) * 0.62 + (lumps(28, 8 + which) - 0.45) * 0.36 + (lumps(60, 11 + which) - 0.45) * 0.2 + (solid(150, 21 + which) - 0.5) * 0.13
         rho = np.clip(body * 3.2 - 0.12, 0, 1) * smooth(0.0, 0.05, across)[None, :, None] * smooth(1.0, 0.95, across)[None, :, None]; rho = rho.astype(np.float32)
         # Light, by walking away from the sun a slice at a time and losing some in every step.
@@ -154,6 +154,6 @@ def cumulus():
     for t in tiles:
         print([round(float(v.max()), 2) for v in t]); rows += [np.hstack([pad(np.clip(t[0], 0, 1) ** 0.7, t[3]), pad(np.clip(t[1], 0, 1) ** 0.6, t[3])]), np.hstack([pad(np.clip(t[2], 0, 1), t[3]), t[3]])]
     for i in (0, 1):
-        im = Image.fromarray(np.uint8(np.clip(np.vstack(rows[i * 2:i * 2 + 2]), 0, 1) * 255)); im.save(f'/tmp/sp/cumulus{i}.png'); im.convert('RGB').save(f'src/textures/cumulus-{i}.webp', quality=58, method=6)
+        im = Image.fromarray(np.uint8(np.clip(np.vstack(rows[i * 2:i * 2 + 2]), 0, 1) * 255)); im.convert('RGB').save(f'src/textures/cumulus-{i}.webp', quality=58, method=6)
 
 if sys.argv[1] == 'cumulus': cumulus()
