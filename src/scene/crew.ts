@@ -9,7 +9,7 @@ const SKIN = [0x8d5a3b, 0xc98f6b, 0x5b3a28, 0xe0ac86], HAIR = [0x17120f, 0x4a2f1
 /** The cart's handlebar, from whoever pushes it. */
 const BAR = { y: 1.06, ahead: 0.49 }, ARM = 0.28; // and half of an arm
 /** What only one of them has, for the materials that everybody shares. */
-const looks = (skin: number, hair: number, iris: number, stubble: number) => ({ skin: new T.Color(skin), hair: new T.Color(hair), iris: new T.Color(iris), stubble, soot: 0 });
+const looks = (skin: number, hair: number, iris: number, stubble: number) => ({ skin: new T.Color(skin), hair: new T.Color(hair), iris: new T.Color(iris), stubble, gaze: new T.Vector2(), soot: 0 });
 const SOOT = new T.MeshStandardMaterial({ color: 0x2a2826, roughness: 1 });
 const NOWHERE = new T.Matrix4(), HALF = new T.Quaternion();
 /** Whose head it is, for a face that is put on it. */
@@ -76,7 +76,7 @@ export class Person {
   /** Other colors, or other cloth, for some of what they have on. */
   wear(change: Partial<Palette>): void { this.palette = { ...this.palette, ...change }; this.clothes.geometry = dress(this.outfit, this.palette); this.cap.geometry = dress('cap', this.palette); }
   /** Gloves, for hands that have to be seen from far away. */
-  glove(m: T.Material, cuff?: T.Material): void { const like = (q: T.Material) => { const { color, roughness, metalness } = q as T.MeshStandardMaterial; return { hex: color.getHex(), rough: roughness, metal: metalness > 0.5 }; }; this.wear({ glove: like(m), cuffs: like(cuff ?? m) }); }
+  glove(hex: number, cuff = hex): void { this.wear({ glove: { hex, rough: 0.6 }, cuffs: { hex: cuff, rough: 0.55 } }); }
   private grime = 0;
   /** After an explosion: black all over, except for the eyes and where the goggles were. */
 soot(on: boolean): void {
@@ -444,6 +444,8 @@ export class Face {
     m.onBeforeRender = () => { const t = (performance.now() / 1000 + beat) % beat; m.morphTargetInfluences![3] = Math.max(this.shut, t < 0.16 ? Math.sin((t / 0.16) * Math.PI) : 0); };
     this.group.addEventListener('added', () => { const who = owners.get(this.group.parent!); if (who) { this.group.add(m); who.become(m); } });
   }
+  /** Where the eyes point, in radians: to the side and up. */
+  look(x: number, y: number): this { (this.mesh.userData.gaze as T.Vector2).set(x, y); return this; }
   /** `open` is the mouth, `worry` -1 (determined) to 1 (alarmed), `shut` the eyes. */
   set(open: number, worry: number, shut = 0): void {
     const to = this.mesh.morphTargetInfluences!, grin = open * Math.max(0, -worry);

@@ -447,7 +447,7 @@ export class Lab {
   }
 
   private buildCrew(): void {
-    const { scene, lead, mate, leadFace, mateFace, kit: k } = this, lens = new T.MeshStandardMaterial({ color: 0x2a3a38, roughness: 0.08, metalness: 0.2, emissive: 0x1c2440, emissiveIntensity: 0.6 }), blue = finish(0x2f6d86, { rough: 0.6, metal: 0, worn: 0.05 });
+    const { scene, lead, mate, leadFace, mateFace, kit: k } = this, lens = new T.MeshStandardMaterial({ color: 0x2a3a38, roughness: 0.08, metalness: 0.2, emissive: 0x1c2440, emissiveIntensity: 0.6 });
     lead.head.add(leadFace.group); mate.head.add(mateFace.group);
     // Goggles, pushed up: they were in the way.
     lead.head.add(assemble(k, { rubber: [-1, 1].map((s) => bare(new T.TorusGeometry(0.034, 0.011, 8, 22)).rotateY(s * 0.25).translate(s * 0.042, 0.192, -0.118)), black: [bare(new T.TorusGeometry(0.114, 0.01, 6, 36)).rotateX(Math.PI / 2).scale(1, 1.5, 1.04).translate(0, 0.19, 0.004)] }));
@@ -455,7 +455,7 @@ export class Lab {
     const nose = new T.MeshStandardMaterial({ color: 0xe0352a, roughness: 0.4, emissive: 0x5a0a06 }); this.add(bare(new T.SphereGeometry(0.0275, 18, 12)).translate(0, 0.089, -0.116), nose, mate.head, false);
     // And a scarf, because of the cold.
     this.add(mergeGeometries([bare(new T.TorusGeometry(0.082, 0.034, 10, 28)).rotateX(Math.PI / 2).scale(1.05, 0.95, 0.95).translate(0, -0.035, -0.006), block(0.045, -0.15, -0.165, 0.07, 0.24, 0.022, 0.008)])!, finish(0xb5452e, { rough: 0.9, metal: 0, worn: 0 }), mate.head).castShadow = false;
-    for (const p of [lead, mate]) p.glove(blue);
+    for (const p of [lead, mate]) p.glove(0x2f6d86);
     scene.add(lead.body, mate.body);
     // The plate he came through, bent out of the way in long teeth.
     const teeth: number[] = [], sheet = new T.MeshStandardMaterial({ color: 0x4a525a, roughness: 0.45, metalness: 0.4, side: T.DoubleSide, flatShading: true });

@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import { Fn, attribute, diffuseColor, float, materialColor, mix, normalMap, normalView, normalWorld, positionViewDirection, positionGeometry, smoothstep, texture, userData, uv, vec2, vec3 } from 'three/tsl';
 import bodyData from '../people/body.bin?inline';
+import handData from '../people/hand.bin?inline';
 import headData from '../people/head.bin?inline';
 import paintUrl from '../textures/face-paint.webp';
 import clothUrl from '../textures/cloth.webp';
@@ -90,18 +91,18 @@ const DUST = vec3(0.3, 0.275, 0.235);
 /** How much of it lies somewhere: all over, but more on what faces up. */
 const settled = (grime: T.Node<'float'>) => grime.negate().max(0).mul(smoothstep(-0.7, 0.9, normalWorld.y).mul(0.55).add(0.4));
 let skin: T.Material | null = null;
-/** The material of every head. What makes it somebody's is in the mesh's `userData`: skin, hair and iris, all colors, stubble, 0 shaved this morning to 1 not, and soot: 1 after an explosion, and -1 for years of dust. */
+/** The material of every head. What makes it somebody's is in the mesh's `userData`: skin, hair and iris, all colors, stubble, 0 shaved this morning to 1 not, gaze, where the eyes point, in radians, and soot: 1 after an explosion, and -1 for years of dust. */
 export function complexion(): T.Material {
   if (skin) return skin;
   sheets ??= { paint: load(paintUrl), crease: load(creaseUrl) };
   const m = (skin = new SkinMaterial()), q = uv(), map = texture(sheets.paint, q), bump = texture(sheets.crease, q), kind = attribute<'vec4'>('kind', 'vec4'), ndv = normalView.dot(positionViewDirection).clamp(0, 1);
   const own = (k: string) => userData(k, 'color') as unknown as T.Node<'vec3'>, flesh = own('skin'), fur = own('hair'), beard = userData('stubble', 'float') as unknown as T.Node<'float'>, grime = userData('soot', 'float') as unknown as T.Node<'float'>, soot = grime.max(0);
-  const eye = q.sub(vec2(0.93, 0.44)).div(0.062), away = eye.length(), glint = smoothstep(0.15, 0.09, eye.sub(vec2(-0.17, 0.2)).length());
+  const gaze = userData('gaze', 'vec2') as unknown as T.Node<'vec2'>, turned = q.sub(vec2(gaze.x.mul(positionGeometry.x.sign()), gaze.y).mul(0.052).mul(kind.y)), eye = turned.sub(vec2(0.93, 0.44)).div(0.062), away = eye.length(), glint = smoothstep(0.15, 0.09, eye.sub(vec2(-0.17, 0.2)).length());
   m.colorNode = Fn(() => {
     const tone = map.r.mul(1.26), red = map.g.mul(1.15), base = flesh.mul(tone), ruddy = flesh.mul(vec3(1.2, 0.62, 0.56)).mul(tone), skinny = mix(base, ruddy, red.min(1)).toVar();
     skinny.assign(mix(skinny, skinny.mul(0.45).add(fur.mul(0.12)), kind.w.mul(beard).mul(map.r.mul(0.9).add(0.1))));
-    skinny.assign(mix(skinny, fur.mul(map.r.mul(1.7).sub(0.25)), map.b.max(kind.z)));
-    const raw = map.rgb.pow(2.2), ball = raw.mul(mix(vec3(1), own('iris').mul(1.6), smoothstep(0.52, 0.47, away))).add(glint.mul(1.6));
+    skinny.assign(mix(skinny, fur.mul(map.r.mul(0.9).add(0.2)), map.b.max(kind.z)));
+    const raw = texture(sheets!.paint, turned).rgb.pow(2.2), ball = raw.mul(mix(vec3(1), own('iris').mul(1.6), smoothstep(0.52, 0.47, away))).add(glint.mul(1.6));
     // Where the goggles were, there is no soot.
     const at = positionGeometry, goggles = vec2(at.x.abs().sub(0.037), at.y.sub(0.117)).length(), black = smoothstep(0.036, 0.041, goggles).mul(soot).mul(kind.y.oneMinus());
     skinny.assign(mix(skinny, vec3(0.018, 0.016, 0.015).add(skinny.mul(0.06)), black));
@@ -126,7 +127,7 @@ export const UNIFORM: Palette = {
   suit: { hex: 0x8b887c, rough: 0.92 }, dark: { hex: 0x26282a, rough: 0.52 }, trim: { hex: 0xc99a1d, rough: 0.55 }, steel: { hex: 0xb4b9bb, rough: 0.34, metal: true }, vest: { hex: 0xe25a12, rough: 0.8 }, glint: { hex: 0xe6e8dc, rough: 0.5 },
   coat: { hex: 0xcdd0cc, rough: 0.88 }, glove: { hex: 0x232426, rough: 0.58 }, cuffs: { hex: 0x2b2c2e, rough: 0.62 }, sole: { hex: 0x101112, rough: 0.45 },
 };
-const PARTS = { shirt: ['base', 'tunic', 'belt', 'shirt', 'harness'], vest: ['base', 'tunic', 'belt', 'shirt', 'vest'], coat: ['base', 'tunic', 'coat'], cap: ['cap'] } as const;
+const PARTS = { shirt: ['base', 'bib', 'tunic', 'belt', 'shirt', 'harness'], vest: ['base', 'bib', 'tunic', 'belt', 'shirt', 'vest'], coat: ['base', 'bib', 'coat'], cap: ['cap'], jacket: ['bib', 'tunic'] } as const;
 export type Outfit = keyof typeof PARTS;
 type Hand = { f1: number[]; f2: number[]; thumb: number[] };
 let clothes: { set: (g: T.BufferGeometry) => void; index: (o: Outfit) => T.BufferAttribute; zone: Uint8Array; hand: Hand } | null = null;
@@ -189,3 +190,21 @@ export function posed(o: T.Mesh): T.BufferGeometry {
   }
   return g.applyMatrix4(o.matrixWorld);
 }
+
+/** A bare right hand that hangs from its wrist, palm toward +z. Its one morph target closes it. With `left` it is the other one. */
+export function bareHand(left: boolean): T.BufferGeometry {
+  const read = unpack(handData), turn = (p: Float32Array) => (left ? p.map((v, i) => (i % 3 ? v : -v)) : p), open = turn(read('open') as Float32Array), more = turn(read('shut') as Float32Array), index = Uint32Array.from(read('index')), g = new T.BufferGeometry();
+  if (left) for (let i = 0; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1], index[i]];
+  g.setAttribute('position', new T.BufferAttribute(open, 3)); g.setIndex(new T.BufferAttribute(index, 1)); g.setAttribute('tone', new T.BufferAttribute(Float32Array.from(read('tone'), (v) => v / 255), 1)); g.computeVertexNormals();
+  const shut = g.clone(); shut.setAttribute('position', new T.BufferAttribute(open.map((v, i) => v + more[i]), 3)); shut.computeVertexNormals();
+  g.morphTargetsRelative = true; g.morphAttributes.position = [new T.BufferAttribute(more, 3)]; g.morphAttributes.normal = [new T.BufferAttribute((shut.attributes.normal.array as Float32Array).map((v, i) => v - g.attributes.normal.array[i]), 3)];
+  return g;
+}
+/** The skin for it: redder at the knuckles, and with nails. */
+export function flesh(hex: number): T.Material {
+  const m = new SkinMaterial(), tone = attribute<'float'>('tone', 'float'), p = positionGeometry, fine = texture(twill(), vec2(p.x.add(p.z), p.y).mul(60)).r.sub(0.5), own = new T.Color(hex), skinny = vec3(own.r, own.g, own.b), nail = smoothstep(0.6, 0.85, tone);
+  m.colorNode = mix(mix(skinny, skinny.mul(vec3(1.12, 0.66, 0.6)), tone.min(0.5).mul(1.3)).mul(fine.mul(0.06).add(1)), vec3(0.72, 0.45, 0.38), nail).mul(materialColor); m.roughnessNode = mix(float(0.56), float(0.28), nail); m.metalnessNode = float(0);
+  return m;
+}
+/** The folds and the seams of the clothes, for a cloth of one's own over them: a normal, and how open to the light it is. */
+export function creases(): { normal: T.Node<'vec3'>; open: T.Node<'float'> } { folds ??= load(clothUrl); const f = texture(folds, uv()); return { normal: normalMap(vec3(f.rg, 1) as never, vec2(1, 1)) as unknown as T.Node<'vec3'>, open: f.b as unknown as T.Node<'float'> }; }

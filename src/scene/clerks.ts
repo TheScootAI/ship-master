@@ -89,12 +89,12 @@ export class Office {
     this.add(mergeGeometries([bare(new T.SphereGeometry(0.108, 18, 10, 0, Math.PI * 2, 0, 1.25).scale(0.98, 1.05, 1.08)).translate(0, 0.118, 0.012), ...[-1, 1].map((s) => bare(new T.SphereGeometry(0.036, 10, 8).scale(0.7, 1.3, 1.2)).translate(s * 0.094, 0.1, 0.035))])!, hair, clerk.head);
     this.add(new T.ConeGeometry(0.078, 0.2, 28, 1, true).translate(0, 0.1, 0), stripes, hat);
     this.add(mergeGeometries(Array.from({ length: 14 }, (_, i) => bare(new T.SphereGeometry(0.014, 7, 5)).translate(Math.sin(i * 2.4) * 0.018, 0.205 + chance(i) * 0.026, Math.cos(i * 2.4) * 0.018)))!, new T.MeshStandardMaterial({ color: 0xf6c927, roughness: 0.9 }), hat);
-    hat.position.set(0.02, 0.2, 0.0); hat.rotation.z = -0.2; clerk.head.add(hat, face.group);
+    hat.position.set(0.02, 0.2, 0.0); hat.rotation.z = -0.2; clerk.head.add(hat, face.look(0, 0.3).group);
     // And in his good uniform: brass on the shoulders, a blue collar and white gloves.
-    const chest = clerk.head.parent as T.Group, brass = finish(0xe3b02c, { rough: 0.36, metal: 0.45, worn: 0.4, bare: 0xffe9a8 });
+    const chest = clerk.head.parent as T.Group;
     clerk.wear({ trim: { hex: 0xe3b02c, rough: 0.34 } });
     this.add(new T.CylinderGeometry(0.0795, 0.092, 0.05, 28, 1, true).translate(0, 0.485, 0.012), new T.MeshStandardMaterial({ color: 0x1f3d74, roughness: 0.8, side: T.DoubleSide }), chest);
-    clerk.glove(new T.MeshStandardMaterial({ color: 0xeeeadf, roughness: 0.8 }), brass);
+    clerk.glove(0xeeeadf, 0xe3b02c);
     clerk.body.position.copy(CLERK.at); clerk.body.scale.setScalar(CLERK.size); clerk.body.rotation.y = Math.PI - 0.24;
     room.add(clerk.body, this.paper.mesh, this.sparks.mesh);
 

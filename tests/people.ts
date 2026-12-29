@@ -6,7 +6,7 @@ import { complexion, headShape, LOOKS } from '../src/scene/people';
 
 const SKINS = [0x8d5a3b, 0xc98f6b, 0x5b3a28, 0xe0ac86, 0xcf9674, 0xd29a7c, 0x7d4e33], HAIRS = [0x17120f, 0x4a2f1c, 0x120d0a, 0xa5592a, 0xb9b4a6, 0x9a9890, 0x8a857c];
 const IRIS = [0x4a2c14, 0x3f6f86, 0x2c1a0e, 0x4f7a48, 0x5d7f92, 0x4f6f8a, 0x3a2412];
-function head(i: number, near = true, tash = false): T.Mesh { const g = headShape(i, tash, near).clone(); g.deleteAttribute('skinIndex'); const m = new T.Mesh(g, complexion()); m.userData = { skin: new T.Color(SKINS[i]), hair: new T.Color(HAIRS[i]), iris: new T.Color(IRIS[i]), stubble: 0.5, soot: 0 }; return m; }
+function head(i: number, near = true, tash = false): T.Mesh { const g = headShape(i, tash, near).clone(); g.deleteAttribute('skinIndex'); const m = new T.Mesh(g, complexion()); m.userData = { skin: new T.Color(SKINS[i]), hair: new T.Color(HAIRS[i]), iris: new T.Color(IRIS[i]), stubble: 0.5, gaze: new T.Vector2(), soot: 0 }; return m; }
 /** `pose@who[v|c][s][z]` with a vest or a coat, sooty, or close up; +N or -N turns it, in tenths. Several of them with a + between. */
 function someone(what: string): Person {
   const [pose, rest = '1'] = what.split('@'), who = +rest[0], p = new Person(who, rest.includes('v'), rest.includes('c')), f = new Face([0x17120f, 0x4a2f1c, 0x120d0a, 0xa5592a][who], who % 2 === 1, who), any = p as unknown as Record<string, (...n: number[]) => void>;

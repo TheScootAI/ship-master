@@ -48,7 +48,6 @@ export function ridge(dist: number, tall: number, seed: number, row: number): T.
   return s;
 }
 
-const GLOVE = new T.MeshStandardMaterial({ color: 0x9a9484, roughness: 0.7 }), GILT = new T.MeshStandardMaterial({ color: 0xd8a51f, roughness: 0.4, metalness: 0.4 });
 /** A cape: around the shoulders, and down in folds that get deeper. */
 let sewn: T.BufferGeometry | null = null;
 export const cloth = () => sewn ??= (() => {
@@ -82,7 +81,7 @@ export function caped(id: number, wind: Wind, /** How hard it blows. */ gust: Wi
   for (const o of [...who.head.children]) o.removeFromParent();
   const top = new T.Group(); top.scale.setScalar(0.138); top.position.y = 0.13;
   for (const [g, m] of [[h.dome, dark], [mergeGeometries([h.spine, h.pale].map((q) => q))!, finish(0x5b5146, { rough: 0.5, metal: 0.4, worn: 0.6 })], [mergeGeometries([h.skirt, h.dark])!, finish(0x1c2023, { rough: 0.4, metal: 0.5, worn: 0.6 })], [h.steel, finish(0x6a7276, { rough: 0.3, metal: 0.9, worn: 0.5 })]] as const) { const o = new T.Mesh(g, m); o.castShadow = true; top.add(o); }
-  who.head.add(top); who.glove(GLOVE, GILT);
+  who.head.add(top); who.glove(0x9a9484, 0xd8a51f);
   return who;
 }
 
