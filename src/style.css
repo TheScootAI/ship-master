@@ -783,18 +783,14 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
   .window .achieved { bottom: 0; padding: 3px 10px; } .achieved b { font-size: 18px; } .achieved span { display: none; }
 }
 
-/* They are back: names over their heads, what they have to say, and a salute. */
+/* They are back: names over their heads, and a salute. */
 .console > .homecoming, .homecoming:active { cursor: pointer; }
 .homecoming .p1 { --c: 255 84 90; }
 .homecoming .names b { position: absolute; left: 0; top: 0; padding: 1px 4px; font-size: 16px; line-height: 1.1; white-space: nowrap; color: color-mix(in srgb, rgb(var(--c)) 62%, #fff); text-shadow: 0 0 4px #000, 0 1px 2px #000, 0 0 10px #000; opacity: 0; transition: opacity .35s; }
 .homecoming .names .there { opacity: 1; }
-.homecoming .said { position: absolute; inset: auto 14px calc(max(16px, env(safe-area-inset-bottom)) + 6px); min-height: 158px; display: grid; align-content: end; justify-items: center; gap: 8px; }
-.homecoming .said p { width: 100%; max-width: 520px; padding: 11px 15px 13px; font-size: 21px; line-height: 1.24; text-wrap: pretty; background: #090c0de8; border-left: 4px solid rgb(var(--c)); animation: rise .22s ease-out; }
-.homecoming .said p b { display: block; margin-bottom: 2px; font-size: 18px; color: color-mix(in srgb, rgb(var(--c)) 62%, #fff); } .homecoming .said small { font-size: 16px; }
-.homecoming .more { font-size: 15px; opacity: .85; }
+.homecoming .foot { position: absolute; inset: auto 14px calc(max(16px, env(safe-area-inset-bottom)) + 6px); min-height: 66px; display: grid; justify-items: center; }
 .homecoming .salute { width: 100%; max-width: 420px; min-height: 66px; font-size: 27px; font-weight: 700; color: #191500; text-shadow: none; background: var(--lit); border-radius: 4px; box-shadow: 0 0 34px #f4de5566; animation: rise .25s ease-out; touch-action: manipulation; } .homecoming .salute:active { translate: 0 2px; filter: brightness(.9); }
-@media (max-height: 640px) { .homecoming .said { min-height: 132px; } .homecoming .said p { font-size: 18px; padding: 8px 12px 9px; } .homecoming .said p b { font-size: 16px; } .homecoming .salute { min-height: 56px; font-size: 23px; } .homecoming .names b { font-size: 14px; } }
-
+@media (max-height: 640px) { .homecoming .foot { min-height: 56px; } .homecoming .salute { min-height: 56px; font-size: 23px; } .homecoming .names b { font-size: 14px; } }
 /* The level of the next one. */
 .pick { display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; align-items: stretch; margin-top: 4px; border: 1px solid var(--mid); }
 .pick button { min-height: 54px; font-size: 30px; line-height: 1; font-weight: 700; color: var(--lit); background: #0004; touch-action: manipulation; } .pick button:disabled { color: var(--low); }

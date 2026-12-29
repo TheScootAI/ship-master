@@ -980,7 +980,6 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'dock-shut': tone(84, 36, 0, 0.36, 'square', 0.3); rush(1500, 160, 0, 0.3, 0.5); return tone(1319, 1319, 0.2, 0.28, 'sine', 0.1);
     case 'lift-start': tone(70, 46, 0, 0.35, 'square', 0.3); rush(1500, 200, 0, 0.5, 0.5); tone(38, 74, 0.15, 1.2, 'sawtooth', 0.13); return tone(74, 60, 1.3, 3.8, 'sawtooth', 0.09); // the brakes let go, and the motor pulls
     case 'lift-top': tone(95, 30, 0, 0.5, 'square', 0.36); rush(2200, 90, 0, 0.6, 0.7); return rush(6500, 2600, 0.15, 1, 0.16);
-    case 'lift-word': return tone(620, 880, 0, 0.06, 'sine', 0.08);
     case 'lift-ready': return [659, 880].forEach((f, i) => tone(f, f, i * 0.12, 0.22, 'triangle', 0.14));
     case 'lift-salute': [0, 0.05, 0.1].forEach((t) => rush(500, 2600, t, 0.16, 0.22)); [0.17, 0.22, 0.26].forEach((t) => { tone(150, 70, t, 0.09, 'square', 0.14); rush(1800, 500, t, 0.05, 0.34); }); return applause(1.1, 1.8, 0.18); // sleeves go up, and four fists stop beside four helmets
     case 'touchdown': rush(1400, 60, 0.9, 0.9, 0.6); return tone(88, 30, 0.95, 0.4, 'square', 0.3);

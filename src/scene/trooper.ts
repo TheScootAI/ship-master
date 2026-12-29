@@ -175,11 +175,6 @@ export const STAND: Stance = { sink: 0.012, shift: 0, tilt: 0, turn: 0, step: 0,
 const RAISED = { hand: [0.335, 0.49, 0.175] as V3, elbow: [0.4, -1, -0.12] as V3, wrist: [0, 0.35, 0] as V3 };
 export const SALUTE: Stance = { ...STAND, sink: 0, chest: [-0.05, 0, 0], head: [-0.09, 0, 0], right: RAISED, left: { hand: [0.29, -0.15, 0.01], elbow: [0.6, 0.1, -0.9], wrist: [0, 0, 0] }, grip: 1 };
 export const FIST: Stance = { ...STAND, sink: 0.02, chest: [-0.08, 0.1, 0.03], head: [-0.12, 0, 0], left: EASY, right: { hand: [0.3, 0.86, 0.12], elbow: [1, -0.3, 0.5], wrist: [0, 0.35, 0] }, grip: 1 };
-/** Telling something: a hand out in front, open. */
-export const SHOW: Stance = { ...STAND, sink: 0.02, shift: 0.02, chest: [0.03, -0.12, 0], head: [0.02, 0.06, 0.05], right: { hand: [0.36, 0.13, 0.32], elbow: [0.9, -0.3, -0.7], wrist: [-0.3, 0, 0] }, left: EASY };
-export const BOTH: Stance = { ...SHOW, chest: [-0.02, 0, 0], left: { hand: [0.27, 0.19, 0.36], elbow: [0.7, -0.8, -0.4], wrist: [-0.5, 0, 0] }, right: { hand: [0.27, 0.23, 0.36], elbow: [0.7, -0.8, -0.4], wrist: [-0.5, 0, 0] } };
-/** A hand at the helmet, thinking. */
-export const PONDER: Stance = { ...STAND, shift: -0.02, chest: [0.02, 0.1, 0], head: [0.1, -0.12, -0.1], right: { hand: [0.06, 0.36, 0.2], elbow: [0.8, -0.8, 0.1], wrist: [0, 0, 0] }, left: EASY };
 export const HIPS: Stance = { ...STAND, shift: 0.03, turn: 0.1, chest: [-0.02, -0.08, 0.02], head: [0, 0.08, 0], left: { hand: [0.2, -0.05, 0.1], elbow: [1, 0.05, -0.35], wrist: [0.5, 0, 0] }, right: { hand: [0.2, -0.05, 0.1], elbow: [1, 0.05, -0.35], wrist: [0.5, 0, 0] } };
 const mixed = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 export function between(a: Stance, b: Stance, k: number): Stance {

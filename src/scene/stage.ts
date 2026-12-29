@@ -410,7 +410,7 @@ export class Stage {
       this.well.update(turn, 0, true);
       this.well.showEverything();
     } else if (place === 'lift') {
-      const turn = new LiftRun('recruit', 1, { squad: ['Axeboy', 'Almo', 'UncleBob', 'Firo-Argent'], deeds: [] }, null);
+      const turn = new LiftRun('recruit', 1, { squad: ['Axeboy', 'Almo', 'UncleBob', 'Firo-Argent'], deeds: [] });
       for (const _ of this.assemble(turn, 1e4)) { /* all of it at once */ }
       this.whole(() => this.rehearse(turn, [0.8], true));
       return;
