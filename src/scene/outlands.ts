@@ -8,19 +8,25 @@ import { EDGE, FAR, SIDE, landHeight, roadX, wooded } from './highland';
 
 export { SIDE, roadX };
 export const SUN = new T.Vector3(-0.66, 0.55, -0.5).normalize();
-const TREES = 5200, WOODS = 660; // how many, and how far out they grow
-const PATCH = 70, NEAR = 210; // how big a patch of wood is, and how close it must be to be drawn in full
+const TREES = 7000, WOODS = 660; // how many, and how far out they grow
+const PATCH = 70, NEAR = 185; // how big a patch of wood is, and how close it must be to be drawn in full
 const KINDS: [TreeKind, number][] = [['spruce', 0.52], ['old', 0.18], ['young', 0.16], ['pine', 0.09], ['dead', 0.05]]; // and how common each is
 const FIRES = 11, SLANT = Math.hypot(SUN.x, SUN.z) / SUN.y; // how long a shadow is for each meter of height
 
 /** The pine that covers this planet, about seven meters tall. */
 export const spruce = (r: Rng): T.BufferGeometry => conifer(r);
 
-/** A low thorny bush: a ball with its surface pushed about. */
+/** A low bush: stiff sprigs that spread out from one root, about half a meter high. */
 export function bush(): T.BufferGeometry {
-  const g = new T.IcosahedronGeometry(0.62, 2), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.78 + 0.34 * Math.sin(x * 13 + y * 7) * Math.sin(z * 11 + y * 5 + 1); p.setXYZ(i, x * k * 1.15, y * k * 0.75, z * k * 1.15); }
-  g.computeVertexNormals();
+  const r = new Rng(17), spots: number[] = [], facing: number[] = [], temp: number[] = [];
+  for (let i = 0; i < 46; i++) {
+    const a = r.next() * 6.283, out = Math.sqrt(r.next()), c = Math.cos(a), s = Math.sin(a), long = 0.5 + r.next() * 0.32, x = c * out * long * 1.15, y = Math.sqrt(1 - out * out * 0.85) * long * 0.8, z = s * out * long * 1.15, w = 0.1 + r.next() * 0.09, turn = r.next() * 3.14, wx = Math.cos(turn) * w, wz = Math.sin(turn) * w;
+    // A leaf shape: narrow at the root, widest past the middle, with a point.
+    const root = [x * 0.15, 0, z * 0.15], left = [x * 0.62 + wx, y * 0.62, z * 0.62 + wz], right = [x * 0.62 - wx, y * 0.62 - 0.03, z * 0.62 - wz], tip = [x, y, z];
+    for (const [v, t] of [[root, 0.1], [left, 0.72], [right, 0.62], [left, 0.72], [tip, 1.05], [right, 0.62]] as const) { spots.push(...v); const l = Math.hypot(c * out, 0.8, s * out); facing.push((c * out) / l, 0.8 / l, (s * out) / l); temp.push(t); }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(spots, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(facing, 3)); g.setAttribute('temp', new T.Float32BufferAttribute(temp, 1));
   return g;
 }
 
@@ -104,7 +110,7 @@ export class Outlands {
     const o = new T.Object3D(), turn = Math.atan2(SUN.z, -SUN.x), taken = new Set<string>();
     for (let i = 0; i < TREES;) {
       const a = r.next() * 6.283, d = EDGE + 8 + (WOODS - EDGE) * r.next() ** 0.62, x = Math.cos(a) * d, z = Math.sin(a) * d, thick = wooded(x, z), room = `${Math.floor(x / 2.6)},${Math.floor(z / 2.6)}`;
-      if (Math.max(Math.abs(x), Math.abs(z)) < EDGE + 4 || Math.abs(x - roadX(z)) < 7 || r.next() > thick + 0.014 || taken.has(room)) continue;
+      if (Math.max(Math.abs(x), Math.abs(z)) < EDGE + 4 || Math.abs(x - roadX(z)) < 7 || r.next() > thick + 0.009 || taken.has(room)) continue;
       taken.add(room);
       const lone = thick < 0.35, dice = r.next(), y = this.heightAt(x, z), key = `${Math.floor(x / PATCH)},${Math.floor(z / PATCH)}`;
       let kind = 0; for (let sum = KINDS[0][1]; dice > sum && kind < KINDS.length - 1;) sum += KINDS[++kind][1];
@@ -119,7 +125,7 @@ export class Outlands {
     }
     this.patches = [...patches.values()];
     const pool = (g: T.BufferGeometry, m: T.Material, n: number, colors = true) => { const mesh = new T.InstancedMesh(g, m, n); if (colors) for (let i = 0; i < n; i++) mesh.setColorAt(i, new T.Color(0.1, 0.1, 0.1)); mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); return mesh; };
-    this.near = KINDS.map(([kind], i) => pool(conifer(r, kind), woods(), many[i])); this.afar = KINDS.map(([kind], i) => pool(kind === 'dead' ? conifer(r, kind, 0) : distant(r, kind), woods(), many[i]));
+    this.near = KINDS.map(([kind], i) => pool(conifer(r, kind, 3), woods(), many[i])); this.afar = KINDS.map(([kind], i) => pool(kind === 'dead' ? conifer(r, kind, 0) : distant(r, kind), woods(), many[i]));
     this.cast = pool(flat, this.dark, TREES, false);
     return [...this.near, ...this.afar, this.cast];
   }
@@ -132,7 +138,7 @@ export class Outlands {
     const dark = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.36, 0, 0), this.dark, 420), turn = Math.atan2(SUN.z, -SUN.x);
     dark.frustumCulled = false;
     const things = ([[pebble, stone(), 420, 0.05, 0.4, 1.9], [bush(), scrub(), 900, 0.1, 0.3, 0.6]] as const).map(([g, look, many, shade, small, more]) => {
-      g.setAttribute('temp', new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(1), 1));
+      if (!g.attributes.temp) g.setAttribute('temp', new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(1), 1));
       const mesh = new T.InstancedMesh(g, look, many), o = new T.Object3D(), c = new T.Color();
       for (let i = 0; i < many;) {
         const spread = EDGE + 190 * r.next() ** 1.7, x = (r.next() * 2 - 1) * spread, z = (r.next() * 2 - 1) * spread;

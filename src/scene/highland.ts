@@ -16,7 +16,7 @@ export const rough = (x: number, z: number): number => {
 };
 const sharp = (v: number) => 1 - Math.abs(v * 2 - 1); // a ridge where the noise crosses its middle
 /** How much of the land is wood here, 0 to 1. */
-export const wooded = (x: number, z: number): number => smooth(0.5, 0.55, rough(x * 0.37 + 33, z * 0.37 + 120) * 0.62 + rough(x * 0.83 + 7, z * 0.83 + 50) * 0.38);
+export const wooded = (x: number, z: number): number => smooth(0.522, 0.56, rough(x * 0.37 + 33, z * 0.37 + 120) * 0.62 + rough(x * 0.83 + 7, z * 0.83 + 50) * 0.38);
 
 export function landHeight(x: number, z: number): number {
   const out = Math.max(Math.abs(x), Math.abs(z)), far = Math.hypot(x, z), rise = smooth(EDGE, 170, out);

@@ -77,7 +77,7 @@ export function conifer(r: Rng, kind: TreeKind = 'spruce', twigs = 4): T.BufferG
 
 /** The same from so far off that only its outline shows: rings of ragged points. */
 export function distant(r: Rng, kind: TreeKind = 'spruce'): T.BufferGeometry {
-  const m = new Maker(), s = SHAPES[kind], tall = s.high - s.low, flat = kind === 'pine', rings = flat ? 2 : 6, each = 5;
+  const m = new Maker(), s = SHAPES[kind], tall = s.high - s.low, flat = kind === 'pine', rings = flat ? 2 : 5, each = flat ? 5 : 4;
   if (flat) m.trunk(s.trunk * 1.3, s.low + 1, 3, 0, 0.16);
   for (let k = 0; k < rings; k++) for (let i = 0; i < each; i++) {
     const up = k / rings, a = ((i + k * 0.5) / each) * 6.283, b = ((i + 1 + k * 0.5) / each) * 6.283, q = (flat ? s.wide * (0.95 - 0.3 * k) : (s.wide * 0.98 * (1 - up) ** s.shrink + 0.12)) * (0.66 + r.next() * 0.55), low = s.low + tall * up - q * (flat ? -0.1 : 0.45), top = Math.min(s.high + 0.4, s.low + tall * (up + (flat ? 0.55 : 0.36))), mid = (a + b) / 2;

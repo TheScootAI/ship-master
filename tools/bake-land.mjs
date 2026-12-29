@@ -1,5 +1,5 @@
 // Works out how the late sun falls on the land around the map, where rock shows and where snow lies:
-// node tools/bake-land.mjs && python3 -c "from PIL import Image; Image.frombytes('RGB', (1024, 1024), open('/tmp/land.raw', 'rb').read()).save('src/textures/land.webp', quality=62, method=6)"
+// node tools/bake-land.mjs && python3 -c "from PIL import Image; Image.frombytes('RGB', (1024, 1024), open('/tmp/land.raw', 'rb').read()).save('src/textures/land.webp', quality=45, method=6)"
 // Do this again after a change to src/scene/highland.ts. Red: sunlight. Green: wood, meadow, then bare rock. Blue: snow.
 import { createServer } from 'vite';
 import { writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ for (let round = 0; round < 3; round++) {
     if (best >= 0) flow[best] += flow[k];
   }
   const cut = new Float32Array(N * N);
-  for (let k = 0; k < N * N; k++) { const i = k % N, j = (k / N) | 0, high = smooth(640, 1000, Math.hypot(at(i), at(j))); cut[k] = high * Math.min(7, 1.2 * Math.log(flow[k])); }
+  for (let k = 0; k < N * N; k++) { const i = k % N, j = (k / N) | 0, high = smooth(640, 1000, Math.hypot(at(i), at(j))); cut[k] = high * Math.min(5, 0.8 * Math.log(flow[k])); }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = id(i, j); h[k] -= cut[k] * 0.4 + (cut[id(i - 1, j)] + cut[id(i + 1, j)] + cut[id(i, j - 1)] + cut[id(i, j + 1)]) * 0.12; }
 }
 const look = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j; return (h[id(i, j)] * (1 - a) + h[id(i + 1, j)] * a) * (1 - b) + (h[id(i, j + 1)] * (1 - a) + h[id(i + 1, j + 1)] * a) * b; };
@@ -41,6 +41,14 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const line = 205 - 62 * gully + patch * 90 + face * 40;
   const snow = smooth(line, line + 46, h[k]) * (1 - smooth(0.24, 0.36, slope * 0.6 + sharpest * 0.4 - gully * 0.12));
   out[k * 3] = Math.max(0, Math.min(1, clear)) * face * 255; out[k * 3 + 1] = Math.max(rock, 0) > 0.001 ? (0.4 + 0.6 * rock) * 255 : 0.4 * (1 - wood) * 255; out[k * 3 + 2] = snow * 255;
+}
+// The mesh is coarser than this picture: past the hills the light is smoothed a little, or it crawls over shapes that are not there. Nothing is ever seen behind the mountains.
+const lit = Float32Array.from({ length: N * N }, (_, k) => out[k * 3]);
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  const k = id(i, j), r = Math.hypot(at(i), at(j)); let sum = 0, all = 0;
+  for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const w = Math.exp(-(a * a + b * b) / 1.5); sum += w * lit[id(i + a, j + b)]; all += w; }
+  if (r > 700) out[k * 3] = sum / all;
+  if (r > FAR + 20) { out[k * 3] = 120; out[k * 3 + 1] = 200; out[k * 3 + 2] = 0; }
 }
 writeFileSync('/tmp/land.raw', out);
 console.log('highest', h.reduce((a, b) => Math.max(a, b)));

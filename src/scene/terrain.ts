@@ -379,9 +379,7 @@ export class Terrain {
       }, temp);
     }
     // Scrub: small dark tufts.
-    const small = bush().scale(0.7, 0.7, 0.7);
-    small.setAttribute('temp', new T.BufferAttribute(new Float32Array(small.attributes.position.count).fill(1), 1));
-    place([scrub(), small], new T.ConeGeometry(0.45, 0.9, 5), 260, () => 0.09 + r.next() * 0.1, (o) => {
+    place([scrub(), bush()], new T.ConeGeometry(0.45, 0.9, 5), 260, () => 0.09 + r.next() * 0.1, (o) => {
       const s = spot(); o.position.set(s.x, s.y + 0.25, s.z); o.scale.setScalar(0.4 + r.next()); o.rotation.set(r.next() * 0.5, r.next() * 6, r.next() * 0.5);
     });
     // Conifers: drooping branches that read as round, ragged crowns from above.
