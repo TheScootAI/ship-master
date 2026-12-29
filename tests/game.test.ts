@@ -34,6 +34,7 @@ const PLAN: [string, string, string, number][] = [
   ['Eagle 110mm Rocket Pods', 'red', '↑→↑←', 15],
   ['Eagle 500kg Bomb', 'red', '↑→↓↓↓', 15], // not in the plan: from the Helldivers Wiki
   ['Resupply', 'blue', '↓↓↑→', 180],
+  ['Eagle Rearm', 'blue', '↑↑←↑→', 150], // not in the plan: from the Helldivers Wiki
   ['NUX-223 Hellbomb', 'blue', '↓↑←↓↑→↓↑', 30], // from the Helldivers Wiki
   ['Reinforce', 'blue', '↑↓→←↑', 0],
   ['EAT-17 Expendable Anti-Tank', 'blue', '↓↓←↑→', 70],
@@ -68,8 +69,8 @@ const PLAN: [string, string, string, number][] = [
   ['E/AT-12 Anti-Tank Emplacement', 'blue', '↓↑←→→→', 180],
 ];
 
-/** How many calls it takes until everything was asked for, with only one of the exosuits, one of the FRVs and one of the tanks. */
-const ROUND = STRATAGEMS.length - FLEETS.flat().length + FLEETS.length;
+/** How many calls it takes until everything was asked for, with only one of the exosuits, one of the FRVs and one of the tanks. Eagle Rearm comes on top, but not in every round. */
+const ROUND = STRATAGEMS.length - 1 - FLEETS.flat().length + FLEETS.length;
 /** And how many of those until the biggest of these groups has all had a turn. */
 const LAPS = Math.max(...FLEETS.map((f) => f.length));
 
@@ -96,7 +97,7 @@ function finish(g: Game, pick = g.active.stratagemId) {
 describe('stratagem data', () => {
   it('has exactly the ones in the list above', () => expect(STRATAGEMS.length).toBe(PLAN.length));
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
-    'reinforce', 'resupply', 'hellbomb',
+    'reinforce', 'resupply', 'hellbomb', 'rearm',
     'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
     'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
     'hmg', 'shield', 'sentry', 'mortar', 'emsmortar', 'tesla', 'battlement', 'mines', 'incendiary', 'gasmines', 'tankmines', 'antitank',
@@ -197,7 +198,6 @@ describe('pods', () => {
   it('launches for supplies and lands after the fall time', () => {
     const g = gameAsking('reinforce');
     while (g.drops.length || g.away) g.advance(0.1); // from the calls before this one, and an extraction if it is time for that
-    g.spent = []; // no Eagle to load after this call, which would take longer than the fall
     const { x, id } = g.active;
     finish(g);
     const drop = g.drops.find((d) => d.requestId === id)!;
@@ -229,9 +229,11 @@ describe('pods', () => {
     for (let seed = 0; seed < 8; seed++) {
       const g = endless('recruit', seed), asked: string[] = [];
       g.miniGames = false;
-      for (let i = 0; i < ROUND * LAPS; i++) { asked.push(g.active.stratagemId); finish(g); }
+      let rearms = 0;
+      while (asked.length < ROUND * LAPS) { if (g.active.stratagemId === 'rearm') rearms++; else asked.push(g.active.stratagemId); finish(g); }
       for (let r = 0; r < LAPS; r++) for (const fleet of FLEETS) expect(asked.slice(r * ROUND, (r + 1) * ROUND).filter((id) => fleet.includes(id))).toHaveLength(1);
-      expect(new Set(asked)).toEqual(new Set(STRATAGEMS.map((s) => s.id)));
+      expect(new Set([...asked, 'rearm'])).toEqual(new Set(STRATAGEMS.map((s) => s.id)));
+      expect(rearms).toBeGreaterThan(0); expect(rearms).toBeLessThanOrEqual(LAPS);
     }
   });
   it('a tank is always called by Almo or Ballgame68, who love to team up in one', () => {
@@ -246,8 +248,8 @@ describe('pods', () => {
     g.miniGames = false;
     for (let i = 0; i < ROUND - 1; i++) { expect(['bastion', 'maelstrom']).not.toContain(g.active.stratagemId); finish(g); }
   });
-  it('gives every supply a pod, and no strike and nothing a Pelican carries', () => {
-    for (const s of STRATAGEMS) expect(!!s.pod).toBe(s.beam === 'blue' && !(s.minigame in MAKES));
+  it('gives every supply a pod, and no strike, nothing a Pelican carries and nothing for the Eagle', () => {
+    for (const s of STRATAGEMS.filter((q) => q.id !== 'rearm')) expect(!!s.pod).toBe(s.beam === 'blue' && !(s.minigame in MAKES));
   });
 });
 

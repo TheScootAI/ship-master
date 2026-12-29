@@ -11,15 +11,26 @@ export interface Tale { diver: string; about: 'saved' | 'down' | 'frank' | 'plai
 export const LIFT = { still: 2, rise: 5.2, settle: 1, line: 6, soonest: 0.35, over: 3.6 };
 const GOOD = 0.5;
 
-/** Who tells what. One each, about their own calls, with the best thing you did first. */
+/** Which of them tells about what you sent, if it helped. One each, so everybody has a voice for their own stories. */
+const STORIES: Record<string, string[]> = {
+  Axeboy: ['machinegun', 'gatling', 'strafing', 'cluster', 'bomb500', 'hmg', 'napalm', 'hellbomb', 'maelstrom'],
+  Almo: ['confetti', 'orbitalsmoke', 'dogbreath', 'shield', 'mech', 'guarddog', 'frv', 'bastion', 'smoke'],
+  UncleBob: ['resupply', 'sentry', 'mortar', 'supplypack', 'battlement', 'barrage380', 'railcannon', 'antitank', 'lumberer'],
+  Ballgame68: ['precision', 'airstrike', 'eat', 'barrage120', 'rocketpods', 'emancipator', 'tankmines', 'rearm', 'supplyfrv'],
+  'Firo-Argent': ['mines', 'orbitalgas', 'airburst', 'laser', 'tesla', 'gasmines', 'warppack', 'breakthrough', 'rover'],
+  Fibi: ['flyby', 'gas', 'ems', 'hotdog', 'k9', 'incendiary', 'incinerator', 'emsmortar'],
+};
+export const TELLS: Record<string, string> = Object.fromEntries(Object.entries(STORIES).flatMap(([diver, ids]) => ids.map((id) => [id, diver])));
+
+/** Who tells what. One each, with the best thing you did first. */
 export function tales(mission: Pick<Mission, 'squad' | 'deeds'>, flight: Pick<FlightResult, 'waited'> | null, rng: Rng): Tale[] {
-  const { squad, deeds } = mission, used = new Set<string>(), out: Tale[] = [];
+  const { squad, deeds } = mission, out: Tale[] = [];
   const fallen = squad.filter((d) => deeds.some((q) => q.down === d)), joker = fallen.length ? fallen[rng.int(fallen.length)] : null; // one of them talks about it, and that is enough
   let frank = !!flight;
   for (const diver of squad) {
-    const own = deeds.filter((d) => d.diver === diver && d.right && d.sent !== 'reinforce' && d.score >= GOOD && !used.has(d.sent)).sort((a, b) => b.score - a.score)[0];
+    const own = deeds.filter((d) => TELLS[d.sent] === diver && d.right && d.score >= GOOD).sort((a, b) => b.score - a.score)[0];
     if (diver === joker) out.push({ diver, about: 'down', deed: deeds.find((d) => d.down === diver)!, why: deeds.find((d) => d.down === diver)!.why });
-    else if (own) { used.add(own.sent); out.push({ diver, about: 'saved', deed: own, why: null }); }
+    else if (own) out.push({ diver, about: 'saved', deed: own, why: null });
     else if (frank) { frank = false; out.push({ diver, about: 'frank', deed: null, why: null }); }
     else out.push({ diver, about: 'plain', deed: null, why: null });
   }

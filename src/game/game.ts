@@ -1,4 +1,4 @@
-import { BREAK_GAP, COPIES, DIFFICULTIES, EAGLES, HOME_AFTER, LOADED_FOR, MISSION, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind } from './config';
+import { COPIES, DIFFICULTIES, EAGLES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind } from './config';
 import { ClusterRun } from './cluster';
 import { CatchRun, type CatchEvent, type CatchResult } from './catch';
 import { CartRun, type CartEvent } from './cart';
@@ -18,7 +18,7 @@ import { HeavyRun } from './heavy';
 import { RocketRun } from './rockets';
 import { StrafeRun } from './strafe';
 import { LaserRun } from './laser';
-import { LiftRun, type LiftEvent } from './lift';
+import { LiftRun, TELLS, type LiftEvent } from './lift';
 import { LoadRun, type LoadEvent, type LoadResult } from './load';
 import { MinesRun, type MinesEvent, type MinesResult } from './mines';
 import { PackRun, type PackEvent, type PackResult } from './pack';
@@ -111,9 +111,9 @@ export type Strike = LaserRun | SalvoRun | RailRun | RhythmRun | GatlingRun | Ea
 const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserRun>) => Strike> = { laser: LaserRun, salvo: SalvoRun, salvo120: LightSalvoRun, napalm: NapalmRun, rail: RailRun, rhythm: RhythmRun, gatling: GatlingRun, eagle: EagleRun, precision: PrecisionRun, heavy: HeavyRun, cluster: ClusterRun, smoke: SmokeRun, gas: GasRun, rockets: RocketRun, strafe: StrafeRun, mech: MechRun, emancipator: EmancipatorRun, lumberer: LumbererRun, breakthrough: BreakthroughRun, frv: FrvRun, supplyfrv: SupplyFrvRun, incinerator: IncineratorRun, bastion: BastionRun, maelstrom: MaelstromRun, ems: EmsRun };
 
 /** Enough of a shift to go on with it after the page has had to start over. */
-export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; homeAt?: number; breakAt?: number; call: { diver: string; stratagemId: string } }
+export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -143,6 +143,7 @@ export class Game {
     fold: (g, diver, requestId) => g.startFold(diver, requestId),
     fling: (g, diver, requestId) => g.startFling(diver, requestId),
     catch: (g, diver, requestId, id) => g.startCatch(id as MortarKind, diver, requestId),
+    rearm: (g, _diver, requestId) => g.startRearm(requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
     confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
   };
@@ -163,9 +164,9 @@ export class Game {
   /** The sentry being taught, if any. Its pod launches when that is done. */
   drill: DrillRun | null = null;
   lastDrill: (DrillResult & { requestId: number }) | null = null;
-  /** The Eagle being reloaded, if any. In a shift she comes home after her flights. */
+  /** The Eagle being reloaded, if any. */
   rearm: RearmRun | null = null;
-  lastRearm: RearmResult | null = null;
+  lastRearm: (RearmResult & { requestId: number }) | null = null;
   /** The Tesla Tower being wired, if any. Its pod launches when that is done. */
   wire: WireRun | null = null;
   lastWire: (WireResult & { requestId: number }) | null = null;
@@ -225,14 +226,8 @@ export class Game {
   mission: Mission;
   /** When they had done what they came for. */
   private goalAt = -Infinity;
-  /** What the Eagle has dropped since she was last loaded, and after which call she comes home for more. */
+  /** What the Eagle has dropped since she was last loaded. She asks for that when somebody calls for a rearm. */
   spent: AmmoId[] = [];
-  private homeAt = 0;
-  /** The last thing that came between two calls, and after which call. */
-  lastBreak: 'frank' | 'rearm' | null = null;
-  private breakAt = -BREAK_GAP;
-  /** It had to wait for a call that was already being worked on, so it comes right after that one. */
-  private overdue = false;
   private breakPractice = false;
   /** The pod that has just landed. */
   landed: Drop | null = null;
@@ -278,7 +273,7 @@ export class Game {
   }
 
   /** What to keep of this shift. During a mini-game it is too late: keep what there was before that call. */
-  keep(): KeptShift { const { diver, stratagemId } = this.active; return { level: this.difficulty, stats: { ...this.stats }, mission: this.mission.keep(), spent: [...this.spent], homeAt: this.homeAt, breakAt: this.breakAt, call: { diver, stratagemId } }; }
+  keep(): KeptShift { const { diver, stratagemId } = this.active; return { level: this.difficulty, stats: { ...this.stats }, mission: this.mission.keep(), spent: [...this.spent], call: { diver, stratagemId } }; }
 
   /** The shift goes on where it was kept, with the same diver still waiting. */
   static resume(kept: KeptShift, seed: number): Game {
@@ -286,8 +281,6 @@ export class Game {
     Object.assign(game.stats, kept.stats);
     if (kept.mission) game.mission = Mission.resume(kept.mission, seed);
     game.spent = [...kept.spent ?? []];
-    game.homeAt = kept.homeAt ?? 0;
-    game.breakAt = kept.breakAt ?? -BREAK_GAP;
     game.active.stratagemId = kept.call.stratagemId;
     game.missing();
     if (game.mission.squad.includes(kept.call.diver)) game.active.diver = kept.call.diver; // from before there were missions, it can be someone who did not go
@@ -305,19 +298,9 @@ export class Game {
   /** They are back, and the next mission waits for you. */
   get debrief(): boolean { return this.mission.home; }
 
-  /** What wants to come between two calls: the squad that is done, or the Eagle with empty wings. */
-  private get due(): 'frank' | 'rearm' | null {
-    const { calls } = this.stats;
-    if (this.homeward) return this.mission.flown ? null : 'frank';
-    if (!this.miniGames || calls < this.breakAt + BREAK_GAP) return null;
-    return this.spent.length && calls >= this.homeAt ? 'rearm' : null;
-  }
-
-  /** Between two calls, once the last pod is down. Never in the middle of a call: you would come back to a code that is half in, or all in with the arrows off. */
+  /** Their mission is done and the last pod is down. */
   private get timeToGo(): boolean {
-    if (this.homeward) return !this.mission.flown && !this.drops.length && this.seconds >= this.goalAt + MISSION.beat;
-    const { entered, decodedId } = this.active;
-    return !!this.due && !this.errorLeft && !entered.length && !decodedId && (this.overdue || !this.drops.length);
+    return this.homeward && !this.mission.flown && !this.drops.length && this.seconds >= this.goalAt + MISSION.beat;
   }
 
   /** Feed real elapsed time; the game itself only ever moves in fixed ticks. */
@@ -351,7 +334,7 @@ export class Game {
       else if (this.lift) this.stepLift(this.lift);
       else if (this.mission.flown && !this.mission.home) this.raise(); // also when the page started over in between
       else if (this.pickup) this.stepPickup(this.pickup);
-      else if (this.timeToGo) this.takeBreak();
+      else if (this.timeToGo) this.askForPickup(false);
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
@@ -402,7 +385,6 @@ export class Game {
       requestId: r.id, diver: r.diver, askedId: r.stratagemId, pickedId: stratagemId,
       correct, seconds: r.workSeconds, at: this.seconds,
     };
-    this.overdue = !!this.due;
     this.stats.calls++;
     this.stats.totalSeconds += r.workSeconds;
     this.stats.correct += correct ? 1 : 0;
@@ -410,7 +392,7 @@ export class Game {
     const sent = byId.get(stratagemId)!;
     if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: byId.get(r.stratagemId)!.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null };
     const bomb = EAGLES[stratagemId];
-    if (this.miniGames && bomb) { this.spent = [...this.spent.filter((b) => b !== bomb), bomb]; this.homeAt = Math.max(this.homeAt, this.stats.calls + HOME_AFTER); }
+    if (this.miniGames && bomb) this.spent = [...this.spent.filter((b) => b !== bomb), bomb];
     ground(this.mission.squad);
     if (this.miniGames && Game.playable(sent)) Game.MINIGAMES[sent.minigame](this, r.diver, r.id, stratagemId);
     else this.launch();
@@ -428,38 +410,22 @@ export class Game {
     this.changed('switch');
   }
 
-  private takeBreak(): void {
-    const { due } = this;
-    this.overdue = false;
-    this.breakAt = this.stats.calls;
-    this.lastBreak = due;
-    if (due === 'frank') return this.askForPickup(false);
-    const { spent } = this;
-    this.spent = [];
-    this.homeAt = this.breakAt + LOADED_FOR;
-    this.callHome(false, spent);
-  }
-
-  /** An Eagle comes home with nothing left, and it does not matter what she had. */
-  practiceRearm(): void {
-    this.callHome(true, []);
-  }
-
-  /** The bonus round: an Eagle comes home and has to be loaded again. */
-  private callHome(practice: boolean, spent: AmmoId[]): void {
+  /** An Eagle comes home, and has to be loaded again. On its own it does not matter what she had. */
+  private startRearm(requestId: number): void {
     this.lastRearm = null;
-    this.breakPractice = practice;
+    this.runFor = requestId;
+    const spent = requestId ? this.spent : [];
+    if (requestId) this.spent = [];
     this.rearm = new RearmRun(this.difficulty, this.rng.int(2 ** 31), this.wide, spent);
-    this.changed('switch');
   }
 
   private stepRearm(rearm: RearmRun): void {
     for (const e of rearm.step()) this.changed(e);
     if (!rearm.over) return;
-    this.lastRearm = rearm.result;
+    this.lastRearm = { ...rearm.result, requestId: this.runFor };
     this.rearm = null;
     this.changed('run-done');
-    this.settle(this.lastRearm.score, this.breakPractice);
+    this.settle(this.lastRearm.score);
   }
 
   private startWire(diver: string, requestId: number): void {
@@ -534,7 +500,7 @@ export class Game {
 
   /** Meet a squad that has been through a bit of everything. */
   practiceLift(): void {
-    const { squad } = this.mission, sent = this.rng.shuffle(STRATAGEMS.map((s) => s.id).filter((id) => id !== 'reinforce'));
+    const { squad } = this.mission, all = this.rng.shuffle(STRATAGEMS.map((s) => s.id).filter((id) => id !== 'reinforce')), sent = [...squad.map((d) => all.find((id) => TELLS[id] === d)!), all[0]];
     this.mission.deeds = squad.map((diver, i) => ({ diver, asked: sent[i], sent: sent[i], score: 0.6 + this.rng.next() * 0.4, right: true, down: null, why: null }));
     const [one, other] = this.rng.shuffle([...squad]);
     this.mission.deeds.push({ diver: other, asked: sent[4], sent: sent[4], score: 0.6, right: true, down: one, why: 'hit' });
@@ -883,19 +849,21 @@ export class Game {
    * and hands in how well it went: 0 to 1, where 1 is as good as anyone could do.
    */
   private settle(score: number | null, practice = !this.unpaid): void {
-    this.lastPay = payFor(this.difficulty, this.unpaid, score, practice);
+    const run = this.unpaid && this.lastRun?.requestId === this.unpaid.requestId ? this.lastRun : null, burned = run?.burned ?? [];
+    const pay = this.lastPay = payFor(this.difficulty, this.unpaid, score, practice, burned.filter((d) => !run!.byBots?.includes(d)).length);
+    const earned = pay.lines.reduce((sum, l) => sum + Math.max(0, l.amount), 0);
     const call = this.unpaid && this.lastPick!, { mission } = this;
     this.unpaid = null;
-    this.stats.earned += this.lastPay.total;
-    if (!practice) mission.earned += this.lastPay.total;
+    this.stats.earned += earned;
+    if (!practice) { mission.earned += earned; mission.killed += pay.killed; }
     if (call) {
       const { diver, askedId, pickedId, correct } = call;
-      const move = mission.report({ diver, asked: askedId, sent: pickedId, right: correct, score }, this.lastRun?.requestId === call.requestId ? this.lastRun.burned : []);
+      const move = mission.report({ diver, asked: askedId, sent: pickedId, right: correct, score }, burned);
       if (move.down || (mission.down && !correct)) this.replace();
       else if (!mission.reached) this.missing();
       if (mission.reached) this.goalAt = this.seconds;
     }
-    this.changed(this.lastPay.total ? 'paid' : 'unpaid');
+    this.changed(pay.killed ? 'fined' : pay.total ? 'paid' : 'unpaid');
     if (call && mission.reached) this.changed('goal');
   }
 
@@ -921,7 +889,7 @@ export class Game {
   private spawn(): Request {
     const waiting = new Set(this.requests.map((r) => r.stratagemId));
     if (this.bag.length === 0) {
-      const { kit, level } = this.mission, all = STRATAGEMS.map((s) => s.id).filter((id) => !kit || (id !== 'reinforce' && kit.includes(id))); // with a kit nobody goes missing just because it is the turn of that tile
+      const { kit, level } = this.mission, all = STRATAGEMS.map((s) => s.id).filter((id) => (!kit || (id !== 'reinforce' && kit.includes(id))) && (id !== 'rearm' || this.round % REARM_SKIPS > 0)); // with a kit nobody goes missing just because it is the turn of that tile
       const right = all.filter((id, i) => id === 'reinforce' || match(id, level) > 0.5 || i % 3 === this.round % 3), has = right.length > all.length / 3 ? right : all; // they know what is too light, and ask for it less, if they have a choice
       const fleets = FLEETS.map((f) => f.filter((id) => has.includes(id)));
       const ids = this.rng.shuffle(has.filter((id) => fleets.every((f) => !f.includes(id) || f[this.round % f.length] === id)));

@@ -1,8 +1,16 @@
-import { TOP_LEVEL, type DifficultyId } from './config';
+import { EAGLES, TOP_LEVEL, type DifficultyId } from './config';
 import { STRATAGEMS } from './stratagems';
 
 /** What every ship has: these cost nothing in Helldivers 2 either. */
 export const STARTERS: readonly string[] = ['reinforce', 'resupply', 'machinegun', 'precision'];
+
+/** Not for sale: it comes with the first Eagle, whichever that is. */
+export const WITH_EAGLE = 'rearm';
+const isEagle = (id: string) => id in EAGLES || id === 'flyby';
+const flies = (owned: readonly string[]) => owned.some(isEagle);
+/** Whether this is the Eagle that brought it. */
+export const bringsRearm = (id: string, owned: readonly string[]): boolean => isEagle(id) && !flies(owned.filter((q) => q !== id));
+const has = (id: string, owned: readonly string[]) => STARTERS.includes(id) || owned.includes(id) || (id === WITH_EAGLE && flies(owned));
 
 /**
  * What a stratagem costs in slips, and the mission level that has to be open before you can have it.
@@ -32,10 +40,10 @@ export const SHELVES: readonly { level: number; ids: readonly string[] }[] = Arr
 /** Where something stands for somebody with this much. */
 export type Offer = 'owned' | 'locked' | 'dear' | 'yours-to-buy';
 export const offer = (id: string, owned: readonly string[], open: number, slips: number): Offer =>
-  STARTERS.includes(id) || owned.includes(id) ? 'owned' : SHOP[id][0] > open ? 'locked' : SHOP[id][1] > slips ? 'dear' : 'yours-to-buy';
+  has(id, owned) ? 'owned' : id === WITH_EAGLE || SHOP[id][0] > open ? 'locked' : SHOP[id][1] > slips ? 'dear' : 'yours-to-buy';
 
 /** What the divers can ask for, in the order of the rack. */
-export const kitOf = (owned: readonly string[]): string[] => STRATAGEMS.map((s) => s.id).filter((id) => STARTERS.includes(id) || owned.includes(id));
+export const kitOf = (owned: readonly string[]): string[] => STRATAGEMS.map((s) => s.id).filter((id) => has(id, owned));
 /** Only what is really on sale, and each once: for a list that comes out of a browser. */
 /** What you could walk out with, one at a time. */
 export const forSale = (owned: readonly string[], open: number, slips: number): string[] => Object.keys(SHOP).filter((id) => offer(id, owned, open, slips) === 'yours-to-buy');

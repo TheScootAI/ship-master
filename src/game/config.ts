@@ -66,6 +66,8 @@ export const SHARED = {
  * mini-game went (its score, 0 to 1, times `job`), all times the level.
  */
 export const PAY = {
+  /** Friendly fire: what every Helldiver costs that your own strike kills. */
+  fine: 1000,
   pick: 50, quick: 50, streak: 5, streakMost: 50, job: 200,
   level: { recruit: 1, standard: 1.5, veteran: 2 } satisfies Record<DifficultyId, number>,
   /** Practice pays this share. */
@@ -254,8 +256,8 @@ export const RAIL: Record<DifficultyId, { closest: number; line: (seed: number) 
  */
 export const PRECISION: Record<DifficultyId, { seconds: number; leg: number; feints: number; radius: number; prey: BotKind[]; bots: Partial<Record<BotKind, number>> }> = {
   recruit: { seconds: Infinity, leg: 1.7, feints: 0, radius: 6.5, prey: ['fabricator', 'tank'], bots: { trooper: 9, berserker: 1, devastator: 1 } },
-  standard: { seconds: 12, leg: 1.2, feints: 0.3, radius: 6.5, prey: ['tank', 'fabricator', 'hulk'], bots: { trooper: 10, berserker: 2, devastator: 2 } },
-  veteran: { seconds: 10, leg: 1, feints: 0.4, radius: 6.5, prey: ['hulk', 'tank'], bots: { trooper: 11, berserker: 3, devastator: 3 } },
+  standard: { seconds: 5, leg: 1.2, feints: 0.3, radius: 6.5, prey: ['tank', 'fabricator', 'hulk'], bots: { trooper: 10, berserker: 2, devastator: 2 } },
+  veteran: { seconds: 4.2, leg: 1.05, feints: 0.4, radius: 6.5, prey: ['hulk', 'tank'], bots: { trooper: 11, berserker: 3, devastator: 3 } },
 };
 
 /**
@@ -583,7 +585,7 @@ export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
   airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
-  resupply: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], confetti: [0.8, 3], flyby: [0.8, 3],
+  resupply: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], confetti: [0.8, 3], flyby: [0.8, 3],
 };
 export const LIGHT = [1, 3] as const;
 /** What it loses for every level that it is too light for, and what is left of it at least. */
@@ -603,12 +605,8 @@ export const ambushes = (level: number): readonly [middle: number, end: number] 
 export const enough = (level: number): number => MISSION.poor + 0.01 * (level - 1);
 /** Which ammunition a stratagem uses up when the Eagle flies it. */
 export const EAGLES: Record<string, AmmoId> = { strafing: 'strafing', airstrike: 'airstrike', cluster: 'cluster', smoke: 'smoke', gas: 'gas', rocketpods: 'rockets', bomb500: 'heavy' };
-/** Calls after the Eagle's last flight that she comes home to be loaded again. */
-export const HOME_AFTER = 1;
-/** And at least this many calls after she was last loaded, however often she flies. She remembers all she dropped. */
-export const LOADED_FOR = 8;
-/** At least this many calls between an extraction and the next reload. A squad that is done never waits, though. */
-export const BREAK_GAP = 2;
+/** Eagle Rearm is a bit rarer than everything else: it sits out one of every so many rounds of calls. */
+export const REARM_SKIPS = 3;
 /** What the clock says when a Pelican is called for an extraction. */
 export const EXTRACT_CLOCK = 180;
 /**

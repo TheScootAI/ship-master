@@ -6,6 +6,10 @@ import { payFor } from '../src/game/pay';
 import { RhythmRun } from '../src/game/rhythm';
 import { byId } from '../src/game/stratagems';
 import { packed } from '../src/game/load';
+import { STRATAGEMS } from '../src/game/stratagems';
+import { GasRun } from '../src/game/gas';
+import { SmokeRun } from '../src/game/smoke';
+import type { Skirmish } from '../src/game/skirmish';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
 const right = { requestId: 1, correct: true, seconds: 1, streak: 1 };
@@ -99,5 +103,51 @@ describe('getting paid', () => {
     g.practice('railcannon');
     while (g.away) g.advance(0.1);
     expect(g.lastPay!.practice).toBe(true);
+  });
+});
+
+describe('friendly fire', () => {
+  const sum = (g: Game) => g.lastPay!.lines.reduce((n, l) => n + l.amount, 0);
+  /** The strikes with divers on the map, which is all that anyone could be hit by. */
+  const strikes = STRATAGEMS.filter((s) => { const g = new Game('standard', 1); g.miniGames = true; if (!Game.playable(s)) return false; g.practice(s.id); return !!(g.run as Skirmish | null)?.divers; }).map((s) => s.id);
+  /** Sends it on a call, and then something of it comes down on the first so many divers. */
+  const struck = (id: string, many: number) => {
+    const g = asking(id);
+    const before = g.mission.earned; g.lock(id);
+    for (let i = 0; i < 200 && !g.run; i++) g.advance(1 / 60);
+    const run = g.run as unknown as Skirmish & { burnDiver(d: unknown): void };
+    for (const d of run.divers.slice(0, many)) if (run instanceof GasRun) run.choked.add(d); else run.burnDiver(d);
+    Object.assign(run, { offAt: 0 }); // nothing else happens
+    for (let i = 0; i < 60 * 90 && g.run; i++) g.advance(1 / 60);
+    return { g, before };
+  };
+  it('covers every red strike with divers on the ground', () => { expect(strikes.length).toBeGreaterThan(15); });
+  it.each(strikes)('%s: every Helldiver you kill costs 1,000 slips', (id) => {
+    const { g, before } = struck(id, 2), pay = g.lastPay!;
+    expect(pay.killed).toBeGreaterThanOrEqual(2);
+    expect(pay).toMatchObject({ grade: 'fined', killed: g.lastRun!.burned.length });
+    expect(pay.lines.at(-1)).toEqual({ for: 'fine', amount: -1000 * pay.killed });
+    expect(sum(g)).toBe(pay.total);
+    expect(g.mission.killed).toBe(pay.killed);
+    expect(g.mission.earned - before).toBe(pay.total + 1000 * pay.killed); // the report shows the fine by itself
+  });
+  it('charges for a strike nobody asked for too, but never in practice', () => {
+    expect(payFor('standard', { ...right, correct: false }, 0.5, false, 1)).toMatchObject({ total: -1000, lines: [{ for: 'fine', amount: -1000 }], grade: 'fined' });
+    expect(payFor('standard', null, 0.5, true, 3)).toMatchObject({ killed: 0, total: 150 / 2 });
+  });
+  it('a diver the bots shoot is not on you', () => {
+    let shot = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = new SmokeRun('standard', seed, 'Almo');
+      for (let i = 0; i < 60 * 60 && !r.over; i++) { if (r.time > 1) r.drop(); r.step(); }
+      const { burned, byBots } = r.result;
+      shot += byBots!.length;
+      for (const d of byBots!) expect(burned).toContain(d);
+    }
+    expect(shot).toBeGreaterThan(5);
+  });
+  it('remembers the bill when the page starts over', () => {
+    const { g } = struck('precision', 1);
+    expect(Game.resume(JSON.parse(JSON.stringify(g.keep())), 3).mission.killed).toBe(g.mission.killed);
   });
 });

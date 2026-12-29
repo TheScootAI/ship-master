@@ -4,7 +4,7 @@ import { Game, type GameEvent } from '../src/game/game';
 import { PICKUP, Pickup, clashes, randomCode } from '../src/game/pickup';
 import { Rng } from '../src/game/rng';
 import { STRATAGEMS, decode, type Arrow } from '../src/game/stratagems';
-import { EXCUSES, PLEAS } from '../src/ui/PickupView';
+import { CAST, LINES } from '../src/ui/lines';
 import { pickUp } from './drive';
 
 const other = (a: Arrow): Arrow => (a === 'up' ? 'down' : 'up');
@@ -46,7 +46,7 @@ describe('an extraction code', () => {
     const said: string[] = []; while (!p.over) said.push(...p.step(1 / 60));
     expect(said).toEqual(['pickup-yes']);
   });
-  it('has words for everybody who can ask', () => { for (const name of SQUAD) expect(PLEAS[name], name).toBeTruthy(); expect(EXCUSES.length).toBeGreaterThan(2); });
+  it('has words for everybody who can ask', () => { for (const name of SQUAD) for (const what of ['home', 'beacon']) expect((LINES[CAST[name]] as Record<string, string[]>)[what], name).toHaveLength(1); expect(LINES.frank.fetch.length).toBeGreaterThan(2); });
 });
 
 describe('from the Codes screen', () => {

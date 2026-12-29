@@ -13,7 +13,7 @@ import { byId, colorOf, type Arrow } from '../game/stratagems';
 import { ArrowGlyph } from './ArrowGlyph';
 import { Bridge, type Waiting } from './Bridge';
 import { Codes, artOf, nameOf, playOne } from './Codes';
-import { usedUp } from './rearm';
+import { restocked, usedUp } from './rearm';
 import type { Stage } from '../scene/stage';
 import { iconFor } from './icons';
 import { Pad } from './Pad';
@@ -108,6 +108,12 @@ function lostShift(): Game | null {
   } catch { return null; }
 }
 
+/** Everything there was is gone, but not how you like it: the sound and the pace of the Codes screen. The page starts again, so nothing in memory can stay behind either. */
+function startOver({ mute, level }: Saved): void {
+  try { localStorage.removeItem(SHIFT); localStorage.setItem('ship-master', JSON.stringify({ mute, level })); } catch { /* private mode: nothing was kept */ }
+  location.reload();
+}
+
 /** A shift that has begun, so it is worth coming back to. */
 const underway = (g: Game) => g.stats.calls > 0 || g.active.workSeconds > 0;
 /** The next thing to do down there: never the same as the last time. */
@@ -148,7 +154,10 @@ export function App() {
   useEffect(() => setSure(false), [sheet]);
   /** The slip on its way to the others. The total on the screen waits for it. */
   const [slip, setSlip] = useState<Pay | null>(null);
-  const purse = saved.slips - (slip?.total ?? 0);
+  /** What it changed the total by: a fine takes no more than there is. */
+  const change = useRef(0), bank = useRef(saved.slips);
+  bank.current = saved.slips;
+  const purse = saved.slips - (slip ? change.current : 0);
 
   useEffect(() => {
     try { localStorage.setItem('ship-master', JSON.stringify(saved)); } catch { /* private mode */ }
@@ -210,10 +219,11 @@ export function App() {
       comment(e, game);
       if (!practice.current && !game.away && underway(game)) keepShift(game);
       if (e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust' || e === 'hmg-fire' || e === 'cutout-up' || e === 'cutout-paint' || e === 'dizzy' || e === 'spin-looser' || e === 'wing-click' || e === 'wing-in' || e === 'wing-shakes' || e === 'wing-held' || e === 'wing-caught' || e === 'wing-boing' || e === 'belt-tick' || e === 'belt-jams' || e === 'tank-up' || e === 'spring-back' || e === 'fling' || e === 'fling-miss' || e === 'volunteer-on' || e === 'fling-last' || (game.sheet && e !== 'sheet-told' && e !== 'mortar-away') || QUIET.has(e)) return; // nothing on the screen waits for it
-      if (e === 'paid' || e === 'unpaid') { // its own slip, so the console does not blink for it
+      if (e === 'paid' || e === 'unpaid' || e === 'fined') { // its own slip, so the console does not blink for it
         const pay = game.lastPay!;
+        change.current = Math.max(-bank.current, pay.total);
         setSlip(pay);
-        setSaved((s) => ({ ...s, slips: s.slips + pay.total }));
+        setSaved((s) => ({ ...s, slips: Math.max(0, s.slips + pay.total) }));
         return;
       }
       if (e === 'locked-right' || e === 'locked-wrong') setSlip(null);
@@ -504,7 +514,7 @@ export function App() {
   Object.assign(window, { shift: game }); // for tests/browser.mjs, which has to know what comes next
   const paper = slip && !game.away && (
     <PaySlip key={`${game.seed}.${slip.requestId}`} pay={slip} onFiled={() => setSlip(null)}
-      title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : game.lastBreak === 'rearm' ? 'Eagle reload' : 'Extraction'} excuse={slip.grade === 'rejected' ? 'Wrong order.' : 'Nothing to pay for.'} />
+      title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : 'Extraction'} excuse={slip.grade === 'rejected' ? 'Wrong order.' : 'Nothing to pay for.'} />
   );
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
     : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
@@ -555,7 +565,7 @@ export function App() {
               : game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
               : pick.correct
-              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastCore?.requestId === pick.requestId ? sentWith(game.lastCore) : game.lastStink?.requestId === pick.requestId ? smelling(game.lastStink) : game.lastFluid?.requestId === pick.requestId ? warping(game.lastFluid) : game.lastSpin?.requestId === pick.requestId ? turning(game.lastSpin) : game.lastFold?.requestId === pick.requestId ? stowed(game.lastFold) : game.lastFling?.requestId === pick.requestId ? sprung(game.lastFling) : game.lastSheet?.requestId === pick.requestId ? caught(game.lastSheet) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : game.lastFlyby?.requestId === pick.requestId ? cheered(game.lastFlyby) : `${pick.seconds.toFixed(1)} s`}</>
+              ? <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastCore?.requestId === pick.requestId ? sentWith(game.lastCore) : game.lastStink?.requestId === pick.requestId ? smelling(game.lastStink) : game.lastFluid?.requestId === pick.requestId ? warping(game.lastFluid) : game.lastSpin?.requestId === pick.requestId ? turning(game.lastSpin) : game.lastFold?.requestId === pick.requestId ? stowed(game.lastFold) : game.lastFling?.requestId === pick.requestId ? sprung(game.lastFling) : game.lastSheet?.requestId === pick.requestId ? caught(game.lastSheet) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : game.lastRearm?.requestId === pick.requestId ? restocked(game.lastRearm) : game.lastFlyby?.requestId === pick.requestId ? cheered(game.lastFlyby) : `${pick.seconds.toFixed(1)} s`}</>
               : <>{pick.diver} asked for <b>{byId.get(pick.askedId)!.name}</b> and is getting <b>{byId.get(pick.pickedId)!.name}</b></>}
           </p>
         )}
@@ -642,7 +652,7 @@ export function App() {
       {trip === 'home' && <button type="button" className="home" autoFocus aria-label="Open the menu" onClick={() => setTrip('done')} />}
       {landed && (trip === 'home' || trip === 'done') && <div className="touchdown" aria-hidden="true" />}
       <div className={`opening${opening === true && game.away ? ' on' : ''}`} role="status">
-        {opening === true && game.away && <OpeningCard id={practice.current ? played.current! : game.frank ? 'frank' : game.rearm ? 'rearm' : pick!.pickedId} why={game.rearm && usedUp(game.rearm.spent)} />}
+        {opening === true && game.away && <OpeningCard id={practice.current ? played.current! : game.frank ? 'frank' : pick!.pickedId} why={game.rearm && usedUp(game.rearm.spent)} />}
       </div>
       {game.lift && (opening === 'dock' || opening === 'night') && <DockView onSkip={() => { if (stage) stage.skip = true; }} />}
       <div className={`blackout${game.lift && (opening === 'dark' || opening === 'night') ? ' on' : ''}`} aria-hidden="true" />
@@ -655,7 +665,8 @@ export function App() {
               back={shift ? 'Done' : 'Back to the menu'} onBack={leaveCodes} onTry={rehearse} onBuy={buy} />
           ) : sheet === 'codes' ? (
             <Codes game={practice.current ? game : null} played={played.current} level={saved.level} purse={purse} canPlay={!!stage}
-              back={shift ? 'Back to the bridge' : 'Back to the menu'} onBack={leaveCodes} onPlay={rehearse} onLevel={(level) => setSaved((s) => ({ ...s, level }))} />
+              back={shift ? 'Back to the bridge' : 'Back to the menu'} onBack={leaveCodes} onPlay={rehearse} onLevel={(level) => setSaved((s) => ({ ...s, level }))}
+              progress={{ slips: purse, bought: saved.owned.length, level: saved.open, mission: !!shift }} onReset={() => startOver(saved)} />
           ) : (
             <div className="card">
               <div className="title"><h2>{sheet === 'start' ? 'Ship Master' : recovered ? 'Welcome back' : 'Paused'}</h2>

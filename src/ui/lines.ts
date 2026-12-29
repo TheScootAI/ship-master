@@ -18,6 +18,7 @@ const DIVERS = {
     smelly: ['What is that smell?! Never mind! It\'s working!'], airy: ['Did somebody just bomb us with fresh air?'],
     frozen: ['They stopped! Free target practice, everybody!'], stuck: ['I can\'t move my legs! My legs!'],
     whosmoke: ['Who called in smoke? I can\'t see anything to shoot!'], notsmoke: ['That is not smoke! What is that?!'],
+    biggun: ['A gun this big, all for me? Get behind it! Or don\'t!'],
   },
   almo: {
     call: ['Ship Master, we have a small situation down here!', 'Sending the code! Please be quick!', 'Whenever you\'re ready! Preferably now!'],
@@ -35,6 +36,7 @@ const DIVERS = {
     smelly: ['Oh, wow. Is that the gas, or did somebody bring cheese?'], airy: ['That\'s refreshing. Um, was it supposed to be?'],
     frozen: ['Oh! They all got really quiet.'], stuck: ['Um, I think I\'m a statue. Is that normal?'],
     whosmoke: ['Hey, who called in smoke? Is anybody there?'], notsmoke: ['Um, whatever that was, it wasn\'t smoke.'],
+    biggun: ['Wow, that is a lot of gun. Is there a, um, manual?'],
   },
   unclebob: {
     call: ['Ship Master, it\'s Bob. I could use a hand.', 'More robots. Always more robots. Send it down!', 'My knees can\'t outrun these things. Hurry!'],
@@ -52,6 +54,7 @@ const DIVERS = {
     smelly: ['Ah. Smells like my old barracks.'], airy: ['I\'ve made bigger clouds after a bowl of beans.'],
     frozen: ['Well now. Finally, some robots who move at my speed.'], stuck: ['There goes my back again. Oh. No, that was you.'],
     whosmoke: ['Who called in smoke? Didn\'t know we had any.'], notsmoke: ['Smoke don\'t look like that where I come from.'],
+    biggun: ['Now that\'s a proper gun. And I can lean on it.'],
   },
   ballgame: {
     call: ['Bottom of the ninth, Ship Master! I need that call!', 'Code coming in! Swing for the fences!', 'Bases are loaded with bots! Send it!'],
@@ -69,6 +72,7 @@ const DIVERS = {
     smelly: ['Whoa! That smells like the locker room after extra innings!'], airy: ['Swing and a whiff! Actually, no whiff at all.'],
     frozen: ['They\'re frozen at the plate! Strike \'em out!'], stuck: ['I\'m stuck on base! Somebody wave me home!'],
     whosmoke: ['Who called in smoke? I lost the ball in the fog!'], notsmoke: ['Ball four! That was way outside! And that ain\'t smoke!'],
+    biggun: ['Now batting, the biggest gun on the field!'],
   },
   firo: {
     call: ['Firo-Argent, requesting assistance. Urgently.', 'Code sent. Clock\'s ticking.', 'I\'m surrounded. It\'s fine. Send it anyway.'],
@@ -86,6 +90,7 @@ const DIVERS = {
     smelly: ['That\'s Stinky\'s work. I\'d know it anywhere.'], airy: ['A light breeze. Terrifying.'],
     frozen: ['Nobody move. Good. They listened.'], stuck: ['I can\'t move. I\'m not naming names, Ship Master.'],
     whosmoke: ['Who called in smoke? Nobody ever calls in smoke.'], notsmoke: ['I was promised smoke.'],
+    biggun: ['Stationary. Good. Then they can come to me.'],
   },
   fibi: {
     call: ['Fibi here! It\'s loud, it\'s on fire, and I need that pod!', 'A dozen bots, one of me. Hardly fair on them. Send it!', 'Sending the code! I typed it with one hand!'],
@@ -103,8 +108,75 @@ const DIVERS = {
     smelly: ['Eww! It\'s so green! I love it!'], airy: ['Aww, it\'s empty! Does Stinky have a tummy ache?'],
     frozen: ['Ooh, statues! My favorite kind of robot!'], stuck: ['I can\'t feel my legs! Or my gun! Is that my gun?'],
     whosmoke: ['Okay, who called in smoke? Was it you?'], notsmoke: ['Ooh! Not smoke! But I kind of like it!'],
+    biggun: ['Oh, you beauty! Nobody move, I\'m about to redecorate!'],
   },
 };
+/**
+ * The way home. `home` asks for the ride and `beacon` says that the code is good; everything else is told in the
+ * hangar. Each stratagem has one diver who tells about it (`TELLS` in game/lift.ts): `got` and its id. `newwrong`,
+ * `newhit` and `newlost` are said by whoever came as a replacement, about what happened to the one before.
+ */
+const HOME = {
+  axeboy: {
+    home: ['We are done here! Get us out!'], beacon: ['Code is good! We are at the beacon!'],
+    glad: ['Everybody made it home! Did you see us from up here?', 'What a mission! Can we go back down?'], traffic: ['Frank said there was traffic! In space!'],
+    newwrong: ['The old me got the wrong pod! No hard feelings!'], newhit: ['Great aim, Ship Master! But that was me!'], newlost: ['They got the old me! So send me back down there!'],
+    gotmachinegun: ['That machine gun came down fully loaded! I never let go of the trigger!'], gotgatling: ['That Gatling barrage cleared the whole road for us! Beautiful!'],
+    gotstrafing: ['Eagle One flew so low that I had to duck! The bots did not!'], gotcluster: ['All those little bombs, and not one bot left standing!'],
+    gotbomb500: ['That five hundred kilo bomb saved us! What? I can\'t hear you!'], gothmg: ['I sat down at that heavy gun, and nothing got past me!'],
+    gotnapalm: ['You set the whole valley on fire! I have never felt so safe!'], gothellbomb: ['That Hellbomb! One button, no more factory!'],
+    gotmaelstrom: ['That tank fires everything at once! So we fired everything at once!'],
+  },
+  almo: {
+    home: ['All finished down here. Could we get a ride, please?'], beacon: ['The code worked! I think. We are at the beacon.'],
+    glad: ['I counted us twice. We are all here!', 'Um, I lost my left boot. But we won!'], traffic: ['Frank walked out with a cup of tea. He did not have one for me.'],
+    newwrong: ['Hi, I am the new Almo. The last one got the wrong pod.'], newhit: ['Um, somebody dropped a bomb on me. I think it was you.'], newlost: ['I am the replacement. Um, which bunk is mine?'],
+    gotconfetti: ['We were surrounded, and you sent confetti. And, um, it worked!'], gotorbitalsmoke: ['We walked right through them in your smoke. I said excuse me.'],
+    gotdogbreath: ['That dog has the worst breath in the galaxy. The bots agreed.'], gotshield: ['They fired at us for a whole minute. Your shield just hummed. So nice.'],
+    gotmech: ['You let me drive the mech! I stepped on one. Can I keep it?'], gotguarddog: ['The Guard Dog had my back the whole time. Um, can we keep him?'],
+    gotfrv: ['You put four of us in that car, and only three fell out!'], gotbastion: ['A real tank! I drove in through the front, and out through the back.'],
+    gotsmoke: ['The Eagle put smoke right between us and them. Perfect timing!'],
+  },
+  unclebob: {
+    home: ['Job\'s done, and my knees want to go home.'], beacon: ['Code\'s good. I\'m sittin\' down till y\'all get here.'],
+    glad: ['Well, we made it. Is it supper time yet?', 'Good to hear your voice down there, Ship Master.'], traffic: ['I was old when we called Frank. I\'m older now.'],
+    newwrong: ['The last Bob got the wrong pod. I ain\'t mad about it.'], newhit: ['That was some fine shootin\'. Shame it was me.'], newlost: ['The old Bob got jumped. The new Bob\'s got better knees!'],
+    gotresupply: ['We were down to throwin\' rocks. Then your resupply landed. I kissed the box.'], gotsentry: ['That sentry knew just who to shoot. And it was never me!'],
+    gotmortar: ['That mortar never stopped. I sat behind it and ate a sandwich.'], gotsupplypack: ['I carried that supply pack for all of us. Best shoppin\' bag I ever had.'],
+    gotbattlement: ['You sent us a whole wall with a gun on it. Best porch I ever sat on.'], gotbarrage380: ['I\'ll be hearin\' that three-eighty barrage for a week. So will the bots.'],
+    gotrailcannon: ['One shot from that railcannon, and the big one just fell over.'], gotantitank: ['That anti-tank gun went clean through three of \'em. One shot!'],
+    gotlumberer: ['I cut down three bots and one tree with that Lumberer. Sorry about the tree.'],
+  },
+  ballgame: {
+    home: ['That\'s the ball game! Bring us home!'], beacon: ['Code\'s good! We\'re standing on home plate!'],
+    glad: ['That\'s a win on the road! Good game, everybody!', 'Nobody left on base! We all came home!'], traffic: ['Frank took so long, we played nine innings with a rock!'],
+    newwrong: ['The old me got thrown a wild pitch! I\'m off the bench!'], newhit: ['You hit the batter! That was me! I get to walk, right?'], newlost: ['They struck out the old me! Fresh arm, coming in!'],
+    gotprecision: ['Right down the middle! I could have caught that shell!'], gotairstrike: ['I called the pitch, I hit the dirt, and that airstrike did the rest!'],
+    goteat: ['Two launchers in one pod! One tank, one more tank! Double play!'], gotbarrage120: ['Those one-twenties were strikes, every one! And not one hit us!'],
+    gotrocketpods: ['There was a tank on the mound! Then the rockets sent it to the showers!'], gotemancipator: ['Two autocannons! That Emancipator is a whole batting order!'],
+    gottankmines: ['A tank slid into your mine! Now it\'s two half tanks!'], gotrearm: ['Eagle One was out of bombs, and then she was right back! What a pit stop!'],
+    gotsupplyfrv: ['A car full of ammunition! I parked it in a bot!'],
+  },
+  firo: {
+    home: ['Objective complete. Sending our code.'], beacon: ['Code accepted. We are at the beacon.'],
+    glad: ['Everyone is back. That never happens.', 'We won. You may tell people.'], traffic: ['Frank was late. I have it in writing.'],
+    newwrong: ['The last Argent got the wrong pod. I read the report.'], newhit: ['That was your shell. I recognized the handwriting.'], newlost: ['The last Argent was careless. I am not.'],
+    gotmines: ['They walked into your minefield in a straight line. In a line.'], gotorbitalgas: ['That gas smelled terrible. The bots hated it more.'],
+    gotairburst: ['Your airburst got every last one. I only had to walk.'], gotlaser: ['Your laser went right past me and cut a tank in half. I waved.'],
+    gottesla: ['I stayed away from that tower. The bots did not.'], gotgasmines: ['They stepped on it, and forgot whose side they were on. Good mines.'],
+    gotwarppack: ['I went straight through a wall. Most of me.'], gotbreakthrough: ['They had a wall. I had your Breakthrough. Now they have a door.'],
+    gotrover: ['Rover only burned me twice. We have an understanding.'],
+  },
+  fibi: {
+    home: ['Done and dusted! Come and get us!'], beacon: ['Code\'s good! We\'re the ones waving!'],
+    glad: ['That was the best day ever! Who\'s hungry?', 'We won, we won! Did you see me wave?'], traffic: ['Frank parked right on my lunch! And he took forever!'],
+    newwrong: ['The other Fibi got the wrong pod! I would\'ve kept it!'], newhit: ['You dropped it right on my head! What a shot!'], newlost: ['Hi! I\'m the new Fibi! Look, no scratches!'],
+    gotflyby: ['Those barrel rolls! We were losing, and then we were cheering!'], gotgas: ['They walked into your gas cloud and started shooting each other! Too good!'],
+    gotems: ['You froze them mid-step! I took a photo with one!'], gothotdog: ['Hot Dog set everything on fire except me! What a good boy!'],
+    gotk9: ['The K-9 zapped one that I had not even seen! Good dog!'], gotincendiary: ['Your fire mines lit up their whole parade! I brought snacks!'],
+    gotincinerator: ['That car breathes fire! I want one for my birthday!'], gotemsmortar: ['Every bot that came close got stuck! Like flies on honey!'],
+  },
+} satisfies Record<keyof typeof DIVERS, Record<string, string[]>>;
 type Intro = Record<StrikeKind, string[]>;
 const intros: Intro = {
   laser: ['Orbital laser online. You have control.'], salvo: ['380 barrage ready. Pick your spots.'], salvo120: ['120 barrage ready. Small circle. Quick hands.'], napalm: ['Napalm barrage ready. Leave nothing unlit.'], rail: ['Railcannon charged.'],
@@ -113,11 +185,17 @@ const intros: Intro = {
   supplyfrv: ['Supply vehicle on the hook. Please do not drop the ammunition.'], incinerator: ['Incinerator on the hook. It is full of fuel. Fly gently.'],
   bastion: ['Bastion on the hook. Do not park it on anyone.'], maelstrom: ['Maelstrom on the hook. Fly gently.'],
 };
+const EVERYBODY = Object.fromEntries(Object.entries(DIVERS).map(([who, said]) => [who, { ...said, ...HOME[who as keyof typeof HOME] }])) as unknown as typeof DIVERS;
 export const LINES = {
-  ...DIVERS,
+  ...EVERYBODY,
   ship: { ...intros,
+    hmg: ['HMG Emplacement. The bearing is brand new. Please walk it until it is not.'],
+    battlement: ['Grenadier Battlement. It opens in three seconds. Nobody has written down how it closes.'],
+    battlementin: ['Battlement stored. If it knocks, do not answer.'], battlementcrushed: ['Battlement folded by the shaft. The shaft does not get tired.'],
+    mortar: ['Mortar sentry. The shell lift is broken. Please use gravity.'], emsmortar: ['EMS mortar sentry. The shells will only stop your heart for a moment.'], sheetfull: ['Mortar loaded. The sheet needs washing.'], sheethalf: ['Mortar partly loaded. Please do not step on the rest.'],
     guarddog: ['Guard Dog. It must be trained before it may have a gun. It already has the gun.'], rover: ['Rover. It is house-trained. The laser is not.'], hotdog: ['Hot Dog. Please keep it away from the curtains.'],
     k9: ['K-9. Do not pet it. You will be electrocuted.'], dogbreath: ['Dog Breath. Please hold yours.'], dogtrained: ['Training complete. It is a good dog.'], doghalf: ['Training incomplete. The diver has been told to run.'],
+    fined: ['Friendly fire. That Helldiver comes out of your pay.', 'Friendly fire. Helldivers are not free, Ship Master.', 'That was one of ours. I have sent you the bill.'],
     warppack: ['Warp Pack. Dark fluid is safe and well understood. Do not shake it.'],
     confetti: ['Orbital Confetti. Cut up the old votes. Only the counted ones.', 'Reminder: confetti has no strategic value. Proceed.'],
     uncounted: ['That vote was never counted. It was for democracy. Probably.'], twice: ['Counted twice. Democracy is popular today.'],
@@ -127,6 +205,7 @@ export const LINES = {
     hellbomb: ['Hellbomb. The star is real. Please do not touch anything.'], corearmed: ['Star secured. The crew may breathe again.'], coredud: ['The star stayed here. It is now a very scary box.'], newship: ['Welcome aboard, Ship Master. Please try to keep this one.'],
     relay: ['Shield relay. The ship will not be sharing any power. Please pedal.'], shielded: ['Shield charged. The crewman needs a chair.'], halfshield: ['Shield partly charged. So is the crewman.'], noshield: ['The relay is empty. It will look very nice down there.'], orbitalgas: ['Orbital gas requested. Stinky has just been fed. Please hold the hose.'], stinkfull: ['Gas shell full. Stinky, your service is noted.'], stinkhalf: ['Gas shell partly full. The rest is in here with us.'], stinknone: ['The gas shell contains fresh air. How thoughtful.'], stinkair: ['Air quality warning. Please stop breathing.'], comply: ['Compliance achieved. Please be quick.', 'They have stopped. I find that very polite.'], declined: ['The robots have declined.', 'No compliance detected.'], podsaway: ['Hellpods away. Gravity will do the rest.', 'Hellpods away. Aim for the planet.'], landed: ['We have four voters on the ground. Let freedom start ringing!', 'Four ballots, cast from orbit. Every one of them counts!', 'The polls are now open. The robots were not invited.', 'Democracy has landed. Please form an orderly line!'], wrong: ['Incorrect stratagem. Computer error.', 'That is not what they asked for. Restarting.'], back: ['Computer restored.'], missed: ['Shell delivered. Location: elsewhere.', 'The ground has been neutralized.'], machinegun: ['Pod open. Load the machine gun.'], eat: ['Pod open. Load both launchers.'], supplypack: ['Backpack requested. Fetch the hand cart.'], confirm: ['Please confirm intent to launch.'], cancelled: ['Launch cancelled. Please start again.'], sentry: ['Sentry on the range. Teach it who to shoot.'], mines: ['Mine pod open. Fill every hole.'], incendiary: ['Incendiary mine pod open. No smoking.'], gasmines: ['Gas mine pod open. Please hold your breath.'], tankmines: ['Anti-tank mine pod open. Lift with your knees.'], clone: ['Reinforcement on the table. Please connect the oxygen.', 'Reminder. There are no clones. Please wake the next one.'], oxygen: ['That is oxygen. It has always been oxygen.'], secret: ['That memory was classified.'], useful: ['That one was useful.'], woken: ['Memories loaded. Happy birthday, diver.'], patchy: ['Some memories are missing. Nobody will notice.'], remembers: ['This diver remembers things. Deny everything.'], solo: ['Weapons free. Let us see what it learned.'], trained: ['Sentry trained. Launching.'], dunce: ['The sentry is confused. Sending it anyway.'], grudge: ['Warning. The sentry has formed an opinion about a diver.'], tesla: ['Tesla Tower on the bench. Connect the coils in order.'], live: ['Please do not touch the live wires.'], relive: ['That one was also live.'], charged: ['Tower charged. It does not know who its friends are.'], lowpower: ['Tower at low power. Sending it anyway.'], smoking: ['Tower ready. Ship Master, you are smoking.'], packed: ['Pod packed. Launching.'], resupply: ['Resupply requested. Four boxes. Please make it fit.'], stowaway: ['Resupply away. We are also missing one crew member.'], unpacked: ['Hatch closed. Pod incomplete.'], ablaze: ['Coverage complete. The planet is now warmer.'], unlit: ['Some of it is still not on fire.'], clear: ['Area clear. Well done, Ship Master.'] },
   frank: { // the pilot of Pelican-1
+    fetch: ['Already? I just put the kettle on. On my way.', 'Right now? Let me finish this row. On my way.', 'Four seats, coming down. Three minutes. Maybe.', 'Pelican One here. I was not asleep. On my way.'],
     dropmech: ['Pelican One, inbound with one walking argument for democracy.', 'One exosuit, coming down. I only scratched it a little.'],
     dropfrv: ['Pelican One, inbound. One vehicle, full tank, no seat belts.', 'Somebody order a ride? Frank delivers.'],
     dropemancipator: ['Pelican One, inbound with four cannons and zero patience.', 'Two barrels on each arm. One for liberty, three for emphasis.'],
@@ -166,6 +245,12 @@ export const LINES = {
     landed: ['Came as fast as I could!', 'Sorry! Terrible traffic!'],
   },
   crew: {
+    sheetgo: ['Heads up! Here comes the first one!', 'You catch, we throw. What could go wrong?'],
+    sheetclonk: ['Nobody move. Okay. It\'s asleep.', 'That one bounced. On my foot.', 'The sign says do not drop them!'],
+    sheetbang: ['So that one was live. Good to know.', 'I can\'t feel my eyebrows!'],
+    sheetzap: ['I c-c-can taste p-p-purple!', 'L-l-let go of the sheet! I c-c-can\'t!'],
+    sheetjunk: ['Did we just load that? Close the lid. Nobody saw it.'],
+    sheetchief: ['Careful up there, chief. Chief?'], sheetsaved: ['Good as new, chief!'], sheetsplat: ['We were only told to catch the shells.'],
     racego: ['Dogs ready? Fetch!', 'Paws on the line. No biting. Go!'], racefast: ['Who\'s a fast boy? You are!'], racebump: ['No! Bad wall!', 'Watch the paint! I just waxed that!'],
     racepants: ['Hey! Those are my good underpants!'], racewin: ['Best in show! I\'m not crying. You\'re crying.'], racelast: ['Nobody tell him that he came last.'],
     hey: ['Hey! Watch the cart!', 'My toes! They were my best ones!', 'I was walking here, Ship Master!'],
@@ -194,6 +279,12 @@ export const LINES = {
     fluidpop: ['Why am I on the ceiling?!', 'I\'m in the wall. I am IN the wall!', 'I can\'t feel my legs. Where are my legs?!'], fluidgood: ['It\'s in! Nobody breathe.'],
     stinkfirst: ['Got one! Ugh. It\'s warm.'], stinkram: ['He\'s coming! Get the hood down!'], stinkhit: ['He got the hood! Give me a second!'], stinkleak: ['That one got away. Right into my face.', 'Nobody light anything.'],
     stinkbig: ['Oh no. Oh no, no, no. His tail is going up.'], stinkdone: ['That was his whole lunch.'], stinklid: ['Lid on! Quick, before it climbs out!'], stinkgood: ['Good boy, Stinky. Good boy.'],
+    spindizzy: ['Slow down! No, the other way! The other way!', 'Which one of you is the gun?'], spinfall: ['The room is still going. Tell it to stop.', 'I\'m fine! Who are all these people?'],
+    spinpaint: ['It got me! Oh. It\'s pink.', 'I have been shot by cardboard.'], spingood: ['There! Smooth as butter! I can\'t stop walking!'],
+    foldout: ['Outside! You open it outside!'], foldboing: ['Whoa! It got me again!', 'I had it! I had it!', 'Tell my mats I\'m coming!'], foldcaught: ['Ha! Not this time!', 'Stay. Good wall.'],
+    foldboth: ['Both sides are in! Nobody breathe! Now, grenades!'], foldjam: ['No grenades while it\'s open!'], foldend: ['Hey! I was still holding that!'], folddong: ['Did it just knock?'],
+    flingnext: ['Me next! Me next!', 'My turn! I even brought a helmet!'], flinghit: ['Right through it! Did you see that?', 'That tank never saw me coming!'], flingmiss: ['I meant to do that!', 'Lovely view from up there!'],
+    flingcaught: ['Look busy! Salute! Everybody salute!'], flingaway: ['Wait! I\'m still on it!'],
   },
   gary: { // the smoke officer: nobody has called him for thirty one years
     wake: ['Smoke? Somebody ordered smoke? Thirty one years, and somebody ordered smoke!'], hunt: ['It is one of these. I never wrote down which one.'],

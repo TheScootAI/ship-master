@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// Add one of loading, restart, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
@@ -21,7 +21,7 @@ const run3d = !['touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'shop', 'color
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['antitank', 'mortar', 'emsmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['rearm', 'antitank', 'mortar', 'emsmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -63,6 +63,24 @@ async function open(w, h, touch = true, chrome = browser, level = null, saved = 
     await page.waitForSelector('.hotline'); await wait(700);
     assert.equal(await page.evaluate(() => window.shift.pickup.phase), 'ready', 'the last arrow made the call');
     await page.locator('.hotline')[touch ? 'tap' : 'click']();
+  };
+  /** Writes down every caption from now on, and whether one covers the bar at the top or the words at the bottom. */
+  page.listen = () => page.evaluate(() => {
+    window.heard = []; window.covered = [];
+    const look = () => {
+      const c = document.querySelector('.caption'), b = c?.getBoundingClientRect();
+      if (!c || !b.width || getComputedStyle(c).visibility === 'hidden') return;
+      if (window.heard.at(-1) !== c.textContent) window.heard.push(c.textContent);
+      if (b.left < 0 || b.right > innerWidth) window.covered.push(`${c.textContent}: off the screen`);
+      for (const q of ['.top', '.bottom']) { const o = document.querySelector(`.console.away .bench ${q}`)?.getBoundingClientRect(); if (o?.width && b.top < o.bottom && b.bottom > o.top) window.covered.push(`${c.textContent}: over ${q}`); }
+    };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true });
+  });
+  page.heard = async (...want) => {
+    const { heard, covered } = await page.evaluate(() => ({ heard: window.heard, covered: [...new Set(window.covered)] }));
+    assert.deepEqual(covered, []);
+    for (const w of want) assert(heard.some((c) => w.test(c)), `nobody said ${w}: ${heard.join(' | ')}`);
+    return heard;
   };
   /** One mini-game, by the id of its stratagem, from the Codes screen. */
   page.play = async (id) => {
@@ -216,7 +234,7 @@ async function back(page, job) {
     throw new Error(`${job} never ended: ${await page.locator('.bench, .strike').first().innerText()}`, { cause: e });
   });
 }
-/** Between two calls Frank or the Eagle may come. Neither gets any help here, and time flies. Ends when a new call can be answered, and says who came. */
+/** The Eagle that was called home, or Frank, if it is time for him. Neither gets any help here, and time flies. Ends when a new call can be answered, and says who came. */
 async function between(page) {
   const came = [];
   for (;;) {
@@ -224,7 +242,7 @@ async function between(page) {
       const { shift } = window, { frank, rearm } = shift;
       if (frank) while (frank.phase !== 'land' && !frank.over) frank.step();
       if (rearm?.open && rearm.secondsLeft > 0.1) rearm.time += rearm.secondsLeft - 0.05;
-      return { what: frank ? 'frank' : rearm ? 'rearm' : null, free: !shift.away && !shift.due && !shift.drops.length };
+      return { what: frank ? 'frank' : rearm ? 'rearm' : null, free: !shift.away && !shift.drops.length };
     });
     if (now.what && came.at(-1) !== now.what) came.push(now.what);
     if (now.free) break;
@@ -352,6 +370,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   const seen = new Set();
   const start = await page.scrolled();
   const round = data.length - 7 - (DOGS.length - 1); // no Reinforce while nobody is lost, nine vehicles, and only one exosuit, one FRV, one tank and one Guard Dog in each round of calls
+  await page.evaluate(() => { const { bag, active } = window.shift; if (active.stratagemId !== 'rearm' && !bag.includes('rearm')) bag.push('rearm'); }); // Eagle Rearm sits out some rounds, not this one
   const calls = level === 'Standard' ? round : round + 12; // Standard also draws the 3D bridge, slow without a graphics chip
   const came = [];
   let crashed = false;
@@ -391,11 +410,10 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
       await page.touch('touchStart', [up]); await page.touch('touchEnd', []);
       await page.screenshot({ path: `${shots}phone-${level}-error.png` });
       await page.waitForSelector('.console:not(.crashed)', { timeout: 20000 });
-      if (level === 'Standard') came.push(...await between(page)); // the Eagle flew just before this, so she comes home as soon as the computer is back
       await page.waitForSelector('.console:not(.crashed) .arrows', { timeout: 20000 });
       assert.equal(await page.entered(), 0, 'the pad worked while the computer was down');
     }
-    if (level === 'Standard') { // sooner or later the squad wants to go home, and the Eagle to be loaded
+    if (level === 'Standard') {
       if (!wrong) await played();
       for (const what of await between(page)) { came.push(what); await page.screenshot({ path: `${shots}phone-${level}-after-${what}.png` }); }
       await wait(300);
@@ -409,10 +427,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   }
   if (level === 'Veteran') assert.ok(seen.size >= 30 && seen.size < round, `${seen.size} different calls`); // up there they ask less for what is too light
   else assert.equal(seen.size, round);
-  if (level === 'Standard') { // the Eagle comes home after her flights, and Frank only for a squad that is done
-    assert.ok(came.filter((c) => c === 'rearm').length >= 1 && !came.includes('frank'), `came: ${came}`);
-    console.log(`    in between: ${came.join(', ')}`);
-  }
+  if (level === 'Standard') assert.deepEqual(came, seen.has('rearm') ? ['rearm'] : [], 'the Eagle comes home when somebody calls for that, and only then'); // and Frank only for a squad that is done
   assert.match(await page.locator('.picks dd').innerText(), new RegExp(`${calls - 1}\\s*of ${calls}`));
   assert.deepEqual(page.errors, []);
   console.log(`ok  ${level}: all ${calls} codes, ${seen.size} different ones in a round, locked in by touch, a quarter of them without entering the code (rack started at ${start})`);
@@ -516,7 +531,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('limits'
 
 // 2b2. The arrows, the light on the request and the key in the rack have the color of the stratagem's icon, everywhere.
 if (run('colors')) {
-  const page = await open(390, 763), TONES = { red: 'rgb(255, 106, 69)', blue: 'rgb(108, 192, 255)', green: 'rgb(124, 203, 102)', yellow: 'rgb(244, 222, 85)' }, tone = (s) => TONES[s.pod ?? s.beam];
+  const page = await open(390, 763), TONES = { red: 'rgb(255, 106, 69)', blue: 'rgb(108, 192, 255)', green: 'rgb(124, 203, 102)', yellow: 'rgb(244, 222, 85)' }, tone = (s) => TONES[s.color ?? s.pod ?? s.beam];
   await page.locator('[data-codes]').tap();
   await page.waitForSelector('.sheet.codes');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.shelf .code')].map((c) => getComputedStyle(c.querySelector('.glyph')).color)), data.map(tone));
@@ -530,7 +545,7 @@ if (run('colors')) {
     await page.waitForFunction((n) => document.querySelectorAll('.readout .arrows span').length === n && document.querySelectorAll('.readout .in').length === 1, s.code.length);
     const [chip, bar, into, key] = await page.evaluate((id) => [getComputedStyle(document.querySelector('.chip .glyph')).color, getComputedStyle(document.querySelector('.chip'), '::after').backgroundColor, getComputedStyle(document.querySelector('.readout .in')).backgroundColor, document.querySelector(`.tile[data-id=${id}]`)?.className ?? ''], s.id);
     assert.deepEqual([chip, bar, into], [tone(s), tone(s), tone(s)], s.name);
-    if (key) assert.match(key, new RegExp(`\\b${s.pod ?? s.beam}\\b`), s.name);
+    if (key) assert.match(key, new RegExp(`\\b${s.color ?? s.pod ?? s.beam}\\b`), s.name);
     if (['resupply', 'mines', 'machinegun', 'laser'].includes(s.id)) { await page.evaluate((id) => document.querySelector(`.tile[data-id=${id}]`)?.scrollIntoView({ inline: 'center', behavior: 'instant' }), s.id); await wait(300); await page.screenshot({ path: `${shots}colors-${s.id}.png` }); }
   }
   assert.deepEqual(page.errors, []);
@@ -548,8 +563,8 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   await page.waitForSelector('.sheet.codes');
   await page.screenshot({ path: `${shots}codes-${w}x${h}.png` });
   const rows = await page.evaluate(() => [...document.querySelectorAll('[data-play]')].map((b) => b.dataset.play));
-  assert.deepEqual(rows, [...data.map((s) => s.id).filter((id) => STRIKES.includes(id)), 'rearm', 'frank', 'lift']);
-  assert.equal(await page.locator('.shelf li').count(), data.length + 3);
+  assert.deepEqual(rows, [...data.map((s) => s.id).filter((id) => STRIKES.includes(id)), 'frank', 'lift']);
+  assert.equal(await page.locator('.shelf li').count(), data.length + 2);
   const bad = await page.evaluate(() => { const go = document.querySelector('.go').getBoundingClientRect(), list = document.querySelector('.shelf'); return [go.bottom > innerHeight && 'the way out is off the screen', list.scrollWidth > list.clientWidth && 'the list is too wide', list.clientHeight < innerHeight * 0.4 && 'the list is too short', [...document.querySelectorAll('.shelf li > *')].some((r) => r.getBoundingClientRect().height < 44) && 'a row is too small for a thumb'].filter(Boolean); });
   assert.deepEqual(bad, []);
   for (let i = 0, was = -1; i < 20 && (await top()) !== was; i++) { was = await top(); await flick(-h * 0.35); }
@@ -590,6 +605,44 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   assert.equal(await page.entered(), 1, 'the shift lost its place');
   assert.deepEqual(page.errors, []);
   console.log(`ok  codes ${w}x${h}: scrolls by touch, ${rows.length} to play, and the shift was still there`);
+  await page.context().close();
+}
+
+// 2b. Starting over, from the end of the Codes screen: asks first, and leaves nothing behind but the sound and the time limits.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('reset') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true, browser, 'veteran', { slips: 1240, mission: 4, open: 5, owned: ['gatling', 'strafing'], mute: true, best: { standard: 9 }, copies: { Almo: 7 }, ships: 3 });
+  const kept = () => page.evaluate(() => [localStorage.getItem('ship-master'), localStorage.getItem('ship-master-shift')]);
+  await page.locator('.begin').tap(); // with a mission on
+  await page.waitForFunction(() => document.querySelector('.requests'));
+  await page.locator(`.key.${(await page.code())[0]}`).tap();
+  await page.waitForFunction(() => document.querySelectorAll('.readout .in').length === 1);
+  await page.locator('header button', { hasText: 'Codes' }).tap();
+  const before = await kept();
+  assert.ok(before[1], 'no mission to lose');
+  await page.evaluate(() => { const l = document.querySelector('.shelf'); l.scrollTop = l.scrollHeight; });
+  await page.screenshot({ path: `${shots}reset-${w}x${h}.png` });
+  const at = await page.locator('[data-reset]').boundingBox(), twice = () => page.touchscreen.tap(at.x + at.width * 0.75, at.y + at.height / 2);
+  await twice(); await twice(); // a double tap does not get past the question
+  await page.waitForSelector('.really');
+  assert.deepEqual(await kept(), before, 'a double tap threw everything away');
+  await page.waitForSelector('[data-wipe]:not(:disabled)');
+  const text = await page.locator('.really p').innerText();
+  assert.match(text, /1,240 slips, the 2 stratagems you bought, missions up to level 5 and the mission you are on/);
+  assert.ok(await page.evaluate(() => { const b = document.querySelector('[data-wipe]').getBoundingClientRect(), l = document.querySelector('.shelf').getBoundingClientRect(); return b.bottom <= l.bottom + 1 && b.height >= 44; }), 'the question is out of sight');
+  await page.screenshot({ path: `${shots}reset-${w}x${h}-sure.png` });
+  await page.locator('[data-keep]').tap();
+  await page.waitForSelector('[data-reset]');
+  assert.deepEqual(await kept(), before, 'keeping it changed something');
+  await page.locator('[data-reset]').tap();
+  await Promise.all([page.waitForEvent('load'), page.locator('[data-wipe]').tap()]);
+  await page.jump();
+  const [saved, shift] = await kept(), now = JSON.parse(saved);
+  assert.deepEqual([shift, now.slips, now.open, now.mission, now.owned, now.copies, now.ships, now.best], [null, 0, 1, 1, [], {}, 1, {}]);
+  assert.deepEqual([now.mute, now.level], [true, 'veteran'], 'the settings went too');
+  assert.match(await page.locator('.pick b').innerText(), /1/);
+  await page.screenshot({ path: `${shots}reset-${w}x${h}-after.png` });
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  reset ${w}x${h}: asked first, then a new player with a ship of their own`);
   await page.context().close();
 }
 
@@ -1128,29 +1181,28 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
   await page.context().close();
 }
 
-// 3g2. The Eagle comes home by herself in a shift, one call after her flight, and afterwards the console works again.
-if (run('breaks')) {
-  const page = await open(390, 763), name = `${shots}breaks`;
-  await page.begin('Standard');
-  const lock = async (id) => { await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), id); await wait(300); await page.locator(`[data-id=${id}] .face`).tap(); await page.waitForSelector('.console.away'); };
-  await page.evaluate(() => { // every line on the way in, and what the loading animation said
+// 3g2. Somebody calls for the Eagle to be loaded again: her code, her bay, and afterwards the console works again.
+if (run('rearmcall')) {
+  const page = await open(390, 763), name = `${shots}rearmcall`;
+  await page.begin('Standard'); await endless(page);
+  await page.evaluate(() => { const { shift } = window; shift.spent = ['heavy']; shift.active.stratagemId = 'rearm'; shift.onEvent('switch'); });
+  await page.waitForFunction(() => document.querySelector('.readout.yellow .arrows'));
+  assert.deepEqual(await page.code(), ['up', 'up', 'left', 'up', 'right']);
+  for (const dir of await page.code()) { await page.locator(`.key.${dir}`).tap(); if (dir === 'left') await page.screenshot({ path: `${name}-code.png` }); }
+  assert.equal(await page.locator('.decoded strong').innerText(), 'Eagle Rearm');
+  await page.evaluate(() => { // what the loading animation says
     window.notes = [];
-    const note = () => { const o = document.querySelector('.opening.on'), c = document.querySelector('.caption, .captions'); for (const t of [o?.innerText, c?.innerText]) if (t && !window.notes.includes(t)) window.notes.push(t); requestAnimationFrame(note); };
+    const note = () => { const t = document.querySelector('.opening.on')?.innerText; if (t && !window.notes.includes(t)) window.notes.push(t); requestAnimationFrame(note); };
     note();
+    document.querySelector('[data-id=rearm]').scrollIntoView({ inline: 'center', behavior: 'instant' });
   });
-  await lock('bomb500');
-  await page.waitForFunction(() => !window.shift.away, null, { timeout: 150000 });
-  assert.equal(await page.evaluate(() => window.shift.due), null, 'she comes home before anything else has happened');
-  await page.waitForFunction(() => !window.shift.errorLeft, null, { timeout: 60000 }); await page.waitForSelector('.arrows');
-  await lock('laser');
-  await page.waitForFunction(() => window.shift.rearm, null, { timeout: 150000 });
-  await page.waitForSelector('.opening.on'); await wait(600);
-  await page.screenshot({ path: `${name}-opening.png` });
+  await wait(300); await page.screenshot({ path: `${name}-tile.png` });
+  await page.locator('[data-id=rearm] .face').tap();
   await page.waitForFunction(() => window.shift.rearm?.open && getComputedStyle(document.querySelector('.bench.rearm')).opacity === '1', null, { timeout: 90000 });
   await page.screenshot({ path: `${name}-bay.png` });
   assert.equal(await page.locator('.wants li b').first().innerText(), '500kg');
   assert.deepEqual(await between(page), ['rearm']);
-  await page.waitForFunction(() => document.querySelector('.slip h2')?.textContent === 'Eagle reload' || window.shift.lastPay.requestId === 0);
+  assert.match(await page.locator('.result').innerText(), /^Eagle Rearm for \w.*, and she left empty$/);
   await wait(900);
   await page.screenshot({ path: `${name}-after.png` });
   assert.equal(await page.evaluate(() => window.shift.lastPay.practice), false);
@@ -1158,9 +1210,9 @@ if (run('breaks')) {
   await page.locator(`.key.${first}`).tap();
   assert.equal(await page.entered(), 1, 'the arrows are dead after the reload');
   const notes = await page.evaluate(() => window.notes);
-  assert.ok(notes.some((n) => /Eagle reload\s+Eagle-1 is out of 500kg bombs/.test(n)), notes.join(' | '));
+  assert.ok(notes.some((n) => /Eagle Rearm\s+Eagle-1 is out of 500kg bombs/.test(n)), notes.join(' | '));
   assert.deepEqual(page.errors, []);
-  console.log(`ok  breaks: ${notes.map((n) => n.replace(/\s+/g, ' ')).join(' | ')}`);
+  console.log(`ok  rearmcall: ${notes.map((n) => n.replace(/\s+/g, ' ')).join(' | ')}`);
   await page.context().close();
 }
 
@@ -1847,7 +1899,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fluid') && (!
 // 3m2. Breaking in a gun: a real finger circles around it, and then somewhere else on the glass, until nothing stands.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('spin') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}spin-${w}x${h}`;
-  await page.play('hmg');
+  await page.play('hmg'); await page.listen();
   // The test hands out the time, as with the bicycle. tests/spin.test.ts covers the clock.
   await page.waitForFunction(() => window.turnstile?.spin, null, { timeout: 60000 });
   await page.evaluate(() => {
@@ -1904,13 +1956,14 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('spin') && (!p
   assert.match(said, /of \d+ bots, once around in .* dizzy once/);
   assert.deepEqual(page.errors, []);
   await shot('sheet');
+  const heard = await page.heard(/HMG Emplacement/, /still going|I'm fine/); if (process.env.HEARD) console.log(heard.join('\n'));
   console.log(`ok  spin ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3m3. Folding the wall: real swipes from anywhere, one wing that nobody holds, one that is caught in time, and then the belt.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fold') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}fold-${w}x${h}`;
-  await page.play('battlement');
+  await page.play('battlement'); await page.listen();
   // The test hands out the time, as with the bicycle. tests/fold.test.ts covers the clock.
   await page.waitForFunction(() => window.folder?.fold, null, { timeout: 60000 });
   await page.evaluate(() => {
@@ -1954,13 +2007,14 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fold') && (!p
   const said = await page.locator('.last-run').innerText();
   assert.match(said, /60 of 60 grenades, folded, sprang open/);
   assert.deepEqual(page.errors, []);
+  const heard = await page.heard(/got me again|had it|my mats/); if (process.env.HEARD) console.log(heard.join('\n'));
   console.log(`ok  fold ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3m4. Playing with the anti-tank gun until the call comes in: real pulls from different places on the glass, one of them much too short.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fling') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}fling-${w}x${h}`;
-  await page.play('antitank');
+  await page.play('antitank'); await page.listen();
   // The test hands out the time, as with the bicycle. tests/fling.test.ts covers the clock.
   await page.waitForFunction(() => window.catapult?.fling, null, { timeout: 60000 });
   await page.evaluate(() => {
@@ -2000,6 +2054,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fling') && (!
   const said = await page.locator('.last-run').innerText();
   assert.match(said, /(\d) of \1 tanks, \d+ flung, record \d+ m/);
   assert.deepEqual(page.errors, []);
+  const heard = await page.heard(/Me next|My turn|Through it|saw me coming|meant to|view from/i); if (process.env.HEARD) console.log(heard.join('\n'));
   console.log(`ok  fling ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
@@ -2261,6 +2316,29 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   await page.context().close();
 }
 
+// 3i. Friendly fire: the slip bills it, the total goes down but never below nothing, and it is in the report at the end.
+for (const [w, h, slips] of [[390, 763, 1240], [320, 568, 300]].filter(([w]) => run('fine') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true, browser, null, { ...VETERAN, slips, mission: 5 });
+  await page.begin('Standard');
+  await page.waitForFunction(() => document.querySelector('.requests'));
+  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')).slips);
+  await page.evaluate(() => { const g = window.shift; g.requests = [{ ...g.requests[0], stratagemId: 'precision' }, ...g.requests.slice(1)]; g.activeId = g.requests[0].id; g.stats.streak = 4; g.lock('precision'); });
+  await page.waitForFunction(() => window.shift.run?.time > 1.8, null, { timeout: 60000 });
+  await page.evaluate(() => { const { run } = window.shift; run.fire(); const step = run.step.bind(run); run.step = () => { for (const d of run.divers.slice(0, 2)) if (run.shot) Object.assign(d, { x: run.shot.x, y: run.shot.y }); return step(); }; }); // two of them stand right under it
+  await page.waitForSelector('.slip.fined', { timeout: 60000 });
+  await wait(700);
+  const cut = await page.evaluate(() => { const b = document.querySelector('.slip').getBoundingClientRect(), panel = document.querySelector('.tally').getBoundingClientRect(); return [(b.left < panel.left || b.right > panel.right || b.bottom > innerHeight) && 'off its panel', b.top < panel.top - 1 && `above its panel by ${panel.top - b.top}`, ...[...document.querySelectorAll('.slip li, .slip .sum')].map((l) => [l, ...l.children].some((c) => { const b = c.getBoundingClientRect(), p = document.querySelector('.slip').getBoundingClientRect(); return b.left < p.left + 3 || b.right > p.right - 3; }) && `cut: ${l.innerText}`)].filter(Boolean); });
+  await page.screenshot({ path: `${shots}fine-${w}x${h}.png` });
+  assert.deepEqual(cut, []);
+  const pay = await page.evaluate(() => window.shift.lastPay);
+  assert.equal(pay.lines.at(-1).amount, -1000 * pay.killed);
+  assert.equal(await kept(), Math.max(0, slips + pay.total));
+  await page.waitForFunction((n) => !document.querySelector('.slip') && +document.querySelector('.tally .purse').innerText.replace(/\D/g, '') === n, Math.max(0, slips + pay.total));
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  fine ${w}x${h}: ${pay.killed} hit, ${pay.total} on the slip, ${await kept()} left of ${slips}`);
+  await page.context().close();
+}
+
 // 3j. Frank's flight: a thumb down makes him fly, a drag steers around the mountain, and lifted he goes back to his list.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('frank') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}frank-${w}x${h}`;
@@ -2356,7 +2434,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.evaluate(() => { // good work, call after call, until they have what they came for
     const g = window.shift; g.miniGames = false;
     for (let i = 0; i < 30 && !g.homeward; i++) { g.errorLeft = 0; g.lock(g.active.stratagemId); if (g.homeward) break; for (let k = 0; k < 300; k++) g.advance(1 / 60); }
-    g.miniGames = true;
+    g.miniGames = true; g.mission.killed = 2; // the report has a line for the fine
   });
   await page.waitForSelector('.achieved'); await wait(400);
   await page.screenshot({ path: `${name}-goal.png` });
@@ -2414,6 +2492,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.screenshot({ path: `${name}-salute.png` });
   await page.waitForSelector('.debrief'); await wait(400);
   assert.deepEqual(await inside('.card.debrief, .debrief dt, .debrief dd, .debrief .go, .debrief .to-shop, .pick button, .pick span'), []);
+  assert.match(await page.locator('.debrief dl').innerText(), /Friendly fire, 2 Helldivers\s*−2,000/);
   await page.screenshot({ path: `${name}-debrief.png` });
   await page.locator('.debrief .go').tap();
   await page.waitForSelector('.launch button');
@@ -2449,6 +2528,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   await page.locator('[data-item=laser]').scrollIntoViewIfNeeded(); await page.locator('[data-item=laser]').tap();
   assert.equal(await page.locator('.buy').count(), 0, 'level 6 is not open');
   assert.match(await page.locator('.deal .locked').innerText(), /Finish level 5 first/);
+  await page.locator('[data-item=rearm]').scrollIntoViewIfNeeded(); await page.locator('[data-item=rearm]').tap();
+  assert.match(await page.locator('.deal .locked').innerText(), /free with your first Eagle/); assert.equal(await page.locator('.buy').count(), 0);
+  assert.deepEqual(await cut('.shop, .shop .offer, .shop [data-item=rearm], .offer b, .offer dd, .deal > *'), []);
+  await page.screenshot({ path: `${name}-rearm.png` });
   assert.deepEqual(await cut('.shop, .shop .offer, .offer b, .offer dd, .deal > *, .shop .go'), []);
   await page.locator('[data-item=cluster]').scrollIntoViewIfNeeded(); await page.locator('[data-item=cluster]').tap();
   assert.equal(await page.locator('.offer b').first().innerText(), data.find((s) => s.id === 'cluster').name);
@@ -2456,6 +2539,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   await page.screenshot({ path: `${name}-pick.png` });
   await page.locator('.buy').tap();
   await page.locator('.deal .in-hand').waitFor();
+  assert.match(await page.locator('.deal .in-hand').innerText(), /Eagle Rearm comes with it/);
   await wait(1200); // it counts down
   assert.equal(await purse(), 5000 - price);
   assert.deepEqual([(await kept()).owned, (await kept()).slips], [['cluster'], 5000 - price]);
@@ -2463,12 +2547,12 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   await page.locator('.shop .go').tap();
   await page.locator('.begin').tap();
   await page.waitForSelector('.arrows');
-  assert.equal(await page.locator('.tile').count(), 5);
+  assert.equal(await page.locator('.tile').count(), 6); // with Eagle Rearm
   assert.equal(same(await page.code()).id, 'cluster', 'they do not want the new one first');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.tile:has(.new)')].map((t) => t.dataset.id)), ['cluster'], 'the new one is not marked');
   await page.reload(); await page.jump().catch(() => {}); // straight back into the mission
   assert.deepEqual((await kept()).owned, ['cluster']);
-  assert.equal(await page.locator('.tile').count(), 5, 'the rack forgot what is in it');
+  assert.equal(await page.locator('.tile').count(), 6, 'the rack forgot what is in it');
   assert.deepEqual(page.errors, []);
   console.log(`ok  shop ${w}x${h}: bought one for ${price}, and it came along`);
   await page.context().close();

@@ -131,11 +131,13 @@ export class SmokeRun extends EagleRun {
       if (!inView.has(d)) continue;
       const long = this.exposed.get(d)! + dt;
       this.exposed.set(d, long);
-      if (long > SIGHTED) this.burnDiver(d);
+      if (long > SIGHTED) { this.shot.push(d.name); this.burnDiver(d); }
     }
     if (!this.ended && this.divers.every((d) => d.burnedAt !== null || this.arrived.has(d))) this.after = Math.min(this.after, this.time - this.offAt + REST);
   }
 
+  /** The bots got these, and not the canisters. */
+  private readonly shot: string[] = [];
   private running(d: Diver): boolean { return this.dashAt !== null && this.time > this.dashAt + this.divers.indexOf(d) * STAGGER; }
 
   /** Heads down until the smoke is up, then across as fast as they can. */
@@ -159,7 +161,7 @@ export class SmokeRun extends EagleRun {
   }
 
   override get result(): RunResult {
-    const base = super.result, across = this.arrived.size, unseen = [...this.exposed.values()].every((s) => s < 0.1);
+    const base = { ...super.result, byBots: this.shot }, across = this.arrived.size, unseen = [...this.exposed.values()].every((s) => s < 0.1);
     if (!this.release) return { ...base, score: 0, eagle: { off: null }, smoke: { across: 0, squad: this.divers.length, unseen: false } };
     const hidden = this.divers.reduce((n, d) => n + (d.burnedAt !== null ? 0 : 1 - 0.7 * Math.min(1, this.exposed.get(d)! / SIGHTED)), 0) / this.divers.length;
     return { ...base, score: hidden * 0.8 + 0.2 * Math.max(0, Math.min(1, 1 - (this.miss - 3) / 12)), eagle: { off: this.miss }, smoke: { across, squad: this.divers.length, unseen } };

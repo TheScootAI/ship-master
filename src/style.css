@@ -112,6 +112,7 @@ header button:hover, header button:active { color: var(--lit); }
 .slip .sum { align-self: end; margin-bottom: -3px; justify-self: end; min-width: 92px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 33px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
 .slip .sum .slip-mark { width: 24px; height: 24px; }
 .stamp { position: absolute; right: 12px; top: 31px; padding: 2px 7px 3px; font-size: 17px; line-height: 1; font-weight: 700; color: #a8321c; border: 3px double currentColor; border-radius: 4px; rotate: -7deg; mix-blend-mode: multiply; animation: stamped .16s .6s ease-in both; }
+.slip .fine { color: #a8321c; font-weight: 700; } .printer:not(.over) .slip .fine { flex-wrap: wrap; row-gap: 0; } .slip .fine b { margin-left: auto; } .slip.fined .sum { color: #a8321c; } .debrief .sum.fine { color: #ff9a80; }
 .exemplary .stamp { color: #2f6a24; } .tolerated .stamp { color: #75642a; }
 .printer:not(.over) .slip { grid-template-columns: minmax(0, 1fr); padding: 12px 9px 8px; }
 .printer:not(.over) .slip ul { min-height: 0; font-size: 14px; line-height: 17px; } .printer:not(.over) .slip li { gap: 6px; } .printer:not(.over) .rejected li { white-space: normal; }
@@ -730,7 +731,9 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 .gauge { display: grid; align-content: center; justify-items: center; gap: 1px; min-height: 52px; padding: 4px 6px; background: #0a0d0dd9; border: 2px solid #4a534f; border-radius: 6px; line-height: 1.05; white-space: nowrap; } .gauge small { font-size: 15px; color: #c9cfc4; } .gauge b { font-size: 22px; font-variant-numeric: tabular-nums; } .gauge i { font-style: normal; }
 .gauge.sick > span { width: 100%; height: 16px; border-radius: 4px; background: #20262a; overflow: hidden; } .gauge.sick em { display: block; height: 100%; background: #ffd24a; transform-origin: left; transform: scaleX(0); } .spinning.dizzy .gauge.sick { border-color: #ff5a40; } .spinning.dizzy .gauge.sick em { background: #ff5a40; }
 .bench:is(.spinning, .folding, .flinging, .catching) .verdict { border-color: #6fd65a; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 8px); margin-inline: auto; translate: none; max-width: calc(100% - 40px); padding-block: 10px; } .bench:is(.spinning, .folding, .flinging, .catching) .verdict.bad { border-color: #ff6a4d; } :is(.spinning, .folding, .flinging, .catching) .verdict p { text-wrap: balance; }
-:is(.spinning-on, .folding-on, .flinging-on, .catching-on).console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
+.catching-on.console > .caption { top: auto; right: 0; max-width: min(calc(100% - 28px), 560px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 116px); } /* below, or it hides who is throwing */
+@media (max-height: 640px) { .catching-on.console > .caption { top: 30%; bottom: auto; } } /* over the sign: there is no floor to spare */
+:is(.spinning-on, .folding-on, .flinging-on).console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); }
 @media (max-width: 350px) { :is(.spinning, .folding, .flinging, .catching) .top strong { font-size: 17px; } :is(.spinning, .folding, .flinging, .catching) .advice { font-size: 19px; } .gauge b { font-size: 19px; } .gauge small { font-size: 14px; } }
 .bench:is(.folding, .flinging, .catching) .bottom { grid-template-columns: repeat(2, minmax(0, 170px)); justify-content: center; }
 .flinging .band { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; } .flinging .band.on { opacity: 1; } .flinging .band path { stroke: #ffd24a; stroke-width: 5; stroke-dasharray: 2 11; stroke-linecap: round; } .flinging .band .from { fill: #ffd24a; } .flinging .band .thumb { fill: #ffffff2e; stroke: #fff; stroke-width: 3; }
@@ -854,3 +857,13 @@ main:has(.sheet.start) > :is(header, .requests, .chip), main:has(.sheet.start) h
 .hotline:active { filter: brightness(1.3); transform: translateY(3px); } .hotline.ringing, .hotline.answered { animation: none; filter: brightness(.72) saturate(.8); } .hotline.ringing svg { animation: ringing 1.1s linear .25s 2 both; } .hotline.answered svg { transform: translateY(-14px) rotate(-14deg); transition: transform .25s ease-out; }
 @keyframes ringing { 0%, 62%, 100% { rotate: 0deg; } 6%, 20%, 34%, 48% { rotate: -9deg; } 13%, 27%, 41%, 55% { rotate: 9deg; } }
 @media (max-height: 640px) { .window .onair { bottom: 2px; padding: 5px 9px 6px 6px; gap: 9px; } .onair > b { min-width: 36px; height: 36px; font-size: 18px; } .onair span { font-size: 16px; } .onair small { font-size: 12px; } .onetime b { font-size: 17px; } .hotline b { font-size: 27px; } .hotline svg { width: 78px; } .beacon strong { font-size: 19px; } .beacon span { font-size: 14px; } }
+
+/* Starting over, at the end of the Codes screen. */
+.reset { display: grid; gap: 8px; margin-bottom: 6px; } .reset .level { min-height: 48px; }
+.really { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; border: 1px solid var(--red); background: #2a0d08; } .really p { grid-column: 1 / -1; font-size: 16px; line-height: 1.3; } .really p b { color: #ff9a80; }
+.really button { min-height: 48px; font-weight: 700; font-size: 17px; border: 1px solid var(--mid); color: var(--lit); } .really [data-wipe] { border-color: var(--red); background: var(--red-face); color: #fff; } .really button:disabled { opacity: .5; }
+
+/* A fine is the longest thing on a slip. */
+@media (max-width: 359px) {
+  .printer:not(.over) .slip.fined .sum { font-size: 20px; gap: 2px; } .printer:not(.over) .slip.fined .slip-mark { width: 14px; height: 14px; } .printer:not(.over) .slip .fine { font-size: 12px; }
+}

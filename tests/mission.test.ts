@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { GEAR, LIGHT, MISSION, MISSION_LEVELS, MISSION_PAY, SHARED, SQUAD, TOP_LEVEL, ambushes, type DifficultyId } from '../src/game/config';
 import { FLEETS, Game, type GameEvent } from '../src/game/game';
-import { LIFT, LiftRun } from '../src/game/lift';
+import { LIFT, LiftRun, TELLS } from '../src/game/lift';
 import { GOALS, GOAL_IDS, Mission, asLevel, match, type Orders } from '../src/game/mission';
 import { Rng } from '../src/game/rng';
 import { STRATAGEMS, byId } from '../src/game/stratagems';
+import { telling } from '../src/ui/mission';
 import { pickUp } from './drive';
 
-const ROUND = STRATAGEMS.length - FLEETS.flat().length + FLEETS.length - 1; // all that can come up once, and the replacements come as needed
+const ROUND = STRATAGEMS.length - FLEETS.flat().length + FLEETS.length - 2; // all that can come up once, without Eagle Rearm, which is not in every round, and the replacements come as needed
 const FOUR = ['Fibi', 'Axeboy', 'Firo-Argent', 'UncleBob'];
 const orders: Orders = { goal: 'factory', squad: FOUR };
 const call = (m: Mission, score: number | null, right = true, diver = FOUR[0], hit: string[] = []) => m.report({ diver, asked: m.down ? 'reinforce' : 'airstrike', sent: right ? (m.down ? 'reinforce' : 'airstrike') : 'eat', right, score }, hit);
@@ -108,7 +109,7 @@ describe('a mission in a shift', () => {
   it('works through the same calls as ever, with the replacements in between', () => {
     const g = new Game('standard', 11, orders), asked: string[] = [];
     for (let i = 0; i < 90; i++) { asked.push(g.active.stratagemId); answer(g, i % 5 ? 0.8 : 0.05); g.mission.progress = Math.min(g.mission.progress, 0.5); g.drops = []; }
-    const round = asked.filter((id) => id !== 'reinforce').slice(0, ROUND);
+    const round = asked.filter((id) => id !== 'reinforce' && id !== 'rearm').slice(0, ROUND);
     expect(new Set(round).size).toBe(ROUND);
   });
   it('then nobody asks for anything, the last pod lands, they send a code, and Frank goes when you call', () => {
@@ -172,8 +173,8 @@ describe('mission levels', () => {
   /** Calls until it is done, and how many of them had to be replaced, with this in their hands. */
   const whole = (level: number, kit: string[], score = 0.8) => {
     let calls = 0, sent = 0;
-    for (let seed = 0; seed < 30; seed++) for (const m = new Mission({ ...orders, level }, seed); !m.reached; calls++) { const s = m.down ? 'reinforce' : kit[calls % kit.length]; if (m.down) sent++; m.report({ diver: FOUR[calls % 4], asked: s, sent: s, right: true, score }); }
-    return { calls: calls / 30, sent: sent / 30 };
+    for (let seed = 0; seed < 120; seed++) for (const m = new Mission({ ...orders, level }, seed); !m.reached; calls++) { const s = m.down ? 'reinforce' : kit[calls % kit.length]; if (m.down) sent++; m.report({ diver: FOUR[calls % 4], asked: s, sent: s, right: true, score }); }
+    return { calls: calls / 120, sent: sent / 120 };
   };
   const light = ['machinegun', 'strafing', 'precision', 'sentry'], heavy = ['bomb500', 'laser', 'barrage380', 'mech'];
   it('a machine gun and a strafing run are fine at first, and not going to cut it further up', () => {
@@ -221,11 +222,18 @@ describe('the way home', () => {
   const back = (deeds: Mission['deeds'], waited: number | null = 120) => new LiftRun('standard', 3, { squad: FOUR, deeds }, waited === null ? null : { waited });
   const deed = (diver: string, sent: string, score: number, down: string | null = null) => ({ diver, asked: sent, sent, score, right: true, down, why: down ? 'hit' as const : null });
   it('everybody has one thing to say, the best first, and only one talks about being replaced', () => {
-    const run = back([deed(FOUR[0], 'laser', 0.6), deed(FOUR[1], 'bomb500', 1), deed(FOUR[0], 'eat', 0.8, FOUR[2]), deed(FOUR[1], 'gas', 0.7, FOUR[3])]);
+    const run = back([deed(FOUR[0], 'mech', 0.6), deed(FOUR[1], 'bomb500', 1), deed(FOUR[0], 'cluster', 0.8, FOUR[2]), deed(FOUR[1], 'gas', 0.7, FOUR[3])]);
     expect(run.tales.map((t) => t.diver).sort()).toEqual([...FOUR].sort());
-    expect(run.tales[0]).toMatchObject({ diver: FOUR[1], about: 'saved' }); expect(run.tales[0].deed!.sent).toBe('bomb500');
+    expect(run.tales[0]).toMatchObject({ diver: TELLS.bomb500, about: 'saved' }); expect(run.tales[0].deed!.sent).toBe('bomb500');
     expect(run.tales.filter((t) => t.about === 'down')).toHaveLength(1); expect(run.tales.filter((t) => t.about === 'frank')).toHaveLength(1);
     expect(run.fresh).toEqual([FOUR[2], FOUR[3]]);
+  });
+  it('every stratagem has a diver who tells about it, and everybody has words for everything else', () => {
+    for (const s of STRATAGEMS) if (s.id !== 'reinforce') expect(telling({ diver: TELLS[s.id], about: 'saved', deed: deed('Almo', s.id, 1), why: null }, 5).text, s.id).toBeTruthy();
+    for (const diver of SQUAD) for (const n of [0, 1, 2 ** 31]) {
+      for (const why of ['wrong', 'hit', 'poor', 'light', 'ambush'] as const) expect(telling({ diver, about: 'down', deed: null, why }, n).text).toBeTruthy();
+      for (const about of ['frank', 'plain'] as const) expect(telling({ diver, about, deed: null, why: null }, n).text).toBeTruthy();
+    }
   });
   it('nobody says the same thing twice, whatever happened', () => {
     const rng = new Rng(4), ids = STRATAGEMS.map((s) => s.id);

@@ -26,6 +26,9 @@ export function verdictOn(r: RearmResult): { title: string; line: string } {
 /** The end of the line on the Codes screen. */
 export const stocked = (r: RearmResult): string => (r.seconds !== null ? `in ${r.seconds.toFixed(1)} s` : r.loaded ? `short of ${short(r)}` : 'and gone');
 
+/** The end of the line on the bridge. */
+export const restocked = (r: RearmResult): string => (r.seconds !== null ? `loaded in ${r.seconds.toFixed(1)} s` : r.loaded ? `short of ${short(r)}` : 'and she left empty');
+
 /** Each kind from the side, nose to the right, in a box of 76 by 30: the same shape and colors as on the deck. */
 export const LOOKS: Record<AmmoId, [d: string, fill: string][]> = {
   strafing: [['M42 12h26v2H42zM42 16h26v2H42zM66 11h4v8h-4z', '#aab0b2'], ['M22 6h22v18H22zM4 10h8v10H4z', '#5d646b'], ['M10 5h12v20H10z', '#e8b410'], ['M12 9h8v2h-8zM12 14h8v2h-8zM12 19h8v2h-8z', '#7a4d10']],

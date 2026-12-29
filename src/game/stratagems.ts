@@ -11,6 +11,8 @@ export interface Stratagem {
   beam: Beam;
   /** Color of the pod it is dropped in. Strikes have none. */
   pod?: PodColor;
+  /** Only if its icon has another color than its pod or its light. */
+  color?: PodColor;
   code: Arrow[];
   /** Base cooldown in seconds, before SHARED.cooldownScale. */
   cooldown: number;
@@ -24,7 +26,7 @@ export interface Stratagem {
 export const STRATAGEMS = raw as Stratagem[];
 export const byId = new Map(STRATAGEMS.map((s) => [s.id, s]));
 /** The color of its icon, and so of its code and its key. */
-export const colorOf = (s: Stratagem): Beam | PodColor => s.pod ?? s.beam;
+export const colorOf = (s: Stratagem): Beam | PodColor => s.color ?? s.pod ?? s.beam;
 
 /** The stratagem whose full code is exactly these arrows, if there is one. */
 export function decode(arrows: readonly Arrow[]): Stratagem | undefined {

@@ -15,17 +15,19 @@ import { StrafeRun } from '../game/strafe';
 import { SmokeRun } from '../game/smoke';
 import type { StashRun } from '../game/stash';
 import { CAST, LINES, NAMES, type Cast } from './lines';
+import { line, telling } from './mission';
 import { honk, playVoice, voiceSeconds, warmHorns } from './sound';
 
 const files = import.meta.glob<string>('../voices/*.mp3', { eager: true, query: '?inline', import: 'default' });
 
 /** Chatter fills a silence, talk waits its turn, and an alert cuts in. */
 const enum Rank { Chatter, Talk, Alert }
+const EMPLACED = new Set(['hmg', 'battlement', 'antitank']); // the big guns
 const HUSH = 2.2; // seconds of quiet before anyone makes small talk
 const STALE = 4; // a line that had to wait longer than this is no longer worth saying
 
 export interface Caption { who: Cast; name: string; text: string; n: number }
-interface Line { caption: Caption; what: string; file: string; rank: Rank; asked: number }
+interface Line { caption: Caption; /** Whatever is on the screen shows the words itself. */ shown: boolean; what: string; file: string; rank: Rank; asked: number }
 
 let current: { line: Line; stop: () => void; timer: number } | null = null;
 let queue: Line[] = [];
@@ -40,12 +42,12 @@ const by = (name: string) => CAST[name];
 /** Where captions go. */
 export function onCaption(f: (c: Caption | null) => void): () => void { show = f; return () => { show = () => {}; }; }
 
-function say(who: Cast, what: string, rank = Rank.Talk, only?: number): void {
+function say(who: Cast, what: string, rank = Rank.Talk, only?: number, shown = false): void {
   const lines = (LINES[who] as Record<string, string[]>)[what], key = `${who}-${what}`;
   if (rank === Rank.Chatter && (current || queue.length || clock() - quietSince < HUSH)) return;
   const last = said.get(key) ?? -1, pick = only ?? (lines.length < 2 ? 0 : last < 0 ? Math.floor(Math.random() * lines.length) : (last + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length);
   said.set(key, pick);
-  const line: Line = { caption: { who, name: NAMES[who], text: lines[pick], n: ++count }, what, file: files[`../voices/${key}-${pick}.mp3`], rank, asked: clock() };
+  const line: Line = { caption: { who, name: NAMES[who], text: lines[pick], n: ++count }, shown, what, file: files[`../voices/${key}-${pick}.mp3`], rank, asked: clock() };
   if (rank === Rank.Alert) { queue = []; cut(); }
   queue.push(line);
   if (!current) next();
@@ -62,7 +64,7 @@ function next(): void {
   const line = queue.shift();
   if (!line) { quietSince = clock(); show(null); return; }
   if (clock() - line.asked > STALE) return next();
-  show(line.caption);
+  show(line.shown ? null : line.caption);
   const { file } = line;
   current = { line, stop: playVoice(file), timer: window.setTimeout(() => { current = null; next(); }, voiceSeconds(file) * 1000 + 120) };
 }
@@ -118,6 +120,9 @@ function toot(game: Game, wait: number, broken = false): void {
   });
 }
 
+/** Says a line that the screen shows by itself. */
+function read({ who, what, i }: ReturnType<typeof line>): void { say(who, what, Rank.Alert, i, true); }
+
 /** Who has something to say about what just happened. */
 export function comment(e: GameEvent, game: Game): void {
   const { run, lastPick: pick } = game;
@@ -127,6 +132,11 @@ export function comment(e: GameEvent, game: Game): void {
       if (game.away) return begin(game, e === 'locked-wrong' ? Rank.Talk : Rank.Alert);
       if (e === 'locked-wrong') return say(by(pick!.diver), 'wrong');
       return say(by(game.active.diver), 'call', Rank.Chatter);
+    case 'extract-call': return read(line(by(game.pickup!.diver), 'home', 0));
+    case 'extract-ready': return read(line(by(game.pickup!.diver), 'beacon', 0));
+    case 'pickup-yes': return read(line('frank', 'fetch', game.seed));
+    case 'lift-word': return read(telling(game.lift!.tale!, game.lift!.seed + game.lift!.at));
+    case 'fined': return say('ship', 'fined', Rank.Alert);
     case 'landed': {
       const hated = game.landed!.grudges;
       if (hated.length) return say(by(hated.includes(pick!.diver) ? pick!.diver : hated[0]), 'turret');
@@ -137,7 +147,8 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.fluid) return say(by(pick.diver), game.landed.fluid.loads > 1 ? 'warped' : 'short');
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
-        if (pick.pickedId === 'hellbomb') return say(by(pick.diver), game.landed.dud ? 'short' : 'hellbomb');
+        if (pick.pickedId === 'hellbomb') return game.landed.dud ? say(by(pick.diver), 'short') : undefined; // a good one they have already cheered on its way down
+        if (EMPLACED.has(pick.pickedId)) return say(by(pick.diver), 'biggun', Rank.Chatter);
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
       if (pick?.correct) say(by(pick.diver), game.landed && game.landed.stratagemId in MINE_PODS ? game.landed.stratagemId : 'thanks', Rank.Chatter);
@@ -196,6 +207,15 @@ export function comment(e: GameEvent, game: Game): void {
     case 'relay-away': { const { charge } = game.pedal!.result; return say('ship', !charge ? 'noshield' : charge < LASTS ? 'halfshield' : 'shielded'); }
     case 'vote-lost': return game.confetti!.lost === 1 ? say('ship', 'uncounted', Rank.Alert) : undefined;
     case 'vote-twice': return game.confetti!.twice === 1 ? say('ship', 'twice') : undefined;
+    case 'shell-throw': return game.sheet!.things.length === 1 ? say('crew', 'sheetgo') : undefined;
+    case 'shell-clonk': return say('crew', 'sheetclonk', Rank.Chatter);
+    case 'shell-bang': return say('crew', 'sheetbang', Rank.Alert);
+    case 'shell-zap': return say('crew', 'sheetzap', Rank.Alert);
+    case 'junk-in': return say('crew', 'sheetjunk', Rank.Alert);
+    case 'chief-leans': return say('crew', 'sheetchief', Rank.Alert);
+    case 'chief-saved': return say('crew', 'sheetsaved', Rank.Alert);
+    case 'chief-splat': return say('crew', 'sheetsplat', Rank.Alert);
+    case 'sheet-told': return say('ship', game.sheet!.shells === game.sheet!.total ? 'sheetfull' : 'sheethalf', Rank.Alert);
     case 'fuse-lit': return say('crew', 'fuselit', Rank.Alert);
     case 'party-away': return say('crew', 'election', Rank.Alert);
     case 'party-low': return say('ship', 'partylow', Rank.Alert);
@@ -222,6 +242,8 @@ export function comment(e: GameEvent, game: Game): void {
     case 'core-last': return say('crew', 'corelast', Rank.Alert);
     case 'core-seated': return say('crew', 'corein', Rank.Alert);
     case 'bomb-shut': return say('ship', game.core!.end === 'armed' ? 'corearmed' : 'coredud', Rank.Alert);
+    // The other pods get their thanks at the landing, because those lines are about what is in there. This one they can cheer from afar.
+    case 'bomb-away': return game.core!.end === 'armed' && (pick?.pickedId !== 'hellbomb' || pick.correct) ? say(by(game.core!.diver), 'hellbomb') : undefined;
     case 'ship-new': return say('ship', 'newship', Rank.Alert);
     case 'gary-up': return soon(game, game.stash!, 0.55, () => { say('gary', 'wake', Rank.Alert); say('gary', 'hunt'); });
     case 'label-cloud': return say('gary', 'cloud', Rank.Alert);
@@ -248,7 +270,23 @@ export function comment(e: GameEvent, game: Game): void {
       if (good && Math.random() < 0.7) return say(by(squad[Math.floor(Math.random() * squad.length)]), 'flyby');
       return say('ship', good ? 'showend' : 'showflat');
     }
-    case 'call-in': return say(by(game.fling!.diver), 'call', Rank.Alert);
+    case 'call-in': say(by(game.fling!.diver), 'call', Rank.Alert); return say('crew', 'flingcaught');
+    case 'gun-away': return game.fling ? say('crew', 'flingaway', Rank.Alert) : undefined;
+    case 'dizzy': return say('crew', 'spindizzy', Rank.Chatter);
+    case 'dizzy-fall': return say('crew', 'spinfall', Rank.Alert);
+    case 'cutout-paint': return say('crew', 'spinpaint');
+    case 'spin-done': { const r = game.spin!.result; return r.down === r.total ? say('crew', 'spingood') : undefined; }
+    case 'wall-out': say('crew', 'foldout', Rank.Alert); return say('ship', 'battlement');
+    case 'wing-boing': return say('crew', 'foldboing', Rank.Alert);
+    case 'wing-caught': return say('crew', 'foldcaught', Rank.Chatter);
+    case 'both-in': return game.fold!.grenades ? undefined : say('crew', 'foldboth');
+    case 'belt-jams': return say('crew', 'foldjam', Rank.Chatter);
+    case 'belt-end': return say('crew', 'foldend', Rank.Alert);
+    case 'lid-dong': return say('crew', 'folddong', Rank.Alert);
+    case 'fold-told': return say('ship', game.fold!.result.crushed ? 'battlementcrushed' : 'battlementin');
+    case 'tank-down': return say('crew', 'flinghit', Rank.Chatter);
+    case 'fling-miss': return say('crew', 'flingmiss', Rank.Chatter);
+    case 'volunteer-on': return say('crew', 'flingnext', Rank.Chatter);
     case 'cart-in': return say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return say('crew', 'crash');
@@ -261,7 +299,6 @@ export function comment(e: GameEvent, game: Game): void {
       if (!whole) say('crew', 'unready', Rank.Alert);
       return say('eagle', whole ? 'nestfull' : 'nesthalf');
     }
-    case 'switch': return game.rearm ? begin(game) : undefined; // she comes home by herself in a shift
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': stopHorn();
       if (pick && game.lastStink?.requestId === pick.requestId) return say(by(pick.diver), game.lastStink.fill > 0.4 ? 'smelly' : 'airy'); // it lands on the one who asked for it
@@ -385,7 +422,9 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.fluid) return say('ship', 'warppack', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (game.fling) return; // the call only comes in once they have had their fun
-  if (game.spin || game.fold || game.sheet) return; // nobody has recorded anything for these yet
+  if (game.fold) return; // whoever the wall throws across the room talks first
+  if (game.spin) return say('ship', 'hmg', rank);
+  if (game.sheet) return say('ship', game.sheet.what, rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {
