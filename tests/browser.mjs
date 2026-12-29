@@ -1466,7 +1466,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
     if (green.length === s.box) { // the green part of the gauge, once for each box
       await frames(); green.push(await page.evaluate(() => document.querySelector('.squat > i').getBoundingClientRect().height));
       const was = await page.evaluate(() => window.packline.pack.drifted), at = [];
-      for (const t of [1.8, 0.6]) { await page.evaluate((t) => { window.packline.pack.drifted = t; }, t); await frames(); at.push(await page.evaluate(() => document.querySelector('.squat').getBoundingClientRect().bottom - document.querySelector('.squat > i').getBoundingClientRect().bottom)); if (s.box === 3) await page.screenshot({ path: `${name}-${t < 1 ? 'high' : 'low'}.png` }); }
+      for (const t of [1.125, 0.375]) { await page.evaluate((t) => { window.packline.pack.drifted = t; }, t); await frames(); at.push(await page.evaluate(() => document.querySelector('.squat').getBoundingClientRect().bottom - document.querySelector('.squat > i').getBoundingClientRect().bottom)); if (s.box === 3) await page.screenshot({ path: `${name}-${t < 1 ? 'high' : 'low'}.png` }); }
       await page.evaluate((t) => { window.packline.pack.drifted = t; }, was); await frames();
       drift.push(at[1] - at[0]);
       if (s.box === 3) await page.screenshot({ path: `${name}-last-box.png` });
