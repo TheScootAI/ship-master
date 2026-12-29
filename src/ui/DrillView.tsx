@@ -15,6 +15,7 @@ export function DrillView({ game, range, paused, onPause }: Props) {
   const bottom = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const eye = useRef<HTMLDivElement>(null);
+  const advice = useRef<HTMLSpanElement>(null);
   const live = useRef({ game, paused });
   live.current = { game, paused };
   const kept = useRef<DrillRun | null>(null);
@@ -51,6 +52,10 @@ export function DrillView({ game, range, paused, onPause }: Props) {
   const shoot = (e: PointerEvent) => {
     const { drill } = game;
     if (!drill || paused || e.button !== 0 || (e.target as Element).closest('button')) return;
+    if (!drill.teaching) { // too late to teach it: the line that says so answers the tap
+      if (!drill.ended) advice.current?.animate({ color: ['#14120c', '#14120c', ''], background: ['#ffd24a', '#ffd24a', '#ffd24a00'] }, 700);
+      return;
+    }
     const target = range.pick(drill, e.clientX, e.clientY);
     if (!target) range.missAt(e.clientX, e.clientY);
     drill.shoot(target);
@@ -64,7 +69,7 @@ export function DrillView({ game, range, paused, onPause }: Props) {
     const { alone } = q, turn = alone ? run.solo.find((s) => s.target === q) : null;
     if (q.shotAt !== null && t - q.shotAt < (alone && !q.diver ? 0.6 : SHOWN)) calls.push({ t: q, what: 'shot', alone });
     else if (turn?.does === 'wonder' && t >= turn.at && t - turn.at < SHOWN) calls.push({ t: q, what: 'wonder', alone });
-    else if (!q.diver && q.shotAt === null && t > q.downAt && t - q.downAt < SHOWN) calls.push({ t: q, what: 'missed', alone });
+    else if (!q.diver && q.shotAt === null && t > q.downAt && t - q.downAt < SHOWN && !run.up.includes(q)) calls.push({ t: q, what: 'missed', alone });
   }
   const tags = solo && run && t < run.endAt ? run.targets.filter((q) => q.diver && q.alone) : [];
   const spot = (q: Target, up: number) => { const at = range.labelAt(run!, q); return { left: `${Math.max(56, Math.min(innerWidth - 56, at.x))}px`, top: `${Math.max(range.clear.top + 4, at.y - up)}px` }; };
@@ -85,7 +90,7 @@ export function DrillView({ game, range, paused, onPause }: Props) {
       </div>
       <div className="bottom" ref={bottom}>
         <strong>{r?.taught ?? 0}<small> of {r?.total ?? 0} bots</small></strong>
-        <span className={r?.grudges.length && !solo ? 'oops' : ''}>{hint}</span>
+        <span ref={advice} className={r?.grudges.length && !solo ? 'oops' : ''}>{hint}</span>
       </div>
       {said && <div className={`verdict${r!.grudges.length ? ' bad' : ''}`} role="status"><h2>{said.title}</h2><p>{said.line}</p></div>}
     </div>
