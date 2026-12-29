@@ -1,0 +1,17 @@
+crew-sheetbang-0
+crew-sheetbang-1
+crew-sheetchief-0
+crew-sheetclonk-0
+crew-sheetclonk-1
+crew-sheetclonk-2
+crew-sheetgo-0
+crew-sheetgo-1
+crew-sheetjunk-0
+crew-sheetsaved-0
+crew-sheetsplat-0
+crew-sheetzap-0
+crew-sheetzap-1
+ship-emsmortar-0
+ship-mortar-0
+ship-sheetfull-0
+ship-sheethalf-0
