@@ -125,7 +125,7 @@ export interface Stuff { hex: number; rough: number; metal?: boolean }
 export type Palette = Record<Zone, Stuff>;
 export const UNIFORM: Palette = {
   suit: { hex: 0x8b887c, rough: 0.92 }, dark: { hex: 0x26282a, rough: 0.52 }, trim: { hex: 0xc99a1d, rough: 0.55 }, steel: { hex: 0xb4b9bb, rough: 0.34, metal: true }, vest: { hex: 0xe25a12, rough: 0.8 }, glint: { hex: 0xe6e8dc, rough: 0.5 },
-  coat: { hex: 0xcdd0cc, rough: 0.88 }, glove: { hex: 0x232426, rough: 0.58 }, cuffs: { hex: 0x2b2c2e, rough: 0.62 }, sole: { hex: 0x101112, rough: 0.45 },
+  coat: { hex: 0xb3b8b4, rough: 0.88 }, glove: { hex: 0x232426, rough: 0.58 }, cuffs: { hex: 0x2b2c2e, rough: 0.62 }, sole: { hex: 0x101112, rough: 0.45 },
 };
 const PARTS = { shirt: ['base', 'bib', 'tunic', 'belt', 'shirt', 'harness'], vest: ['base', 'bib', 'tunic', 'belt', 'shirt', 'vest'], coat: ['base', 'bib', 'coat'], cap: ['cap'], jacket: ['bib', 'tunic'] } as const;
 export type Outfit = keyof typeof PARTS;

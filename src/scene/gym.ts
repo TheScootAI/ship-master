@@ -3,7 +3,7 @@ import { Fn, color, float, mix, positionGeometry, positionWorld, smoothstep, uni
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COVERS, FLIGHT, type Missile, type PedalRun, type Throw } from '../game/pedal';
 import type { Point } from '../game/parts';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { BIKE, Face, Person } from './crew';
 import { assemble, block, finish, kit, patches, plate, type Kit } from './gear';
 import { smooth } from './planet';
@@ -74,7 +74,7 @@ export class Gym {
     scene.background = new T.Color(0x0b0e10);
     scene.fog = new T.Fog(0x0e1214, 13, 26);
     scene.environment = reflections(); scene.environmentIntensity = 0.75;
-    scene.add(new T.HemisphereLight(0xc3d2d8, 0x3a2f22, 1.05));
+    scene.add(new T.HemisphereLight(0xc3d2d8, 0x3a2f22, 0.85));
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
     Object.assign(sun.shadow.camera, { left: -2.4, right: 2.4, top: 3, bottom: -2.8, near: 2, far: 18 });
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.018; sun.shadow.radius = 2.5;

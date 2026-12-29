@@ -3,7 +3,7 @@ import { Fn, color, float, mix, positionGeometry, smoothstep, uniform, uv, vec2,
 import type { Point } from '../game/parts';
 import { Rng } from '../game/rng';
 import { MARKS, PANEL, type Mark, type Wire, type WireRun, type Zap } from '../game/wire';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Bolt, Ribbon, haze } from './bolt';
 import { block, finish, kit, patches } from './gear';
 import { smooth } from './planet';
@@ -49,7 +49,7 @@ export class Workshop {
   private run: WireRun | null = null;
   private last = 0;
   private rng = new Rng(9);
-  private hemi = new T.HemisphereLight(0xa9c2cc, 0x16120c, 1);
+  private hemi = new T.HemisphereLight(0xa9c2cc, 0x16120c, 0.6);
   private sun = new T.DirectionalLight(0xfff0dc, 2.7);
   private lamp = new T.PointLight(0x63b4ff, 0, 14, 1.5); // whatever flashes on the board
   private show = new T.PointLight(0xffd9a8, 0, 16, 1.2); // on the plates
@@ -171,7 +171,7 @@ export class Workshop {
     // The lamps go out with a shock, and come back slowly: one flash, no strobe.
     const dark = zap ? smooth(zap.at + 0.95, zap.at + 0.08, t) * (t >= zap.at ? 1 : 0) : 0;
     this.dim += ((1 - 0.72 * dark) * (1 - 0.42 * off) - this.dim) * Math.min(1, step * 22);
-    this.hemi.intensity = this.dim; this.sun.intensity = 2.7 * this.dim;
+    this.hemi.intensity = 0.6 * this.dim; this.sun.intensity = 2.7 * this.dim;
     this.scene.environmentIntensity = 0.25 + 0.5 * this.dim;
     this.show.intensity = 26 * after(run, 1.4, 1.9) * (0.4 + 0.6 * this.dim);
     this.lamp.intensity *= Math.exp(-step * 9); this.sky.intensity *= Math.exp(-step * 6);

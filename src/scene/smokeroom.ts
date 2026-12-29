@@ -3,7 +3,7 @@ import { color, float, mix, positionWorld, smoothstep, texture, uniform, uv, vec
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COMES, LANDS, LOADS, RISES, TOLD, WRONG, type Filling, type Shell, type StashRun, type Web } from '../game/stash';
 import type { Point } from '../game/parts';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Face, Person } from './crew';
 import { Puffs, SHELL, Sheep, ShellModel, Spill, ball, bare, bend, chance, cobweb, dusty, hearts, pants, plain, sock } from './fillings';
 import { block, patches, stencil } from './gear';

@@ -3,7 +3,7 @@ import { Fn, float, mix, normalWorld, smoothstep, time, uniform, uv, vec2, vec3 
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SQUAD } from '../game/config';
 import type { Call, FrankRun } from '../game/frank';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { churn, noise } from './daylight';
 import { smooth } from './planet';
 import { DIVERS } from './skies';

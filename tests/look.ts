@@ -63,7 +63,7 @@ import { WireRun } from '../src/game/wire';
 import { drive, mind } from './drive';
 import { Hand } from './wire';
 
-interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'rearm' | 'wire' | MineKind | 'clone' | 'pack' | 'pedal' | 'stink' | 'stash' | 'flyby' | 'core' | 'fluid' | 'spin' | 'fold' | 'fling' | MortarKind | DogId | 'confetti' | 'frank' | 'lift' | 'dock' | 'drop' | 'bridge'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; /** When the shell of confetti goes, in parts of the green. */ at?: number; /** Eagle-1 does nothing else. */ only?: Figure; after?: boolean; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'drill' | 'rearm' | 'wire' | MineKind | 'clone' | 'pack' | 'pedal' | 'stink' | 'stash' | 'flyby' | 'core' | 'fluid' | 'spin' | 'fold' | 'fling' | MortarKind | DogId | 'confetti' | 'frank' | 'lift' | 'dock' | 'drop' | 'bridge'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; /** When the shell of confetti goes, in parts of the green. */ at?: number; /** Eagle-1 does nothing else. */ only?: Figure; after?: boolean; light?: boolean; leave?: boolean }
 
 let stage: Stage | null = null;
 let mood: Shot['steer'] = 'auto';
@@ -183,6 +183,7 @@ async function shoot(s: Shot): Promise<string[]> {
   stage = await Stage.open(canvas, () => console.log('graphics lost'));
   const land = s.w > s.h;
   stage.resize(s.w, s.h, land ? { x: 0, y: 0, w: s.w * 0.55, h: s.h } : { x: 0, y: 0, w: s.w, h: s.h * 0.27 }, s.ratio);
+  if (s.light) stage.lighter();
   if (s.strike === 'dock') { // the ship from outside, as it is while the hangar gets built. The level is the biome here
     const shots: string[] = [], berth = (stage as unknown as { openBerth(): { docking: Docking; view: { render(): void } } }).openBerth(); berth.docking.biome = s.level; berth.docking.resize(s.w, s.h);
     for (const t of s.times) { for (let i = 0; i < 3; i++) { await new Promise(requestAnimationFrame); berth.docking.update(t); (stage as unknown as { show(v: unknown): void }).show(berth.view); } shots.push(canvas.toDataURL('image/png')); }

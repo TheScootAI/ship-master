@@ -3,7 +3,7 @@ import { Fn, attribute, float, mix, positionLocal, positionWorld, smoothstep, te
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLARES, INTRO, type FlybyRun, type Point } from '../game/flyby';
 import { sunward } from './bots3d';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import type { Person } from './crew';
 import { mottle } from './daylight';
 import { NOZZLE, WING, eagle1Shape, metalwork } from './eagle1';

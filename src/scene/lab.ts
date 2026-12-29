@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AWAY, DROP, LOADS, NOZZLE, RING, THINGS, WARPS, type FluidRun, type Spot, type ThingKind } from '../game/fluid';
 import type { Point } from '../game/parts';
 import { Rng } from '../game/rng';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Bolt, paint } from './bolt';
 import { clutter } from './clutter';
 import { Face, Person } from './crew';
@@ -109,7 +109,7 @@ export class Lab {
     scene.background = new T.Color(0x05070a);
     scene.fog = new T.Fog(0x12161a, 12, 30);
     scene.environment = reflections(); scene.environmentIntensity = 0.62;
-    scene.add(new T.HemisphereLight(0xcdd8e6, 0x3a3631, 0.85));
+    scene.add(new T.HemisphereLight(0xcdd8e6, 0x3a3631, 0.51));
     const sun = new T.DirectionalLight(0xfff1dc, 2.1), back = new T.DirectionalLight(0xb9c6ee, 1.1);
     sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536);
     Object.assign(sun.shadow.camera, { left: -2.3, right: 2.3, top: 2.7, bottom: -2.6, near: 2, far: 20 });

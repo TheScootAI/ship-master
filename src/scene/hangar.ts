@@ -5,7 +5,7 @@ import { AMMO, type AmmoId } from '../game/config';
 import type { Point } from '../game/parts';
 import { COMES, DECK, fromPlane, HOVER, RearmRun, type Ammo, type Pylon, type Ray, type Spot3 } from '../game/rearm';
 import { casing, depth, shape, sign } from './ammo';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { assemble, block, kit, patches, turned } from './gear';
 import { eagle1, metalwork, NOZZLE, type Eagle1 } from './eagle1';
 import { BACK, Crane, DOOR_Y, EagleBay, LIP } from './eaglebay';
@@ -73,7 +73,7 @@ export class Hangar {
     scene.background = new T.Color(0x050609);
     scene.environment = reflections();
     scene.environmentIntensity = 0.7;
-    scene.add(new T.HemisphereLight(0xa9bcd6, 0x2a2118, 0.85));
+    scene.add(new T.HemisphereLight(0xa9bcd6, 0x2a2118, 0.72));
     const sun = new T.DirectionalLight(0xffe8c4, 3.1);
     sun.position.set(-6, 15, 12);
     sun.target.position.set(0, 2, 2.5);

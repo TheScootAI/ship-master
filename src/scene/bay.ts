@@ -4,6 +4,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { BAY, type LoadRun, type Part, type Slot } from '../game/load';
 import { MAIN, OUTLINES, REACH, gunPoint, grow, tubePoint, type PartKind, type Point } from '../game/parts';
 import { HALF, block, finish, kit, model, patches, plate, stencil } from './gear';
+import { reflections } from './contact';
 import { smooth } from './planet';
 
 const FOV = 27, TILT = 0.17; // radians the camera leans, so the cut-outs show their depth
@@ -69,20 +70,6 @@ function hull(rows: [number, number, number][]): T.BufferGeometry {
   return toCreasedNormals(g, 0.5);
 }
 
-/** What shows in shiny metal: a dark hangar with lamps along the ceiling. */
-export function reflections(): T.Texture {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 128;
-  const g = c.getContext('2d')!, sky = g.createLinearGradient(0, 0, 0, 128);
-  sky.addColorStop(0, '#2c3437'); sky.addColorStop(0.5, '#12171a'); sky.addColorStop(1, '#0a0b0b');
-  g.fillStyle = sky; g.fillRect(0, 0, 256, 128);
-  g.filter = 'blur(2px)';
-  for (const [x, y, w, h, ink] of [[18, 16, 44, 7, '#fff6df'], [92, 10, 60, 6, '#e6f4ff'], [176, 20, 50, 8, '#fff1cf'], [40, 44, 10, 26, '#ffcf6a'], [150, 48, 8, 24, '#8fd0ff'], [222, 40, 9, 30, '#ffcf6a']] as const) { g.fillStyle = ink; g.fillRect(x, y, w, h); }
-  const t = new T.CanvasTexture(c);
-  t.mapping = T.EquirectangularReflectionMapping; t.colorSpace = T.SRGBColorSpace;
-  return t;
-}
-
 interface Socket { slot: Slot; rim: T.Color; clips: { mesh: T.Mesh; at: Point; out: Point }[] }
 
 /** The pod bay as its camera sees it: a pod in its cradle with the doors open, and a tray of parts to go in. */
@@ -129,7 +116,7 @@ export class Bay {
     scene.background = new T.Color(0x020304);
     scene.environment = reflections();
     scene.environmentIntensity = 0.75;
-    scene.add(new T.HemisphereLight(0x9db9c2, 0x15110a, 0.75));
+    scene.add(new T.HemisphereLight(0x9db9c2, 0x15110a, 0.45));
     const { sun } = this;
     sun.position.set(-5, 6, 13);
     sun.castShadow = true;

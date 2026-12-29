@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import { Fn, attribute, float, mix, normalView, positionViewDirection, smoothstep, texture, vec3 } from 'three/tsl';
 import { Rng } from '../game/rng';
+import { embossed } from './contact';
 
 // Whole rooms in one draw call: every piece brings its own color, shine and pattern along in its corners.
 
@@ -72,8 +73,10 @@ export function coating(baked: boolean, seeThrough = false): T.MeshStandardNodeM
   const rubbed = smoothstep(0.42, 0.6, wear.mul(0.7).add(grime.r.sub(0.5).mul(1.6)).add(wear.mul(0.18)));
   const paint = Fn(() => mix(mix(hue, vec3(0.62, 0.4, 0.03), map.b).mul(map.r.mul(2).pow(1.35)).mul(grime.r.sub(0.5).mul(0.7).add(1)), vec3(0.42, 0.44, 0.45), rubbed.mul(0.75)))().toVar();
   m.colorNode = paint;
-  m.roughnessNode = surf.x.mul(map.g.add(0.5)).sub(rubbed.mul(0.15)).clamp(0.12, 1);
+  const polish = texture(stack, at.mul(0.31).add(0.11)).depth(0 as never) as unknown as T.Node<'vec4'>; // where boots and mops have been
+  m.roughnessNode = surf.x.mul(map.g.add(0.5)).mul(smoothstep(0.47, 0.54, polish.r).mul(0.5).add(0.6)).sub(rubbed.mul(0.15)).clamp(0.12, 1);
   m.metalnessNode = surf.y.add(rubbed.mul(0.4)).clamp(0, 1);
+  m.normalNode = embossed(map.r.add(grime.r.mul(0.25)) as unknown as T.Node<'float'>, 0.011); // seams, bolts and slots catch the lamps
   const self = hue.mul(surf.z.mul(GLOW));
   if (baked) {
     const low = attribute('lit', 'vec4') as unknown as T.Node<'vec4'>, lit = low.rgb.mul(low.rgb).mul(LIT);

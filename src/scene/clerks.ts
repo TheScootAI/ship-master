@@ -3,7 +3,7 @@ import { Fn, color, float, mix, positionGeometry, positionLocal, positionWorld, 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLY, FUSE_END, MATCHBOX, NOSE, SLIDE, type ConfettiRun } from '../game/confetti';
 import type { Point } from '../game/parts';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Confetti, INKED, Paper, printCards } from './cards';
 import { Face, Person } from './crew';
 import { assemble, block, finish, kit, patches } from './gear';
@@ -45,7 +45,7 @@ export class Office {
   private confetti = new Confetti();
   private lamp = new T.DirectionalLight(0xfff0d8, 3);
   private back = new T.DirectionalLight(0x9fd4ff, 1.1);
-  private soft = new T.HemisphereLight(0xcfdadd, 0x4a3a26, 1.15);
+  private soft = new T.HemisphereLight(0xcfdadd, 0x4a3a26, 0.69);
   private glow = new T.PointLight(0xffa040, 0, 5, 1.5);
   private clerk = new Person(1);
   private face = new Face(0x9a9890, true, 1, 1, 5);

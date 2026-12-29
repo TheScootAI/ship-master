@@ -30,6 +30,7 @@ import { SpinRun } from '../game/spin';
 import { Bay } from './bay';
 import { Battlefield } from './battlefield';
 import { BridgeScene, LEDGE, TURN_SECONDS, type ViewRect } from './bridge';
+import { contacts, graded, grounded, openness, rafters } from './contact';
 import { Cutaway } from './cutaway';
 import { Hall } from './hall';
 import { Hangar } from './hangar';
@@ -224,6 +225,13 @@ export class Stage {
   get feedMap(): T.Texture { return this.feed.texture; }
 
   private shoot(scene: T.Scene, camera: T.Camera) { const p = pass(scene, camera); this.passes.set(scene, p); this.making.push(p); return p.getTextureNode('output'); }
+  /** Contact shadows for a picture that `shoot` takes. */
+  private open(scene: T.Scene, camera: T.PerspectiveCamera, reach?: number) { const o = openness(this.passes.get(scene)!.getTextureNode('depth'), camera, reach); this.making.push(o); this.soft.push(o as never); return o; }
+  private soft: { autoUpdate: boolean }[] = [];
+  /** Whether there is still something to leave out before the picture has to get coarser. */
+  get rich(): boolean { return contacts.value > 0; }
+  /** Leaves out what costs most and is missed least: the contact shadows. */
+  lighter(): void { contacts.value = 0; for (const o of this.soft) o.autoUpdate = false; }
   private bloom(...of: Parameters<typeof bloom>) { const b = bloom(...of); this.making.push(b); return b; }
   private film(output: T.Node): T.RenderPipeline { const v = new T.RenderPipeline(this.renderer, output); this.pictures.set(v, this.making); this.making = []; return v; }
 
@@ -231,7 +239,7 @@ export class Stage {
    * Draws one view on the page. Only the view on the page keeps its pictures: with a dozen places that is the
    * difference between 100 MB and more than 1000, and an iPhone starts a page over that takes that much.
    */
-  private show(view: T.RenderPipeline): void { this.turnTo(view); view.render(); }
+  private show(view: T.RenderPipeline): void { this.turnTo(view); if (view === this.roomView) this.room.space.draw(this.renderer); view.render(); }
   private turnTo(view: T.RenderPipeline): void { if (this.shown !== view) { if (this.shown) this.shrink(this.shown); this.shown = view; } }
   private shrink(view: T.RenderPipeline): void { for (const p of this.pictures.get(view) ?? []) p.setSize(32, 32); } // each goes back to full size by itself when it is drawn
 
@@ -252,7 +260,8 @@ export class Stage {
     renderer.shadowMap.enabled = true; // only the pod bay and the hall cast any
     renderer.shadowMap.type = T.PCFShadowMap;
     const room = this.shoot(this.room.scene, this.room.camera);
-    this.roomView = this.film(room.add(this.bloom(room, 0.32, 0.55, 0.62)));
+    const sat = this.open(this.room.scene, this.room.camera, 0.7), glare = this.bloom(room, 0.3, 0.55, 0.62);
+    this.roomView = this.film(vec4(Fn(() => graded(grounded(room.rgb as never, sat)).add(glare.rgb))(), 1));
 
     const ground = this.shoot(this.field.scene, this.field.camera);
     const glow = this.bloom(ground, 0.38, 0.55, 1);
@@ -269,9 +278,10 @@ export class Stage {
     this.fieldView = this.film(mix(renderOutput(shot, T.ACESFilmicToneMapping, T.SRGBColorSpace), renderOutput(shot.mul(1.12), T.NeutralToneMapping, T.SRGBColorSpace), this.settled.mul(this.field.natural.oneMinus())));
     this.fieldView.outputColorTransform = false;
 
-    const indoors = (scene: T.Scene, camera: T.Camera, glow = 0.28) => {
-      const bench = this.shoot(scene, camera), shine = this.bloom(bench, glow, 0.45, 1.1); // not made inside Fn: that runs later, and `film` would miss it
-      return Fn(() => bench.rgb.add(shine.rgb.mul(this.settled.mul(0.7).add(0.3))).mul(mix(float(1), float(1).sub(screenUV.sub(0.5).length().pow(3).mul(1.25)).clamp(0.25, 1), this.settled)))();
+    const indoors = (scene: T.Scene, camera: T.PerspectiveCamera, glow = 0.28, reach?: number) => {
+      scene.traverse((o) => { if (o instanceof T.DirectionalLight && o.castShadow) rafters(o); });
+      const bench = this.shoot(scene, camera), open = this.open(scene, camera, reach), shine = this.bloom(bench, glow, 0.45, 1.1); // not made inside Fn: that runs later, and `film` would miss it
+      return Fn(() => graded(grounded(bench.rgb as never, open)).add(shine.rgb.mul(this.settled.mul(0.7).add(0.3))).mul(mix(float(1), float(1).sub(screenUV.sub(0.5).length().pow(3).mul(1.25)).clamp(0.25, 1), this.settled)))();
     };
     this.bayView = this.film(vec4(indoors(this.bay.scene, this.bay.camera), 1));
     this.hallView = this.film(vec4(indoors(this.hall.scene, this.hall.camera), 1));

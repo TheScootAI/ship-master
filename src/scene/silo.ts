@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MineKind } from '../game/config';
 import { MinesRun, PANELS, REACH, type Dropped, type Hole } from '../game/mines';
 import type { Point } from '../game/parts';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { assemble, block, finish, kit, patches, plate, stencil } from './gear';
 import { LOOKS, dashes, hex, lathe, mineShape, painted, ring, type Look } from './minekinds';
 import { smooth } from './planet';
@@ -85,7 +85,7 @@ export class Silo {
     scene.fog = new T.Fog(0x090c0e, 21, 40);
     scene.environment = reflections();
     scene.environmentIntensity = 0.85;
-    scene.add(new T.HemisphereLight(0xb4c6cc, 0x2a2118, 0.9));
+    scene.add(new T.HemisphereLight(0xb4c6cc, 0x2a2118, 0.72));
     const sun = new T.DirectionalLight(0xfff0d8, 3);
     sun.position.set(-4.5, 11, 10); sun.target.position.set(0, 2, 0);
     sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536);

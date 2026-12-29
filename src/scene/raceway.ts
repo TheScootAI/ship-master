@@ -4,7 +4,7 @@ import { DOGS, RACE, type DogId } from '../game/config';
 import { DECKS, DOCK, START, deckAt, place, room, spot, type Deck } from '../game/decks';
 import { BLADE, GO, LAMPS, RaceRun, type Dummy, type Hazard, type Hoop } from '../game/race';
 import { Rng } from '../game/rng';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Person } from './crew';
 import { Kennel, kennelPack, type Drone } from './drones';
 import { eagle1 } from './eagle1';

@@ -4,7 +4,7 @@ import { CHIEF, POD, SHEET_UP, THROWERS, type CatchRun, type Thing } from '../ga
 import type { MortarKind } from '../game/config';
 import type { Point } from '../game/parts';
 import { Rng } from '../game/rng';
-import { reflections } from './bay';
+import { reflections } from './contact';
 import { Bolt } from './bolt';
 import { Face, Person } from './crew';
 import { drum, rod, Shaft } from './emplacement';
@@ -56,7 +56,7 @@ export class Well {
     const { scene } = this;
     scene.background = new T.Color(0x07090b); scene.fog = new T.Fog(0x0a0e12, 15, 34);
     scene.environment = reflections(); scene.environmentIntensity = 0.5;
-    scene.add(new T.HemisphereLight(0xb9cede, 0x4a3a28, 1.15));
+    scene.add(new T.HemisphereLight(0xb9cede, 0x4a3a28, 0.69));
     const key = new T.DirectionalLight(0xffe9c8, 3.4); key.position.set(-2.2, 20, 7.5); key.target.position.set(0, 2.6, -0.4);
     key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.03; key.shadow.radius = 3;
     Object.assign(key.shadow.camera, { left: -4, right: 4, top: 5.2, bottom: -4.2, near: 4, far: 30 });
