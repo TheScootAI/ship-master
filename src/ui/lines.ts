@@ -116,6 +116,7 @@ const intros: Intro = {
 export const LINES = {
   ...DIVERS,
   ship: { ...intros,
+    mortar: ['Mortar sentry. The shell lift is broken. Please use gravity.'], emsmortar: ['EMS mortar sentry. The shells will only stop your heart for a moment.'], sheetfull: ['Mortar loaded. The sheet needs washing.'], sheethalf: ['Mortar partly loaded. Please do not step on the rest.'],
     guarddog: ['Guard Dog. It must be trained before it may have a gun. It already has the gun.'], rover: ['Rover. It is house-trained. The laser is not.'], hotdog: ['Hot Dog. Please keep it away from the curtains.'],
     k9: ['K-9. Do not pet it. You will be electrocuted.'], dogbreath: ['Dog Breath. Please hold yours.'], dogtrained: ['Training complete. It is a good dog.'], doghalf: ['Training incomplete. The diver has been told to run.'],
     warppack: ['Warp Pack. Dark fluid is safe and well understood. Do not shake it.'],
@@ -166,6 +167,12 @@ export const LINES = {
     landed: ['Came as fast as I could!', 'Sorry! Terrible traffic!'],
   },
   crew: {
+    sheetgo: ['Heads up! Here comes the first one!', 'You catch, we throw. What could go wrong?'],
+    sheetclonk: ['Nobody move. Okay. It\'s asleep.', 'That one bounced. On my foot.', 'The sign says do not drop them!'],
+    sheetbang: ['So that one was live. Good to know.', 'I can\'t feel my eyebrows!'],
+    sheetzap: ['I c-c-can taste p-p-purple!', 'L-l-let go of the sheet! I c-c-can\'t!'],
+    sheetjunk: ['Did we just load that? Close the lid. Nobody saw it.'],
+    sheetchief: ['Careful up there, chief. Chief?'], sheetsaved: ['Good as new, chief!'], sheetsplat: ['We were only told to catch the shells.'],
     racego: ['Dogs ready? Fetch!', 'Paws on the line. No biting. Go!'], racefast: ['Who\'s a fast boy? You are!'], racebump: ['No! Bad wall!', 'Watch the paint! I just waxed that!'],
     racepants: ['Hey! Those are my good underpants!'], racewin: ['Best in show! I\'m not crying. You\'re crying.'], racelast: ['Nobody tell him that he came last.'],
     hey: ['Hey! Watch the cart!', 'My toes! They were my best ones!', 'I was walking here, Ship Master!'],
@@ -254,6 +261,8 @@ export const LINES = {
   },
 };
 export type Cast = keyof typeof LINES;
+/** Not recorded yet: these are only captions. Take them off the list once src/voices has them. */
+export const UNRECORDED = new Set(['ship-mortar', 'ship-emsmortar', 'ship-sheetfull', 'ship-sheethalf', 'crew-sheetgo', 'crew-sheetclonk', 'crew-sheetbang', 'crew-sheetzap', 'crew-sheetjunk', 'crew-sheetchief', 'crew-sheetsaved', 'crew-sheetsplat']);
 /** Which recordings belong to which diver. */
 export const CAST: Record<string, keyof typeof DIVERS> = { Axeboy: 'axeboy', Almo: 'almo', UncleBob: 'unclebob', Ballgame68: 'ballgame', 'Firo-Argent': 'firo', Fibi: 'fibi' };
 export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Argent', fibi: 'Fibi', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1', frank: 'Pelican-1', gary: 'Gary' };

@@ -25,7 +25,7 @@ const HUSH = 2.2; // seconds of quiet before anyone makes small talk
 const STALE = 4; // a line that had to wait longer than this is no longer worth saying
 
 export interface Caption { who: Cast; name: string; text: string; n: number }
-interface Line { caption: Caption; what: string; file: string; rank: Rank; asked: number }
+interface Line { caption: Caption; what: string; file?: string; rank: Rank; asked: number }
 
 let current: { line: Line; stop: () => void; timer: number } | null = null;
 let queue: Line[] = [];
@@ -64,7 +64,8 @@ function next(): void {
   if (clock() - line.asked > STALE) return next();
   show(line.caption);
   const { file } = line;
-  current = { line, stop: playVoice(file), timer: window.setTimeout(() => { current = null; next(); }, voiceSeconds(file) * 1000 + 120) };
+  // A line that nobody has recorded yet stays up for as long as it takes to read it.
+  current = { line, stop: file ? playVoice(file) : () => {}, timer: window.setTimeout(() => { current = null; next(); }, (file ? voiceSeconds(file) : 1.1 + line.caption.text.length * 0.045) * 1000 + 120) };
 }
 
 /** Nobody starts another line. With `now`, whoever is talking stops too: the game was paused. */
@@ -196,6 +197,15 @@ export function comment(e: GameEvent, game: Game): void {
     case 'relay-away': { const { charge } = game.pedal!.result; return say('ship', !charge ? 'noshield' : charge < LASTS ? 'halfshield' : 'shielded'); }
     case 'vote-lost': return game.confetti!.lost === 1 ? say('ship', 'uncounted', Rank.Alert) : undefined;
     case 'vote-twice': return game.confetti!.twice === 1 ? say('ship', 'twice') : undefined;
+    case 'shell-throw': return game.sheet!.things.length === 1 ? say('crew', 'sheetgo') : undefined;
+    case 'shell-clonk': return say('crew', 'sheetclonk', Rank.Chatter);
+    case 'shell-bang': return say('crew', 'sheetbang', Rank.Alert);
+    case 'shell-zap': return say('crew', 'sheetzap', Rank.Alert);
+    case 'junk-in': return say('crew', 'sheetjunk', Rank.Alert);
+    case 'chief-leans': return say('crew', 'sheetchief', Rank.Alert);
+    case 'chief-saved': return say('crew', 'sheetsaved', Rank.Alert);
+    case 'chief-splat': return say('crew', 'sheetsplat', Rank.Alert);
+    case 'sheet-told': return say('ship', game.sheet!.shells === game.sheet!.total ? 'sheetfull' : 'sheethalf', Rank.Alert);
     case 'fuse-lit': return say('crew', 'fuselit', Rank.Alert);
     case 'party-away': return say('crew', 'election', Rank.Alert);
     case 'party-low': return say('ship', 'partylow', Rank.Alert);
@@ -386,7 +396,8 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.fluid) return say('ship', 'warppack', rank);
   if (game.wire) return say('ship', 'tesla', rank);
   if (game.fling) return; // the call only comes in once they have had their fun
-  if (game.spin || game.fold || game.sheet) return; // nobody has recorded anything for these yet
+  if (game.sheet) return say('ship', game.sheet.what, rank);
+  if (game.spin || game.fold) return; // nobody has recorded anything for these yet
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {
