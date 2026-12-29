@@ -1337,7 +1337,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
   });
   assert.deepEqual(bad, []);
   let jumps = 0, shot = 0, threw = 0;
-  const green = [];
+  const green = [], drift = [];
   for (let s = await state(); s.phase !== 'done' && jumps < 40; s = await state()) {
     if (s.phase === 'latch') {
       await frames();
@@ -1355,6 +1355,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
     if (much) { await frames(); await page.screenshot({ path: `${name}-much.png` }); }
     if (green.length === s.box) { // the green part of the gauge, once for each box
       await frames(); green.push(await page.evaluate(() => document.querySelector('.squat > i').getBoundingClientRect().height));
+      const was = await page.evaluate(() => window.packline.pack.drifted), at = [];
+      for (const t of [1.8, 0.6]) { await page.evaluate((t) => { window.packline.pack.drifted = t; }, t); await frames(); at.push(await page.evaluate(() => document.querySelector('.squat').getBoundingClientRect().bottom - document.querySelector('.squat > i').getBoundingClientRect().bottom)); if (s.box === 3) await page.screenshot({ path: `${name}-${t < 1 ? 'high' : 'low'}.png` }); }
+      await page.evaluate((t) => { window.packline.pack.drifted = t; }, was); await frames();
+      drift.push(at[1] - at[0]);
       if (s.box === 3) await page.screenshot({ path: `${name}-last-box.png` });
     }
     await page.touch('touchEnd', []);
@@ -1383,9 +1387,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
   assert.match(said, /4 of 4 boxes/);
   assert.equal(verdict, 'How?!?');
   assert.ok(green.length === 4 && green.every((g, i) => !i || g < green[i - 1] - 1), `the green part does not shrink: ${green}`);
+  assert.ok(drift[0] === 0 && drift.every((d, i) => !i || d > drift[i - 1] + 2), `the green part does not drift: ${drift}`);
   assert.deepEqual(page.errors, []);
   await page.screenshot({ path: `${name}-sheet.png` });
-  console.log(`ok  pack ${w}x${h}: ${verdict} ${said} ${jumps} jumps, ${threw} thrown back, green ${green.map(Math.round).join(', ')} pixels`);
+  console.log(`ok  pack ${w}x${h}: ${verdict} ${said} ${jumps} jumps, ${threw} thrown back, green ${green.map(Math.round).join(', ')} pixels, drifting ${drift.map(Math.round).join(', ')}`);
   await page.context().close();
 }
 
@@ -2206,6 +2211,9 @@ for (const [w, h, touch, all] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390,
   await wait(1200);
   const verdict = await page.locator('.clone .verdict').innerText();
   await page.screenshot({ path: `${name}-end.png` });
+  const speaks = await page.waitForFunction(() => { const c = document.querySelector('.caption'); return c && !c.classList.contains('ship') && document.querySelector('.clone .verdict') && c.textContent; }, null, { timeout: 60000 }).then((h) => h.jsonValue()); // as they go, not when they land
+  await page.screenshot({ path: `${name}-falls.png` });
+  assert.ok(verdict.includes(speaks.split(' ')[0]), speaks);
   await page.locator('.last-run').waitFor({ timeout: 60000 });
   const said = await page.locator('.last-run').innerText();
   assert.match(verdict, all ? /knows too much/i : /good as new/i);
