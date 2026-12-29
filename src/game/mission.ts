@@ -35,6 +35,8 @@ export interface Move { n: number; from: number; to: number; /** The step that i
 
 export interface KeptMission { goal: GoalId; squad: string[]; kit?: readonly string[]; progress: number; down: string | null; deeds: Deed[]; sent: number; earned: number; killed?: number; wrong?: number; flown: boolean; home: boolean; level?: number; reward?: number; traps?: number[] }
 
+const stepAt = (progress: number): number => Math.min(2, Math.floor(progress * 3 + 1e-9));
+
 /**
  * What all the calls are for. A right pick that is delivered well takes the squad a good part of the way,
  * a poor one hardly at all. A mistake costs them a diver, and then the next call is for a replacement.
@@ -78,23 +80,26 @@ export class Mission {
 
   get reached(): boolean { return this.progress >= 1; }
   /** Which of the three steps they are on. */
-  get step(): number { return Math.min(2, Math.floor(this.progress * 3 + 1e-9)); }
+  get step(): number { return stepAt(this.progress); }
+
+  /** What a call would do for them: how well it fits, how far they get, and why somebody goes down, if anybody does. Changes nothing. */
+  outcome({ sent, score }: { sent: string; score: number | null }, hit: readonly string[] = []): { fits: number; job: number; to: number; down: Fall | null } {
+    const fits = match(sent, this.level), work = score ?? MISSION.unseen, job = work * fits;
+    if (this.down) return { fits, job, to: this.progress, down: null }; // nobody goes anywhere until they are four again
+    const far = Math.min(1, this.progress + MISSION.push * (GEAR[sent] ?? LIGHT)[0] * fits * (MISSION.least + (1 - MISSION.least) * work)), to = far > 0.999 ? 1 : far;
+    const down = to >= 1 ? null : hit.some((d) => this.squad.includes(d)) ? 'hit' : job < enough(this.level) ? (work < MISSION.poor ? 'poor' : 'light') : this.traps.includes(stepAt(to)) ? 'ambush' : null;
+    return { fits, job, to, down };
+  }
 
   /** A call is over. `hit` is who was in the way of it. */
   report({ diver, sent, score }: { diver: string; sent: string; score: number | null }, hit: readonly string[] = []): Move {
-    const fits = match(sent, this.level), work = score ?? MISSION.unseen, job = work * fits, was = this.step, from = this.progress, replacing = this.down;
-    let back: string | null = null, down: string | null = null, why: Fall | null = null;
+    const { fits, job, to, down: why } = this.outcome({ sent, score }, hit), was = this.step, from = this.progress, replacing = this.down;
+    let back: string | null = null, down: string | null = null;
     if (replacing) { // nobody goes anywhere until they are four again
       back = replacing; this.down = null; this.sent++;
     } else {
-      this.progress = Math.min(1, from + MISSION.push * (GEAR[sent] ?? LIGHT)[0] * fits * (MISSION.least + (1 - MISSION.least) * work));
-      if (this.progress > 0.999) this.progress = 1;
-      const struck = hit.find((d) => this.squad.includes(d));
-      if (!this.reached) {
-        if (struck) [down, why] = [struck, 'hit'];
-        else if (job < enough(this.level)) [down, why] = [diver, work < MISSION.poor ? 'poor' : 'light'];
-        else if (this.traps.includes(this.step)) [down, why] = [this.other(diver), 'ambush'];
-      }
+      this.progress = to;
+      if (why) down = why === 'hit' ? hit.find((d) => this.squad.includes(d))! : why === 'ambush' ? this.other(diver) : diver;
       this.traps = this.traps.filter((t) => t > this.step);
       if (down) this.down = down;
     }

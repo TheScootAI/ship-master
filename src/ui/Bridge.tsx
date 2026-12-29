@@ -17,6 +17,8 @@ interface Props {
   paused: boolean;
   /** The squad is still up here, so nobody has called for anything yet. */
   early: boolean;
+  /** What will be asked for first, by the name of its mini-game, as soon as that is known: in the menu, and while the next squad goes down. */
+  soon: string | null;
   /** Nobody calls: they have what they came for, or they are not down yet. */
   silent: boolean;
   /** The four pods of the next squad are on their way past the windows. */
@@ -36,12 +38,12 @@ interface Props {
   onBuilt: (part: number) => void;
 }
 
-export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse, onStage, onOpening, onHeard, onBuilt }: Props) {
+export function Bridge({ game, paused, early, soon, silent, leaving, clip, view, pulse, onStage, onOpening, onHeard, onBuilt }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
   const [life, setLife] = useState(0); // goes up when the graphics chip drops us and we start over
-  const live = useRef({ game, paused, early, silent, leaving, clip });
-  live.current = { game, paused, early, silent, leaving, clip };
+  const live = useRef({ game, paused, early, soon, silent, leaving, clip });
+  live.current = { game, paused, early, soon, silent, leaving, clip };
 
   useEffect(() => {
     let closed = false, stop = () => {};
@@ -56,7 +58,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, warmAt = Infinity, warming: { from: number; frames: number } | null = null;
+      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, warmAt = Infinity, warming: { from: number; frames: number } | null = null, made: string | null = null;
       const cold: Place[] = [...(live.current.early ? ['drop' as const] : [])], rooms = cold.length + 1; // built before it is needed. The other places wait until you go there: all of them together are more than a phone can hold
       const layout = () => {
         const v = view.current!.getBoundingClientRect();
@@ -65,7 +67,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
       };
       const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
-        const { game: g, paused: p, early: up, silent: quiet, leaving: four, clip: film } = live.current;
+        const { game: g, paused: p, early: up, soon: first, silent: quiet, leaving: four, clip: film } = live.current;
         if (warming && ++warming.frames > 2) { // by now the wait for the graphics chip is over too
           onBuilt(1 - cold.length / rooms);
           const waiting = window.ftl && !window.ftl.ready; // on the loading screen there is nothing to tap yet
@@ -115,9 +117,13 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
           return;
         }
         if (s.opening) { s.opening = false; told = false; onOpening(false); }
-        // Everybody knows what comes next, except you: get its place ready while you look at the arrows.
-        const wanted = g.pickup || g.homeward ? 'frank' : byId.get(g.active.stratagemId)!.minigame, building = !run && !p && !four && !up && !s.room.zooming && s.ahead(placesFor(wanted));
-        if (s.stands(placesFor(wanted)) && canvas.current!.dataset.next !== wanted) canvas.current!.dataset.next = wanted; // for the tests
+        // The game knows what comes next before you do: get its place ready until then, and while you look at the arrows.
+        const homebound = g.homeward && !g.mission.flown ? new LiftRun(g.difficulty, 1, g.mission) : null; // the way home comes right after the flight, so that gets ready too
+        const wanted = first ?? (p || four || up ? null : g.upNext);
+        if (!first) made = null; // whoever tries all the levels in the menu gets one place built, not ten
+        const building = !run && !!wanted && !s.room.zooming && !window.ftl?.jumping && (!made || made === wanted) && (s.ahead(placesFor(wanted)) || (!!homebound && s.homeAhead(homebound)));
+        if (building && first && s.stands(placesFor(first))) made = first;
+        if (!run && wanted && s.stands(placesFor(wanted)) && canvas.current!.dataset.next !== wanted) canvas.current!.dataset.next = wanted; // for the tests
         if (building) { seen = ''; slow = 0; }
         const state = `${g.seed}.${g.version}.${g.activeId}.${up}.${quiet}`;
         const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p) && !four;
@@ -139,6 +145,14 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
         if (slow > 14 && s.rich) { s.lighter(); slow = 0; } // the soft shadows go first
         else if (slow > 14 && ratio > 0.7 && !(s.room.turned && s.room.zooming)) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
         s.draw(Math.min(0.1, gap / 1000), still, p, run);
+        if (run && !p && s.room.zoomedIn) { // once a mini-game has been decided, nobody has to aim any more
+          const next = g.upNext;
+          if (next && s.ahead(placesFor(next), false)) { slow = 0; canvas.current!.dataset.early = next; }
+        }
+        if (homebound && g.frank?.phase === 'land' && s.room.zoomedIn && !p) { // the rest of it while they get on board, when nobody has to steer
+          if (s.homeAhead(homebound)) slow = 0;
+          if (s.homeReady(homebound)) canvas.current!.dataset.next = 'home'; // for the tests
+        }
       };
       const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.room.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
       layout();

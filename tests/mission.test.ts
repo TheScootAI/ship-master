@@ -112,6 +112,32 @@ describe('a mission in a shift', () => {
     g.lock('reinforce');
     expect(g.clone!.fallen).toBe(first);
   });
+  it('knows what comes next as soon as a mini-game is decided, whatever that means for the squad', () => {
+    const came = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = new Game((['recruit', 'standard', 'veteran'] as const)[seed % 3], seed, { ...orders, level: 1 + (seed % 10) }), inside = g as unknown as Record<string, unknown> & { settle(score: number): void };
+      expect(g.upNext).toBe(byId.get(g.active.stratagemId)!.minigame);
+      for (let i = 0; i < 60 && !g.homeward; i++) {
+        const name = g.active.stratagemId, score = ((seed * 7 + i * 13) % 11) / 10; g.lock(name); g.errorLeft = 0;
+        const [key, job] = Object.entries(inside).find(([k, v]) => v && typeof v === 'object' && 'over' in v && 'step' in v && !['mission', 'pickup'].includes(k))!;
+        expect(g.upNext).toBeNull(); // it can still go either way
+        inside[key] = { ended: true, result: { score } };
+        const said = g.upNext;
+        inside[key] = null; expect(job).toBeTruthy(); inside.settle(score); g.drops = [];
+        const next = g.homeward ? 'frank' : byId.get(g.active.stratagemId)!.minigame;
+        expect(said).toBe(next); came.add(g.homeward ? 'home' : g.mission.down ? 'down' : 'on');
+      }
+    }
+    expect([...came].sort()).toEqual(['down', 'home', 'on']);
+  });
+  it('knows it for every mini-game there is, and not for practice', () => {
+    for (const s of STRATAGEMS.filter((s) => Game.playable(s))) {
+      const g = new Game('standard', 3, orders); g.active.stratagemId = s.id; g.lock(s.id);
+      const job = (g as unknown as { job: object }).job; expect('ended' in job || 'told' in job, s.id).toBe(true); expect('result' in job, s.id).toBe(true);
+    }
+    const g = new Game('standard', 3, orders); g.practice('laser'); while (g.run && !g.run.ended) g.advance(0.25);
+    expect(g.upNext).toBeNull();
+  });
   it('works through the same calls as ever, with the replacements in between', () => {
     const g = new Game('standard', 11, orders), asked: string[] = [];
     for (let i = 0; i < 90; i++) { asked.push(g.active.stratagemId); answer(g, i % 5 ? 0.8 : 0.05); g.mission.progress = Math.min(g.mission.progress, 0.5); g.drops = []; }

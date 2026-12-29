@@ -99,6 +99,14 @@ export class BridgeScene {
     if (mat.map !== map) mat.map = map;
   }
 
+  /** Does this with the room as it is once you have gone through the door behind you, wherever you are. Not while the bridge is on the page. */
+  aside<R>(what: () => R): R {
+    const { near, behind } = this, { mat, idle } = this.monitor, { map } = mat;
+    this.near = 1; this.behind = true; mat.map = idle;
+    this.update(0, true);
+    try { return what(); } finally { this.near = near; this.behind = behind; mat.map = map; }
+  }
+
   lookToward(x: number, y: number): void { this.look.tx = x; this.look.ty = y; }
 
   setBeams(marks: BeamMark[]): void {
