@@ -569,11 +569,11 @@ export function App() {
         })}
       </nav>
 
-      {game.pickup && trip === 'done' && <p className="onetime" aria-hidden="true"><b>Extraction</b></p>}
+      {game.pickup && trip === 'done' && <p className="onetime" aria-hidden="true" />}
+      {game.pickup && trip === 'done' && <PickupTalk game={game} pickup={game.pickup} />}
 
       <div className="window" ref={view}>
         {trip !== 'away' && trip !== 'jumping' && trip !== 'falling' && !practice.current && <MissionBar game={game} brief={trip === 'ready' || trip === 'dropping'} />}
-        {game.pickup && trip === 'done' && <PickupTalk game={game} pickup={game.pickup} />}
         {game.homeward && !game.pickup && !game.away && !game.debrief && trip === 'done' && <p className="achieved" role="status"><b>{game.mission.goal.done}!</b><span>{game.mission.earned.toLocaleString('en-US')} slips earned. Time to bring them home.</span></p>}
         {pick?.correct && !game.away && !game.homeward && !practice.current && (
           <p key={pick.requestId} className="result good" role="status">

@@ -88,7 +88,11 @@ header button:hover, header button:active { color: var(--lit); }
 
 /* Who is on the radio. */
 .console > .caption { position: fixed; z-index: 5; top: calc(max(10px, env(safe-area-inset-top)) + 60px); left: 0; right: 0; margin-inline: auto; width: fit-content; max-width: min(calc(100% - 28px), 560px); padding: 5px 12px; font-size: 16px; line-height: 1.25; text-align: center; text-wrap: balance; color: #f3f1e6; background: #0a0d0dd6; border-left: 3px solid var(--mid); pointer-events: none; animation: rise .15s ease-out; }
-.caption b { color: var(--lit); } .caption.eagle { border-color: #ff6a4d; } .caption.eagle b { color: #ff9a84; } .caption.ship { border-color: #7fb7c9; } .caption.ship b { color: #a5dbec; }
+/* On the bridge it takes the caller's screen for as long as they talk: the code is on the computer too, and nothing is over the windows. */
+.console:not(.away) > :is(.caption, .onair) { grid-area: reqs; position: absolute; z-index: 2; inset: 0 0 5px; width: auto; max-width: none; margin: 0; }
+.console:not(.away) > .caption { inset-inline: 6px; padding: 2px 12px; display: grid; place-content: center; line-height: 1.2; border: 0; border-radius: 6px; background: var(--scan), radial-gradient(120% 130% at 50% 40%, var(--glass-hi), var(--glass) 75%); box-shadow: inset 0 0 0 1px #000, 0 0 0 5px #15191a, 0 0 0 7px var(--voice, var(--mid)), 0 0 26px 6px #f4de5526; }
+.console:not(.away):has(> .caption) > .requests { opacity: 0; }
+.caption b { color: var(--lit); } .caption.eagle { --voice: #ff6a4d; border-color: #ff6a4d; } .caption.eagle b { color: #ff9a84; } .caption.ship { --voice: #7fb7c9; border-color: #7fb7c9; } .caption.ship b { color: #a5dbec; }
 .window { grid-area: view; }
 .result { position: absolute; inset: auto 0 2px; margin: auto; width: fit-content; max-width: 100%; padding: 6px 12px; background: #0a0d0ddb; font-size: 15px; text-align: center; border-left: 3px solid var(--lit); animation: rise .25s ease-out; }
 .result.good b { color: var(--lit); }
@@ -418,7 +422,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 .winch { width: 116px; height: 116px; right: max(20px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px); color: #cbd6da; background: #12191dd9; border-color: #6d8792; touch-action: none; }
 .winch.now { color: #14110a; background: var(--lit); border-color: #fff; } .winch.running { transform: scale(.95); background: #fff3a8; }
 .winch svg { position: absolute; inset: -11px; width: calc(100% + 22px); rotate: -90deg; overflow: visible; pointer-events: none; } .winch circle { fill: none; stroke: #8fd0ff; stroke-width: 6; stroke-dasharray: 1; stroke-dashoffset: 1; stroke-linecap: butt; }
-.caption.frank { border-color: #8fd0ff; } .caption.frank b { color: #a9dcff; }
+.caption.frank { --voice: #8fd0ff; border-color: #8fd0ff; } .caption.frank b { color: #a9dcff; }
 .find { position: absolute; left: 0; top: 0; pointer-events: none; } .find svg { display: block; width: 58px; margin: -29px; } .find path { fill: #58b4ff; stroke: #e8f6ff; stroke-width: 3; stroke-linejoin: round; filter: drop-shadow(0 0 4px #000); }
 .lift .tell { top: calc(max(10px, env(safe-area-inset-top)) + 118px); pointer-events: none; } :is([data-task=lower], [data-task=release]) .tell { color: var(--lit); font-size: 27px; } [data-task=release] .winch { animation: ready .5s ease-in-out infinite alternate; }
 @keyframes ready { to { box-shadow: 0 0 0 5px #0b0d0e99, 0 0 44px 8px #ffd98a; } }
@@ -528,7 +532,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
   .tally dt { font-size: 13px; } .tally dd { font-size: 17px; } .console > .printer:not(.over) { inset: 8px 8px auto auto; width: 150px; }
   .readout { height: 56px; gap: 4px; } .arrows span { width: 28px; padding: 4px; } .arrows .next { padding: 3px; } .hint, .decoded span { font-size: 13px; } .decoded img { width: 40px; height: 40px; } .decoded strong { font-size: 18px; }
   .face { width: 44px; height: 44px; padding: 3px 3px 6px; } .name { height: 14px; white-space: nowrap; text-overflow: ellipsis; width: 100%; } .strip { padding-block: 5px; }
-  .console:not(.away) > .caption { top: 44px; right: 40%; max-width: 54%; font-size: 14px; }
+  .console:not(.away) > .caption { font-size: 14px; }
   .cross { --k: min(60px, 16vh); } .result { font-size: 14px; padding: 3px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .lit .face { box-shadow: 0 0 0 5px var(--lit); } .lit-left::before, .lit-right::after { opacity: .8; } }
@@ -709,7 +713,7 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 .heard { visibility: hidden; } .heard b { position: absolute; transform: translate(-50%, -165%) rotate(-5deg); padding: 7px 18px 9px; font-size: 36px; line-height: 1; white-space: nowrap; color: #17120a; text-shadow: none; background: #fffdf2; border: 3px solid #17120a; border-radius: 22px 26px 24px 6px; animation: heard 1.25s ease-out both; }
 @keyframes heard { 0% { scale: .3; opacity: 0; } 12% { scale: 1.15; opacity: 1; } 22% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 .bench.smokedesk .verdict { border-color: #6fd65a; inset: auto 0 calc(max(14px, env(safe-area-inset-bottom)) + 14px); margin-inline: auto; translate: none; max-width: calc(100% - 32px); } .bench.smokedesk .verdict.bad { border-color: #ff6a4d; } .smokedesk .verdict p { text-wrap: balance; }
-.smoking-on.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); } .caption.gary { border-color: #cbbd98; } .caption.gary b { color: #e6d9b4; }
+.smoking-on.console > .caption { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; right: 0; max-width: min(calc(100% - 28px), 560px); } .caption.gary { --voice: #cbbd98; border-color: #cbbd98; } .caption.gary b { color: #e6d9b4; }
 @media (max-width: 350px) { .smokedesk .top strong { font-size: 17px; } .smokedesk .bottom button { min-height: 58px; font-size: 18px; } .smokedesk .advice { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { .smokedesk .big-red, .heard b { animation: none; } }
 
@@ -768,16 +772,14 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 /* Before the launch it is a plan, with room for all of it. */
 .window .mission.brief { padding: 9px 12px 11px; gap: 8px; } .brief h2 { grid-column: 1 / -1; font-size: 25px; white-space: normal; }
 .brief .trek { grid-template-columns: minmax(0, 1fr); gap: 3px; counter-reset: step; } .brief .trek span { height: auto; padding: 0 0 0 24px; background: none; box-shadow: none; counter-increment: step; } .brief .trek i { display: none; } .brief .trek b { font-size: 16px; line-height: 1.25; font-weight: 500; } .brief .trek b::before { content: counter(step); position: absolute; left: 0; width: 17px; height: 17px; margin-top: 1px; font-size: 13px; line-height: 17px; text-align: center; font-weight: 700; color: #191500; background: var(--mid); }
-.console:not(.away):has(.mission:not(.brief)) > .caption { top: calc(max(6px, env(safe-area-inset-top)) + 121px); }
 .window .achieved { position: absolute; inset: auto 0 8px; margin-inline: auto; width: fit-content; max-width: 100%; display: grid; gap: 1px; padding: 8px 16px 9px; text-align: center; text-wrap: balance; background: #0a0d0de6; border-block: 2px solid var(--lit); animation: rise .35s ease-out; } .achieved b { font-size: 24px; line-height: 1.1; color: var(--lit); } .achieved span { font-size: 15px; }
-.console:has(.achieved) > .caption { visibility: hidden; } .homeward > .requests { visibility: hidden; }
+.homeward > .requests { visibility: hidden; }
 .homeward > :is(.rack, .pad) { opacity: .3; pointer-events: none; transition: opacity .4s; }
 @media (max-height: 640px) {
   .window .mission { padding: 4px 7px; gap: 2px 8px; } .mission h2 { font-size: 15px; } .mission p { font-size: 14px; } .trek span { height: 7px; } .mission li { min-width: 24px; font-size: 12px; padding: 1px 0; }
   .mission:is(.good, .bad) h2 { display: none; } .mission:is(.good, .bad) p { grid-area: 1 / 1; } .mission:not(.good, .bad, .brief) p { display: none; }
   .mission:is(.good, .bad) ul { display: none; }
   .window .mission.brief { padding: 2px 9px 3px; gap: 1px; } .brief h2 { font-size: 18px; } .mission.brief small { display: none; } .brief .trek { gap: 1px; } .brief .trek b { font-size: 14px; line-height: 1.15; } .brief .trek b::before { width: 15px; height: 15px; font-size: 12px; line-height: 15px; }
-  .console:not(.away):has(.mission:not(.brief)) > .caption { top: calc(max(6px, env(safe-area-inset-top)) + 84px); }
   .window .achieved { bottom: 0; padding: 3px 10px; } .achieved b { font-size: 18px; } .achieved span { display: none; }
 }
 
@@ -850,11 +852,12 @@ main:has(.sheet.start) > :is(header, .requests, .chip), main:has(.sheet.start) h
 .pick p { text-wrap: balance; } .to-shop { position: relative; } .to-shop i { position: absolute; top: -9px; right: 0; box-shadow: 0 0 0 2px #17150a; }
 
 /* Going home: the squad on the radio, a code that is new every time, and the phone to the hangar where the pad was. */
-.window .onair { --c: 255 84 90; position: absolute; inset: auto 0 8px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 14px 9px 8px; color: #fff; background: linear-gradient(90deg, rgb(var(--c) / .32), #0a0d0dd9 46%), #0a0d0de6; border-left: 5px solid rgb(var(--c)); animation: onair .3s ease-out; }
+.console > .onair { --c: 255 84 90; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 3px 10px 3px 4px; color: #fff; background: linear-gradient(90deg, rgb(var(--c) / .32), #0a0d0dd9 46%), #0a0d0d; border-left: 4px solid rgb(var(--c)); animation: onair .3s ease-out; }
+.console:not(.away) > .onair { inset: 7px 9px 12px; } .away > .onair { opacity: 0; } /* the tape shows all around it */
 .onair.p2 { --c: 82 160 255; } .onair.p3 { --c: 92 214 92; } .onair.p4 { --c: 190 104 255; } .onair.you { --c: 244 222 85; } .onair.pilot { --c: 255 150 60; }
-.onair > b { min-width: 46px; height: 46px; padding: 0 8px; display: grid; place-items: center; font-size: 22px; line-height: 1; color: #0c0e0f; background: rgb(var(--c)); } .onair span { font-size: 20px; line-height: 1.16; font-weight: 600; text-wrap: balance; } .onair small { display: block; font-size: 14px; font-weight: 700; line-height: 1.1; color: rgb(var(--c)); filter: brightness(1.25); }
-@keyframes onair { from { opacity: 0; transform: translateX(-22px); } } .console:has(.onair) > .caption { visibility: hidden; }
-.console > .onetime { grid-area: reqs; z-index: 1; margin: 3px 0; display: grid; place-items: center; background: repeating-linear-gradient(-45deg, #d9b227 0 15px, #14140f 15px 30px); box-shadow: inset 0 0 14px #0009; transition: opacity .3s; } .onetime b { padding: 2px 18px 3px; font-size: 22px; line-height: 1.15; color: var(--lit); background: #0b0d0e; } .away > .onetime { opacity: 0; }
+.onair > b { min-width: 36px; height: 100%; padding: 0 7px; display: grid; place-items: center; font-size: 18px; line-height: 1; color: #0c0e0f; background: rgb(var(--c)); } .onair span { font-size: 17px; line-height: 1.12; font-weight: 600; text-wrap: balance; } .onair small { font-size: inherit; font-weight: 700; color: rgb(var(--c)); filter: brightness(1.25); }
+@keyframes onair { from { opacity: 0; transform: translateX(-22px); } } .console:has(> .onair) > .caption { visibility: hidden; }
+.console > .onetime { grid-area: reqs; z-index: 1; margin: 3px 0; display: grid; place-items: center; background: repeating-linear-gradient(-45deg, #d9b227 0 15px, #14140f 15px 30px); box-shadow: inset 0 0 14px #0009; transition: opacity .3s; } .away > .onetime { opacity: 0; }
 .incoming .blank { border-style: dashed; animation: listening .5s ease-in-out infinite alternate; } @keyframes listening { to { border-color: var(--mid); background: #f4de5514; } }
 .incoming span:not(.blank) .glyph { animation: heard .22s ease-out; } @keyframes heard { from { transform: scale(1.7); opacity: 0; } }
 .beacon { text-align: center; } .beacon strong { font-size: 25px; } .beacon span { font-size: 17px; }
@@ -864,7 +867,7 @@ main:has(.sheet.start) > :is(header, .requests, .chip), main:has(.sheet.start) h
 .hotline b { font-size: 34px; line-height: 1; } .hotline svg { width: 104px; fill: #fff4ea; filter: drop-shadow(0 4px 0 #5b1206); } .away > .hotline { opacity: 0; visibility: hidden; }
 .hotline:active { filter: brightness(1.3); transform: translateY(3px); } .hotline.ringing, .hotline.answered { animation: none; filter: brightness(.72) saturate(.8); } .hotline.ringing svg { animation: ringing 1.1s linear .25s 2 both; } .hotline.answered svg { transform: translateY(-14px) rotate(-14deg); transition: transform .25s ease-out; }
 @keyframes ringing { 0%, 62%, 100% { rotate: 0deg; } 6%, 20%, 34%, 48% { rotate: -9deg; } 13%, 27%, 41%, 55% { rotate: 9deg; } }
-@media (max-height: 640px) { .window .onair { bottom: 2px; padding: 5px 9px 6px 6px; gap: 9px; } .onair > b { min-width: 36px; height: 36px; font-size: 18px; } .onair span { font-size: 16px; } .onair small { font-size: 12px; } .onetime b { font-size: 17px; } .hotline b { font-size: 27px; } .hotline svg { width: 78px; } .beacon strong { font-size: 19px; } .beacon span { font-size: 14px; } }
+@media (max-height: 640px) { .console:not(.away) > .onair { inset: 5px 7px 10px; padding: 1px 6px 1px 2px; gap: 7px; } .onair > b { min-width: 30px; font-size: 16px; } .onair span { font-size: 15px; } .hotline b { font-size: 27px; } .hotline svg { width: 78px; } .beacon strong { font-size: 19px; } .beacon span { font-size: 14px; } }
 
 /* Starting over, at the end of the Codes screen. */
 .reset { display: grid; gap: 8px; margin-bottom: 6px; } .reset .level { min-height: 48px; }
