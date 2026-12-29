@@ -1287,9 +1287,10 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
     if (bot) for (const q of up) q.downAt = drill.time + 20;
     if (!t || drill.time < t.upAt + 0.25) return {};
     const b = range.box(drill, t);
-    return { at: [(b.left + b.right) / 2, (b.top + b.bottom) / 2], id: t.id, diver: !!t.diver, off: b.left < -2 || b.right > innerWidth + 2, high: b.top < document.querySelector('.bench.drill .top').getBoundingClientRect().bottom - 2 };
+    return { at: [(b.left + b.right) / 2, (b.top + b.bottom) / 2], id: t.id, wide: b.right - b.left, diver: !!t.diver, off: b.left < -2 || b.right > innerWidth + 2, high: b.top < document.querySelector('.bench.drill .top').getBoundingClientRect().bottom - 2 };
   }, oops);
   let slip = !!oops, tapped = 0, shot = false;
+  const dropped = [], hit = (id) => page.evaluate((id) => window.gallery.drill?.targets[id].shotAt !== null, id);
   const bad = await page.evaluate(() => {
     const low = document.querySelector('.bench.drill .bottom').getBoundingClientRect();
     return [low.bottom > innerHeight && 'count off the screen', low.height > 60 && 'hint too tall', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
@@ -1299,9 +1300,15 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
     if (!n.at) { await wait(60); continue; }
     assert.ok(!n.off && !n.high, `plate ${n.id} is not all in view`);
     if (tapped === 3 && !shot) { shot = true; await page.screenshot({ path: `${name}.png` }); }
-    if (touch) { await page.touch('touchStart', [n.at]); await page.touch('touchEnd', []); } else await page.mouse.click(...n.at);
-    if (await page.evaluate((id) => window.gallery.drill?.targets[id].shotAt !== null, n.id)) { tapped++; if (n.diver) { slip = false; await wait(150); await page.screenshot({ path: `${name}-oops.png` }); } }
+    // As fast as a page can take them: a miss first, then the plate off its middle, twice. Neither the miss nor the second tap may cost anything.
+    if (touch && tapped % 2) await page.evaluate(([x, y, wide, far]) => {
+      const el = document.querySelector('.bench.drill'), tap = (x, y) => ['pointerdown', 'pointerup'].forEach((type) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 5, pointerType: 'touch', button: 0, clientX: x, clientY: y })));
+      tap(innerWidth / 2, innerHeight * far); tap(x + wide * 0.4, y); tap(x + wide * 0.4, y);
+    }, [...n.at, (tapped % 4 === 1 ? 1 : -1) * n.wide, 0.8]);
+    else if (touch) { await page.touch('touchStart', [n.at]); await page.touch('touchEnd', []); } else await page.mouse.click(...n.at);
+    if (!(await hit(n.id))) dropped.push(n); else { tapped++; if (n.diver) { slip = false; await wait(150); await page.screenshot({ path: `${name}-oops.png` }); } }
   }
+  assert.deepEqual(dropped, [], 'every tap on a plate shoots it');
   await page.waitForFunction(() => { const d = window.gallery.drill; return d && d.solo.filter((s) => s.at < d.time).length > 4; }, null, { timeout: 60000 });
   await page.screenshot({ path: `${name}-alone.png` });
   await page.waitForSelector('.drill .verdict', { timeout: 60000 });
@@ -1466,7 +1473,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
     if (green.length === s.box) { // the green part of the gauge, once for each box
       await frames(); green.push(await page.evaluate(() => document.querySelector('.squat > i').getBoundingClientRect().height));
       const was = await page.evaluate(() => window.packline.pack.drifted), at = [];
-      for (const t of [1.8, 0.6]) { await page.evaluate((t) => { window.packline.pack.drifted = t; }, t); await frames(); at.push(await page.evaluate(() => document.querySelector('.squat').getBoundingClientRect().bottom - document.querySelector('.squat > i').getBoundingClientRect().bottom)); if (s.box === 3) await page.screenshot({ path: `${name}-${t < 1 ? 'high' : 'low'}.png` }); }
+      for (const t of [1.125, 0.375]) { await page.evaluate((t) => { window.packline.pack.drifted = t; }, t); await frames(); at.push(await page.evaluate(() => document.querySelector('.squat').getBoundingClientRect().bottom - document.querySelector('.squat > i').getBoundingClientRect().bottom)); if (s.box === 3) await page.screenshot({ path: `${name}-${t < 1 ? 'high' : 'low'}.png` }); }
       await page.evaluate((t) => { window.packline.pack.drifted = t; }, was); await frames();
       drift.push(at[1] - at[0]);
       if (s.box === 3) await page.screenshot({ path: `${name}-last-box.png` });

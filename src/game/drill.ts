@@ -51,9 +51,9 @@ export const RANGE = {
 
 const FIRST = INTRO + 0.35;
 const GAP = 0.34; // seconds between one lot of plates and the next
-const GRACE = 0.09; // a tap this late still counts
-const AGAIN = 0.1; // seconds from one burst to the next
-const JAM = 0.28; // and after shooting at nothing
+/** A tap this late still counts: a bot for as long as there is anything of it to see, a diver hardly, or a quick finger costs you a friend. */
+const GRACE = 0.2, SPARED = 0.09;
+const AGAIN = 0.1; // seconds between two bursts at nothing
 const BEFORE_SOLO = 1.25, AFTER_SOLO = 0.75, VERDICT = 2.6;
 
 /**
@@ -105,7 +105,7 @@ export class DrillRun {
 
   /** Plates with bots on them stay until they are shot, so there is no clock to watch. */
   get waits(): boolean { return DRILL[this.level].waits; }
-  get up(): Target[] { return this.targets.filter((t) => t.shotAt === null && this.time >= t.upAt && this.time < t.downAt + GRACE); }
+  get up(): Target[] { return this.targets.filter((t) => t.shotAt === null && this.time >= t.upAt && this.time < t.downAt + (t.diver ? SPARED : GRACE)); }
   /** You are teaching. After this it is on its own. */
   get teaching(): boolean { return this.soloAt === Infinity; }
   /** How much of its time the lot that is up still has, 1 to 0. */
@@ -132,11 +132,12 @@ export class DrillRun {
     return seen.filter((t) => t.shotAt !== null).length * 2 >= seen.length && seen.length > 0;
   }
 
-  /** Tells it to shoot this. Null is nothing in particular. */
+  /** Tells it to shoot this. Null is nothing in particular. A plate that is up is never refused, however soon after the last tap. */
   shoot(target: Target | null): void {
-    if (!this.teaching || this.time < INTRO || this.time < this.busy) return;
+    if (!this.teaching || this.time < INTRO || (target && target.shotAt !== null)) return; // the second half of a double tap
     if (target && !this.up.includes(target)) target = null;
-    this.busy = this.time + (target ? AGAIN : JAM);
+    if (!target && this.time < this.busy) return;
+    this.busy = this.time + AGAIN;
     this.last = { target, at: this.time };
     if (!target) { this.events.push('drill-stray'); return; }
     target.shotAt = this.time;
