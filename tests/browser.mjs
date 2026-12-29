@@ -351,8 +351,8 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   await endless(page);
   const seen = new Set();
   const start = await page.scrolled();
-  // Everything in the first round of calls, and Eagle Rearm too, which is not in every one.
-  const round = await page.evaluate(() => { const { bag, active } = window.shift; if (active.stratagemId !== 'rearm' && !bag.includes('rearm')) bag.push('rearm'); return 1 + bag.length; });
+  const round = data.length - 7 - (DOGS.length - 1); // no Reinforce while nobody is lost, nine vehicles, and only one exosuit, one FRV, one tank and one Guard Dog in each round of calls
+  await page.evaluate(() => { const { bag, active } = window.shift; if (active.stratagemId !== 'rearm' && !bag.includes('rearm')) bag.push('rearm'); }); // Eagle Rearm sits out some rounds, not this one
   const calls = level === 'Standard' ? round : round + 12; // Standard also draws the 3D bridge, slow without a graphics chip
   const came = [];
   let crashed = false;
