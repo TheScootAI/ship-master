@@ -91,7 +91,6 @@ def planet():
     g = lambda m: np.uint8(np.clip(m, 0, 1) * 255)
     for name, tiles in [('orbit-air', [cloud, lights]), ('orbit-ground', [land, pits])]:
         Image.fromarray(np.hstack([g(t) for t in tiles])).convert('RGB').save(f'src/textures/{name}.webp', quality=62, method=6)
-        Image.fromarray(np.hstack([g(t) for t in tiles])).save(f'/tmp/sp/{name}.png')
 
 if sys.argv[1] == 'planet': planet()
 

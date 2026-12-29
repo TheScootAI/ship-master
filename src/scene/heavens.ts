@@ -55,16 +55,18 @@ export const heavens = Fn(() => {
   // Land and sea. Without any air there are craters instead.
   const bare = smoothstep(0.05, 0, world.clouds), lie = (q: Vec2) => { const l = sky(q.mul(1.31).add(0.44)), k = sky(turn(q).mul(5.3)); return mix(l.z.mul(0.84).add(k.z.mul(0.16)), sky(q.mul(1.7)).w.mul(0.7).add(sky(turn(q).mul(4.9)).w.mul(0.3)), bare); };
   const land = lie(s), fall = land.sub(lie(s.add(way.mul(0.0032)))), dry = smoothstep(0.44, 0.56, land), relief = fall.mul(mix(float(7), float(5), bare)).mul(dry.mul(0.8).add(0.2)).add(1).clamp(0.25, 1.9);
-  const soil = mix(world.high.mul(noise(s.mul(6.1)).r.mul(0.9).add(0.55)).mul(smoothstep(0.52, 0.86, land).mul(0.5).add(0.8)), world.high.mul(land.mul(1.5).add(0.25)), bare), ground = mix(world.low.mul(1.35), soil.mul(1.1), dry);
+  const soil = mix(world.high.mul(noise(s.mul(6.1)).r.mul(0.9).add(0.55)).mul(smoothstep(0.52, 0.86, land).mul(0.5).add(0.8)), world.high.mul(land.mul(1.5).add(0.25)), bare), ground = mix(world.low.mul(1.35).mul(world.lava.mul(3).min(1).mul(0.93).oneMinus()), soil.mul(1.1), dry);
   const glint = d.negate().add(sun).normalize().dot(n).max(0).pow(90).mul(dry.oneMinus()).mul(world.lava.oneMinus()).mul(bare.oneMinus());
   const shadow = smoothstep(0.06, 0.4, c2).mul(world.clouds).mul(0.66).oneMinus(), under = world.air.mul(0.2).mul(day);
   const below = ground.mul(beam.mul(relief).mul(shadow).mul(1.25).add(under)).add(beam.mul(glint).mul(shadow).mul(0.5));
   const above = world.cloud.mul(beam.mul(shaped).mul(1.7).add(world.air.mul(0.24).mul(day)));
-  const lava = world.low.mul(dry.oneMinus().mul(world.lava)).mul(noise(s.mul(17)).r.mul(3).sub(0.4).max(0)).mul(1.6);
+  // A sea of lava: black crust that drifts, cracks that glow between the rafts, and a few lakes where it lies open.
+  const bend = noise(s.mul(5)).rg.sub(0.5).mul(0.07), crack = (k: number, w: number) => noise(s.add(bend).mul(k)).r.sub(0.5).abs().mul(w).oneMinus().max(0), open = smoothstep(0.58, 0.78, noise(s.mul(3.1).add(0.4)).r.mul(0.6).add(noise(s.mul(11)).g.mul(0.4))), vein = crack(6.5, 9).pow(2).add(crack(17, 6).pow(2).mul(0.7)).mul(noise(s.mul(2.3).add(0.7)).g.mul(2.2).sub(0.5).clamp(0.08, 1.4));
+  const lava = mix(world.low, vec3(1.1, 0.42, 0.09), vein.mul(0.5).min(1)).mul(dry.oneMinus().mul(world.lava)).mul(vein.mul(2.6).add(open.mul(1.5)).add(noise(s.mul(29)).r.mul(0.12)));
   // People and the war: towns that light up after dark, and whole fronts on fire, in clusters, some of it seen through the clouds.
   const veil = thick.mul(0.85).oneMinus(), towns = sky(s.mul(3.7).add(0.27)).y, ruin = sky(turn(s).mul(5.3).add(0.55)).y, dark = smoothstep(0.24, -0.02, high);
   const front = smoothstep(0.56, 0.7, noise(s.mul(1.15).add(0.62)).r.mul(0.65).add(noise(s.mul(4.3)).g.mul(0.35))), beat = noise(vec2(clock.mul(0.35), 0.4).add(s.mul(9))).r.mul(1.7).add(0.1), blaze = ruin.pow(1.2).mul(front).mul(beat);
-  const lamps = vec3(2.6, 1.4, 0.55).mul(towns.pow(1.6)).mul(dark).mul(veil).add(vec3(3.4, 0.72, 0.09).mul(blaze).add(vec3(2.4, 1.7, 0.8).mul(blaze.pow(3))).mul(dark.mul(0.75).add(0.4)).mul(veil.mul(0.8).add(0.2))).mul(fires);
+  const lamps = vec3(2.6, 1.4, 0.55).mul(towns.pow(1.6)).mul(dry.mul(0.92).add(0.08)).mul(dark).mul(veil).add(vec3(3.4, 0.72, 0.09).mul(blaze).add(vec3(2.4, 1.7, 0.8).mul(blaze.pow(3))).mul(dark.mul(0.75).add(0.4)).mul(veil.mul(0.8).add(0.2))).mul(fires);
   // Air: thin overhead and thick at the edge, blue-white by day and red where the sun goes down.
   const depth = float(1).sub(float(-0.06).div(slant.add(0.02)).exp()), dusk = mix(world.air.mul(1.25).add(0.05), vec3(0.85, 0.34, 0.13), low.mul(0.5)).mul(day), haze = depth.mul(0.93).clamp(0, 1);
   // Low over the clouds they are a sea of white, far too fine to see from orbit.
