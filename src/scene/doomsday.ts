@@ -3,7 +3,8 @@ import { Fn, float, mix, smoothstep, uniform, uv, vec2, vec3, vec4 } from 'three
 import { Rng } from '../game/rng';
 import { orbit } from './heavens';
 import { patches } from './gear';
-import { block, tube, type Skin } from './pelican';
+import { bar, block, join, plate, tube, type Skin } from './pelican';
+import { Press } from './plating';
 import { smooth } from './planet';
 
 // What one wrong move looks like from outside: a quiet ship, then no ship, and then, because that is how it is done, the next one.
@@ -12,6 +13,26 @@ import { smooth } from './planet';
 export const CUT = 1.05, GOES = 2.2, COMES = 4.5;
 const CHUNKS = 150, EMBERS = 260;
 const SHIP = { x: 0, y: 1.6, turn: 0.72, tip: 0.13 };
+
+const PALE: Skin = [0.2, 0.215, 0.245, 0.4], GREY: Skin = [0.115, 0.124, 0.142, 0.35], DARK: Skin = [0.045, 0.048, 0.055, 0.3], YELLOW: Skin = [0.5, 0.29, 0.008, 0.3], HOT: Skin = [1, 0.3, 0.05, 5], WARM: Skin = [1, 0.16, 0.02, 2.4];
+/** A piece of hull that was torn out: plates on one side, ribs on the other, and an edge that is still hot. */
+function sheet(): T.BufferGeometry {
+  const r = new Rng(3), press = new Press(new Rng(5)), n = 11, rim = Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.283, d = 0.42 + r.next() * 0.3; return [Math.cos(a) * d, Math.sin(a) * d * 0.72] as const; }), parts: T.BufferGeometry[] = [];
+  rim.forEach(([x, z], i) => { const [u, w] = rim[(i + 1) % n], y = 0.03 * Math.sin(i * 2.1), v = 0.03 * Math.sin((i + 1) * 2.1); parts.push(plate(GREY, [0, 0.035, 0], [u, 0.03 + v, w], [x, 0.03 + y, z]), plate(DARK, [0, -0.035, 0], [x, -0.03 + y, z], [u, -0.03 + v, w]), plate(i % 3 ? WARM : HOT, [x, 0.03 + y, z], [u, 0.03 + v, w], [u, -0.03 + v, w], [x, -0.03 + y, z])); });
+  press.face([0, 0.035, 0], [1, 0, 0], [0, 0, 1], [0, 1, 0]).clad(0.72, 0.5, [PALE, PALE, GREY], { size: 0.34, thick: 0.03, gap: 0.02, holes: 0.2 });
+  for (const x of [-0.26, 0, 0.24]) parts.push(block(DARK, [0.035, 0.09, 0.62 - Math.abs(x)], [x, -0.06, 0], { cut: 0.01 })); parts.push(bar(DARK, [-0.4, -0.09, 0.1], [0.42, -0.09, 0.02], 0.03));
+  return join([press.done(), ...parts]);
+}
+/** A length of the gun deck: beams, braces and a rail, bent. */
+function deck(): T.BufferGeometry {
+  const L = 0.75;
+  return join([block(DARK, [0.34, 0.05, L * 2], [0, 0, 0], { cut: 0.01 }), ...[-0.17, 0.17].flatMap((x) => [block(GREY, [0.04, 0.09, L * 2 + 0.1], [x, 0, 0], { cut: 0.01 }), bar(GREY, [x, 0.17, -L], [x + 0.05, 0.13, L * 0.5], 0.018), ...[0, 1, 2, 3, 4, 5].flatMap((i) => [bar(GREY, [x, 0, -L + i * 0.25], [x + 0.01 * i, 0.16, -L + i * 0.25], 0.016), bar(PALE, [x, -0.03, -L + i * 0.25], [x * 0.3, -0.24, -L + i * 0.25 + 0.12], 0.024)])]), bar(PALE, [0, -0.24, -L], [0.03, -0.24, L * 0.8], 0.05), ...[-1, 1].map((s) => block(s > 0 ? HOT : WARM, [0.3, 0.035, 0.02], [0, 0, s * (L + 0.005)], { cut: 0 }))]);
+}
+/** A corner of the armor with its yellow edge, and pipes that went somewhere once. */
+function corner(): T.BufferGeometry {
+  const press = new Press(new Rng(21)); press.face([0, 0, 0.09], [1, 0, 0], [0, 1, 0], [0, 0, 1]).clad(0.56, 0.4, [PALE, GREY], { size: 0.26, thick: 0.03, gap: 0.02 });
+  return join([press.done(), block(GREY, [0.62, 0.46, 0.17], [0, 0, 0], { cut: 0.05, top: [0.7, 0.8] }), block(YELLOW, [0.07, 0.48, 0.18], [0.33, 0, 0], { cut: 0.02 }), tube(DARK, 0.05, 0.5, [-0.4, 0.08, 0.02], 'x', 0.05, 8), tube(GREY, 0.035, 0.34, [-0.36, -0.08, -0.03], 'x', 0.035, 8), tube(HOT, 0.045, 0.01, [-0.655, 0.08, 0.02], 'x', 0.045, 8), block(WARM, [0.03, 0.3, 0.12], [-0.29, 0, 0], { cut: 0 })]);
+}
 
 export class Doomsday {
   readonly group = new T.Group();
@@ -52,8 +73,7 @@ export class Doomsday {
     this.ring = new T.Mesh(new T.PlaneGeometry(2, 2), wave); this.ring.position.set(0, SHIP.y, 0); this.ring.rotation.set(-1.18, 0.2, 0.3); this.ring.renderOrder = 8; group.add(this.ring);
 
     // What is left of it.
-    const PALE: Skin = [0.4, 0.42, 0.45, 0.4], DARK: Skin = [0.075, 0.08, 0.09, 0.3], YELLOW: Skin = [0.72, 0.5, 0.03, 0.3];
-    const shapes = [block(PALE, [1, 0.16, 0.7], [0, 0, 0], { cut: 0.08, top: [0.6, 0.8] }), tube(DARK, 0.18, 1.3, [0, 0, 0], 'z', 0.13, 8), block(YELLOW, [0.8, 0.07, 0.3], [0, 0, 0], { cut: 0.02 })], n = CHUNKS / 3;
+    const shapes = [sheet(), deck(), corner()], n = CHUNKS / 3;
     for (const g of shapes) { const m = new T.InstancedMesh(g, sky.paint, n); m.frustumCulled = false; this.chunks.push(m); group.add(m); }
     const turn = new T.Euler(SHIP.tip, SHIP.turn, 0, 'YXZ'), aim = () => new T.Vector3(r.next() - 0.5, r.next() - 0.5, r.next() - 0.5).normalize();
     for (let i = 0; i < CHUNKS; i++) { const from = new T.Vector3((r.next() - 0.5) * 3, (r.next() - 0.5) * 2, (r.next() - 0.5) * 11).applyEuler(turn), way = from.clone().multiplyScalar(0.25).add(aim().multiplyScalar(1)).normalize().multiplyScalar(0.6 + r.next() ** 2 * 5); this.ways.push({ from, way, spin: aim().multiplyScalar(1 + r.next() * 4), size: 0.25 + r.next() ** 3 * 1.7 }); }
@@ -87,7 +107,7 @@ export class Doomsday {
       this.sparks.forEach((s, i) => { o.position.copy(s.from).addScaledVector(s.way, 1.1 * (1 - Math.exp(-d * 1.2))).add(new T.Vector3(0, SHIP.y, 0)); o.quaternion.copy(camera.quaternion); o.scale.setScalar(s.size * Math.max(0, 1 - d / s.life)); o.updateMatrix(); this.embers.setMatrixAt(i, o.matrix); });
       this.embers.instanceMatrix.needsUpdate = true;
     }
-    this.embers.visible = gone > 0 && gone < 3; this.cool.value = Math.exp(-d * 0.9);
+    this.embers.visible = gone > 0 && gone < 3; this.cool.value = Math.exp(-d * 0.9); this.sky.heat.value = Math.exp(-d * 0.55) * 1.3;
     // The next one, a little too fast, and it stops exactly where the last one was.
     const k = Math.min(1, Math.max(0, (here + 0.34) / 0.34)), away = 420 * (1 - k) ** 2.2, dir = new T.Vector3(0, 0, 1).applyEuler(fresh.rotation), rock = still || here < 0 ? 0 : Math.exp(-here * 2.6) * Math.sin(here * 9);
     fresh.visible = here > -0.34; fresh.position.set(SHIP.x, SHIP.y + bob, 0).addScaledVector(dir, away - 0.7 * rock); fresh.scale.set(1, 1, 1 + 9 * (1 - k)); fresh.rotation.x = SHIP.tip - 0.05 * rock;

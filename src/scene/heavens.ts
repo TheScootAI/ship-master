@@ -77,9 +77,9 @@ export const heavens = Fn(() => {
 });
 
 /** How a painted thing is lit. `sunny` is how strong the sun is, `fire` how much light comes from flames under it, `size` how much of it one picture of plating covers, and `bump` how deep that is. `turned` is where the sun is as the thing itself sees it. */
-interface Plated { fire?: Float | number; sunny?: number; size?: number; bump?: number; near?: Crowd; shade?: Sunlit; at?: Vec3; copies?: boolean; /** Black from fire, 0 to 1. */ char?: Float; /** What it gives off itself. */ ember?: Vec3 }
+interface Plated { fire?: Float | number; sunny?: number; size?: number; bump?: number; near?: Crowd; shade?: Sunlit; at?: Vec3; copies?: boolean; /** Black from fire, 0 to 1. */ char?: Float; /** How bright its lamps and hot parts are. */ power?: Float; /** What it gives off itself. */ ember?: Vec3 }
 /** The ship, the pods, and what stands on the ground: painted plate in hard light, with the planet's shine from below and next to nothing from above. */
-export const plated = (toward: T.Vector3 | Vec3, { fire = 0, sunny = 1, size = 2.6, bump = 1, near, shade, at = positionLocal, copies = false, char, ember }: Plated = {}) => Fn(() => {
+export const plated = (toward: T.Vector3 | Vec3, { fire = 0, sunny = 1, size = 2.6, bump = 1, near, shade, at = positionLocal, copies = false, char, ember, power = float(1) }: Plated = {}) => Fn(() => {
   const skin = attribute<'vec4'>('skin', 'vec4'), face = faced(), light = toward instanceof T.Vector3 ? vec3(toward.x, toward.y, toward.z) : toward, eye = cameraPosition.sub(positionWorld).normalize();
   const k = plating(size, copies ? 0 : smoothstep(0.2, 0.1, skin.r.sub(skin.b)).mul(bump).mul(0.62)) /* narrow painted edges stay flat */, n = copies ? normalWorld : k.normal, glow = smoothstep(1.2, 1.6, skin.a), gloss = skin.a.min(1);
   // Paint: sheets of it that aged apart, then plate by plate, then streaks and soot that run along, and bare metal on the edges.
@@ -92,7 +92,7 @@ export const plated = (toward: T.Vector3 | Vec3, { fire = 0, sunny = 1, size = 2
   // What a satin coat mirrors: a black sky, the bright edge of the planet, and its ground.
   const back = eye.negate().reflect(n), rim = n.dot(eye).max(0).oneMinus().pow(5), mirror = world.air.mul(smoothstep(0.32, -0.12, back.y)).mul(1.1).add(hot.mul(smoothstep(0.2, -0.6, back.y)).mul(0.35)), rough = k.tone.mul(0.7).add(speck.mul(0.5));
   const shine = vec3(4.2 * sunny).mul(n.dot(light.add(eye).normalize()).max(0).pow(mix(float(70), float(16), rough.clamp(0, 1)))).mul(key.min(1)).mul(gloss).mul(rough.oneMinus().max(0.15)).mul(0.55);
-  return vec4(mix(coat.mul(lamp).add(shine).add(mirror.mul(rim.mul(0.7).add(0.05)).mul(gloss).mul(gap)), skin.rgb.mul(skin.a), glow).add(ember ?? vec3(0)), 1);
+  return vec4(mix(coat.mul(lamp).add(shine).add(mirror.mul(rim.mul(0.7).add(0.05)).mul(gloss).mul(gap)), skin.rgb.mul(skin.a).mul(power), glow).add(ember ?? vec3(0)), 1);
 })();
 const crowded = (() => { let k: Crowd | null = null; return () => k ??= crowd([destroyer()], 0.085); })();
 const suns = new Map<string, Sunlit>();
@@ -107,15 +107,15 @@ export const shipPaint = (toward: T.Vector3, turned = new T.Euler(), sunny = 1):
   plated(toward, { sunny, near: crowded(), shade: shipShade(toward.clone().applyQuaternion(new T.Quaternion().setFromEuler(turned).invert()).normalize()), at: positionGeometry });
 
 /** The planet and one ship over it, for other scenes with a look outside. `hold` puts the sky the way this view wants it. */
-export function orbit(toward = SUN_SHIP, sunny = 1): { dome: T.Mesh; hull: (turned?: T.Euler) => T.Group; paint: T.Material; hold: (t: number, sky?: Partial<Sky>) => void } {
-  const dome = new T.Mesh(new T.SphereGeometry(3000, 48, 32), new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, fog: false })), paint = new T.MeshBasicNodeMaterial({ fog: false }), jets = fiery(new T.MeshBasicNodeMaterial({ fog: false }));
+export function orbit(toward = SUN_SHIP, sunny = 1): { dome: T.Mesh; /** How hot the torn edges of what has `paint` on it still are. */ heat: T.UniformNode<'float', number>; hull: (turned?: T.Euler) => T.Group; paint: T.Material; hold: (t: number, sky?: Partial<Sky>) => void } {
+  const dome = new T.Mesh(new T.SphereGeometry(3000, 48, 32), new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, fog: false })), paint = new T.MeshBasicNodeMaterial({ fog: false }), jets = fiery(new T.MeshBasicNodeMaterial({ fog: false })), heat = uniform(1);
   (dome.material as T.MeshBasicNodeMaterial).fragmentNode = Fn(() => vec4(heavens(), 1))();
   dome.renderOrder = -10; dome.frustumCulled = false;
-  paint.fragmentNode = plated(toward, { sunny, copies: true });
+  paint.fragmentNode = plated(toward, { sunny, copies: true, size: 1.7, power: heat });
   jets.fragmentNode = shine();
   const g = destroyer(), glow = jetGlow(), sign = named(toward, sunny);
   return {
-    dome, paint, hull: (turned) => { const s = new T.Group(), own = new T.MeshBasicNodeMaterial({ fog: false }); own.fragmentNode = shipPaint(toward, turned, sunny); s.add(new T.Mesh(g, own), new T.Mesh(glow, jets), sign()); return s; },
+    dome, paint, heat, hull: (turned) => { const s = new T.Group(), own = new T.MeshBasicNodeMaterial({ fog: false }); own.fragmentNode = shipPaint(toward, turned, sunny); s.add(new T.Mesh(g, own), new T.Mesh(glow, jets), sign()); return s; },
     hold: (t, { biome = 'tundra', high = 0.055, dust = 0.35, from = 0.9, blue = null, tall = 1 } = {}) => { empty.value.copy(blue ?? EMPTY); paintWorld(LOOKS[biome ?? 'tundra'] ?? LOOKS.tundra); clock.value = t; alt.value = high; nebula.value = dust; fires.value = 1; deck.value = 0; gone.value = from + t * 0.003; sun.value.set(toward.x, toward.y * tall, toward.z).applyAxisAngle(UP, -dome.rotation.y).normalize(); },
   };
 }
