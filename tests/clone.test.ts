@@ -1,8 +1,9 @@
 import { endless } from './endless';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CLONE, SHARED, SQUAD } from '../src/game/config';
 import { CloneRun, isGood, MEMORIES, type Memory } from '../src/game/clone';
 import { Rng } from '../src/game/rng';
+import { comment, hush, onCaption } from '../src/ui/voice';
 import { helpFor, nameOf, wakingOf, wokenAs } from '../src/ui/clone';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
@@ -132,6 +133,32 @@ describe('waking a clone', () => {
     expect(nameOf({ ...m, in: [true, true, true] })).not.toMatch(/_/);
     for (const id of MEMORIES) expect(nameOf({ ...m, id, fate: 'forgotten' }).length).toBeGreaterThan(4);
     expect(helpFor(run)).toBe('');
+  });
+
+  it.each([['reborn', (m: Memory) => isGood(m.id)], ['blank', () => false], ['knows', () => true]] as const)('has them say how they feel (%s) as the pod goes, and nothing more when it lands', (_, keep) => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', globalThis);
+    try {
+      const game = endless('recruit', 7);
+      const heard: { name: string; at: number }[] = [], events: string[] = [];
+      let went = 0;
+      const off = onCaption((c) => { if (c) heard.push({ name: c.name, at: game.seconds }); });
+      game.onEvent = (e) => { events.push(e); if (e === 'pod-away') went = game.seconds; comment(e, game); };
+      game.lock('reinforce');
+      const clone = game.clone!, step = clone.step.bind(clone), forget = !keep({ id: 'salute' } as Memory);
+      clone.step = () => { // a very quick hand
+        const m = clone.memory;
+        if (clone.twisting) { clone.grab(0); clone.turn(9); } else if (clone.open && m) { if (forget || !keep(m)) clone.forget(); else m.in.forEach((v, i) => { if (!v) { clone.grab(i); clone.turn(-m.rings[i]); clone.release(); } }); }
+        return step();
+      };
+      for (let i = 0; i < 60 * 40 && !events.includes('landed'); i++) { game.advance(SHARED.tickSeconds); vi.advanceTimersByTime(1000 / 60); }
+      off(); hush(true);
+      const theirs = heard.filter((h) => h.name === clone.fallen);
+      expect(events).toContain('landed');
+      expect(theirs).toHaveLength(1);
+      expect(theirs[0].at - went).toBeLessThan(0.5); // the ship may have to finish its sentence
+      expect(theirs[0].at).toBeLessThan(game.seconds - 4);
+    } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
   });
 
   it('is what the yellow Reinforce tile does, and the next copy has the next number', () => {

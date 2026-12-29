@@ -130,8 +130,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'landed': {
       const hated = game.landed!.grudges;
       if (hated.length) return say(by(hated.includes(pick!.diver) ? pick!.diver : hated[0]), 'turret');
-      const { fresh } = game.landed!;
-      if (fresh) return say(by(fresh.name), fresh.mind === 'fine' ? 'reborn' : fresh.mind);
+      if (game.landed!.fresh) return; // they talked all the way down
       if (pick?.correct && game.landed?.requestId === pick.requestId) {
         if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
         if (game.landed.dog) return say(by(pick.diver), game.landed.dog.good ? 'gooddog' : 'baddog');
@@ -161,6 +160,11 @@ export function comment(e: GameEvent, game: Game): void {
     case 'memory-bad': return say('ship', 'secret', Rank.Alert);
     case 'forgot-good': return say('ship', 'useful', Rank.Alert);
     case 'clone-done': return say('ship', { fine: 'woken', blank: 'patchy', knows: 'remembers' }[game.clone!.result.mind], Rank.Alert);
+    case 'pod-away': { // whoever is new talks on the way down: by the landing the next mini-game may have begun
+      if (!game.clone) return; // other pods go with this too
+      const { fallen, mind } = game.clone.result;
+      return say(by(fallen), mind === 'fine' ? 'reborn' : mind);
+    }
     // The packer only talks over the first box, and then not again until the pod is shut: with four boxes it got too much.
     case 'lid-on': return game.pack!.box ? undefined : say('crew', 'fits'); // after the ship has said what it is
     case 'bonk': return game.pack!.box ? undefined : say('crew', 'bonk', Rank.Alert);
