@@ -398,18 +398,25 @@ export const CLONE: Record<DifficultyId, { seconds: number; rings: number; memor
 
 /**
  * Packing the resupply: seconds before the pod leaves (Recruit has no clock), how many good jumps each of the
- * four boxes takes, seconds to go all the way down into a crouch, which part of that makes a good jump
- * in the first box (past it is too much), how many things too much throws out, and how long a shut lid waits for its latches.
+ * four boxes takes, seconds to go all the way down into a crouch, how many things too much of a crouch throws
+ * out, how long a shut lid waits for its latches, and the mission level that a practice is like.
  */
-export const PACK: Record<DifficultyId, { seconds: number; jumps: [number, number, number, number]; crouch: number; zone: [number, number]; spills: number; holds: number }> = {
-  recruit: { seconds: Infinity, jumps: [2, 2, 3, 3], crouch: 1.15, zone: [0.56, 0.8], spills: 1, holds: 3.5 },
-  standard: { seconds: 32, jumps: [2, 3, 3, 4], crouch: 1, zone: [0.59, 0.78], spills: 2, holds: 2.2 },
-  veteran: { seconds: 29, jumps: [2, 3, 4, 4], crouch: 0.8, zone: [0.615, 0.775], spills: 3, holds: 1.5 },
+export const PACK: Record<DifficultyId, { seconds: number; jumps: [number, number, number, number]; crouch: number; spills: number; holds: number; like: number }> = {
+  recruit: { seconds: Infinity, jumps: [2, 2, 3, 3], crouch: 1.15, spills: 1, holds: 3.5, like: 3 },
+  standard: { seconds: 35, jumps: [2, 3, 3, 4], crouch: 1, spills: 2, holds: 2.2, like: 6 },
+  veteran: { seconds: 33, jumps: [2, 3, 4, 4], crouch: 0.8, spills: 3, holds: 1.5, like: 10 },
 };
-/** How much of that good part is left in each box. It shrinks from both ends. */
-export const PACK_LEFT = [1, 0.87, 0.74, 0.6];
-/** And how far it drifts up and down from its place in each box, as a part of the whole crouch. Once up and down takes so many seconds. */
-export const PACK_DRIFT = { far: [0, 0.05, 0.09, 0.13], seconds: 1.5 };
+/**
+ * The green part of the crouch, that makes a good jump. `seconds` is how long you have to let go in the first box,
+ * on mission levels 1 to 10, and `middle` where that is in the crouch. In each box, `left` is how much of it there
+ * still is, and `far` how far it drifts from the middle, on level 1 and on level 10. A slow swing and a quick one
+ * together make that drift, each of them a bit different in every box, so that there is no rhythm to learn.
+ */
+export const GREEN = {
+  seconds: [0.26, 0.21, 0.17, 0.15, 0.14, 0.13, 0.12, 0.11, 0.105, 0.1], middle: 0.68,
+  left: [1, 0.86, 0.73, 0.6], far: [[0, 0.05, 0.08, 0.11], [0, 0.09, 0.13, 0.17]],
+  slow: [1.4, 1.9], quick: [0.75, 1], share: 0.55,
+} as const;
 
 /**
  * Charging the shield by bicycle: seconds until the grenade (Recruit has no clock), how many pushes a second
