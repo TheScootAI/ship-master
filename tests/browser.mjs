@@ -2326,9 +2326,9 @@ for (const [w, h, slips] of [[390, 763, 1240], [320, 568, 300]].filter(([w]) => 
   await page.waitForFunction(() => window.shift.run?.time > 1.8, null, { timeout: 60000 });
   await page.evaluate(() => { const { run } = window.shift; run.fire(); const step = run.step.bind(run); run.step = () => { for (const d of run.divers.slice(0, 2)) if (run.shot) Object.assign(d, { x: run.shot.x, y: run.shot.y }); return step(); }; }); // two of them stand right under it
   await page.waitForSelector('.slip.fined', { timeout: 60000 });
-  await wait(900);
-  await page.screenshot({ path: `${shots}fine-${w}x${h}.png` });
+  await wait(700);
   const cut = await page.evaluate(() => { const b = document.querySelector('.slip').getBoundingClientRect(), panel = document.querySelector('.tally').getBoundingClientRect(); return [(b.left < panel.left || b.right > panel.right || b.bottom > innerHeight) && 'off its panel', b.top < panel.top - 1 && `above its panel by ${panel.top - b.top}`, ...[...document.querySelectorAll('.slip li, .slip .sum')].map((l) => [l, ...l.children].some((c) => { const b = c.getBoundingClientRect(), p = document.querySelector('.slip').getBoundingClientRect(); return b.left < p.left + 3 || b.right > p.right - 3; }) && `cut: ${l.innerText}`)].filter(Boolean); });
+  await page.screenshot({ path: `${shots}fine-${w}x${h}.png` });
   assert.deepEqual(cut, []);
   const pay = await page.evaluate(() => window.shift.lastPay);
   assert.equal(pay.lines.at(-1).amount, -1000 * pay.killed);
