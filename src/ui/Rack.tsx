@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
-import { STRATAGEMS } from '../game/stratagems';
+import { STRATAGEMS, colorOf } from '../game/stratagems';
 import { iconFor, initials } from './icons';
 
 export interface RackHandle { step: (by: number) => void; lockCenter: () => void }
@@ -90,7 +90,7 @@ export function Rack({ ref, litId, kit, news, stamp, onLock }: Props) {
           const mark = stamp?.id === s.id ? ` stamp-${stamp.correct ? 'right' : 'wrong'}` : '';
           return (
             <button key={mark ? `${s.id}-${stamp!.n}` : s.id} type="button" data-id={s.id}
-              className={`tile ${s.beam}${i === center ? ' center' : ''}${litId === s.id ? ' lit' : ''}${mark}`}
+              className={`tile ${colorOf(s)}${i === center ? ' center' : ''}${litId === s.id ? ' lit' : ''}${mark}`}
               onClick={(e) => { if (e.detail === 0) pick(s.id); /* screen readers and switch controls */ }}>
               <span className="face">{icon ? <img src={icon} alt="" draggable={false} /> : <b>{initials(s)}</b>}{news?.includes(s.id) && <i className="new">New</i>}</span>
               <span className="name">{s.name.replace(/^(Orbital|EAT-17|MG-43|A\/MG-43|B-1|FX-12) /, '')}</span>

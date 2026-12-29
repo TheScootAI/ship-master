@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, codes, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// Add one of loading, restart, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, breaks, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
@@ -17,7 +17,7 @@ const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 // Drawing in 3D without a graphics chip is slow, and starves the real flicks the touch part times.
 // These parts run on the plain background, which also checks the game plays without 3D. The rest draw it all.
-const run3d = !['touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'shop'].includes(process.argv[2]);
+const run3d = !['touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'shop', 'colors'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -512,6 +512,30 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('limits'
   assert.deepEqual(page.errors, []);
   console.log(`ok  limits: ${jobs.length} jobs on ${level}, ${level === 'Recruit' ? 'none with a clock' : 'all with one'}`);
   await page.context().close();
+}
+
+// 2b2. The arrows, the light on the request and the key in the rack have the color of the stratagem's icon, everywhere.
+if (run('colors')) {
+  const page = await open(390, 763), TONES = { red: 'rgb(255, 106, 69)', blue: 'rgb(108, 192, 255)', green: 'rgb(124, 203, 102)', yellow: 'rgb(244, 222, 85)' }, tone = (s) => TONES[s.pod ?? s.beam];
+  await page.locator('[data-codes]').tap();
+  await page.waitForSelector('.sheet.codes');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.shelf .code')].map((c) => getComputedStyle(c.querySelector('.glyph')).color)), data.map(tone));
+  await page.screenshot({ path: `${shots}colors-codes.png` });
+  await page.locator('.go').tap();
+  await page.begin('Standard');
+  await page.waitForSelector('.readout .arrows');
+  for (const s of data) {
+    await page.evaluate((id) => { const { active } = window.shift; active.stratagemId = id; active.entered = []; }, s.id);
+    await page.locator(`.key.${s.code[0]}`).tap();
+    await page.waitForFunction((n) => document.querySelectorAll('.readout .arrows span').length === n && document.querySelectorAll('.readout .in').length === 1, s.code.length);
+    const [chip, bar, into, key] = await page.evaluate((id) => [getComputedStyle(document.querySelector('.chip .glyph')).color, getComputedStyle(document.querySelector('.chip'), '::after').backgroundColor, getComputedStyle(document.querySelector('.readout .in')).backgroundColor, document.querySelector(`.tile[data-id=${id}]`)?.className ?? ''], s.id);
+    assert.deepEqual([chip, bar, into], [tone(s), tone(s), tone(s)], s.name);
+    if (key) assert.match(key, new RegExp(`\\b${s.pod ?? s.beam}\\b`), s.name);
+    if (['resupply', 'mines', 'machinegun', 'laser'].includes(s.id)) { await page.evaluate((id) => document.querySelector(`.tile[data-id=${id}]`)?.scrollIntoView({ inline: 'center', behavior: 'instant' }), s.id); await wait(300); await page.screenshot({ path: `${shots}colors-${s.id}.png` }); }
+  }
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+  console.log(`ok  colors: the arrows of all ${data.length} stratagems have the color of their icon, on the Codes screen and on the bridge`);
 }
 
 // 2c. The Codes screen: it scrolls by touch without starting anything, a tap plays a mini-game, and afterwards the shift goes on.
