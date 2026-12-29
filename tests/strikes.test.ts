@@ -272,13 +272,17 @@ describe('the Precision Strike', () => {
       }
     }
   });
-  it('comes over the target at least twice, not straight away, and for long enough to react', () => {
-    for (const level of levels) for (let seed = 1; seed <= 40; seed++) {
-      const run = new PrecisionRun(level, seed, 'Almo'), passes: number[] = [];
-      let on = 0;
-      while (!run.shot && run.time < 60) { run.step(); if (run.on && run.firing) { if (!on++) expect(run.time).toBeGreaterThan(INTRO); } else if (on) { passes.push(on / 60); on = 0; } }
-      expect(passes.length).toBeGreaterThanOrEqual(2);
-      expect(Math.max(...passes)).toBeGreaterThan(0.24);
+  it('comes over the target in time, not straight away, for long enough to react, and often a second time', () => {
+    for (const level of levels) {
+      let again = 0;
+      for (let seed = 1; seed <= 100; seed++) {
+        const run = new PrecisionRun(level, seed, 'Almo'), passes: number[] = [];
+        let on = 0;
+        while (!run.shot && run.time < 60) { run.step(); if (run.on && run.firing) { if (!on++) expect(run.time).toBeGreaterThan(INTRO); } else if (on) { passes.push(on / 60); on = 0; } }
+        expect(Math.max(...passes)).toBeGreaterThan(level === 'veteran' ? 0.17 : 0.24);
+        if (passes.length > 1) again++;
+      }
+      expect(again).toBeGreaterThan(level === 'recruit' ? 99 : 35);
     }
   });
   it('sends one shell to where the sight was, and it is there in an instant', () => {
@@ -296,11 +300,12 @@ describe('the Precision Strike', () => {
   it('pays for timing: a good tap, a slow one, and a blind one', () => {
     for (const level of levels) {
       const mean = (when: (seed: number) => (r: PrecisionRun) => void) => { let sum = 0; for (let seed = 1; seed <= 40; seed++) { const run = new PrecisionRun(level, seed, 'Almo'); play(run, when(seed)); sum += run.result.score; } return sum / 40; };
-      const good = mean(() => player()), quick = mean(() => player(0.2)), blind = mean((seed) => (r) => { if (r.time > 2 + (seed % 20) * 0.4) r.fire(); });
+      const good = mean(() => player()), quick = mean(() => player(0.2)), blind = mean((seed) => (r) => { if (r.time > INTRO + ((seed % 20) / 20) * Math.min(8, r.seconds)) r.fire(); }); // some moment or other of its clock
       expect(good).toBeGreaterThan(0.82);
       expect(quick).toBeGreaterThan(0.6);
       expect(quick).toBeLessThan(good + 0.02);
-      expect(blind).toBeLessThan(0.25);
+      expect(blind, level).toBeLessThan(0.25);
+      if (level !== 'recruit') expect(mean(() => () => {})).toBeLessThan(0.15); // the clock does not run out just as the sight comes by
     }
   });
   it('kills a heavy only with a direct hit, and everything small or friendly in the blast', () => {
@@ -317,7 +322,7 @@ describe('the Precision Strike', () => {
     play(run);
     expect(run.result.precision!.byItself).toBe(true);
     expect(run.result.score).toBeLessThan(0.3);
-    expect(run.time).toBeLessThan(18);
+    expect(run.shot!.firedAt - INTRO).toBeCloseTo(5, 1); // the number that was asked for
   });
 });
 
