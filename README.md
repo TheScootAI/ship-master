@@ -75,6 +75,7 @@ Eagle Rearm (yellow) is reloading an Eagle. The crane carries it in empty, and i
 - `src/game` is the game itself: plain TypeScript, seeded, fixed time step, no browser code.
 - `src/game/config.ts` holds every tuning number.
 - `src/data/stratagems.json` holds the stratagems. Adding one needs no code.
+- What the squad says on the way home is `HOME` in `src/ui/lines.ts`. One diver tells about each stratagem (`STORIES` in `src/game/lift.ts`), so a new one needs a place there and a `got...` line for that diver.
 - `Game.MINIGAMES` in `src/game/game.ts` lists the mini-games by the `minigame` of their stratagem. One line there opens it on a call and makes it playable on the Codes screen (`src/ui/Codes.tsx`). The line for its result goes in `outcome` there, and a game without a code goes in `BONUS`.
 - `src/scene` draws the bridge and the battlefield with three.js on WebGPU, or WebGL 2 where a browser has no WebGPU. Without 3D graphics the game still plays, minus the mini-game.
 - `src/icons` holds the icons, found by the file name in the data. Replace a file to replace an icon.
