@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { Fn, float, mix, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mottle } from './daylight';
 import { MOUTH } from './destroyer';
-import { fiery, orbit, plated } from './drop';
+import { fiery, orbit, plated } from './heavens';
 import { Pelican } from './pelican';
 import { smooth } from './planet';
 

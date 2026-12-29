@@ -1,15 +1,19 @@
 import * as T from 'three/webgpu';
-import { Fn, atan, attribute, cameraPosition, float, fwidth, instanceColor, mix, normalWorld, positionGeometry, positionLocal, positionView, positionWorld, rand, smoothstep, step, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, cameraPosition, float, instanceColor, mix, normalWorld, positionLocal, positionView, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
 import { LANDING } from '../game/squad';
-import { mottle } from './daylight';
-import { orbital } from './skytex';
-import { JETS, SLOTS, destroyer, nameplate } from './destroyer';
-import { SHIP } from '../game/squad';
+import { SLOTS, destroyer } from './destroyer';
+import { EMPTY, SUN_SHIP, TURN, alt, clock, deck, dim, empty, fiery, fires, gone, heavens, jetGlow, named, nebula, noise, paintWorld, plated, shine, shipPaint, sun, world } from './heavens';
+import { Comet, flap, lid, podShape } from './hellpod';
 import { bar, block, join, tube, type Skin } from './pelican';
-import { LOOKS, smooth, type Look } from './planet';
-import { crowd, faced, inSun, plating, sunlit, unshut, type Crowd, type Sunlit } from './plating';
+import { LOOKS, smooth } from './planet';
+import { cumuli } from './skytex';
+
+type Float = T.Node<'float'>;
+type Vec2 = T.Node<'vec2'>;
+type Vec3 = T.Node<'vec3'>;
+const lerp = T.MathUtils.lerp;
 
 /**
  * The squad goes down: four hellpods leave the ship, burn through the sky,
@@ -21,167 +25,6 @@ import { crowd, faced, inSun, plating, sunlit, unshut, type Crowd, type Sunlit }
 export const SHOTS = { ship: 1.9, burn: 4.75, brake: 9.4, fins: 10.9, hit: 12.9, dark: 13.7, end: 14.1 };
 /** When each of the four pods leaves the ship. */
 export const LEAVES = [2.7, 2.92, 3.1, 3.34];
-
-type Float = T.Node<'float'>;
-type Vec2 = T.Node<'vec2'>;
-type Vec3 = T.Node<'vec3'>;
-const lerp = T.MathUtils.lerp;
-const noise = (at: Vec2) => texture(mottle, at);
-/** Added to what is behind it, and with alpha also covering it: fire and smoke in one. */
-export const fiery = (m: T.MeshBasicNodeMaterial) => Object.assign(m, { transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor });
-const linear = ([r, g, b]: readonly number[], k = 1) => { const c = new T.Color().setRGB(r / 255, g / 255, b / 255, T.SRGBColorSpace); return new T.Vector3(c.r * k, c.g * k, c.b * k); };
-
-/** What the planet looks like, for every material in here. */
-const world = { low: uniform(new T.Vector3()), high: uniform(new T.Vector3()), cloud: uniform(new T.Vector3()), air: uniform(new T.Vector3()), clouds: uniform(1), lava: uniform(0) };
-/** How high we are, in planets; which way the sun is; how far the ground has gone by; and how bright the dust in space is. */
-const alt = uniform(0.1), sun = uniform(new T.Vector3(0, 0.1, -1)), gone = uniform(0), nebula = uniform(0), fires = uniform(1), clock = uniform(0), deck = uniform(0), dim = uniform(1);
-/** What space looks like where there is nothing. */
-const EMPTY = new T.Vector3(0.0025, 0.0035, 0.005), empty = uniform(EMPTY.clone());
-const UP = new T.Vector3(0, 1, 0), SUN_SHIP = new T.Vector3(-0.5, 0.62, 0.6).normalize();
-/** How the ship hangs in the first shot. */
-const TURN = new T.Euler(0.2, -0.98, 0.07, 'YXZ');
-
-/** Space, the planet's edge and its ground, all worked out from the way you look. */
-const heavens = Fn(() => {
-  const d = positionLocal.normalize(), up = alt.add(1), sky = (at: Vec2) => texture(orbital, at);
-  const b = d.y.negate().mul(up), miss = up.mul(up).sub(b.mul(b)).max(0).sqrt(), ahead = step(0, b);
-  const near = mix(up, miss, ahead), blur = fwidth(near).max(0.00005), inside = smoothstep(blur, blur.negate(), near.sub(1));
-  // Stars: very many faint ones, a few bright ones, blue and gold. They crowd in a band with dark lanes of dust in it.
-  const at = vec2(atan(d.x, d.z.negate()), d.y.asin());
-  const lane = at.y.sub(at.x.mul(0.55)).add(noise(at.mul(0.35)).r.sub(0.5).mul(0.7)).sub(0.18), band = lane.mul(lane).mul(-5.5).exp(), murk = noise(at.mul(0.9).add(0.13)).r.mul(0.5).add(noise(at.mul(2.7)).g.mul(0.3)).add(noise(at.mul(8.3)).r.mul(0.2)), lit = smoothstep(0.62, 0.34, murk);
-  const stars = (many: number, size: number, power: number) => {
-    const q = at.mul(many), cell = q.floor(), off = vec2(rand(cell), rand(cell.add(71.3))).sub(0.5).mul(0.8), much = rand(cell.add(19.7)).pow(power), big = much.mul(0.75).add(0.45).mul(size);
-    return mix(vec3(1, 0.8, 0.58), vec3(0.72, 0.86, 1.1), rand(cell.add(5.1))).mul(smoothstep(big, 0, q.fract().sub(0.5).sub(off).length()).pow(2)).mul(much);
-  };
-  const seen = deck.mul(1.6).oneMinus().max(0).mul(band.mul(lit).mul(0.9).add(0.45));
-  const space = vec3(empty).add(stars(27, 0.07, 9).mul(4.5).add(stars(74, 0.115, 4.5).mul(0.9)).add(stars(150, 0.24, 2.2).mul(0.22).mul(band.mul(lit).add(0.25))).mul(seen))
-    .add(mix(vec3(0.034, 0.036, 0.05), world.air, 0.08).add(vec3(0.03, 0.016, 0.004).mul(noise(at.mul(1.7).add(0.6)).g)).mul(band).mul(lit.mul(0.9).add(0.1)).mul(nebula));
-  const toSun = d.dot(sun).max(0);
-  // The ground, and which way the light comes in over it.
-  const t = b.sub(float(1).sub(miss.mul(miss)).max(0).sqrt()), p = d.mul(t), n = vec3(p.x, p.y.add(up), p.z), slant = n.dot(d.negate()).max(0), high = n.dot(sun), way = vec2(sun.x, sun.z).div(sun.y.max(0.32)), s = n.xz.mul(1.25).add(vec2(0.31, gone.mul(0.72)));
-  const day = smoothstep(-0.1, 0.42, high), low = smoothstep(0.26, -0.02, high), beam = mix(vec3(1.06, 1.02, 0.96), vec3(1.25, 0.56, 0.2), low.pow(1.6)).mul(day);
-  // Clouds: the weather, and smaller lumps that eat into it. They are lit from the side, and lie dark on the ground beside them.
-  const turn = (q: Vec2) => vec2(q.x.mul(0.8).sub(q.y.mul(0.6)), q.x.mul(0.6).add(q.y.mul(0.8)));
-  const cover = (q: Vec2) => { const big = sky(q).x, small = sky(turn(q).mul(5.3).add(0.21)).x; return big.mul(0.62).add(small.sub(0.22).mul(0.62).mul(smoothstep(0, 0.16, big))); };
-  const c0 = cover(s), c1 = cover(s.add(way.mul(0.0024))), c2 = cover(s.add(way.mul(0.0062))), f0 = sky(s.mul(19)).x, wisp = f0.sub(0.25).mul(0.34).add(noise(s.mul(61)).g.sub(0.5).mul(0.1));
-  const thick = smoothstep(0.03, 0.6, c0.add(wisp.mul(smoothstep(0.02, 0.2, c0)))).mul(world.clouds), shaped = c0.sub(c1).mul(1.15).add(f0.sub(sky(s.add(way.mul(0.0009)).mul(19)).x).mul(0.55)).add(c0.mul(0.2)).add(f0.mul(0.2)).add(0.24).clamp(0.12, 1.1);
-  // Land and sea. Without any air there are craters instead.
-  const bare = smoothstep(0.05, 0, world.clouds), lie = (q: Vec2) => { const l = sky(q.mul(1.31).add(0.44)), k = sky(turn(q).mul(5.3)); return mix(l.z.mul(0.84).add(k.z.mul(0.16)), sky(q.mul(1.7)).w.mul(0.7).add(sky(turn(q).mul(4.9)).w.mul(0.3)), bare); };
-  const land = lie(s), fall = land.sub(lie(s.add(way.mul(0.0032)))), dry = smoothstep(0.44, 0.56, land), relief = fall.mul(mix(float(7), float(5), bare)).mul(dry.mul(0.8).add(0.2)).add(1).clamp(0.25, 1.9);
-  const soil = mix(world.high.mul(noise(s.mul(6.1)).r.mul(0.9).add(0.55)).mul(smoothstep(0.52, 0.86, land).mul(0.5).add(0.8)), world.high.mul(land.mul(1.5).add(0.25)), bare), ground = mix(world.low.mul(1.35), soil.mul(1.1), dry);
-  const glint = d.negate().add(sun).normalize().dot(n).max(0).pow(90).mul(dry.oneMinus()).mul(world.lava.oneMinus()).mul(bare.oneMinus());
-  const shadow = smoothstep(0.06, 0.4, c2).mul(world.clouds).mul(0.66).oneMinus(), under = world.air.mul(0.2).mul(day);
-  const below = ground.mul(beam.mul(relief).mul(shadow).mul(1.25).add(under)).add(beam.mul(glint).mul(shadow).mul(0.5));
-  const above = world.cloud.mul(beam.mul(shaped).mul(1.7).add(world.air.mul(0.24).mul(day)));
-  const lava = world.low.mul(dry.oneMinus().mul(world.lava)).mul(noise(s.mul(17)).r.mul(3).sub(0.4).max(0)).mul(1.6);
-  // People and the war: towns that light up after dark, and whole fronts on fire, in clusters, some of it seen through the clouds.
-  const veil = thick.mul(0.85).oneMinus(), towns = sky(s.mul(3.7).add(0.27)).y, ruin = sky(turn(s).mul(5.3).add(0.55)).y, dark = smoothstep(0.24, -0.02, high);
-  const front = smoothstep(0.56, 0.7, noise(s.mul(1.15).add(0.62)).r.mul(0.65).add(noise(s.mul(4.3)).g.mul(0.35))), beat = noise(vec2(clock.mul(0.35), 0.4).add(s.mul(9))).r.mul(1.7).add(0.1), blaze = ruin.pow(1.2).mul(front).mul(beat);
-  const lamps = vec3(2.6, 1.4, 0.55).mul(towns.pow(1.6)).mul(dark).mul(veil).add(vec3(3.4, 0.72, 0.09).mul(blaze).add(vec3(2.4, 1.7, 0.8).mul(blaze.pow(3))).mul(dark.mul(0.75).add(0.4)).mul(veil.mul(0.8).add(0.2))).mul(fires);
-  // Air: thin overhead and thick at the edge, blue-white by day and red where the sun goes down.
-  const depth = float(1).sub(float(-0.06).div(slant.add(0.02)).exp()), dusk = mix(world.air.mul(1.25).add(0.05), vec3(0.85, 0.34, 0.13), low.mul(0.5)).mul(day), haze = depth.mul(0.93).clamp(0, 1);
-  // Low over the clouds they are a sea of white, far too fine to see from orbit.
-  const s2 = turn(s), glow = toSun.pow(6).mul(0.9).add(0.55), sea1 = noise(s2.mul(29)).r.mul(0.5).add(noise(s2.mul(vec2(71, 90))).g.mul(0.3)).add(noise(s2.mul(190)).r.mul(0.2)), foam = mix(world.air.mul(0.42).add(0.05), vec3(0.95, 0.95, 0.96), smoothstep(0.3, 0.72, sea1)).mul(glow.mul(0.6).add(0.25));
-  const orbiting = mix(mix(below, above, thick.mul(0.94)).add(lava.mul(veil)), dusk, haze).add(lamps.mul(haze.oneMinus())), low1 = mix(foam, world.air.mul(glow).mul(1.5), slant.mul(-4.2).exp().mul(0.92).clamp(0, 1));
-  // The rim: a white line on the ground, then the color of this air, fading fast into black.
-  const off = near.sub(1).max(0).add(d.y.max(0).mul(0.034)), edge = d.mul(b).add(vec3(0, up, 0)).normalize().dot(sun), round = smoothstep(-0.16, 0.3, edge), tint = mix(vec3(1.5, 0.45, 0.1), mix(world.air, vec3(1), 0.45).mul(1.7), smoothstep(-0.05, 0.34, edge)), thin = mix(float(0.0062), float(0.016), deck);
-  const rim = tint.mul(off.div(thin.mul(-0.32)).exp()).mul(0.8).add(world.air.mul(off.div(thin.negate()).exp()).mul(1.5)).add(world.air.mul(off.div(thin.mul(-3.4)).exp()).mul(0.2)).mul(round.mul(toSun.pow(3).mul(1.1).add(0.75))).mul(smoothstep(0.02, 0.12, world.air.length()));
-  return mix(space.mul(off.div(thin.negate()).exp().oneMinus().max(0.05)), mix(orbiting, low1, deck), inside).add(rim.mul(inside.oneMinus()));
-});
-
-/** How a painted thing is lit. `sunny` is how strong the sun is, `fire` how much light comes from flames under it, `size` how much of it one picture of plating covers, and `bump` how deep that is. `turned` is where the sun is as the thing itself sees it. */
-interface Plated { fire?: Float | number; sunny?: number; size?: number; bump?: number; near?: Crowd; shade?: Sunlit; at?: Vec3; copies?: boolean }
-/** The ship, the pods, and what stands on the ground: painted plate in hard light, with the planet's shine from below and next to nothing from above. */
-export const plated = (toward: T.Vector3, { fire = 0, sunny = 1, size = 2.6, bump = 1, near, shade, at = positionLocal, copies = false }: Plated = {}) => Fn(() => {
-  const skin = attribute<'vec4'>('skin', 'vec4'), face = faced(), light = vec3(toward.x, toward.y, toward.z), eye = cameraPosition.sub(positionWorld).normalize();
-  const k = plating(size, copies ? 0 : smoothstep(0.2, 0.1, skin.r.sub(skin.b)).mul(bump).mul(0.62)) /* narrow painted edges stay flat */, n = copies ? normalWorld : k.normal, glow = smoothstep(1.2, 1.6, skin.a), gloss = skin.a.min(1);
-  // Paint: sheets of it that aged apart, then plate by plate, then streaks and soot that run along, and bare metal on the edges.
-  const sheet = noise(face.div(size * 3.1)).r, grime = noise(face.div(size).mul(vec2(0.55, 2.6)).add(0.3)).g, drip = noise(face.div(size).mul(vec2(3.7, 0.42))).r, speck = noise(face.div(size * 0.11)).g;
-  const age = smoothstep(0.34, 0.66, sheet).mul(0.42).add(0.78), soot = smoothstep(0.46, 0.7, grime.mul(0.6).add(drip.mul(0.4))).mul(0.5).oneMinus();
-  const chips = smoothstep(0.68, 0.84, k.tone.add(speck.sub(0.5).mul(0.3))).mul(gloss), coat = mix(skin.rgb.mul(k.tone.mul(1.25).add(0.12)).mul(age).mul(soot).mul(speck.mul(0.3).add(0.85)), vec3(0.3, 0.31, 0.33), chips.mul(0.35));
-  const open = near ? unshut(near) : float(1), gap = open.mul(k.open), lit = shade ? inSun(shade, at) : float(1);
-  const key = n.dot(light).max(0).mul(smoothstep(0, 0.06, normalWorld.dot(light))).mul(lit), below = n.y.mul(-0.5).add(0.5), hot = vec3(3.2, 1.15, 0.28).mul(fire);
-  const lamp = vec3(3.7, 3.5, 3.2).mul(sunny).mul(key).add(world.air.mul(below.pow(1.6)).mul(1.15).mul(gap)).add(vec3(0.02, 0.025, 0.036).mul(gap)).add(hot.mul(below).mul(gap));
-  // What a satin coat mirrors: a black sky, the bright edge of the planet, and its ground.
-  const back = eye.negate().reflect(n), rim = n.dot(eye).max(0).oneMinus().pow(5), mirror = world.air.mul(smoothstep(0.32, -0.12, back.y)).mul(1.1).add(hot.mul(smoothstep(0.2, -0.6, back.y)).mul(0.35)), rough = k.tone.mul(0.7).add(speck.mul(0.5));
-  const shine = vec3(4.2 * sunny).mul(n.dot(light.add(eye).normalize()).max(0).pow(mix(float(70), float(16), rough.clamp(0, 1)))).mul(key.min(1)).mul(gloss).mul(rough.oneMinus().max(0.15)).mul(0.55);
-  return vec4(mix(coat.mul(lamp).add(shine).add(mirror.mul(rim.mul(0.7).add(0.05)).mul(gloss).mul(gap)), skin.rgb.mul(skin.a), glow), 1);
-})();
-const crowded = (() => { let k: Crowd | null = null; return () => k ??= crowd([destroyer()], 0.085); })();
-const suns = new Map<string, Sunlit>();
-/** Your ship's paint, for a sun and a way the ship is turned: its shadows are worked out once, and they stay as long as it does not turn. */
-export function shipPaint(toward: T.Vector3, turned = new T.Euler(), sunny = 1): T.Node<'vec4'> {
-  const own = toward.clone().applyQuaternion(new T.Quaternion().setFromEuler(turned).invert()).normalize(), key = own.toArray().map((v) => v.toFixed(3)).join();
-  if (!suns.has(key)) suns.set(key, sunlit(destroyer(), own, 1536));
-  return plated(toward, { sunny, near: crowded(), shade: suns.get(key), at: positionGeometry });
-}
-
-/** What changes from pod to pod: how hot it is, how fast its fire runs, and a number of its own. */
-interface Heat { heat: T.UniformNode<'float', number>; seed: number }
-
-/** A pod in the fire: too bright for anything but its shape. */
-function glowing({ heat, seed }: Heat): T.MeshBasicNodeMaterial {
-  const m = new T.MeshBasicNodeMaterial();
-  m.fragmentNode = Fn(() => {
-    const p = positionLocal, way = p.xz.div(p.xz.length().max(0.001)), eye = cameraPosition.sub(positionWorld).normalize(), edge = normalWorld.dot(eye).abs().oneMinus();
-    const run = time.mul(1.7), streak = noise(vec2(way.x.mul(0.3).add(seed), way.y.mul(0.3).add(p.y.mul(0.035)).sub(run))).r.mul(0.6).add(noise(vec2(way.y.mul(0.75).add(seed), way.x.mul(0.75).add(p.y.mul(0.06)).sub(run.mul(1.4)))).g.mul(0.4));
-    const hot = smoothstep(0.3, 0.68, streak), up = p.y.div(2.35);
-    const body = mix(vec3(0.19, 0.05, 0.004), vec3(0.72, 0.29, 0.035), hot).mul(up.mul(-0.35).add(1.1));
-    const lip = smoothstep(0.93, 0.985, up.add(noise(way.mul(0.4).add(seed)).r.sub(0.5).mul(0.05)));
-    return vec4(mix(body.add(vec3(1.25, 0.56, 0.14).mul(edge.pow(2.4))).add(vec3(0.95, 0.42, 0.1).mul(up.mul(-6).exp())), vec3(0.16, 0.05, 0.01), lip.mul(0.75)).mul(heat.mul(0.55).add(0.6)), 1);
-  })();
-  return m;
-}
-
-/** The fire that runs back from it, many pods long. Across its card from -1 to 1, and up from the nose. */
-function trail({ heat, seed }: Heat, long: number, wide: number): T.MeshBasicNodeMaterial {
-  const m = fiery(new T.MeshBasicNodeMaterial());
-  m.fragmentNode = Fn(() => {
-    const x = uv().x.mul(2).sub(1).mul(wide), y = uv().y.mul(long), run = time.mul(2.1), far = uv().y;
-    const sway = noise(vec2(seed, y.mul(0.022).sub(run.mul(0.35)))).g.sub(0.5).mul(far.mul(2.4).min(1)).mul(0.9);
-    const u = x.sub(sway), wake = mix(float(0.56), float(1.05), smoothstep(0, 6, y)).mul(far.mul(-0.55).add(1)), a = u.abs().div(wake);
-    const n1 = noise(vec2(u.mul(0.19).add(seed), y.mul(0.018).sub(run.mul(0.6)))).r, n2 = noise(vec2(u.mul(0.47).add(seed * 3), y.mul(0.034).sub(run))).g, n3 = noise(vec2(u.mul(1.1), y.mul(0.09).sub(run.mul(1.5)))).r;
-    const lick = n1.mul(0.45).add(n2.mul(0.35)).add(n3.mul(0.2)), body = smoothstep(1, 0.15, a.add(lick.sub(0.5).mul(0.9)));
-    const start = smoothstep(0.35, 1.3, y), fade = far.oneMinus().pow(mix(float(3.4), float(1.25), heat));
-    const flame = body.mul(smoothstep(far.mul(0.26).add(0.26), far.mul(0.2).add(0.6), lick)).mul(fade), knots = smoothstep(0.66, 0.78, n2.mul(0.7).add(n3.mul(0.3))).mul(body).mul(fade.pow(0.6));
-    const fire = mix(vec3(0.55, 0.07, 0.006), vec3(1.5, 0.52, 0.075), smoothstep(0.12, 0.8, flame)).mul(flame), sheath = body.mul(fade).mul(0.22);
-    const white = vec3(0.75, 0.5, 0.36).mul(body).mul(y.mul(-0.16).exp()).mul(n1.mul(0.7).add(0.25)); // what is left of it when it cools
-    const color = fire.mul(heat.mul(1.1).add(0.08)).add(vec3(2.2, 0.8, 0.13).mul(knots).mul(heat.add(0.1))).add(vec3(0.3, 0.042, 0.006).mul(sheath).mul(heat)).add(white.mul(heat.oneMinus()).mul(0.5));
-    return vec4(color.mul(start), flame.mul(0.5).add(sheath).add(white.r.mul(heat.oneMinus()).mul(0.4)).mul(start).clamp(0, 0.9));
-  })();
-  return m;
-}
-
-/** The glow around it, hugging its shape. */
-function aura({ heat }: Heat): T.MeshBasicNodeMaterial {
-  const m = fiery(new T.MeshBasicNodeMaterial());
-  m.fragmentNode = Fn(() => {
-    const q = uv().sub(0.5).mul(vec2(4, 6)), y = q.y.clamp(-0.5, 1.4), w = smoothstep(-1.05, 0.2, q.y).mul(0.52), off = vec2(q.x.abs().sub(w).max(0), q.y.sub(y)).length();
-    const rim = off.mul(-5.5).exp().add(off.mul(-2.6).exp().mul(0.13)).mul(smoothstep(1, 0.72, uv().sub(0.5).length().mul(2)));
-    return vec4(vec3(1.35, 0.44, 0.075).mul(rim).mul(heat.mul(0.6).add(0.25)), rim.mul(0.12));
-  })();
-  return m;
-}
-
-/** Sides of a hellpod: a blunt drum on top that runs down into a point. */
-const shell = () => {
-  const g = new T.LatheGeometry([[0, 0], [0.13, 0.06], [0.28, 0.32], [0.42, 0.8], [0.51, 1.35], [0.545, 1.8], [0.52, 2.28], [0.47, 2.35], [0, 2.3]].map(([x, y]) => new T.Vector2(x, y)), 10).toNonIndexed();
-  g.computeVertexNormals();
-  return g;
-};
-
-class Comet {
-  readonly group = new T.Group();
-  readonly heat = uniform(1);
-  constructor(seed: number, geometry: T.BufferGeometry, long: number) {
-    const own = { heat: this.heat, seed: seed * 0.37 };
-    const tail = new T.Mesh(new T.PlaneGeometry(2.8, long).translate(0, long / 2 + 0.2, -0.1), trail(own, long, 1.4)), glow = new T.Mesh(new T.PlaneGeometry(4, 6).translate(0, 0.95, 0.05), aura(own));
-    const body = new T.Mesh(geometry, glowing(own));
-    body.rotation.y = seed * 1.3; tail.renderOrder = 2; glow.renderOrder = 3; body.renderOrder = 1;
-    tail.frustumCulled = glow.frustumCulled = false;
-    this.group.add(body, tail, glow);
-  }
-}
 
 // The landing zone.
 const SIZE = 1700, INNER = 190;
@@ -212,17 +55,6 @@ const soil = Fn(() => {
   const lit = base.mul(vec3(1.75, 1.45, 1.15).mul(key).mul(lumps).add(world.air.mul(lumps.mul(0.3).add(0.1))).add(0.02).add(hot.mul(lumps))).add(lava);
   return vec4(mix(lit, world.air.mul(0.2).add(0.006), positionView.length().mul(-0.00135).exp().oneMinus()), 1);
 });
-
-const IRON: Skin = [0.055, 0.056, 0.06, 0.35], EDGE: Skin = [0.14, 0.14, 0.145, 0.6], BRASS: Skin = [0.5, 0.33, 0.03, 0.3], HOT: Skin = [1, 0.36, 0.07, 4];
-/** A pod from above, where the divers never see it: a six-sided lid with a hatch wheel on it. 0 is its middle. */
-const lid = () => join([
-  tube(IRON, 1.02, 0.7, [0, -0.35, 0], 'y', 1.08, 6), tube(EDGE, 1.1, 0.1, [0, 0.03, 0], 'y', 1.02, 6), tube(IRON, 0.9, 0.12, [0, 0.1, 0], 'y', 0.82, 6), tube(EDGE, 0.55, 0.1, [0, 0.19, 0], 'y', 0.5, 20), tube(IRON, 0.43, 0.12, [0, 0.21, 0], 'y', 0.42, 20), tube(BRASS, 0.17, 0.1, [0, 0.27, 0], 'y', 0.14, 6),
-  ...[0, 1, 2].map((i) => { const a = (i * Math.PI) / 3 + 0.3; return bar(EDGE, [Math.cos(a) * 0.4, 0.29, Math.sin(a) * 0.4], [-Math.cos(a) * 0.4, 0.29, -Math.sin(a) * 0.4], 0.05); }),
-  ...[0, 1, 2, 3, 4, 5].flatMap((i) => { const a = (i * Math.PI) / 3 + Math.PI / 6; return [tube(EDGE, 0.055, 0.06, [Math.sin(a) * 0.74, 0.18, Math.cos(a) * 0.74], 'y', 0.055, 6), block(BRASS, [0.2, 0.03, 0.05], [Math.sin(a) * 0.9, 0.085, Math.cos(a) * 0.9], { cut: 0, turn: [0, a, 0] })]; }),
-  tube(IRON, 0.96, 2.2, [0, -1.8, 0], 'y', 1.02, 6),
-]);
-/** One air brake, lying along +z from its hinge. */
-const flap = () => join([block(IRON, [0.62, 0.2, 1.05], [0, 0, 0.5], { front: [1.15, 1], cut: 0.05 }), block(EDGE, [0.5, 0.05, 0.8], [0, 0.12, 0.5], { cut: 0.02 }), block(IRON, [0.3, 0.3, 0.34], [0, 0.02, 0]), block(BRASS, [0.62, 0.03, 0.08], [0, 0.155, 0.78], { cut: 0 }), ...[-0.18, 0.18].flatMap((x) => [tube(EDGE, 0.1, 0.24, [x, 0.02, 1.08], 'z', 0.13, 8), tube(HOT, 0.09, 0.03, [x, 0.02, 1.2], 'z', 0.09, 8)])]);
 
 /** Light and smoke that stream past a falling pod, from the middle of a round card. */
 function rays(seed: number, brake: T.UniformNode<'float', number>): T.MeshBasicNodeMaterial {
@@ -267,27 +99,31 @@ function rag(seed: number, color: Vec3, much: Float): T.MeshBasicNodeMaterial {
   return m;
 }
 
-/** A bank of tall white cloud, painted puff by puff with the light from the upper right. */
-function cumulus(seed: number): T.CanvasTexture {
-  const W = 1024, H = 512, c = document.createElement('canvas'), g = c.getContext('2d')!, r = new Rng(seed);
-  c.width = W; c.height = H;
-  // Big round towers, each covered in small puffs that are lit by where on it they sit.
-  const towers = Array.from({ length: 46 }, (_, i) => { const x = 0.12 + 0.76 * r.next(), crown = Math.sin(x * Math.PI) ** 0.8, up = i / 46; return { x: x * W, y: H * (1 - (0.72 * crown * (1 - up * 0.85) + 0.05) + r.next() * 0.1), s: 46 + r.next() * 52 * crown + 14 }; });
-  for (const t of towers) for (let i = 0; i < 95; i++) {
-    const a = r.next() * 6.283, far = Math.sqrt(r.next()), nx = Math.cos(a) * far, ny = Math.sin(a) * far, x = t.x + nx * t.s, y = t.y + ny * t.s * 0.85, s = t.s * (0.13 + 0.2 * r.next());
-    if (y > H + 30) continue;
-    const lit = Math.max(0, nx * 0.42 - ny * 0.66 + Math.sqrt(1 - far * far) * 0.42), v = (k: number, b = 0) => Math.round(255 * Math.min(1, (0.36 + 0.68 * lit) * k + b));
-    const p = g.createRadialGradient(x + s * 0.34, y - s * 0.46, s * 0.04, x, y, s);
-    p.addColorStop(0, `rgba(${v(1.12)},${v(1.12)},${v(1.12)},.9)`); p.addColorStop(0.5, `rgba(${v(0.98)},${v(0.98)},${v(0.98, 0.01)},.75)`); p.addColorStop(0.86, `rgba(${v(0.8)},${v(0.8)},${v(0.8, 0.03)},.4)`); p.addColorStop(1, `rgba(${v(0.7)},${v(0.7)},${v(0.72)},0)`);
-    g.fillStyle = p; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill();
-  }
-  // It has no lower edge: the bottom melts into the haze.
-  g.globalCompositeOperation = 'destination-out';
-  const low = g.createLinearGradient(0, H * 0.62, 0, H); low.addColorStop(0, '#0000'); low.addColorStop(1, '#000'); g.fillStyle = low; g.fillRect(0, 0, W, H);
-  for (const [a, b] of [[0, W * 0.12], [W, W * 0.88]]) { const side = g.createLinearGradient(a, 0, b, 0); side.addColorStop(0, '#000'); side.addColorStop(1, '#0000'); g.fillStyle = side; g.fillRect(0, 0, W, H); }
-  const t = new T.CanvasTexture(c);
-  t.colorSpace = T.SRGBColorSpace;
-  return t;
+/** What the sun does to cloud in the place you look: how much of it comes straight through toward you. */
+const beyond = () => positionWorld.sub(cameraPosition).normalize().dot(sun).clamp(-1, 1).acos();
+/** A bank of cumulus far off, from a picture that knows its light: warm where the sun hits it, blue in the shade, and a burning edge where the sun stands behind it. */
+function bank(map: T.Texture, i: number): T.MeshBasicNodeMaterial {
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
+  m.fragmentNode = Fn(() => {
+    const at = vec2(uv().x, uv().y.oneMinus()), curl = noise(at.mul(vec2(9, 4.5)).add(i * 0.37)).rg.sub(0.5).mul(0.011).add(noise(at.mul(vec2(26, 13)).sub(clock.mul(0.004))).rg.sub(0.5).mul(0.004)), q = texture(map, at.add(curl)), fray = noise(at.mul(vec2(34, 17)).add(i)).r;
+    const away = beyond(), near = away.mul(-2.6).exp(), key = q.r.pow(1.7), silver = q.g.pow(1.55);
+    const shade = mix(world.air, world.cloud, 0.45).mul(q.b.mul(0.62).add(0.12)), white = mix(world.cloud, vec3(1, 0.96, 0.9), 0.62);
+    const lit = shade.add(white.mul(key).mul(0.72)).add(white.mul(silver).mul(near.mul(1.5).add(0.18))).add(vec3(3.4, 3.1, 2.7).mul(silver.pow(2.5)).mul(near.pow(5))), far = mix(world.air.mul(0.75).add(0.12), vec3(1.25, 1.2, 1.1), near.pow(1.5).mul(0.7));
+    const thick = smoothstep(0.1, 0.62, q.a.sub(fray.mul(0.17).mul(q.a.oneMinus().add(0.25))));
+    return vec4(mix(lit, far, 0.42 - i * 0.09), thick.mul(deck.mul(1.6).min(1)));
+  })();
+  return m;
+}
+/** Cloud right in front of you, which you fall through: a torn lump, thinner toward its rim, lit by how much of it lies between you and the sun. */
+function vapor(seed: number, much: Float): T.MeshBasicNodeMaterial {
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
+  m.fragmentNode = Fn(() => {
+    const thick = (q: Vec2) => { const n = noise(q.mul(0.5).add(seed)).r.mul(0.5).add(noise(q.mul(1.4).add(seed * 2)).g.mul(0.32)).add(noise(q.mul(4.3).add(seed * 3)).r.mul(0.18)); return smoothstep(0.52, 0.02, q.length().add(n.oneMinus().mul(0.86)).sub(0.32)); };
+    const q = uv().sub(0.5), here = thick(q), toward = thick(q.add(vec2(0.035, 0.05))), near = beyond().mul(-2.2).exp(), open = toward.mul(-1.9).exp();
+    const white = mix(world.cloud, vec3(1, 0.97, 0.92), 0.6), c = mix(world.air, world.cloud, 0.5).mul(0.4).add(white.mul(open.mul(near.mul(1.5).add(0.55)))).add(here.sub(toward).mul(0.8).max(0).mul(white));
+    return vec4(c, here.mul(much).clamp(0, 1));
+  })();
+  return m;
 }
 
 const COLORS = ['#ff4a54', '#52a0ff', '#5cd65c', '#be68ff'];
@@ -304,39 +140,10 @@ function tagSprite(i: number): T.Sprite {
 
 interface Faller { group: T.Group; flaps: T.Group[]; at: T.Vector3; /** How far below you it falls. */ ahead: number; hit: number | null; ray: T.Mesh; flash: T.UniformNode<'float', number>; label: T.Sprite }
 
-/** The planet and one ship over it, for other scenes with a look outside. `hold` puts the sky the way this view wants it. */
-export function orbit(toward = SUN_SHIP, sunny = 1): { dome: T.Mesh; hull: (turned?: T.Euler) => T.Group; paint: T.Material; hold: (t: number, sky?: Partial<Sky>) => void } {
-  const dome = new T.Mesh(new T.SphereGeometry(3000, 48, 32), new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, fog: false })), paint = new T.MeshBasicNodeMaterial({ fog: false }), jets = fiery(new T.MeshBasicNodeMaterial({ fog: false }));
-  (dome.material as T.MeshBasicNodeMaterial).fragmentNode = Fn(() => vec4(heavens(), 1))();
-  dome.renderOrder = -10; dome.frustumCulled = false;
-  paint.fragmentNode = plated(toward, { sunny, copies: true });
-  jets.fragmentNode = shine();
-  const g = destroyer(), glow = jetGlow(), sign = named(toward, sunny);
-  return {
-    dome, paint, hull: (turned) => { const s = new T.Group(), own = new T.MeshBasicNodeMaterial({ fog: false }); own.fragmentNode = shipPaint(toward, turned, sunny); s.add(new T.Mesh(g, own), new T.Mesh(glow, jets), sign()); return s; },
-    hold: (t, { biome = 'tundra', high = 0.055, dust = 0.35, from = 0.9, blue = null, tall = 1 } = {}) => { empty.value.copy(blue ?? EMPTY); paintWorld(LOOKS[biome ?? 'tundra'] ?? LOOKS.tundra); clock.value = t; alt.value = high; nebula.value = dust; fires.value = 1; deck.value = 0; gone.value = from + t * 0.003; sun.value.set(toward.x, toward.y * tall, toward.z).applyAxisAngle(UP, -dome.rotation.y).normalize(); },
-  };
-}
-/** What is under you, how high you are in planets, how much dust there is between the stars, and over which part of it you are. */
-interface Sky { biome: string | null; high: number; dust: number; from: number; blue: T.Vector3 | null; /** How high the planet's sun stands, next to the one on the ship. */ tall: number }
-/** The name on the deck, in worn yellow paint. */
-function named(toward: T.Vector3, sunny = 1): () => T.Mesh {
-  const { map, geometry } = nameplate(SHIP), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, map });
-  m.fragmentNode = Fn(() => vec4(vec3(0.8, 0.56, 0.015).mul(vec3(2.9, 2.85, 2.7).mul(Math.max(0, toward.y) * sunny).add(world.air.mul(0.46)).add(0.06)), texture(map, uv()).a))();
-  return () => new T.Mesh(geometry, m);
-}
-/** The blue behind the engines: a glow in every mouth, and a plume that thins out behind it (its cards have 2 added to their v). */
-const shine = () => Fn(() => {
-  const r = uv().sub(0.5).length().mul(2), f = r.mul(-5.2).exp().mul(smoothstep(1, 0.4, r)).mul(0.62), back = uv().y.sub(2), side = uv().x.sub(0.5).abs().mul(2), wide = back.mul(0.45).add(0.4);
-  const jet = side.div(wide).pow(2).mul(-3.5).exp().mul(smoothstep(1, 0.55, side)).mul(back.mul(-3.6).exp()).mul(smoothstep(1, 0.6, back)).mul(back.mul(26).sub(clock.mul(3)).sin().mul(back.mul(-5).exp()).mul(0.22).add(1)).mul(0.34);
-  return vec4(mix(vec3(0.09, 0.24, 0.5).mul(f), vec3(0.1, 0.27, 0.62).mul(jet), step(1.5, uv().y)).mul(clock.mul(31).sin().mul(0.05).add(0.95)), 0);
-})();
-const jetGlow = () => mergeGeometries(JETS.flatMap(([x, y, z, w]) => [new T.PlaneGeometry(w * 5, w * 5).translate(x, y, z + 0.22), ...[0, 1.57].map((a) => { const g = new T.PlaneGeometry(w * 3, w * 9).translate(0, w * 4.5, 0).rotateX(Math.PI / 2).rotateZ(a).translate(x, y, z), q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 2); return g; })]))!;
-function paintWorld(k: Look): void {
-  world.low.value.copy(linear(k.low, 1.15)); world.high.value.copy(linear(k.high, 1.15)); world.cloud.value.copy(linear(k.cloud, 1.1)); world.air.value.copy(linear(k.air, 1));
-  dim.value = Math.min(1, 0.16 / Math.max(...world.high.value.toArray())); // white ground must not outshine the fire
-  world.clouds.value = k.clouds ?? 1; world.lava.value = k.glow ?? 0;
-}
+/** Banks of cloud: how far to the side and off they stand, how wide they are (turned around if that is negative), how high they reach at the end, and which picture they are. All in shares of the distance. */
+const BANKS: [x: number, far: number, wide: number, top: number, sheet: number][] = [[-0.12, 1100, 1.05, 0.1, 1], [0.5, 1000, -0.95, 0.2, 0], [-0.42, 800, 0.8, 0.16, 2], [0.3, 640, -0.95, 0.02, 1], [-0.2, 480, 1.15, -0.1, 2], [0.34, 340, -1.3, -0.17, 3]];
+/** Lumps of cloud on the way: to which side, how far off, how fast they go by, when they start, and how thick they are. */
+const PUFFS: [x: number, z: number, speed: number, from: number, thick: number][] = [[0.6, -34, 0.5, 0.2, 0.9], [-0.7, -28, 0.62, 0.72, 0.9], [0.3, -20, 0.8, 0.45, 0.8], [-0.5, -13.5, 1.05, 0.1, 0.62], [0.75, -7.6, 1.5, 0.55, 0.5], [-0.8, -6, 1.8, 0.05, 0.42]];
 
 export class Drop {
   readonly scene = new T.Scene();
@@ -367,8 +174,12 @@ export class Drop {
 
   constructor() {
     (this.dome.material as T.MeshBasicNodeMaterial).fragmentNode = Fn(() => {
-      const d = positionLocal.normalize(), k = d.dot(sun).max(0), away = k.min(1).acos();
-      return vec4(heavens().add(mix(world.air, vec3(1, 0.96, 0.9), 0.75).mul(away.mul(-9).exp().mul(deck.mul(0.6).add(0.3)).add(away.mul(-34).exp().mul(1.6)).add(smoothstep(0.034, 0.03, away).mul(9))).mul(this.disc)), 1);
+      const d = positionLocal.normalize(), away = d.dot(sun).clamp(-1, 1).acos(), right = sun.cross(vec3(0, 1, 0)).normalize(), u = d.dot(right), v = d.dot(right.cross(sun)), out = vec2(u, v).div(away.max(0.0001));
+      // A small disc, far too bright, and what a lens makes of it: a tight corona, six thin spikes and many faint ones. Down in the air it is a wide soft glare instead.
+      const spike = (c: number, si: number, long: number) => u.mul(si).sub(v.mul(c)).abs().mul(-190).div(away.mul(5).add(1)).exp().mul(u.mul(c).add(v.mul(si)).abs().mul(-long).exp());
+      const lens = spike(0.94, 0.34, 8).add(spike(-0.18, 0.98, 11).mul(0.8)).add(spike(0.77, -0.64, 13).mul(0.7)).mul(0.85).add(noise(out.mul(0.45).add(0.2)).r.sub(0.32).max(0).mul(away.mul(-17).exp()).mul(1.5)), corona = float(0.0005).div(away.mul(away).add(0.0003)).mul(smoothstep(0.7, 0.1, away));
+      const glare = smoothstep(0.0155, 0.012, away).mul(26).add(corona.mul(0.85)).add(away.mul(-7).exp().mul(deck.mul(0.62).add(0.05))).add(lens.mul(0.72).mul(deck.mul(0.85).oneMinus()));
+      return vec4(heavens().add(mix(world.air, vec3(1, 0.95, 0.87), 0.8).mul(glare).mul(this.disc)), 1);
     })();
     this.dome.renderOrder = -10; this.dome.frustumCulled = false;
     this.scene.add(this.dome, this.ship, this.burn, this.land);
@@ -407,32 +218,26 @@ export class Drop {
     const glow = jetGlow();
     const sign = named(SUN_SHIP);
     for (const s of [this.hull, this.wing]) { s.rotation.order = 'YXZ'; s.add(new T.Mesh(glow, exhaust), sign()); this.ship.add(s); }
-    const g2 = shell();
+    const g2 = podShape();
     this.falling = SLOTS.map((_, i) => new Comet(i + 11, g2, 30));
     for (const f of this.falling) this.ship.add(f.group);
   }
 
   private buildBurn(): void {
-    const g = shell();
+    const g = podShape();
     this.comets = [0, 1, 2, 3].map((i) => new Comet(i + 1, g, 22));
     for (const c of this.comets) this.burn.add(c.group);
-    [0, 1, 2].forEach((i) => {
-      const map = cumulus(61 + i), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-      m.fragmentNode = Fn(() => {
-        const wob = noise(uv().mul(vec2(1.4, 0.7)).add(i * 0.3).add(clock.mul(0.006))).rg.sub(0.5).mul(0.028), q = texture(map, uv().add(wob)), eat = noise(uv().mul(vec2(5, 2.5)).add(i)).r;
-        const away = positionWorld.normalize().dot(sun).min(1).acos(), near = away.mul(-3.4).exp();
-        const lit = mix(world.air.mul(0.5).add(0.13), vec3(1.5, 1.47, 1.42), q.r.pow(1.5).mul(near.mul(0.75).add(0.5)).clamp(0, 1)).add(vec3(1.1, 1.05, 0.95).mul(near.pow(2.4)).mul(q.r).mul(0.8));
-        return vec4(lit, smoothstep(0.12, 0.7, q.a.sub(eat.mul(0.16))));
-      })();
-      const b = new T.Mesh(new T.PlaneGeometry(1, 0.5).translate(0, -0.25, 0), m);
-      b.renderOrder = -6 + i; b.frustumCulled = false;
+    const sheets = [0, 1, 2, 3].map((i) => bank(cumuli[i % 2], i));
+    BANKS.forEach(([, , , , sheet], i) => {
+      const b = new T.Mesh(new T.PlaneGeometry(1, 0.5).translate(0, -0.25, 0), sheets[sheet]);
+      b.renderOrder = -20 + i; b.frustumCulled = false;
       this.banks.push(b); this.burn.add(b);
     });
-    for (let i = 0; i < 4; i++) { // haze that streams up past the camera
-      const much = uniform(0), mesh = new T.Mesh(new T.PlaneGeometry(26, 26), rag(i * 0.23, mix(world.air.mul(0.8), vec3(1), 0.55), much));
-      mesh.renderOrder = i % 2 ? 6 : -2; mesh.frustumCulled = false;
+    PUFFS.forEach(([, z], i) => { // cloud that streams up past the camera, in front of the pods and behind them
+      const much = uniform(0), mesh = new T.Mesh(new T.PlaneGeometry(26, 26), vapor(i * 0.23 + 0.1, much));
+      mesh.renderOrder = z > -9 ? 8 : -2; mesh.frustumCulled = false;
       this.mist.push({ mesh, much }); this.burn.add(mesh);
-    }
+    });
   }
 
   private buildLand(): void {
@@ -531,7 +336,7 @@ export class Drop {
       c.group.visible = s > 0;
       c.group.position.set(from.x + away * 0.12 * (i - 1.5), from.y - 1.2 - 13 * away - 6 * away * away, from.z + (i - 1.5) * 0.4);
       c.group.scale.setScalar(0.3); c.heat.value = smooth(0, 0.5, s);
-      c.group.children[1].scale.y = 0.15 + 0.85 * smooth(0, 0.9, s);
+      c.tail.scale.y = 0.15 + 0.85 * smooth(0, 0.9, s);
     });
   }
 
@@ -555,20 +360,20 @@ export class Drop {
       o.rotateZ(0.23 - i * 0.012 + 0.008 * Math.sin(t * 5 + p));
       o.scale.setScalar(1.12);
       c.heat.value = lerp(1, 0.16, cool) + 0.04 * Math.sin(t * 17 + p);
-      o.children[1].scale.y = lerp(1, 0.6, cool);
+      c.tail.scale.y = lerp(1, 0.6, cool);
     });
-    // The clouds stand on the horizon and grow as you sink to them.
+    // The clouds stand on the horizon and grow as you sink to them, the near ones faster.
     this.banks.forEach((b, i) => {
-      const far = 900 - i * 170, wide = far * [1.5, 1.25, 1.5][i];
-      b.scale.set(wide, wide * [1, 0.9, 0.62][i], 1);
-      b.position.set(far * [0.34, 0.3, -0.05][i], far * lerp([-0.16, -0.26, -0.3][i], [0.3, 0.17, 0.0][i], smooth(0.25, 1, k)), -far);
+      const [x, far, wide, top] = BANKS[i], size = far * Math.abs(wide), up = smooth(0.25, 1.02, k);
+      b.scale.set(Math.sign(wide) * size, size, 1);
+      b.position.set(far * x + t * 0.6, far * lerp(-0.34, top, up), -far);
     });
     this.mist.forEach(({ mesh, much }, i) => {
-      const z = [-30, -7, -44, -13][i], go = (t * [0.42, 1.1, 0.3, 0.8][i] + i * 0.37) % 1;
-      mesh.position.set([3, -2.4, -6, 3][i], lerp(-1.05, 1.05, go) * -z * 0.8 , z).applyMatrix4(this.camera.matrixWorld);
-      mesh.quaternion.copy(this.camera.quaternion);
-      mesh.scale.setScalar(-z / 22);
-      much.value = Math.sin(go * Math.PI) * smooth(0.5, 0.85, k) * [0.5, 0.3, 0.55, 0.34][i];
+      const [x, z, speed, from, thick] = PUFFS[i], go = (t * speed + from) % 1;
+      mesh.position.set(x * -z * 0.3, lerp(-1.35, 1.35, go) * -z * 0.8, z).applyMatrix4(this.camera.matrixWorld);
+      mesh.quaternion.copy(this.camera.quaternion); mesh.rotateZ(i * 1.7 + Math.floor(t * speed + from));
+      mesh.scale.setScalar((-z / 20) * (1 + 0.25 * (i % 3)));
+      much.value = Math.min(1, Math.sin(go * Math.PI) * 1.6) * smooth(0.52, 0.8, k) * thick;
     });
     this.white.value = 0.25 * smooth(0.88, 1, k);
   }

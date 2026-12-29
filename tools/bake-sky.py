@@ -94,3 +94,66 @@ def planet():
         Image.fromarray(np.hstack([g(t) for t in tiles])).save(f'/tmp/sp/{name}.png')
 
 if sys.argv[1] == 'planet': planet()
+
+def cumulus():
+    """Towers of cloud with the sun low behind them on the right, marched through a real density, one tile for each light: straight sun, sun through thin edges, and open sky. The last tile is how thick it is."""
+    W, H, D = 768, 384, 224; K = 512 / W
+    tiles = []
+    for which in (0, 1):
+        r = np.random.default_rng(100 + which)
+        def solid(cells, seed):
+            q = np.random.default_rng(seed); n = [max(2, int(round(cells * k))) for k in (H / W, 1, D / W)]; g = q.random(n).astype(np.float32)
+            ax = [np.arange(s) / s * m for s, m in zip((H, W, D), n)]; out = g
+            for a, pos in enumerate(ax):
+                i = np.floor(pos).astype(int); f = pos - i; f = (f * f * (3 - 2 * f)).astype(np.float32); m = out.shape[a]; shape = [1, 1, 1]; shape[a] = -1; f = f.reshape(shape)
+                out = np.take(out, i % m, a) * (1 - f) + np.take(out, (i + 1) % m, a) * f
+            return out
+        def lumps(cells, seed):  # round heads: how near the closest of many centers is
+            q = np.random.default_rng(seed); size = W / cells; n = [int(np.ceil(s / size)) + 2 for s in (H, W, D)]; c = q.random((*n, 3)).astype(np.float32)
+            z, y, x = [(np.arange(s, dtype=np.float32) + 0.5) / size + 0.5 for s in (H, W, D)]; best = np.full((H, W, D), 9, np.float32)
+            iz, iy, ix = [np.floor(v).astype(int) for v in (z, y, x)]
+            for a in (-1, 0, 1):
+                for b in (-1, 0, 1):
+                    for e in (-1, 0, 1):
+                        A = np.clip(iz + a, 0, n[0] - 1); B = np.clip(iy + b, 0, n[1] - 1); E = np.clip(ix + e, 0, n[2] - 1); p = c[A[:, None, None], B[None, :, None], E[None, None, :]]
+                        d = (A[:, None, None] + p[..., 0] - z[:, None, None]) ** 2 + (B[None, :, None] + p[..., 1] - y[None, :, None]) ** 2 + (E[None, None, :] + p[..., 2] - x[None, None, :]) ** 2
+                        np.minimum(best, d, out=best)
+            return 1 - np.sqrt(np.minimum(best, 1.4))
+        up = 1 - (np.arange(H, dtype=np.float32) + 0.5) / H; across = (np.arange(W, dtype=np.float32) + 0.5) / W; deep = (np.arange(D, dtype=np.float32) + 0.5) / D * 2 - 1
+        shape = np.full((H, W, D), -1, np.float32)  # big heads on heads, highest in the middle
+        many = 58
+        for i in range(many):
+            x = r.beta(1.7, 1.7); top = (0.74 if which == 0 else 0.5) * np.sin(np.pi * np.clip(x, 0.06, 0.94)) ** 0.8 * (0.5 + 0.5 * np.sin(x * 11 + which * 2) ** 2) * (0.55 + 0.45 * r.random()); size = (0.055 + 0.075 * r.random()) * (1.15 - 0.5 * i / many)
+            y = top * r.random() ** 0.35; z = r.normal() * 0.32; squash = 0.85
+            d = 1 - np.sqrt((((across - x) * 2 / (size * 2))[None, :, None]) ** 2 + (((up - y) / (size * 2 * squash))[:, None, None]) ** 2 + (((deep - z) * D / H / 2 / (size * 2))[None, None, :]) ** 2)
+            np.maximum(shape, d, out=shape)
+        base = 0.16 + 0.05 * np.sin(across * 9 + which)[None, :, None]; shape = np.maximum(shape, np.broadcast_to((base - up[:, None, None]) * 4, shape.shape).astype(np.float32) * np.sin(np.pi * across).astype(np.float32)[None, :, None] ** 0.5)
+        body = shape * 1.0 + (lumps(13, 5 + which) - 0.45) * 0.62 + (lumps(28, 8 + which) - 0.45) * 0.36 + (lumps(60, 11 + which) - 0.45) * 0.2 + (solid(150, 21 + which) - 0.5) * 0.13
+        rho = np.clip(body * 3.2 - 0.12, 0, 1) * smooth(0.0, 0.05, across)[None, :, None] * smooth(1.0, 0.95, across)[None, :, None]; rho = rho.astype(np.float32)
+        # Light, by walking away from the sun a slice at a time and losing some in every step.
+        def shine(sx, sy, sz, thick):
+            left = np.ones((H, W), np.float32); out = np.zeros_like(rho); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+            for z in (range(D - 1, -1, -1) if sz > 0 else range(D)):
+                X = xx + sx / abs(sz); Y = yy - sy / abs(sz); inside = (X < W - 1) & (Y > 0)
+                x0 = np.clip(X, 0, W - 1.001); y0 = np.clip(Y, 0, H - 1.001); i = x0.astype(int); j = y0.astype(int); f = x0 - i; g = y0 - j
+                before = (left[j, i] * (1 - f) + left[j, np.minimum(i + 1, W - 1)] * f) * (1 - g) + (left[np.minimum(j + 1, H - 1), i] * (1 - f) + left[np.minimum(j + 1, H - 1), np.minimum(i + 1, W - 1)] * f) * g
+                left = np.where(inside, before, 1) * np.exp(-rho[:, :, z] * thick); out[:, :, z] = left
+            return out
+        # z runs away from you. The first sun stands to the right and a little to your side of the cloud, the second right behind it.
+        key = shine(1.25, 0.9, -1, 0.1 * K) * 0.85 + shine(0.8, 1.6, -1, 0.03 * K) * 0.15; behind = shine(0.55, 0.5, 1, 0.055 * K)
+        sky = sum(shine(a, b, c, 0.03 * K) for a, b, c in ((-1.1, 1.3, -1), (0.2, 2.2, -1), (1.3, 1.2, 1), (-0.4, 2.6, 1))) / 4 * 0.8 + 0.2 * up[:, None, None]
+        seen = np.exp(-np.cumsum(rho, 2) * 0.14 * K); before = np.concatenate([np.ones((H, W, 1), np.float32), seen[:, :, :-1]], 2); take = before - seen; full = 1 - seen[:, :, -1]
+        flat = lambda v: (take * v).sum(2) / np.maximum(full, 1e-3)
+        powder = 1 - np.exp(-np.cumsum(rho, 2) * 0.35 * K) * 0.35
+        tiles.append([flat(key * powder), flat(behind), flat(sky), full * smooth(0.0, 0.16, up)[:, None]])
+    def pad(a, cover):  # what lies past the edge takes the color of the edge, so that nothing dark or grey bleeds in
+        w = np.clip(cover * 4, 0, 1); out = a * w
+        for _ in range(40): w2 = sum(np.roll(w, s, x) for s in (-1, 1) for x in (0, 1)) / 4; a2 = sum(np.roll(out, s, x) for s in (-1, 1) for x in (0, 1)) / 4; m = w < 0.98; out = np.where(m, out + a2 * (1 - w), out); w = np.where(m, w + w2 * (1 - w), w)
+        return np.where(w > 0.01, out / np.maximum(w, 0.01), 0.8)
+    rows = []
+    for t in tiles:
+        print([round(float(v.max()), 2) for v in t]); rows += [np.hstack([pad(np.clip(t[0], 0, 1) ** 0.7, t[3]), pad(np.clip(t[1], 0, 1) ** 0.6, t[3])]), np.hstack([pad(np.clip(t[2], 0, 1), t[3]), t[3]])]
+    for i in (0, 1):
+        im = Image.fromarray(np.uint8(np.clip(np.vstack(rows[i * 2:i * 2 + 2]), 0, 1) * 255)); im.save(f'/tmp/sp/cumulus{i}.png'); im.convert('RGB').save(f'src/textures/cumulus-{i}.webp', quality=58, method=6)
+
+if sys.argv[1] == 'cumulus': cumulus()

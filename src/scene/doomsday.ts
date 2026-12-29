@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { Fn, float, mix, smoothstep, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { Rng } from '../game/rng';
-import { orbit } from './drop';
+import { orbit } from './heavens';
 import { patches } from './gear';
 import { block, tube, type Skin } from './pelican';
 import { smooth } from './planet';
