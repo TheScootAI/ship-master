@@ -6,6 +6,7 @@ import { TURN_SECONDS } from '../scene/bridge';
 import type { Hangar } from '../scene/hangar';
 import { LOOKS, usedUp, verdictOn } from './rearm';
 import { showClock } from './clock';
+import { follow } from './touches';
 
 const ABOVE = 44; // pixels a held one rides above the finger, so the finger does not hide it
 
@@ -53,7 +54,7 @@ export function RearmView({ game, hangar, paused, onPause }: Props) {
     if (!run || paused || drag.current || e.button !== 0 || (e.target as Element).closest('button')) return;
     const a = run.grab(hangar.ray(e.clientX, e.clientY));
     if (!a) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    follow(e.currentTarget, e.pointerId);
     const at = hangar.toPage(a), off = { x: at.x - e.clientX, y: at.y - e.clientY };
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, off, touch: e.pointerType !== 'mouse', far: 0 };
     run.moveTo(hangar.carry(at.x, at.y));

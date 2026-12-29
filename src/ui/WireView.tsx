@@ -5,6 +5,7 @@ import type { Wire, WireRun, Zap } from '../game/wire';
 import type { Workshop } from '../scene/workshop';
 import { gradeOf, helpFor } from './wire';
 import { showClock } from './clock';
+import { follow } from './touches';
 
 interface Props { game: Game; workshop: Workshop; paused: boolean; onPause: () => void }
 interface Drag { id: number; wire: Wire; from: { x: number; y: number }; start: { x: number; y: number }; px: { x: number; y: number }; moved: number; touch: boolean }
@@ -87,7 +88,7 @@ export function WireView({ game, workshop, paused, onPause }: Props) {
     if (!run || paused || drag.current || e.button !== 0 || (e.target as Element).closest('button')) return;
     const at = workshop.toBoard(e.clientX, e.clientY), wire = run.grab(at.x, at.y);
     if (!wire) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    follow(e.currentTarget, e.pointerId);
     drag.current = { id: e.pointerId, wire, from: at, start: { ...wire.plug }, px: { x: e.clientX, y: e.clientY }, moved: 0, touch: e.pointerType !== 'mouse' };
   };
   const move = (e: PointerEvent) => {
