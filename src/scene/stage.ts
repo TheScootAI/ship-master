@@ -59,6 +59,14 @@ import { DOCK, Docking } from './docking';
 type Job = Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | StinkRun | RaceRun | StashRun | LiftRun | FrankRun | ConfettiRun | FlybyRun | CoreRun | FluidRun | SpinRun | FoldRun | FlingRun | CatchRun | null;
 export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'den' | 'race' | 'office' | 'stash' | 'airshow' | 'armory' | 'lab' | 'gallery' | 'yard' | 'rotunda' | 'well' | 'lift' | 'frank' | 'drop';
 
+/** Where the mini-game of a stratagem is played, by the name it has in the list. The strikes that are not in here are seen by the heat camera. */
+const WHERE: Record<string, Place[]> = {
+  ...Object.fromEntries(['eagle', 'heavy', 'cluster', 'smoke', 'gas', 'rockets', 'strafe', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom'].map((kind) => [kind, ['daylight']])),
+  load: ['bay'], cart: ['hall', 'bay'], drill: ['range'], rearm: ['hangar'], wire: ['workshop'], mines: ['silo'], clone: ['vat'], pack: ['packing'], pedal: ['gym'], stink: ['den'], race: ['race'], confetti: ['office'], stash: ['stash'],
+  flyby: ['airshow'], core: ['armory'], fluid: ['lab'], fling: ['gallery'], fold: ['yard'], spin: ['rotunda'], catch: ['well'], frank: ['frank'],
+};
+export const placesFor = (minigame: string): Place[] => WHERE[minigame] ?? ['heat'];
+
 /**
  * Draws the places in the game with one renderer: the bridge, the ground as
  * the gunship monitor sees it, the pod bay, the hall that leads to it, the firing range, the workshop, the Eagle's hangar, the room where mine pods are filled, the one with the clones, the packing line, the bicycle that charges shields, the race of the drones, the office where old votes are cut up, the smoke desk, the sky Eagle-1 performs in, the lab with the dark fluid, and Frank's Pelican. Uses WebGPU, or WebGL 2 where a
@@ -156,7 +164,8 @@ export class Stage {
     if (this.waiting) return false;
     if (run instanceof RaceRun && this.rehearsed !== run) { this.tour(run); return false; }
     const next = this.missing(run);
-    if (next) { this.warmUp(next); this.wait(); return false; }
+    if (next) { if (this.early?.place === next && this.early.filled) this.finish(next); else this.warmUp(next); this.early = null; this.wait(); return false; }
+    this.early = null;
     if (run instanceof RearmRun && this.rehearsed !== run) { // a trip through two places, and nothing on it may be new
       this.rehearsed = run;
       this.whole(() => this.rehearse(run, [0.45, 0.7, 0.95], true));
@@ -164,6 +173,34 @@ export class Stage {
       return false;
     }
     return true;
+  }
+
+  /** The place that is being built while you are still in your seat, and whether everything is in it yet. */
+  private early: { place: Exclude<Place, 'drop' | 'lift'>; filled: boolean; steps: Iterator<void> } | null = null;
+  /**
+   * Builds the first of these places that is not there yet, a little on every call, while the bridge is on the page: whoever calls has already
+   * said what for, so its place can be ready by the time you have entered the code. Only for a place you are about to go to, never for all of them:
+   * a phone cannot hold that. Says yes when it did something. It may have drawn over the page, so draw the bridge again right after.
+   */
+  ahead(places: Place[]): boolean {
+    const place = places.find((p) => !this.built.has(p));
+    if (this.waiting || !place || place === 'drop' || place === 'lift') return false;
+    if (this.early?.place !== place) this.early = { place, filled: false, steps: this.bit(place) };
+    if (this.early.steps.next().done) this.early = null;
+    this.wait();
+    return true;
+  }
+  /** Whether all of these places have been built. */
+  stands(places: Place[]): boolean { return places.every((p) => this.built.has(p)); }
+  private *bit(place: Exclude<Place, 'drop' | 'lift'>): Generator<void> {
+    if (place === 'race') yield* this.race.pieces;
+    this.fill(place);
+    this.early!.filled = true;
+    yield;
+    const { frank, field } = this, sights: [T.Scene, T.Camera, T.RenderTarget][] = place === 'frank' ? [[frank.skies.scene, frank.skies.camera, frank.picture], [frank.cabin.scene, frank.cabin.camera, frank.picture], [frank.caller.scene, frank.caller.camera, frank.picture]]
+      : ((at) => [[at.scene, at.camera, this.passes.get(at.scene)!.renderTarget]] as [T.Scene, T.Camera, T.RenderTarget][])(place === 'heat' || place === 'daylight' ? field : this[place]);
+    for (const sight of sights) yield* this.pieces(...sight, 6);
+    this.finish(place);
   }
 
   private looked = 0; private touring: RaceRun | null = null;
@@ -322,8 +359,41 @@ export class Stage {
    * Draws over the page, so draw the bridge again right after.
    */
   warmUp(place: Place): void {
-    this.built.add(place);
+    if (place === 'drop' || place === 'lift') this.built.add(place);
     if (place === 'drop') { const { drop, view } = this.openDrop(); drop.resize(this.size.w, this.size.h); drop.showEverything(); this.show(view); return; }
+    if (place === 'lift') {
+      const turn = new LiftRun('recruit', 1, { squad: ['Axeboy', 'Almo', 'UncleBob', 'Firo-Argent'], deeds: [] });
+      this.place = 'lift';
+      for (const _ of this.assemble(turn, 1e4)) { /* all of it at once */ }
+      this.whole(() => this.rehearse(turn, [0.8], true));
+      return;
+    }
+    this.fill(place);
+    this.finish(place);
+  }
+
+  /** Draws all of a place that has been filled, once, and then it is ready. */
+  private finish(place: Exclude<Place, 'drop' | 'lift'>): void {
+    this.built.add(place);
+    this.place = place === 'heat' || place === 'daylight' ? 'field' : place;
+    if (place === 'hangar') { // the bridge from behind too, with its door open
+      this.whole(() => {
+        this.room.zoom(true, 0.8, false, this.feedMap, true); this.room.bay = this.hangar.gaze; this.room.update(0, true);
+        this.drawBeyond(); this.show(this.roomView);
+        this.show(this.hangarView);
+      });
+      this.room.zoom(false, 9, false, this.feedMap);
+      return;
+    }
+    if (place === 'frank') { this.turnTo(this.frankView); this.frank.resize(this.size.w, this.size.h, this.size.ratio); this.frank.draw(this.renderer); }
+    this.drawFeed();
+    this.show(this.view);
+    this.range.hide();
+    this.workshop.hide();
+  }
+
+  /** Puts everything there is in this place, as if somebody played there, so that drawing it needs every shader it has. */
+  private fill(place: Exclude<Place, 'drop' | 'lift'>): void {
     this.place = place === 'heat' || place === 'daylight' ? 'field' : place;
     if (place === 'hall') {
       const trip = new CartRun('veteran', 1, '');
@@ -341,14 +411,6 @@ export class Stage {
       this.hangar.resize(this.size.w, this.size.h);
       this.hangar.update(visit, 0, true);
       this.hangar.showEverything();
-      // The bridge from behind too, with its door open.
-      this.whole(() => {
-        this.room.zoom(true, 0.8, false, this.feedMap, true); this.room.bay = this.hangar.gaze; this.room.update(0, true);
-        this.drawBeyond(); this.show(this.roomView);
-        this.show(this.hangarView);
-      });
-      this.room.zoom(false, 9, false, this.feedMap);
-      return;
     } else if (place === 'workshop') {
       const tower = new WireRun('veteran', 1, '');
       this.workshop.resize(this.size.w, this.size.h, tower);
@@ -419,11 +481,6 @@ export class Stage {
       this.well.resize(this.size.w, this.size.h);
       this.well.update(turn, 0, true);
       this.well.showEverything();
-    } else if (place === 'lift') {
-      const turn = new LiftRun('recruit', 1, { squad: ['Axeboy', 'Almo', 'UncleBob', 'Firo-Argent'], deeds: [] });
-      for (const _ of this.assemble(turn, 1e4)) { /* all of it at once */ }
-      this.whole(() => this.rehearse(turn, [0.8], true));
-      return;
     } else if (place === 'yard') {
       const turn = new FoldRun('veteran', 1, '');
       this.yard.resize(this.size.w, this.size.h);
@@ -439,7 +496,6 @@ export class Stage {
       this.frank.resize(this.size.w, this.size.h, this.size.ratio);
       this.frank.update(flight, true);
       this.frank.showEverything();
-      this.turnTo(this.frankView); this.frank.resize(this.size.w, this.size.h, this.size.ratio); this.frank.draw(this.renderer);
     } else if (place === 'bay') {
       const pod = new LoadRun('veteran', 1, '');
       this.bay.resize(this.size.w, this.size.h, pod);
@@ -451,10 +507,6 @@ export class Stage {
       this.field.update(trial, true);
       this.field.showEverything();
     }
-    this.drawFeed();
-    this.show(this.view);
-    this.range.hide();
-    this.workshop.hide();
   }
   private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, hangar: this.hangarView, workshop: this.workshopView, silo: this.siloView, vat: this.vatView, packing: this.packingView, gym: this.gymView, den: this.denView, race: this.raceView, office: this.officeView, stash: this.stashView, airshow: this.airshowView, armory: this.armoryView, lab: this.labView, gallery: this.galleryView, yard: this.yardView, rotunda: this.rotundaView, well: this.wellView, lift: this.liftView, frank: this.frankView }[this.place]; }
 
@@ -466,6 +518,7 @@ export class Stage {
     const { room, field, bay, hall, range, hangar, workshop, silo, vat, packing, gym, den, race, office, stash, airshow, armory, lab, gallery, yard, rotunda, well, lift, frank, renderer } = this;
     room.zoom(!!run, dt, still, this.feedMap, run instanceof RearmRun || run instanceof LiftRun);
     if (run) {
+      if (!this.opening) this.early = null; // this may be the same place for something else
       const pod = run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
       this.place = pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof StinkRun ? 'den' : run instanceof RaceRun ? 'race' : run instanceof ConfettiRun ? 'office' : run instanceof StashRun ? 'stash' : run instanceof FlybyRun ? 'airshow' : run instanceof CoreRun ? 'armory' : run instanceof FluidRun ? 'lab' : run instanceof FlingRun ? 'gallery' : run instanceof FoldRun ? 'yard' : run instanceof SpinRun ? 'rotunda' : run instanceof CatchRun ? 'well' : run instanceof LiftRun ? 'lift' : run instanceof FrankRun ? 'frank' : 'field';
       if (pod) { bay.resize(this.size.w, this.size.h, pod); bay.update(pod, dt, still); }
@@ -614,12 +667,14 @@ export class Stage {
   /** Draws this scene once into a tiny picture, but only a few things of it each time, so that no frame has to wait for more than one new shader or two. */
   private *pieces(scene: T.Scene, camera: T.Camera, target: T.RenderTarget, ms: number): Generator<void> {
     const all: T.Object3D[] = [];
-    scene.traverseVisible((o) => { if (o instanceof T.Mesh || o instanceof T.Sprite || o instanceof T.Points || o instanceof T.Line) all.push(o); });
+    scene.traverseVisible((o) => { if ((o instanceof T.Mesh || o instanceof T.Sprite || o instanceof T.Points || o instanceof T.Line) && o.geometry.attributes.position) all.push(o); });
     const layers = all.map((o) => o.layers.mask), culled = all.map((o) => o.frustumCulled), restore = () => all.forEach((o, i) => { o.layers.mask = layers[i]; o.frustumCulled = culled[i]; });
-    target.setSize(32, 32);
+    const looks = all.map((o) => { const m = (o as T.Mesh).material; return Array.isArray(m) ? m[0] : m; }), different = [...new Set(looks)]; // things that look the same share their shaders
+    target.samples = this.renderer.samples; // a pass only sets this when it is first drawn, and for another number of samples every shader is built all over again
     let from = performance.now();
-    for (let i = 0; i < all.length; i++) {
-      all.forEach((o, k) => { o.layers.mask = k === i ? layers[k] : 0; }); all[i].frustumCulled = false;
+    for (const look of different) {
+      target.setSize(32, 32); // whoever else drew in between may have made it big again
+      all.forEach((o, k) => { o.layers.mask = looks[k] === look ? layers[k] : 0; o.frustumCulled = false; });
       this.renderer.setRenderTarget(target); this.renderer.render(scene, camera); this.renderer.setRenderTarget(null);
       if (performance.now() - from < ms) continue;
       restore();

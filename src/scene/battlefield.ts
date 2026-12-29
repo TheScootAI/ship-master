@@ -377,7 +377,7 @@ export class Battlefield {
           const off = d.add(jag).sub(front).abs(), haze = float(1).sub(smoothstep(0, 0.075, off)).pow(2);
           light.assign(float(1).sub(smoothstep(0.002, 0.013, off)).mul(vec3(2.4, 3.6, 4.6)).add(this.ringColor.mul(haze).mul(0.9)));
         }).Else(() => {
-          const torn = mx_noise_float(vec3(at.mul(7), float(i * 5))).mul(0.05);
+          const torn = mx_noise_float(vec3(at.mul(7), uniform(i * 5))).mul(0.05);
           light.assign(this.ringColor.mul(float(1).sub(smoothstep(0, age.mul(0.1).add(0.035), d.add(torn).sub(front).abs()))));
         });
         return light.mul(age.oneMinus().pow(1.8)).mul(this.natural.mul(-0.5).add(0.75));

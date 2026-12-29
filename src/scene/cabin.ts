@@ -294,7 +294,7 @@ export class Cabin {
     const pants = new T.Shape(); pants.moveTo(-0.13, 0); pants.lineTo(0.13, 0); pants.lineTo(0.17, -0.18); pants.lineTo(0.05, -0.21); pants.lineTo(0, -0.12); pants.lineTo(-0.05, -0.21); pants.lineTo(-0.17, -0.18);
     for (const [x, shape, ink, ring] of [[-0.64, sock, 0xd9a21d, 0x23366b], [-0.42, sock, 0x3f7fe0, 0xf0e4bf], [-0.12, pants, 0xe9e4d6, 0xc0392b]] as const) {
       const g = new T.Group(), m = new T.MeshStandardNodeMaterial({ side: T.DoubleSide }), at = positionGeometry;
-      m.colorNode = shape === sock ? mix(color(ink), color(ring), at.y.mul(22).fract().sub(0.5).abs().mul(4).sub(0.5).clamp(0, 1)) : mix(color(ink), color(ring), smoothstep(0.013, 0.011, vec2(at.x.mul(20).fract().sub(0.5), at.y.mul(20).fract().sub(0.5)).length().mul(0.05))); m.roughnessNode = float(0.95); m.metalnessNode = float(0);
+      const a = uniform(new T.Color(ink)), b = uniform(new T.Color(ring)); m.colorNode = shape === sock ? mix(a, b, at.y.mul(22).fract().sub(0.5).abs().mul(4).sub(0.5).clamp(0, 1)) : mix(a, b, smoothstep(0.013, 0.011, vec2(at.x.mul(20).fract().sub(0.5), at.y.mul(20).fract().sub(0.5)).length().mul(0.05))); m.roughnessNode = float(0.95); m.metalnessNode = float(0);
       mesh(new T.ShapeGeometry(shape, 8), m, g).castShadow = false; g.position.set(x, 1.1, -1.71); this.washing.push(g); scene.add(g);
     }
     // The ramp at the far end, and daylight behind it.
@@ -308,7 +308,7 @@ export class Cabin {
 
   /** Feet on the dashboard, for when he is off his feet. */
   private buildLegs(): void {
-    const suit = plain(0x59604f, 0.9), knit = (a: number, b: number) => { const m = new T.MeshStandardNodeMaterial(), at = positionGeometry; m.colorNode = mix(color(a), color(b), smoothstep(0.44, 0.5, at.y.mul(26).fract().sub(0.5).abs().mul(2).sub(0.03))).mul(patches(at.xy.mul(30)).mul(0.25).add(0.8)); m.roughnessNode = float(1); m.metalnessNode = float(0); return m; };
+    const suit = plain(0x59604f, 0.9), knit = (a: number, b: number) => { const m = new T.MeshStandardNodeMaterial(), at = positionGeometry; m.colorNode = mix(uniform(new T.Color(a)), uniform(new T.Color(b)), smoothstep(0.44, 0.5, at.y.mul(26).fract().sub(0.5).abs().mul(2).sub(0.03))).mul(patches(at.xy.mul(30)).mul(0.25).add(0.8)); m.roughnessNode = float(1); m.metalnessNode = float(0); return m; };
     [[-0.075, -0.16, knit(0xc0392b, 0xf0e4bf)], [0.055, 0.2, knit(0x2f6fc4, 0xf0c851)]].forEach(([x, turn, m], i) => {
       const g = new T.Group();
       // The sole faces you, the toes point up.

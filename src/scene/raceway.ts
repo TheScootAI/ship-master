@@ -140,10 +140,13 @@ export class Raceway {
 
   // --- what is built once
 
-  private furnish(): void {
-    if (this.ship) return;
-    const { scene } = this;
-    this.ship = new Shipway(scene);
+  private work: Generator<void> | null = null;
+  /** The ship and all that belongs in it, a piece at a time. It goes on from wherever it was left. */
+  get pieces(): Generator<void> { return this.work ??= this.furnish(); }
+  private *furnish(): Generator<void> {
+    const { scene } = this, ship = new Shipway(scene);
+    yield* ship.build();
+    this.ship = ship;
     // Space, seen through the bay door.
     const map = new T.CanvasTexture(paintOutside()); map.colorSpace = T.SRGBColorSpace;
     map.generateMipmaps = false; map.minFilter = T.LinearFilter;
@@ -152,7 +155,9 @@ export class Raceway {
     stand(this.outside, 210, 0, -6); view.rotation.y = Math.PI / 2;
     const { group, fold } = eagle1(undefined, { stores: false, racks: true });
     fold(0.98); this.jet = group; stand(group, 203, -6.1, -1.7); scene.add(group);
+    yield;
     this.reactor();
+    yield;
     for (let i = 0; i < 5; i++) { // the lamps over the line
       const m = new T.Mesh(new T.CircleGeometry(0.17, 20), this.lampInk.off); this.lamps.push(m); stand(m, START + 6.98, (i - 2) * 0.55, 3.38); scene.add(m);
     }
@@ -161,6 +166,7 @@ export class Raceway {
     this.fixed.push(...this.lamps); for (const m of this.lamps) m.userData.s = START + 7;
     for (const dog of Object.keys(DOGS) as DogId[]) { const m = new T.Mesh(kennelPack(dog), this.kennel.coat); m.castShadow = m.receiveShadow = true; m.scale.setScalar(0.98); this.packs.set(dog, m); this.stands.add(m); }
     this.targets = new Targets(kit());
+    yield;
     for (let i = 0; i < 5; i++) { const person = new Person(i, true); this.walkers.push({ person, h: null }); scene.add(person.body); }
     const seats: [number, number, number, Fan['mood']][] = [[10.6, -2.6, Math.PI * 1.5, 'cheer'], [12.4, -2.65, Math.PI * 1.4, 'watch'], [11.4, 2.6, Math.PI * 0.5, 'cheer'], [13.4, 2.65, Math.PI * 0.6, 'cheer'], [47, 2.1, Math.PI * 0.5, 'salute'], [70, -2.1, Math.PI * 1.5, 'salute'], [92, -3.05, Math.PI * 1.5, 'watch'], [100, -3.05, Math.PI * 1.5, 'cheer'], [213, 5.4, Math.PI * 0.62, 'cheer'], [215, 6.2, Math.PI * 0.6, 'watch'], [378, -2.75, Math.PI * 1.5, 'cheer'], [380.5, -2.7, Math.PI * 1.4, 'cheer'], [386, -2.75, Math.PI * 1.5, 'cheer'], [379, 2.75, Math.PI * 0.5, 'cheer'], [381.5, 2.7, Math.PI * 0.55, 'cheer'], [387, 2.75, Math.PI * 0.5, 'cheer'], [397.5, 0.9, Math.PI, 'salute']];
     this.crowd = seats.map(([s, x, turn, mood], i) => ({ person: this.folk[i % this.folk.length] ??= new Person(i + 1), s, x, y: deckAt(s).floor, turn, mood }));
@@ -190,7 +196,7 @@ export class Raceway {
   // --- a new race
 
   private begin(run: RaceRun): void {
-    this.furnish();
+    while (!this.pieces.next().done) { /* all that is left of it */ }
     this.run = run; this.lastTime = run.time; Object.assign(this.look, { x: 0, y: 1.5, roll: 0, jolt: 0, way: 0, gun: 0 });
     for (const t of [...this.things, ...this.rings.map((r) => ({ mesh: r.group }))]) { t.mesh.removeFromParent(); t.mesh.traverse((o) => { if (o instanceof T.Mesh && o.userData.mine) o.geometry.dispose(); }); }
     for (const b of this.bots) b.group.removeFromParent();

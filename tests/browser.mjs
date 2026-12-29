@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// Add one of loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
 // and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
@@ -365,6 +365,27 @@ if (run('restart')) {
   assert.deepEqual(page.errors, []);
   await page.context().close();
   console.log('ok  restart: the animation covers building a place, and a page that starts over in a mini-game goes on with the shift');
+}
+
+// 0c. The place for a call is built while the diver is still waiting for it. Whoever is not quicker than that sees no loading animation at all.
+if (run('ahead')) {
+  const page = await open(390, 763);
+  await page.evaluate(() => { window.seen = 0; new MutationObserver(() => { if (document.querySelector('.opening.on')) window.seen++; }).observe(document.querySelector('.opening'), { attributes: true, childList: true }); });
+  await page.begin('Standard');
+  for (const [id, next] of [['machinegun', 'load'], ['hmg', 'spin']]) {
+    await page.evaluate((i) => { window.shift.active.stratagemId = i; }, id);
+    await page.waitForSelector(`canvas.bridge[data-next=${next}]`, { state: 'attached', timeout: 120000 });
+    await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), id); await wait(300);
+    await page.locator(`[data-id=${id}] .face`).tap();
+    await page.waitForSelector('.console.away');
+    await page.waitForFunction((k) => (window.shift[k]?.time ?? 0) > 0.5, id === 'hmg' ? 'spin' : 'load', { timeout: 120000 });
+    assert.equal(await page.evaluate(() => window.seen), 0, `a loading animation before ${id}, which was ready`);
+    await page.waitForFunction(() => !window.shift.away, null, { timeout: 300000 }); // until its time is up
+    await page.waitForSelector('.console:not(.away)');
+  }
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+  console.log('ok  ahead: the place for a call is ready before its code is in, and no loading animation comes up');
 }
 
 // 1. Phone: every code, tapped and swiped in turn, on every level. Standard draws in 3D, so it opens the mini-games as well
@@ -1196,7 +1217,7 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
   assert.equal(shaders.late, 0, `${shaders.late} shaders were still made on the way to the bay`);
   await page.screenshot({ path: `${name}-start.png` });
   /** Something to drag, and where to. The clock is held, because a page without a graphics chip draws too slowly for it. */
-  const next = (right) => page.evaluate((right) => {
+  const next = (right, n = 0) => page.evaluate(([right, n]) => {
     const { rearm, hangar } = window.deck;
     if (!rearm?.open) return null;
     rearm.time = Math.min(rearm.time, 6);
@@ -1205,12 +1226,12 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
     for (const a of all) {
       if (a.pylon || rearm.wants(a.kind) !== right) continue;
       const at = hangar.toPage(a), hit = rearm.grab(hangar.ray(at.x, at.y));
-      rearm.held = null;
+      rearm.held = null; rearm.settle(); // only a try: the ones on top of it stay where they are
       if (hit === a) return { from: [at.x, at.y], to: [to.x, to.y + 44], low: at.y > low };
-      if (hit) over.push({ from: [at.x, at.y], to: [hit.x > 0 ? 60 : innerWidth - 60, innerHeight - 90], low: at.y > low });
+      if (hit) over.push({ from: [at.x, at.y], to: [(hit.x > 0) === (n % 4 < 2) ? 60 : innerWidth - 60, innerHeight - (n % 2 ? 230 : 90)], low: at.y > low });
     }
-    return over[0]; // none of them can be reached, so what hides one goes out of the way
-  }, right);
+    return over[0]; // none of them can be reached, so what hides one goes out of the way, each time to another place
+  }, [right, n]);
   const drag = async ({ from, to, low }) => { assert.ok(!low, 'a load lies under the readouts'); await page.touch('touchStart', [from]); for (let i = 1; i <= 8; i++) { await page.touch('touchMove', [[from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]]); await wait(30); } await wait(120); };
   // The verdict is up for two seconds, which can pass between two looks from out here.
   await page.evaluate(() => { const look = () => { const v = document.querySelector('.rearm .verdict'); if (v?.checkVisibility({ visibilityProperty: true })) window.heard = v.innerText; else requestAnimationFrame(look); }; look(); });
@@ -1221,7 +1242,8 @@ for (const [w, h] of [[390, 763], [320, 568], [430, 932]].filter(([w]) => run('r
   await page.touch('touchEnd', []);
   assert.equal(await page.evaluate(() => window.deck.rearm.wrong), 1, 'the wrong load was not turned down');
   for (let n = 0; n < 40; n++) {
-    const go = await next(true);
+    await page.waitForFunction(() => { const r = window.deck.rearm; return !r?.open || r.ammo.every((a) => a.pylon || (!a.speed && Math.abs(a.y - a.rest.y) < 0.03)); }, null, { timeout: 30000 }); // one that still falls could land on the one we want
+    const go = await next(true, n);
     if (!go) break;
     await drag(go);
     if (n === 1) await page.screenshot({ path: `${name}-carry.png` });

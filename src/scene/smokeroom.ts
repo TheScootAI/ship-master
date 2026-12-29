@@ -234,8 +234,8 @@ export class SmokeRoom {
   }
 
   private web(seed: number, left = uniform(1), fade = uniform(1), ink = 0.62): T.MeshBasicNodeMaterial {
-    const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false }), q = uv(), torn = patches(q.mul(0.9).add(seed * 0.31)).mul(0.65).add(patches(q.mul(2.3).add(seed * 0.17)).mul(0.35));
-    m.colorNode = vec3(1, 0.96, 0.86).mul(ink).mul(this.lit.mul(0.5).add(0.7));
+    const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false }), q = uv(), nth = uniform(seed), torn = patches(q.mul(0.9).add(nth.mul(0.31))).mul(0.65).add(patches(q.mul(2.3).add(nth.mul(0.17))).mul(0.35));
+    m.colorNode = vec3(1, 0.96, 0.86).mul(uniform(ink)).mul(this.lit.mul(0.5).add(0.7));
     m.opacityNode = texture(cobweb(seed), q).a.mul(smoothstep(-0.02, 0.1, torn.add(left.mul(1.3)).sub(1.02))).mul(fade);
     return m;
   }

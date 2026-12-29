@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Game } from '../game/game';
 import { byId } from '../game/stratagems';
 import { LiftRun } from '../game/lift';
-import { Stage, type Place } from '../scene/stage';
+import { Stage, placesFor, type Place } from '../scene/stage';
 
 const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at 30 frames a second
 
-const OPEN_AFTER = 450; // ms that the loading animation gets to come up
+const OPEN_AFTER = 240; // ms that the loading animation gets to come up
 
 /** Nothing to wait for, the loading animation, a black page (before Frank comes, and after), or the ship from outside while he docks. */
 export type Waiting = boolean | 'night' | 'dock' | 'dark';
@@ -115,6 +115,10 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
           return;
         }
         if (s.opening) { s.opening = false; told = false; onOpening(false); }
+        // Everybody knows what comes next, except you: get its place ready while you look at the arrows.
+        const wanted = g.pickup || g.homeward ? 'frank' : byId.get(g.active.stratagemId)!.minigame, building = !run && !p && !four && !up && !s.room.zooming && s.ahead(placesFor(wanted));
+        if (s.stands(placesFor(wanted)) && canvas.current!.dataset.next !== wanted) canvas.current!.dataset.next = wanted; // for the tests
+        if (building) { seen = ''; slow = 0; }
         const state = `${g.seed}.${g.version}.${g.activeId}.${up}.${quiet}`;
         const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p) && !four;
         if (resting && seen === state) return;
@@ -131,7 +135,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
         }))], still);
         if (warmAt === Infinity && !warmed) { warmed = true; if (cold.length) warmAt = now + 120; onBuilt(1 / rooms); } // the bridge first, then the shaders it will need
         // Struggling phones get a softer picture instead of a slower one. A new size wipes the canvas, so draw right after.
-        slow = gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);
+        slow = building || s.waiting ? 0 : gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);
         if (slow > 14 && s.rich) { s.lighter(); slow = 0; } // the soft shadows go first
         else if (slow > 14 && ratio > 0.7 && !(s.room.turned && s.room.zooming)) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
         s.draw(Math.min(0.1, gap / 1000), still, p, run);

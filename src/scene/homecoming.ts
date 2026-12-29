@@ -225,7 +225,7 @@ export class Homecoming {
     const N = 70, dust = new T.InstancedMesh(new T.PlaneGeometry(1, 1), speck, N), at = new T.Matrix4(), hue = new T.Color(); for (let i = 0; i < N; i++) { const s = 0.007 + 0.013 * chance(i + 0.2), v = 0.2 + 0.7 * chance(i * 3.3); dust.setMatrixAt(i, at.makeScale(s, s, s).setPosition((chance(i) - 0.5) * 3.4, chance(i + 0.5) * 3.8, (chance(i + 0.8) - 0.5) * 3.4 + 0.5)); dust.setColorAt(i, hue.setRGB(v, v * 0.82, v * 0.6)); }
     speck.positionNode = positionLocal.add(vec3(time.mul(0.21).add(instanceColor.r.mul(60)).sin().mul(0.16), time.mul(0.16).add(instanceColor.r.mul(90)).sin().mul(0.2), 0)); dust.frustumCulled = false; dust.renderOrder = 4; scene.add(dust);
     for (let i = 0; i < 12; i++) {
-      const seen = uniform(0), age = uniform(0), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), n = texture(mottle, uv().mul(0.42).add(vec2(i * 0.17, age.mul(-0.06)))), r = uv().sub(0.5).length().mul(2); m.colorNode = vec3(0.42, 0.44, 0.48).mul(n.g.mul(0.5).add(0.6)); m.opacityNode = smoothstep(1, 0.1, r).mul(smoothstep(0.25, 0.75, n.r.add(n.g).mul(0.62))).mul(seen);
+      const seen = uniform(0), age = uniform(0), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), n = texture(mottle, uv().mul(0.42).add(vec2(uniform(i * 0.17), age.mul(-0.06)))), r = uv().sub(0.5).length().mul(2); m.colorNode = vec3(0.42, 0.44, 0.48).mul(n.g.mul(0.5).add(0.6)); m.opacityNode = smoothstep(1, 0.1, r).mul(smoothstep(0.25, 0.75, n.r.add(n.g).mul(0.62))).mul(seen);
       const p = new T.Mesh(new T.PlaneGeometry(1, 1), m); p.userData = { seen, age }; p.visible = false; p.renderOrder = 5; scene.add(p); this.puffs.push({ m: p, seed: i });
     }
   }
