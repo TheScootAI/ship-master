@@ -14,6 +14,7 @@ import { RocketRun } from '../game/rockets';
 import { StrafeRun } from '../game/strafe';
 import { SmokeRun } from '../game/smoke';
 import type { StashRun } from '../game/stash';
+import type { LessonId } from './Lesson';
 import { CAST, LINES, NAMES, type Cast } from './lines';
 import { line, telling } from './mission';
 import { honk, playVoice, voiceSeconds, warmHorns } from './sound';
@@ -122,6 +123,9 @@ function toot(game: Game, wait: number, broken = false): void {
 
 /** Says a line that the screen shows by itself. */
 function read({ who, what, i }: ReturnType<typeof line>): void { say(who, what, Rank.Alert, i, true); }
+
+/** The ship explains the desk to a new player. The words are on the screen, a bit shorter. */
+export function teach(lesson: LessonId): void { say('ship', `learn${lesson}`, lesson === 'skip' ? Rank.Talk : Rank.Alert, 0, true); }
 
 /** Who has something to say about what just happened. */
 export function comment(e: GameEvent, game: Game): void {

@@ -8,6 +8,8 @@ interface Props {
   ref: Ref<RackHandle>;
   /** Recruit only: the tile the computer lights up. */
   litId: string | null;
+  /** For a new player: the lit tile comes to the middle by itself. */
+  bring?: boolean;
   /** What the ship has: only that is in the rack. */
   kit?: readonly string[];
   /** Bought, and not asked for yet. */
@@ -20,7 +22,7 @@ interface Props {
 const SPINNING = 0.35;
 
 /** A native sideways scroller. The middle tile is the one that fires. */
-export function Rack({ ref, litId, kit, news, stamp, onLock }: Props) {
+export function Rack({ ref, litId, bring, kit, news, stamp, onLock }: Props) {
   const owned = useMemo(() => (kit ? STRATAGEMS.filter((s) => kit.includes(s.id)) : STRATAGEMS), [kit]);
   const strip = useRef<HTMLDivElement>(null);
   const scroll = useRef({ left: 0, at: 0, speed: 0 });
@@ -59,6 +61,7 @@ export function Rack({ ref, litId, kit, news, stamp, onLock }: Props) {
   const pick = (id: string) => { goTo(owned.findIndex((s) => s.id === id)); onLock(id); };
 
   const litAt = litId ? owned.findIndex((s) => s.id === litId) : -1;
+  useEffect(() => { if (bring && litAt >= 0) goTo(litAt); }, [bring, litAt]);
   const litSide = litAt < 0 || Math.abs(litAt - center) <= reach ? '' : litAt < center ? ' lit-left' : ' lit-right';
 
   return (

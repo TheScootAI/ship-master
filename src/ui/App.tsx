@@ -68,13 +68,14 @@ import { LANDING, draw, land } from '../game/squad';
 import { SHOP, asOwned, forSale, kitOf, paceOf } from '../game/shop';
 import { Debrief } from './Debrief';
 import { LevelPick } from './LevelPick';
+import { Lesson, learned, lessonOf, taughtBefore } from './Lesson';
 import { Shop } from './Shop';
 import { LiftView } from './LiftView';
 import { MissionBar } from './MissionBar';
 import { Hotline, PickupCode, PickupTalk } from './PickupView';
 import { FETCHED, ftl } from '../boot/ftl';
 import { listenForTaps, play, playBought, playJump, playLaunch, playMarch, readyMarch, setMuted } from './sound';
-import { announce, begin as speak, comment, hush } from './voice';
+import { announce, begin as speak, comment, hush, teach } from './voice';
 
 const FALLING = 4.4; // seconds for the pods of a later mission to go past the windows and land
 const KEYBOARD: Record<string, Arrow> = {
@@ -82,11 +83,11 @@ const KEYBOARD: Record<string, Arrow> = {
   w: 'up', s: 'down', a: 'left', d: 'right',
 };
 
-interface Saved { /** The pace of the mini-games on the Codes screen. Missions have their own. */ level: DifficultyId; mute: boolean; best: Partial<Record<DifficultyId, number>>; /** Requisition slips, earned and not spent. */ slips: number; /** How many there have been of each diver. */ copies: Record<string, number>; /** Which ship this is by now. */ ships: number; /** The level of the next mission, and the highest one that is open. */ mission: number; open: number; /** Bought with slips. */ owned: string[]; /** Of those, what nobody has asked for yet, so that they do first. */ unused: string[]; /** What was for sale the last time you looked. */ seen: string[] }
+interface Saved { /** The pace of the mini-games on the Codes screen. Missions have their own. */ level: DifficultyId; mute: boolean; best: Partial<Record<DifficultyId, number>>; /** Requisition slips, earned and not spent. */ slips: number; /** How many there have been of each diver. */ copies: Record<string, number>; /** Which ship this is by now. */ ships: number; /** The level of the next mission, and the highest one that is open. */ mission: number; open: number; /** Bought with slips. */ owned: string[]; /** Of those, what nobody has asked for yet, so that they do first. */ unused: string[]; /** What was for sale the last time you looked. */ seen: string[]; /** How many of the first calls came with a lesson. */ taught: number }
 function load(): Saved {
-  const fresh: Saved = { level: 'standard', mute: false, best: {}, slips: 0, copies: {}, ships: 1, mission: 1, open: 1, owned: [], unused: [], seen: [] };
+  const fresh: Saved = { level: 'standard', mute: false, best: {}, slips: 0, copies: {}, ships: 1, mission: 1, open: 1, owned: [], unused: [], seen: [], taught: 0 };
   try {
-    const s = { ...fresh, ...JSON.parse(localStorage.getItem('ship-master') ?? '{}') };
+    const kept = JSON.parse(localStorage.getItem('ship-master') ?? '{}'), s = { ...fresh, ...kept, taught: taughtBefore(kept) };
     const open = asLevel(s.open);
     return s.level in DIFFICULTIES && Number.isFinite(s.slips) ? { ...s, open, mission: Math.min(open, asLevel(s.mission)), owned: asOwned(s.owned), unused: asOwned(s.unused).filter((id) => asOwned(s.owned).includes(id)), seen: asOwned(s.seen) } : fresh;
   } catch { return fresh; }
@@ -142,6 +143,8 @@ export function App() {
   /** Which one, and the shift that waits meanwhile, if there is one. */
   const played = useRef<string | null>(null), waiting = useRef<Game | null>(null);
   const opened = useRef(false);
+  /** The last call whose code was entered to the end. */
+  const read = useRef(0);
   /** The list that it was picked from. */
   const from = useRef<'codes' | 'shop'>('codes');
   /** On the way here: behind the loading screen, in the jump, on the bridge with the squad still in its pods, watching them go down, and then the menu. Later missions leave from the bridge: `ready`, and then `falling`. */
@@ -229,6 +232,8 @@ export function App() {
       if (e === 'locked-right' || e === 'locked-wrong') setSlip(null);
       if (e === 'locked-right') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.away) playLaunch(); }
       if (e === 'pod-away' || e === 'supplies-away' || e === 'relay-away' || e === 'dog-packed' || e === 'party-away' || e === 'gas-away' || e === 'bomb-away' || e === 'pack-away' || e === 'gun-away' || e === 'fold-away' || e === 'mortar-away') playLaunch();
+      if (e === 'decoded') read.current = game.activeId;
+      if (e === 'locked-right' && !practice.current) { const entered = read.current === game.lastPick!.requestId; setSaved((s) => ({ ...s, taught: learned(s.taught, entered) })); }
       if (e === 'locked-right' && !practice.current) { const id = game.lastPick!.pickedId; setSaved((s) => (s.unused.includes(id) ? { ...s, unused: s.unused.filter((u) => u !== id) } : s)); }
       if (e === 'ship-new') setSaved((s) => ({ ...s, ships: game.ships }));
       if (e === 'run-done' && game.lastDrill && !practice.current && game.lastDrill.requestId === game.lastPick?.requestId) playLaunch();
@@ -516,11 +521,21 @@ export function App() {
     <PaySlip key={`${game.seed}.${slip.requestId}`} pay={slip} onFiled={() => setSlip(null)}
       title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : 'Extraction'} excuse="Nothing to pay for." />
   );
+  const lesson = trip === 'done' && !practice.current ? lessonOf(saved.taught, game) : null;
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
-    : active.entered.length ? 'Keep going.' : 'Know it? Tap its tile. Or enter the code.';
+    : active.entered.length ? 'Keep going.' : lesson === 'enter' ? 'Use the arrow pad below.' : 'Know it? Tap its tile. Or enter the code.';
+
+  // Said once: not again after a pause.
+  const taught = useRef('');
+  useEffect(() => {
+    const now = `${game.seed}.${game.activeId}.${lesson}`;
+    if (!running || !lesson || taught.current === now) return;
+    taught.current = now;
+    teach(lesson);
+  }, [running, lesson, game, game.activeId]);
 
   return (
-    <main className={`console${running ? '' : ' covered'}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${lesson ? ` learning learn-${lesson}` : ''}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || !!game.pickup || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -567,6 +582,7 @@ export function App() {
               : <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastCore?.requestId === pick.requestId ? sentWith(game.lastCore) : game.lastStink?.requestId === pick.requestId ? smelling(game.lastStink) : game.lastFluid?.requestId === pick.requestId ? warping(game.lastFluid) : game.lastSpin?.requestId === pick.requestId ? turning(game.lastSpin) : game.lastFold?.requestId === pick.requestId ? stowed(game.lastFold) : game.lastFling?.requestId === pick.requestId ? sprung(game.lastFling) : game.lastSheet?.requestId === pick.requestId ? caught(game.lastSheet) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : game.lastRearm?.requestId === pick.requestId ? restocked(game.lastRearm) : game.lastFlyby?.requestId === pick.requestId ? cheered(game.lastFlyby) : `${pick.seconds.toFixed(1)} s`}</>}
           </p>
         )}
+        {lesson && <Lesson lesson={lesson} game={game} />}
       </div>
 
       <section key={game.pickup ? 'pickup' : `r${active.id}`} className={`readout ${game.pickup ? 'pickup' : colorOf(byId.get(active.stratagemId)!)}`} aria-label="Computer">
@@ -598,9 +614,9 @@ export function App() {
         )}
       </section>
 
-      <Rack ref={rack} kit={game.mission.kit} news={saved.unused} litId={help === 'light-tile' && !game.homeward && !game.pickup ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
+      <Rack ref={rack} bring={lesson === 'find'} kit={game.mission.kit} news={saved.unused} litId={help === 'light-tile' && !game.homeward && !game.pickup ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
 
-      <Pad onArrow={arrow} dimmed={game.pickup ? game.pickup.phase !== 'code' : !!decoded || game.errorLeft > 0 || game.homeward} />
+      <Pad onArrow={arrow} next={lesson === 'enter' ? byId.get(active.stratagemId)!.code[active.entered.length] : undefined} dimmed={game.pickup ? game.pickup.phase !== 'code' : !!decoded || game.errorLeft > 0 || game.homeward} />
       {game.pickup && trip === 'done' && <Hotline pickup={game.pickup} onCall={() => game.callFrank()} />}
 
       <dl className="tally">
