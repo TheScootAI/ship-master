@@ -69,10 +69,10 @@ const picture = (url: string, wrap: T.Wrapping = T.RepeatWrapping, color = true)
   return t;
 };
 // Real ground from above, already lit by this sun (tools/bake-ground.py). Each is 0.24 bright on average.
-const grassPhoto = picture(grassUrl), soilPhoto = picture(soilUrl), rockPhoto = picture(rockUrl);
+export const grassPhoto = picture(grassUrl), soilPhoto = picture(soilUrl), rockPhoto = picture(rockUrl);
 /** The land past the map: sunlight with the shadows of the mountains, wood to meadow to rock, and snow (tools/bake-land.mjs). */
 const landMap = picture(landUrl, T.ClampToEdgeWrapping, false);
-const bright = (c: Vec3): Float => c.dot(vec3(0.3, 0.59, 0.11)).div(0.24);
+export const bright = (c: Vec3): Float => c.dot(vec3(0.3, 0.59, 0.11)).div(0.24);
 export const noise = (at: Vec2, meters: number) => texture(mottle, at.div(meters));
 
 export const toEye = () => cameraPosition.sub(positionWorld).normalize();

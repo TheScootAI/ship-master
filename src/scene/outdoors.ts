@@ -1,9 +1,12 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, float, instanceColor, mix, normalLocal, normalWorld, positionLocal, positionWorld, smoothstep, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, instanceColor, mix, normalWorld, normalWorldGeometry, positionLocal, positionWorld, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MODELS, sunward } from './bots3d';
+import { type MODELS, sunward } from './bots3d';
+import { modelNear } from './closeup';
 import type { Person } from './crew';
-import { mottle } from './daylight';
+import { bright, grassPhoto, mottle, rockPhoto, soilPhoto } from './daylight';
+import { distant } from './trees';
+import { Rng } from '../game/rng';
 import { finish } from './gear';
 import { helmet } from './helmet';
 import { smooth } from './planet';
@@ -25,16 +28,78 @@ export function ground(): T.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
-/** Grass near by, so there is a scale to it. */
-export function tufts(): T.BufferGeometry {
-  const blade: T.BufferGeometry[] = [];
-  for (let i = 0; i < 1500; i++) {
-    const z = -2.6 - 26 * chance(i) ** 1.6, x = (chance(i + 0.3) - 0.5) * (5 + -z * 1.1), h = 0.05 + 0.15 * chance(i + 0.6) ** 2, a = chance(i + 0.9) * 6.283, w = 0.012 + 0.01 * chance(i * 3.1), b = new T.BufferGeometry(), y = hill(x, z) - 0.01, lean = (chance(i * 1.7) - 0.5) * 0.14;
-    if (Math.sin(x * 0.7 + 1) * Math.sin(z * 0.45) < -0.25) continue;
-    b.setAttribute('position', new T.BufferAttribute(new Float32Array([x - Math.cos(a) * w, y, z - Math.sin(a) * w, x + Math.cos(a) * w, y, z + Math.sin(a) * w, x + lean, y + h, z + lean * Math.sin(a * 3)]), 3));
-    b.setAttribute('normal', new T.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), 3)); blade.push(b);
+/** Where the grass has given up, 0 to 1. The same in the picture on the ground and for the blades that stand on it. */
+const bareAt = (x: number, z: number) => smooth(0.42, 0.75, 0.5 + 0.3 * Math.sin(x * 0.62 + 1.1 + 0.8 * Math.sin(z * 0.37)) * Math.sin(z * 0.41 + 0.6 * Math.sin(x * 0.5)) + 0.16 * Math.sin(x * 1.7 + z * 1.3));
+/** Turf and bare soil out of photographs, seen by someone who stands on them. */
+export const turf = (green: T.Node<'vec3'>, dry: T.Node<'vec3'>): T.Node<'vec3'> => {
+  const at = positionWorld.xz, wide = texture(mottle, at.div(41)), mid = texture(mottle, at.div(9.7)), pushed = at.add(mid.rg.mul(1.6)), near = texture(grassPhoto, pushed.div(4.6)).rgb, broad = texture(grassPhoto, vec2(pushed.y, pushed.x.negate()).div(19)).rgb, soil = texture(soilPhoto, at.div(3.1)).rgb;
+  const x = at.x, z = at.y, worn = float(0.5).add(x.mul(0.62).add(1.1).add(z.mul(0.37).sin().mul(0.8)).sin().mul(z.mul(0.41).add(x.mul(0.5).sin().mul(0.6)).sin()).mul(0.3)).add(x.mul(1.7).add(z.mul(1.3)).sin().mul(0.16));
+  const bare = smoothstep(0.62, 0.74, worn.add(bright(soil).sub(bright(near)).mul(0.07)).add(mid.r.sub(0.5).mul(0.25)));
+  return mix(near.mul(mix(green, dry, smoothstep(0.36, 0.64, wide.g.mul(0.5).add(mid.g.mul(0.5))))).mul(bright(broad).mul(0.5).add(0.5)), soil.mul(0.95), bare);
+};
+/**
+ * Grass that stands up, with flowers in it: clumps of bent blades that move in the wind. Thick by your feet and thinner further out,
+ * where the picture on the ground takes over. `glow` is the light that comes through the blades from behind them.
+ */
+export function grassField(wind: Wind, gust: Wind, green: T.Node<'vec3'>, dry: T.Node<'vec3'>, glow: T.Node<'vec3'>): T.Object3D[] {
+  const MANY = 2100, spots: number[] = [], up: number[] = [], index: number[] = [], o = new T.Object3D(), c = new T.Color();
+  for (let i = 0; i < 17; i++) {
+    const a = chance(i) * 6.283, q = 0.15 * Math.sqrt(chance(i + 0.31)), x = Math.cos(a) * q, z = Math.sin(a) * q, h = 0.13 + 0.2 * chance(i + 0.62) ** 1.4, w = 0.0055 + 0.003 * chance(i + 0.17), face = chance(i + 0.8) * 3.14, wx = Math.cos(face) * w, wz = Math.sin(face) * w, bend = 0.03 + 0.12 * chance(i + 0.44), bx = Math.cos(a + chance(i * 1.9) - 0.5) * bend, bz = Math.sin(a + chance(i * 1.9) - 0.5) * bend, n = spots.length / 3;
+    for (const [t, k] of [[0, 1], [0.45, 0.85], [0.8, 0.55]]) for (const e of [-1, 1]) { spots.push(x + bx * t * t + wx * e * k, h * t * (1 - 0.12 * t), z + bz * t * t + wz * e * k); up.push(t); }
+    spots.push(x + bx, h * 0.9, z + bz); up.push(1);
+    index.push(n, n + 1, n + 2, n + 2, n + 1, n + 3, n + 2, n + 3, n + 4, n + 4, n + 3, n + 5, n + 4, n + 5, n + 6);
   }
-  return mergeGeometries(blade)!;
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(spots, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(spots.map((_, i) => +(i % 3 === 1)), 3)); g.setAttribute('up', new T.Float32BufferAttribute(up, 1)); g.setIndex(index);
+  const high = attribute<'float'>('up', 'float'), p = positionLocal, blow = (much: number) => { const wave = wind.mul(1.7).add(p.x.mul(0.55)).add(p.z.mul(0.35)); return p.add(vec3(wave.sin().mul(0.6).add(wave.mul(2.7).add(p.x.mul(5)).sin().mul(0.25)).add(0.35), 0, wave.mul(1.3).cos().mul(0.4)).mul(high.mul(high)).mul(gust).mul(much)); };
+  const m = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, roughness: 1 }), patch = texture(mottle, positionWorld.xz.div(9.7)).g, tip = mix(green, dry, instanceColor.r.mul(0.75).add(patch.mul(0.5)).sub(0.1).clamp(0, 1)).mul(instanceColor.g);
+  m.colorNode = Fn(() => tip.mul(mix(vec3(0.045, 0.045, 0.012), vec3(0.4, 0.34, 0.1), high)))(); m.emissiveNode = tip.mul(glow).mul(high.mul(high)); m.positionNode = blow(0.055); m.normalNode = transformNormalToView(vec3(0, 1, 0)); // lit as if it were the ground
+  const field = new T.InstancedMesh(g, m, MANY); let n = 0;
+  for (let i = 0; n < MANY; i++) {
+    const z = -1.55 - 30 * chance(i + 0.13) ** 1.9, x = (chance(i + 0.57) - 0.5) * (3.4 - z * 1.25), bare = bareAt(x, z);
+    if (chance(i + 0.77) < bare * 1.15) continue;
+    const q = (0.62 + 0.75 * chance(i + 0.29)) * (1 - 0.4 * bare) * (1 - z * 0.014);
+    o.position.set(x, hill(x, z) - 0.015, z); o.rotation.y = chance(i + 0.91) * 6.283; o.scale.set(q * (1 - z * 0.03), q, q * (1 - z * 0.03)); o.updateMatrix();
+    field.setMatrixAt(n, o.matrix); field.setColorAt(n++, c.setRGB(chance(i + 0.37), 0.75 + 0.5 * chance(i + 0.49), 0));
+  }
+  field.frustumCulled = false; field.receiveShadow = true;
+  // Flowers: a stem, and petals around a yellow middle.
+  const parts: number[] = [], hues: number[] = [], where: number[] = [];
+  const leaf = (list: number[][], hue: number, tall: number) => { for (const v of list) { parts.push(...v); hues.push(hue); where.push(tall); } };
+  leaf([[-0.003, 0, 0], [0.003, 0, 0], [0, 0.2, 0]], 0, 0.6);
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283, b = a + 0.62, k = 0.024; leaf([[0, 0.2, 0], [Math.cos(a) * k, 0.206, Math.sin(a) * k], [Math.cos((a + b) / 2) * k * 1.15, 0.203, Math.sin((a + b) / 2) * k * 1.15]], 1, 1); leaf([[0, 0.2, 0], [Math.cos((a + b) / 2) * k * 1.15, 0.203, Math.sin((a + b) / 2) * k * 1.15], [Math.cos(b) * k, 0.206, Math.sin(b) * k]], 1, 1); leaf([[0, 0.213, 0], [Math.cos(a) * 0.009, 0.207, Math.sin(a) * 0.009], [Math.cos(a + 0.9) * 0.009, 0.207, Math.sin(a + 0.9) * 0.009]], 2, 1); }
+  const f = new T.BufferGeometry(), hue = attribute<'float'>('hue', 'float');
+  f.setAttribute('position', new T.Float32BufferAttribute(parts, 3)); f.setAttribute('normal', new T.Float32BufferAttribute(parts.map((_, i) => +(i % 3 === 1)), 3)); f.setAttribute('hue', new T.Float32BufferAttribute(hues, 1)); f.setAttribute('up', new T.Float32BufferAttribute(where, 1));
+  const bloom = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, roughness: 0.9 }), petal = mix(mix(vec3(0.1, 0.16, 0.04), instanceColor, smoothstep(0.4, 0.6, hue)), vec3(0.85, 0.5, 0.03), smoothstep(1.4, 1.6, hue));
+  bloom.colorNode = petal; bloom.emissiveNode = petal.mul(glow).mul(0.5); bloom.positionNode = blow(0.05); bloom.normalNode = transformNormalToView(vec3(0, 1, 0));
+  const flowers = new T.InstancedMesh(f, bloom, 240); n = 0;
+  for (let i = 0; n < 240; i++) {
+    const row = i % 9, cx = (chance(row + 0.21) - 0.5) * 9, cz = -2.4 - 12 * chance(row + 0.63), a = chance(i + 0.33) * 6.283, d = 0.2 + 1.9 * chance(i + 0.71) ** 0.7, x = cx + Math.cos(a) * d, z = Math.min(-1.7, cz + Math.sin(a) * d);
+    o.position.set(x, hill(x, z) - 0.01, z); o.rotation.set((chance(i + 0.5) - 0.3) * 0.5, a, 0); o.scale.setScalar(0.85 + 0.7 * chance(i + 0.19)); o.updateMatrix(); flowers.setMatrixAt(n, o.matrix);
+    flowers.setColorAt(n++, row % 3 === 0 ? c.setRGB(0.42, 0.14, 0.55) : row % 3 === 1 ? c.setRGB(0.9, 0.88, 0.82) : c.setRGB(0.9, 0.62, 0.04));
+  }
+  flowers.frustumCulled = false;
+  // And stones, half sunk into it.
+  const lump = new T.IcosahedronGeometry(1, 3), v = lump.attributes.position;
+  for (let i = 0; i < v.count; i++) { const x = v.getX(i), y = v.getY(i), z = v.getZ(i), k = 0.85 + 0.12 * Math.sin(x * 4 + y * 3 + 1) + 0.07 * Math.sin(z * 9 - x * 5); v.setXYZ(i, Math.max(-0.8, x * k), Math.min(0.62, y * k * 0.8), z * k); }
+  lump.computeVertexNormals();
+  const grey = new T.MeshStandardNodeMaterial({ roughness: 0.95 }); grey.colorNode = Fn(() => vec3(0.3, 0.285, 0.26).mul(bright(texture(rockPhoto, positionWorld.xy.add(positionWorld.z).div(1.7)).rgb).mul(0.5).add(0.5)).mul(bright(texture(soilPhoto, positionWorld.zy.add(positionWorld.x).div(0.9)).rgb).mul(0.5).add(0.5)))();
+  const stones = new T.InstancedMesh(lump, grey, 26);
+  for (let i = 0; i < 26; i++) { const z = -3 - 26 * chance(i + 0.41) ** 1.4, x = (i % 2 ? 1 : -1) * (1.2 - z * 0.12 + chance(i + 0.83) * -z * 0.5), q = 0.06 + 0.24 * chance(i + 0.27) ** 3; o.position.set(x, hill(x, z) + q * 0.1, z); o.rotation.set(0.2, chance(i) * 6, 0.1); o.scale.set(q * 1.4, q, q); o.updateMatrix(); stones.setMatrixAt(i, o.matrix); }
+  stones.frustumCulled = false; stones.castShadow = stones.receiveShadow = true;
+  return [field, flowers, stones];
+}
+/** Woods at the foot of the mountains, far enough off to be outlines with air in front of them. */
+export function farWoods(air: (dir: T.Node<'vec3'>) => T.Node<'vec3'>, sunlight: T.Node<'vec3'>, shade: T.Node<'vec3'>, faded: number): T.InstancedMesh {
+  const m = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, fog: false }), lit = attribute<'float'>('temp', 'float').clamp(0, 1);
+  m.fragmentNode = Fn(() => vec4(mix(vec3(0.045, 0.07, 0.03).mul(instanceColor.r).mul(lit.mul(1.3).add(0.2)).mul(sunlight.mul(normalWorldGeometry.dot(sunward).mul(0.6).add(0.4).max(0)).add(shade)), air(positionWorld.normalize()), float(faded).add(smoothstep(2.4, -0.5, positionWorld.y.sub(2)).mul(0.12)).add(smoothstep(60, 96, positionWorld.z.negate()).mul(0.2))), 1))();
+  const mesh = new T.InstancedMesh(distant(new Rng(5)), m, 330), o = new T.Object3D(), c = new T.Color();
+  for (let i = 0; i < 330; i++) {
+    const grove = Math.floor(i / 14), gx = (chance(grove + 0.4) - 0.5) * 190, gz = -62 - 30 * chance(grove + 0.8), x = gx + (chance(i + 0.12) + chance(i + 0.52) - 1) * 17, z = Math.min(-58, gz + (chance(i + 0.32) - 0.5) * 9), q = 0.36 + 0.3 * chance(i + 0.72);
+    o.position.set(x, hill(x, z) - 0.2, z); o.rotation.y = chance(i) * 6; o.scale.set(q, q * (0.9 + 0.5 * chance(i + 0.9)), q); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, c.setScalar(0.7 + 0.6 * chance(i + 0.65)));
+  }
+  mesh.frustumCulled = false;
+  return mesh;
 }
 /** One row of mountains, `dist` away. */
 export function ridge(dist: number, tall: number, seed: number, row: number): T.BufferGeometry {
@@ -96,13 +161,15 @@ export class Crowd {
   constructor(factory: readonly Post[], air: (dir: T.Node<'vec3'>) => T.Node<'vec3'>, sunlight: T.Node<'vec3'>, ground: T.Node<'vec3'>, shade: T.Node<'vec3'>, /** Something gold that goes off near by. */ lit: T.Node<'float'>) {
     const m = new T.MeshBasicNodeMaterial();
     m.fragmentNode = Fn(() => {
-      const warm = attribute<'float'>('temp', 'float'), n = normalWorld, sun = n.dot(sunward).max(0), rust = texture(mottle, positionLocal.xz.add(positionLocal.y.mul(0.7)).div(6)).r;
-      const plate = mix(vec3(0.035, 0.036, 0.04), vec3(0.17, 0.155, 0.145), warm.clamp(0, 1).pow(1.6)).mul(mix(vec3(1), vec3(1.4, 0.75, 0.5), smoothstep(0.5, 0.62, rust))), eyes = smoothstep(1.25, 1.45, warm).mul(smoothstep(-0.45, -0.7, normalLocal.z)).mul(smoothstep(0.5, 0.3, normalLocal.y.abs()));
-      const seen = plate.mul(sunlight.mul(sun).add(mix(ground, shade, n.y.mul(0.5).add(0.5)))).add(vec3(0.5, 0.33, 0.08).mul(lit).mul(plate));
+      const warm = attribute<'float'>('temp', 'float'), n = normalWorld, sun = n.dot(sunward).max(0), dirt = texture(mottle, positionLocal.xz.add(positionLocal.y.mul(0.7)).div(5)), fine = texture(mottle, positionLocal.xy.add(positionLocal.z).div(1.3)).g, eye = cameraPosition.sub(positionWorld).normalize(), rim = n.dot(eye).abs().oneMinus().max(0).pow(4);
+      const rust = smoothstep(0.52, 0.62, dirt.r.mul(0.8).add(fine.mul(0.2))), bone = smoothstep(1.07, 1.1, warm).mul(smoothstep(1.2, 1.25, warm).oneMinus()), low = smoothstep(1, -0.2, positionLocal.y.add(fine)).mul(0.5);
+      const plate = mix(mix(mix(vec3(0.03, 0.031, 0.036), vec3(0.17, 0.165, 0.16), warm.clamp(0, 1).pow(1.6)), vec3(0.22, 0.075, 0.03), rust.mul(0.7)), vec3(0.42, 0.4, 0.36), bone).mul(fine.mul(0.8).add(0.6)), body = mix(plate, vec3(0.12, 0.1, 0.05), low);
+      const glows = smoothstep(1.25, 1.45, warm), eyes = glows.mul(smoothstep(-0.05, -0.16, positionLocal.z)), mirror = mix(ground, shade.mul(2.2), smoothstep(-0.2, 0.4, eye.negate().reflect(n).y));
+      const seen = body.mul(sunlight.mul(sun).add(mix(ground, shade, n.y.mul(0.5).add(0.5)))).add(mirror.mul(rim.mul(0.8).add(0.09)).mul(rust.mul(0.7).oneMinus())).add(sunlight.mul(n.dot(sunward.add(eye).normalize()).max(0).pow(30)).mul(0.14)).add(vec3(0.5, 0.33, 0.08).mul(lit).mul(plate)).mul(glows.mul(0.8).oneMinus());
       return vec4(mix(mix(seen, air(positionWorld.normalize()), smoothstep(15, 130, positionWorld.z.negate()).mul(0.7)), vec3(9, 0.35, 0.12), eyes.mul(instanceColor.r)), 1);
     })();
     for (const kind of new Set(factory.map(([k]) => k))) {
-      const model = MODELS[kind](), list = factory.filter(([k]) => k === kind).map(([, x, z, turn], i) => ({ x, z, turn, k: i, hip: model.hip, legX: model.legX })), scale = 'scale' in model ? (model as { scale?: number }).scale ?? 1 : 1;
+      const model = modelNear(kind), list = factory.filter(([k]) => k === kind).map(([, x, z, turn], i) => ({ x, z, turn, k: i, hip: model.hip, legX: model.legX })), scale = 'scale' in model ? (model as { scale?: number }).scale ?? 1 : 1;
       const make = (g: T.BufferGeometry, n: number) => { const o = new T.InstancedMesh(g, m, n); for (let i = 0; i < n; i++) o.setColorAt(i, new T.Color(1, 1, 1)); o.frustumCulled = false; this.group.add(o); return o; };
       this.kinds.push({ body: make(model.body.clone().scale(scale, scale, scale), list.length), leg: model.leg ? make(model.leg.clone().scale(scale, scale, scale), list.length * 2) : null, list: list.map((b) => ({ ...b, hip: b.hip * scale, legX: b.legX * scale })) });
     }

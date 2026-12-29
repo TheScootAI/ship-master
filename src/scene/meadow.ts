@@ -8,7 +8,7 @@ import type { Confetti } from './cards';
 import type { Person } from './crew';
 import { mottle } from './daylight';
 import { finish } from './gear';
-import { Crowd, caped, ground, hill, ridge, tufts, type Post } from './outdoors';
+import { Crowd, caped, farWoods, grassField, ground, hill, ridge, turf, type Post } from './outdoors';
 import { smooth } from './planet';
 
 // The same shell, from below: four divers who called for help from orbit, the bots they called it for, and the sky.
@@ -83,15 +83,11 @@ export class Meadow {
 
   private buildLand(): void {
     const g = ground();
-    const m = new T.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }), at = positionWorld.xz, wide = texture(mottle, at.div(41)), mid = texture(mottle, at.div(9.7)), fine = texture(mottle, at.div(2.3)), grit = texture(mottle, at.div(0.71)), far = smoothstep(14, 95, positionWorld.z.negate());
-    const grass = smoothstep(0.42, 0.58, wide.r.mul(0.5).add(mid.g.mul(0.35)).add(fine.r.mul(0.15))), soil = mix(vec3(0.17, 0.115, 0.07), vec3(0.34, 0.25, 0.155), mid.r), turf = mix(vec3(0.05, 0.075, 0.026), vec3(0.2, 0.18, 0.07), fine.g.mul(0.6).add(mid.r.mul(0.4)));
+    const m = new T.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }), far = smoothstep(14, 95, positionWorld.z.negate()), green = vec3(0.48, 0.7, 0.55), dry = vec3(0.95, 0.85, 0.85), cover = turf(green, dry);
     // The light of the party reaches the grass as well.
-    m.colorNode = Fn(() => mix(soil, turf, grass).mul(grit.r.mul(0.85).add(0.5)).mul(fine.b.mul(0.7).add(0.6)).mul(far.oneMinus()))();
-    m.emissiveNode = air(positionWorld.normalize()).mul(far).mul(0.62).add(vec3(0.5, 0.3, 0.06).mul(this.lit).mul(mix(soil, turf, grass)));
-    const land = new T.Mesh(g, m); land.receiveShadow = true; this.group.add(land);
-    // Tufts near by, so there is a scale to it.
-    const green = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, roughness: 1 }); green.colorNode = mix(vec3(0.05, 0.075, 0.025), vec3(0.34, 0.3, 0.11), texture(mottle, positionWorld.xz.div(1.9)).g);
-    this.group.add(new T.Mesh(tufts(), green));
+    m.colorNode = Fn(() => cover.mul(far.oneMinus()))();
+    m.emissiveNode = air(positionWorld.normalize()).mul(far).mul(0.62).add(vec3(0.5, 0.3, 0.06).mul(this.lit).mul(cover));
+    const land = new T.Mesh(g, m); land.receiveShadow = true; this.group.add(land, ...grassField(this.wind, float(0.7), green, dry, vec3(0.9, 0.42, 0.12)), farWoods((d) => air(d), vec3(1.4, 0.6, 0.22), vec3(0.06, 0.08, 0.15), 0.12));
     // Mountains, one row behind the other, each with more air in front of it.
     [[95, 13, 0.16, 5], [170, 34, 0.34, 9], [330, 92, 0.5, 14]].forEach(([dist, tall, faded, seed], row) => {
       const s = ridge(dist, tall, seed, row);

@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, float, mix, positionLocal, positionWorld, smoothstep, texture, transformNormalToView, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, float, mix, positionLocal, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLARES, INTRO, type FlybyRun, type Point } from '../game/flyby';
 import { sunward } from './bots3d';
@@ -7,7 +7,7 @@ import { reflections } from './bay';
 import type { Person } from './crew';
 import { mottle } from './daylight';
 import { NOZZLE, WING, eagle1Shape, metalwork } from './eagle1';
-import { Crowd, caped, ground, hill, ridge, tufts, type Post } from './outdoors';
+import { Crowd, caped, farWoods, grassField, ground, hill, ridge, turf, type Post } from './outdoors';
 import { smooth } from './planet';
 
 // Eagle Fly-By, from the grass: four divers with their backs to you, the bots they should be shooting at, and a very
@@ -178,15 +178,13 @@ export class Airshow {
   }
 
   private buildLand(): void {
-    const m = new T.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }), at = positionWorld.xz, wide = texture(mottle, at.div(41)), mid = texture(mottle, at.div(9.7)), fine = texture(mottle, at.div(2.3)), grit = texture(mottle, at.div(0.71)), far = smoothstep(14, 105, positionWorld.z.negate());
-    const grass = smoothstep(0.36, 0.52, wide.r.mul(0.5).add(mid.g.mul(0.35)).add(fine.r.mul(0.15))), soil = mix(vec3(0.17, 0.12, 0.07), vec3(0.36, 0.28, 0.17), mid.r), turf = mix(vec3(0.05, 0.1, 0.022), vec3(0.22, 0.27, 0.07), fine.g.mul(0.6).add(mid.r.mul(0.4)));
+    const m = new T.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }), at = positionWorld.xz, far = smoothstep(14, 105, positionWorld.z.negate()), green = vec3(0.56, 0.82, 0.6), dry = vec3(1.05, 0.98, 0.8);
     // Her shadow, when she is low enough for one.
     const { at: s, way, much } = this.shade, p = at.sub(s), u = vec2(p.dot(vec2(way.y, way.x.negate())), p.dot(way)).abs(), bar = (w: number, l: number) => smoothstep(w, w * 0.6, u.x).mul(smoothstep(l, l * 0.8, u.y)), dark = bar(1.5, 4).max(bar(4.6, 1)).mul(much).mul(0.75).oneMinus();
-    const cover = mix(soil, turf, grass).mul(grit.r.mul(0.7).add(0.6)).mul(fine.b.mul(0.6).add(0.66)).mul(texture(mottle, at.div(160)).g.mul(0.9).add(0.5));
+    const cover = turf(green, dry).mul(texture(mottle, at.div(160)).g.mul(0.9).add(0.55));
     m.colorNode = Fn(() => cover.mul(far.mul(0.6).oneMinus()).mul(dark))(); m.emissiveNode = haze(positionWorld.normalize()).mul(far.mul(far)).mul(0.42);
     const land = new T.Mesh(ground(), m); land.receiveShadow = true;
-    const green = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, roughness: 1 }); green.colorNode = mix(vec3(0.05, 0.1, 0.022), vec3(0.36, 0.38, 0.12), texture(mottle, positionWorld.xz.div(1.9)).g); green.normalNode = transformNormalToView(vec3(0, 1, 0)); // as if it were the ground
-    this.scene.add(land, new T.Mesh(tufts(), green));
+    this.scene.add(land, ...grassField(this.wind, this.gust, green, dry, vec3(0.12, 0.12, 0.05)), farWoods((d) => haze(d).mul(0.62), vec3(1.75, 1.55, 1.25), vec3(0.15, 0.21, 0.32), 0.3));
     [[95, 12, 0.18, 5], [170, 30, 0.36, 9], [330, 84, 0.52, 14]].forEach(([dist, tall, faded, seed], row) => {
       const r = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, fog: false }), q = positionLocal, up = q.y.div(tall), tex = texture(mottle, vec2(q.x.div(tall * 2.6).add(up.mul(0.35)), up.mul(0.42))), slope = texture(mottle, vec2(q.x.div(tall * 1.7).sub(up.mul(0.3)), up.mul(0.5))).b.mul(0.7).add(texture(mottle, vec2(q.x.div(tall * 0.6).add(up.mul(0.5)), up.mul(1.1))).b.mul(0.3));
       const lit = slope.mul(tex.g.add(0.5)).clamp(0, 1), rock = mix(vec3(0.05, 0.075, 0.07), row ? vec3(0.62, 0.55, 0.44) : vec3(0.3, 0.36, 0.13), lit.mul(lit).mul(1.5).min(1)), snow = smoothstep(0.42, 0.56, up.add(tex.r.sub(0.5).mul(0.4))).mul(row > 1 ? 1 : 0);
