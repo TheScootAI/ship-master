@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, float, mix, positionWorld, smoothstep, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, cameraPosition, float, mix, positionWorld, smoothstep, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { Rng } from '../game/rng';
 import { churn, ground, scrub, smokeLight, stone, woods } from './daylight';
 import { paintGlow } from './displays';
@@ -11,7 +11,9 @@ export const SUN = new T.Vector3(-0.66, 0.55, -0.5).normalize();
 const TREES = 7000, WOODS = 660; // how many, and how far out they grow
 const PATCH = 70, NEAR = 175; // how big a patch of wood is, and how close it must be to be drawn in full
 const KINDS: [TreeKind, number][] = [['spruce', 0.52], ['old', 0.18], ['young', 0.16], ['pine', 0.09], ['dead', 0.05]]; // and how common each is
-const FIRES = 11, SLANT = Math.hypot(SUN.x, SUN.z) / SUN.y; // how long a shadow is for each meter of height
+/** Burning wrecks: where, and how high their smoke goes. Written down, so that a change to the trees does not put one in the way of a jet. */
+const FIRES = [[338, 57, 104], [212, 140, 97], [55, 537, 90], [-132, 431, 56], [-152, 136, 120], [-432, 4, 90], [-290, -205, 121], [-260, -319, 60], [-3, -148, 100], [134, -185, 65], [417, -235, 111]];
+const SLANT = Math.hypot(SUN.x, SUN.z) / SUN.y; // how long a shadow is for each meter of height
 
 /** The pine that covers this planet, about seven meters tall. */
 export const spruce = (r: Rng): T.BufferGeometry => conifer(r);
@@ -52,7 +54,7 @@ export class Outlands {
     const r = new Rng(23);
     this.dark.opacityNode = treeShadow();
     this.group.add(...this.land(), ...this.woods(r), ...this.rubble(r));
-    this.fires(r);
+    this.fires();
   }
 
   /** Keeps the smoke turned to the camera, and draws only the woods in front of it, those near by in full. */
@@ -161,7 +163,7 @@ export class Outlands {
   }
 
   /** The war goes on elsewhere: wrecks on fire, with smoke you can see from far off. */
-  private fires(r: Rng): void {
+  private fires(): void {
     const adding = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide } as const;
     const smoke = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
     smoke.fragmentNode = Fn(() => {
@@ -173,12 +175,11 @@ export class Outlands {
       const burn = float(1).sub(uv().x.sub(0.28).abs().div(0.034)).sub(tall.mul(0.75)).add(lick.mul(tall.mul(0.9).add(0.35)));
       const flame = smoothstep(0, 0.3, burn).mul(smoothstep(0, 0.008, up)), fire = mix(vec3(2.6, 0.5, 0.05), vec3(4, 2.2, 0.6), smoothstep(0.25, 0.8, burn));
       const soot = mix(vec3(0.03, 0.027, 0.026), vec3(0.13, 0.12, 0.115), up).mul(smokeLight(torn.mul(1.1).add(0.45).clamp(0, 1)));
-      return vec4(mix(soot, fire, flame), body.max(flame));
+      return vec4(mix(soot, fire, flame), body.max(flame).mul(smoothstep(20, 65, positionWorld.sub(cameraPosition).length()))); // never a brown sheet in front of the camera
     })();
     const ember = new T.MeshBasicNodeMaterial({ ...adding, depthTest: false });
     ember.colorNode = vec3(0.75, 0.2, 0.05).mul(texture(this.glow, uv()).a.pow(1.6));
-    for (let i = 0; i < FIRES; i++) {
-      const a = ((i + r.next() * 0.7) / FIRES) * 6.283, d = 130 + r.next() * 420, x = Math.cos(a) * d, z = Math.sin(a) * d, tall = 55 + r.next() * 70;
+    for (const [x, z, tall] of FIRES) {
       const m = new T.Mesh(new T.PlaneGeometry(tall * 0.8, tall).translate(tall * 0.8 * 0.22, tall / 2, 0), smoke);
       m.position.set(x, this.heightAt(x, z) - 0.5, z);
       m.frustumCulled = false; m.renderOrder = 2;
