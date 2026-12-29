@@ -409,7 +409,7 @@ export const PACK: Record<DifficultyId, { seconds: number; jumps: [number, numbe
 /** How much of that good part is left in each box. It shrinks from both ends. */
 export const PACK_LEFT = [1, 0.87, 0.74, 0.6];
 /** And how far it drifts up and down from its place in each box, as a part of the whole crouch. Once up and down takes so many seconds. */
-export const PACK_DRIFT = { far: [0, 0.05, 0.09, 0.13], seconds: 2.4 };
+export const PACK_DRIFT = { far: [0, 0.05, 0.09, 0.13], seconds: 1.5 };
 
 /**
  * Charging the shield by bicycle: seconds until the grenade (Recruit has no clock), how many pushes a second
