@@ -33,8 +33,8 @@ async function shoot(names: string[], w: number): Promise<string[]> {
     if (name.startsWith('back')) { add(head(+name[4], true, name[5] === 't'), 0, -0.09, 2.6); eye = [0, 0, -1.25]; }
     const crew = /^crew(\d*)_(.*)$/.exec(name);
     if (crew) { const list = crew[2].split('+'), turn = +(crew[1] || 0) / 10; list.forEach((w, i) => add(someone(w).body, ((list.length - 1) / 2 - i) * 0.95, 0, turn)); eye = [0, 1.1, -Math.max(6, 2.75 * list.length)]; at = [0, 0.95, 0]; const floor = new T.Mesh(new T.PlaneGeometry(12, 12).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x585c5e, roughness: 0.8 })); floor.receiveShadow = true; scene.add(floor); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }); sun.shadow.normalBias = 0.02; }
-    const zoom = /^zoom(\d*)_([\d.]+)_(.*)$/.exec(name);
-    if (zoom) { add(someone(zoom[3]).body, 0, 0, +(zoom[1] || 0) / 10); eye = [0, +zoom[2] + 0.1, -2.6]; at = [0, +zoom[2], 0]; }
+    const zoom = /^zoom(\d*)_([\d.]+)_(.*?)(?:\*([\d.]+))?$/.exec(name);
+    if (zoom) { add(someone(zoom[3]).body, 0, 0, +(zoom[1] || 0) / 10); eye = [0, +zoom[2] + 0.1, -2.6 / +(zoom[4] || 1)]; at = [0, +zoom[2], 0]; }
     camera.position.set(eye[0], eye[1], eye[2]); camera.lookAt(at[0], at[1], at[2]); camera.updateMatrixWorld();
     await renderer.renderAsync(scene, camera); await new Promise((r) => setTimeout(r, 400)); await renderer.renderAsync(scene, camera);
     out.push(canvas.toDataURL('image/png'));

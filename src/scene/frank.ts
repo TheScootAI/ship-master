@@ -199,12 +199,12 @@ export class Pilot {
     neck.rotation.set(p.nod * 0.35, p.look * 0.35, p.tilt * 0.4); head.rotation.set(p.nod * 0.65, p.look * 0.65, p.tilt * 0.6);
     // Blinks, every few seconds.
     const wink = t % 3.7 < 0.13 || (t + 1.3) % 5.9 < 0.12 ? 1 : 0, shut = Math.max(p.lids, wink);
-    const face = this.face.morphTargetInfluences!; face[0] = p.jaw * 0.85; face[1] = 0.15 + Math.max(0, p.brows) * 0.85; face[2] = Math.max(0, -p.brows) * 0.8; face[3] = Math.min(1, shut * 1.6); face[4] = 0.4 + Math.max(0, p.smile) * 0.6;
+    const face = this.face.morphTargetInfluences!; face[0] = p.jaw * 0.85; face[1] = 0.15 + Math.max(0, p.brows) * 0.85; face[2] = Math.max(0, -p.brows) * 0.8; face[3] = Math.min(1, shut * 1.35); face[4] = 0.4 + Math.max(0, p.smile) * 0.6;
     (this.face.userData.gaze as T.Vector2).set(p.eyes[0], p.eyes[1]);
     this.brows.forEach((b, i) => { const s = i ? 1 : -1; b.position.y = BROW.y + (p.brows > 0 ? 0.0085 : 0.006) * p.brows - shut * 0.0015; b.rotation.z = s * (p.brows < 0 ? -p.brows * 0.32 : -p.brows * 0.1); });
     this.lip.scale.set(1 + p.smile * 0.1, 1 - p.smile * 0.06, 1); this.lip.position.y = p.jaw * 0.0025 + p.smile * 0.002; this.lip.rotation.z = Math.sin(t * 2.3) * 0.012;
     const d = p.shades;
-    this.shades.position.set(0, 0.0125 + (1 - d) * 0.077, 0.106 + (1 - d) * 0.012); this.shades.rotation.x = -0.04 - (1 - d) * 0.62;
+    this.shades.position.set(0, 0.0125 + (1 - d) * 0.077, 0.12 - (1 - d) * 0.002); this.shades.rotation.x = -0.04 - (1 - d) * 0.62;
     this.mask.visible = p.mask > 0.03; this.mask.position.set(0, 0.0105 + (1 - p.mask) * 0.06, 0.004); this.mask.scale.setScalar(0.9 + 0.1 * p.mask);
     chest.updateWorldMatrix(true, false);
     this.reach(this.arms[0], p.right, p.rightFingers, p.rightPalm, p.gripRight); this.reach(this.arms[1], p.left, p.leftFingers, p.leftPalm, p.gripLeft);
