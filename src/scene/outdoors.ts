@@ -42,12 +42,13 @@ export const turf = (green: T.Node<'vec3'>, dry: T.Node<'vec3'>): T.Node<'vec3'>
  * where the picture on the ground takes over. `glow` is the light that comes through the blades from behind them.
  */
 export function grassField(wind: Wind, gust: Wind, green: T.Node<'vec3'>, dry: T.Node<'vec3'>, glow: T.Node<'vec3'>): T.Object3D[] {
-  const MANY = 2100, spots: number[] = [], up: number[] = [], index: number[] = [], o = new T.Object3D(), c = new T.Color();
-  for (let i = 0; i < 17; i++) {
+  const MANY = 1900, spots: number[] = [], up: number[] = [], index: number[] = [], o = new T.Object3D(), c = new T.Color();
+  for (let i = 0; i < 15; i++) {
     const a = chance(i) * 6.283, q = 0.15 * Math.sqrt(chance(i + 0.31)), x = Math.cos(a) * q, z = Math.sin(a) * q, h = 0.13 + 0.2 * chance(i + 0.62) ** 1.4, w = 0.0055 + 0.003 * chance(i + 0.17), face = chance(i + 0.8) * 3.14, wx = Math.cos(face) * w, wz = Math.sin(face) * w, bend = 0.03 + 0.12 * chance(i + 0.44), bx = Math.cos(a + chance(i * 1.9) - 0.5) * bend, bz = Math.sin(a + chance(i * 1.9) - 0.5) * bend, n = spots.length / 3;
-    for (const [t, k] of [[0, 1], [0.45, 0.85], [0.8, 0.55]]) for (const e of [-1, 1]) { spots.push(x + bx * t * t + wx * e * k, h * t * (1 - 0.12 * t), z + bz * t * t + wz * e * k); up.push(t); }
+    const rows = i % 5 < 2 ? [[0, 1], [0.45, 0.85], [0.8, 0.55]] : [[0, 1], [0.6, 0.75]]; // the longer ones bend in more places
+    for (const [t, k] of rows) for (const e of [-1, 1]) { spots.push(x + bx * t * t + wx * e * k, h * t * (1 - 0.12 * t), z + bz * t * t + wz * e * k); up.push(t); }
     spots.push(x + bx, h * 0.9, z + bz); up.push(1);
-    index.push(n, n + 1, n + 2, n + 2, n + 1, n + 3, n + 2, n + 3, n + 4, n + 4, n + 3, n + 5, n + 4, n + 5, n + 6);
+    for (let k = 0; k < rows.length; k++) { const q = n + k * 2; index.push(q, q + 1, q + 2); if (k < rows.length - 1) index.push(q + 2, q + 1, q + 3); }
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(spots, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(spots.map((_, i) => +(i % 3 === 1)), 3)); g.setAttribute('up', new T.Float32BufferAttribute(up, 1)); g.setIndex(index);

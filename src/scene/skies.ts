@@ -43,7 +43,10 @@ function peak(seed: number): T.BufferGeometry {
     p.setXYZ(i, Math.cos(a) * out + lean[0] * up * up, up + (sum - 0.5) * 0.16 * down * up * 2, Math.sin(a) * out + lean[1] * up * up);
   }
   g.setAttribute('fold', new T.BufferAttribute(fold, 1));
-  return toCreasedNormals(g, 0.9);
+  g.computeVertexNormals();
+  const n = g.attributes.normal; // the two sides of the seam share their light
+  for (let j = 0; j <= 46; j++) { const a = j * 93, b = a + 92, x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1; for (const k of [a, b]) n.setXYZ(k, x / l, y / l, z / l); }
+  return g;
 }
 
 // The sea of clouds, and how high it stands at a place.

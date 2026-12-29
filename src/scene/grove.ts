@@ -18,6 +18,7 @@ type Place = (x: number, y: number, up: number) => T.Vector3;
 export class Grove {
   readonly group = new T.Group();
   private trees: T.InstancedMesh;
+  private deep: T.InstancedMesh; // the ones behind them, of which nobody sees much, with fewer twigs
   private shadows: T.InstancedMesh;
   private road: T.Mesh;
   private o = new T.Object3D();
@@ -25,7 +26,8 @@ export class Grove {
 
   constructor() {
     this.trees = new T.InstancedMesh(conifer(new Rng(61), 'spruce', 2), woods(), MOST);
-    for (let i = 0; i < MOST; i++) this.trees.setColorAt(i, this.c.setScalar(0.1));
+    this.deep = new T.InstancedMesh(conifer(new Rng(62), 'spruce', 1), woods(), MOST);
+    for (let i = 0; i < MOST; i++) for (const t of [this.trees, this.deep]) t.setColorAt(i, this.c.setScalar(0.1));
     const dark = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x000000 });
     dark.opacityNode = Fn(() => { // a long cone, starting at the foot of the tree
       const along = uv().x, off = uv().y.sub(0.5).abs().mul(2), wide = along.oneMinus().mul(0.8).add(0.12);
@@ -49,7 +51,7 @@ export class Grove {
     dirt.side = T.DoubleSide;
     this.road = new T.Mesh(strip, dirt);
     this.road.renderOrder = -2; this.shadows.renderOrder = -1;
-    this.group.add(this.road, this.shadows, this.trees);
+    this.group.add(this.road, this.shadows, this.trees, this.deep);
     this.group.traverse((q) => { q.frustumCulled = false; });
     this.group.visible = false;
   }
@@ -57,7 +59,7 @@ export class Grove {
   begin(run: StrafeRun, place: Place): void {
     const r = new Rng(run.seed + 505), half = run.length / 2, { o } = this, sun = sunward.value, turn = Math.atan2(sun.z, -sun.x), long = Math.hypot(sun.x, sun.z) / sun.y;
     const at = (s: number, aside: number) => { const p = run.path(s); return { x: p.x + aside, y: p.y }; };
-    let n = 0;
+    let n = 0, full = 0;
     const grown: { x: number; y: number }[] = [];
     const plant = (s: number, aside: number, tall = 1) => {
       const p = at(s, aside);
@@ -65,7 +67,8 @@ export class Grove {
       grown.push(p);
       const q = (1.2 + r.next() * 0.35) * (0.75 + tall * 0.25), up = (1.62 + r.next() * 0.34) * tall, foot = place(p.x, p.y, 0);
       o.position.copy(foot).setY(foot.y - 1.3); o.rotation.set((r.next() - 0.5) * 0.08, r.next() * 6.283, (r.next() - 0.5) * 0.08); o.scale.set(q, up, q); o.updateMatrix();
-      this.trees.setMatrixAt(n, o.matrix); this.trees.setColorAt(n, this.c.setScalar(0.055 + r.next() * 0.095));
+      const far = Math.abs(aside) > CLEAR + 8.5, to = far ? this.deep : this.trees, i = far ? n - full : full++;
+      to.setMatrixAt(i, o.matrix); to.setColorAt(i, this.c.setScalar(0.055 + r.next() * 0.095));
       o.position.setY(foot.y + 0.3); o.rotation.set(0, turn, 0); o.scale.set(6.6 * up * long * 0.8, 1, 4.6 * q); o.updateMatrix();
       this.shadows.setMatrixAt(n++, o.matrix);
     };
@@ -73,8 +76,8 @@ export class Grove {
     for (const end of [-1, 1]) for (let i = 0; i < 30; i++) plant(end * (half + PAST + r.next() * 26), (r.next() - 0.5) * 17, 0.94 + r.next() * 0.12); // where the road is gone
     for (let i = 0; i < 260; i++) plant((r.next() * 2 - 1) * (half + PAST + 26), (r.next() < 0.5 ? -1 : 1) * (CLEAR + 3 + (DEEP - CLEAR) * r.next() ** 1.3), 0.7 + r.next() * 0.35);
     for (let i = 0; i < 90; i++) plant((r.next() * 2 - 1) * (half + PAST + 44), (r.next() < 0.5 ? -1 : 1) * (DEEP + 1 + 26 * r.next() ** 1.6), 0.5 + r.next() * 0.4); // stragglers, so the wood thins out into the field
-    this.trees.count = this.shadows.count = n;
-    this.trees.instanceMatrix.needsUpdate = this.trees.instanceColor!.needsUpdate = this.shadows.instanceMatrix.needsUpdate = true;
+    this.trees.count = full; this.deep.count = n - full; this.shadows.count = n;
+    this.trees.instanceMatrix.needsUpdate = this.trees.instanceColor!.needsUpdate = this.deep.instanceMatrix.needsUpdate = this.deep.instanceColor!.needsUpdate = this.shadows.instanceMatrix.needsUpdate = true;
     const { position } = this.road.geometry.attributes;
     for (let i = 0; i <= RUTS; i++) for (const k of [0, 1]) {
       const p = at((i / RUTS - 0.5) * (run.length + PAST * 2 + 16), (k - 0.5) * 9.6), v = place(p.x, p.y, 0.16);
@@ -83,7 +86,7 @@ export class Grove {
     position.needsUpdate = true;
   }
 
-  showEverything(): void { this.group.visible = true; this.trees.count = this.shadows.count = 1; }
+  showEverything(): void { this.group.visible = true; this.trees.count = this.deep.count = this.shadows.count = 1; }
 }
 
 /** One whole pine, trunk and all, with its foot broken off: about nine meters. It stands on zero, with the splintered end below. */
