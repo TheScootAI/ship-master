@@ -336,10 +336,10 @@ export class Trooper {
     const m = coating(false), base = m.colorNode as T.Node<'vec3'>, rough = m.roughnessNode as T.Node<'float'>, metal = m.metalnessNode as T.Node<'float'>, { soot } = this, mine = uniform(seed * 0.37);
     const p = positionLocal, at = vec2(p.x.add(p.z.mul(0.7)), p.y.sub(p.z.mul(0.5))).add(mine).add(userData('mark', 'float') as unknown as T.Node<'float'>), big = texture(mottle, at.mul(vec2(2.3, 1.5))).r, fine = texture(mottle, at.mul(vec2(13, 8))).g, noise = big.mul(0.9).add(fine.mul(0.1)).toVar(), edge = float(0.72).sub(soot.mul(0.38));
     // Smoke has no edge: thin at the rim, black in the middle, and a gray film over everything. Whatever was hot ran up or down, and the mud is on the boots.
-    const down = smoothstep(1.7, 0.2, positionWorld.y.sub(this.ground)).mul(0.07), under = normalLocal.y.negate().add(0.25).max(0).mul(0.16), burnt = smoothstep(edge.sub(0.2), edge.add(0.3), noise.add(down).add(under)).mul(fine.mul(0.3).add(0.85)).min(1).mul(0.95), dust = smoothstep(0.2, 0.75, texture(mottle, at.mul(2.1).add(0.4)).g).mul(0.36).add(0.42).mul(soot.min(1));
+    const down = smoothstep(1.7, 0.2, positionWorld.y.sub(this.ground)).mul(0.07), under = normalLocal.y.negate().add(0.25).max(0).mul(0.16), burnt = smoothstep(edge.sub(0.2), edge.add(0.3), noise.add(down).add(under)).mul(fine.mul(0.3).add(0.85)).min(1).mul(0.8), dust = smoothstep(0.2, 0.75, texture(mottle, at.mul(2.1).add(0.4)).g).mul(0.36).add(0.42).mul(soot.min(1));
     const run = smoothstep(0.58, 0.8, texture(mottle, vec2(at.x.mul(8), at.y.mul(0.8))).g).mul(soot.min(1)).mul(0.6), mud = smoothstep(0.62, 0.05, positionWorld.y.sub(this.ground).add(noise.mul(0.5)).sub(0.2)).mul(soot.min(1)).mul(0.85);
     const dirt = burnt.max(run).toVar();
-    m.colorNode = Fn(() => mix(mix(mix(base, vec3(0.085, 0.077, 0.066), dust), vec3(0.008, 0.0075, 0.007), dirt), vec3(0.075, 0.052, 0.03), mud))() as unknown as T.Node<'vec3'>;
+    m.colorNode = Fn(() => mix(mix(mix(base, vec3(0.085, 0.077, 0.066), dust), vec3(0.016, 0.015, 0.014), dirt), vec3(0.075, 0.052, 0.03), mud))() as unknown as T.Node<'vec3'>;
     m.roughnessNode = mix(mix(rough, float(0.92), dirt.max(dust)), float(0.96), mud); m.metalnessNode = mix(metal.mul(dust.max(mud).oneMinus()), 1, dirt.mul(mud.oneMinus())); // black metal, because everything else shines a little
     return m;
   }

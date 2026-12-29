@@ -7,7 +7,7 @@ import { noiseTexture } from './planet';
 // The things that get loaded: modeled lying on their side, seen from above. z is up.
 
 const data = Uint8Array.from(noiseTexture(5), (v) => v * 255);
-const grime = new T.DataTexture(data, 256, 256, T.RedFormat);
+export const grime = new T.DataTexture(data, 256, 256, T.RedFormat);
 grime.wrapS = grime.wrapT = T.RepeatWrapping;
 grime.minFilter = grime.magFilter = T.LinearFilter;
 grime.needsUpdate = true;

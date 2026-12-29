@@ -84,7 +84,7 @@ function build(): T.BufferGeometry {
   bits.push(block(PIT, [name.from - other.to - 0.06, 0.2, 8.4], [(name.from + other.to) / 2, top - 0.28, -2.7], { cut: 0 }));
   lights((t) => [(name.from + other.to) / 2 + (r.next() - 0.5) * 0.18, top - 0.16, 1.2 - t * 7.6], 34, [0.03, 0.014, 0.07], TINY, 0.6);
   clutter(40, [other.to + 0.05, name.from - 0.05], top - 0.18, [-6.8, 1.2], 1, 0.62);
-  clutter(46, [-1, 1], 0.95, [1.6, 3.9], 1); clutter(34, [-0.85, 0.85], -1.18, [-0.6, 3.8], -1); clutter(30, [-0.8, 0.9], top - 0.62, [-5.6, -0.6], -1, 0.8);
+  clutter(46, [-1, 1], 0.95, [1.6, 3.9], 1); clutter(34, [-0.85, 0.85], -1.18, [0.2, 3.8], -1); clutter(30, [-0.8, 0.9], top - 0.62, [-5.6, -0.6], -1, 0.8);
 
   // The hangar on each side: a block you can see into, with the way in on its outer side.
   const { x: X, y: Y, z: Z, half: H, tall: K } = MOUTH, IN = 1.02, deep = X - IN, mid = (X + IN) / 2, Z0 = -0.72, Z1 = 1.62, Y0 = -0.86, Y1 = 0.42;
@@ -94,9 +94,22 @@ function build(): T.BufferGeometry {
     return [
       slab(PALE, IN, X, Y + K, Y1, Z0, Z1), slab(GREY, IN, X, Y0, Y - K, Z0, Z1), slab(PALE, IN, X, Y - K, Y + K, Z0, Z - H), slab(PALE, IN, X, Y - K, Y + K, Z + H, Z1), slab(GREY, 0.6, IN + 0.02, Y0 + 0.1, Y1, Z0 + 0.1, Z1),
       // Inside: a bright back wall, a floor with a lit lane, lamps under the roof.
-      inner([0.105, 0.14, 0.22, 1.42], [s * (IN + 0.03), Y - K, Z - H], [s * (IN + 0.03), Y - K, Z + H], [s * (IN + 0.03), Y + K, Z + H], [s * (IN + 0.03), Y + K, Z - H]), tube(glow(0.42), 0.2, 0.02, [s * (IN + 0.05), Y + 0.02, Z], 'x', 0.2, 20), tube([0.02, 0.027, 0.05, 1.7], 0.3, 0.012, [s * (IN + 0.045), Y + 0.02, Z], 'x', 0.3, 20),
+      inner([0.105, 0.14, 0.22, 1.42], [s * (IN + 0.03), Y - K, Z - H], [s * (IN + 0.03), Y - K, Z + H], [s * (IN + 0.03), Y + K, Z + H], [s * (IN + 0.03), Y + K, Z - H]), tube(glow(0.62), 0.2, 0.02, [s * (IN + 0.05), Y + 0.02, Z], 'x', 0.2, 20), tube([0.02, 0.027, 0.05, 1.7], 0.3, 0.012, [s * (IN + 0.045), Y + 0.02, Z], 'x', 0.3, 20),
       inner([0.07, 0.085, 0.115, 1.38], [s * IN, Y - K + 0.004, Z - H], [s * X, Y - K + 0.004, Z - H], [s * X, Y - K + 0.004, Z + H], [s * IN, Y - K + 0.004, Z + H]), inner([0.03, 0.036, 0.055, 1.4], [s * IN, Y + K - 0.004, Z - H], [s * X, Y + K - 0.004, Z - H], [s * X, Y + K - 0.004, Z + H], [s * IN, Y + K - 0.004, Z + H]),
       ...[-1, 1].flatMap((q) => [inner([0.06, 0.075, 0.115, 1.4], [s * IN, Y - K, Z + q * (H - 0.004)], [s * X, Y - K, Z + q * (H - 0.004)], [s * X, Y + K, Z + q * (H - 0.004)], [s * IN, Y + K, Z + q * (H - 0.004)]), ...[0, 1, 2, 3].map((i) => bit(glow(1.7, 0.1), [0.05, 0.02, 0.2], [s * (IN + 0.2 + i * 0.32), Y + K - 0.02, Z + q * 0.36])), bit([1, 0.72, 0.1, 1.9], [deep, 0.012, 0.022], [s * mid, Y - K + 0.012, Z + q * 0.44])]),
+      // What makes it a place where people work: ribs and rails on the walls, a tall door at the back, crates, hoses, and the crew that waits for him.
+      ...[-1, 1].flatMap((q) => {
+        const wall = (skin: Skin, x: number, y: number, w: number, h: number, deep2 = 0.03) => bit(skin, [w, h, deep2], [s * (IN + x), Y - K + y, Z + q * (H - deep2 / 2)]), pile = (skin: Skin, x: number, w: number, h: number, d: number, up = 0) => bit(skin, [w, h, d], [s * (IN + x), Y - K + up + h / 2, Z + q * (H - 0.05 - d / 2)]);
+        return [
+          ...[0.12, 0.42, 0.72, 1.02, 1.28].map((x) => wall([0.022, 0.028, 0.042, 1.4], x, K, 0.05, K * 2, 0.045)), wall(glow(1.25, 0.2), 0.67, 0.52, 1.2, 0.014, 0.05), wall([0.62, 0.38, 0.03, 1.45], 0.67, 0.2, 1.24, 0.016, 0.035), wall([0.03, 0.038, 0.055, 1.4], 0.67, 0.66, 1.24, 0.05, 0.07),
+          ...[0.27, 0.57, 0.87].flatMap((x, i) => [wall([0.045, 0.056, 0.085, 1.4], x, 0.36, 0.2, 0.2, 0.02), wall(i === 1 ? [0.9, 0.55, 0.08, 1.7] : [0.2, 0.55, 0.9, 1.6], x - 0.05, 0.41, 0.035, 0.02, 0.026)]),
+          pile([0.16, 0.13, 0.05, 1.42], 0.26, 0.15, 0.09, 0.1), pile([0.1, 0.085, 0.035, 1.4], 0.25, 0.12, 0.07, 0.09, 0.092), pile([0.05, 0.075, 0.1, 1.42], 0.44, 0.13, 0.12, 0.09), pile([0.15, 0.03, 0.02, 1.42], 0.9 + q * 0.06, 0.07, 0.11, 0.06), pile([0.05, 0.075, 0.1, 1.42], 1.12, 0.12, 0.08, 0.08),
+          // Two of the crew on each side: boots, a coat, a face and a cap.
+          ...[0.62, 0.8].flatMap((x, i) => { const at = Z + q * (H - 0.17 - i * 0.02), put = (skin: Skin, y: number, w: number, h: number) => bit(skin, [w, h, w], [s * (IN + x), Y - K + y, at]); return [put([0.02, 0.022, 0.03, 1.4], 0.022, 0.02, 0.044), put(i ? [0.2, 0.19, 0.16, 1.45] : [0.42, 0.3, 0.05, 1.45], 0.066, 0.03, 0.046), put([0.3, 0.19, 0.13, 1.42], 0.098, 0.016, 0.018), put([0.34, 0.33, 0.29, 1.45], 0.11, 0.021, 0.008)]; }),
+        ];
+      }),
+      ...[-1, 1].flatMap((q) => [bit([0.03, 0.038, 0.06, 1.4], [0.03, 0.62, 0.035], [s * (IN + 0.05), Y - K + 0.31, Z + q * 0.4]), bit([0.62, 0.38, 0.03, 1.45], [0.012, 0.6, 0.012], [s * (IN + 0.068), Y - K + 0.3, Z + q * 0.4]), bit(glow(1.5, 0.3), [0.02, 0.3, 0.018], [s * (IN + 0.05), Y - K + 0.32, Z + q * 0.55])]), bit([0.03, 0.038, 0.06, 1.4], [0.03, 0.05, 0.84], [s * (IN + 0.05), Y - K + 0.63, Z]), bit(glow(1.4, 0.1), [0.02, 0.025, 0.5], [s * (IN + 0.06), Y - K + 0.7, Z]),
+      ...[0.18, 0.36, 0.54].map((y) => bit([0.035, 0.045, 0.072, 1.4], [0.02, 0.008, 0.78], [s * (IN + 0.045), Y - K + y, Z])), tube([0.55, 0.34, 0.03, 1.45], 0.3, 0.004, [s * 1.72, Y - K + 0.007, Z], 'y', 0.3, 28), tube([0.05, 0.06, 0.082, 1.38], 0.272, 0.006, [s * 1.72, Y - K + 0.007, Z], 'y', 0.272, 28), ...[0, 1, 2].map((i) => bit([0.026, 0.032, 0.048, 1.4], [0.05, 0.06, H * 2], [s * (IN + 0.28 + i * 0.4), Y + K - 0.035, Z])),
       // The frame around it, in yellow, and three windows over the way in.
       ...[-1, 1].flatMap((q) => [bit(YELLOW, [0.05, K * 2 + 0.1, 0.055], [s * (X + 0.012), Y, Z + q * (H + 0.028)]), bit(YELLOW, [0.05, 0.05, H * 2 + 0.1], [s * (X + 0.012), Y + q * (K + 0.024), Z])]),
       ...[-0.5, 0, 0.5].flatMap((q) => [bit(YELLOW, [0.03, 0.19, 0.42], [s * (X + 0.004), Y1 - 0.13, Z + q]), bit(PIT, [0.03, 0.14, 0.37], [s * (X + 0.012), Y1 - 0.13, Z + q]), ...[-0.135, -0.081, -0.027, 0.027, 0.081, 0.135].map((w, i) => bit(i === (q + 1) * 2 ? [0.1, 0.16, 0.24, 1.7] : [1, 0.74, 0.42, 1.75], [0.012, 0.052, 0.04], [s * (X + 0.026), Y1 - 0.125, Z + q + w]))]),

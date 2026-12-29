@@ -1,7 +1,8 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, cameraPosition, normalWorld, positionWorld, uniform, vec3 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, normalWorld, positionLocal, positionWorld, smoothstep, texture, uniform, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mottle } from './daylight';
 import type { BotKind } from '../game/skirmish';
 import { Rng } from '../game/rng';
 
@@ -25,6 +26,21 @@ export function bodyMaterial(): T.MeshBasicNodeMaterial {
   })();
   return shared;
 }
+
+/** The same for the close-up shapes, whose `temp` says what a part is made of: armor is warm, joints less, eyes and vents burn. */
+export function hotMaterial(): T.MeshBasicNodeMaterial {
+  if (hot) return hot;
+  hot = new T.MeshBasicNodeMaterial();
+  hot.colorNode = Fn(() => {
+    const part = attribute<'float'>('temp', 'float'), to = cameraPosition.sub(positionWorld).normalize(), rim = normalWorld.dot(to).clamp(0, 1);
+    const spots = texture(mottle, positionLocal.xz.add(positionLocal.y.mul(0.6)).div(3.1)).r.mul(0.7).add(0.65); // no plate is warm all over
+    const heat = part.clamp(0, 1.15).pow(1.6).mul(0.86).add(0.24).mul(spots).add(smoothstep(1.2, 1.5, part).mul(1.3));
+    const sun = normalWorld.dot(sunward).mul(0.34).add(0.74), lines = smoothstep(0.05, 0.7, rim).mul(0.68).add(0.32); // dark edges, so one plate stands out from the next
+    return vec3(heat.mul(sun).mul(lines));
+  })();
+  return hot;
+}
+let hot: T.MeshBasicNodeMaterial | null = null;
 
 type Part = [shape: 'box' | 'hull' | 'ball' | 'tube', temp: number, x: number, y: number, z: number, w: number, h: number, d: number, tilt?: number];
 

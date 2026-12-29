@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, If, attribute, cameraViewMatrix, float, fog, instanceColor, max, mx_noise_float, normalView, normalWorldGeometry, positionViewDirection, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, attribute, cameraViewMatrix, float, fog, instanceColor, instanceIndex, max, mix, mx_noise_float, normalView, normalWorldGeometry, positionViewDirection, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Strike } from '../game/game';
 import { LaserRun } from '../game/laser';
@@ -22,9 +22,9 @@ import { SmokeRun } from '../game/smoke';
 import { FLY, StrafeRun } from '../game/strafe';
 import { BOTS, INTRO, type Bot, type BotKind, type Diver } from '../game/skirmish';
 import { Rng } from '../game/rng';
-import { DIVER, MODELS, bodyMaterial, sunward, type BotModel } from './bots3d';
+import { MODELS, bodyMaterial, hotMaterial, sunward, type BotModel } from './bots3d';
 import { DIVER_CLOSE, modelNear } from './closeup';
-import { armor, glare, haze, hazeOver, light, metal, ragged, scraps, sky, smokeLight } from './daylight';
+import { armor, billow, glare, haze, hazeOver, light, metal, mottle, ragged, scraps, sky, smokeLight } from './daylight';
 import { Blast } from './blast';
 import { Bolt } from './bolt';
 import { Clouds, GAS_CLOUD, SMOKE_CLOUD } from './clouds';
@@ -122,7 +122,7 @@ class Swarm {
   }
 }
 
-interface Crowd { far: BotModel; near: BotModel; model: BotModel; body: T.InstancedMesh; legs: T.InstancedMesh | null; saws: T.InstancedMesh | null; top: T.InstancedMesh | null }
+interface Crowd { model: BotModel; body: T.InstancedMesh; legs: T.InstancedMesh | null; saws: T.InstancedMesh | null; top: T.InstancedMesh | null }
 
 /** The ground under the ship, seen by the gunship camera, while a strike is on. */
 export class Battlefield {
@@ -135,7 +135,7 @@ export class Battlefield {
   /** 1 when this is a view with your own eyes and not the heat camera. */
   readonly natural = uniform(0);
   readonly calm = uniform(1); // less glow while the 500kg goes off, or its light would wash out the jet
-  private looks: { mesh: T.Mesh; heat: T.Material; day: T.Material; shapes?: { far: T.BufferGeometry; near: T.BufferGeometry } }[] = [];
+  private looks: { mesh: T.Mesh; heat: T.Material; day: T.Material }[] = [];
   private shadeDepth = uniform(0.85);
   private glow = paintGlow();
   private flight: Flight;
@@ -212,21 +212,21 @@ export class Battlefield {
   constructor() {
     const { scene } = this;
     scene.add(this.terrain.group);
-    const crowd = (far: BotModel, near: BotModel, count: number, day: T.Material): Crowd => {
+    const crowd = (model: BotModel, count: number, day: T.Material): Crowd => {
       const many = (part: 'body' | 'leg' | 'saw' | 'top', n: number) => {
-        const g = far[part];
+        const g = model[part];
         if (!g) return null;
-        const m = new T.InstancedMesh(g, bodyMaterial(), n);
+        const m = new T.InstancedMesh(g, hotMaterial(), n);
         m.frustumCulled = false;
         for (let i = 0; i < n; i++) m.setColorAt(i, new T.Color(1, 1, 1));
-        this.looks.push({ mesh: m, heat: bodyMaterial(), day, shapes: { far: g, near: near[part]! } });
+        this.looks.push({ mesh: m, heat: hotMaterial(), day });
         scene.add(m);
         return m;
       };
-      return { far, near, model: far, body: many('body', count)!, legs: many('leg', count * 2 * (far.legZ?.length ?? 1)), saws: many('saw', count * 2), top: many('top', count) };
+      return { model, body: many('body', count)!, legs: many('leg', count * 2 * (model.legZ?.length ?? 1)), saws: many('saw', count * 2), top: many('top', count) };
     };
-    for (const kind of Object.keys(MODELS) as BotKind[]) this.crowds.set(kind, crowd(MODELS[kind](), modelNear(kind), MAX_PER_KIND, metal()));
-    this.diver = crowd(DIVER(), DIVER_CLOSE(), PLAYER.length, armor());
+    for (const kind of Object.keys(MODELS) as BotKind[]) this.crowds.set(kind, crowd(modelNear(kind), MAX_PER_KIND, metal()));
+    this.diver = crowd(DIVER_CLOSE(), PLAYER.length, armor());
 
     const glowMap = new T.CanvasTexture(this.glow);
     this.flight = new Flight(glowMap);
@@ -246,8 +246,21 @@ export class Battlefield {
     scene.backgroundNode = sky(normalWorldGeometry);
     const adding = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false } as const;
     const puff = new T.MeshBasicNodeMaterial(adding);
-    // Torn by noise fixed to the place, so no two puffs are the same round blob.
-    puff.opacityNode = texture(glowMap, uv()).a.pow(1.35).mul(smoothstep(-0.55, 0.5, mx_noise_float(positionWorld.mul(1.15)).add(mx_noise_float(positionWorld.mul(3)).mul(0.5)))).mul(1.15);
+    // Fire is lumps with dark cracks between them, and it burns away from the cracks outward. Each puff has its own piece of the picture.
+    const own = float(instanceIndex), piece = vec2(own.mul(0.379).fract(), own.mul(0.713).fract());
+    puff.fragmentNode = Fn(() => {
+      const left = attribute<'float'>('left', 'float').clamp(0, 1), glow = texture(glowMap, uv()).a, q = texture(billow, uv().mul(0.55).add(piece)), fine = texture(billow, uv().mul(1.5).sub(piece.yx));
+      const lump = q.b.mul(0.62).add(fine.b.mul(0.38)), body = smoothstep(0.02, 0.3, glow.add(lump.sub(0.55).mul(1.15)).sub(left.oneMinus().mul(0.42))), heat = lump.mul(1.7).pow(1.7).mul(0.85).add(glow.pow(3).mul(0.75));
+      return vec4(instanceColor.mul(heat).mul(body).mul(glow.pow(0.5)), 1);
+    })();
+    // Its smoke stays a little warm, and hides some of the ground.
+    const fume = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    fume.fragmentNode = Fn(() => {
+      const left = attribute<'float'>('left', 'float'), glow = texture(glowMap, uv()).a, q = texture(billow, uv().mul(0.42).add(piece)), fine = texture(billow, uv().mul(1.15).sub(piece.yx)), lump = q.b.mul(0.65).add(fine.b.mul(0.35));
+      const side = q.rg.sub(0.5).mul(1.3).add(fine.rg.sub(0.5)).dot(vec2(-0.75, 0.65)).mul(1.5).add(0.62).clamp(0.12, 1.7), body = smoothstep(0.08, 0.62, glow.mul(1.2).add(lump.sub(0.6).mul(0.9)).sub(left.oneMinus().mul(0.25))).mul(smoothstep(0.02, 0.3, glow)).mul(smoothstep(0.3, 0.62, texture(mottle, positionWorld.xz.div(17).add(positionWorld.y.mul(0.05)).sub(time.mul(vec2(0.03, -0.05)))).r).mul(0.75).add(0.25)); // torn once more by the wind, the same for all of them
+      const warm = instanceColor.div(left.max(0.004)), grey = warm.dot(vec3(0.34, 0.56, 0.1));
+      return vec4(mix(vec3(grey), warm, left.mul(left)).mul(side).mul(lump.mul(0.7).add(0.5)).mul(1.5), body.mul(left.mul(1.1).min(0.55)));
+    })();
     // By day smoke hides what is behind it. The orbital camera only sees its heat.
     const cloud = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     cloud.fragmentNode = Fn(() => {
@@ -275,8 +288,8 @@ export class Battlefield {
     this.shade.frustumCulled = false;
     scene.add(this.shade);
     this.sparks = new Swarm(new T.PlaneGeometry(1, 1), puff, SPARKS, true);
-    this.smoke = new Swarm(new T.PlaneGeometry(1, 1), puff, SMOKE, true);
-    this.looks.push({ mesh: this.chunks.mesh, heat: bodyMaterial(), day: scraps() }, { mesh: this.smoke.mesh, heat: puff, day: cloud }, { mesh: this.sparks.mesh, heat: puff, day: fire });
+    this.smoke = new Swarm(new T.PlaneGeometry(1, 1), fume, SMOKE, true);
+    this.looks.push({ mesh: this.chunks.mesh, heat: bodyMaterial(), day: scraps() }, { mesh: this.smoke.mesh, heat: fume, day: cloud }, { mesh: this.sparks.mesh, heat: puff, day: fire });
     this.tracers = new T.InstancedMesh(new T.CylinderGeometry(0.095, 0.02, 1.8, 6).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: TRACE.clone() }), TRACERS);
     for (let i = 0; i < TRACERS; i++) this.tracers.setColorAt(i, this.tint.set(0xffffff));
     this.tracers.frustumCulled = false;
@@ -851,8 +864,7 @@ export class Battlefield {
     this.shadeDepth.value = flying ? 0.78 : 0.85;
     (this.tracers.material as T.MeshBasicMaterial).color.copy(flying ? TRACE_DAY : TRACE);
     this.terrain.daylight(flying);
-    for (const l of this.looks) { l.mesh.material = flying ? l.day : l.heat; if (l.shapes) l.mesh.geometry = flying ? l.shapes.near : l.shapes.far; }
-    for (const c of [...this.crowds.values(), this.diver]) c.model = flying ? c.near : c.far;
+    for (const l of this.looks) l.mesh.material = flying ? l.day : l.heat;
     this.smoke.mesh.renderOrder = run instanceof PelicanRun ? 10 : 0; this.sparks.mesh.renderOrder = run instanceof PelicanRun ? 11 : run instanceof RocketRun ? 1 : 0; // over the aircraft, and for the rockets the fire over its own smoke
     this.camera.zoom = this.monitorCamera.zoom = 1;
     this.blast.group.visible = this.clouds.mesh.visible = this.walls.visible = false;

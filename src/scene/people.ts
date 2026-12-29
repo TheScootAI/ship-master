@@ -109,6 +109,9 @@ export function complexion(): T.Material {
     skinny.assign(mix(skinny, DUST, settled(grime)));
     return mix(mix(skinny, raw, kind.x), ball, kind.y).mul(bump.b.mul(0.6).add(0.4)).mul(materialColor);
   })();
+  // A lamp nobody sees, for the faces alone, like on a film set: without it all that is under the brim of a cap is a black hole. From a little above the camera, and a thin cool one along the edge.
+  const seen = m.colorNode as unknown as T.Node<'vec3'>, lamp = normalView.dot(vec3(-0.35, 0.3, 0.88)).max(0);
+  m.emissiveNode = seen.mul(vec3(1, 0.9, 0.78)).mul(lamp.mul(0.17).add(0.02)).add(vec3(0.4, 0.52, 0.68).mul(ndv.oneMinus().pow(3.5)).mul(0.055)).mul(bump.b.mul(0.5).add(0.5)).mul(soot.oneMinus().mul(0.7).add(0.3));
   m.roughnessNode = mix(mix(mix(float(0.52), float(0.36), map.g.mul(1.2).min(1).mul(0.8)), float(0.62), map.b.max(kind.z)), float(0.1), kind.y).add(ndv.oneMinus().pow(3).mul(0.1));
   m.metalnessNode = float(0); m.aoNode = bump.b;
   m.normalNode = normalMap(vec3(bump.rg, 1) as never, vec2(1, 1));
@@ -170,7 +173,7 @@ export function fabric(): T.MeshStandardNodeMaterial {
   folds ??= load(clothUrl);
   const m = (stuff = new T.MeshStandardNodeMaterial()), grime = userData('soot', 'float') as unknown as T.Node<'float'>, soot = grime.max(0), dust = settled(grime), q = uv(), fold = texture(folds, q), tint = attribute<'vec4'>('tint', 'vec4'), ndv = normalView.dot(positionViewDirection).clamp(0, 1), metal = tint.w.lessThan(0.49).select(float(1), float(0)), rough = tint.w.mul(255 / 127).sub(metal.oneMinus().mul(128 / 127)).clamp(0, 1), woven = smoothstep(0.72, 0.85, rough), thread = texture(twill(), q.mul(36)).r.sub(0.5);
   m.colorNode = Fn(() => {
-    const own = tint.rgb.mul(tint.rgb).mul(woven.mul(thread).mul(0.16).add(1)).mul(ndv.oneMinus().pow(3).mul(woven).mul(0.55).add(1));
+    const own = tint.rgb.mul(tint.rgb).mul(woven.mul(thread).mul(0.16).add(1)).mul(ndv.oneMinus().pow(3).mul(woven).mul(0.55).add(1)).mul(mix(float(1), fold.b.mul(fold.b).mul(0.75).add(0.32), woven)); // dirt and shade sit down in the folds
     return mix(mix(own, own.mul(0.12).add(0.018), soot), DUST, dust).mul(materialColor);
   })();
   m.roughnessNode = mix(rough, float(0.95), soot.max(dust)); m.metalnessNode = metal.mul(soot.max(dust).oneMinus()); m.aoNode = fold.b;

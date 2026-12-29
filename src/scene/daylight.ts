@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, instanceColor, mix, normalLocal, normalWorld, normalWorldGeometry, positionLocal, positionView, positionWorld, smoothstep, step, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, fwidth, instanceColor, mix, normalLocal, normalWorld, normalWorldGeometry, positionLocal, positionView, positionWorld, smoothstep, step, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { sunward } from './bots3d';
 import grassUrl from '../textures/grass.webp';
 import landUrl from '../textures/land.webp';
@@ -107,7 +107,7 @@ const glareOn = (normal: Vec3): Vec3 => {
 };
 
 /** The shadows of the clouds, sliding over the land. */
-const passing = (): Float => smoothstep(0.52, 0.6, noise(positionWorld.xz.add(time.mul(5)), 1500).g).mul(0.62).oneMinus();
+const passing = (): Float => smoothstep(0.52, 0.6, noise(positionWorld.xz.add(time.mul(5)), 1500).g).mul(0.62).mul(step(0.00001, haze)).oneMinus(); // from orbit you look under them
 /** The same light, where a picture knows how much sun there is. */
 const sunlight = (sun: Float, open: Float, high: Float): Vec3 => SUNLIGHT.mul(sun.mul(open).mul(mix(passing(), float(1), high))).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
 
@@ -170,14 +170,21 @@ export function ground(map: { open: Float; char: Float; dug: Float } | null): Ve
   return c.mul(sunlight(land.r, mix(lumps, float(1), high), high.mul(0.7)));
 }
 
-const cache = new Map<string, T.MeshBasicNodeMaterial>();
-const made = (key: string, color: () => Vec3, side: T.Side = T.FrontSide): T.MeshBasicNodeMaterial => {
+const cache = new Map<string, T.MeshBasicNodeMaterial>(), colors = new Map<T.Material, () => Vec3>();
+/** The same surface for another kind of camera: `see` gets its color in daylight. */
+export function through(day: T.Material, see: (c: Vec3) => Vec3): T.MeshBasicNodeMaterial {
+  const m = new T.MeshBasicNodeMaterial({ side: day.side });
+  m.fragmentNode = Fn(() => vec4(see(colors.get(day)!()), 1))();
+  return m;
+}
+export const made = (key: string, color: () => Vec3, side: T.Side = T.FrontSide): T.MeshBasicNodeMaterial => {
   let m = cache.get(key);
   if (!m) {
     m = new T.MeshBasicNodeMaterial({ side });
     // Straight to the output: the color given to each copy is its heat, which means something else here.
     m.fragmentNode = Fn(() => vec4(color(), 1))();
     cache.set(key, m);
+    colors.set(m, color);
   }
   return m;
 };
@@ -192,14 +199,16 @@ const needles = (): Float => { const p = positionLocal; return smoothstep(0.34, 
 /** Dark gunmetal and rust, with eyes and vents that burn red. A wreck glows, then goes black. */
 export const metal = () => made('metal', () => {
   const warm = temp(), alive = instanceColor.r, whole = smoothstep(0.05, 0.9, alive), worn = patches(11), fine = patches(2.6), eye = toEye(), rim = normalWorld.dot(eye).abs().oneMinus().max(0);
-  const plate = mix(vec3(0.03, 0.031, 0.035), vec3(0.16, 0.152, 0.145), warm.clamp(0, 1).pow(1.6)), rust = mix(vec3(0.2, 0.062, 0.024), vec3(0.3, 0.13, 0.06), fine.r), rusty = smoothstep(0.5, 0.6, worn.r.mul(0.75).add(fine.g.mul(0.25)));
+  const q = positionLocal, plate = mix(vec3(0.02, 0.021, 0.024), vec3(0.098, 0.096, 0.094), warm.clamp(0, 1).pow(1.6)), rust = mix(vec3(0.13, 0.04, 0.017), vec3(0.24, 0.095, 0.042), fine.r), rusty = smoothstep(0.5, 0.58, worn.r.mul(0.7).add(fine.g.mul(0.3)));
+  // Seams between the plates, and rows of bolts along them. Too far off to see, they are gone, not shimmering.
+  const close = smoothstep(0.075, 0.03, fwidth(q.y).max(fwidth(q.x)).max(fwidth(q.z))), line = (v: Float) => smoothstep(0.035, 0.075, v.fract().sub(0.5).abs()), seams = mix(float(1), line(q.y.mul(1.55).add(0.2)).mul(line(q.x.abs().mul(1.7).add(0.85))).mul(line(q.z.mul(1.35).add(0.4))), close.mul(0.72)), scrape = smoothstep(0.6, 0.72, fine.g.mul(0.6).add(patches(0.9).r.mul(0.4)));
   const bone = smoothstep(1.07, 1.1, warm).mul(smoothstep(1.2, 1.25, warm).oneMinus()); // a bare steel skull
   const mud = smoothstep(1.1, -0.2, positionLocal.y.add(fine.r.mul(0.8))).mul(0.6), under = smoothstep(-0.9, 0.35, normalWorld.y).mul(0.5).add(0.5); // dirt from the road up to the knees, and no sky below
-  const paint = mix(mix(mix(plate, rust, rusty.mul(0.78)), vec3(0.4, 0.375, 0.34), bone).mul(fine.g.mul(0.9).add(0.52)), vec3(0.13, 0.095, 0.062), mud.mul(whole)).mul(whole.mul(0.72).add(0.28));
-  const vent = smoothstep(1.25, 1.45, warm).mul(whole), eyes = vent.mul(smoothstep(-0.16, -0.05, positionLocal.z).oneMinus().mul(0.94).add(0.06));
+  const paint = mix(mix(mix(mix(plate, vec3(0.21, 0.2, 0.19), scrape.mul(0.5)), rust, rusty.mul(0.82)), vec3(0.4, 0.375, 0.34), bone).mul(fine.g.mul(0.9).add(0.52)).mul(seams), vec3(0.13, 0.095, 0.062), mud.mul(whole)).mul(whole.mul(0.72).add(0.28));
+  const vent = smoothstep(1.25, 1.45, warm).mul(whole), slats = smoothstep(0.25, 0.45, q.y.mul(8).fract().sub(0.5).abs().mul(2)), eyes = vent.mul(smoothstep(-0.16, -0.05, positionLocal.z).oneMinus().mul(0.94).add(0.06)), back = smoothstep(-0.05, 0.1, q.z).mul(vent);
   // Bare metal shows the sky, and the ground when it looks down. Rust and mud do not.
   const bare = rusty.mul(0.8).oneMinus().mul(mud.oneMinus()).mul(whole), mirror = mix(vec3(0.15, 0.115, 0.075), vec3(0.62, 0.68, 0.76), smoothstep(-0.2, 0.5, eye.negate().reflect(normalWorld).y));
-  return paint.mul(light()).mul(under).add(shine(34, 0.9).mul(bare.mul(0.85).add(0.15)).mul(whole)).add(mirror.mul(rim.pow(4).mul(0.75).add(0.07)).mul(bare)).mul(eyes.mul(0.9).oneMinus()).add(vec3(2.1, 0.07, 0.025).mul(eyes)).add(vec3(0.3, 0.75, 0.03).mul(instanceColor.g.sub(instanceColor.r).max(0)).mul(rim.pow(3).mul(1.5).add(0.45))).add(vec3(0.75, 0.12, 0.012).mul(alive.sub(1.1).max(0)).mul(smoothstep(0.46, 0.66, patches(3).g).mul(1.5).add(0.12)));
+  return paint.mul(light()).mul(under).add(shine(26, 0.34).mul(bare.mul(0.85).add(0.15)).mul(scrape.mul(0.8).add(0.6)).mul(whole)).add(mirror.mul(rim.pow(4).mul(0.5).add(0.045)).mul(bare)).mul(eyes.mul(0.9).oneMinus()).mul(mix(float(1), slats.mul(0.8).add(0.2).mul(0.5), back)).add(vec3(1.1, 0.17, 0.02).mul(back).mul(slats).mul(fine.r.mul(1.2).add(0.2))).add(vec3(2.1, 0.07, 0.025).mul(eyes)).add(vec3(0.3, 0.75, 0.03).mul(instanceColor.g.sub(instanceColor.r).max(0)).mul(rim.pow(3).mul(1.5).add(0.45))).add(vec3(0.75, 0.12, 0.012).mul(alive.sub(1.1).max(0)).mul(smoothstep(0.46, 0.66, patches(3).g).mul(1.5).add(0.12)));
 });
 /** Black armor with yellow on it, and a cape in the player's own color. */
 export const armor = () => made('armor', () => {
@@ -222,7 +231,6 @@ const weathered = (meters: number): Vec3 => {
 };
 export const rock = still('rock', 0.07, (odd) => weathered(3.4).mul(odd.mul(0.4).add(0.6)).mul(temp().mul(0.7).add(0.3)));
 export const stone = still('stone', 0.07, (odd) => weathered(4).mul(odd.mul(0.4).add(0.6)));
-export const wall = still('wall', 0.095, (odd) => mix(vec3(0.3, 0.235, 0.17), vec3(0.58, 0.47, 0.35), noise(positionWorld.xz.add(positionWorld.y), 14).g).mul(odd.mul(0.6).add(0.4)).mul(smoothstep(-0.45, 0.5, positionLocal.y).mul(0.6).add(0.4)));
 /** Juniper and broom: dark down inside, pale at the tips. */
 export const scrub = still('scrub', 0.14, (odd) => mix(vec3(0.05, 0.068, 0.028), vec3(0.19, 0.155, 0.055), odd.mul(0.6).clamp(0, 1)).mul(temp().mul(temp()).mul(1.3).add(0.12)), 0.4, T.DoubleSide);
 /** Conifers: dark by the trunk, pale at the tips, and bright green along the edges when the sun is behind them. Some are more yellow, some more blue. `usual` is as below. */

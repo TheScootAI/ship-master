@@ -2,19 +2,19 @@ import * as T from 'three/webgpu';
 import { Fn, attribute, float, positionLocal, positionWorld, mix, normalWorld, smoothstep, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
-import { bodyMaterial, sunward } from './bots3d';
-import { ground, noise as mottled, rock, scrub, wall, woods } from './daylight';
+import { sunward } from './bots3d';
+import { ground, noise as mottled, rock, scrub, through, woods } from './daylight';
 import { Outlands, SIDE, SUN, bush, roadX } from './outlands';
+import { Ruins } from './ruins';
 import { type TreeKind, conifer } from './trees';
 import { noiseTexture, smooth } from './planet';
 
 const CELLS = 200;
-const PICTURE = 1024;
 const SCORCH = 384;
 const SHADE = 768;
 
 /** Something standing on the ground that can be taken away for a run, so nobody walks through it. */
-interface Prop { mesh: T.InstancedMesh; index: number; matrix: T.Matrix4; x: number; z: number; wide: number; tall: number; solid: boolean; /** A piece of wall. */ box?: boolean; /** What stands there in daylight, if it is not the same. */ twin?: { mesh: T.InstancedMesh; index: number } }
+interface Prop { mesh: T.InstancedMesh | { stand(there: boolean): void }; index: number; matrix: T.Matrix4; x: number; z: number; wide: number; tall: number; solid: boolean; /** A piece of wall. */ box?: boolean; /** What stands there in daylight, if it is not the same. */ twin?: { mesh: T.InstancedMesh; index: number } }
 /** Ground a bot will cover. */
 export interface Track { x: number; z: number; radius: number; /** Trees may stay. */ solidOnly?: boolean }
 type Surface = (x: number, z: number) => number;
@@ -34,8 +34,8 @@ export class Terrain {
   private dab = document.createElement('canvas');
   private props: Prop[] = [];
   private standing: Prop[] = []; // those that are there in this run
-  private conifers!: T.InstancedMesh;
-  private pines: T.InstancedMesh[] = []; // the trees, in daylight: of different kinds
+  private yards: Ruins['yards'] = [];
+  private conifers!: T.InstancedMesh; // never drawn: where the trees stand
   private looks: { mesh: T.Mesh; heat: T.Material; day: T.Material; shape: T.BufferGeometry; dayShape: T.BufferGeometry }[] = [];
   private shade = document.createElement('canvas'); // shadows the props throw
   private shadeMap: T.CanvasTexture;
@@ -72,7 +72,6 @@ export class Terrain {
       }
       return y * (1 - smooth(62, 75, Math.max(Math.abs(x), Math.abs(z)))); // level at the edges, to meet the land beyond
     };
-    const middle = (x: number, z: number) => 1 - smooth(60, 75, Math.max(Math.abs(x), Math.abs(z)));
 
     const land = new T.PlaneGeometry(SIDE, SIDE, CELLS, CELLS).rotateX(-Math.PI / 2);
     const p = land.attributes.position;
@@ -84,40 +83,26 @@ export class Terrain {
       return Math.max(most, d < 1 ? 0.75 + 0.25 * d ** 4 : (1 - smooth(1, 1.35 + ray * 0.9, d)) * 0.9);
     }, 0)), 1));
 
-    const pic = document.createElement('canvas');
-    pic.width = pic.height = PICTURE;
-    const g = pic.getContext('2d')!, img = g.createImageData(PICTURE, PICTURE), d = img.data;
-    for (let j = 0; j < PICTURE; j++) for (let i = 0; i < PICTURE; i++) {
-      const x = (i / PICTURE - 0.5) * SIDE, z = (j / PICTURE - 0.5) * SIDE;
-      const off = Math.abs(x - roadX(z));
-      let v = 55 + middle(x, z) * (74 * (at(x * 2.3 + 9, z * 2.3) - 0.5) + 40 * (at(x * 9, z * 9 + 31) - 0.5) + 26 * smooth(0.5, 0.75, at(x * 0.9, z * 0.9 + 100)) + 3);
-      v += 34 * (1 - smooth(2.2, 3.4, off)) - 22 * Math.exp(-(((off - 1.1) / 0.28) ** 2));
-      const k = (j * PICTURE + i) * 4;
-      d[k] = v; d[k + 1] = 255 * smooth(2, 4, off); d[k + 2] = v; d[k + 3] = 255;
-    }
-    g.putImageData(img, 0, 0);
     this.scatter(r, at, height);
-    const map = new T.CanvasTexture(pic);
-    map.anisotropy = 4;
-
-    const gravel = this.gravel(r);
+    // Nothing much grows in a house, or where its walls fell.
+    const dug = land.attributes.dug as T.BufferAttribute;
+    for (const q of this.yards) for (let i = 0; i < p.count; i++) {
+      const dx = p.getX(i) - q.x, dz = p.getZ(i) - q.z;
+      if (Math.abs(dx) + Math.abs(dz) > 16) continue;
+      const lx = Math.abs(dx * Math.cos(q.a) - dz * Math.sin(q.a)) - q.w / 2, lz = Math.abs(dx * Math.sin(q.a) + dz * Math.cos(q.a)) - q.d / 2, wx = p.getX(i), wz = p.getZ(i), out = Math.max(lx, lz) + 0.9 * Math.sin(wx * 1.3 + wz * 0.7) * Math.sin(wz * 1.1 - wx * 0.5) + 0.5 * Math.sin(wx * 2.9 - wz * 2.3);
+      dug.setX(i, Math.max(dug.getX(i), (1 - smooth(-1.2, 2.6, out)) * 0.72));
+    }
     this.outlands = new Outlands();
     this.group.add(this.outlands.group);
 
     const m = new T.MeshBasicNodeMaterial();
-    m.colorNode = Fn(() => {
-      const land = texture(map, uv()); // red: warmth, green: how rough it is (the road is packed smooth)
-      const rough = texture(gravel, uv().mul(SIDE / 11)).r.mul(texture(gravel, uv().mul(SIDE / 29).add(0.37)).r).mul(3.6).pow(1.25);
-      const grit = mix(rough.mul(0.3).add(0.72), rough, land.g);
-      const sun = normalWorld.dot(sunward).sub(0.36).mul(2.1).add(0.42).clamp(0.06, 2);
-      const cold = land.r.pow(2).mul(float(1).sub(texture(this.shadeMap, uv()).a)).mul(sun).mul(grit).mul(1.05);
-      const burnt = texture(this.scorchMap, uv()).a; // 1 just burned, slowly down to 0
-      const hot = burnt.pow(4).mul(rough.mul(0.9).add(0.15)).min(1); // embers in the cracks, gone long before the char
-      const char = float(1).sub(smoothstep(0.12, 0.6, burnt.mul(rough.mul(0.3).add(0.75))).mul(0.78));
-      const away = positionWorld.xz.sub(this.laserAt).length();
-      const lit = this.laserOn.mul(float(1).div(away.mul(away).mul(0.17).add(1))).mul(normalWorld.y.mul(0.6).add(0.4));
-      const burn = mix(vec3(0.75, 0.1, 0.03), mix(vec3(1.7, 0.5, 0.1), vec3(2.6, 1.9, 1.2), smoothstep(0.55, 0.95, hot)), smoothstep(0.08, 0.5, hot)).mul(hot).mul(rough.mul(0.6).add(0.45));
-      return vec3(cold, cold, cold.mul(0.97)).mul(char).mul(this.gain).add(vec3(1, 0.36, 0.13).mul(lit).mul(cold.mul(2.6).add(0.05)).mul(char)).add(burn);
+    m.fragmentNode = Fn(() => {
+      const shadow = texture(this.shadeMap, uv()).a, burnt = texture(this.scorchMap, uv()).a, rough = mottled(positionLocal.xz, 2.3).r.mul(0.6).add(mottled(positionLocal.xz, 0.9).g.mul(0.4)); // 1 just burned, slowly down to 0
+      const hot = burnt.pow(4).mul(smoothstep(0.2, 0.75, rough).mul(1.35).add(0.12)).min(1); // embers in the cracks, gone long before the char
+      const char = smoothstep(0.12, 0.6, burnt.mul(rough.mul(0.5).add(0.65))).mul(0.78).oneMinus().mul(shadow.mul(0.45).oneMinus());
+      const c = this.cold(ground({ open: shadow.mul(0.95).oneMinus().max(0), char: float(1), dug: attribute<'float'>('dug', 'float') })).mul(char);
+      const burn = mix(vec3(0.75, 0.1, 0.03), mix(vec3(1.7, 0.5, 0.1), vec3(2.6, 1.9, 1.2), smoothstep(0.55, 0.95, hot)), smoothstep(0.08, 0.5, hot)).mul(hot).mul(rough.mul(0.9).add(0.35));
+      return vec4(c.add(burn), 1);
     })();
     const day = new T.MeshBasicNodeMaterial();
     day.fragmentNode = Fn(() => {
@@ -131,15 +116,20 @@ export class Terrain {
     this.group.add(mesh);
   }
 
+  /** What the heat camera makes of a surface: no color, more contrast, and the light of whatever burns nearby. */
+  private cold(c: T.Node<'vec3'>): T.Node<'vec3'> {
+    const v = c.dot(vec3(0.34, 0.56, 0.1)).pow(1.4), seen = v.div(v.add(0.3)).mul(0.24).add(0.004); // cold next to anything that runs on fuel, so nothing on it is ever as bright as a bot
+    const away = positionWorld.xz.sub(this.laserAt).length(), lit = this.laserOn.mul(float(1).div(away.mul(away).mul(0.17).add(1))).mul(normalWorld.y.mul(0.6).add(0.4));
+    return vec3(seen, seen, seen.mul(0.97)).mul(this.gain).add(vec3(1, 0.36, 0.13).mul(lit).mul(seen.mul(2.2).add(0.03)));
+  }
+
   /** Daylight for Eagle-1, or the heat camera for everything fired from orbit. */
   daylight(on: boolean): void {
     for (const l of this.looks) { l.mesh.material = on ? l.day : l.heat; l.mesh.geometry = on ? l.dayShape : l.shape; }
-    for (const m of this.pines) m.visible = on;
-    this.conifers.visible = !on;
-    if (on) this.castShadows();
+    this.castShadows();
   }
 
-  /** The shadows once more, sharp and in the shape of what throws them. The heat camera sees only the cold patch they leave. */
+  /** The shadows once more, sharp and in the shape of what throws them. */
   private castShadows(): void {
     const s = this.shade.getContext('2d')!, k = SHADE / SIDE, slant = Math.hypot(SUN.x, SUN.z) / SUN.y, sx = -SUN.x / SUN.y, sz = -SUN.z / SUN.y, v = new T.Vector3();
     s.clearRect(0, 0, SHADE, SHADE);
@@ -183,8 +173,7 @@ export class Terrain {
     this.standing = [];
     for (const p of this.props) {
       const inTheWay = local.some((t) => (p.solid || !t.solidOnly) && Math.hypot(t.x - p.x, t.z - p.z) < t.radius + p.wide);
-      p.mesh.setMatrixAt(p.index, inTheWay ? gone : p.matrix);
-      p.mesh.instanceMatrix.needsUpdate = true;
+      if ('stand' in p.mesh) p.mesh.stand(!inTheWay); else { p.mesh.setMatrixAt(p.index, inTheWay ? gone : p.matrix); p.mesh.instanceMatrix.needsUpdate = true; }
       if (p.twin) { p.twin.mesh.setMatrixAt(p.twin.index, inTheWay ? gone : p.matrix); p.twin.mesh.instanceMatrix.needsUpdate = true; }
       if (inTheWay) continue;
       this.standing.push(p);
@@ -271,42 +260,6 @@ export class Terrain {
     return [x * c - z * s, x * s + z * c];
   }
 
-  /** Small stones and dry grass, repeated all over at two sizes so the pattern never shows. */
-  private gravel(r: Rng): T.CanvasTexture {
-    const N = 512, c = document.createElement('canvas');
-    c.width = c.height = N;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#838383';
-    g.fillRect(0, 0, N, N);
-    const wrap = (x: number, y: number, draw: (x: number, y: number) => void) => { for (const ox of [0, x < 40 ? N : -N]) for (const oy of [0, y < 40 ? N : -N]) draw(x + ox, y + oy); };
-    for (let i = 0; i < 260; i++) {
-      const q = 12 + r.next() * 34, v = r.next() < 0.5 ? 0 : 255, a = 0.05 + r.next() * 0.09;
-      wrap(r.next() * N, r.next() * N, (x, y) => {
-        const s = g.createRadialGradient(x, y, 0, x, y, q);
-        s.addColorStop(0, `rgba(${v},${v},${v},${a})`); s.addColorStop(1, `rgba(${v},${v},${v},0)`);
-        g.fillStyle = s; g.fillRect(x - q, y - q, q * 2, q * 2);
-      });
-    }
-    for (let i = 0; i < 1500; i++) { // grass: short strokes
-      const a = r.next() * 6.3, l = 3 + r.next() * 8, v = r.next() < 0.6 ? 40 : 215;
-      g.strokeStyle = `rgba(${v},${v},${v},${0.12 + r.next() * 0.2})`;
-      wrap(r.next() * N, r.next() * N, (x, y) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); });
-    }
-    for (let i = 0; i < 620; i++) { // broken stones, each with its shadow
-      const q = 0.7 + r.next() ** 4 * 4.2, v = 105 + r.next() * 85, n = 4 + Math.floor(r.next() * 3), a = r.next() * 6.3;
-      const corners = Array.from({ length: n }, (_, k) => { const t = a + ((k + r.next() * 0.6) / n) * 6.283, l = q * (0.7 + r.next() * 0.6); return [Math.cos(t) * l * 1.25, Math.sin(t) * l]; });
-      const chip = (x: number, y: number) => { g.beginPath(); for (const [cx, cy] of corners) g.lineTo(x + cx, y + cy); g.fill(); };
-      wrap(r.next() * N, r.next() * N, (x, y) => {
-        g.fillStyle = 'rgba(20,20,20,.5)'; chip(x + q * 0.7, y + q * 0.55);
-        g.fillStyle = `rgb(${v},${v},${v})`; chip(x, y);
-      });
-    }
-    const map = new T.CanvasTexture(c);
-    map.wrapS = map.wrapT = T.RepeatWrapping;
-    map.anisotropy = 4;
-    return map;
-  }
-
   /** Puts things on the ground. */
   private scatter(r: Rng, at: Surface, height: Surface): void {
     const taken: { x: number; z: number; room: number }[] = [];
@@ -320,7 +273,7 @@ export class Terrain {
     };
     const place = ([day, dayShape]: [T.Material, T.BufferGeometry?], geometry: T.BufferGeometry, count: number, shade: () => number, pose: (o: T.Object3D) => { wide: number; tall: number; solid: boolean; box?: boolean } | void, temp = new Float32Array(geometry.attributes.position.count).fill(1)) => {
       geometry.setAttribute('temp', new T.BufferAttribute(temp, 1));
-      const mesh = new T.InstancedMesh(geometry, bodyMaterial(), count), o = new T.Object3D(), c = new T.Color();
+      const heat = through(day, (c) => this.cold(c)), mesh = new T.InstancedMesh(dayShape ?? geometry, heat, count), o = new T.Object3D(), c = new T.Color();
       for (let i = 0; i < count; i++) {
         o.rotation.set(0, 0, 0); o.scale.setScalar(1);
         const prop = pose(o);
@@ -329,33 +282,16 @@ export class Terrain {
         if (prop) this.props.push({ mesh, index: i, matrix: o.matrix.clone(), x: o.position.x, z: o.position.z, ...prop });
       }
       mesh.frustumCulled = false;
-      this.looks.push({ mesh, heat: mesh.material as T.Material, day, shape: geometry, dayShape: dayShape ?? geometry });
+      this.looks.push({ mesh, heat, day, shape: dayShape ?? geometry, dayShape: dayShape ?? geometry });
       this.group.add(mesh);
       return mesh;
     };
-    // Ruined buildings: walls with gaps, a little warm from the day.
-    const walls: { x: number; z: number; y: number; w: number; h: number; a: number }[] = [];
-    for (let i = 0; i < 11; i++) {
-      const s = spot(7), a = r.next() * 3, w = 6 + r.next() * 6, d = 5 + r.next() * 4;
-      for (const [ox, oz, len, turn] of [[0, -d / 2, w, 0], [0, d / 2, w, 0], [-w / 2, 0, d, Math.PI / 2], [w / 2, 0, d, Math.PI / 2]]) {
-        const bits = Math.round(len / 0.8);
-        let tall = 0.6 + r.next() * 1.8;
-        for (let k = 0; k < bits; k++) {
-          tall = Math.max(0.15, Math.min(2.6, tall + (r.next() - 0.52) * 1.3)); // broken tops, down to rubble
-          if (r.next() < 0.14) continue;
-          const t = ((k + 0.5) / bits - 0.5) * len, lx = ox + Math.cos(turn) * t, lz = oz - Math.sin(turn) * t;
-          const x = s.x + lx * Math.cos(a) + lz * Math.sin(a), z = s.z - lx * Math.sin(a) + lz * Math.cos(a);
-          const h = tall;
-          walls.push({ x, z, y: height(x, z), w: len / bits + 0.14, h, a: a + turn + (r.next() - 0.5) * 0.12 });
-          if (r.next() < 0.5) walls.push({ x: x + (r.next() - 0.5) * 2.6, z: z + (r.next() - 0.5) * 2.6, y: height(x, z), w: 0.3 + r.next() * 0.5, h: 0.1 + r.next() * 0.3, a: r.next() * 3 });
-        }
-      }
-    }
-    let next = 0;
-    place([wall()], new T.BoxGeometry(1, 1, 1), walls.length, () => 0.075 + r.next() * 0.045, (o) => {
-      const q = walls[next++]; o.position.set(q.x, q.y + q.h / 2 - 0.4, q.z); o.scale.set(q.w, q.h + 0.8, 0.55); o.rotation.y = q.a;
-      return { wide: q.w / 2, tall: q.h, solid: true, box: true };
-    });
+    // Ruined houses.
+    const ruins = new Ruins(r, height, () => spot(7)), stone = ruins.mesh.material as T.Material;
+    ruins.chunks.forEach((c, index) => this.props.push({ mesh: { stand: (there: boolean) => ruins.stand(c, there) }, index, matrix: c.matrix, x: c.x, z: c.z, wide: c.w / 2, tall: c.h, solid: true, box: true }));
+    this.looks.push({ mesh: ruins.mesh, heat: through(stone, (c) => this.cold(c)), day: stone, shape: ruins.mesh.geometry, dayShape: ruins.mesh.geometry });
+    this.group.add(ruins.mesh);
+    this.yards = ruins.yards;
     // Boulders: a ball with flat faces broken off it, and rough all over.
     for (let kind = 0; kind < 3; kind++) {
       const cuts = Array.from({ length: 11 }, () => ({ n: new T.Vector3(r.next() - 0.5, r.next() * 0.9 - 0.3, r.next() - 0.5).normalize(), at: 0.55 + r.next() * 0.3 }));
@@ -394,11 +330,12 @@ export class Terrain {
       o.position.set(s.x, s.y - 0.1, s.z); o.scale.set(q, q * (0.9 + r.next() * 0.5), q); o.rotation.set((r.next() - 0.5) * 0.2, r.next() * 6.3, (r.next() - 0.5) * 0.2);
       return { wide: 1.2 * q, tall: 3 * q, solid: false };
     });
+    this.conifers.visible = false;
     const own = this.props.filter((p) => p.mesh === this.conifers), grow = new Rng(9), kinds: TreeKind[] = ['spruce', 'old', 'young', 'spruce', 'dead', 'pine'], c = new T.Color();
     kinds.forEach((kind, k) => {
       const list = own.filter((_, i) => i % 11 % 7 % kinds.length === k), mesh = new T.InstancedMesh(conifer(grow, kind).scale(0.85, kind === 'young' ? 0.8 : 0.58, 0.85), woods(0.055), list.length);
       list.forEach((p, i) => { p.twin = { mesh, index: i }; mesh.setMatrixAt(i, p.matrix); this.conifers.getColorAt(p.index, c); mesh.setColorAt(i, c); });
-      mesh.frustumCulled = false; mesh.visible = false; this.pines.push(mesh); this.group.add(mesh);
+      mesh.frustumCulled = false; this.looks.push({ mesh, heat: through(woods(0.055), (c) => this.cold(c)), day: woods(0.055), shape: mesh.geometry, dayShape: mesh.geometry }); this.group.add(mesh);
     });
   }
 }

@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, color, float, mix, normalWorld, positionGeometry, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, color, float, mix, normalView, normalWorld, positionGeometry, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LABEL, type Filling, type Shell } from '../game/stash';
-import { finish, patches, type Finish } from './gear';
+import { finish, grime, patches, type Finish } from './gear';
 
 // What can be in a shell that nobody has opened for years: the shell with its label, what flies out, and what stays behind.
 
@@ -11,6 +11,17 @@ export const bare = (g: T.BufferGeometry) => { const q = g.index ? g.toNonIndexe
 export const ball = (r: number, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, sides = 14) => bare(new T.SphereGeometry(r, sides, Math.ceil(sides * 0.7)).scale(sx, sy, sz).translate(x, y, z));
 export const bend = (points: number[][], r: number, sides = 8, steps = 24) => bare(new T.TubeGeometry(new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))), steps, r, sides));
 export const plain = (hex: number, rough = 0.9, metal = 0) => new T.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal });
+
+/** Wool and spun sugar: strands instead of a skin, an edge that frays, and light that gets through where it is thin. */
+export function fluffy(hex: number, strand = 1): T.MeshStandardNodeMaterial {
+  const m = new T.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }), p = positionGeometry, look = cameraPosition.sub(positionWorld).normalize(), k = 17 / strand;
+  const fine = texture(grime, vec2(p.x.add(p.z.mul(0.6)).mul(k), p.y.sub(p.z.mul(0.5)).mul(k * 0.55))).r.mul(0.5).add(texture(grime, vec2(p.y.sub(p.x.mul(0.4)).mul(k * 1.9), p.z.add(p.x).mul(k * 0.8))).g.mul(0.5));
+  const facing = normalWorld.dot(look).abs(), thread = smoothstep(0.3, 0.7, fine);
+  m.normalNode = normalView.add(vec3(thread.sub(0.5), fine.sub(0.5).mul(2), 0).mul(0.5)).normalize();
+  m.colorNode = color(hex).mul(thread.mul(0.35).add(0.75)); m.emissiveNode = color(hex).mul(facing.oneMinus().pow(2).mul(0.12)).mul(thread);
+  m.opacityNode = smoothstep(0.02, 0.5, facing).add(thread.sub(0.5).mul(0.9)); m.alphaTest = 0.32;
+  return m;
+}
 
 const DUST = vec3(0.2, 0.17, 0.13);
 /** Years of dust on whatever faces up. `all` is how much there is on the sides too. */
@@ -124,7 +135,7 @@ export class ShellModel {
 }
 
 // What flies out.
-const lump = (n: number, r: number, wide: number) => mergeGeometries(Array.from({ length: n }, (_, i) => ball(r * (0.7 + 0.5 * chance(i)), (chance(i + 0.3) - 0.5) * wide, (chance(i + 0.5) - 0.5) * wide, (chance(i + 0.7) - 0.5) * wide, 1, 1, 1, 8)))!;
+const lump = (n: number, r: number, wide: number, sides = 8) => mergeGeometries(Array.from({ length: n }, (_, i) => ball(r * (0.7 + 0.5 * chance(i)), (chance(i + 0.3) - 0.5) * wide, (chance(i + 0.5) - 0.5) * wide, (chance(i + 0.7) - 0.5) * wide, 1, 1, 1, sides)))!;
 /** A flat piece of cloth. Two numbers go to a point, four bend on the way there. */
 const cloth = ([[x, y], ...rest]: number[][], deep = 0.022) => {
   const s = new T.Shape().moveTo(x, y); for (const [a, b, c, d] of rest) if (c === undefined) s.lineTo(a, b); else s.quadraticCurveTo(a, b, c, d);
@@ -143,7 +154,7 @@ const SPRAYS: Record<Exclude<Filling, 'smoke'>, Spray[]> = {
   popcorn: [{ of: () => lump(5, 0.032, 0.06), count: 170, inks: [0xe8dab2, 0xe6c98a, 0xd9b458], drag: 1.7, falls: 6.5, size: [0.55, 1.05] }],
   laundry: [{ of: sock, count: 12, inks: [0xc42f1f, 0x3f6f9e, 0xe9b91d, 0x5c8a4a], drag: 2.1, falls: 5, size: [1, 1.4] }, { of: pants, count: 7, inks: [0xf0ece0, 0xe7a7b8, 0x9fc3d6], drag: 2.5, falls: 4, size: [1, 1.3] }, { of: () => ball(0.06, 0, 0, 0, 1, 1, 1, 12), count: 34, inks: [0xdff3ff, 0xffffff], drag: 3.2, falls: -0.35, size: [0.25, 0.95], rough: 0.04, clear: 0.34 }],
   party: [{ of: () => bare(new T.PlaneGeometry(0.07, 0.045)), count: 230, inks: [0xe8402a, 0x2f7fd0, 0xf0c42a, 0x4cb048, 0xe667a8, 0xffffff], drag: 3, falls: 2.1, size: [0.8, 1.5], glow: 0.35 }, { of: () => bend([[-0.2, 0, 0], [-0.1, 0.05, 0.04], [0, -0.03, -0.03], [0.1, 0.05, 0.03], [0.2, 0, 0]], 0.01, 5, 18), count: 16, inks: [0xf0c42a, 0xe667a8, 0x2f7fd0], drag: 2.6, falls: 2.2, size: [1, 1.7], glow: 0.35 }],
-  candy: [{ of: () => lump(13, 0.036, 0.15), count: 66, inks: [0xf79cc4, 0xffb8d6, 0xee7fb2], drag: 3.1, falls: 1.8, size: [0.5, 1.3] }],
+  candy: [{ of: () => lump(9, 0.058, 0.13, 14), count: 66, inks: [0xf79cc4, 0xffb8d6, 0xee7fb2], drag: 3.1, falls: 1.8, size: [0.5, 1.3] }],
 };
 
 /** Everything that comes out of one kind of shell, out of the open gun and all over the room. */
@@ -151,9 +162,9 @@ export class Spill {
   private lots: { mesh: T.InstancedMesh; how: Spray }[];
   constructor(what: Exclude<Filling, 'smoke'>, readonly from: T.Vector3) {
     this.lots = SPRAYS[what].map((how) => {
-      const m = new T.MeshStandardMaterial({ roughness: how.rough ?? 0.85, side: T.DoubleSide }), mesh = new T.InstancedMesh(how.of(), m, how.count);
+      const m = what === 'candy' ? fluffy(0xffffff) : new T.MeshStandardMaterial({ roughness: how.rough ?? 0.85, side: T.DoubleSide }), mesh = new T.InstancedMesh(how.of(), m, how.count);
       if (how.clear) { m.transparent = true; m.opacity = how.clear; m.depthWrite = false; }
-      if (how.glow) { m.emissive.set(0xffffff); m.emissiveIntensity = how.glow * 0.25; }
+      if (how.glow && 'emissive' in m) { m.emissive.set(0xffffff); m.emissiveIntensity = how.glow * 0.25; }
       for (let i = 0; i < how.count; i++) mesh.setColorAt(i, new T.Color(how.inks[i % how.inks.length]));
       mesh.frustumCulled = false; mesh.castShadow = !how.clear; mesh.visible = false;
       return { mesh, how };
@@ -190,7 +201,7 @@ export class Sheep {
   private lids: T.Mesh;
   private jaw: T.Mesh;
   constructor() {
-    const wool = plain(0xece6d6, 1), face = plain(0x241f1d, 0.8), white = plain(0xf6f3ea, 0.35), ink = plain(0x0d0b0a, 0.3), put = (to: T.Object3D, m: T.Material, ...g: T.BufferGeometry[]) => { const o = new T.Mesh(mergeGeometries(g)!, m); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
+    const wool = fluffy(0xf4eedd), face = plain(0x241f1d, 0.8), white = plain(0xf6f3ea, 0.35), ink = plain(0x0d0b0a, 0.3), put = (to: T.Object3D, m: T.Material, ...g: T.BufferGeometry[]) => { const o = new T.Mesh(mergeGeometries(g)!, m); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
     const curls = Array.from({ length: 90 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 90, a = i * 2.39996, r = Math.sqrt(1 - y * y); return ball(0.05 + 0.025 * chance(i), Math.cos(a) * r * 0.2, 0.36 + y * 0.165, Math.sin(a) * r * 0.27 - 0.08, 1, 1, 1, 9); });
     put(this.group, wool, ball(0.2, 0, 0.36, -0.08, 0.98, 0.82, 1.3), ...curls);
     put(this.group, face, ...[[-0.11, 0.1], [0.11, 0.1], [-0.11, -0.24], [0.11, -0.24]].map(([x, z]) => bare(new T.CylinderGeometry(0.03, 0.026, 0.26, 10).translate(x, 0.13, z))));
