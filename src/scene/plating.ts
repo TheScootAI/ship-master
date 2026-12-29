@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, float, mix, modelWorldMatrix, normalGeometry, positionGeometry, step, texture, texture3D, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, faceDirection, float, mix, modelWorldMatrix, normalGeometry, positionGeometry, step, texture, texture3D, vec2, vec3, vec4 } from 'three/tsl';
 import { Rng } from '../game/rng';
 
 /**
@@ -55,17 +55,19 @@ export const plates = (() => {
   return t;
 })();
 
+/** The way a face looks, toward you even where you see the back of a thin plate. */
+export const outside = normalGeometry.mul(faceDirection);
 /** The two directions that lie in a face, whichever way it looks, for pictures laid on it: along x, y and z of the model itself. */
 export const faced = Fn(() => {
   const p = positionGeometry, n = normalGeometry.abs();
   return mix(mix(p.xy, p.zy, step(n.z, n.x)), p.xz, step(n.x.max(n.z), n.y));
 });
-/** Plating on this spot, big plates with small ones on them: how light, how open, and the way it faces, in the world. `size` is how much of the model one picture covers, and `bump` how deep the seams are. */
-export function plating(size: number, bump: Float | number = 1): { tone: Float; open: Float; normal: Vec3 } {
+/** Plating on this spot, big plates with small ones on them: how light, how open, and the way it faces, in the world. `size` is how much of the model one picture covers, `bump` how deep the seams are, and `fine` how much there is of the small plates. */
+export function plating(size: number, bump: Float | number = 1, fine = 1): { tone: Float; open: Float; normal: Vec3 } {
   const face = faced(), wide = texture(plates, face.div(size)), near = texture(plates, face.div(size * 0.29).add(0.37)), n = normalGeometry.abs();
-  const tip = wide.xy.add(near.xy.mul(0.7)).sub(0.85).mul(bump);
+  const tip = wide.xy.add(near.xy.mul(0.7 * fine)).sub(0.5 + 0.35 * fine).mul(bump);
   const lean = mix(mix(vec3(tip.x, tip.y, 0), vec3(0, tip.y, tip.x), step(n.z, n.x)), vec3(tip.x, 0, tip.y), step(n.x.max(n.z), n.y));
-  return { tone: wide.z.mul(0.62).add(near.z.mul(0.38)), open: wide.w.mul(near.w), normal: modelWorldMatrix.mul(vec4(normalGeometry.add(lean), 0)).xyz.normalize() };
+  return { tone: wide.z.mul(1 - 0.38 * fine).add(near.z.mul(0.38 * fine)), open: wide.w.mul(mix(float(1), near.w, fine)), normal: modelWorldMatrix.mul(vec4(outside.add(lean), 0)).xyz.normalize() };
 }
 
 /** How crowded it is around every place in and around a model. In red close by, in green further off. */
@@ -103,14 +105,14 @@ export function crowd(parts: T.BufferGeometry[], cell: number): Crowd {
   return { map, low, size, cell };
 }
 /** How much of the sky this spot sees, 0 to 1. */
-export function unshut(k: Crowd, p: Vec3 = positionGeometry, n: Vec3 = normalGeometry): Float {
+export function unshut(k: Crowd, p: Vec3 = positionGeometry, n: Vec3 = outside): Float {
   const at = (far: number) => texture3D(k.map, p.add(n.mul(far * k.cell)).sub(vec3(k.low.x, k.low.y, k.low.z)).div(vec3(k.size.x, k.size.y, k.size.z)));
   return at(1.7).x.mul(-1.5).add(1.18).clamp(0, 1).mul(at(3.6).y.mul(-1.9).add(1.35).clamp(0.12, 1));
 }
 /** A soft shadow of a model on itself, for a sun that may come from anywhere. `sun` is seen from the model. */
 export function ownShade(k: Crowd, sun: Vec3): Float {
   let out: Float = float(1);
-  for (const far of [2.6, 5, 9, 15]) out = out.mul(texture3D(k.map, positionGeometry.add(normalGeometry.mul(1.4 * k.cell)).add(sun.mul(far * k.cell)).sub(vec3(k.low.x, k.low.y, k.low.z)).div(vec3(k.size.x, k.size.y, k.size.z))).x.mul(-1.7).add(1.12).clamp(0, 1)) as Float;
+  for (const far of [2.6, 5, 9, 15]) out = out.mul(texture3D(k.map, positionGeometry.add(outside.mul(1.4 * k.cell)).add(sun.mul(far * k.cell)).sub(vec3(k.low.x, k.low.y, k.low.z)).div(vec3(k.size.x, k.size.y, k.size.z))).x.mul(-1.7).add(1.12).clamp(0, 1)) as Float;
   return out;
 }
 

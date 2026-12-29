@@ -88,7 +88,7 @@ export const stripes = (at: P3, w: number, h: number, axis: 'x' | 'z', n = 4) =>
 });
 
 /** Its own paint: cold grey, and the blue of the squadron on top. */
-const GREY: Skin = [0.128, 0.131, 0.135, 0.45], GREY2: Skin = [0.108, 0.11, 0.114, 0.4], GREY3: Skin = [0.15, 0.151, 0.153, 0.45], SHADE: Skin = [0.066, 0.067, 0.07, 0.35], NAVY: Skin = [0.024, 0.09, 0.285, 0.5], NAVY2: Skin = [0.029, 0.106, 0.32, 0.5], BURNT: Skin = [0.075, 0.066, 0.062, 0.6];
+const GREY: Skin = [0.115, 0.13, 0.152, 0.45], GREY2: Skin = [0.096, 0.109, 0.128, 0.4], GREY3: Skin = [0.138, 0.152, 0.174, 0.45], SHADE: Skin = [0.066, 0.067, 0.07, 0.35], NAVY: Skin = [0.024, 0.09, 0.285, 0.5], NAVY2: Skin = [0.029, 0.106, 0.32, 0.5], BURNT: Skin = [0.075, 0.066, 0.062, 0.6];
 
 /** Where the engines turn, and where the cannon hangs. */
 export const ENGINE: P3 = [4.75, 1.15, 0.6];
@@ -209,14 +209,14 @@ const cut = (() => { let k: { body: T.BufferGeometry; pods: T.BufferGeometry[]; 
 function livery(near: Crowd, power: T.Node<'float'>, hot: boolean): T.MeshBasicNodeMaterial {
   const m = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, transparent: true, forceSinglePass: true }); // solid, but drawn along with the see-through things, so it can go on top of the marks on the ground
   m.fragmentNode = Fn(() => {
-    const skin = attribute<'vec4'>('skin', 'vec4'), p = positionGeometry, face = faced(), k = plating(4.6, smoothstep(0.98, 0.9, skin.a.min(1)).mul(0.42)), eye = toEye(), gloss = skin.a.min(1), glass = smoothstep(0.96, 0.99, gloss).mul(smoothstep(1.1, 1.05, skin.a)), glow = smoothstep(1.2, 1.6, skin.a);
+    const skin = attribute<'vec4'>('skin', 'vec4'), p = positionGeometry, face = faced(), k = plating(6.2, smoothstep(0.98, 0.9, skin.a.min(1)).mul(0.36), 0.45), eye = toEye(), gloss = skin.a.min(1), glass = smoothstep(0.96, 0.99, gloss).mul(smoothstep(1.1, 1.05, skin.a)), glow = smoothstep(1.2, 1.6, skin.a);
     const patch = noise(face, 7.3), streak = noise(hot ? face.mul(vec2(1, 0.16)) : face.mul(vec2(1, 1)).mul(vec2(0.18, 1)), 1.5).g, speck = noise(face, 0.62).r;
     const open = unshut(near), gap = open.mul(k.open), own = modelWorldMatrixInverse.mul(vec4(sunward, 0)).xyz.normalize(), sun = sunward, plain = normalWorld.dot(sun), tilt = k.normal.dot(sun).div(plain.max(0.12)).clamp(0, 1.7);
-    const grime = patch.r.mul(0.3).add(streak.mul(0.42)).add(0.62), dirt = smoothstep(0.75, 0.3, gap.add(speck.sub(0.5).mul(0.3))).mul(0.55), wear = smoothstep(0.66, 0.76, k.tone.add(speck.sub(0.5).mul(0.42)).add(patch.g.sub(0.5).mul(0.25))).mul(smoothstep(0.02, 0.08, skin.g));
-    const soot = hot ? smoothstep(-0.6, -2.4, p.y.add(streak.sub(0.5).mul(1.6))).mul(0.8) : smoothstep(3.4, 7.5, p.z.add(streak.sub(0.5).mul(3))).mul(0.3);
-    const coat = mix(mix(mix(skin.rgb.mul(k.tone.mul(0.7).add(0.68)).mul(grime), vec3(0.3, 0.295, 0.285), wear.mul(0.55)), vec3(0.055, 0.045, 0.035), dirt), vec3(0.022, 0.02, 0.019), soot);
+    const grime = patch.r.mul(0.3).add(streak.mul(0.42)).add(0.62), dirt = smoothstep(0.62, 0.2, gap.add(speck.sub(0.5).mul(0.3))).mul(0.55), wear = smoothstep(0.66, 0.76, k.tone.add(speck.sub(0.5).mul(0.42)).add(patch.g.sub(0.5).mul(0.25))).mul(smoothstep(0.02, 0.08, skin.g));
+    const soot = hot ? smoothstep(-0.7, -3.1, p.y.add(streak.sub(0.5).mul(2.2))).mul(0.72) : smoothstep(3.4, 7.5, p.z.add(streak.sub(0.5).mul(3))).mul(0.3);
+    const coat = mix(mix(mix(skin.rgb.mul(k.tone.mul(0.7).add(0.68)).mul(grime), vec3(0.3, 0.295, 0.285), wear.mul(0.55)), vec3(0.055, 0.045, 0.035), dirt), vec3(0.03, 0.028, 0.027), soot);
     const n = mix(k.normal, normalWorld, glass), back = eye.negate().reflect(n), rim = n.dot(eye).abs().oneMinus().max(0).pow(4), sky = mix(vec3(0.17, 0.14, 0.11), vec3(0.6, 0.68, 0.78), smoothstep(-0.2, 0.4, back.y)), spark = vec3(4.2, 2.95, 1.75).mul(n.dot(sun.add(eye).normalize()).max(0).pow(mix(float(34), float(320), glass))).mul(ownShade(near, own));
-    const lit = coat.mul(light(ownShade(near, own).mul(tilt)).mul(gap.mul(0.55).add(0.45))).add(spark.mul(mix(float(0.24), float(1.6), glass)).mul(gloss).mul(soot.oneMinus())).add(sky.mul(rim.mul(0.55).add(0.05).add(glass.mul(0.38))).mul(gloss).mul(gap).mul(soot.mul(0.7).oneMinus()));
+    const lit = coat.mul(light(ownShade(near, own).mul(tilt)).mul(gap.mul(0.5).add(0.5))).add(spark.mul(mix(float(0.24), float(1.6), glass)).mul(gloss).mul(soot.oneMinus())).add(sky.mul(rim.mul(0.55).add(0.05).add(glass.mul(0.38))).mul(gloss).mul(gap).mul(soot.mul(0.7).oneMinus()));
     return vec4(mix(lit, skin.rgb.mul(skin.a).mul(power), glow), 1);
   })();
   return m;
