@@ -77,6 +77,22 @@ describe('packing a resupply', () => {
     expect(none.result.score).toBe(0);
   });
 
+  it.each(TIMED)('%s: someone who stands on the pod until the time is up goes down with it', (level) => {
+    const run = new PackRun(level, 3, 'Almo'), bot = new Packer(run);
+    until(run, () => { if (run.phase !== 'pod') bot.step(); return run.over; }, 60);
+    expect(run.result).toMatchObject({ boxes: 4, stowaway: true, seconds: null }); expect(run.pose).toBe('gone');
+  });
+
+  it.each(['leap', 'air'] as const)('time that runs out while the packer is in the air over the pod (%s) waits for the landing', (pose) => {
+    const run = new PackRun('standard', 3, 'Almo'), bot = new Packer(run);
+    until(run, () => { bot.step(); return run.phase === 'pod' && run.pose === pose; }, 60);
+    (run as { seconds: number }).seconds = run.time + 0.05;
+    until(run, () => run.pose !== pose, 2);
+    expect(run.late).toBe(false);
+    until(run, () => run.over, 6);
+    expect(run.result).toMatchObject({ boxes: 4, stowaway: pose === 'leap' }); expect(run.pose).toBe(pose === 'leap' ? 'gone' : 'stand');
+  });
+
   it('a small hop does less than a good jump, and too much hits the bar and throws things out', () => {
     const small = new PackRun('standard', 5, 'Almo'), good = new PackRun('standard', 5, 'Almo'), much = new PackRun('standard', 5, 'Almo');
     expect(jump(small, 0.2)).toContain('thud');

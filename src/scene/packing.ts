@@ -316,9 +316,9 @@ export class Packing {
       y = TOP - 0.3 - Math.max(0, run.leaving) ** 2 * 9; x = PODX;
       p.flail(t); face.set(1, 1);
     } else if (run.phase === 'done' && run.done === BOXES && !run.stowaway && run.shutAt < Infinity && !run.late) { // off its lid and onto the bar, just in time
-      const k = smooth(0, 1, (run.leaving + 0.12) / 0.34);
-      x = PODX; y = TOP - 0.3 + (bar - TOP + 0.3) * k;
-      if (k < 1) p.fly(k * 0.5, false); else p.dangle(time);
+      const k = smooth(0, 1, (run.leaving + 0.04) / 0.28), lid = TOP - 0.3 * this.rammed(run, t);
+      x = PODX; y = lid + (bar - lid) * k;
+      if (k <= 0) p.balance(time, 0.25, soft); else if (k < 1) p.fly(k * 0.5, false); else p.dangle(time);
       face.set(0.55, -0.3, run.leaving > 0.9 && run.leaving < 1.05 ? 1 : 0);
     } else if (run.pose === 'leap') {
       const k = Math.min(1, since / 0.95), e = smooth(0, 1, k);
@@ -332,7 +332,7 @@ export class Packing {
       face.set(falls ? 0.8 : 0.12, falls ? 0.8 : 0.35);
     } else {
       const pod = run.phase === 'pod' || (run.phase === 'done' && run.done === BOXES);
-      if (pod) { x = PODX; y = TOP; if (run.phase === 'done') y -= 0.3 * smooth(0, 0.07, hit); }
+      if (pod) { x = PODX; y = TOP - 0.3 * this.rammed(run, t); }
       if (run.pose === 'air' && run.hop) {
         const k = (t - run.hop.at) / (run.hop.lands - run.hop.at);
         y = Math.min(y + run.up, BAR - 1.72);
@@ -352,12 +352,16 @@ export class Packing {
     void dt;
   }
 
+  /** 0 to 1, how far the pod is shut: by the feet of the packer, or by itself when the time is up. */
+  private rammed(run: PackRun, t: number): number { return run.phase !== 'done' ? 0 : smooth(0, 0.07, run.done === BOXES && !run.late ? t - run.landed.at : t - run.shutAt + 0.1); }
+
   private posePod(run: PackRun, t: number, dt: number): void {
-    const gone = Math.max(0, run.leaving), full = run.done === BOXES, rammed = run.phase === 'done' ? smooth(0, 0.07, full && !run.late ? t - run.landed.at : gone - run.shutAt + t + 0.1) : 0;
+    const gone = Math.max(0, run.leaving), full = run.done === BOXES, rammed = this.rammed(run, t);
+    const open = full ? 0.26 * (run.phase === 'swap' ? smooth(0, 0.5, t - run.phaseAt) : 1) : 0; // the fourth box weighs it down as far as it opens its lid, so what the packer stands on is at TOP
     const deep = gone ** 2 * 9;
-    this.pod.position.y = -0.3 * rammed * +full - deep;
+    this.pod.position.y = -open - 0.04 * rammed * +full - deep;
     this.pod.visible = deep < 14;
-    this.cap.position.y = full ? 0.26 * (1 - rammed) : 0;
+    this.cap.position.y = open * (1 - rammed);
     this.stowed.forEach((g, i) => { g.visible = i < run.done; g.position.z = 0.5 + (full ? 0.16 * (1 - rammed) * (i % 2 ? 1 : 0.6) : 0); });
     this.blast.value = smooth(0, 0.08, gone) * Math.exp(-gone * 2.6);
     this.age.value = gone; this.smoke.visible = gone > 0 && gone < 4;
