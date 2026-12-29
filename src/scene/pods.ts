@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { Fn, attribute, cameraPosition, mix, normalWorld, positionGeometry, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 import type { PodColor } from '../game/stratagems';
 import { podShape } from './hellpod';
-import { join, tube, type Skin } from './pelican';
+import type { Skin } from './pelican';
 import { plating } from './plating';
 
 export interface PodMark { id: number; color: PodColor; x: number; /** 0 at the hatch, 1 on the ground. */ fall: number }
@@ -17,13 +17,13 @@ const LANDING_SECONDS = 1.8;
 const sizeAt = (fall: number) => 0.7 + 1.2 * (1 - Math.max(0, Math.min(1, fall))) ** 2;
 
 const HULL = new Map<PodColor, T.BufferGeometry>();
-/** The same pod as the ones divers ride in, with bands in the color of its call. */
+/** The same pod as the ones divers ride in, with stripes in the color of its call. */
 function shape(color: PodColor): T.BufferGeometry {
   let g = HULL.get(color);
   if (!g) {
-    const c = new T.Color(PAINT[color]), own: Skin = [c.r, c.g, c.b, 1.1], steel = podShape(), s = steel.attributes.skin, y = steel.attributes.position;
+    const c = new T.Color(PAINT[color]), own: Skin = [c.r, c.g, c.b, 1.1], steel = podShape(own), s = steel.attributes.skin, y = steel.attributes.position;
     for (let i = 0; i < s.count; i++) if ((s.getX(i) - s.getZ(i) > 0.3 || (y.getY(i) > 2.4 && s.getX(i) > 0.12)) && s.getW(i) < 1) s.setXYZW(i, ...own); // what is yellow on theirs, and the rims of the hatch: the end that you see longest
-    g = join([steel, tube(own, 0.572, 0.17, [0, 2.05, 0], 'y', 0.572, 6), tube(own, 0.56, 0.1, [0, 1.06, 0], 'y', 0.56, 6), tube(own, 0.41, 0.1, [0, 0.72, 0], 'y', 0.45, 6)]).translate(0, -1.25, 0).scale(1.08, 1.08, 1.08);
+    g = steel.translate(0, -1.25, 0).scale(1.08, 1.08, 1.08);
     HULL.set(color, g);
   }
   return g;
@@ -32,7 +32,7 @@ function shape(color: PodColor): T.BufferGeometry {
 function steel(hot: T.UniformNode<'float', number>): T.MeshBasicNodeMaterial {
   const m = new T.MeshBasicNodeMaterial({ fog: false, transparent: true }); // drawn after its fire, which burns in front of the nose: from behind you see a dark pod in a halo
   m.fragmentNode = Fn(() => {
-    const skin = attribute<'vec4'>('skin', 'vec4'), k = plating(1.5, 0.7, 0.5), own = smoothstep(1.02, 1.08, skin.a).mul(smoothstep(1.3, 1.2, skin.a)), glow = smoothstep(1.4, 1.8, skin.a), eye = cameraPosition.sub(positionWorld).normalize(), n = k.normal;
+    const skin = attribute<'vec4'>('skin', 'vec4'), k = plating(1.5, 0, 0.5, 0.85), own = smoothstep(1.02, 1.08, skin.a).mul(smoothstep(1.3, 1.2, skin.a)), glow = smoothstep(1.4, 1.8, skin.a), eye = cameraPosition.sub(positionWorld).normalize(), n = k.normal;
     const sun = vec3(-0.52, 0.66, 0.54), lamp = vec3(2.5, 2.35, 2.1).mul(n.dot(sun).max(0)).add(vec3(0.12, 0.27, 0.29).mul(n.y.mul(-0.5).add(0.6))).add(vec3(0.05)), rim = normalWorld.dot(eye).abs().oneMinus().pow(3);
     const coat = mix(skin.rgb, skin.rgb.mul(0.5), own).mul(k.tone.mul(0.9).add(0.5)).mul(k.open.mul(0.6).add(0.4)), heat = smoothstep(0.5, -1.35, positionGeometry.y).pow(1.8).mul(hot);
     return vec4(mix(coat.mul(lamp).add(skin.rgb.mul(own).mul(0.3)).add(vec3(0.3, 0.42, 0.45).mul(rim).mul(0.5)), skin.rgb.mul(skin.a), glow).add(vec3(3.6, 1.3, 0.35).mul(heat)), 1);

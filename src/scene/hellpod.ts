@@ -2,58 +2,50 @@ import * as T from 'three/webgpu';
 import { Fn, attribute, cameraPosition, float, mix, normalGeometry, normalWorld, positionGeometry, positionLocal, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { Rng } from '../game/rng';
 import { clock, fiery, noise, plated, sun, world } from './heavens';
-import { bar, block, flat, join, tube, type P3, type Skin } from './pelican';
-import { Press, plates } from './plating';
+import { block, join, tube, type Skin } from './pelican';
+import { plates } from './plating';
 
 /**
- * A hellpod: a six-sided steel can with a hatch on top, three air brakes folded against its sides, and a blunt shield in
- * front that takes the heat. The top and the brakes are the same parts that you look down on when it lands.
+ * A hellpod: a round steel can, smooth all around (Scott: "They should just be smooth all around"), with a hatch on top
+ * and a blunt shield in front that takes the heat. The top is the same part that you look down on when it lands.
  */
 
 type Float = T.Node<'float'>;
 type Vec3 = T.Node<'vec3'>;
-const IRON: Skin = [0.055, 0.056, 0.06, 0.35], EDGE: Skin = [0.14, 0.14, 0.145, 0.6], BRASS: Skin = [0.5, 0.33, 0.03, 0.3], HOT: Skin = [1, 0.36, 0.07, 2.4];
-/** A pod from above, where the divers never see it: a six-sided lid with a hatch wheel on it. 0 is its middle. */
-export const lid = () => join([
-  tube(IRON, 1.02, 0.7, [0, -0.35, 0], 'y', 1.08, 6), tube(EDGE, 1.1, 0.1, [0, 0.03, 0], 'y', 1.02, 6), tube(IRON, 0.9, 0.12, [0, 0.1, 0], 'y', 0.82, 6), tube(EDGE, 0.55, 0.1, [0, 0.19, 0], 'y', 0.5, 20), tube(IRON, 0.43, 0.12, [0, 0.21, 0], 'y', 0.42, 20), tube(BRASS, 0.17, 0.1, [0, 0.27, 0], 'y', 0.14, 6),
-  ...[0, 1, 2].map((i) => { const a = (i * Math.PI) / 3 + 0.3; return bar(EDGE, [Math.cos(a) * 0.4, 0.29, Math.sin(a) * 0.4], [-Math.cos(a) * 0.4, 0.29, -Math.sin(a) * 0.4], 0.05); }),
-  ...[0, 1, 2, 3, 4, 5].flatMap((i) => { const a = (i * Math.PI) / 3 + Math.PI / 6; return [tube(EDGE, 0.055, 0.06, [Math.sin(a) * 0.74, 0.18, Math.cos(a) * 0.74], 'y', 0.055, 6), block(BRASS, [0.2, 0.03, 0.05], [Math.sin(a) * 0.9, 0.085, Math.cos(a) * 0.9], { cut: 0, turn: [0, a, 0] })]; }),
-  can(),
-]);
-/** One air brake, lying along +z from its hinge. */
-export const flap = () => join([block(IRON, [0.62, 0.2, 1.05], [0, 0, 0.5], { front: [1.15, 1], cut: 0.05 }), block(EDGE, [0.5, 0.05, 0.8], [0, 0.12, 0.5], { cut: 0.02 }), block(IRON, [0.3, 0.3, 0.34], [0, 0.02, 0]), block(BRASS, [0.62, 0.03, 0.08], [0, 0.155, 0.78], { cut: 0 }), ...[-0.18, 0.18].flatMap((x) => [tube(EDGE, 0.1, 0.24, [x, 0.02, 1.08], 'z', 0.13, 8), tube(HOT, 0.09, 0.03, [x, 0.02, 1.2], 'z', 0.09, 8)])]);
-
+const EDGE: Skin = [0.14, 0.14, 0.145, 0.6], BRASS: Skin = [0.5, 0.33, 0.03, 0.3];
+const DARK: Skin = [0.022, 0.022, 0.025, 0.3], COAL: Skin = [0.038, 0.034, 0.031, 0.12], PLATE: Skin = [0.085, 0.086, 0.09, 0.5], PLATE2: Skin = [0.068, 0.069, 0.073, 0.45], PLATE3: Skin = [0.115, 0.117, 0.122, 0.5];
 
 /** Turned on a lathe, along a smooth line through these places. */
-const round = (line: [number, number][], steps: number, around: number) => new T.LatheGeometry(new T.SplineCurve(line.map(([x, y]) => new T.Vector2(x, y))).getPoints(steps).map((p) => p.setX(Math.max(0, p.x))), around);
-/** From under the lid down to the shield, in the measure of the lid: its corners are 1 from the middle. */
-function can(): T.BufferGeometry {
-  const press = new Press(new Rng(31)), PLATE: Skin = [0.085, 0.086, 0.09, 0.5], PLATE2: Skin = [0.066, 0.068, 0.072, 0.45], DARK: Skin = [0.03, 0.03, 0.033, 0.3], COAL: Skin = [0.038, 0.034, 0.031, 0.12], S = Math.PI / 3;
-  for (let i = 0; i < 6; i++) { // a face between two corners
-    const a = (i + 0.5) * S, n: P3 = [Math.sin(a), 0, Math.cos(a)], u: P3 = [Math.cos(a), 0, -Math.sin(a)], at = (q: number, y: number): P3 => [n[0] * q, y, n[2] * q];
-    press.face(at(0.815, -1.78), u, [0, 1, 0], n).clad(0.78, 1.36, [PLATE, PLATE2, PLATE], { size: 0.5, thick: 0.035, gap: 0.03, holes: 0.16, dark: DARK });
-    if (i % 2) { press.plate(-0.3, 0.34, 0.6, 0.12, 0.03, 0.062, BRASS, 0.01); press.plate(-0.3, -0.52, 0.07, 0.5, 0.03, 0.055, BRASS, 0.005); }
-    press.face(at(0.735, -2.98), u, [0, 1, 0], [n[0], -0.2, n[2]]).clad(0.62, 0.62, [PLATE2, DARK, PLATE2], { size: 0.4, thick: 0.03, gap: 0.03, holes: 0.2, dark: COAL });
-  }
-  const shield = round([[0, -4.42], [0.2, -4.4], [0.42, -4.29], [0.62, -4.06], [0.76, -3.74], [0.81, -3.5], [0.8, -3.39]], 16, 32).toNonIndexed();
-  const soft = shield.attributes.normal.clone(), cap = flat(shield, COAL); cap.setAttribute('normal', soft);
-  return join([
-    press.done(), cap, tube(DARK, 0.9, 0.34, [0, -0.86, 0], 'y', 0.94, 6), tube(IRON, 0.94, 1.6, [0, -1.8, 0], 'y', 0.94, 6), tube(EDGE, 1.0, 0.09, [0, -1.02, 0], 'y', 1.03, 6), tube(EDGE, 1.02, 0.14, [0, -2.58, 0], 'y', 1.0, 6), tube(IRON, 0.98, 0.06, [0, -2.5, 0], 'y', 0.98, 6),
-    tube(IRON, 0.74, 0.8, [0, -3.0, 0], 'y', 0.95, 6), tube(EDGE, 0.84, 0.07, [0, -3.38, 0], 'y', 0.84, 24),
-    ...Array.from({ length: 6 }, (_, i) => { const a = i * S, x = Math.sin(a), z = Math.cos(a); return [bar(PLATE, [x * 0.95, -1.0, z * 0.95], [x * 0.95, -2.5, z * 0.95], 0.1), bar(DARK, [x * 0.8, -3.36, z * 0.8], [x * 0.98, -2.64, z * 0.98], 0.07), tube(EDGE, 0.05, 0.1, [x * 0.99, -2.58, z * 0.99], 'y', 0.05, 6)]; }).flat(),
-    // Three strakes that keep it nose down: deep at the back, and sharp in front.
-    ...[0, 1, 2].flatMap((i) => { const a = (i * 2 * Math.PI) / 3, x = Math.sin(a), z = Math.cos(a); return [block(PLATE, [0.09, 1.0, 0.42], [x * 1.1, -2.72, z * 1.1], { turn: [0, a, 0], top: [1, 1.4], cut: 0.02 }), block(EDGE, [0.05, 1.12, 0.05], [x * 1.28, -2.74, z * 1.28], { turn: [0, a, 0], cut: 0.01 })]; }),
-  ]);
-}
+const line = (at: [number, number][], steps: number) => new T.SplineCurve(at.map(([x, y]) => new T.Vector2(x, y))).getPoints(steps).map((p) => p.setX(Math.max(0, p.x)));
+const round = (at: [number, number][], steps: number, around: number) => new T.LatheGeometry(line(at, steps), around);
 
-/** The whole pod as it falls, its nose at 0 and its hatch 2.5 above, with the brakes shut. */
+/** A stretch of the side in a coat of its own, from one height to another. Nothing on the side stands out: joints and stripes are only paint. */
+type Band = [from: number, to: number, skin: Skin];
+const JOINTS: Band[] = [[-3.4, -3.36, DARK], [-2.52, -2.495, DARK], [-1.62, -1.595, DARK], [-0.42, -0.39, DARK]], STRIPE: Band[] = [[-0.76, -0.7, BRASS]];
+/** From the hatch down to the shield, in the measure of the lid: it is 1 from the middle to the side. */
+function can(bands: Band[]): T.BufferGeometry {
+  const side = [...line([[0, -4.42], [0.2, -4.4], [0.42, -4.31], [0.62, -4.13], [0.78, -3.86], [0.9, -3.48], [0.97, -3.0], [1, -2.4]], 40), ...line([[1, -2.4], [1, -0.4]], 4).slice(1), ...line([[1, -0.4], [0.99, -0.18], [0.955, -0.02], [0.89, 0.075], [0.8, 0.11]], 14).slice(1), new T.Vector2(0.4, 0.125), new T.Vector2(0, 0.125)];
+  // A corner wherever the coat changes, so that every joint is a clean line.
+  for (const y of bands.flatMap(([from, to]) => [from, to])) { const i = side.findIndex((p) => p.y >= y - 1e-6), a = side[i - 1], b = side[i]; if (b.y - y > 1e-4) side.splice(i, 0, new T.Vector2(a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y), y)); }
+  const g = new T.LatheGeometry(side, 48).toNonIndexed(), p = g.attributes.position, skin = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i += 3) {
+    const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, own = bands.find(([from, to]) => y > from && y < to)?.[2] ?? (y < -3.4 ? COAL : y < -2.5 ? PLATE2 : y > 0.02 ? PLATE3 : PLATE);
+    for (let k = i; k < i + 3; k++) skin.set(own, k * 4);
+  }
+  g.deleteAttribute('uv'); g.setAttribute('skin', new T.BufferAttribute(skin, 4)); return g;
+}
+/** A pod from above, where the divers never see it: a lid as smooth as the sides, with two doors that shut in the middle and a yellow line around them. 0 is about its middle. */
+export const lid = (bands = STRIPE) => join([
+  can([...JOINTS, ...bands]), tube(BRASS, 0.76, 0.012, [0, 0.124, 0], 'y', 0.755, 48), tube(PLATE, 0.7, 0.014, [0, 0.127, 0], 'y', 0.695, 48), tube(DARK, 0.585, 0.014, [0, 0.13, 0], 'y', 0.585, 48), tube(PLATE3, 0.56, 0.018, [0, 0.133, 0], 'y', 0.555, 48),
+  block(DARK, [0.035, 0.012, 1.11], [0, 0.138, 0], { cut: 0 }), ...[-1, 1].flatMap((s) => [block(DARK, [0.1, 0.012, 0.34], [s * 0.17, 0.139, 0], { cut: 0.03 }), block(EDGE, [0.035, 0.016, 0.3], [s * 0.17, 0.141, 0], { cut: 0 }), block(BRASS, [0.1, 0.012, 0.045], [s * 0.4, 0.138, 0], { cut: 0 })]),
+]);
+
+/** The whole pod as it falls, its nose at 0 and its hatch 2.5 above. `own` is the color of a pod's call: it gets broad stripes in it. */
 let whole: T.BufferGeometry | null = null;
-export function podShape(): T.BufferGeometry {
-  if (whole) return whole.clone();
-  const brake = flap(), parts = [lid()], m = new T.Matrix4(), turn = new T.Matrix4();
-  for (let k = 0; k < 3; k++) parts.push(brake.clone().applyMatrix4(m.makeRotationX(1.52).setPosition(0, -0.2, 1.12).premultiply(turn.makeRotationY(Math.PI + (k * Math.PI * 2) / 3))));
-  whole = join(parts).scale(0.55, 0.55, 0.55).translate(0, 0.55 * 4.42, 0);
-  return whole.clone();
+export function podShape(own?: Skin): T.BufferGeometry {
+  const make = (bands?: Band[]) => lid(bands).scale(0.55, 0.55, 0.55).translate(0, 0.55 * 4.42, 0);
+  if (own) return make([[-0.84, -0.53, own], [-2.44, -2.28, own], [-3.2, -3.02, own]]);
+  return (whole ??= make()).clone();
 }
 
 /** What changes from pod to pod: how hot it is, how fast its fire runs, and a number of its own. */
@@ -69,7 +61,7 @@ function burning({ heat, seed }: Heat): T.MeshBasicNodeMaterial {
   const windward = normalGeometry.y.negate().max(0), front = smoothstep(0.95, -0.1, p.y.add(lick.sub(0.5).mul(0.9))), shield = smoothstep(0.62, 0.35, p.y), cell = texture(plates, vec2(way.x.atan(way.y).mul(0.32), p.y.mul(0.55))).w;
   const t = front.mul(0.42).add(shield.mul(0.24)).add(smoothstep(0.32, 0, p.y).mul(0.24)).add(windward.mul(p.y.mul(-0.5).exp()).mul(0.36)).add(run.sub(0.5).mul(0.22)).mul(cell.mul(0.18).add(0.86)).mul(heat.mul(0.82).add(0.14)).clamp(0, 1);
   const soot = smoothstep(2.2, 0.35, p.y.add(lick.sub(0.5).mul(2.4))).mul(0.86), glow = heat.mul(p.y.mul(-0.75).exp().mul(1.5).add(0.1)).mul(run.mul(0.7).add(0.65));
-  m.fragmentNode = plated(sun, { sunny: 1.3, size: 1.5, bump: 1.2, fire: glow, char: soot, ember: ember(t) });
+  m.fragmentNode = plated(sun, { sunny: 1.3, size: 2.6, bump: 0, calm: 0.85, fire: glow, char: soot, ember: ember(t) });
   return m;
 }
 
