@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { GEAR, LIGHT, MISSION, MISSION_LEVELS, MISSION_PAY, SHARED, SQUAD, TOP_LEVEL, ambushes, type DifficultyId } from '../src/game/config';
 import { FLEETS, Game, type GameEvent } from '../src/game/game';
-import { LIFT, LiftRun, TELLS } from '../src/game/lift';
+import { LIFT, LiftRun } from '../src/game/lift';
 import { GOALS, GOAL_IDS, Mission, asLevel, match, type Orders } from '../src/game/mission';
-import { Rng } from '../src/game/rng';
 import { STRATAGEMS, byId } from '../src/game/stratagems';
-import { telling } from '../src/ui/mission';
 import { pickUp } from './drive';
 
 const ROUND = STRATAGEMS.length - FLEETS.flat().length + FLEETS.length - 2; // all that can come up once, without Eagle Rearm, which is not in every round, and the replacements come as needed
@@ -139,7 +137,7 @@ describe('a mission in a shift', () => {
     while (g.frank) { g.frank.step(); g.advance(1 / 60); }
     expect(g.lastPay).toMatchObject({ practice: false, requestId: 0 });
     go(g, 0.1); expect(g.lift).not.toBeNull(); expect(g.away).toBe(true); expect(g.debrief).toBe(false);
-    while (g.lift) { g.lift.next(); g.lift.salute(); g.advance(1 / 60); }
+    while (g.lift) { g.lift.salute(); g.advance(1 / 60); }
     expect(g.debrief).toBe(true); expect(said).toContain('lift-top');
     go(g, 5); expect(g.away).toBe(false);
     const { earned, calls } = g.stats;
@@ -171,7 +169,7 @@ describe('a mission in a shift', () => {
     const g = new Game('standard', 5, orders);
     g.practice('laser'); while (g.run) g.advance(0.25);
     expect(g.mission.deeds).toEqual([]); expect(g.mission.progress).toBe(0);
-    g.practiceLift(); expect(g.lift!.tales).toHaveLength(4); while (g.lift) { g.lift.next(); g.lift.salute(); g.advance(1 / 60); }
+    g.practiceLift(); expect(g.lift!.fresh).toHaveLength(1); while (g.lift) { g.lift.salute(); g.advance(1 / 60); }
     go(g, 1); expect(g.debrief).toBe(false); expect(g.lift).toBeNull();
   });
 });
@@ -227,44 +225,27 @@ describe('mission levels', () => {
 });
 
 describe('the way home', () => {
-  const back = (deeds: Mission['deeds'], waited: number | null = 120) => new LiftRun('standard', 3, { squad: FOUR, deeds }, waited === null ? null : { waited });
-  const deed = (diver: string, sent: string, score: number, down: string | null = null) => ({ diver, sent, score, down, why: down ? 'hit' as const : null });
-  it('everybody has one thing to say, the best first, and only one talks about being replaced', () => {
-    const run = back([deed(FOUR[0], 'mech', 0.6), deed(FOUR[1], 'bomb500', 1), deed(FOUR[0], 'cluster', 0.8, FOUR[2]), deed(FOUR[1], 'gas', 0.7, FOUR[3])]);
-    expect(run.tales.map((t) => t.diver).sort()).toEqual([...FOUR].sort());
-    expect(run.tales[0]).toMatchObject({ diver: TELLS.bomb500, about: 'saved' }); expect(run.tales[0].deed!.sent).toBe('bomb500');
-    expect(run.tales.filter((t) => t.about === 'down')).toHaveLength(1); expect(run.tales.filter((t) => t.about === 'frank')).toHaveLength(1);
-    expect(run.fresh).toEqual([FOUR[2], FOUR[3]]);
+  const back = (deeds: Mission['deeds'] = []) => new LiftRun('standard', 3, { squad: FOUR, deeds });
+  const until = (run: LiftRun, done: () => boolean) => { let n = 0; while (!done() && n++ < 60 * 60) run.step(); return n / 60; };
+  it('knows who came as a replacement', () => {
+    const deed = (sent: string, down: string | null) => ({ diver: FOUR[0], sent, score: 0.8, down, why: down ? 'hit' as const : null });
+    expect(back([deed('mech', null), deed('cluster', FOUR[2]), deed('gas', FOUR[3])]).fresh).toEqual([FOUR[2], FOUR[3]]);
   });
-  it('every stratagem has a diver who tells about it, and everybody has words for everything else', () => {
-    for (const s of STRATAGEMS) if (s.id !== 'reinforce') expect(telling({ diver: TELLS[s.id], about: 'saved', deed: deed('Almo', s.id, 1), why: null }, 5).text, s.id).toBeTruthy();
-    for (const diver of SQUAD) for (const n of [0, 1, 2 ** 31]) {
-      for (const why of ['hit', 'poor', 'light', 'ambush'] as const) expect(telling({ diver, about: 'down', deed: null, why }, n).text).toBeTruthy();
-      for (const about of ['frank', 'plain'] as const) expect(telling({ diver, about, deed: null, why: null }, n).text).toBeTruthy();
-    }
+  it('comes up, and then waits for your salute as long as it takes', () => {
+    const run = back(), said: string[] = [];
+    until(run, () => run.up); expect(run.height).toBe(1);
+    run.salute(); expect(run.ended).toBe(false); // not before they stand still
+    expect(until(run, () => run.ready)).toBeCloseTo(LIFT.settle, 1);
+    expect(until(run, () => run.over)).toBeGreaterThan(59);
+    run.salute(); expect(run.ready).toBe(false);
+    let n = 0; while (!run.over) { said.push(...run.step()); n++; }
+    expect(n / 60).toBeCloseTo(LIFT.over, 1); expect(said).toEqual(['lift-salute', 'lift-home']);
   });
-  it('nobody says the same thing twice, whatever happened', () => {
-    const rng = new Rng(4), ids = STRATAGEMS.map((s) => s.id);
-    for (let i = 0; i < 300; i++) {
-      const run = back(Array.from({ length: rng.int(9) }, () => deed(FOUR[rng.int(4)], ids[rng.int(6)], rng.next(), rng.next() < 0.2 ? FOUR[rng.int(4)] : null)));
-      const saved = run.tales.filter((t) => t.about === 'saved').map((t) => t.deed!.sent);
-      expect(new Set(saved).size).toBe(saved.length); expect(saved).not.toContain('reinforce'); expect(run.tales).toHaveLength(4);
-    }
-  });
-  it('comes up, talks by itself, and then waits for your salute as long as it takes', () => {
-    const run = back([]), until = (done: () => boolean) => { let n = 0; while (!done() && n++ < 60 * 60) run.step(); return n / 60; };
-    until(() => run.up); expect(run.height).toBe(1); expect(run.at).toBe(-1);
-    run.salute(); expect(run.ended).toBe(false); // not before they are done
-    expect(until(() => run.ready)).toBeCloseTo(LIFT.settle + 4 * LIFT.line, 0);
-    expect(until(() => run.over)).toBeGreaterThan(59);
-    run.salute(); expect(until(() => run.over)).toBeCloseTo(LIFT.over, 0);
-  });
-  it('a tap takes you to the next line, but two quick ones do not skip one unread', () => {
-    const run = back([]);
-    while (run.at < 0) run.step();
-    run.next(); expect(run.at).toBe(0);
-    while (run.time < run.since + LIFT.soonest) run.step();
-    run.next(); run.next(); expect(run.at).toBe(1);
+  it('a tap on the way up makes the plate go faster, and changes nothing after that', () => {
+    const slow = back(), quick = back();
+    const tapped = until(quick, () => { quick.hurry(); return quick.ready; });
+    expect(tapped).toBeLessThan(until(slow, () => slow.ready) - 2);
+    const { time } = quick; quick.hurry(); expect(quick.time).toBe(time);
   });
 });
 

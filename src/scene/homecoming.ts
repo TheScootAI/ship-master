@@ -8,7 +8,7 @@ import { block } from './gear';
 import { Batch, coating, type Coat } from './paint';
 import { smooth } from './planet';
 import { DIVERS } from './skies';
-import { BOTH, FIST, HIPS, PONDER, SALUTE, SHOW, STAND, OUTFITS, Trooper, between, gauntlet, type Stance } from './trooper';
+import { FIST, HIPS, SALUTE, STAND, OUTFITS, Trooper, between, gauntlet, type Stance } from './trooper';
 
 // The hangar, with the lift that brings a squad back up. You stand in front of it. In meters, looking toward -z,
 // with the plate of the lift around zero. After the picture that Scott sent.
@@ -78,7 +78,7 @@ export class Homecoming {
   private last = 0;
   private eye = new T.Vector3(); private to = new T.Vector3();
   private settled = false;
-  private aims: { c: T.PerspectiveCamera; far: number; slide: number; near: number }[] = [];
+  private aims: { c: T.PerspectiveCamera; far: number; slide: number }[] = [];
 
   constructor() {
     const { scene } = this;
@@ -254,7 +254,7 @@ export class Homecoming {
   resize(w: number, h: number): void {
     this.size = { w, h };
     const { top, bottom } = this.clear, half = Math.tan((FOV * Math.PI) / 360), open = Math.max(0.35, (h - top - bottom) / h);
-    this.aims = ([[this.camera, w / h, open, (bottom - top) / 2 / h], [this.monitorCamera, 0.82 / 0.56, 0.94, 0]] as const).map(([c, a, share, slide]) => { c.aspect = a; c.updateProjectionMatrix(); return { c, far: Math.max(2.5 / 2 / (half * share), 2.62 / 2 / (half * a)), near: Math.max(1.02 / 2 / (half * share), 0.98 / 2 / (half * a)), slide }; });
+    this.aims = ([[this.camera, w / h, open, (bottom - top) / 2 / h], [this.monitorCamera, 0.82 / 0.56, 0.94, 0]] as const).map(([c, a, share, slide]) => { c.aspect = a; c.updateProjectionMatrix(); return { c, far: Math.max(2.5 / 2 / (half * share), 2.9 / 2 / (half * a)), slide }; });
     this.settled = false;
   }
   /** Where something is on the page. */
@@ -290,20 +290,18 @@ export class Homecoming {
   private now(i: number, t: number): Stance { const { from, to, at, speed } = this.squad[i]; return between(from, to, smooth(0, 1, (t - at) * speed)); }
 
   private poseAll(run: LiftRun, t: number, dt: number, still: boolean): void {
-    const { squad, lift } = this, tale = run.tale, who = tale ? squad.findIndex((s) => s.name === tale.diver) : -1, since = t - run.since, poked = run.poked && t < run.poked.at + 1.5 ? run.poked.i : -1, k = 1 - Math.exp(-dt * 5);
+    const { squad, lift } = this, poked = run.poked && t < run.poked.at + 1.5 ? run.poked.i : -1, k = 1 - Math.exp(-dt * 5);
     squad.forEach((s, i) => {
-      const rest = [STAND, HIPS, STAND, STAND][i], show = tale?.about === 'down' || tale?.about === 'frank' ? PONDER : i % 2 ? SHOW : BOTH;
+      const rest = [STAND, HIPS, STAND, STAND][i];
       if (run.ended) { const d = t - run.salutedAt; if (d > 0.12 * chance(i + 7)) this.act(i, d < 1.75 ? SALUTE : FIST, t, 4.2); }
       else if (i === poked) this.act(i, SALUTE, t, 5);
-      else if (i === who) this.act(i, since < 0.25 ? rest : since % 2.8 < 2 ? show : i % 2 ? BOTH : SHOW, t, 2.4);
       else this.act(i, rest, t, 2);
-      const p = this.now(i, t), breath = still ? 0 : Math.sin(t * 1.5 + i * 1.9), sway = still ? 0 : Math.sin(t * 0.53 + i * 2.3), talk = i === who && !still && since > 0.2 && since < 4 ? Math.sin(t * 8.2) * Math.sin(t * 2.9) : 0, bounce = run.ended && !still ? Math.max(0, smooth(1.9, 2.3, t - run.salutedAt)) * Math.abs(Math.sin(t * 7 + i)) : 0;
-      // They look at whoever talks, and otherwise at you.
-      const aim = who >= 0 && i !== who && !run.ended ? Math.max(-0.6, Math.min(0.6, Math.atan2(SPOTS[who][0] - SPOTS[i][0], 1.7))) * (0.8 + 0.2 * sway) : -SPOTS[i][2] * 0.7 - Math.atan2(SPOTS[i][0] - this.eye.x, 6) * 0.9 + (run.up ? 0 : 0.18 * sway);
+      const p = this.now(i, t), breath = still ? 0 : Math.sin(t * 1.5 + i * 1.9), sway = still ? 0 : Math.sin(t * 0.53 + i * 2.3), bounce = run.ended && !still ? Math.max(0, smooth(1.9, 2.3, t - run.salutedAt)) * Math.abs(Math.sin(t * 7 + i)) : 0;
+      // They look at you.
+      const aim = -SPOTS[i][2] * 0.7 - Math.atan2(SPOTS[i][0] - this.eye.x, 6) * 0.9 + (run.up ? 0 : 0.18 * sway);
       s.look += (aim - s.look) * k;
-      const nod = i !== who && who >= 0 && !still ? 0.05 * Math.max(0, Math.sin(t * 2.3 + i * 2)) : 0;
-      s.who.pose({ ...p, sink: p.sink + 0.004 * breath + 0.05 * bounce, shift: p.shift + 0.012 * sway, tilt: p.tilt - 0.02 * sway * (p.sink ? 1 : 0), chest: [p.chest[0] + 0.012 * breath + 0.03 * talk, p.chest[1] + 0.02 * sway, p.chest[2] + 0.015 * sway], head: [p.head[0] + 0.07 * talk + nod - 0.02 * breath - (run.up ? 0 : 0.16 * (1 - run.height)), p.head[1] + s.look, p.head[2] + 0.03 * sway] });
-      s.who.ground.value = lift.position.y; s.who.body.position.set(SPOTS[i][0], 0.007, SPOTS[i][1]); s.who.body.rotation.y = SPOTS[i][2] + (i === who && !run.ended ? -SPOTS[i][2] * 0.6 * smooth(0, 0.6, since) : 0);
+      s.who.pose({ ...p, sink: p.sink + 0.004 * breath + 0.05 * bounce, shift: p.shift + 0.012 * sway, tilt: p.tilt - 0.02 * sway * (p.sink ? 1 : 0), chest: [p.chest[0] + 0.012 * breath, p.chest[1] + 0.02 * sway, p.chest[2] + 0.015 * sway], head: [p.head[0] - 0.02 * breath - (run.up ? 0 : 0.16 * (1 - run.height)), p.head[1] + s.look, p.head[2] + 0.03 * sway] });
+      s.who.ground.value = lift.position.y; s.who.body.position.set(SPOTS[i][0], 0.007, SPOTS[i][1]); s.who.body.rotation.y = SPOTS[i][2];
     });
     this.scene.updateMatrixWorld();
   }
@@ -317,14 +315,12 @@ export class Homecoming {
     }
   }
 
-  /** The camera: wide while they come up, near whoever talks, and wide again for the salute. */
+  /** The camera: on all four, and a bit further back for the salute. */
   private film(run: LiftRun, step: number, still: boolean): void {
-    const { tale } = run, who = tale ? this.squad.findIndex((s) => s.name === tale.diver) : -1, eye = new T.Vector3(), to = new T.Vector3(), k = this.settled ? 1 - Math.exp(-step * 3.1) : 1, t = run.time;
-    this.aims.forEach(({ c, far, near, slide }, n) => {
-      const seen = 2 * Math.tan((FOV * Math.PI) / 360), closer = who >= 0 && !run.ended;
-      let dist: number;
-      if (closer) { const [x, z] = SPOTS[who], tall = this.squad[who].who.face(new T.Vector3()).y; dist = near; to.set(x * 0.93, tall - 0.16 - slide * seen * dist, z); eye.set(x * (Math.abs(x) > 0.6 ? 1.34 : 0.72), tall - 0.12 - slide * seen * dist, z + dist); }
-      else { dist = far * (run.up ? run.ended ? 1.12 : 1.03 : 1.06 - 0.03 * run.height); const low = run.up ? 0 : 0.34 * (1 - run.height); to.set(0, 1.28 - low - slide * seen * dist, 0); eye.set(still ? 0 : 0.1 * Math.sin(t * 0.22), 2.2 + 0.4 * low - slide * seen * dist, 0.2 + dist); }
+    const eye = new T.Vector3(), to = new T.Vector3(), k = this.settled ? 1 - Math.exp(-step * 3.1) : 1, t = run.time;
+    this.aims.forEach(({ c, far, slide }, n) => {
+      const seen = 2 * Math.tan((FOV * Math.PI) / 360), dist = far * (run.up ? run.ended ? 1.06 : 1.03 : 1.06 - 0.03 * run.height), low = run.up ? 0 : 0.34 * (1 - run.height);
+      to.set(0, 1.28 - low - slide * seen * dist, 0); eye.set(still ? 0 : 0.1 * Math.sin(t * 0.22), 2.2 + 0.4 * low - slide * seen * dist, 0.2 + dist);
       if (n) { c.position.copy(eye); c.lookAt(to); } else { this.eye.lerp(eye, k); this.to.lerp(to, k); c.position.copy(this.eye); c.lookAt(this.to); }
       c.updateMatrixWorld();
     });

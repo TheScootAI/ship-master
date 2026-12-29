@@ -192,14 +192,16 @@ export class Range {
     }
   }
 
-  /** The plate under a spot on the page, or the closest one a finger could have meant. */
+  /** The plate under a spot on the page, or the closest one a finger could have meant. One that is just falling still counts, so a double tap on it does not hit its neighbor. */
   pick(run: DrillRun, x: number, y: number): Target | null {
     let best: Target | null = null, least = Infinity;
     for (const t of run.up) {
       const b = this.box(run, t), dx = Math.max(b.left - x, 0, x - b.right), dy = Math.max(b.top - y, 0, y - b.bottom), off = Math.hypot(dx, dy) + 0.05 * Math.hypot(x - (b.left + b.right) / 2, y - (b.top + b.bottom) / 2);
       if (Math.hypot(dx, dy) < 26 && off < least) { least = off; best = t; }
     }
-    return best;
+    const on = (t: Target) => { const b = this.box(run, t); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; };
+    if (best && on(best)) return best;
+    return run.targets.find((t) => t.shotAt !== null && run.time < t.shotAt + FLIGHT + DROP && on(t)) ?? best;
   }
   /** Where a standing plate is on the page. */
   box(run: DrillRun, t: Target): { left: number; right: number; top: number; bottom: number } {
@@ -319,7 +321,8 @@ export class Range {
     down = 1 - rise * rise * (3 - 2 * rise);
     const since = t - target.upAt - RISE; // it stops with a clank and rocks
     if (!still && since > 0) tip = 0.075 * Math.exp(-since * 9) * Math.sin(since * 38);
-    if (target.shotAt === null && t > target.downAt) down = Math.min(1, ((t - target.downAt) / SINK) ** 1.6);
+    const seen = Math.min(t, target.shotAt ?? t); // hit on its way down, it stops there
+    if (seen > target.downAt) down = Math.min(1, ((seen - target.downAt) / SINK) ** 1.6);
     if (target.shotAt === null && t > run.endAt + 0.15) down = Math.min(1, ((t - run.endAt - 0.15) / 0.25) ** 1.6);
     if (target.shotAt !== null) {
       const d = t - target.shotAt - FLIGHT;

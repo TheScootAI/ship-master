@@ -303,7 +303,7 @@ export function App() {
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const dir = KEYBOARD[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-      if (game.lift) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { if (game.lift.ready) game.lift.salute(); else game.lift.next(); } } else if (e.key === 'Escape') setSheet('paused'); return; }
+      if (game.lift) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { if (game.lift.ready) game.lift.salute(); else game.lift.hurry(); } } else if (e.key === 'Escape') setSheet('paused'); return; }
       if (game.frank) { // held down, he flies
         if (dir === 'left' || dir === 'right') { e.preventDefault(); held.add(dir); steer(); }
         else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); space = true; game.frank.hold(true); }
@@ -569,11 +569,11 @@ export function App() {
         })}
       </nav>
 
-      {game.pickup && trip === 'done' && <p className="onetime" aria-hidden="true"><b>Extraction</b></p>}
+      {game.pickup && trip === 'done' && <p className="onetime" aria-hidden="true" />}
+      {game.pickup && trip === 'done' && <PickupTalk game={game} pickup={game.pickup} />}
 
       <div className="window" ref={view}>
         {trip !== 'away' && trip !== 'jumping' && trip !== 'falling' && !practice.current && <MissionBar game={game} brief={trip === 'ready' || trip === 'dropping'} />}
-        {game.pickup && trip === 'done' && <PickupTalk game={game} pickup={game.pickup} />}
         {game.homeward && !game.pickup && !game.away && !game.debrief && trip === 'done' && <p className="achieved" role="status"><b>{game.mission.goal.done}!</b><span>{game.mission.earned.toLocaleString('en-US')} slips earned. Time to bring them home.</span></p>}
         {pick?.correct && !game.away && !game.homeward && !practice.current && (
           <p key={pick.requestId} className="result good" role="status">

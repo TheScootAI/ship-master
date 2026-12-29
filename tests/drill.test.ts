@@ -122,6 +122,33 @@ describe('teaching the sentry', () => {
     expect(diver.shotAt).toBeNull();
   });
 
+  it.each(LEVELS)('%s: never refuses a tap on a plate that is up, however fast the finger is', (level) => {
+    for (let seed = 0; seed < 40; seed++) {
+      const run = new DrillRun(level, seed, 'Almo');
+      while (run.teaching) {
+        run.step();
+        for (const t of run.up.filter(bots)) { // right after a miss, and right after each other
+          run.shoot(null);
+          run.shoot(t);
+          expect(t.shotAt, `${seed} ${t.figure}`).toBe(run.time);
+        }
+      }
+      expect(run.result.taught).toBe(run.total);
+    }
+  });
+
+  it('counts a bot for as long as it is on its way down, and never a double tap', () => {
+    const run = new DrillRun('veteran', 3, 'Almo');
+    while (!run.up.length) run.step();
+    const [t] = run.up;
+    while (run.time < t.downAt + 0.17) run.step();
+    run.shoot(t);
+    expect(run.step()).toContain('drill-hit');
+    run.shoot(t);
+    expect(run.step()).not.toContain('drill-stray');
+    expect(run.step()).not.toContain('drill-missed');
+  });
+
   it('goes on at once when the last bot of a lot is down', () => {
     const quick = new DrillRun('standard', 4, 'Almo'), slow = new DrillRun('standard', 4, 'Almo');
     play(quick, bots, 0.2); play(slow, bots, 1.2);

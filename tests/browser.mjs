@@ -17,7 +17,7 @@ const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 // Drawing in 3D without a graphics chip is slow, and starves the real flicks the touch part times.
 // These parts run on the plain background, which also checks the game plays without 3D. The rest draw it all.
-const run3d = !['lesson', 'touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'shop', 'colors'].includes(process.argv[2]);
+const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'shop', 'colors'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -1287,9 +1287,10 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
     if (bot) for (const q of up) q.downAt = drill.time + 20;
     if (!t || drill.time < t.upAt + 0.25) return {};
     const b = range.box(drill, t);
-    return { at: [(b.left + b.right) / 2, (b.top + b.bottom) / 2], id: t.id, diver: !!t.diver, off: b.left < -2 || b.right > innerWidth + 2, high: b.top < document.querySelector('.bench.drill .top').getBoundingClientRect().bottom - 2 };
+    return { at: [(b.left + b.right) / 2, (b.top + b.bottom) / 2], id: t.id, wide: b.right - b.left, diver: !!t.diver, off: b.left < -2 || b.right > innerWidth + 2, high: b.top < document.querySelector('.bench.drill .top').getBoundingClientRect().bottom - 2 };
   }, oops);
   let slip = !!oops, tapped = 0, shot = false;
+  const dropped = [], hit = (id) => page.evaluate((id) => window.gallery.drill?.targets[id].shotAt !== null, id);
   const bad = await page.evaluate(() => {
     const low = document.querySelector('.bench.drill .bottom').getBoundingClientRect();
     return [low.bottom > innerHeight && 'count off the screen', low.height > 60 && 'hint too tall', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
@@ -1299,9 +1300,15 @@ for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390
     if (!n.at) { await wait(60); continue; }
     assert.ok(!n.off && !n.high, `plate ${n.id} is not all in view`);
     if (tapped === 3 && !shot) { shot = true; await page.screenshot({ path: `${name}.png` }); }
-    if (touch) { await page.touch('touchStart', [n.at]); await page.touch('touchEnd', []); } else await page.mouse.click(...n.at);
-    if (await page.evaluate((id) => window.gallery.drill?.targets[id].shotAt !== null, n.id)) { tapped++; if (n.diver) { slip = false; await wait(150); await page.screenshot({ path: `${name}-oops.png` }); } }
+    // As fast as a page can take them: a miss first, then the plate off its middle, twice. Neither the miss nor the second tap may cost anything.
+    if (touch && tapped % 2) await page.evaluate(([x, y, wide, far]) => {
+      const el = document.querySelector('.bench.drill'), tap = (x, y) => ['pointerdown', 'pointerup'].forEach((type) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 5, pointerType: 'touch', button: 0, clientX: x, clientY: y })));
+      tap(innerWidth / 2, innerHeight * far); tap(x + wide * 0.4, y); tap(x + wide * 0.4, y);
+    }, [...n.at, (tapped % 4 === 1 ? 1 : -1) * n.wide, 0.8]);
+    else if (touch) { await page.touch('touchStart', [n.at]); await page.touch('touchEnd', []); } else await page.mouse.click(...n.at);
+    if (!(await hit(n.id))) dropped.push(n); else { tapped++; if (n.diver) { slip = false; await wait(150); await page.screenshot({ path: `${name}-oops.png` }); } }
   }
+  assert.deepEqual(dropped, [], 'every tap on a plate shoots it');
   await page.waitForFunction(() => { const d = window.gallery.drill; return d && d.solo.filter((s) => s.at < d.time).length > 4; }, null, { timeout: 60000 });
   await page.screenshot({ path: `${name}-alone.png` });
   await page.waitForSelector('.drill .verdict', { timeout: 60000 });
@@ -1466,7 +1473,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
     if (green.length === s.box) { // the green part of the gauge, once for each box
       await frames(); green.push(await page.evaluate(() => document.querySelector('.squat > i').getBoundingClientRect().height));
       const was = await page.evaluate(() => window.packline.pack.drifted), at = [];
-      for (const t of [1.8, 0.6]) { await page.evaluate((t) => { window.packline.pack.drifted = t; }, t); await frames(); at.push(await page.evaluate(() => document.querySelector('.squat').getBoundingClientRect().bottom - document.querySelector('.squat > i').getBoundingClientRect().bottom)); if (s.box === 3) await page.screenshot({ path: `${name}-${t < 1 ? 'high' : 'low'}.png` }); }
+      for (const t of [1.125, 0.375]) { await page.evaluate((t) => { window.packline.pack.drifted = t; }, t); await frames(); at.push(await page.evaluate(() => document.querySelector('.squat').getBoundingClientRect().bottom - document.querySelector('.squat > i').getBoundingClientRect().bottom)); if (s.box === 3) await page.screenshot({ path: `${name}-${t < 1 ? 'high' : 'low'}.png` }); }
       await page.evaluate((t) => { window.packline.pack.drifted = t; }, was); await frames();
       drift.push(at[1] - at[0]);
       if (s.box === 3) await page.screenshot({ path: `${name}-last-box.png` });
@@ -2467,14 +2474,14 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('shifts'
   await page.begin(level);
   await page.waitForSelector('.mission');
   assert.equal(await page.locator('.tile').count(), 6, 'the rack has more in it than the ship');
-  let calls = 0, asked;
+  let calls = 0, asked, missing;
   for (; calls < 30 && !(await page.locator('.debrief').count()); calls++) {
     await page.waitForFunction(() => document.querySelector('.debrief') || (!document.querySelector('.crashed') && document.querySelector('.arrows') && !window.shift.homeward) || window.shift.pickup, null, { timeout: 30000 });
     if (await page.evaluate(() => !!window.shift.pickup)) { await page.fetch(); await page.waitForSelector('.debrief', { timeout: 30000 }); }
     if (await page.locator('.debrief').count()) break;
     const { id, down } = await page.evaluate(() => ({ id: window.shift.active.stratagemId, down: window.shift.mission.down }));
-    if (calls === 2) { assert.equal(down, null, 'a wrong pick cost a diver'); assert.equal(id, asked, 'they ask for something else after a wrong pick'); }
-    asked = id;
+    if (calls === 2) { assert.equal(down, missing, 'a wrong pick cost a diver'); assert.equal(id, asked, 'they ask for something else after a wrong pick'); }
+    asked = id; missing = down;
     if (down) { assert.equal(id, 'reinforce', 'somebody is missing, and they ask for something else'); await page.waitForSelector('.mission li.lost'); }
     const pick = calls === 1 ? (id === 'eat' ? 'laser' : 'eat') : id;
     await page.evaluate((i) => { document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }); }, pick);
@@ -2484,7 +2491,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('shifts'
   }
   await page.waitForSelector('.debrief', { timeout: 30000 });
   assert.ok(calls >= 5 && calls <= 14, `a mission of ${calls} calls`);
-  assert.match(await page.locator('.card.debrief').innerText(), /back on board, after/);
+  assert.match(await page.locator('.card.debrief').innerText(), /All four are back on board/);
   assert.match(await page.locator('.pick b').innerText(), new RegExp(`Level ${LEVELS[level] + 1}`)); // finishing one opens the next
   const [paid, purse] = await page.evaluate(() => [window.shift.stats.earned, JSON.parse(localStorage.getItem('ship-master')).slips]);
   assert.equal(purse, paid, 'the report and the purse do not agree');
@@ -2493,6 +2500,37 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('shifts'
   await page.waitForFunction((k) => document.querySelector('.arrows') && window.shift.mission.level === k && !window.shift.mission.progress, LEVELS[level] + 1);
   assert.deepEqual(page.errors, []);
   console.log(`ok  mission on ${level}: done in ${calls} calls with one wrong pick, ${paid} slips, and on to level ${LEVELS[level] + 1}`);
+  await page.context().close();
+}
+
+// 3k2. Whoever talks on the bridge is on the caller's screen: never over the windows, the arrows, the rack, the pad or the slip.
+for (const [w, h] of [[390, 763], [430, 932], [375, 667], [320, 568]].filter(() => run('captions'))) {
+  const page = await open(w, h, true, plain, null, { ...VETERAN, mission: 5 });
+  await page.begin('Standard');
+  await page.evaluate(() => {
+    window.talks = { heard: new Set(), slips: 0, bad: new Set() };
+    const box = (q) => document.querySelector(q)?.getBoundingClientRect();
+    const look = () => {
+      const c = document.querySelector('.console:not(.away) > :is(.caption, .onair)'), b = c?.getBoundingClientRect();
+      if (b?.width) {
+        const words = c.querySelector('.words').getBoundingClientRect(), text = c.textContent;
+        window.talks.heard.add(text); if (box('.printer')) window.talks.slips++;
+        for (const q of ['.window', '.readout', '.rack', '.pad', '.tally', '.printer', 'header']) { const o = box(q); if (o?.width && b.top < o.bottom && b.bottom > o.top && b.left < o.right && b.right > o.left) window.talks.bad.add(`${text}: over ${q}`); }
+        if (!c.getAnimations({ subtree: true }).length && (words.top < b.top - 1 || words.bottom > b.bottom + 1 || words.left < b.left || words.right > b.right)) window.talks.bad.add(`${text}: does not fit`);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.waitForSelector('.caption', { timeout: 20000 });
+  for (let i = 0; i < 2; i++) { await page.evaluate(() => { const g = window.shift; g.miniGames = false; g.errorLeft = 0; g.lock(g.active.stratagemId); }); await wait(3500); }
+  await page.evaluate(() => { const g = window.shift; for (let i = 0; i < 30 && !g.homeward; i++) { g.errorLeft = 0; g.lock(g.active.stratagemId); for (let k = 0; k < 300 && !g.homeward; k++) g.advance(1 / 60); } });
+  await page.waitForSelector('.onair', { timeout: 30000 }); await wait(600);
+  const { heard, slips, bad } = await page.evaluate(() => ({ heard: [...window.talks.heard], slips: window.talks.slips, bad: [...window.talks.bad] }));
+  assert.deepEqual(bad, []); assert.ok(heard.length > 2 && slips, `only heard ${heard.join(' / ')}, ${slips} times next to a slip`);
+  assert.deepEqual(page.errors, []);
+  await page.screenshot({ path: `${shots}captions-${w}x${h}.png` });
+  console.log(`ok  captions at ${w}x${h}: ${heard.length} lines, all clear of the windows`);
   await page.context().close();
 }
 
@@ -2516,7 +2554,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.waitForSelector('.achieved'); await wait(400);
   await page.screenshot({ path: `${name}-goal.png` });
   await page.waitForFunction(() => window.shift.pickup?.arrived > 2);
-  assert.deepEqual(await inside('.onair, .onair span, .onetime b, .incoming, .readout .hint'), []);
+  assert.deepEqual(await inside('.onair, .onair span, .incoming, .readout .hint'), []);
   await page.screenshot({ path: `${name}-code.png` });
   const first = await page.evaluate(() => window.shift.pickup.code.join()), wrong = await page.evaluate(() => (window.shift.pickup.code[0] === 'up' ? 'down' : 'up'));
   await page.locator(`.key.${wrong}`).tap();
@@ -2554,20 +2592,16 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.waitForSelector('.sheet.paused'); await wait(400);
   assert.ok((await page.evaluate(() => window.shift.lift.time)) - at < 0.3, 'the lift goes on in a pause');
   await page.locator('.go').click();
-  const said = [];
-  for (let i = 0; i < 4; i++) {
-    await page.waitForFunction((k) => window.shift.lift.at === k && document.querySelector('.said p'), i); await wait(1200);
-    said.push(await page.locator('.said p').innerText());
-    assert.deepEqual(await inside('.said p, .homecoming .top button'), []);
-    await page.screenshot({ path: `${name}-say${i}.png` });
-    await page.touchscreen.tap(w / 2, h * 0.4);
-  }
-  assert.equal(new Set(said).size, 4, `somebody repeats: ${said}`);
+  await page.waitForFunction(() => window.shift.lift.up);
+  await page.evaluate(() => { window.captions = 0; new MutationObserver(() => { if (document.querySelector('.caption')) window.captions++; }).observe(document.body, { childList: true, subtree: true }); });
   await page.waitForSelector('.salute'); await wait(800);
+  assert.deepEqual(await inside('.salute, .homecoming .names b, .homecoming .top button'), []);
+  assert.equal(await page.locator('.homecoming .names .there').count(), 4);
   await page.screenshot({ path: `${name}-ready.png` });
   await page.locator('.salute').tap(); await wait(1200);
   await page.screenshot({ path: `${name}-salute.png` });
   await page.waitForSelector('.debrief'); await wait(400);
+  assert.equal(await page.evaluate(() => window.captions), 0, 'somebody talks up in the hangar');
   assert.deepEqual(await inside('.card.debrief, .debrief dt, .debrief dd, .debrief .go, .debrief .to-shop, .pick button, .pick span'), []);
   assert.match(await page.locator('.debrief dl').innerText(), /Friendly fire, 2 Helldivers\s*−2,000/);
   await page.screenshot({ path: `${name}-debrief.png` });
@@ -2577,7 +2611,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   await page.waitForFunction(() => document.querySelector('.arrows') && document.querySelector('.launch') === null && window.shift.mission.level === 6);
   await page.screenshot({ path: `${name}-next.png` });
   assert.deepEqual(page.errors, []);
-  console.log(`ok  mission ${w}x${h}: ${said.length} said something, saluted, and on to the next`);
+  console.log(`ok  mission ${w}x${h}: all back on board, saluted, and on to the next`);
   await page.context().close();
 }
 
