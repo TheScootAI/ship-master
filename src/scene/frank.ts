@@ -98,7 +98,7 @@ export class Pilot {
 
     // The jacket: the crew's tunic in leather, which `fit` hangs on him.
     this.jacket = new T.SkinnedMesh(dress('jacket'), leather(0x6b3d22)); this.jacket.bindMode = 'detached'; this.jacket.bind(new T.Skeleton(Array.from({ length: BONES.length * 2 - 3 }, () => new T.Bone()), Array.from({ length: BONES.length * 2 - 3 }, () => new T.Matrix4())), new T.Matrix4()); this.jacket.castShadow = this.jacket.receiveShadow = true; this.jacket.frustumCulled = false; chest.add(this.jacket);
-    add(chest, loft(-0.12, 0.072, 16, 72, (y) => ({ w: 0.2 - 0.03 * Math.max(0, (y - 0.05) / 0.022) ** 2, d: 0.166 - 0.03 * Math.max(0, (y - 0.05) / 0.022) ** 2 }), (a) => 0.014 * Math.sin(a * 70)), cloth(0x3a2417, 0.95));
+    add(chest, loft(-0.12, 0.05, 20, 72, (y) => ({ w: 0.166 - 0.02 * Math.max(0, (y - 0.03) / 0.02) ** 2, d: 0.134 - 0.02 * Math.max(0, (y - 0.03) / 0.02) ** 2 }), (a) => 0.014 * Math.sin(a * 70)), cloth(0x3a2417, 0.95));
     const wool = new T.MeshStandardNodeMaterial(), q = positionLocal;
     wool.colorNode = color(0xd9c39a).mul(patches(vec2(q.x.add(q.z), q.y).mul(9)).mul(0.5).add(0.62)); wool.roughnessNode = float(1); wool.metalnessNode = float(0);
     const collar = (pts: V3[], r: number) => {
@@ -141,7 +141,7 @@ export class Pilot {
     add(this.lip, join(dark), hair); add(this.lip, join(light), pale); head.add(this.lip);
     // Hair at the sides, under the cap.
     const sides: T.BufferGeometry[] = [];
-    for (const s of [-1, 1]) for (let i = 0; i < 40; i++) { const k = r.next(), z = 0.034 - k * 0.1, x = s * (0.074 + 0.004 * Math.sin((1 - k) * 3)), top = 0.05 - r.next() * 0.02, low = (k < 0.25 ? -0.02 : k < 0.45 ? 0.022 : -0.042) - r.next() * 0.008; sides.push(lock([x, top, z], [x * 1.045, (top + low) / 2, z - 0.002], [x * (k > 0.5 ? 0.93 : 0.985), low, z - 0.008], 0.0052, 0.0025)); }
+    for (const s of [-1, 1]) for (let i = 0; i < 40; i++) { const k = 0.3 + 0.7 * r.next(), z = 0.034 - k * 0.1, x = s * (0.074 + 0.004 * Math.sin((1 - k) * 3)), top = 0.05 - r.next() * 0.02, low = (k < 0.25 ? -0.02 : k < 0.45 ? 0.022 : -0.042) - r.next() * 0.008; sides.push(lock([x, top, z], [x * 1.045, (top + low) / 2, z - 0.002], [x * (k > 0.5 ? 0.93 : 0.985), low, z - 0.008], 0.0052, 0.0025)); }
     add(head, join(sides), hair);
 
     // The cap, pushed back a little, and a headset over it.
@@ -185,7 +185,7 @@ export class Pilot {
       const upper = new T.Group(), fore = new T.Group(), wrist = new T.Group();
       add(fore, loft(-FORE - 0.004, -FORE + 0.05, 8, 60, (y) => ({ w: 0.0345 + 0.004 * Math.min(1, (y + FORE) * 24), d: 0.0335 + 0.004 * Math.min(1, (y + FORE) * 24) }), (a) => 0.035 * Math.sin(a * 24)), cloth(0x3a2417, 0.95));
       wrist.position.y = -FORE; fore.add(wrist);
-      const hand = add(wrist, bareHand(side > 0), bare); hand.scale.setScalar(0.88);
+      const hand = add(wrist, bareHand(side > 0), bare); hand.scale.setScalar(0.85);
       chest.add(upper, fore);
       this.arms.push({ side, upper, fore, wrist, hand });
     }
@@ -232,7 +232,7 @@ export class Pilot {
   private fit(): void {
     const { bones } = this.jacket.skeleton, right = BONES.length - 3, rest = new T.Matrix4(), size = new T.Vector3(), about = new T.Quaternion(), half = new T.Quaternion(), rose = SHOULDER.y - 0.03;
     const lay = (k: number, to: T.Vector3, q: T.Quaternion, s: [number, number, number], from: T.Vector3, out: number) => { rest.compose(from, about.setFromAxisAngle(Z, out), ONE).invert(); bones[k].matrixWorld.compose(to, q, size.set(...s)).multiply(rest); };
-    for (let k = 0; k < 3; k++) lay(k, new T.Vector3(0, rose, 0), TURN, [0.9, 1.12, 1], new T.Vector3(0, 1.4, 0), 0);
+    for (let k = 0; k < 3; k++) lay(k, new T.Vector3(0, rose, 0), TURN, [0.9, 1.16, 1], new T.Vector3(0, 1.4, 0), 0);
     this.arms.forEach((a, i) => {
       const s = i ? -1 : 1, base = 3 + i * right, from = new T.Vector3(s * 0.245, 1.4, 0), bend = from.clone().add(new T.Vector3(0, -0.28, 0).applyAxisAngle(Z, s * SCULPTED.arm)), top = a.upper.quaternion.clone().multiply(TURN), low = a.fore.quaternion.clone().multiply(TURN), at = (n: (typeof BONES)[number]) => base + BONES.indexOf(n) - 3;
       lay(at('sh'), a.upper.position, half.copy(TURN).slerp(top, 0.5), [0.93, 1, 0.97], from, (s * SCULPTED.arm) / 2); lay(at('top'), a.upper.position, top, [0.96, UPPER / 0.28, 0.96], from, s * SCULPTED.arm);

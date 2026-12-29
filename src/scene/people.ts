@@ -134,7 +134,7 @@ let clothes: { set: (g: T.BufferGeometry) => void; index: (o: Outfit) => T.Buffe
 function openClothes(): NonNullable<typeof clothes> {
   if (clothes) return clothes;
   const read = unpack(bodyData), pos = read('pos') as Float32Array, half = pos.length / 3, own = read('bone') as Float32Array, share = read('weight') as Float32Array, bone = new Uint8Array(half * 8), part = new Uint8Array(half * 8), were = new Map<string, T.BufferAttribute>(), right = BONES.length - 3;
-  for (let i = 0; i < half * 4; i++) { bone[i] = own[i]; bone[i + half * 4] = own[i] < 3 ? own[i] : own[i] + right; part[i] = part[i + half * 4] = Math.round((share[i] / 31) * 255); }
+  for (let i = 0; i < half * 4; i++) { bone[i] = own[i]; bone[i + half * 4] = own[i] < 3 ? own[i] : own[i] < 3 + right ? own[i] + right : own[i] - right; part[i] = part[i + half * 4] = Math.round((share[i] / 31) * 255); }
   const all: Record<string, T.BufferAttribute> = { position: new T.BufferAttribute(both(pos), 3), normal: new T.BufferAttribute(both(read('normal') as Float32Array), 3), uv: new T.BufferAttribute(both(read('uv') as Float32Array, false), 2), skinIndex: new T.BufferAttribute(bone, 4), skinWeight: new T.BufferAttribute(part, 4, true) };
   return (clothes = {
     set: (g) => { for (const [k, a] of Object.entries(all)) g.setAttribute(k, a); }, zone: read('zone') as Uint8Array, hand: JSON.parse(new TextDecoder().decode(read('hand') as Uint8Array)) as Hand,
