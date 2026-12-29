@@ -112,7 +112,7 @@ export class Docking {
   /** `t` seconds in. After the end it only drifts, for as long as it takes. */
   update(t: number, still = false): void {
     const { craft, camera, sky, at, was, then } = this;
-    sky.hold(t, { biome: this.biome, high: 0.15, dust: 0.05, from: 0.45, blue: DEEP });
+    sky.hold(t, { biome: this.biome, high: 0.15, dust: 0.05, from: 0.45, blue: DEEP, tall: 0.6 });
     along(EYE, 1, still ? 5 : t, camera.position); along(EYE, 2, still ? 5 : t, this.to); camera.lookAt(this.to);
     sky.dome.position.copy(camera.position);
 

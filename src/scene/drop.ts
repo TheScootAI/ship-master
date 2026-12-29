@@ -4,6 +4,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { Rng } from '../game/rng';
 import { LANDING } from '../game/squad';
 import { mottle } from './daylight';
+import { orbital } from './skytex';
 import { JETS, SLOTS, destroyer, nameplate } from './destroyer';
 import { SHIP } from '../game/squad';
 import { bar, block, join, tube, type Skin } from './pelican';
@@ -36,43 +37,56 @@ const world = { low: uniform(new T.Vector3()), high: uniform(new T.Vector3()), c
 const alt = uniform(0.1), sun = uniform(new T.Vector3(0, 0.1, -1)), gone = uniform(0), nebula = uniform(0), fires = uniform(1), clock = uniform(0), deck = uniform(0), dim = uniform(1);
 /** What space looks like where there is nothing. */
 const EMPTY = new T.Vector3(0.0025, 0.0035, 0.005), empty = uniform(EMPTY.clone());
-const SUN_SHIP = new T.Vector3(-0.5, 0.62, 0.6).normalize();
+const UP = new T.Vector3(0, 1, 0), SUN_SHIP = new T.Vector3(-0.5, 0.62, 0.6).normalize();
 /** How the ship hangs in the first shot. */
 const TURN = new T.Euler(0.2, -0.98, 0.07, 'YXZ');
 
 /** Space, the planet's edge and its ground, all worked out from the way you look. */
 const heavens = Fn(() => {
-  const d = positionLocal.normalize(), up = alt.add(1);
+  const d = positionLocal.normalize(), up = alt.add(1), sky = (at: Vec2) => texture(orbital, at);
   const b = d.y.negate().mul(up), miss = up.mul(up).sub(b.mul(b)).max(0).sqrt(), ahead = step(0, b);
   const near = mix(up, miss, ahead), blur = fwidth(near).max(0.00005), inside = smoothstep(blur, blur.negate(), near.sub(1));
-  // Stars and drifting dust.
+  // Stars: very many faint ones, a few bright ones, blue and gold. They crowd in a band with dark lanes of dust in it.
   const at = vec2(atan(d.x, d.z.negate()), d.y.asin());
-  const stars = (many: number, rare: number, size: number) => {
-    const q = at.mul(many), cell = q.floor(), off = vec2(rand(cell), rand(cell.add(71.3))).sub(0.5).mul(0.8), bright = rand(cell.add(19.7));
-    return smoothstep(size, 0, q.fract().sub(0.5).sub(off).length()).mul(smoothstep(rare, 1, bright).pow(2));
+  const lane = at.y.sub(at.x.mul(0.55)).add(noise(at.mul(0.35)).r.sub(0.5).mul(0.7)).sub(0.18), band = lane.mul(lane).mul(-5.5).exp(), murk = noise(at.mul(0.9).add(0.13)).r.mul(0.5).add(noise(at.mul(2.7)).g.mul(0.3)).add(noise(at.mul(8.3)).r.mul(0.2)), lit = smoothstep(0.62, 0.34, murk);
+  const stars = (many: number, size: number, power: number) => {
+    const q = at.mul(many), cell = q.floor(), off = vec2(rand(cell), rand(cell.add(71.3))).sub(0.5).mul(0.8), much = rand(cell.add(19.7)).pow(power), big = much.mul(0.75).add(0.45).mul(size);
+    return mix(vec3(1, 0.8, 0.58), vec3(0.72, 0.86, 1.1), rand(cell.add(5.1))).mul(smoothstep(big, 0, q.fract().sub(0.5).sub(off).length()).pow(2)).mul(much);
   };
-  const dust = noise(at.mul(0.42).add(0.13)).r.mul(0.6).add(noise(at.mul(1.3)).g.mul(0.28)).add(noise(at.mul(4.1)).r.mul(0.12));
-  const veil = smoothstep(0.44, 0.74, dust.add(at.x.mul(-0.32)).add(0.02)), core = smoothstep(0.62, 0.8, dust.add(at.x.mul(-0.26)));
-  const space = vec3(empty).add(vec3(0.95, 0.98, 1).mul(stars(38, 0.78, 0.085).mul(1.7).add(stars(83, 0.6, 0.095).mul(0.4)).mul(deck.mul(1.6).oneMinus().max(0))).mul(veil.mul(nebula).mul(0.7).oneMinus()))
-    .add(mix(vec3(0.155, 0.07, 0.02), world.air, 0.16).mul(veil.mul(noise(at.mul(2.6)).g.mul(1.2).add(0.1))).add(vec3(0.9, 0.62, 0.2).mul(core.pow(3)).mul(0.55)).mul(nebula));
-  const toSun = d.dot(sun).max(0), rim = near.sub(1).max(0).add(d.y.max(0).mul(0.034)).div(-0.016).exp().mul(toSun.pow(3).mul(1.5).add(0.6));
-  // The ground under its air.
-  const t = b.sub(float(1).sub(miss.mul(miss)).max(0).sqrt()), p = d.mul(t), n = vec3(p.x, p.y.add(up), p.z), slant = n.dot(d.negate()).max(0);
-  const s = n.xz.mul(1.35).add(vec2(0.31, gone)), wide = noise(s.mul(0.9)), mid = noise(s.mul(3.1)), fine = noise(s.mul(9.7));
-  const land = wide.r.mul(0.56).add(mid.g.mul(0.29)).add(fine.r.mul(0.15)), dry = smoothstep(0.42, 0.6, land), relief = mid.b.sub(0.5).mul(1.1).add(fine.b.sub(0.5).mul(0.9)).add(1).clamp(0.3, 1.8);
-  const s2 = vec2(s.x.mul(0.8).sub(s.y.mul(0.6)), s.x.mul(0.6).add(s.y.mul(0.8)));
-  const swirl = vec2(mid.r, mid.g).sub(0.5).mul(0.09), sheet = noise(s.mul(vec2(1.5, 2.4)).add(swirl).add(0.4)).g.mul(0.6).add(noise(s2.mul(vec2(5, 8)).add(swirl.mul(4))).r.mul(0.27)).add(noise(s2.mul(vec2(17, 23)).add(swirl.mul(7))).g.mul(0.13)), wisps = noise(s2.mul(41).add(swirl.mul(16))).r.mul(0.6).add(noise(s.mul(97)).g.mul(0.4)).sub(0.5), clouds = smoothstep(0.49, 0.64, sheet.add(wisps.mul(0.22))).mul(world.clouds);
-  const day = n.dot(sun).mul(0.9).add(0.35).clamp(0.16, 1);
-  const ground = mix(mix(world.low, world.high, dry).mul(relief), world.cloud.mul(sheet.sub(noise(s.mul(vec2(1.5, 2.4)).add(swirl).add(0.415)).g).mul(1.7).add(wisps.mul(0.9)).add(0.72).clamp(0.22, 1.25)), clouds.mul(0.9)).mul(day).add(world.low.mul(dry.oneMinus().mul(world.lava).mul(clouds.mul(0.8).oneMinus())).mul(1.6));
-  // The war, seen from up here: bursts and fires in clusters.
-  const spot = s.mul(170), cell = spot.floor(), lit = rand(cell.add(3.1)), beat = clock.mul(lit.mul(5).add(2)).add(lit.mul(40)).sin().mul(0.5).add(0.5);
-  const front = smoothstep(0.63, 0.75, noise(s.mul(2.3).add(0.62)).r.mul(0.7).add(noise(s.mul(8.3)).g.mul(0.3))).max(smoothstep(0.6, 0.72, noise(s2.mul(3.4).add(0.27)).g.mul(0.7).add(noise(s2.mul(9.1)).r.mul(0.3))));
-  const war = smoothstep(0.23, 0, spot.fract().sub(0.5).sub(vec2(rand(cell.add(9)), rand(cell.add(5))).sub(0.5).mul(0.5)).length()).mul(step(0.52, lit)).mul(front).mul(beat.pow(2).mul(0.9).add(0.12));
-  const haze = slant.mul(-4.2).exp(), glow = toSun.pow(6).mul(0.9).add(0.55);
+  const seen = deck.mul(1.6).oneMinus().max(0).mul(band.mul(lit).mul(0.9).add(0.45));
+  const space = vec3(empty).add(stars(27, 0.07, 9).mul(4.5).add(stars(74, 0.115, 4.5).mul(0.9)).add(stars(150, 0.24, 2.2).mul(0.22).mul(band.mul(lit).add(0.25))).mul(seen))
+    .add(mix(vec3(0.034, 0.036, 0.05), world.air, 0.08).add(vec3(0.03, 0.016, 0.004).mul(noise(at.mul(1.7).add(0.6)).g)).mul(band).mul(lit.mul(0.9).add(0.1)).mul(nebula));
+  const toSun = d.dot(sun).max(0);
+  // The ground, and which way the light comes in over it.
+  const t = b.sub(float(1).sub(miss.mul(miss)).max(0).sqrt()), p = d.mul(t), n = vec3(p.x, p.y.add(up), p.z), slant = n.dot(d.negate()).max(0), high = n.dot(sun), way = vec2(sun.x, sun.z).div(sun.y.max(0.32)), s = n.xz.mul(1.25).add(vec2(0.31, gone.mul(0.72)));
+  const day = smoothstep(-0.1, 0.42, high), low = smoothstep(0.26, -0.02, high), beam = mix(vec3(1.06, 1.02, 0.96), vec3(1.25, 0.56, 0.2), low.pow(1.6)).mul(day);
+  // Clouds: the weather, and smaller lumps that eat into it. They are lit from the side, and lie dark on the ground beside them.
+  const turn = (q: Vec2) => vec2(q.x.mul(0.8).sub(q.y.mul(0.6)), q.x.mul(0.6).add(q.y.mul(0.8)));
+  const cover = (q: Vec2) => { const big = sky(q).x, small = sky(turn(q).mul(5.3).add(0.21)).x; return big.mul(0.62).add(small.sub(0.22).mul(0.62).mul(smoothstep(0, 0.16, big))); };
+  const c0 = cover(s), c1 = cover(s.add(way.mul(0.0024))), c2 = cover(s.add(way.mul(0.0062))), f0 = sky(s.mul(19)).x, wisp = f0.sub(0.25).mul(0.34).add(noise(s.mul(61)).g.sub(0.5).mul(0.1));
+  const thick = smoothstep(0.03, 0.6, c0.add(wisp.mul(smoothstep(0.02, 0.2, c0)))).mul(world.clouds), shaped = c0.sub(c1).mul(1.15).add(f0.sub(sky(s.add(way.mul(0.0009)).mul(19)).x).mul(0.55)).add(c0.mul(0.2)).add(f0.mul(0.2)).add(0.24).clamp(0.12, 1.1);
+  // Land and sea. Without any air there are craters instead.
+  const bare = smoothstep(0.05, 0, world.clouds), lie = (q: Vec2) => { const l = sky(q.mul(1.31).add(0.44)), k = sky(turn(q).mul(5.3)); return mix(l.z.mul(0.84).add(k.z.mul(0.16)), sky(q.mul(1.7)).w.mul(0.7).add(sky(turn(q).mul(4.9)).w.mul(0.3)), bare); };
+  const land = lie(s), fall = land.sub(lie(s.add(way.mul(0.0032)))), dry = smoothstep(0.44, 0.56, land), relief = fall.mul(mix(float(7), float(5), bare)).mul(dry.mul(0.8).add(0.2)).add(1).clamp(0.25, 1.9);
+  const soil = mix(world.high.mul(noise(s.mul(6.1)).r.mul(0.9).add(0.55)).mul(smoothstep(0.52, 0.86, land).mul(0.5).add(0.8)), world.high.mul(land.mul(1.5).add(0.25)), bare), ground = mix(world.low.mul(1.35), soil.mul(1.1), dry);
+  const glint = d.negate().add(sun).normalize().dot(n).max(0).pow(90).mul(dry.oneMinus()).mul(world.lava.oneMinus()).mul(bare.oneMinus());
+  const shadow = smoothstep(0.06, 0.4, c2).mul(world.clouds).mul(0.66).oneMinus(), under = world.air.mul(0.2).mul(day);
+  const below = ground.mul(beam.mul(relief).mul(shadow).mul(1.25).add(under)).add(beam.mul(glint).mul(shadow).mul(0.5));
+  const above = world.cloud.mul(beam.mul(shaped).mul(1.7).add(world.air.mul(0.24).mul(day)));
+  const lava = world.low.mul(dry.oneMinus().mul(world.lava)).mul(noise(s.mul(17)).r.mul(3).sub(0.4).max(0)).mul(1.6);
+  // People and the war: towns that light up after dark, and whole fronts on fire, in clusters, some of it seen through the clouds.
+  const veil = thick.mul(0.85).oneMinus(), towns = sky(s.mul(3.7).add(0.27)).y, ruin = sky(turn(s).mul(5.3).add(0.55)).y, dark = smoothstep(0.24, -0.02, high);
+  const front = smoothstep(0.56, 0.7, noise(s.mul(1.15).add(0.62)).r.mul(0.65).add(noise(s.mul(4.3)).g.mul(0.35))), beat = noise(vec2(clock.mul(0.35), 0.4).add(s.mul(9))).r.mul(1.7).add(0.1), blaze = ruin.pow(1.2).mul(front).mul(beat);
+  const lamps = vec3(2.6, 1.4, 0.55).mul(towns.pow(1.6)).mul(dark).mul(veil).add(vec3(3.4, 0.72, 0.09).mul(blaze).add(vec3(2.4, 1.7, 0.8).mul(blaze.pow(3))).mul(dark.mul(0.75).add(0.4)).mul(veil.mul(0.8).add(0.2))).mul(fires);
+  // Air: thin overhead and thick at the edge, blue-white by day and red where the sun goes down.
+  const depth = float(1).sub(float(-0.06).div(slant.add(0.02)).exp()), dusk = mix(world.air.mul(1.25).add(0.05), vec3(0.85, 0.34, 0.13), low.mul(0.5)).mul(day), haze = depth.mul(0.93).clamp(0, 1);
   // Low over the clouds they are a sea of white, far too fine to see from orbit.
-  const sea = noise(s2.mul(29)).r.mul(0.5).add(noise(s2.mul(vec2(71, 90))).g.mul(0.3)).add(noise(s2.mul(190)).r.mul(0.2)), foam = mix(world.air.mul(0.42).add(0.05), vec3(0.95, 0.95, 0.96), smoothstep(0.3, 0.72, sea)).mul(glow.mul(0.6).add(0.25));
-  const planet = mix(mix(ground, foam, deck), world.air.mul(glow).mul(1.5), haze.mul(0.92).clamp(0, 1)).add(vec3(7, 1.1, 0.25).mul(war).mul(fires).mul(haze.oneMinus())).add(vec3(0.5, 0.05, 0.012).mul(front.pow(2)).mul(0.4).mul(fires).mul(haze.oneMinus()));
-  return mix(space, planet, inside).add(world.air.mul(rim).mul(1.7).mul(inside.oneMinus()));
+  const s2 = turn(s), glow = toSun.pow(6).mul(0.9).add(0.55), sea1 = noise(s2.mul(29)).r.mul(0.5).add(noise(s2.mul(vec2(71, 90))).g.mul(0.3)).add(noise(s2.mul(190)).r.mul(0.2)), foam = mix(world.air.mul(0.42).add(0.05), vec3(0.95, 0.95, 0.96), smoothstep(0.3, 0.72, sea1)).mul(glow.mul(0.6).add(0.25));
+  const orbiting = mix(mix(below, above, thick.mul(0.94)).add(lava.mul(veil)), dusk, haze).add(lamps.mul(haze.oneMinus())), low1 = mix(foam, world.air.mul(glow).mul(1.5), slant.mul(-4.2).exp().mul(0.92).clamp(0, 1));
+  // The rim: a white line on the ground, then the color of this air, fading fast into black.
+  const off = near.sub(1).max(0).add(d.y.max(0).mul(0.034)), edge = d.mul(b).add(vec3(0, up, 0)).normalize().dot(sun), round = smoothstep(-0.16, 0.3, edge), tint = mix(vec3(1.5, 0.45, 0.1), mix(world.air, vec3(1), 0.45).mul(1.7), smoothstep(-0.05, 0.34, edge)), thin = mix(float(0.0062), float(0.016), deck);
+  const rim = tint.mul(off.div(thin.mul(-0.32)).exp()).mul(0.8).add(world.air.mul(off.div(thin.negate()).exp()).mul(1.5)).add(world.air.mul(off.div(thin.mul(-3.4)).exp()).mul(0.2)).mul(round.mul(toSun.pow(3).mul(1.1).add(0.75))).mul(smoothstep(0.02, 0.12, world.air.length()));
+  return mix(space.mul(off.div(thin.negate()).exp().oneMinus().max(0.05)), mix(orbiting, low1, deck), inside).add(rim.mul(inside.oneMinus()));
 });
 
 /** How a painted thing is lit. `sunny` is how strong the sun is, `fire` how much light comes from flames under it, `size` how much of it one picture of plating covers, and `bump` how deep that is. `turned` is where the sun is as the thing itself sees it. */
@@ -300,11 +314,11 @@ export function orbit(toward = SUN_SHIP, sunny = 1): { dome: T.Mesh; hull: (turn
   const g = destroyer(), glow = jetGlow(), sign = named(toward, sunny);
   return {
     dome, paint, hull: (turned) => { const s = new T.Group(), own = new T.MeshBasicNodeMaterial({ fog: false }); own.fragmentNode = shipPaint(toward, turned, sunny); s.add(new T.Mesh(g, own), new T.Mesh(glow, jets), sign()); return s; },
-    hold: (t, { biome = 'tundra', high = 0.055, dust = 0.35, from = 0.9, blue = null } = {}) => { empty.value.copy(blue ?? EMPTY); paintWorld(LOOKS[biome ?? 'tundra'] ?? LOOKS.tundra); clock.value = t; alt.value = high; nebula.value = dust; fires.value = 1; deck.value = 0; gone.value = from + t * 0.003; sun.value.set(0.25, 0.5, -0.6).normalize(); },
+    hold: (t, { biome = 'tundra', high = 0.055, dust = 0.35, from = 0.9, blue = null, tall = 1 } = {}) => { empty.value.copy(blue ?? EMPTY); paintWorld(LOOKS[biome ?? 'tundra'] ?? LOOKS.tundra); clock.value = t; alt.value = high; nebula.value = dust; fires.value = 1; deck.value = 0; gone.value = from + t * 0.003; sun.value.set(toward.x, toward.y * tall, toward.z).applyAxisAngle(UP, -dome.rotation.y).normalize(); },
   };
 }
 /** What is under you, how high you are in planets, how much dust there is between the stars, and over which part of it you are. */
-interface Sky { biome: string | null; high: number; dust: number; from: number; blue: T.Vector3 | null }
+interface Sky { biome: string | null; high: number; dust: number; from: number; blue: T.Vector3 | null; /** How high the planet's sun stands, next to the one on the ship. */ tall: number }
 /** The name on the deck, in worn yellow paint. */
 function named(toward: T.Vector3, sunny = 1): () => T.Mesh {
   const { map, geometry } = nameplate(SHIP), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, map });
@@ -506,7 +520,7 @@ export class Drop {
   /** Outside, behind your ship. The pods drop out of it, and you look down after them. */
   private pose(t: number): void {
     alt.value = 0.13; nebula.value = 0.35; fires.value = 1; deck.value = 0; this.disc.value = 0; gone.value = 0.2 + t * 0.004;
-    sun.value.set(0.25, 0.5, -0.6).normalize();
+    sun.value.set(SUN_SHIP.x, 0.25, SUN_SHIP.z).normalize();
     this.hull.position.set(-0.55 + t * 0.12, 2 + t * 0.03, -23); this.hull.rotation.copy(TURN);
     this.wing.position.set(9.6 + t * 0.05, 12.5, -62); this.wing.rotation.set(0.16, -0.9, -0.04);
     this.hull.updateMatrixWorld();
