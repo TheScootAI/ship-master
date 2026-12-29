@@ -250,6 +250,8 @@ export class Game {
   private rng: Rng;
   private bag: string[] = [];
   private round: number; // how many times the bag was filled, from a random start
+  private dealt = false; // one round for each mission, and after that whatever is left
+  private rearms = true; // whether an Eagle may come home to be loaded in this round
   private nextId = 1;
   private carry = 0;
   private runFor = 0;
@@ -538,6 +540,7 @@ export class Game {
     this.difficulty = pace;
     this.mission = new Mission(orders, this.rng.int(2 ** 31));
     this.goalAt = -Infinity;
+    this.dealt = false;
     this.pickup = null;
     this.lastPick = this.lastPay = null;
     this.bag = orders.kit ? [...orders.fresh ?? []] : [...this.requests.map((r) => r.stratagemId).filter((id) => id !== 'reinforce'), ...this.bag]; // they never got to ask for it
@@ -901,21 +904,39 @@ export class Game {
     this.onEvent(e);
   }
 
-  /** Deals every one before any repeats, and never two of the same at once. */
+  /** A shuffled round of what they can ask for: one of each fleet, and less of what is too light for these bots. */
+  private deal(all: readonly string[]): string[] {
+    const { level } = this.mission, waiting = new Set(this.requests.map((r) => r.stratagemId)), some = all.filter((id) => id !== 'rearm' || this.rearms);
+    const right = some.filter((id, i) => id === 'reinforce' || match(id, level) > 0.5 || i % 3 === this.round % 3), has = right.length > some.length / 3 ? right : some; // they know what is too light, and ask for it less, if they have a choice
+    const fleets = FLEETS.map((f) => f.filter((id) => has.includes(id)));
+    const ids = this.rng.shuffle(has.filter((id) => fleets.every((f) => !f.includes(id) || f[this.round % f.length] === id)));
+    this.round++;
+    return [...ids.filter((id) => !waiting.has(id)), ...ids.filter((id) => waiting.has(id))];
+  }
+
+  /**
+   * What they ask for next. Nothing comes twice in a mission while the ship has something that they have not asked for yet.
+   * With a small rack that cannot be helped, and then it is what they asked for longest ago.
+   */
+  private nextCall(): string {
+    const { kit, level, squad, deeds } = this.mission;
+    const all = STRATAGEMS.map((s) => s.id).filter((id) => !kit || (id !== 'reinforce' && kit.includes(id))); // with a kit nobody goes missing just because it is the turn of that tile
+    const asked = kit ? [...deeds.map((d) => d.sent), ...(this.lastPick?.correct ? [this.lastPick.pickedId] : []), ...this.requests.map((r) => r.stratagemId)] : []; // the last one is not among their deeds until its mini-game is over
+    const isNew = (id: string) => !asked.includes(id);
+    if (!this.bag.some(isNew) && !(kit && this.dealt)) { this.dealt = true; this.rearms = this.round % REARM_SKIPS > 0; this.bag = this.deal(all); }
+    // Almo drives a tank and Ballgame68 has the gun, so it stays in the hangar until both of them are down there, if there is anything else.
+    const first = (list: string[]) => list.find((id) => (MAKES[id as keyof typeof MAKES]?.crew ?? []).every((d) => squad.includes(d))) ?? list[0], rest = all.filter((id) => id !== 'rearm' || this.rearms);
+    const id = first(this.bag.filter(isNew))
+      ?? first(this.rng.shuffle(rest.filter(isNew)).sort((a, b) => match(b, level) - match(a, level))) // held back so far, because it is light or there is another one like it
+      ?? first(rest.sort((a, b) => asked.lastIndexOf(a) - asked.lastIndexOf(b)));
+    const at = this.bag.indexOf(id);
+    if (at >= 0) this.bag.splice(at, 1);
+    return id;
+  }
+
   private spawn(): Request {
-    const waiting = new Set(this.requests.map((r) => r.stratagemId));
-    if (this.bag.length === 0) {
-      const { kit, level } = this.mission, all = STRATAGEMS.map((s) => s.id).filter((id) => (!kit || (id !== 'reinforce' && kit.includes(id))) && (id !== 'rearm' || this.round % REARM_SKIPS > 0)); // with a kit nobody goes missing just because it is the turn of that tile
-      const right = all.filter((id, i) => id === 'reinforce' || match(id, level) > 0.5 || i % 3 === this.round % 3), has = right.length > all.length / 3 ? right : all; // they know what is too light, and ask for it less, if they have a choice
-      const fleets = FLEETS.map((f) => f.filter((id) => has.includes(id)));
-      const ids = this.rng.shuffle(has.filter((id) => fleets.every((f) => !f.includes(id) || f[this.round % f.length] === id)));
-      this.round++;
-      this.bag = [...ids.filter((id) => !waiting.has(id)), ...ids.filter((id) => waiting.has(id))];
-    }
     const taken = new Set(this.requests.map((r) => r.diver));
-    // Almo drives a tank and Ballgame68 has the gun, so it stays in the hangar until both of them are down there.
-    const { squad } = this.mission, can = this.bag.findIndex((id) => (MAKES[id as keyof typeof MAKES]?.crew ?? []).every((d) => squad.includes(d)));
-    const [stratagemId] = this.bag.splice(Math.max(0, can), 1), free = this.mission.squad.filter((d) => !taken.has(d) && d !== this.mission.down);
+    const stratagemId = this.nextCall(), free = this.mission.squad.filter((d) => !taken.has(d) && d !== this.mission.down);
     const crew = stratagemId in MAKES ? MAKES[stratagemId as keyof typeof MAKES].crew : undefined, keen = free.filter((d) => crew?.includes(d)); // a tank is for the two who love them
     const divers = keen.length ? keen : free;
     const diver = divers[this.rng.int(divers.length)];

@@ -3,6 +3,7 @@ import { GEAR, LIGHT, MISSION, MISSION_LEVELS, MISSION_PAY, SHARED, SQUAD, TOP_L
 import { FLEETS, Game, type GameEvent } from '../src/game/game';
 import { LIFT, LiftRun } from '../src/game/lift';
 import { GOALS, GOAL_IDS, Mission, asLevel, match, type Orders } from '../src/game/mission';
+import { SHOP, kitOf } from '../src/game/shop';
 import { STRATAGEMS, byId } from '../src/game/stratagems';
 import { pickUp } from './drive';
 
@@ -247,6 +248,30 @@ describe('mission levels', () => {
     const asked = (kit?: string[]) => { const g = new Game('standard', 4, { ...orders, level: 9, kit }), out: string[] = []; for (let i = 0; i < 120; i++) { out.push(g.active.stratagemId); answer(g, 1); g.mission.progress = Math.min(g.mission.progress, 0.3); g.mission.down = null; g.drops = []; } return out.filter((id) => id !== 'reinforce'); };
     const all = asked(), weak = all.filter((id) => match(id, 9) <= 0.5).length / all.length; expect(weak).toBeGreaterThan(0.02); expect(weak).toBeLessThan(0.3);
     expect(new Set(asked(['machinegun', 'strafing', 'precision']))).toEqual(new Set(['machinegun', 'strafing', 'precision']));
+  });
+});
+
+describe('the calls of one mission', () => {
+  const play = (seed: number, level: number, owned: string[], fresh: string[] = [], score = 0.8) => {
+    const all = (g: Game) => { const out: string[] = []; for (let i = 0; i < 40 && !g.homeward; i++) { out.push(g.active.stratagemId); g.advance(0.25); g.advance(0.25); g.advance(0.25); answer(g, i % 4 === 3 ? 0.05 : score); } return out; };
+    const kit = kitOf(owned), g = new Game('standard', seed, { ...orders, level, kit, fresh }), first = all(g);
+    g.deploy({ ...orders, level, kit, fresh: [] });
+    return [first, all(g)].map((calls) => ({ kit, calls: calls.filter((id) => id !== 'reinforce') }));
+  };
+  const racks: [string, number, string[]][] = [['a new ship', 1, []], ['a first Eagle', 2, ['strafing']], ['a few things', 4, ['gatling', 'strafing', 'eat', 'minefield', 'gas']], ['everything', 9, Object.keys(SHOP)]];
+  it.each(racks)('never come twice while there is anything else: %s', (_, level, owned) => {
+    for (let seed = 0; seed < 60; seed++) for (const fresh of [[], owned.slice(0, 2)]) for (const { kit, calls } of play(seed, level, owned, fresh)) {
+      const has = kit.filter((id) => id !== 'reinforce' && (id !== 'rearm' || calls.includes(id))).length;
+      expect(new Set(calls).size, `${seed}: ${calls}`).toBe(Math.min(has, calls.length));
+      calls.forEach((id, i) => { const before = calls.slice(0, i).lastIndexOf(id); if (before >= 0) expect(new Set(calls.slice(before, i)).size, `${seed}: ${calls}`).toBeGreaterThanOrEqual(Math.min(has, 3)); }); // and then what was longest ago
+    }
+  });
+  it('do not come again after the page has started over', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      let g = new Game('standard', seed, { ...orders, level: 4, kit: kitOf(['gatling', 'strafing', 'eat', 'gas']) }); const calls: string[] = [];
+      for (let i = 0; i < 3; i++) { calls.push(g.active.stratagemId); g.advance(0.25); g.advance(0.25); g.advance(0.25); answer(g, 0.8); g.mission.progress = 0.1; g.mission.down = null; g.drops = []; g = Game.resume(JSON.parse(JSON.stringify(g.keep())), seed + 1000); }
+      const seen = calls.filter((id) => id !== 'reinforce'); expect(new Set(seen).size, `${calls}`).toBe(seen.length);
+    }
   });
 });
 
