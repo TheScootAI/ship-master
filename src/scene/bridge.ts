@@ -14,6 +14,8 @@ export interface ViewRect { x: number; y: number; w: number; h: number }
 
 const BEAM_COLOR = { red: 0xff5a34, blue: 0x62bcff, yellow: 0xffd23e };
 const SKY = { w: 72, h: 36, y: 2.6, z: -46 };
+/** How many times taller the planet's picture is on the way out of the window. */
+const DEEP = 2;
 const WINDOW_Z = -12;
 /** Which crew screen shows the mini-games: the middle station's left one. */
 const MONITOR = 4;
@@ -34,6 +36,9 @@ export class BridgeScene {
   readonly scene = new T.Scene();
   readonly camera = new T.PerspectiveCamera(50, 1, 0.04, 100);
   private planet = new PlanetPainter();
+  /** The same planet, painted much further down. Only for the flight to the windows, where the usual picture would end in mid-air. */
+  private deep: { painter: PlanetPainter; map: T.CanvasTexture; mesh: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial> } | null = null;
+  private outside!: T.Mesh;
   private sky: T.CanvasTexture;
   private beams = new Map<number, { group: T.Group; mats: T.Material[]; mark: BeamMark; born: number }>();
   private glow = new T.CanvasTexture(paintGlow());
@@ -133,11 +138,29 @@ export class BridgeScene {
     this.haze.color.setHSL(air.h, air.s, 0.17);
   }
 
+  /** Swaps the planet outside for the one that goes on below the windows, and back. */
+  private lookDown(on: boolean): void {
+    this.outside.visible = !on;
+    this.lastSky = -1;
+    if (this.deep) { this.scene.remove(this.deep.mesh); this.deep.map.dispose(); this.deep.mesh.geometry.dispose(); this.deep.mesh.material.dispose(); this.deep = null; }
+    if (!on) return;
+    const painter = new PlanetPainter(DEEP), map = new T.CanvasTexture(painter.canvas);
+    painter.look = this.planet.look;
+    map.colorSpace = T.SRGBColorSpace;
+    const mesh = new T.Mesh(new T.PlaneGeometry(SKY.w, SKY.h * DEEP), new T.MeshBasicMaterial({ map, fog: false }));
+    mesh.position.set(0, SKY.y - SKY.h * (DEEP - 1) / 2, SKY.z); // the top stays where it was
+    this.scene.add(mesh);
+    this.deep = { painter, map, mesh };
+  }
+
   /** Moves everything on by `dt` seconds. `still` leaves the room without any motion. */
   update(dt: number, still: boolean): void {
     this.time += still ? 0 : dt;
     const t = this.time;
-    if (this.lastSky < 0 || t - this.lastSky > 0.1) { this.planet.paint(t); this.sky.needsUpdate = true; this.lastSky = t; }
+    if (this.rush > 0 !== !!this.deep) this.lookDown(this.rush > 0);
+    if (this.lastSky < 0 || t - this.lastSky > 0.1) {
+      (this.deep?.painter ?? this.planet).paint(t); (this.deep?.map ?? this.sky).needsUpdate = true; this.lastSky = t;
+    }
     this.alarm.intensity *= Math.exp(-dt * 2.2);
     this.work.intensity *= Math.exp(-dt * 3);
     this.hatch.intensity *= Math.exp(-dt * 2.5);
@@ -189,11 +212,12 @@ export class BridgeScene {
       this.camera.position.set(T.MathUtils.lerp(seat.x, stop.x, 1 - (1 - ease) ** 3), T.MathUtils.lerp(seat.y, stop.y, ease), T.MathUtils.lerp(seat.z, stop.z, ease));
       this.camera.lookAt(T.MathUtils.lerp(this.look.x * 0.9, at.x, ease), T.MathUtils.lerp(1.62, at.y - out.y, ease), T.MathUtils.lerp(WINDOW_Z, at.z - out.z, ease));
     }
-    if (this.rush > 0) { // over the heads of the crew and up to the glass
-      const go = this.rush ** 2 * (2.2 - 1.2 * this.rush), seat = this.camera.position;
-      seat.set(T.MathUtils.lerp(seat.x, 1.9, smooth(0, 0.9, this.rush)), seat.y + 1.15 * smooth(0, 0.7, this.rush), -9.9 * go);
-      this.camera.lookAt(T.MathUtils.lerp(0, 2.3, this.rush), T.MathUtils.lerp(1.62, 2.5, this.rush), WINDOW_Z - 14 * this.rush);
+    if (this.rush > 0) { // over the heads of the crew and out through the glass, so the sill is gone before the picture changes
+      const seat = this.camera.position;
+      seat.set(T.MathUtils.lerp(seat.x, 1.9, smooth(0, 0.9, this.rush)), seat.y + 1.15 * smooth(0, 0.7, this.rush), -15 * this.rush ** 2.2);
+      this.camera.lookAt(T.MathUtils.lerp(0, 2.3, this.rush), T.MathUtils.lerp(1.62, 1.4, this.rush), WINDOW_Z - 14 * this.rush);
     }
+    this.haze.opacity = 0.4 * (1 - smooth(0.45, 0.8, this.rush)); // you go right through it
     this.camera.rotateZ(0.006 * Math.sin(t * 0.19) + shake * 0.12 * Math.sin(t * 47));
     this.aim();
   }
@@ -266,7 +290,7 @@ export class BridgeScene {
     // Outside.
     const sky = new T.Mesh(new T.PlaneGeometry(SKY.w, SKY.h), new T.MeshBasicMaterial({ map: this.sky, fog: false }));
     sky.position.set(0, SKY.y, SKY.z);
-    scene.add(sky);
+    scene.add(this.outside = sky);
     const shipMat = new T.MeshBasicMaterial({ color: 0x0a1416, fog: false });
     for (const [x, y, z, s] of [[-9, 9.5, -40, 1], [11, 7.6, -43, 0.62], [3.5, 11, -44, 0.45]]) {
       const ship = new T.Group();
