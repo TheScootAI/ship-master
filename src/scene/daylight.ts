@@ -9,6 +9,7 @@ import { FAR } from './highland';
 import { SUN } from './outlands';
 import { Rng } from '../game/rng';
 import { noiseTexture } from './planet';
+import { picture } from './picture';
 
 /**
  * The planet as a person sees it, for when you fly low with Eagle-1: late sun,
@@ -63,15 +64,15 @@ export const billow = (() => {
   return t;
 })();
 /** A picture that repeats, or data. It shows up a moment after the page loads, long before anybody flies. */
-const picture = (url: string, wrap: T.Wrapping = T.RepeatWrapping, color = true): T.Texture => {
-  const t = new T.TextureLoader().load(url);
+const sheet = (url: string, wrap: T.Wrapping = T.RepeatWrapping, color = true): T.Texture => {
+  const t = picture(url);
   t.wrapS = t.wrapT = wrap; t.flipY = false; t.anisotropy = 4; t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace;
   return t;
 };
 // Real ground from above, already lit by this sun (tools/bake-ground.py). Each is 0.24 bright on average.
-export const grassPhoto = picture(grassUrl), soilPhoto = picture(soilUrl), rockPhoto = picture(rockUrl);
+export const grassPhoto = sheet(grassUrl), soilPhoto = sheet(soilUrl), rockPhoto = sheet(rockUrl);
 /** The land past the map: sunlight with the shadows of the mountains, wood to meadow to rock, and snow (tools/bake-land.mjs). */
-const landMap = picture(landUrl, T.ClampToEdgeWrapping, false);
+const landMap = sheet(landUrl, T.ClampToEdgeWrapping, false);
 export const bright = (c: Vec3): Float => c.dot(vec3(0.3, 0.59, 0.11)).div(0.24);
 export const noise = (at: Vec2, meters: number) => texture(mottle, at.div(meters));
 

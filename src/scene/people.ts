@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, diffuseColor, float, materialColor, mix, normalMap, normalView, normalWorld, positionViewDirection, positionGeometry, smoothstep, texture, userData, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, attribute, diffuseColor, float, materialColor, mix, normalMap, normalView, normalWorld, positionViewDirection, positionGeometry, smoothstep, texture, userData, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { picture } from './picture';
 import bodyData from '../people/body.bin?inline';
 import handData from '../people/hand.bin?inline';
 import headData from '../people/head.bin?inline';
@@ -75,8 +76,10 @@ export function headShape(who: number, tash: boolean, near: boolean): T.BufferGe
   shapes.set(key, g); return g;
 }
 
-export const load = (url: string): T.Texture => { const t = new T.TextureLoader().load(url); t.flipY = false; t.anisotropy = 4; return t; };
+export const load = (url: string, here?: () => void): T.Texture => { const t = picture(url, here); t.flipY = false; t.anisotropy = 4; return t; };
 let sheets: { paint: T.Texture; crease: T.Texture } | null = null;
+/** 1 once the picture is there. Until then a face is plain, but it has its own color. */
+const painted = uniform(0), creased = uniform(0);
 
 /** Light that goes a little way around skin and comes out red. */
 class SkinLight extends T.PhysicalLightingModel {
@@ -94,15 +97,15 @@ let skin: T.Material | null = null;
 /** The material of every head. What makes it somebody's is in the mesh's `userData`: skin, hair and iris, all colors, stubble, 0 shaved this morning to 1 not, gaze, where the eyes point, in radians, and soot: 1 after an explosion, and -1 for years of dust. */
 export function complexion(): T.Material {
   if (skin) return skin;
-  sheets ??= { paint: load(paintUrl), crease: load(creaseUrl) };
-  const m = (skin = new SkinMaterial()), q = uv(), map = texture(sheets.paint, q), bump = texture(sheets.crease, q), kind = attribute<'vec4'>('kind', 'vec4'), ndv = normalView.dot(positionViewDirection).clamp(0, 1);
+  sheets ??= { paint: load(paintUrl, () => { painted.value = 1; }), crease: load(creaseUrl, () => { creased.value = 1; }) };
+  const m = (skin = new SkinMaterial()), q = uv(), map = mix(vec3(0.78, 0.12, 0), texture(sheets.paint, q).rgb, painted), bump = mix(vec3(0.5, 0.5, 1), texture(sheets.crease, q).rgb, creased), kind = attribute<'vec4'>('kind', 'vec4'), ndv = normalView.dot(positionViewDirection).clamp(0, 1);
   const own = (k: string) => userData(k, 'color') as unknown as T.Node<'vec3'>, flesh = own('skin'), fur = own('hair'), beard = userData('stubble', 'float') as unknown as T.Node<'float'>, grime = userData('soot', 'float') as unknown as T.Node<'float'>, soot = grime.max(0);
   const gaze = userData('gaze', 'vec2') as unknown as T.Node<'vec2'>, turned = q.sub(vec2(gaze.x.mul(positionGeometry.x.sign()), gaze.y).mul(0.052).mul(kind.y)), eye = turned.sub(vec2(0.93, 0.44)).div(0.062), away = eye.length(), glint = smoothstep(0.15, 0.09, eye.sub(vec2(-0.17, 0.2)).length());
   m.colorNode = Fn(() => {
     const tone = map.r.mul(1.26), red = map.g.mul(1.15), base = flesh.mul(tone), ruddy = flesh.mul(vec3(1.2, 0.62, 0.56)).mul(tone), skinny = mix(base, ruddy, red.min(1)).toVar();
     skinny.assign(mix(skinny, skinny.mul(0.45).add(fur.mul(0.12)), kind.w.mul(beard).mul(map.r.mul(0.9).add(0.1))));
     skinny.assign(mix(skinny, fur.mul(map.r.mul(0.9).add(0.2)), map.b.max(kind.z)));
-    const raw = texture(sheets!.paint, turned).rgb.pow(2.2), ball = raw.mul(mix(vec3(1), own('iris').mul(1.6), smoothstep(0.52, 0.47, away))).add(glint.mul(1.6));
+    const plain = mix(vec3(0.3, 0.06, 0.05), vec3(smoothstep(0.17, 0.19, away).mul(0.8)), kind.y), raw = mix(plain, texture(sheets!.paint, turned).rgb.pow(2.2), painted), ball = raw.mul(mix(vec3(1), own('iris').mul(1.6), smoothstep(0.52, 0.47, away))).add(glint.mul(1.6));
     // Where the goggles were, there is no soot.
     const at = positionGeometry, goggles = vec2(at.x.abs().sub(0.037), at.y.sub(0.117)).length(), black = smoothstep(0.036, 0.041, goggles).mul(soot).mul(kind.y.oneMinus());
     skinny.assign(mix(skinny, vec3(0.018, 0.016, 0.015).add(skinny.mul(0.06)), black));
