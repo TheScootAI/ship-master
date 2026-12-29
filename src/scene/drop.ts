@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, cameraPosition, float, instanceColor, mix, normalWorld, positionGeometry, positionLocal, positionView, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, cameraPosition, float, instanceColor, mix, normalWorld, positionGeometry, positionLocal, positionView, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
 import { LANDING } from '../game/squad';
@@ -76,9 +76,9 @@ const soil = (shade: T.Texture, stone = false) => Fn(() => {
 function rays(seed: number, brake: T.UniformNode<'float', number>): T.MeshBasicNodeMaterial {
   const m = fiery(new T.MeshBasicNodeMaterial());
   m.fragmentNode = Fn(() => {
-    const q = uv().sub(0.5).mul(2), r = q.length(), way = q.div(r.max(0.001)), run = time.mul(0.9);
+    const q = uv().sub(0.5).mul(2), r = q.length(), way = q.div(r.max(0.001)), run = clock.mul(0.9);
     // Streaks lie along the way out: noise that is stretched a lot from the middle outward, and hardly turns.
-    const gust = noise(way.mul(0.21).add(seed).add(time.mul(0.03))).r, wide = noise(way.mul(0.52).add(vec2(r.mul(0.16).sub(run.mul(0.22)), seed))).g, thin = noise(way.mul(1.35).add(vec2(seed * 3, r.mul(0.3).sub(run.mul(0.5))))).r, curl = noise(way.mul(0.8).add(vec2(seed, r.mul(0.7).sub(run.mul(0.6))))).g;
+    const gust = noise(way.mul(0.21).add(seed).add(clock.mul(0.03))).r, wide = noise(way.mul(0.52).add(vec2(r.mul(0.16).sub(run.mul(0.22)), seed))).g, thin = noise(way.mul(1.35).add(vec2(seed * 3, r.mul(0.3).sub(run.mul(0.5))))).r, curl = noise(way.mul(0.8).add(vec2(seed, r.mul(0.7).sub(run.mul(0.6))))).g;
     const long = gust.sub(0.3).mul(3.2).clamp(0.25, 1.7), body = wide.mul(0.55).add(thin.mul(0.25)).add(curl.mul(0.4)), shaft = smoothstep(0.44, 0.86, body).mul(r.div(long).mul(-2.7).exp()).mul(smoothstep(1, 0.45, r)), core = r.mul(-7.5).exp();
     const orange = vec3(1.05, 0.38, 0.055).mul(shaft.mul(1.3).add(core.mul(1.4))), smoke = mix(vec3(0.75, 0.29, 0.07), world.high.mul(dim).mul(0.55).add(world.air.mul(0.28)).add(0.045), smoothstep(0.05, 0.5, r)).mul(shaft).mul(curl.mul(1.1).add(0.35));
     return vec4(mix(orange.mul(1.2), orange.mul(0.42).add(smoke.mul(1.7)), brake), shaft.mul(mix(float(0.2), float(0.6), brake)).clamp(0, 0.8));
@@ -98,7 +98,7 @@ function burst(seed: number, power: T.UniformNode<'float', number>): T.MeshBasic
 function jet(seed: number, power: T.UniformNode<'float', number>): T.MeshBasicNodeMaterial {
   const m = fiery(new T.MeshBasicNodeMaterial());
   m.fragmentNode = Fn(() => {
-    const x = uv().x.mul(2).sub(1), y = uv().y, n = noise(vec2(x.mul(0.2).add(seed), y.mul(0.22).sub(time.mul(2.3)))).r.sub(0.5), w = y.oneMinus().pow(0.7).mul(0.62).mul(smoothstep(-0.12, 0.16, y)).add(0.02);
+    const x = uv().x.mul(2).sub(1), y = uv().y, n = noise(vec2(x.mul(0.2).add(seed), y.mul(0.22).sub(clock.mul(2.3)))).r.sub(0.5), w = y.oneMinus().pow(0.7).mul(0.62).mul(smoothstep(-0.12, 0.16, y)).add(0.02);
     const f = smoothstep(1, 0.1, x.add(n.mul(y).mul(1.2)).abs().div(w)).mul(y.oneMinus()).mul(smoothstep(0, 0.05, y)).mul(n.mul(1.6).add(1));
     return vec4(mix(vec3(2.2, 0.62, 0.1), vec3(4, 2.9, 1.5), f.pow(1.5)).mul(f).mul(power), f.mul(0.3).mul(power));
   })();

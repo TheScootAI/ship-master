@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, mix, normalGeometry, normalWorld, positionGeometry, positionLocal, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, mix, normalGeometry, normalWorld, positionGeometry, positionLocal, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { Rng } from '../game/rng';
-import { fiery, noise, plated, sun, world } from './heavens';
+import { clock, fiery, noise, plated, sun, world } from './heavens';
 import { bar, block, flat, join, tube, type P3, type Skin } from './pelican';
 import { Press, plates } from './plating';
 
@@ -62,7 +62,7 @@ const ember = (t: Float): Vec3 => vec3(t.max(0).pow(1.7).mul(3.6), t.max(0).pow(
 /** The steel in the fire: white hot in front, black with soot behind that, and lit from below by its own flames. */
 function burning({ heat, seed }: Heat): T.MeshBasicNodeMaterial {
   const m = new T.MeshBasicNodeMaterial(), p = positionGeometry, way = p.xz.div(p.xz.length().max(0.001));
-  const lick = noise(vec2(way.x.mul(0.45).add(seed), p.y.mul(0.13).add(way.y.mul(0.4)))).r.mul(0.6).add(noise(vec2(way.y.mul(1.3).add(seed), p.y.mul(0.16).add(way.x.mul(1.1)))).g.mul(0.4)), run = noise(vec2(way.x.mul(0.5).add(way.y.mul(0.3)).add(seed), p.y.mul(0.25).sub(time.mul(1.3)))).g;
+  const lick = noise(vec2(way.x.mul(0.45).add(seed), p.y.mul(0.13).add(way.y.mul(0.4)))).r.mul(0.6).add(noise(vec2(way.y.mul(1.3).add(seed), p.y.mul(0.16).add(way.x.mul(1.1)))).g.mul(0.4)), run = noise(vec2(way.x.mul(0.5).add(way.y.mul(0.3)).add(seed), p.y.mul(0.25).sub(clock.mul(1.3)))).g;
   // Whatever looks into the wind gets hot: the shield most of all, then every edge that sticks out.
   const windward = normalGeometry.y.negate().max(0), front = smoothstep(0.95, -0.1, p.y.add(lick.sub(0.5).mul(0.9))), shield = smoothstep(0.62, 0.35, p.y), cell = texture(plates, vec2(way.x.atan(way.y).mul(0.32), p.y.mul(0.55))).w;
   const t = front.mul(0.42).add(shield.mul(0.24)).add(smoothstep(0.32, 0, p.y).mul(0.24)).add(windward.mul(p.y.mul(-0.5).exp()).mul(0.36)).add(run.sub(0.5).mul(0.22)).mul(cell.mul(0.18).add(0.86)).mul(heat.mul(0.82).add(0.14)).clamp(0, 1);
@@ -76,7 +76,7 @@ const bow = (): T.BufferGeometry => new T.LatheGeometry([[0, -0.2], [0.16, -0.19
 function sheath({ heat, seed }: Heat): T.MeshBasicNodeMaterial {
   const m = fiery(new T.MeshBasicNodeMaterial());
   m.fragmentNode = Fn(() => {
-    const p = positionGeometry, way = p.xz.div(p.xz.length().max(0.02)), eye = cameraPosition.sub(positionWorld).normalize(), along = normalWorld.dot(eye).abs().oneMinus(), run = time.mul(2.6);
+    const p = positionGeometry, way = p.xz.div(p.xz.length().max(0.02)), eye = cameraPosition.sub(positionWorld).normalize(), along = normalWorld.dot(eye).abs().oneMinus(), run = clock.mul(2.6);
     const s1 = noise(vec2(way.x.mul(0.8).add(seed), p.y.mul(0.05).add(way.y.mul(0.8)).sub(run))).r, s2 = noise(vec2(way.y.mul(2.2).add(seed * 2), p.y.mul(0.09).add(way.x.mul(2.2)).sub(run.mul(1.6)))).g, streak = smoothstep(0.34, 0.72, s1.mul(0.55).add(s2.mul(0.45)));
     const nose = p.y.mul(-3.2).exp().min(1.6), back = smoothstep(5.8, 0.6, p.y).pow(1.6), rim = smoothstep(1, mix(float(0.66), float(0.9), nose.min(1)), along), skin = along.pow(2.2).mul(rim).mul(1.25).add(0.025);
     const hot = vec3(2.6, 1.5, 0.75).mul(nose.mul(along.mul(rim).mul(0.95).add(0.05))), side = mix(vec3(0.95, 0.2, 0.2), vec3(1.7, 0.62, 0.14), p.y.mul(-0.75).exp()).mul(skin.mul(streak.mul(1.9).add(0.05))).mul(back);
@@ -91,7 +91,7 @@ function sheath({ heat, seed }: Heat): T.MeshBasicNodeMaterial {
 function trail({ heat, seed }: Heat, long: number, wide: number): T.MeshBasicNodeMaterial {
   const m = fiery(new T.MeshBasicNodeMaterial());
   m.fragmentNode = Fn(() => {
-    const x = uv().x.mul(2).sub(1).mul(wide), y = uv().y.mul(long), run = time.mul(2.1), far = uv().y;
+    const x = uv().x.mul(2).sub(1).mul(wide), y = uv().y.mul(long), run = clock.mul(2.1), far = uv().y;
     const sway = noise(vec2(seed, y.mul(0.022).sub(run.mul(0.35)))).g.sub(0.5).mul(far.mul(2.4).min(1)).mul(0.9), u = x.sub(sway);
     const wake = mix(float(0.62), float(1.15), smoothstep(1.4, 7, y)).mul(far.mul(-0.5).add(1)), a = u.abs().div(wake);
     const n1 = noise(vec2(u.mul(0.19).add(seed), y.mul(0.018).sub(run.mul(0.6)))).r, n2 = noise(vec2(u.mul(0.47).add(seed * 3), y.mul(0.034).sub(run))).g, n3 = noise(vec2(u.mul(1.3), y.mul(0.07).sub(run.mul(1.5)))).r;
@@ -123,7 +123,7 @@ function bits(seed: number, many = 44): T.BufferGeometry {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setAttribute('own', new T.Float32BufferAttribute(own, 4)); g.setIndex(index); return g;
 }
 function flying({ heat }: Heat): T.MeshBasicNodeMaterial {
-  const m = fiery(new T.MeshBasicNodeMaterial()), q = attribute<'vec4'>('own', 'vec4'), age = time.mul(q.x.mul(0.8).add(0.75)).add(q.y.mul(9)).fract(), side = q.z.mul(6.283).sin();
+  const m = fiery(new T.MeshBasicNodeMaterial()), q = attribute<'vec4'>('own', 'vec4'), age = clock.mul(q.x.mul(0.8).add(0.75)).add(q.y.mul(9)).fract(), side = q.z.mul(6.283).sin();
   const big = q.w.pow(5).mul(1.6).add(0.55), wobble = age.mul(q.y.mul(9).add(4)).add(q.z.mul(6)).sin().mul(0.12);
   m.positionNode = vec3(side.mul(age.mul(q.w.mul(1.5).add(0.25)).add(0.46)).add(wobble).add(positionLocal.x.mul(0.011).mul(big)), age.pow(1.25).mul(13).add(0.1).add(positionLocal.y.mul(big).mul(age.mul(0.75).add(0.16))), q.y.mul(6.283).cos().mul(0.4).add(0.35));
   const across = positionGeometry.x.abs().oneMinus().max(0), life = age.oneMinus(); // hottest at its own front end
