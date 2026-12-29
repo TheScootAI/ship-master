@@ -28,7 +28,7 @@ export function landing(r: FlightResult): { title: string; line: string } {
 function news(run: FrankRun, helped: boolean): { text: string; tone: '' | 'call' | 'air' | 'peak' | 'fine' } {
   const { call, danger } = run, again = run.chore ? `${CHORES[run.chore].name} starts over.` : '';
   if (run.phase === 'leave') return { text: 'A mech gets here in seconds. So why does an empty Pelican take 3 minutes?', tone: '' };
-  if (run.phase === 'rush') return { text: run.left > 0 ? 'List done. Now he is in a hurry.' : 'Out of time. Now he is in a hurry.', tone: 'fine' };
+  if (run.phase === 'rush') return { text: run.left > 0 ? 'Now he is in a hurry.' : 'Out of time. Now he is in a hurry.', tone: 'fine' };
   if (run.phase === 'land') return { text: 'Landed. He even manages to look out of breath.', tone: 'fine' };
   if (run.time < run.caughtAt + 1.4 && run.caught.length) return { text: `${run.calls.filter((c) => c.caught).at(-1)?.diver ?? 'The squad'} saw everything. ${again}`, tone: 'air' };
   if (run.time < run.hitAt + 1.2) return { text: `That was a mountain. ${again}`, tone: 'peak' };
