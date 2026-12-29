@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { Fn, color, float, mix, normalGeometry, positionGeometry, smoothstep, texture, vec2 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BELT, ROCKET, TUBE_UNIT, gunPoint, tubePoint, type PartKind, type Point } from '../game/parts';
+import { ROCKET, TUBE_UNIT, gunPoint, tubePoint, type PartKind, type Point } from '../game/parts';
 import { noiseTexture } from './planet';
 
 // The things that get loaded: modeled lying on their side, seen from above. z is up.
@@ -148,18 +148,6 @@ function box(k: Kit): T.Group {
   return g;
 }
 
-function belt(k: Kit): T.Group {
-  const { rounds, step, inner, outer, down } = BELT, long = outer - inner, mid = inner + long / 2, brass = [], copper = [], black = [], steel = [];
-  for (let i = 0; i < rounds; i++) {
-    const a = (i - (rounds - 1) / 2) * step, put = (g: T.BufferGeometry, r: number) => g.rotateZ(-a).translate(Math.sin(a) * r, Math.cos(a) * r - down, 0);
-    const one = round(long, 0.066, Math.sin(a) * mid, Math.cos(a) * mid - down, 0, Math.PI / 2 - a);
-    brass.push(one.brass); copper.push(one.copper);
-    black.push(put(block(0, 0, 0, 0.15, 0.06, 0.15, 0.02), inner + 0.15), put(block(0, 0, 0, 0.158, 0.06, 0.15, 0.02), inner + 0.32));
-    if (i < rounds - 1) { const b = a + step / 2; steel.push(block(0, 0, 0.055, 0.05, 0.1, 0.03, 0.006).rotateZ(-b).translate(Math.sin(b) * (inner + 0.235), Math.cos(b) * (inner + 0.235) - down, 0)); }
-  }
-  return assemble(k, { brass, copper, black, steel });
-}
-
 /** The EAT-17: a sealed tube with its sight and grip folded down. It flies out to the right. */
 function tube(k: Kit): T.Group {
   const S = TUBE_UNIT, X = (px: number) => tubePoint(px, 0).x, Y = (py: number) => tubePoint(0, py).y, axis = Y(167.5), R = 94.5 / S;
@@ -283,5 +271,5 @@ function stim(k: Kit): T.Group {
 }
 
 /** Half as thick as it is, for resting it on things. */
-export const HALF: Record<PartKind, number> = { gun: 0.19, box: 0.22, belt: 0.075, tube: 0.31, rocket: 0.17, pack: 0.31, crate: 0.21, grenade: 0.27, stim: 0.15 };
-export const model = (kind: PartKind, k: Kit): T.Group => ({ gun, box, belt, tube, rocket, pack, crate, grenade, stim })[kind](k);
+export const HALF: Record<PartKind, number> = { gun: 0.19, box: 0.22, tube: 0.31, rocket: 0.17, pack: 0.31, crate: 0.21, grenade: 0.27, stim: 0.15 };
+export const model = (kind: PartKind, k: Kit): T.Group => ({ gun, box, tube, rocket, pack, crate, grenade, stim })[kind](k);
