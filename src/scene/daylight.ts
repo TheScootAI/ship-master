@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, instanceColor, mix, normalLocal, normalWorld, positionLocal, positionView, positionWorld, smoothstep, step, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, instanceColor, mix, normalLocal, normalWorld, normalWorldGeometry, positionLocal, positionView, positionWorld, smoothstep, step, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { sunward } from './bots3d';
 import grassUrl from '../textures/grass.webp';
 import landUrl from '../textures/land.webp';
@@ -111,10 +111,10 @@ const passing = (): Float => smoothstep(0.52, 0.6, noise(positionWorld.xz.add(ti
 /** The same light, where a picture knows how much sun there is. */
 const sunlight = (sun: Float, open: Float): Vec3 => SUNLIGHT.mul(sun.mul(open).mul(passing())).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
 
-/** What light does to a surface. `open` is 0 where something keeps the sun off it. */
-export const light = (open: Float | number = 1, wrap = 0): Vec3 => {
-  const sun = normalWorld.dot(sunward).add(wrap).div(1 + wrap).max(0).mul(open).mul(passing());
-  return SUNLIGHT.mul(sun).add(mix(BOUNCE, SHADE, normalWorld.y.mul(0.5).add(0.5))).add(glareOn(normalWorld));
+/** What light does to a surface. `open` is 0 where something keeps the sun off it. For leaves, `facing` is the way the whole crown faces there, whichever side of the leaf you see. */
+export const light = (open: Float | number = 1, wrap = 0, facing: Vec3 = normalWorld): Vec3 => {
+  const sun = facing.dot(sunward).add(wrap).div(1 + wrap).max(0).mul(open).mul(passing());
+  return SUNLIGHT.mul(sun).add(mix(BOUNCE, SHADE, facing.y.mul(0.5).add(0.5))).add(glareOn(facing));
 };
 
 /**
@@ -212,7 +212,7 @@ export const armor = () => made('armor', () => {
   return mix(lit, vec3(0.9, 0.5, 0.06).mul(rim.add(0.25)), visor).mul(alive.mul(0.85).add(0.15));
 });
 /** Things that stand around. `usual` is the heat a normal one was given, so the odd ones come out a little lighter or darker. */
-const still = (key: string, usual: number, color: (odd: Float) => Vec3, wrap = 0, side: T.Side = T.FrontSide) => () => made(key, () => color(instanceColor.r.div(usual)).mul(light(1, wrap)), side);
+const still = (key: string, usual: number, color: (odd: Float) => Vec3, wrap = 0, side: T.Side = T.FrontSide) => () => made(key, () => color(instanceColor.r.div(usual)).mul(light(1, wrap, side === T.DoubleSide ? normalWorldGeometry : normalWorld)), side);
 /** Weathered stone out of the photo, the same grain on every side: cracks, lichen, and moss on what faces up. */
 const weathered = (meters: number): Vec3 => {
   const p = positionLocal, n = normalLocal.abs(), face = mix(mix(p.xy, p.zy, step(n.z, n.x)), p.xz, step(n.x.max(n.z), n.y)), c = texture(rockPhoto, face.div(meters).add(0.21)).rgb, grain = bright(texture(soilPhoto, face.div(meters * 0.5)).rgb);
@@ -227,9 +227,9 @@ export const scrub = still('scrub', 0.14, (odd) => mix(vec3(0.05, 0.068, 0.028),
 /** Conifers: dark by the trunk, pale at the tips, and bright green along the edges when the sun is behind them. Some are more yellow, some more blue. `usual` is as below. */
 export const woods = (usual = 0.1) => made(`woods${usual}`, () => {
   const odd = instanceColor.r.div(usual), lit = temp(), bark = step(1.5, lit), open = lit.clamp(0, 1.2);
-  const green = mix(vec3(0.026, 0.05, 0.032), vec3(0.098, 0.1, 0.038), odd.sub(0.5).clamp(0, 1)).mul(open.mul(open).mul(2.1).add(open.mul(0.6)).add(0.05)).mul(needles());
+  const green = mix(vec3(0.026, 0.05, 0.032), vec3(0.098, 0.1, 0.038), odd.sub(0.5).clamp(0, 1)).mul(open.mul(open).mul(1.75).add(open.mul(0.5)).add(0.04)).mul(needles());
   const through = toEye().negate().dot(sunward).max(0).pow(3).mul(smoothstep(0.55, 1, open));
-  const crown = green.mul(light(open.mul(0.75).add(0.3), 0.35)).add(vec3(0.42, 0.4, 0.07).mul(through).mul(0.5));
+  const crown = green.mul(light(open.mul(0.75).add(0.3), 0.45, normalWorldGeometry)).add(vec3(0.42, 0.4, 0.07).mul(through).mul(0.5));
   return mix(crown, vec3(1.05, 0.78, 0.6).mul(lit.sub(2).clamp(0, 0.4)).mul(light(1, 0.2)), bark);
 }, T.DoubleSide);
 
