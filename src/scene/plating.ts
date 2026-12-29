@@ -62,12 +62,12 @@ export const faced = Fn(() => {
   const p = positionGeometry, n = normalGeometry.abs();
   return mix(mix(p.xy, p.zy, step(n.z, n.x)), p.xz, step(n.x.max(n.z), n.y));
 });
-/** Plating on this spot, big plates with small ones on them: how light, how open, and the way it faces, in the world. `size` is how much of the model one picture covers, `bump` how deep the seams are, and `fine` how much there is of the small plates. */
-export function plating(size: number, bump: Float | number = 1, fine = 1): { tone: Float; open: Float; normal: Vec3 } {
+/** Plating on this spot, big plates with small ones on them: how light, how open, and the way it faces, in the world. `size` is how much of the model one picture covers, `bump` how deep the seams are, and `fine` how much there is of the small plates, and `calm` how much of all of it is painted over: at 1 it is one smooth sheet. */
+export function plating(size: number, bump: Float | number = 1, fine = 1, calm = 0): { tone: Float; open: Float; normal: Vec3 } {
   const face = faced(), wide = texture(plates, face.div(size)), near = texture(plates, face.div(size * 0.29).add(0.37)), n = normalGeometry.abs();
   const tip = wide.xy.add(near.xy.mul(0.7 * fine)).sub(0.5 + 0.35 * fine).mul(bump);
   const lean = mix(mix(vec3(tip.x, tip.y, 0), vec3(0, tip.y, tip.x), step(n.z, n.x)), vec3(tip.x, 0, tip.y), step(n.x.max(n.z), n.y));
-  return { tone: wide.z.mul(1 - 0.38 * fine).add(near.z.mul(0.38 * fine)), open: wide.w.mul(mix(float(1), near.w, fine)), normal: modelWorldMatrix.mul(vec4(outside.add(lean), 0)).xyz.normalize() };
+  return { tone: mix(wide.z.mul(1 - 0.38 * fine).add(near.z.mul(0.38 * fine)), float(0.56), calm), open: mix(wide.w.mul(mix(float(1), near.w, fine)), float(0.95), calm), normal: modelWorldMatrix.mul(vec4(outside.add(lean), 0)).xyz.normalize() };
 }
 
 /** How crowded it is around every place in and around a model. In red close by, in green further off. */
