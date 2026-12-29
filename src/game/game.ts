@@ -113,7 +113,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -849,19 +849,21 @@ export class Game {
    * and hands in how well it went: 0 to 1, where 1 is as good as anyone could do.
    */
   private settle(score: number | null, practice = !this.unpaid): void {
-    this.lastPay = payFor(this.difficulty, this.unpaid, score, practice);
+    const run = this.unpaid && this.lastRun?.requestId === this.unpaid.requestId ? this.lastRun : null, burned = run?.burned ?? [];
+    const pay = this.lastPay = payFor(this.difficulty, this.unpaid, score, practice, burned.filter((d) => !run!.byBots?.includes(d)).length);
+    const earned = pay.lines.reduce((sum, l) => sum + Math.max(0, l.amount), 0);
     const call = this.unpaid && this.lastPick!, { mission } = this;
     this.unpaid = null;
-    this.stats.earned += this.lastPay.total;
-    if (!practice) mission.earned += this.lastPay.total;
+    this.stats.earned += earned;
+    if (!practice) { mission.earned += earned; mission.killed += pay.killed; }
     if (call) {
       const { diver, askedId, pickedId, correct } = call;
-      const move = mission.report({ diver, asked: askedId, sent: pickedId, right: correct, score }, this.lastRun?.requestId === call.requestId ? this.lastRun.burned : []);
+      const move = mission.report({ diver, asked: askedId, sent: pickedId, right: correct, score }, burned);
       if (move.down || (mission.down && !correct)) this.replace();
       else if (!mission.reached) this.missing();
       if (mission.reached) this.goalAt = this.seconds;
     }
-    this.changed(this.lastPay.total ? 'paid' : 'unpaid');
+    this.changed(pay.killed ? 'fined' : pay.total ? 'paid' : 'unpaid');
     if (call && mission.reached) this.changed('goal');
   }
 

@@ -45,6 +45,9 @@ ship-battlement-0
 ship-battlementcrushed-0
 ship-battlementin-0
 ship-emsmortar-0
+ship-fined-0
+ship-fined-1
+ship-fined-2
 ship-hmg-0
 ship-mortar-0
 ship-sheetfull-0

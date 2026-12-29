@@ -128,6 +128,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (game.away) return begin(game, e === 'locked-wrong' ? Rank.Talk : Rank.Alert);
       if (e === 'locked-wrong') return say(by(pick!.diver), 'wrong');
       return say(by(game.active.diver), 'call', Rank.Chatter);
+    case 'fined': return say('ship', 'fined', Rank.Alert);
     case 'landed': {
       const hated = game.landed!.grudges;
       if (hated.length) return say(by(hated.includes(pick!.diver) ? pick!.diver : hated[0]), 'turret');

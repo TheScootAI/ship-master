@@ -154,7 +154,10 @@ export function App() {
   useEffect(() => setSure(false), [sheet]);
   /** The slip on its way to the others. The total on the screen waits for it. */
   const [slip, setSlip] = useState<Pay | null>(null);
-  const purse = saved.slips - (slip?.total ?? 0);
+  /** What it changed the total by: a fine takes no more than there is. */
+  const change = useRef(0), bank = useRef(saved.slips);
+  bank.current = saved.slips;
+  const purse = saved.slips - (slip ? change.current : 0);
 
   useEffect(() => {
     try { localStorage.setItem('ship-master', JSON.stringify(saved)); } catch { /* private mode */ }
@@ -216,10 +219,11 @@ export function App() {
       comment(e, game);
       if (!practice.current && !game.away && underway(game)) keepShift(game);
       if (e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust' || e === 'hmg-fire' || e === 'cutout-up' || e === 'cutout-paint' || e === 'dizzy' || e === 'spin-looser' || e === 'wing-click' || e === 'wing-in' || e === 'wing-shakes' || e === 'wing-held' || e === 'wing-caught' || e === 'wing-boing' || e === 'belt-tick' || e === 'belt-jams' || e === 'tank-up' || e === 'spring-back' || e === 'fling' || e === 'fling-miss' || e === 'volunteer-on' || e === 'fling-last' || (game.sheet && e !== 'sheet-told' && e !== 'mortar-away') || QUIET.has(e)) return; // nothing on the screen waits for it
-      if (e === 'paid' || e === 'unpaid') { // its own slip, so the console does not blink for it
+      if (e === 'paid' || e === 'unpaid' || e === 'fined') { // its own slip, so the console does not blink for it
         const pay = game.lastPay!;
+        change.current = Math.max(-bank.current, pay.total);
         setSlip(pay);
-        setSaved((s) => ({ ...s, slips: s.slips + pay.total }));
+        setSaved((s) => ({ ...s, slips: Math.max(0, s.slips + pay.total) }));
         return;
       }
       if (e === 'locked-right' || e === 'locked-wrong') setSlip(null);

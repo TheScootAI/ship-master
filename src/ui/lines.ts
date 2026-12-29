@@ -128,6 +128,7 @@ export const LINES = {
     mortar: ['Mortar sentry. The shell lift is broken. Please use gravity.'], emsmortar: ['EMS mortar sentry. The shells will only stop your heart for a moment.'], sheetfull: ['Mortar loaded. The sheet needs washing.'], sheethalf: ['Mortar partly loaded. Please do not step on the rest.'],
     guarddog: ['Guard Dog. It must be trained before it may have a gun. It already has the gun.'], rover: ['Rover. It is house-trained. The laser is not.'], hotdog: ['Hot Dog. Please keep it away from the curtains.'],
     k9: ['K-9. Do not pet it. You will be electrocuted.'], dogbreath: ['Dog Breath. Please hold yours.'], dogtrained: ['Training complete. It is a good dog.'], doghalf: ['Training incomplete. The diver has been told to run.'],
+    fined: ['Friendly fire. That Helldiver comes out of your pay.', 'Friendly fire. Helldivers are not free, Ship Master.', 'That was one of ours. I have sent you the bill.'],
     warppack: ['Warp Pack. Dark fluid is safe and well understood. Do not shake it.'],
     confetti: ['Orbital Confetti. Cut up the old votes. Only the counted ones.', 'Reminder: confetti has no strategic value. Proceed.'],
     uncounted: ['That vote was never counted. It was for democracy. Probably.'], twice: ['Counted twice. Democracy is popular today.'],

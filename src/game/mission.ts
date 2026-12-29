@@ -33,7 +33,7 @@ export interface Deed { diver: string; asked: string; sent: string; /** How much
 /** What the last call did for the squad. */
 export interface Move { n: number; from: number; to: number; /** The step that it finished. */ step: number | null; /** It was not much of a match for them. */ light: boolean; down: string | null; why: Fall | null; back: string | null }
 
-export interface KeptMission { goal: GoalId; squad: string[]; kit?: readonly string[]; progress: number; down: string | null; deeds: Deed[]; sent: number; earned: number; flown: boolean; home: boolean; level?: number; reward?: number; traps?: number[] }
+export interface KeptMission { goal: GoalId; squad: string[]; kit?: readonly string[]; progress: number; down: string | null; deeds: Deed[]; sent: number; earned: number; killed?: number; flown: boolean; home: boolean; level?: number; reward?: number; traps?: number[] }
 
 /**
  * What all the calls are for. A right pick that is delivered well takes the squad a good part of the way,
@@ -53,6 +53,8 @@ export class Mission {
   sent = 0;
   /** Slips, all together. */
   earned = 0;
+  /** Helldivers your own strikes killed. Each of them has a price. */
+  killed = 0;
   /** What they pay for getting it done, once everybody is back on board. */
   reward = 0;
   /** Frank has picked them up, and then they are back on board. */
@@ -117,7 +119,7 @@ export class Mission {
 
   private other(diver: string): string { const rest = this.squad.filter((d) => d !== diver); return rest[this.rng.int(rest.length)]; }
 
-  keep(): KeptMission { const { goal, squad, kit, progress, down, deeds, sent, earned, flown, home, level, reward, traps } = this; return { goal: goal.id, squad: [...squad], ...(kit && { kit: [...kit] }), progress, down, deeds: deeds.map((d) => ({ ...d })), sent, earned, flown, home, level, reward, traps: [...traps] }; }
+  keep(): KeptMission { const { goal, squad, kit, progress, down, deeds, sent, earned, killed, flown, home, level, reward, traps } = this; return { goal: goal.id, squad: [...squad], ...(kit && { kit: [...kit] }), progress, down, deeds: deeds.map((d) => ({ ...d })), sent, earned, killed, flown, home, level, reward, traps: [...traps] }; }
 
   static resume(kept: KeptMission, seed: number): Mission {
     const { goal, squad, kit, level, ...rest } = kept;

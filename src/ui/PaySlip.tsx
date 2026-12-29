@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Grade, Pay } from '../game/pay';
-import { playBanked } from './sound';
+import { playBanked, playFined } from './sound';
 
-const STAMPS: Record<Grade, string> = { exemplary: 'Exemplary', approved: 'Approved', tolerated: 'Tolerated', rejected: 'Rejected' };
+const STAMPS: Record<Grade, string> = { exemplary: 'Exemplary', approved: 'Approved', tolerated: 'Tolerated', rejected: 'Rejected', fined: 'Fined' };
 const HOLD = 2300, FLIGHT = 420; // milliseconds it can be read for, and that it takes to file it
 const COUNT = 520; // milliseconds for the total to run up
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,8 +35,10 @@ export function Purse({ total }: { total: number }) {
   return <span className="purse" data-purse><SlipMark />{shown.toLocaleString('en-US')}</span>;
 }
 
+const signed = (n: number) => `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US')}`;
 const wording = (pay: Pay): Record<Pay['lines'][number]['for'], string> => ({
   pick: 'Right pick', quick: 'Quick call', streak: `${pay.streak} in a row`,
+  fine: `Friendly fire${pay.killed > 1 ? ` ×${pay.killed}` : ''}`,
   job: `${pay.practice ? 'Performance' : 'Score'} ${Math.round((pay.score ?? 0) * 100)}%`, // the console's slip is narrow
 });
 
@@ -57,7 +59,7 @@ export function PaySlip({ pay, title, excuse, onFiled }: Props) {
   filed.current = onFiled;
   useEffect(() => {
     let flight: Animation | undefined;
-    const done = () => { if (pay.total) playBanked(Math.min(9, 3 + Math.floor(pay.total / 60))); filed.current(); };
+    const done = () => { if (pay.total < 0) playFined(); else if (pay.total) playBanked(Math.min(9, 3 + Math.floor(pay.total / 60))); filed.current(); };
     const timer = setTimeout(() => {
       const el = root.current!, from = el.getBoundingClientRect();
       const purse = [...document.querySelectorAll('[data-purse]')].map((p) => p.getBoundingClientRect()).filter((b) => b.width).at(-1); // a sheet's own comes last, and is on top
@@ -75,10 +77,10 @@ export function PaySlip({ pay, title, excuse, onFiled }: Props) {
       <div className={`slip ${pay.grade}`}>
         {title && <h2>{title}</h2>}
         <ul>
-          {pay.lines.map((l, i) => <li key={l.for} style={{ '--i': i } as CSSProperties}><span>{words[l.for]}</span><b>{l.amount}</b></li>)}
-          {!pay.total && <li>{excuse}</li>}
+          {pay.lines.map((l, i) => <li key={l.for} className={l.for === 'fine' ? 'fine' : undefined} style={{ '--i': i } as CSSProperties}><span>{words[l.for]}</span><b>{signed(l.amount)}</b></li>)}
+          {!pay.lines.length && <li>{excuse}</li>}
         </ul>
-        <p className="sum"><SlipMark />{pay.total ? `+${pay.total}` : '0'}</p>
+        <p className="sum"><SlipMark />{pay.total > 0 ? '+' : ''}{signed(pay.total)}</p>
         <span className="stamp">{STAMPS[pay.grade]}</span>
       </div>
     </div>
