@@ -45,6 +45,10 @@ describe('filling the belt', () => {
     r.tap(i); expect(r.links[i].holds).toBeNull(); expect(r.tosses.at(-1)!.what).toBe(what); expect(r.knocked).toBe(0); expect(r.step()).toContain(kind === 'dud' ? 'link-dud' : 'link-junk');
     r.tap(i); expect(r.links[i].holds).toBe('grenade'); r.tap(i); expect(r.links[i].holds).toBe('grenade');
   });
+  it('takes every grenade from the supply, one after the other, also one that replaces another', () => {
+    const { r } = play('standard', 6, 0.4, 0.1), mine = r.links.filter((l) => l.at > 0 && l.holds === 'grenade'); expect(r.knocked).toBeGreaterThan(0); expect(r.takes).toHaveLength(r.filled);
+    for (const l of mine) expect(r.takes[l.nth]).toBe(l.at); expect(new Set(mine.map((l) => l.nth)).size).toBe(mine.length); expect(r.links.filter((l) => l.early).every((l) => l.nth === -1 || l.at > 0)).toBe(true);
+  });
   it('hides the ones without a top next to good ones', () => {
     for (const level of levels) { let near = 0, all = 0; for (const seed of seeds) { const { links } = new FeedRun(level, seed, 'Almo'); links.forEach((l, i) => { if (l.holds === 'dud') { all++; near += +(links[i - 1].holds === 'grenade' || links[i + 1].holds === 'grenade'); } }); } expect(near / all).toBeGreaterThan(0.7); }
   });

@@ -10,8 +10,8 @@ export interface Link {
   what: number;
   /** Whoever was here last night did this one. */
   early: boolean;
-  /** When you put a grenade in. */
-  at: number;
+  /** When you put a grenade in, and which one of the supply that was. */
+  at: number; nth: number;
 }
 /** What was knocked out of a link: when, where the link was, and what. */
 export interface Toss { link: number; at: number; s: number; what: 'grenade' | 'dud' | number }
@@ -71,6 +71,8 @@ export class FeedRun {
   /** How many links the drum has swallowed. */
   eaten = 0;
   gaps = 0; duds = 0; junk: number[] = []; knocked = 0; filled = 0;
+  /** When each grenade was taken from the supply. */
+  readonly takes: number[] = [];
   /** Links filled in a row without a mistake. */
   streak = 0;
   /** When the last hole went into the drum. */
@@ -86,7 +88,7 @@ export class FeedRun {
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string) {
     const rules = this.rules = FEED[level], rng = new Rng(seed);
     this.seconds = rules.seconds;
-    const links: Link[] = this.links = Array.from({ length: LINKS }, () => ({ holds: null, what: -1, early: false, at: -9 }));
+    const links: Link[] = this.links = Array.from({ length: LINKS }, () => ({ holds: null, what: -1, early: false, at: -9, nth: -1 }));
     // The first few are plain holes. After that come the ones that are done, in groups, and now and then something else.
     const free = (i: number, n: number) => links.slice(Math.max(0, i - 1), i + n + 1).every((l) => l.holds === null);
     for (let left = rules.done, tries = 0; left > 0 && tries < 400; tries++) {
@@ -139,7 +141,7 @@ export class FeedRun {
     const l = this.links[i], s = this.at(i);
     if (!this.open || !l || s < 0 || s > MOUTH) return;
     if (!l.holds) {
-      l.holds = 'grenade'; l.at = this.time; this.filled++; this.streak++; this.quick += (MOUTH - s) / MOUTH;
+      l.holds = 'grenade'; l.at = this.time; l.nth = this.takes.push(this.time) - 1; this.filled++; this.streak++; this.quick += (MOUTH - s) / MOUTH;
       this.events.push('link-in'); return;
     }
     if (l.holds === 'grenade' && this.time - l.at < GRACE) return;
