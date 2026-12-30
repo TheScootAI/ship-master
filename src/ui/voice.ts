@@ -148,6 +148,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (game.landed!.fresh) return; // they talked all the way down
       if (pick?.correct && game.landed?.requestId === pick.requestId) {
         if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
+        if (game.landed.belt?.belt === 'maxigun') { const { gaps, junk, duds } = game.landed.belt; return say(by(pick.diver), junk.length ? 'gunlunch' : gaps + duds > 12 ? 'short' : gaps + duds ? 'thanks' : 'gungood'); }
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
         if (game.landed.dog) return say(by(pick.diver), game.landed.dog.good ? 'gooddog' : 'baddog');
         if (game.landed.fluid) return say(by(pick.diver), game.landed.fluid.loads > 1 ? 'warped' : 'short');
@@ -224,7 +225,9 @@ export function comment(e: GameEvent, game: Game): void {
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
     case 'cram-told': return say('ship', game.cram!.full === MISSILES ? 'cramfull' : 'cramhalf', Rank.Alert);
     case 'link-in': return game.feed!.filled === ASKS ? say('almo', 'beltready') : undefined;
-    case 'feed-faster': say('almo', 'beltnow', Rank.Alert, game.feed!.gear - 1); return game.feed!.gear === 2 ? say('crew', 'beltfaster') : undefined;
+    case 'rounds-back': return game.feed!.tosses.filter((o) => o.what === 'dud').length === 1 ? say('crew', 'gunback') : undefined;
+    case 'feed-faster': if (game.feed!.belt === 'maxigun') return say('crew', 'gunfaster', Rank.Alert, game.feed!.gear - 1);
+      say('almo', 'beltnow', Rank.Alert, game.feed!.gear - 1); return game.feed!.gear === 2 ? say('crew', 'beltfaster') : undefined;
     case 'feed-gap': return say('crew', 'beltgap', Rank.Chatter);
     case 'link-dud': return game.feed!.tosses.filter((o) => o.what === 'dud').length === 1 ? say('crew', 'belttops') : undefined;
     case 'link-junk': return say('crew', 'beltlunch', Rank.Chatter);
@@ -449,6 +452,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.fling) return; // the call only comes in once they have had their fun
   if (game.fold) return; // whoever the wall throws across the room talks first
   if (game.spin) return say('ship', 'hmg', rank);
+  if (game.feed?.belt === 'maxigun') { say('ship', 'maxigun', rank); return say('crew', 'gunstart'); }
   if (game.feed) { say('ship', 'beltlauncher', rank); return say('crew', 'beltstart'); }
   if (game.sheet) return say('ship', game.sheet.what, rank);
   if (game.cram) return say('ship', 'airburstlauncher', rank);

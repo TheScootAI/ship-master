@@ -22,6 +22,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 30, 2026, after trying that: "Now the belt fed grenade is to hard. Just need to tap one to remove the wrong item is enough i guess." So one tap takes out anything wrong; the missing tops stay.
 - Dec 30, 2026: the same launcher: "Change the supply of grenades to not be a box of 6. It is weird to be adding a lot with just that box there not doing anything."
 - Dec 30, 2026: Portable Hellbomb reuses the Supply Pack cart run: "I like it and want to reuse it a bit", then "Do portable hellbomb".
+- Dec 30, 2026: Maxigun: "Can do the same thing for the belt fed mini gun stratagem but with bullets". So it follows what Scott said about the grenade belt too.
 
 ## Commands
 

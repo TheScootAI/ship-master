@@ -1,7 +1,7 @@
 import { COPIES, DIFFICULTIES, EAGLES, FAVORITES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind } from './config';
 import { ClusterRun } from './cluster';
 import { CatchRun, type CatchEvent, type CatchResult } from './catch';
-import { FeedRun, type FeedEvent, type FeedResult } from './feed';
+import { FeedRun, type BeltKind, type FeedEvent, type FeedResult } from './feed';
 import { CartRun, type CartEvent } from './cart';
 import { HaulRun } from './haul';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
@@ -104,7 +104,7 @@ export interface Drop {
   /** A heavy gun or a wall: how it was made ready. */
   gun: SpinResult | FlingResult | null;
   wall: FoldResult | null;
-  /** A Belt-Fed Grenade Launcher: how its belt was filled. */
+  /** A Belt-Fed Grenade Launcher or a Maxigun: how its belt was filled. */
   belt: FeedResult | null;
 }
 
@@ -150,7 +150,8 @@ export class Game {
     fling: (g, diver, requestId) => g.startFling(diver, requestId),
     catch: (g, diver, requestId, id) => g.startCatch(id as MortarKind, diver, requestId),
     cram: (g, diver, requestId) => g.startCram(diver, requestId),
-    feed: (g, diver, requestId) => g.startFeed(diver, requestId),
+    feed: (g, diver, requestId) => g.startFeed('beltlauncher', diver, requestId),
+    bullets: (g, diver, requestId) => g.startFeed('maxigun', diver, requestId),
     rearm: (g, _diver, requestId) => g.startRearm(requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
     confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
@@ -215,7 +216,7 @@ export class Game {
   /** Airburst rockets getting their grenades, if any. */
   cram: CramRun | null = null;
   lastCram: (CramResult & { requestId: number }) | null = null;
-  /** The belt of a grenade launcher running past, if any. */
+  /** The belt of a grenade launcher or a Maxigun running past, if any. */
   feed: FeedRun | null = null;
   lastFeed: (FeedResult & { requestId: number }) | null = null;
   /** The voting cards being cut up, if any. */
@@ -791,10 +792,10 @@ export class Game {
     this.settle(this.lastCram.score);
   }
 
-  private startFeed(diver: string, requestId: number): void {
+  private startFeed(belt: BeltKind, diver: string, requestId: number): void {
     this.lastFeed = null;
     this.runFor = requestId;
-    this.feed = new FeedRun(this.difficulty, this.rng.int(2 ** 31), diver);
+    this.feed = new FeedRun(this.difficulty, this.rng.int(2 ** 31), diver, belt);
   }
 
   private stepFeed(feed: FeedRun): void {

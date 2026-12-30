@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { mix, smoothstep, uniform, uv, vec3 } from 'three/tsl';
-import { ASKS, LINKS, MOUTH, ODDS, OPENS, type FeedRun, type Toss } from '../game/feed';
+import { ASKS, BELTS, LINKS, ODDS, OPENS, type FeedRun, type Toss } from '../game/feed';
 import type { Point } from '../game/parts';
 import { reflections } from './contact';
 import { CRANK, Face, Person } from './crew';
@@ -14,6 +14,7 @@ import { Bits } from './range';
 // The bench where grenades go into belts, seen from above. One unit is one link, y is up, and the belt runs over the bench at
 // y 0: in from the right at the back, around the wheel on the left, to the right along the front, and down into the drum of the backpack.
 
+const { mouth: MOUTH } = BELTS.beltlauncher;
 const BACK = -1.75, BEND = 1.12, LEFT = -1.33, FRONT = BACK + 2 * BEND;
 const DRUM = { x: 0.83, r: 1.46, z: FRONT + 1.46, wall: 0.52, rim: 0.86 };
 const TURN = Math.PI * BEND, ALONG = DRUM.x - LEFT, RIGHT = LEFT + MOUTH - TURN - ALONG;
@@ -232,7 +233,7 @@ export class Depot {
     const a = this.toPage(0, 0.6, FRONT), wide = this.toPage(1, 0.6, FRONT).x - a.x, tall = a.y - this.toPage(0, 0.6 + TALL, FRONT).y;
     let best = -1, least = 1;
     for (let i = run.eaten; i < LINKS && run.at(i) >= 0; i++) {
-      const p = this.spot(run, i, -0.04 * run.speed), hole = run.links[i].holds !== 'grenade'; // a finger is a little behind what it sees
+      const p = this.spot(run, i, -0.04 * run.speed), hole = run.links[i].holds !== 'good'; // a finger is a little behind what it sees
       const far = Math.hypot((x - p.x) / wide, ((y - p.y) / tall) * 0.62) / (hole ? 0.88 : 0.42);
       if (far < least) { least = far; best = i; }
     }
@@ -247,7 +248,7 @@ export class Depot {
     const rolls = run.moved + 2.2 * smooth(0, 0.7, run.called), gone = Math.max(0, run.leaving), away = gone * gone * 9;
     this.poseBelt(run, rolls, t);
     this.wheel.rotation.y = rolls / BEND; this.rotor.rotation.y = -rolls / DRUM.r;
-    this.filled.value = run.grenades / run.total;
+    this.filled.value = run.loaded / run.total;
     const since = t - run.gapAt; this.bad.value = since < 0.7 ? 0.5 + 0.5 * Math.cos(since * 27) : 0; this.alarm.intensity = since < 0.7 ? 20 * (1 - since / 0.7) : 0; if (since < step + 0.001) this.jolt = 1;
     // The lid, the handle, and up it goes.
     const { lid, pack, hooks } = this, falls = smooth(0.12, 0.5, run.called), grabs = smooth(1.45, 1.9, run.called);
@@ -266,19 +267,19 @@ export class Depot {
     for (const o of all) o.count = 0;
     for (let i = -34; i < LINKS + 1; i++) {
       const s = run.at(i) + more; if (s < -1 || s > MOUTH + 13) continue;
-      const q = route(s), l = i < 0 ? { holds: 'grenade' as const, at: -9, what: -1, nth: -1 } : run.links[i]; if (gone && s > MOUTH - 0.4) q.y += up;
+      const q = route(s), l = i < 0 ? { holds: 'good' as const, at: -9, what: -1, nth: -1 } : run.links[i]; if (gone && s > MOUTH - 0.4) q.y += up;
       if (!l) continue; // the end of it
       this.put(clips, q.x, q.y, q.z, 0, q.turn);
       const since = t - l.at, flies = since / FLIES;
-      if (l.holds === 'grenade' && flies < 1 && l.at > 0) { // off the slope and into the link
+      if (l.holds === 'good' && flies < 1 && l.at > 0) { // off the slope and into the link
         const k = flies * flies * (3 - 2 * flies), { x: bx, y: by, z: bz } = queue(l.nth % 2, 0);
         this.put(grenades, bx + (q.x - bx) * k, by + (q.y - by) * k + 2.1 * Math.sin(Math.PI * Math.min(1, k * 0.96 + 0.04)), bz + (q.z - bz) * k, 0.5 * (1 - k), 0, -0.4 * (1 - k)); this.landed.delete(i);
-      } else if (l.holds === 'grenade') {
+      } else if (l.holds === 'good') {
         const hit = since - FLIES, w = hit < 0.22 && l.at > 0 ? Math.exp(-hit * 16) * Math.cos(hit * 34) : 0; this.put(grenades, q.x, q.y, q.z, 0, q.turn, 0, 1 + 0.16 * w, 1 - 0.24 * w);
         if (l.at > 0 && hit < 0.1 && !this.landed.has(i)) { this.landed.add(i); for (let k = 0; k < 6; k++) { const a = (k + chance(i + k)) * 1.05; this.sparks.add({ x: q.x + 0.35 * Math.cos(a), y: 0.55, z: q.z + 0.35 * Math.sin(a), vx: 2.6 * Math.cos(a), vy: 2 + 2 * chance(k + i * 3), vz: 2.6 * Math.sin(a), life: 0.3 + 0.2 * chance(k), size: 1 }); } }
       } else if (l.holds === 'junk') { this.put(odds[l.what % ODDS], q.x, q.y, q.z, 0, l.what % ODDS ? q.turn + 0.4 : 0.5, 0.05 * Math.sin(t * 9 + i)); if (s < MOUTH) this.put(this.crosses, q.x, q.y + 1.95 + 0.06 * Math.sin(t * 7), q.z, -PITCH); }
       else if (l.holds === 'dud') this.put(duds, q.x, q.y, q.z, 0, q.turn + i); // nothing points at it: you have to see it
-      if (l.holds !== 'grenade' && s < MOUTH + 6 && (l.holds !== 'dud' || s > MOUTH - 2.6)) { // it says that somebody has to do something about it
+      if (l.holds !== 'good' && s < MOUTH + 6 && (l.holds !== 'dud' || s > MOUTH - 2.6)) { // it says that somebody has to do something about it
         const near = Math.max(0, Math.min(1, (s - MOUTH + 3.4) / 2.2)), beat = near > 0 ? 0.7 + 0.5 * Math.sin(t * 22) : 0.85 + 0.15 * Math.sin(t * 6 - i), hot = l.holds !== null || near > 0.4 || s > MOUTH;
         this.put(lights, q.x, q.y, q.z); lights.setColorAt(lights.count - 1, this.tint.copy(hot ? RED : EMPTY).multiplyScalar(s > MOUTH ? 0.7 : beat));
       }
@@ -308,11 +309,11 @@ export class Depot {
   private poseToss(o: Toss, t: number): void {
     const a = t - o.at; if (a > 0.7) return;
     const q = route(o.s), side = q.x < 0.2 ? -1 : 1, vx = side * (11 + 3 * chance(o.link)), vz = 1.5 * chance(o.link + 1);
-    this.put(o.what === 'grenade' ? this.grenades : o.what === 'dud' ? this.duds : this.odds[o.what % ODDS], q.x + vx * a, 0.3 + 7 * a - 9 * a * a, q.z + vz * a, a * 15, q.turn, side * a * -11);
+    this.put(o.what === 'good' ? this.grenades : o.what === 'dud' ? this.duds : this.odds[o.what % ODDS], q.x + vx * a, 0.3 + 7 * a - 9 * a * a, q.z + vz * a, a * 15, q.turn, side * a * -11);
   }
 
   private poseCrew(run: FeedRun, t: number, step: number): void {
-    const { person: p, face, body } = this.crew, over = run.called, v = Math.min(1, run.speed / 3.8), good = run.grenades === run.total;
+    const { person: p, face, body } = this.crew, over = run.called, v = Math.min(1, run.speed / 3.8), good = run.loaded === run.total;
     this.turned += run.speed * step * 2.4; this.crank.rotation.z = this.turned;
     this.dial += ((over > 0 ? -0.22 : run.gear + (run.open ? 0 : -0.22)) - this.dial) * Math.min(1, step * 6);
     this.needle.rotation.z = 0.98 - this.dial * 0.98 + (run.open && run.gear === 2 ? 0.05 * Math.sin(t * 47) : 0);
@@ -334,9 +335,9 @@ export class Depot {
   }
 }
 
-const board = (c: HTMLCanvasElement): T.CanvasTexture => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const board = (c: HTMLCanvasElement): T.CanvasTexture => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 /** The same as `drum`, for a shape that is written down from the top to the bottom. */
-const down = (p: [number, number][], n: number) => drum([...p].reverse(), n);
+export const down = (p: [number, number][], n: number) => drum([...p].reverse(), n);
 const lean = (g: T.BufferGeometry, a: number) => g.rotateZ(a);
 /** One grenade, nose up: a brass case, an olive body, and a gold nose. */
 function grenade(): T.BufferGeometry {
