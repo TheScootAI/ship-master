@@ -34,7 +34,7 @@ import { Bay } from './bay';
 import { Battlefield } from './battlefield';
 import { BridgeScene, LEDGE, TURN_SECONDS, type ViewRect } from './bridge';
 import { clear } from './clear';
-import { contacts, graded, grounded, openness, rafters } from './contact';
+import { contacts, graded, grounded, mirrored, openness, polish, rafters } from './contact';
 import { once } from './target';
 import { Cutaway } from './cutaway';
 import { Hall } from './hall';
@@ -78,35 +78,35 @@ const WHERE: Record<string, Place[]> = {
 const spotOf = (place: Exclude<Place, 'drop'>) => (place === 'heat' || place === 'daylight' ? 'field' : place);
 export const placesFor = (minigame: string): Place[] => WHERE[minigame] ?? ['heat'];
 
-/** The places besides the bridge and the ground: how each is built, and how much its lamps glow. Nothing is built before somebody goes there. */
+/** The places besides the bridge and the ground: how each is built, how much its lamps glow, and how polished its floor is: 0 where you don't see one, or where nothing would show in it. Nothing is built before somebody goes there. */
 const ROOMS = {
-  bay: [() => new Bay(), 0.28],
-  hall: [() => new Hall(), 0.28],
-  range: [() => new Range(), 0.34],
-  hangar: [() => new Hangar(), 0.28],
-  workshop: [() => new Workshop(), 0.42],
-  silo: [() => new Silo(), 0.3],
-  vat: [() => new Vat(), 0.26],
-  packing: [() => new Packing(), 0.3],
-  gym: [() => new Gym(), 0.36],
-  den: [() => new Den(), 0.36],
-  race: [() => new Raceway(), 0.34],
-  office: [() => new Office(), 0.36],
-  stash: [() => new SmokeRoom(), 0.34],
-  airshow: [() => new Airshow(), 0.3],
-  armory: [() => new Armory(), 0.36],
-  lab: [() => new Lab(), 0.4],
-  gallery: [() => new Gallery(), 0.34],
-  well: [() => new Well(), 0.34],
-  magazine: [() => new RocketRoom(), 0.34],
-  depot: [() => new Depot(), 0.34],
-  gunbench: [() => new GunBench(), 0.3],
-  lift: [() => new Homecoming(), 0.26],
-  yard: [() => new Yard(), 0.34],
-  space: [() => new Farewell(), 0.36],
-  rotunda: [() => new Rotunda(), 0.34],
-  frank: [() => new Cutaway(), 0],
-} satisfies Record<string, [() => unknown, number]>;
+  bay: [() => new Bay(), 0.28, 0],
+  hall: [() => new Hall(), 0.28, 1],
+  range: [() => new Range(), 0.34, 1],
+  hangar: [() => new Hangar(), 0.28, 1],
+  workshop: [() => new Workshop(), 0.42, 0],
+  silo: [() => new Silo(), 0.3, 1],
+  vat: [() => new Vat(), 0.26, 0],
+  packing: [() => new Packing(), 0.3, 1],
+  gym: [() => new Gym(), 0.36, 1],
+  den: [() => new Den(), 0.36, 1],
+  race: [() => new Raceway(), 0.34, 0],
+  office: [() => new Office(), 0.36, 0],
+  stash: [() => new SmokeRoom(), 0.34, 0.55],
+  airshow: [() => new Airshow(), 0.3, 0],
+  armory: [() => new Armory(), 0.36, 0],
+  lab: [() => new Lab(), 0.4, 1],
+  gallery: [() => new Gallery(), 0.34, 1],
+  well: [() => new Well(), 0.34, 1],
+  magazine: [() => new RocketRoom(), 0.34, 1],
+  depot: [() => new Depot(), 0.34, 0],
+  gunbench: [() => new GunBench(), 0.3, 0],
+  lift: [() => new Homecoming(), 0.26, 0],
+  yard: [() => new Yard(), 0.34, 1],
+  space: [() => new Farewell(), 0.36, 0],
+  rotunda: [() => new Rotunda(), 0.34, 1],
+  frank: [() => new Cutaway(), 0, 0],
+} satisfies Record<string, [() => unknown, number, number]>;
 type Rooms = typeof ROOMS;
 type Room = keyof Rooms;
 interface Picture { setSize(w: number, h: number): void; dispose(): void }
@@ -298,12 +298,16 @@ export class Stage {
 
   private shoot(scene: T.Scene, camera: T.Camera) { const p = pass(scene, camera); once(p.renderTarget); this.passes.set(scene, p); this.making.push(p); return p.getTextureNode('output'); }
   /** Contact shadows for a picture that `shoot` takes. */
-  private open(scene: T.Scene, camera: T.PerspectiveCamera, reach?: number) { const from = this.passes.get(scene)!; from.renderTarget.storeMultisampledDepthBuffer = true; const both = openness(from.getTextureNode('depth'), camera, reach); this.making.push(...both); this.soft.push(...(both as never[])); if (!this.rich) this.lighter(); return both[1]; }
+  private open(scene: T.Scene, camera: T.PerspectiveCamera, reach?: number) { const from = this.passes.get(scene)!; from.renderTarget.storeMultisampledDepthBuffer = true; const both = openness(from.getTextureNode('depth'), camera, reach); this.making.push(...both); this.soft.push(...(both as never[])); if (!contacts.value) for (const o of both as never as { autoUpdate: boolean }[]) o.autoUpdate = false; return both[1]; }
   private soft: { autoUpdate: boolean }[] = [];
   /** Whether there is still something to leave out before the picture has to get coarser. */
-  get rich(): boolean { return contacts.value > 0; }
-  /** Leaves out what costs most and is missed least: the contact shadows. */
-  lighter(): void { contacts.value = 0; for (const o of this.soft) o.autoUpdate = false; }
+  get rich(): boolean { return contacts.value > 0 || polish.value > 0; }
+  /** Leaves out what costs most and is missed least: first what the floors reflect, then the contact shadows. */
+  lighter(): void {
+    if (polish.value) { polish.value = 0; for (const o of this.floors) o.autoUpdate = false; return; }
+    contacts.value = 0; for (const o of this.soft) o.autoUpdate = false;
+  }
+  private floors: { autoUpdate: boolean }[] = [];
   private bloom(...of: Parameters<typeof bloom>) { const b = bloom(...of); this.making.push(b); return b; }
   private film(output: T.Node): T.RenderPipeline { const v = new T.RenderPipeline(this.renderer, output); this.pictures.set(v, this.making); this.making = []; return v; }
 
@@ -362,13 +366,13 @@ export class Stage {
     if (one) { if (this.latest !== name) { this.standing.delete(name); this.standing.set(name, one); } } // to the end of the line
     else {
       for (const old of [...this.standing.keys()]) if (this.standing.size >= STANDING && old !== this.place && old !== this.early?.place) this.pullDown(old);
-      const [build, glow] = ROOMS[name], room = build();
+      const [build, glow, gloss] = ROOMS[name], room = build();
       if (this.margins.has(name)) (room as { clear: unknown }).clear = this.margins.get(name);
       let view: T.RenderPipeline;
       if (room instanceof Cutaway) {
         const both = texture(room.picture.texture); this.making.push(room.picture);
         view = this.film(vec4(both.rgb.add(this.bloom(both, 0.3, 0.45, 1.15).rgb), 1));
-      } else view = this.film(vec4(this.indoors(room.scene, room.camera, glow), 1));
+      } else view = this.film(vec4(this.indoors(room.scene, room.camera, glow, gloss), 1));
       this.standing.set(name, one = { room, view });
     }
     this.latest = name;
@@ -401,15 +405,18 @@ export class Stage {
     const pictures = this.pictures.get(view) ?? [];
     for (const p of pictures) p.dispose();
     this.soft = this.soft.filter((o) => !pictures.includes(o as never));
+    this.floors = this.floors.filter((o) => !pictures.includes(o as never));
     this.pictures.delete(view);
     for (const scene of scenes) this.passes.delete(scene);
     view.dispose();
   }
   /** The look of every place inside the ship. */
-  private indoors(scene: T.Scene, camera: T.PerspectiveCamera, glow: number): T.Node<'vec3'> {
+  private indoors(scene: T.Scene, camera: T.PerspectiveCamera, glow: number, gloss = 0): T.Node<'vec3'> {
     scene.traverse((o) => { if (o instanceof T.DirectionalLight && o.castShadow) rafters(o); });
-    const bench = this.shoot(scene, camera), open = this.open(scene, camera), shine = this.bloom(bench, glow, 0.45, 1.1); // not made inside Fn: that runs later, and `film` would miss it
-    return Fn(() => graded(grounded(bench.rgb as never, open)).add(shine.rgb.mul(this.settled.mul(0.7).add(0.3))).mul(mix(float(1), float(1).sub(screenUV.sub(0.5).length().pow(3).mul(1.25)).clamp(0.25, 1), this.settled)))() as unknown as T.Node<'vec3'>;
+    const bench = this.shoot(scene, camera), open = this.open(scene, camera), shine = this.bloom(bench, glow, 0.45, 1.1), floor = gloss && polish.value ? mirrored(bench, this.passes.get(scene)!.getTextureNode('depth'), camera) : null; // not made inside Fn: that runs later, and `film` would miss it
+    if (floor) { this.making.push(...(floor.maps as never[])); this.floors.push(...(floor.maps as never[])); }
+    const lit = () => { const g = grounded(bench.rgb as never, open); return floor ? floor.lay(g, gloss) : g; };
+    return Fn(() => graded(lit()).add(shine.rgb.mul(this.settled.mul(0.7).add(0.3))).mul(mix(float(1), float(1).sub(screenUV.sub(0.5).length().pow(3).mul(1.25)).clamp(0.25, 1), this.settled)))() as unknown as T.Node<'vec3'>;
   }
 
   resize(w: number, h: number, view: ViewRect, pixelRatio: number): void {

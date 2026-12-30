@@ -92,7 +92,7 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
           const tell = (w: Waiting) => { if (told === w) return; told = w; openAt = now + (w === 'dock' ? 0 : DARK); s.opening = true; onOpening(w); };
           const at = s.bringHome(run, p ? 0 : Math.min(0.1, gap / 1000), still, (told === 'dark' || told === 'night') && now >= openAt, onHeard);
           if (at === 'over') { // too much for this phone? Then a softer picture from here on
-            if (s.cost > 34) s.lighter();
+            if (s.cost > 34) while (s.rich) s.lighter();
             if (s.cost > 34 && ratio > 0.7) { ratio = Math.max(0.7, ratio * Math.sqrt(28 / s.cost)); layout(); }
             s.cost = slow = 0; s.opening = false; told = false; onOpening(false); s.draw(0, still, p, null);
           } else tell(at === 'dock' ? 'dock' : told === 'dock' || told === 'dark' ? 'dark' : 'night');
@@ -107,7 +107,7 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
             openAt = now + 80; // a few frames for the graphics chip between two places
             if (s.prepare(run)) {
               // Too much for this phone? Then a softer picture from the start, because a new size on the way there would stop the camera.
-              if (s.cost > 34) s.lighter();
+              if (s.cost > 34) while (s.rich) s.lighter();
               if (s.cost > 34 && ratio > 0.7) { ratio = Math.max(0.7, ratio * Math.sqrt(28 / s.cost)); layout(); s.draw(0, still, p, null); }
               s.cost = slow = 0;
               s.opening = false; onOpening(false);
