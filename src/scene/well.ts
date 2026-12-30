@@ -45,8 +45,9 @@ export class Well {
   private pod = new T.Group(); private shutter: T.Mesh; private funnel: T.Mesh; private rack: T.InstancedMesh; private lids: T.Mesh[]; private ready = uniform(0);
   private tails!: Record<MortarKind, T.BufferGeometry>;
   private shaft = new Shaft(HOLE, this.kit);
+  private stars: T.Mesh[]; private leaked = 0;
   private flash = new T.PointLight(0xffa040, 0, 14, 1.4);
-  private bolts: Bolt[]; private puffs = new Puffs(70); private bits: Bits; private sparks: Bits;
+  private bolts: Bolt[]; private puffs = new Puffs(130); private bits: Bits; private sparks: Bits;
   private run: CatchRun | null = null; private last = 0; private jolt = 0; private popped = 0; private black = false;
   private done = new Set<string>();
   private lettered = false;
@@ -65,7 +66,7 @@ export class Well {
     const above = new T.PointLight(0xffdfb0, 10, 7, 1.4); above.position.set(-0.4, 7.7, 1.9);
     scene.add(key, key.target, front, cold, above, this.flash);
     this.buildRoom();
-    this.shells = { mortar: this.makeShells('mortar'), emsmortar: this.makeShells('emsmortar') };
+    this.shells = { mortar: this.makeShells('mortar'), emsmortar: this.makeShells('emsmortar'), gasmortar: this.makeShells('gasmortar') };
     this.odds = this.makeOdds();
 
     // Two below in fire helmets, two above, and one with a clipboard who is in charge of all of it.
@@ -81,6 +82,7 @@ export class Well {
     const board = new Batch(); board.add({ hex: 0x6b4a22, rough: 0.8 }, block(0, -0.02, -0.02, 0.24, 0.32, 0.014, 0.004)); board.add({ hex: 0xf2efe2, rough: 0.9 }, block(0, -0.03, -0.031, 0.2, 0.26, 0.006, 0)); board.add({ hex: 0xb9c0c2, rough: 0.3, metal: 0.8 }, block(0, 0.13, -0.034, 0.09, 0.03, 0.014, 0.003));
     const clip = new T.Mesh(board.build(), this.coat); clip.rotation.set(-0.5, Math.PI, 0); clip.position.set(-0.08, 0.02, -0.06); this.boss.person.grip.add(clip);
 
+    this.stars = this.catchers.map(() => this.makeStars());
     this.sheet = this.makeSheet();
     for (let i = 0; i < 6; i++) this.marks.push(this.makeMark());
     ({ shutter: this.shutter, funnel: this.funnel, rack: this.rack, lids: this.lids } = this.makePod());
@@ -93,10 +95,12 @@ export class Well {
 
   /** A shell for a mortar, nose up: a fat drop with fins. */
   private makeShells(kind: MortarKind): T.Mesh[] {
-    const b = new Batch(), ems = kind === 'emsmortar', body = ems ? 0xaeb9c4 : 0x9a9a55;
+    const b = new Batch(), ems = kind === 'emsmortar', gas = kind === 'gasmortar', body = ems ? 0xaeb9c4 : gas ? 0x3c4a2c : 0x9a9a55;
     b.add({ hex: body, rough: 0.38, metal: 0.25 }, drum([[0.05, -0.2], [0.1, -0.14], [0.142, -0.02], [0.15, 0.08], [0.138, 0.18], [0.105, 0.28]], 24));
-    b.add({ hex: ems ? 0x2a6bd0 : 0xc93a16, rough: 0.35, metal: 0.2 }, drum([[0.106, 0.278], [0.075, 0.345], [0.045, 0.375], [0.045, 0.41], [0, 0.415]], 24));
+    b.add({ hex: ems ? 0x2a6bd0 : gas ? 0xc4d62a : 0xc93a16, rough: 0.35, metal: 0.2 }, drum([[0.106, 0.278], [0.075, 0.345], [0.045, 0.375], [0.045, 0.41], [0, 0.415]], 24));
     if (ems) b.add({ hex: 0x5fd0ff, glow: 5 }, drum([[0.143, -0.02], [0.156, -0.01], [0.156, 0.03], [0.15, 0.045]], 24), drum([[0.146, 0.13], [0.152, 0.14], [0.147, 0.17], [0.139, 0.175]], 24));
+    // Gas sloshes behind a round window, and the valve on top of it does not quite close.
+    else if (gas) { b.add({ hex: 0x9dff2a, glow: 2.6 }, drum([[0.139, -0.03], [0.149, -0.02], [0.153, 0.06], [0.152, 0.1], [0.142, 0.11]], 24)); b.add({ hex: 0xc4d62a, rough: 0.45 }, drum([[0.144, 0.15], [0.149, 0.155], [0.14, 0.205], [0.13, 0.21]], 24)); b.add({ hex: 0x20262a, rough: 0.5, metal: 0.4 }, ...Array.from({ length: 6 }, (_, i) => block(0.15, 0.04, 0, 0.014, 0.16, 0.034, 0.004).rotateY((i / 6) * Math.PI * 2))); }
     else b.add({ hex: 0xf0c020, rough: 0.5 }, drum([[0.144, 0.13], [0.15, 0.14], [0.143, 0.19], [0.134, 0.195]], 24), drum([[0.147, -0.01], [0.153, 0], [0.155, 0.03], [0.15, 0.04]], 24));
     b.add({ hex: 0x4a5054, rough: 0.4, metal: 0.7 }, drum([[0, -0.36], [0.036, -0.36], [0.036, -0.17], [0.06, -0.17]], 14), ...Array.from({ length: 6 }, (_, i) => block(0.075, -0.295, 0, 0.085, 0.12, 0.012, 0.002).rotateY((i / 6) * Math.PI * 2)), drum([[0.116, -0.35], [0.122, -0.35], [0.122, -0.24], [0.116, -0.24], [0.116, -0.35]], 24));
     const g = b.build();
@@ -110,6 +114,13 @@ export class Well {
     duck.add({ hex: 0xffc917, rough: 0.3, metal: 0 }, ball(0.21, 0, -0.08, 0, 1.2, 0.82, 0.95, 24), ball(0.145, 0.13, 0.14, 0, 1, 1, 1, 22), ball(0.1, -0.23, 0.02, 0, 1.1, 0.8, 0.8), ball(0.11, -0.03, -0.05, 0.16, 1.4, 0.8, 0.5), ball(0.11, -0.03, -0.05, -0.16, 1.4, 0.8, 0.5)); duck.add({ hex: 0xf06a10, rough: 0.35, metal: 0 }, ball(0.06, 0.28, 0.12, 0, 1.3, 0.45, 1.1)); duck.add({ hex: 0x14110c, rough: 0.2 }, ball(0.024, 0.21, 0.19, 0.095), ball(0.024, 0.21, 0.19, -0.095));
     plant.add({ hex: 0xb4562c, rough: 0.8, metal: 0 }, drum([[0, -0.28], [0.12, -0.28], [0.165, -0.04], [0.185, -0.04], [0.185, 0.02], [0.15, 0.02], [0, 0]], 22)); plant.add({ hex: 0x2f7a2a, rough: 0.7, metal: 0 }, ...Array.from({ length: 11 }, (_, i) => bare(new T.SphereGeometry(0.1, 8, 6)).scale(0.42, 2, 0.16).translate(0, 0.19, 0).rotateZ(0.25 + 0.75 * chance(i)).rotateY(i * 2.4)));
     return [boot, duck, plant].map((b) => { const m = new T.Mesh(b.build(), this.coat); m.castShadow = true; m.visible = false; this.scene.add(m); return m; });
+  }
+
+  /** What goes round the head of somebody who is dizzy. */
+  private makeStars(): T.Mesh {
+    const star = new T.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.026 : 0.06, a = (i / 10) * Math.PI * 2 + Math.PI / 2; star[i ? 'lineTo' : 'moveTo'](r * Math.cos(a), r * Math.sin(a)); } star.closePath();
+    const b = new Batch(); b.add({ hex: 0xffd83a, glow: 1.6 }, ...Array.from({ length: 5 }, (_, i) => bare(new T.ExtrudeGeometry(star, { depth: 0.016, bevelEnabled: false })).translate(0, 0, 0.29).rotateY((i / 5) * Math.PI * 2)));
+    const m = new T.Mesh(b.build(), this.coat); m.visible = false; this.scene.add(m); return m;
   }
 
   private makeSheet(): T.Mesh {
@@ -151,7 +162,7 @@ export class Well {
     });
     // What is in it so far: their tails, in rows of four.
     const tails = (hex: number, ring: number) => { const round = new Batch(); round.add({ hex, rough: 0.4, metal: 0.2 }, bare(new T.CylinderGeometry(0.096, 0.096, 0.1, 20).rotateX(Math.PI / 2))); round.add({ hex: ring, glow: 0.5 }, bare(new T.TorusGeometry(0.088, 0.012, 6, 22)).translate(0, 0, 0.05)); round.add({ hex: 0xd8dcd6, rough: 0.3, metal: 0.8 }, bare(new T.CylinderGeometry(0.03, 0.03, 0.05, 10).rotateX(Math.PI / 2)).translate(0, 0, 0.05), block(0, 0, 0.05, 0.15, 0.012, 0.03, 0), block(0, 0, 0.05, 0.012, 0.15, 0.03, 0)); return round.build(); };
-    this.tails = { mortar: tails(0x9a9a55, 0xf0c020), emsmortar: tails(0xaeb9c4, 0x3fb8ff) };
+    this.tails = { mortar: tails(0x9a9a55, 0xf0c020), emsmortar: tails(0xaeb9c4, 0x3fb8ff), gasmortar: tails(0x4c5e36, 0xa6f02a) };
     const rack = new T.InstancedMesh(this.tails.mortar, this.coat, SLOTS); rack.count = 0; rack.frustumCulled = false; pod.add(rack);
     const lamp = new T.MeshBasicNodeMaterial(); lamp.colorNode = mix(vec3(1.6, 0.6, 0.08), vec3(0.3, 2.6, 0.4), this.ready); const l = new T.Mesh(mergeLamps(), lamp); pod.add(l);
     pod.position.set(POD.x, 0, POD_Z); this.scene.add(pod);
@@ -219,7 +230,7 @@ export class Well {
     const t = run.time;
     if (run !== this.run) {
       this.run = run; this.rack.geometry = this.tails[run.what]; this.lids.forEach((l, i) => { l.visible = i > 0 && i === SHELVES - run.shelves; }); this.last = t; this.done.clear(); this.jolt = this.popped = 0; this.puffs.clear(); this.bits.clear(); this.sparks.clear(); this.flash.intensity = 0; this.black = false;
-      for (const o of [...this.shells.mortar, ...this.shells.emsmortar, ...this.odds]) o.visible = false;
+      for (const o of [...this.shells.mortar, ...this.shells.emsmortar, ...this.shells.gasmortar, ...this.odds]) o.visible = false;
       for (const b of this.bolts) b.stop(); for (const c of this.catchers) c.person.soot(false); this.boss.person.soot(false);
     }
     const step = Math.min(0.1, Math.max(0, t - this.last)); this.last = t;
@@ -231,6 +242,7 @@ export class Well {
     this.poseChief(run, t, still);
     this.poseThings(run, t, still);
     this.poseMarks(run, t);
+    this.poseFumes(run, t, step, still);
     this.flash.intensity *= Math.exp(-step * 9); this.jolt *= Math.exp(-step * 8);
     for (const b of this.bolts) b.update(t);
     this.puffs.update(step); this.bits.update(step, 9, 0.03); this.sparks.update(step, 7, 0.02);
@@ -263,7 +275,12 @@ export class Well {
     const pace = Math.min(1, Math.abs(run.vx) / 4.5); one.phase += run.vx * step * 3.1 * -s; // one of them always runs backward
     const dipped = t - run.dip.at, dip = Math.max(0.7 * run.dip.hard * Math.exp(-dipped * 7) * Math.min(1, dipped * 25), hurt?.by === 'clonk' && on ? 1 : 0);
     p.hold(one.phase, pace, dip, hurt?.by === 'clonk' && on ? -0.35 : high); if (!pace) p.head.rotation.y = 0.05 * Math.sin(t * 1.7 + i);
-    face.set(hurt?.by === 'clonk' && on ? 0.15 : 0.25 + 0.5 * +(!!next && next.leg.lands - t < 0.5), hurt ? 1 : 0.5, hurt?.by === 'clonk' && on ? 1 : 0);
+    face.set(hurt?.by === 'clonk' && on ? 0.15 : 0.25 + 0.5 * +(!!next && next.leg.lands - t < 0.5), hurt ? 1 : 0.5, hurt?.by === 'clonk' && on ? 1 : 0); face.look(0, 0);
+    if (hurt?.by === 'gas' && on) { const c = still ? 0.6 : Math.abs(Math.sin(since * 11 + i)); p.cough(c, smooth(0, 0.08, since) * (1 - smooth(hurt.until - 0.18, hurt.until, t))); face.set(0.35 + 0.6 * c, 1, 1); return; }
+    const k = this.fog(run, t); if (k > 0) {
+      const w = still ? 0.6 : Math.sin(t * 4.2 + i * 1.9), v = still ? 0.4 : Math.cos(t * 3.1 + i * 2.3); p.reel(k, w, v); body.position.z += 0.07 * k * v; body.rotation.z = 0.05 * k * w;
+      face.set(0.45 + 0.25 * v, 0.6, 0.25 * k); face.look(0.4 * k * w, 0.3 * k * v);
+    }
   }
 
   private poseSheet(run: CatchRun, t: number, still: boolean): void {
@@ -324,7 +341,7 @@ export class Well {
       o.position.set(at.x, at.y, AT + (POD_Z + 0.18 - AT) * toPod);
       if (!q.bounces) { const free = smooth(0, 0.16, s); if (free < 1) o.position.lerp(this.throwers[q.by].person.hand(1, palm).add(new T.Vector3(0, 0.12, 0)), 1 - free); o.position.z += (EDGE + 0.3 - AT) * (1 - smooth(0, 0.5, s)) * free; }
       if (q.kind === 'junk') o.rotation.set(0.3, spin * 0.3, spin); else o.rotation.set(0, spin * 0.5, -Math.atan2(leg.vx * 2.6, vy)); // nose first, both ways
-      const turned = t - run.dip.at; if (q.bounces && turned < 0.12 && this.once(`hit${q.id}.${q.bounces}`)) { const swish = leg.goal === 'pod' && leg.vy > 8; if (run.what === 'emsmortar') this.bolts[4].strike(new T.Vector3(at.x, SHEET_UP, AT + 0.3), new T.Vector3(at.x + 0.5, SHEET_UP + 0.5, AT + 0.3), t, 0.12, { thick: 0.4, twigs: 0 }); for (let i = 0; i < (swish ? 14 : 5); i++) this.sparks.add({ x: at.x + (chance(i) - 0.5) * 0.4, y: SHEET_UP, z: AT + 0.1, vx: (chance(i + 3) - 0.5) * 4, vy: 1.5 + 3 * chance(i + 5), vz: chance(i + 8), life: 0.45, size: swish ? 1.2 : 0.7 }); }
+      const turned = t - run.dip.at; if (q.bounces && turned < 0.12 && this.once(`hit${q.id}.${q.bounces}`)) { const swish = leg.goal === 'pod' && leg.vy > 8; if (run.what === 'emsmortar') this.bolts[4].strike(new T.Vector3(at.x, SHEET_UP, AT + 0.3), new T.Vector3(at.x + 0.5, SHEET_UP + 0.5, AT + 0.3), t, 0.12, { thick: 0.4, twigs: 0 }); if (run.what === 'gasmortar') for (let i = 0; i < 4; i++) this.cloud(at.x + (chance(i) - 0.5) * 0.3, SHEET_UP + 0.15, AT + 0.1, (chance(i + 2) - 0.5) * 1.6, 0.5, 0.3 + 0.2 * chance(i), 0.7, 0.45); for (let i = 0; i < (swish ? 14 : 5); i++) this.sparks.add({ x: at.x + (chance(i) - 0.5) * 0.4, y: SHEET_UP, z: AT + 0.1, vx: (chance(i + 3) - 0.5) * 4, vy: 1.5 + 3 * chance(i + 5), vz: chance(i + 8), life: 0.45, size: swish ? 1.2 : 0.7 }); }
     }
     for (const o of [...pool, ...this.odds]) if (!used.has(o)) o.visible = false;
   }
@@ -338,11 +355,25 @@ export class Well {
       for (let i = 0; i < 26; i++) this.puffs.add(x + (chance(i) - 0.5) * 1.1, 0.3 + chance(i + 7) * 1.2, AT + 0.5 * chance(i + 1), (chance(i + 2) - 0.5) * 5, 1 + 2.4 * chance(i + 5), 1.1 + chance(i) * 1.1, 1.1 + 0.8 * chance(i + 3), i < 9 ? [1.5, 0.62, 0.14, 0.85] : [0.16, 0.155, 0.15, 0.72]);
       for (let i = 0; i < 18; i++) this.bits.add({ x, y: 0.4, z: AT, vx: (chance(i) - 0.5) * 8, vy: 3 + 4 * chance(i + 3), vz: 3 * chance(i + 5), life: 2.2, size: 0.6 + chance(i + 9), spin: 9 });
       for (let i = 0; i < 26; i++) this.sparks.add({ x, y: 0.5, z: AT + 0.3, vx: (chance(i + 1) - 0.5) * 9, vy: 2 + 5 * chance(i + 4), vz: 2 * chance(i + 6), life: 0.7 + 0.5 * chance(i), size: 1.5 });
+    } else if (here === 'gas') {
+      this.flash.color.setHex(0xa6ff3a); this.flash.position.set(x, 1.2, AT - 0.5); this.flash.intensity = 34;
+      for (let i = 0; i < 34; i++) this.cloud(x + (chance(i) - 0.5) * 0.7, 0.25 + 1.3 * chance(i + 7), AT - 0.3 + 0.9 * chance(i + 1), (chance(i + 2) - 0.5) * 7, 0.7 + 1.8 * chance(i + 5), 0.8 + 0.9 * chance(i), 1.5 + 1.3 * chance(i + 3), 0.62);
     } else if (here === 'zap') {
       this.jolt = 1.4; this.flash.color.setHex(0x66b8ff); this.flash.position.set(x, 1.5, AT - 0.7); this.flash.intensity = 170;
       for (let i = 0; i < 20; i++) this.sparks.add({ x, y: 0.3, z: AT + 0.3, vx: (chance(i + 1) - 0.5) * 7, vy: 1.5 + 4 * chance(i + 4), vz: 2 * chance(i + 6), life: 0.6, size: 1.1 });
     }
   }
+
+  /** How dizzy they are, 0 to 1. */
+  private fog(run: CatchRun, t: number): number { const { fumes: f } = run; return f ? smooth(f.at, f.at + 0.25, t) * (1 - smooth(f.until - 0.15, f.until + 0.25, t)) : 0; }
+  /** The gas hangs around them for as long as it lasts, and stars go round their heads. */
+  private poseFumes(run: CatchRun, t: number, step: number, still: boolean): void {
+    const k = this.fog(run, t), at = new T.Vector3();
+    this.stars.forEach((s, i) => { s.visible = k > 0.02; if (!s.visible) return; this.catchers[i].person.head.getWorldPosition(at); s.position.set(at.x, at.y + 0.36, at.z); s.rotation.set(0.22, still ? 0.5 : t * 4.4 * (i ? -1 : 1), 0.12 * (i ? 1 : -1)); s.scale.setScalar(1.3 * k); });
+    const { fumes: f } = run; if (!f || t > f.until - 0.7) return;
+    for (this.leaked += step * 15; this.leaked >= 1; this.leaked--) { const n = Math.floor(t * 60) + this.leaked * 7, side = chance(n) - 0.5; this.cloud(run.x + side * 2.9, 0.25 + 1.1 * chance(n + 3), AT + (chance(n + 5) - 0.6) * 0.9, side * 0.6, 0.2 + 0.4 * chance(n + 9), 0.75 + 0.5 * chance(n + 11), 1.5, 0.3); }
+  }
+  private cloud(x: number, y: number, z: number, vx: number, vy: number, size: number, life: number, thick: number): void { this.puffs.add(x, y, z, vx, vy, size, life, [0.42, 0.68, 0.07, thick]); }
 
   private poseMarks(run: CatchRun, t: number): void {
     // Current through both of them, for as long as it lasts.
@@ -361,7 +392,7 @@ export class Well {
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
-    const all = [this.shells.mortar[0], this.shells.emsmortar[0], ...this.odds, ...this.marks.map((m) => m.mesh)]; for (const o of all) o.visible = true;
+    const all = [this.shells.mortar[0], this.shells.emsmortar[0], this.shells.gasmortar[0], ...this.stars, ...this.odds, ...this.marks.map((m) => m.mesh)]; for (const o of all) o.visible = true;
     this.shutter.visible = true; this.rack.count = 1; this.shaft.show(); this.puffs.add(0, 1, 0, 0, 0, 1, 1, [0.5, 0.5, 0.5, 0.5]); this.puffs.update(0.01);
     for (const b of this.bolts) b.strike(new T.Vector3(-1, 1, 1), new T.Vector3(1, 1, 1), 0, 1); this.run = null;
     queueMicrotask(() => { for (const o of all) o.visible = false; for (const b of this.bolts) b.stop(); });

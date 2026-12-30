@@ -1,7 +1,7 @@
 import { CATCH, SHARED, UNTIMED, type DifficultyId, type MortarKind } from './config';
 import { Rng } from './rng';
 
-export type CatchEvent = 'shell-throw' | 'junk-throw' | 'shell-bounce' | 'shell-swish' | 'shell-corner' | 'shell-in' | 'shell-clonk' | 'shell-bang' | 'shell-zap' | 'junk-in' | 'junk-floor' | 'crew-up' | 'sheet-last' | 'chief-leans' | 'chief-falls' | 'chief-saved' | 'chief-splat' | 'sheet-told' | 'mortar-away';
+export type CatchEvent = 'shell-throw' | 'junk-throw' | 'shell-bounce' | 'shell-swish' | 'shell-corner' | 'shell-in' | 'shell-clonk' | 'shell-bang' | 'shell-zap' | 'shell-gas' | 'gas-gone' | 'junk-in' | 'junk-floor' | 'crew-up' | 'sheet-last' | 'chief-leans' | 'chief-falls' | 'chief-saved' | 'chief-splat' | 'sheet-told' | 'mortar-away';
 
 /** One way through the air, from where it was let go to where it meets the sheet or the pod. Meters: x to the right, y up. */
 export interface Leg { at: number; lands: number; x: number; y: number; vx: number; vy: number; to: number; /** Where it is going. */ goal: 'sheet' | 'pod' | 'top' }
@@ -52,7 +52,11 @@ export const REACH = [-1.95, 0.85], GOOD = 0.42, CORNER = 0.68;
 export const ABREAST = 4, SHELVES = 4;
 /** Every so many shells on the floor, one of them goes off. */
 export const LUCK = 3;
-const DUCKS = 0.55, FLAT = 1.35, STIFF = 1.5; // seconds: a clonk, a bang, and a shock
+const DUCKS = 0.55, FLAT = 1.35, STIFF = 1.5, COUGHS = 0.6; // seconds: a clonk, a bang, a shock, and a lungful
+/** How long gas mixes them up once they have coughed, in seconds. */
+export const MUDDLED = 3;
+/** The other way around, as seen by somebody full of gas. */
+export const mirrored = (x: number): number => REACH[0] + REACH[1] - x;
 const HOP = 4.5, SHORT = 4.1, HIGH = 5.5, LOW = 2.7; // how high it goes to the next spot, into the pod from close by, into the pod in one go, and off a corner
 const LEANS = 1.7; // seconds the chief looks over the edge before there is too much of him over it
 const LEAVES = 1.7, TOLD = 2.6, OVER = 5; // seconds after the end until the pod goes, until it says how it went, and until it is all over
@@ -80,7 +84,9 @@ export class CatchRun {
   x = -1.17; vx = 0; target = -1.17;
   things: Thing[] = [];
   /** What happened to the two below, and until when they cannot walk. */
-  hurt: { by: 'clonk' | 'bang' | 'zap'; at: number; until: number } | null = null;
+  hurt: { by: 'clonk' | 'bang' | 'zap' | 'gas'; at: number; until: number } | null = null;
+  /** Gas in their heads: from when until when left is right to them. */
+  fumes: { at: number; until: number } | null = null;
   shells = 0; dropped = 0; junk = 0; swishes = 0;
   /** When the sheet was last hit, where on it, and how hard. */
   dip = { at: -9, off: 0, hard: 0 };
@@ -92,6 +98,8 @@ export class CatchRun {
   doneAt = Infinity;
   /** Arrow keys that are held. */
   push = 0;
+  /** Where the finger was last, or nothing if it is the keys. */
+  private finger: number | null = null;
   private nextAt = 1.1;
   private nextId = 0;
   private junkAt: number[];
@@ -115,6 +123,8 @@ export class CatchRun {
   get shelves(): number { return Math.ceil(this.total / ABREAST); }
   get secondsLeft(): number { return this.timed ? Math.max(0, Math.min(this.seconds, OPENS + this.seconds - Math.min(this.time, this.fullAt))) : Infinity; }
   get stunned(): boolean { return !!this.hurt && this.time < this.hurt.until; }
+  /** Full of gas: they carry the sheet the wrong way. */
+  get muddled(): boolean { return !!this.fumes && this.time >= this.fumes.at && this.time < this.fumes.until; }
   /** After a bang nobody holds the sheet. Anything else they do with it in their hands. */
   get holding(): boolean { return !(this.stunned && this.hurt!.by === 'bang'); }
   /** What is in the air, or about to be. */
@@ -136,8 +146,8 @@ export class CatchRun {
     return { x: leg.x + leg.vx * s, y: Math.max(FLOOR, leg.y + leg.vy * s - (this.rules.g * s * s) / 2) };
   }
 
-  /** Bring the middle of the sheet here. */
-  aim(x: number): void { this.target = Math.max(REACH[0], Math.min(REACH[1], x)); }
+  /** Bring the middle of the sheet here. With gas in their heads they go to the other side. */
+  aim(x: number): void { this.finger = Math.max(REACH[0], Math.min(REACH[1], x)); this.target = this.muddled ? mirrored(this.finger) : this.finger; }
 
   /** One fixed tick. Returns what happened in it. */
   step(): CatchEvent[] {
@@ -145,7 +155,9 @@ export class CatchRun {
     this.time += dt;
     const { time: t } = this, passed = (at: number) => was < at && t >= at;
     if (this.hurt && passed(this.hurt.until)) this.events.push('crew-up');
-    if (this.push) this.aim(this.target + this.push * dt * rules.speed);
+    if (this.fumes && passed(this.fumes.until)) this.events.push('gas-gone');
+    if (this.fumes && this.finger !== null && (passed(this.hurt!.until) || passed(this.fumes.until))) this.aim(this.finger); // the finger is still where it was, and they are not
+    if (this.push) { this.finger = null; this.target = Math.max(REACH[0], Math.min(REACH[1], this.target + (this.muddled ? -1 : 1) * this.push * dt * rules.speed)); }
     if (this.stunned || !this.open) { this.vx = 0; if (this.stunned) this.target = this.x; } else {
       const want = Math.max(-rules.speed, Math.min(rules.speed, (this.target - this.x) * 16));
       this.vx += (want - this.vx) * Math.min(1, dt * 22); this.x = Math.max(REACH[0], Math.min(REACH[1], this.x + this.vx * dt));
@@ -158,7 +170,7 @@ export class CatchRun {
     }
     if (this.timed && passed(OPENS + this.seconds - 5) && this.fullAt === Infinity) this.events.push('sheet-last');
     if (this.phase === 'catch' && (this.shells >= this.total || this.late) && !this.flying.length) {
-      this.phase = 'chief'; this.fullAt = Math.min(this.fullAt, t); this.leansAt = Math.max(t + 0.5, this.hurt?.until ?? 0);
+      this.phase = 'chief'; this.fullAt = Math.min(this.fullAt, t); this.leansAt = Math.max(t + 0.5, this.hurt?.until ?? 0, this.fumes?.until ?? 0);
     }
     if (passed(this.leansAt)) this.events.push('chief-leans');
     if (this.phase === 'chief' && !this.chief && t >= this.leansAt + LEANS) { this.chief = this.add('chief', 0, -1, CHIEF, t, SPOTS[1] + 0.25 * (this.rng.next() - 0.5)); this.events.push('chief-falls'); }
@@ -243,10 +255,11 @@ export class CatchRun {
     if (q.kind === 'junk') { this.events.push('junk-floor'); return; }
     if (q.kind === 'chief') { this.events.push('chief-splat'); return; }
     this.dropped++;
-    const by = this.what === 'emsmortar' ? 'zap' : this.dropped % LUCK === 0 ? 'bang' : 'clonk', lasts = { clonk: DUCKS, bang: FLAT, zap: STIFF }[by];
+    const by = this.what === 'emsmortar' ? 'zap' : this.what === 'gasmortar' ? 'gas' : this.dropped % LUCK === 0 ? 'bang' : 'clonk', lasts = { clonk: DUCKS, bang: FLAT, zap: STIFF, gas: COUGHS }[by];
     this.hurt = { by, at: this.time, until: Math.max(this.time + lasts, this.hurt?.until ?? 0) };
+    if (by === 'gas' && !(this.fumes && this.time < this.fumes.until)) this.fumes = { at: this.hurt.until, until: this.hurt.until + MUDDLED }; // more of it does not make it any worse
     this.nextAt = Math.max(this.nextAt, this.time) + lasts * 0.6; // they do look first, upstairs
-    this.events.push(by === 'zap' ? 'shell-zap' : by === 'bang' ? 'shell-bang' : 'shell-clonk');
+    this.events.push(`shell-${by}`);
   }
 }
 /** How many different things there are up there that are not shells. */

@@ -285,6 +285,10 @@ soot(on: boolean): void {
     this.head.rotation.set(up, 0, 0);
     this.hands(1.35, 1.35, 0.3);
   }
+  /** After `hold`: bent over a cough. `c` 0 to 1 is how far, and `k` how much of all of it there is. */
+  cough(c: number, k = 1): void { this.chest.rotation.x -= k * (0.16 + 0.14 * c); this.head.rotation.x += (-0.35 - 0.25 * c - this.head.rotation.x) * k; }
+  /** After `hold`: the feet know where they are going, and the rest does not. `k` 0 to 1 is how bad it is, `w` and `v` where it swings to, -1 to 1. */
+  reel(k: number, w: number, v: number): void { this.chest.rotation.y += 0.12 * k * v; this.chest.rotation.z += 0.16 * k * w; this.head.rotation.set(-0.05 + 0.12 * k * v, 0.3 * k * v, -0.42 * k * w); }
   /** Still at one end of it, but with a good deal of current going through. `side` is the leg that is in the air. */
   jolted(side: number, t: number, still: boolean): void {
     const j = still ? 0 : 1, q = (f: number) => j * 0.045 * Math.sin(t * f);

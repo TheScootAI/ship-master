@@ -279,7 +279,7 @@ describe('the calls of one mission', () => {
 describe('favorites', () => {
   const who = (squad: string[], kit?: string[], fresh?: string[]) => {
     const out: [string, string][] = [];
-    for (let seed = 0; seed < 32; seed++) {
+    for (let seed = 0; seed < 48; seed++) {
       let g = new Game('standard', seed, { ...orders, squad, level: 5, kit, fresh });
       for (let i = 0; i < 60; i++) {
         out.push([g.active.stratagemId, g.active.diver]); answer(g, i % 3 ? 0.8 : 0.05); g.mission.progress = Math.min(g.mission.progress, 0.3); g.drops = [];
