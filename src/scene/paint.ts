@@ -121,14 +121,15 @@ export class Batch {
     const small = (v: number) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 255); // dark colors need the finer steps
     for (let i = 0; i < count; i++) {
       p.fromArray(at, i * 3); n.fromArray(this.normals, i * 3);
-      if (light) { light(p, n, c); lit!.set([small(c.r / LIT), small(c.g / LIT), small(c.b / LIT)], i * 4); }
+      if (light) { light(p, n, c); const k = i * 4; lit![k] = small(c.r / LIT); lit![k + 1] = small(c.g / LIT); lit![k + 2] = small(c.b / LIT); }
       if (bend) { bend(p, n); p.toArray(at, i * 3); }
-      normals.set([n.x * 127, n.y * 127, n.z * 127], i * 4);
+      const k = i * 4; normals[k] = n.x * 127; normals[k + 1] = n.y * 127; normals[k + 2] = n.z * 127;
     }
     const hue = new Uint8Array(count * 4), surf = new Uint8Array(count * 4);
     for (let i = 0; i < count; i++) {
-      hue.set([small(this.hue[i * 3]), small(this.hue[i * 3 + 1]), small(this.hue[i * 3 + 2]), this.wear[i] * 255], i * 4);
-      surf.set([this.surf[i * 4] * 255, this.surf[i * 4 + 1] * 255, (this.surf[i * 4 + 2] / GLOW) * 255, this.surf[i * 4 + 3]], i * 4);
+      const k = i * 4, j = i * 3;
+      hue[k] = small(this.hue[j]); hue[k + 1] = small(this.hue[j + 1]); hue[k + 2] = small(this.hue[j + 2]); hue[k + 3] = this.wear[i] * 255;
+      surf[k] = this.surf[k] * 255; surf[k + 1] = this.surf[k + 1] * 255; surf[k + 2] = (this.surf[k + 2] / GLOW) * 255; surf[k + 3] = this.surf[k + 3];
     }
     g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('normal', new T.BufferAttribute(normals, 4, true)); g.setAttribute('across', new T.BufferAttribute(new Float32Array(this.across), 2));
     g.setAttribute('hue', new T.BufferAttribute(hue, 4, true)); g.setAttribute('surf', new T.BufferAttribute(surf, 4, true));

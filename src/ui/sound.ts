@@ -74,15 +74,22 @@ function applause(at: number, len: number, level: number) {
   for (let t = 0; t < len; t += 0.045 + Math.random() * 0.05) { const from = 900 + Math.random() * 1500; rush(from, from * 0.6, at + t, 0.05, level * (0.5 + Math.random() * 0.5) * Math.min(1, (len - t) * 2.2)); }
 }
 
+/** Three seconds of noise, which every rush of air plays a piece of. One of its own for each explosion would pile up faster than a phone clears it away. */
+let hiss: AudioBuffer | null = null;
+function noise(on: AudioContext): AudioBuffer {
+  if (hiss?.sampleRate === on.sampleRate) return hiss;
+  hiss = on.createBuffer(1, on.sampleRate * 3, on.sampleRate);
+  const data = hiss.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return hiss;
+}
+
 /** A rush of air or a rumble: noise through a filter that slides from one pitch to another. */
 function rush(from: number, to: number, at: number, len: number, level: number) {
   if (!ctx || muted) return;
   const t = ctx.currentTime + at;
   const src = ctx.createBufferSource();
-  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  src.buffer = buffer;
+  src.buffer = noise(ctx); src.loop = true;
   const f = ctx.createBiquadFilter();
   f.type = 'lowpass';
   f.frequency.setValueAtTime(from, t);
@@ -92,12 +99,14 @@ function rush(from: number, to: number, at: number, len: number, level: number) 
   g.gain.exponentialRampToValueAtTime(level, t + 0.03);
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   src.connect(f).connect(g).connect(into());
-  src.start(t);
+  src.start(t, Math.random() * 3);
+  src.stop(t + len);
 }
 
 // The recorded voices. Unpacked here and not fetched, because some places this page is shown forbid fetching.
 const packed = new Map<string, { bytes: ArrayBuffer; seconds: number }>();
 let voices = { ctx: null as AudioContext | null, ready: new Map<string, AudioBuffer>() };
+const LINES = 8; // so many unpacked recordings are kept. Unpacked they are forty times as big, and an evening of play has hundreds of them
 const VOICE_BITS = 40_000; // a second of every recording is this many bits
 
 function unpack(file: string) {
@@ -118,7 +127,8 @@ export function playVoice(file: string): () => void {
   const { ready } = voices;
   let stopped = false, src: AudioBufferSourceNode | null = null;
   const start = (b: AudioBuffer) => {
-    ready.set(file, b);
+    ready.delete(file); ready.set(file, b); // to the end of the line
+    if (ready.size > LINES) ready.delete(ready.keys().next().value!);
     if (stopped || here.state === 'closed') return;
     src = here.createBufferSource();
     src.buffer = b;
@@ -172,11 +182,14 @@ export async function readyMarch(): Promise<void> {
   await unroll(new OfflineAudioContext(2, 1, 44100));
 }
 /** A phone that is short of memory can fail at this while everything loads. Then it is tried again on the menu, with every tap. */
-let missed = false;
+let unrolling = false;
 async function unroll(by: BaseAudioContext): Promise<void> {
-  missed = false;
-  try { song = await by.decodeAudioData(unpack(march).bytes.slice(0)); packed.delete(march); tune(); } catch { missed = true; }
+  unrolling = true;
+  try { song = await by.decodeAudioData(unpack(march).bytes.slice(0)); } catch { /* the next tap tries again */ }
+  packed.delete(march); unrolling = false;
+  if (song) tune();
 }
+let shelving: ReturnType<typeof setTimeout> | undefined;
 /** Music on or off. It comes back where it left off. */
 export function playMarch(on: boolean): void { wanted = on; tune(); }
 
@@ -189,8 +202,9 @@ function tune(): void {
     level.gain.setTargetAtTime(0, c.currentTime, 0.35);
     src.stop(c.currentTime + 2);
     playing = null;
+    clearTimeout(shelving); shelving = setTimeout(() => { if (!playing && !(wanted && !muted)) song = null; }, 5000); // 22 MB that a mission has better use for
   }
-  if (on && ctx && missed) void unroll(ctx);
+  if (on && ctx && !song && !unrolling) void unroll(ctx);
   if (!on || playing || !ctx || !song) return;
   const src = ctx.createBufferSource(), level = ctx.createGain();
   src.buffer = song; src.loop = true; src.loopStart = MARCH.from; src.loopEnd = MARCH.to;

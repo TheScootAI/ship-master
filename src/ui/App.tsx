@@ -658,42 +658,42 @@ export function App() {
       {!slip?.practice && paper}
 
       {stage && <StrikeView game={game} field={stage.field} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <LoadView game={game} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <LoadView game={game} bay={stage.places.bay} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <CartView game={game} hall={stage.hall} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <DrillView game={game} range={stage.range} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <WireView game={game} workshop={stage.workshop} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <MinesView game={game} silo={stage.silo} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <CartView game={game} hall={stage.places.hall} bay={stage.places.bay} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <DrillView game={game} range={stage.places.range} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <WireView game={game} workshop={stage.places.workshop} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <MinesView game={game} silo={stage.places.silo} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <CloneView game={game} vat={stage.vat} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <CloneView game={game} vat={stage.places.vat} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <PackView game={game} packing={stage.packing} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <PackView game={game} packing={stage.places.packing} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <PedalView game={game} gym={stage.gym} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <PedalView game={game} gym={stage.places.gym} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <ConfettiView game={game} office={stage.office} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <ConfettiView game={game} office={stage.places.office} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <FluidView game={game} lab={stage.lab} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <SpinView game={game} rotunda={stage.rotunda} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <FoldView game={game} yard={stage.yard} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <CramView game={game} room={stage.magazine} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <FeedView game={game} benches={stage} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <CatchView game={game} well={stage.well} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <FlingView game={game} gallery={stage.gallery} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <StinkView game={game} den={stage.den} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FluidView game={game} lab={stage.places.lab} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <SpinView game={game} rotunda={stage.places.rotunda} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FoldView game={game} yard={stage.places.yard} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <CramView game={game} room={stage.places.magazine} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FeedView game={game} benches={stage.places} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <CatchView game={game} well={stage.places.well} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FlingView game={game} gallery={stage.places.gallery} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <StinkView game={game} den={stage.places.den} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <RaceView game={game} raceway={stage.race} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <RaceView game={game} raceway={stage.places.race} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <StashView game={game} room={stage.stash} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <StashView game={game} room={stage.places.stash} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <CoreView game={game} armory={stage.armory} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <CoreView game={game} armory={stage.places.armory} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <FlybyView game={game} airshow={stage.airshow} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FlybyView game={game} airshow={stage.places.airshow} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <RearmView game={game} hangar={stage.hangar} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <RearmView game={game} hangar={stage.places.hangar} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <FrankView game={game} cutaway={stage.frank} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <LiftView game={game} outside={!!opening} bay={stage.lift} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FrankView game={game} cutaway={stage.places.frank} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <LiftView game={game} outside={!!opening} bay={stage.places.lift} paused={!running} onPause={() => setSheet('paused')} />}
       {trip === 'dropping' && clip.current && <DropView clip={clip.current} onDone={down} />}
       {trip === 'home' && <button type="button" className="home" autoFocus aria-label="Open the menu" onClick={() => setTrip('done')} />}
       {landed && (trip === 'home' || trip === 'done') && <div className="touchdown" aria-hidden="true" />}
