@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABREAST, CORNER, CatchRun, GOOD, OPENS, REACH, SHEET_UP, SHELVES, SPOTS, type CatchEvent, type Thing } from '../src/game/catch';
+import { ABREAST, CORNER, mirrored, MUDDLED, CatchRun, GOOD, OPENS, REACH, SHEET_UP, SHELVES, SPOTS, type CatchEvent, type Thing } from '../src/game/catch';
 import type { DifficultyId, MortarKind } from '../src/game/config';
 import { Catcher } from './catcher';
 
@@ -49,6 +49,28 @@ describe('catching shells', () => {
     expect(r.hurt!.by).toBe('zap'); expect(r.holding).toBe(true); const { x } = r; r.aim(REACH[0]); for (let i = 0; i < 60; i++) r.step(); expect(r.x).toBe(x);
     expect(until(r, () => !r.stunned)).toContain('crew-up'); r.aim(REACH[0]); for (let i = 0; i < 40; i++) r.step(); expect(r.x).toBeCloseTo(REACH[0], 1);
     expect(play('standard', 3, null, 0, 'emsmortar').seen).not.toContain('shell-bang');
+  });
+  it('mixes them up with a gas shell: for a while they run the other way, and then to where the finger is', () => {
+    const { r, q } = under(CORNER + 0.1, 'gasmortar', 'standard', (a) => a.spot === 1); expect(until(r, () => q.end !== null)).toContain('shell-gas');
+    expect(r.hurt!.by).toBe('gas'); expect(r.stunned).toBe(true); expect(r.muddled).toBe(false); r.aim(REACH[0]);
+    until(r, () => r.muddled); expect(r.stunned).toBe(false); for (let i = 0; i < 60; i++) r.step(); expect(r.x).toBeCloseTo(REACH[1], 1); // without touching it again
+    r.aim(-0.9); for (let i = 0; i < 40; i++) r.step(); expect(r.x).toBeCloseTo(mirrored(-0.9), 1);
+    const { until: ends } = r.fumes!; r.aim(REACH[0]); expect(until(r, () => !r.muddled)).toContain('gas-gone'); expect(r.time).toBeGreaterThanOrEqual(ends); expect(ends - r.fumes!.at).toBeCloseTo(MUDDLED); for (let i = 0; i < 40; i++) r.step(); expect(r.x).toBeCloseTo(REACH[0], 1);
+  });
+  it('turns the arrow keys around too, and does not jump when the air is clear', () => {
+    const { r } = under(CORNER + 0.1, 'gasmortar', 'recruit', (a) => a.spot === 1); until(r, () => r.muddled); r.push = 1; r.step(); r.push = -1; const from = r.x; for (let i = 0; i < 12; i++) r.step(); expect(r.x).toBeGreaterThan(from); r.push = 0;
+    until(r, () => r.time > r.fumes!.until - 0.05); const { x } = r; for (let i = 0; i < 12; i++) r.step(); expect(r.x).toBeCloseTo(x, 1);
+  });
+  it.each(levels)('%s: more gas does not keep them dizzy for good, and nobody is dizzy when the chief falls', (level) => {
+    for (const seed of seeds) {
+      const r = new CatchRun(level, seed, 'Almo', 'gasmortar'), b = new Catcher(r, 0.75, 0.6); let dizzy = 0, longest = 0;
+      for (let i = 0; i < 60 * 240 && !r.over; i++) { b.step(); r.step(); dizzy = r.muddled ? dizzy + 1 / 60 : 0; longest = Math.max(longest, dizzy); if (r.chief && !r.chief.end) expect(r.muddled).toBe(false); }
+      expect(r.over).toBe(true); expect(longest).toBeLessThan(MUDDLED + 0.05);
+    }
+  });
+  it.each(levels)('%s: somebody careful fills the pod with gas shells, and clumsy hands get less', (level) => {
+    const good = seeds.map((s) => play(level, s, 0.25, 0.25, 'gasmortar').r), bad = seeds.map((s) => play(level, s, 0.75, 0.6, 'gasmortar').r);
+    expect(good.every((r) => r.shells === r.total)).toBe(true); expect(mean(good.map((r) => r.result.score))).toBeGreaterThan(0.85); expect(mean(bad.map((r) => r.result.score))).toBeLessThan(mean(good.map((r) => r.result.score)) - 0.05); expect(mean(bad.map((r) => r.result.score))).toBeGreaterThan(0.3);
   });
   it('puts whatever else is caught into the pod too, and does not mind if it is not', () => {
     const { r } = play('veteran', 2); expect(r.things.filter((q) => q.kind === 'junk').length).toBe(r.rules.junk);

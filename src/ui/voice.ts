@@ -235,6 +235,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'shell-clonk': return say('crew', 'sheetclonk', Rank.Chatter);
     case 'shell-bang': return say('crew', 'sheetbang', Rank.Alert);
     case 'shell-zap': return say('crew', 'sheetzap', Rank.Alert);
+    case 'shell-gas': return say('crew', 'sheetgas', Rank.Alert);
     case 'junk-in': return say('crew', 'sheetjunk', Rank.Alert);
     case 'chief-leans': return say('crew', 'sheetchief', Rank.Alert);
     case 'chief-saved': return say('crew', 'sheetsaved', Rank.Alert);

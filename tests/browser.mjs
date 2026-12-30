@@ -21,7 +21,7 @@ const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 's
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['rearm', 'airburstlauncher', 'beltlauncher', 'maxigun', 'antitank', 'mortar', 'emsmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['rearm', 'airburstlauncher', 'beltlauncher', 'maxigun', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -244,7 +244,7 @@ async function perform(page) {
   });
 }
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack' || job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack' || job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -2281,7 +2281,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('fling') && (!
   await page.context().close();
 }
 // 3m5. Shells down the broken lift: a real thumb slides the sheet under them, lets a boot fall, drops one on purpose, and catches the chief.
-for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('catch') && (!process.argv[3] || +process.argv[3] === w))) for (const what of ['mortar', 'emsmortar'].filter((k) => !process.argv[4] || process.argv[4] === k)) {
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('catch') && (!process.argv[3] || +process.argv[3] === w))) for (const what of ['mortar', 'emsmortar', 'gasmortar'].filter((k) => !process.argv[4] || process.argv[4] === k)) {
   const page = await open(w, h), name = `${shots}catch-${what}-${w}x${h}`;
   await page.play(what);
   // The test hands out the time, as with the bicycle. tests/catch.test.ts covers the clock.
@@ -2290,7 +2290,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('catch') && (!
     const { sheet } = window.shaft, step = sheet.step.bind(sheet);
     let ticks = 0, until = null;
     const due = (f) => f.flying.filter((q) => !q.missed && q.leg.goal === 'sheet').sort((a, b) => a.leg.lands - b.leg.lands)[0];
-    const when = { up: (f) => f.time > 2.4, near: (f) => due(f) && f.time > due(f).leg.lands - 0.45, hit: (f) => f.time > f.dip.at + 0.05 && f.time < f.dip.at + 0.2, fell: (f) => f.hurt && f.time > f.hurt.at + 0.1, able: (f) => !f.stunned, chief: (f) => f.chief && f.time > f.chief.leg.at + 0.5, called: (f) => f.called > 1, told: (f) => f.ended && f.time > f.doneAt + 4.7, gone: (f) => f.over };
+    const when = { up: (f) => f.time > 2.4, near: (f) => due(f) && f.time > due(f).leg.lands - 0.45, hit: (f) => f.time > f.dip.at + 0.05 && f.time < f.dip.at + 0.2, fell: (f) => f.hurt && f.time > f.hurt.at + 0.1, able: (f) => !f.stunned, dizzy: (f) => f.muddled && f.time > f.fumes.at + 1, clear: (f) => f.time > f.fumes.until + 0.8, chief: (f) => f.chief && f.time > f.chief.leg.at + 0.5, called: (f) => f.called > 1, told: (f) => f.ended && f.time > f.doneAt + 4.7, gone: (f) => f.over };
     sheet.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(sheet); n++, ticks--) { if (window.help) { const q = due(sheet); if (q) sheet.aim(q.kind === 'junk' ? q.leg.to + (q.leg.to > -0.6 ? -1.1 : 1.1) : q.leg.to); } seen.push(...step()); } if (until?.(sheet)) ticks = 0; return seen; };
     window.go = (what) => { until = when[what]; ticks = 1e9; };
     window.still = () => ticks <= 0;
@@ -2314,7 +2314,11 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('catch') && (!
   await go('near'); let q = await page.evaluate(() => window.due()); await slide(q.x); await go('hit'); let s = await state(); assert.ok(Math.abs(s.x - q.x) < 4, `the sheet is at ${s.x} and the thumb at ${q.x}`); await shot('hit');
   while (s.shells < 1) { await go('near'); q = await page.evaluate(() => window.due()); await slide(q.x); await go('hit'); s = await state(); }
   assert.equal(s.shown, String(s.shells)); assert.equal(s.dropped, 0);
-  await go('near'); q = await page.evaluate(() => window.due()); await slide(q.away); await go('fell'); s = await state(); assert.equal(s.dropped, 1); assert.equal(s.by, what === 'mortar' ? 'clonk' : 'zap'); assert.match(s.hint, what === 'mortar' ? /Dropped one/ : /Bzzzt/); await shot('dropped'); await go('able');
+  await go('near'); q = await page.evaluate(() => window.due()); await slide(q.away); await go('fell'); s = await state(); assert.equal(s.dropped, 1); const [by, words] = { mortar: ['clonk', /Dropped one/], emsmortar: ['zap', /Bzzzt/], gasmortar: ['gas', /Gas!/] }[what]; assert.equal(s.by, by); assert.match(s.hint, words); await shot('dropped'); await go('able');
+  if (what === 'gasmortar') { // full of gas, they go to the other side of the shaft than the thumb
+    const ends = await page.evaluate(() => [-1.95, 0.85].map((x) => window.shaft.well.toPage(x, 1.02).x)); await slide(ends[0]); await go('dizzy'); s = await state(); assert.match(s.hint, /wrong way/); assert.ok(Math.abs(s.x - ends[1]) < 4, `dizzy, the sheet is at ${s.x} and the thumb at ${ends[0]}`); await shot('dizzy');
+    await go('clear'); s = await state(); assert.ok(Math.abs(s.x - ends[0]) < 4, `the gas is gone, the sheet is at ${s.x} and the thumb at ${ends[0]}`);
+  }
   await page.touch('touchEnd', []);
   await page.evaluate(() => { window.help = true; }); await go('chief'); assert.match((await state()).hint, /Catch the chief/); await shot('chief'); await go('called'); await shot('full'); await go('told'); await page.waitForSelector('.catching .verdict', { timeout: 60000 }); await shot('end');
   const verdict = await page.locator('.catching .verdict').innerText();

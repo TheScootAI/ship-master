@@ -10,7 +10,8 @@ function advice(run: CatchRun): [string, boolean] {
   const { time: t, hurt } = run;
   if (!run.open) return ['', false];
   if (run.phase === 'chief') return run.saved ? ['Good as new!', false] : run.chief?.missed ? ['That was the chief.', true] : [run.chief ? 'Catch the chief!' : 'Careful up there...', false];
-  if (hurt && t < hurt.until) return [hurt.by === 'zap' ? 'Bzzzt!' : hurt.by === 'bang' ? 'That one was live.' : 'Dropped one!', true];
+  if (hurt && t < hurt.until) return [hurt.by === 'gas' ? 'Gas!' : hurt.by === 'zap' ? 'Bzzzt!' : hurt.by === 'bang' ? 'That one was live.' : 'Dropped one!', true];
+  if (run.muddled) return ['Dizzy! They run the wrong way!', true];
   const junk = run.flying.find((q) => q.kind === 'junk' && !q.missed);
   if (junk) return junk.bounces ? ['That is not a shell!', true] : [`Not a shell! Let it drop.`, false];
   return [run.shells < 2 && run.dropped < 3 ? 'Slide the sheet under the shells.' : t - run.dip.at < 0.8 && Math.abs(run.dip.off) <= run.rules.perfect ? 'Dead center!' : '', false];
@@ -50,6 +51,7 @@ export function CatchView({ game, well, paused, onPause }: Props) {
       const put = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
       put(shells.current!, String(sheet.shells)); put(dropped.current!, String(sheet.dropped));
       el.classList.toggle('parked', sheet.called > 0.3);
+      el.classList.toggle('gassed', sheet.muddled);
       const [words, bad] = advice(sheet);
       put(hint.current!, words);
       hint.current!.classList.toggle('oops', bad);
@@ -77,7 +79,7 @@ export function CatchView({ game, well, paused, onPause }: Props) {
     <div className="bench catching" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Two crew members with a sheet catch the shells that fall down the shaft. The left and right arrow keys move them." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}>
       <div className="glass" aria-hidden="true" />
       <div className="top" ref={top}>
-        <strong>{said ? 'Mortar away' : run?.what === 'emsmortar' ? 'EMS shells coming' : 'Shells coming'}</strong>
+        <strong>{said ? 'Mortar away' : run?.what === 'emsmortar' ? 'EMS shells coming' : run?.what === 'gasmortar' ? 'Gas shells coming' : 'Shells coming'}</strong>
         <span className="clock"><b ref={clock}>0.0</b> s</span>
         <button type="button" onClick={onPause}>Pause</button>
         <span className="time"><span ref={bar} /></span>
