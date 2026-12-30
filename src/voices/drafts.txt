@@ -1,0 +1,17 @@
+almo-gungood-0
+almo-gunlunch-0
+axeboy-gungood-0
+axeboy-gunlunch-0
+ballgame-gungood-0
+ballgame-gunlunch-0
+crew-gunback-0
+crew-gunfaster-0
+crew-gunfaster-1
+crew-gunstart-0
+fibi-gungood-0
+fibi-gunlunch-0
+firo-gungood-0
+firo-gunlunch-0
+ship-maxigun-0
+unclebob-gungood-0
+unclebob-gunlunch-0

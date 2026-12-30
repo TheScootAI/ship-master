@@ -110,6 +110,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   catch: (seed) => { const r = new CatchRun('recruit', seed, 'Almo'), bot = new Catcher(r); return [r, () => bot.step()]; },
   cram: (seed) => { const r = new CramRun('recruit', seed, 'Almo'), bot = new Crammer(r); return [r, () => bot.step()]; },
   feed: (seed) => { const r = new FeedRun('recruit', seed, 'Almo'), bot = new Feeder(r); return [r, () => bot.step()]; },
+  bullets: (seed) => { const r = new FeedRun('recruit', seed, 'Almo', 'maxigun'), bot = new Feeder(r); return [r, () => bot.step()]; },
   pedal: (seed) => { const r = new PedalRun('recruit', seed, 'Almo'), rider = new Rider(r); return [r, () => rider.step()]; },
   stink: (seed) => { const r = new StinkRun('recruit', seed, 'Almo'), nose = new Nose(r); return [r, () => nose.step()]; },
   machinegun: (seed) => { const r = new LoadRun('recruit', seed, 'Almo'); return [r, () => { const p = r.next; if (!p) return; const s = r.slots.find((q) => q.kind === p.kind && !q.part)!; if ((((s.turn - p.turn) % 4) + 4) % 4) r.turn(p); r.push = { x: Math.sign(Math.round((s.x - p.x) * 8)), y: Math.sign(Math.round((s.y - p.y) * 8)) }; }]; },

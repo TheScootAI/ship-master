@@ -21,6 +21,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 30, 2026: Belt-Fed Grenade Launcher: "The grenade launcher is a bit easy. How about pulling the things already in there takes a little effort to get you a bit behind? And have some of the grenades be missing their tops so those need to be removed as well?"
 - Dec 30, 2026, after trying that: "Now the belt fed grenade is to hard. Just need to tap one to remove the wrong item is enough i guess." So one tap takes out anything wrong; the missing tops stay.
 - Dec 30, 2026: the same launcher: "Change the supply of grenades to not be a box of 6. It is weird to be adding a lot with just that box there not doing anything."
+- Dec 30, 2026: Maxigun: "Can do the same thing for the belt fed mini gun stratagem but with bullets". So it follows what Scott said about the grenade belt too.
 
 ## Commands
 
