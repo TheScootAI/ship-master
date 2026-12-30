@@ -1,14 +1,14 @@
 # Ship Master
 
-You run the bridge console of a destroyer in orbit. Divers call from the surface in arrow codes. Pick the matching payload from the rack (entering the code reveals which one it is), and (in later steps) ready it, aim it and launch it.
+You run the bridge console of a destroyer in orbit. Divers call from the surface in arrow codes. Pick the matching stratagem from the rack (entering the code reveals which one it is), get it ready in a mini-game of its own, and send it down.
 
-So far: codes, the launch rack, supply pods, and mini-games for the red strikes. The orbital ones are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
+All 59 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
 
 The first call of a new player comes with a lesson: enter the code, then find the matching stratagem and tap it. The second call adds that whoever recognizes a code can skip the arrows. A yellow card over the windows says what to do and the part of the desk it is about lights up, but nothing is locked, so a player who knows it all just plays and never sees the rest (`src/ui/Lesson.tsx`). A reset brings it back.
 
 One call at a time, always. The mini-games have three paces, which the code calls `recruit` (no time limits, and the right tile lights up once a code is entered), `standard` and `veteran` (shorter limits). A mission's level picks the pace (`paceOf` in `src/game/shop.ts`): none on levels 1 to 3, normal on 4 to 7, short on 8 to 10. On the Codes screen you pick it yourself. In `src/game/config.ts`, `seconds: Infinity` means no limit: nothing ends because of the time, no clock is shown, and the score gets a fixed share (`UNTIMED`) of its points for time to spare. What is timing by its nature stays: the beat of the Airburst and the Gatling, the drifting sight, the 500kg's fuse, the rolling cart. The barrages count shells instead of seconds (ten for the 380, more for the 120 and the napalm), and the sentry's plates stay up until their bots are shot. `tests/levels.test.ts` checks all of this; a new mini-game belongs in its lists. Under it is a nudge to add the game to the Home Screen (`src/boot/home.js`), with the steps for the browser it is open in. It stays away once the game runs from there.
 
-The page is one big file, so a loading screen comes up first (`src/boot/early.js`, pasted into the page by `vite.config.ts`) and the game follows in pieces that move its bar. When the 3D is built and the music unpacked, the button says "FTL to" one of the Automaton planets in `src/data/planets.json`, and the jump ends on the bridge. There the squad waits in its pods, and the launch button sits where the codes will be. It plays the drop (`src/scene/drop.ts`: your ship, the way through the sky, the landing, in the colors of the planet, with `src/ui/DropView.tsx` over it), and then the menu comes up. A tap skips the drop, and people who asked for less motion do not get it. The names, sectors and biomes are from the Helldivers Wiki's planet list. Each biome has its own colors outside the windows (`LOOKS` in `src/scene/planet.ts`). Add `?planet=Mox` to the address to choose one. The march (`src/music`) plays on the menu only.
+The game is one file of about 6 MB (3 MB on the way to the phone), so a loading screen comes up first (`src/boot/early.js`, pasted into the page by `vite.config.ts`) and the game follows in pieces that move its bar. When the 3D is built and the music unpacked, the button says "FTL to" one of the Automaton planets in `src/data/planets.json`, and the jump ends on the bridge. There the squad waits in its pods, and the launch button sits where the codes will be. It plays the drop (`src/scene/drop.ts`: your ship, the way through the sky, the landing, in the colors of the planet, with `src/ui/DropView.tsx` over it), and then the menu comes up. A tap skips the drop, and people who asked for less motion do not get it. The names, sectors and biomes are from the Helldivers Wiki's planet list. Each biome has its own colors outside the windows (`LOOKS` in `src/scene/planet.ts`). Add `?planet=Mox` to the address to choose one. The march (`src/music`) plays on the menu only.
 
 A phone gives a page only so much memory, and starts it over when it takes more. So only the place on the screen keeps its full-size pictures (`show` in `src/scene/stage.ts`, about 100 MB; a dozen places at once were more than 1000), and a place is built when you first go there, behind a loading animation (`missing` and `warmUp`), while the clock of its mini-game waits. A new place needs its view made with `shoot`, `bloom` and `film`, and a line in `missing`. And one in `WHERE` if its mini-game does not use the heat camera. If the page does start over within half an hour, the shift goes on from before the call you were on (`keepShift` in `src/ui/App.tsx`).
 
@@ -98,15 +98,26 @@ The stratagem icons come from the Helldivers Wiki under CC BY-NC-SA 4.0. See `sr
 npm install
 npm run dev            # play it locally
 npm test               # game rules and every code
-npm run build          # one self-contained dist/index.html
+npm run build          # dist/index.html, and the voices beside it in dist/voices
+npm run build:single   # everything in one file that opens anywhere: dist-single/index.html (22 MB)
 npm run test:browser   # plays the build in Chrome with real touches
 node tests/loading.mjs # saves pictures of the loading screen, the jump, the bridge and the drop
 node tests/home.mjs    # checks the nudge to add the game to the Home Screen, for each kind of phone
 node tests/look.mjs    # saves pictures of chosen moments of a strike (see the top of the file)
 node tests/jet.mjs     # saves pictures of Eagle-1 on its own (see the top of the file)
+node tests/frame.mjs   # what one frame of each mini-game costs: meshes drawn, data sent, time in the page (see the top of the file)
 ```
 
 Pushing to `main` tests, builds and publishes to GitHub Pages.
+
+## What keeps it quick
+
+Measured on 2026-12-30 with `tests/frame.mjs`, `tests/opening.mjs` and a list of all pictures in the graphics chip. A computer without a graphics chip can count these things, but it can't say how fast an iPhone is.
+
+- **Few meshes.** The page spends nearly all its time on handing meshes to the graphics chip, one by one, and once more for each shadow. So parts that never move by themselves become one mesh: `assemble` in `src/scene/gear.ts` does it for a list of parts, and `fuse` (`src/scene/fuse.ts`) for what stands in a room, whatever its colors. It only takes what is made of plain `finish`. Give it, as `but`, whatever moves, hides or changes color. Aim for fewer than 200 draws.
+- **Send nothing twice.** Don't mark a buffer `DynamicDrawUsage`: three.js then sends it every frame, changed or not (it was 1.3 MB of trees). Leave it out and set `needsUpdate` when something did change.
+- **Pictures drawn in one go** get `once` (`src/scene/target.ts`), so their smooth edges are not written to memory. A picture that is only looked at now and then is let go in between, like `forgetFeed` and `forgetBeyond` in `stage.ts`.
+- **The voices are not in the page.** They lie beside it, under a name that changes with the recording, and are fetched once the ship is built (`src/ui/clips.ts`). Whatever is said before that is fetched at once.
 
 ## Spoken lines
 
