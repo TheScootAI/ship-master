@@ -1,4 +1,5 @@
 // Measures how long each place takes to open the first time. Used by tests/opening.mjs. Not part of the game.
+import { polish } from '../src/scene/contact';
 import { Stage, placesFor, type Place } from '../src/scene/stage';
 import { Game } from '../src/game/game';
 import { LiftRun } from '../src/game/lift';
@@ -65,14 +66,18 @@ w.home = async (ready: boolean) => {
   return { ready, stepsBefore: before.length, longestBefore: Math.round(Math.max(0, ...before)), pipelinesBefore: early, darkBefore: Math.round(dark), frames: frames.length, middle: sorted[sorted.length >> 1], worst: sorted.slice(0, 8).join('/'), over100: sorted.filter((f) => f > sorted[sorted.length >> 1] + 100).length, pipelinesDocking: made.reduce((x, y) => x + y, 0), all: Math.round(performance.now() - from) };
 };
 const stageDone = async () => { const { device } = (stage as unknown as { renderer: { backend: { device?: GPUDevice } } }).renderer.backend; await device?.queue.onSubmittedWorkDone(); await settle(); };
-/** What one finished frame costs the chip, for the bridge, Frank's flight and the ship from outside. */
+/** What one finished frame costs the chip, for the bridge, Frank's flight, a few rooms with and without a polished floor, and the ship from outside. */
 w.cost = async () => {
-  const s = stage as unknown as { show(v: unknown): void; roomView: unknown; openBerth(): { docking: { resize(w: number, h: number): void; update(t: number): void }; view: unknown }; view: unknown; place: string; frank: { draw(r: unknown): void }; renderer: unknown };
+  const s = stage as unknown as { show(v: unknown): void; roomView: unknown; openBerth(): { docking: { resize(w: number, h: number): void; update(t: number): void }; view: unknown }; view: unknown; place: string; floors: { autoUpdate: boolean }[]; frank: { draw(r: unknown): void }; renderer: unknown };
   const time = async (draw: (i: number) => void) => { const all: number[] = []; for (let i = 0; i < 9; i++) { const a = performance.now(); draw(i); await stageDone(); all.push(performance.now() - a); } return Math.round(all.sort((x, y) => x - y)[4]); };
   const out: Record<string, number> = {};
   out.bridge = await time(() => stage.draw(0.03, false, false, null));
   stage.warmUp('frank'); await stageDone(); out.frank = await time(() => { s.place = 'frank'; s.frank.draw(s.renderer); s.show(s.view); });
   stage.warmUp('bay'); await stageDone(); out.bay = await time(() => { s.place = 'bay'; s.show(s.view); });
+  for (const place of ['hall', 'gym', 'silo', 'range'] as const) { // with what the floor reflects, and without
+    stage.warmUp(place); await stageDone(); const look = () => { s.place = place; s.show(s.view); }, was = polish.value;
+    out[place] = await time(look); polish.value = 0; for (const o of s.floors) o.autoUpdate = false; out[`${place} dull`] = await time(look); polish.value = was; for (const o of s.floors) o.autoUpdate = true;
+  }
   const { docking, view } = s.openBerth(); docking.resize(390, 763);
   for (const t of [0.5, 2, 4, 6, 8]) out[`dock ${t}`] = await time(() => { docking.update(t); s.show(view); });
   return out;
