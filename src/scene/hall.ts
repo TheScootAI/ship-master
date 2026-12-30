@@ -7,6 +7,7 @@ import { OUTLINES, type PartKind } from '../game/parts';
 import { reflections } from './contact';
 import { Person } from './crew';
 import { paintDisplay, paintGlow } from './displays';
+import { fuse } from './fuse';
 import { assemble, block, finish, kit, model, patches, plate, rect, stencil, turned } from './gear';
 import { Nuke } from './nuke';
 import { smooth } from './planet';
@@ -453,7 +454,8 @@ export class Hall {
       const add = (from: Side, mirror: boolean) => { for (const [m, parts] of Object.entries(from)) (list[m as keyof Side] ??= []).push(...parts.map((p) => { const g = p.clone(); if (mirror) { g.scale(-1, 1, 1); const pos = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < pos.count; i += 3) for (const a of [pos, n]) { const v = [1, 2].map((q) => [a.getX(i + q), a.getY(i + q), a.getZ(i + q)]); a.setXYZ(i + 1, v[1][0], v[1][1], v[1][2]); a.setXYZ(i + 2, v[0][0], v[0][1], v[0][2]); } } return g; })); };
       add(wall, false); add(wall, true); add(kinds[right].parts, false); add(kinds[left].parts, true);
       const g = new T.Group();
-      for (const [m, parts] of Object.entries(list)) { const mesh = new T.Mesh(mergeGeometries(parts)!, mats[m as keyof typeof mats]); mesh.receiveShadow = m === 'hull' || m === 'deep' || m === 'dark'; g.add(mesh); }
+      for (const [m, parts] of Object.entries(list)) { const mesh = new T.Mesh(mergeGeometries(parts)!, mats[m as keyof typeof mats]); mesh.receiveShadow = !['lamp', 'cool', 'ember'].includes(m); g.add(mesh); }
+      fuse(g);
       if (j % 2) for (const s of [-1, 1]) { const m = new T.Mesh(new T.PlaneGeometry(0.56, 1.4), flag); m.position.set(s * 1.32, HIGH - 1.15, 0.05); g.add(m); } // pennants under every other rib
       kinds[right].more?.(g, 1); kinds[left].more?.(g, -1);
       return g;
@@ -564,6 +566,7 @@ export class Hall {
       add(zBlock(s * 1.32 - 0.03, s * 1.32 + 0.03, 0.3, 3, -3.9, -3.85, 0), bars);
     }
     const light = new T.PointLight(0xbfe8ff, 16, 14, 1.4); light.position.set(0, 3.1, -1.9); end.add(light);
+    fuse(end);
     const spill = new T.Mesh(new T.PlaneGeometry(4.4, 7).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: picture(paintGlow()), color: 0x5fa8c8, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false })); spill.position.set(0, 0.02, 1.2); end.add(spill);
     this.scene.add(end);
   }

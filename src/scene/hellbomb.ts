@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import { uniform, uv, vec2, vec3 } from 'three/tsl';
 import { RINGS } from '../game/core';
 import type { Point } from '../game/parts';
+import { fuse } from './fuse';
 import { block, finish, plate, rect, stencil, type Kit } from './gear';
 import { smooth } from './planet';
 import { knob, mesh, post } from './tower';
@@ -45,6 +46,7 @@ export class Hellbomb {
 
   constructor(private k: Kit) {
     this.buildBody(); this.buildTop(); this.buildPetals(); this.buildDoor();
+    for (const g of [this.group, ...this.group.children, ...this.petals, ...this.door.children, ...this.door.children[0].children]) fuse(g);
     const m = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), q = uv().sub(0.5).mul(2), d = vec2(q.x, q.y.mul(1.25)).length();
     m.colorNode = vec3(1.9, 0.95, 0.24).mul(d.oneMinus().max(0).pow(2.4)).mul(this.lit);
     const glow = new T.Mesh(new T.PlaneGeometry(7.4, 6), m); glow.position.set(0, (BOMB.cone + BOMB.top) / 2 + 0.1, BOMB.mid - 1.4); glow.renderOrder = 6; this.group.add(glow);

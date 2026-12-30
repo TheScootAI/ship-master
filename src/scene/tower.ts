@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../game/parts';
 import type { Mark } from '../game/wire';
 import { Dial, dial } from './bolt';
+import { fuse } from './fuse';
 import { block, finish, patches, plate, rect, stencil, type Kit } from './gear';
 
 // The Tesla Tower, standing up with its service hatch toward you. The board behind the hatch is at
@@ -52,6 +53,7 @@ export class Tower {
 
   constructor(private k: Kit) {
     this.buildHull(); this.buildBoard(); this.buildTop();
+    for (const g of [this.group, this.door, ...this.door.children, this.head, this.drum]) fuse(g);
   }
 
   /** `out` is 0 for a folded mast and 1 for one that stands. `shut` closes the hatch. `coils` is how many rings there are. */
@@ -197,7 +199,7 @@ export class Tower {
 const shared = new Map<string, ReturnType<typeof finish>>();
 const once = (key: string, make: () => ReturnType<typeof finish>) => { let m = shared.get(key); if (!m) { m = make(); shared.set(key, m); } return m; };
 const china = () => once('china', () => finish(0xd9d6c8, { rough: 0.22, metal: 0, worn: 0 })), cream = () => once('cream', () => finish(0xf3efe2, { rough: 0.5, metal: 0, worn: 0.1 }));
-const enamel = (mark: Mark) => once(mark, () => { const m = finish(INKS[mark], { rough: 0.4, metal: 0.05, worn: 0.22 }); m.emissiveNode = uniform(new T.Color(INKS[mark])).mul(0.1); return m; });
+const enamel = (mark: Mark) => once(mark, () => finish(INKS[mark], { rough: 0.4, metal: 0.05, worn: 0.22, glow: 0.1 }));
 
 /** What a cable is made of: rubber in the color of its plug, and light that runs along it once it is live. */
 function jacket(): T.MeshStandardNodeMaterial {
@@ -258,7 +260,7 @@ export function plug(mark: Mark, k: Kit): { group: T.Group; sleeve: T.Group } {
   mesh(SHAPES[mark].map((o) => plate(o.map((p) => ({ x: p.x * 0.43, y: p.y * 0.43 })), 0.05, 0.205, 0.012)), mark === 'ring' || mark === 'bolt' ? k.black : cream(), group);
   if (mark === 'ring') mesh(knob([[0, 0.24], [0.11, 0.24], [0.11, 0.2]]), ink, group);
   mesh([knobAlong([[0.13, 0.28], [0.13, 0.42], [0.115, 0.44], [0.125, 0.47], [0.11, 0.5], [0.118, 0.53], [0.1, 0.57], [0.09, 0.62]])], k.rubber, sleeve);
-  group.add(sleeve);
+  group.add(sleeve); fuse(group);
   return { group, sleeve };
 }
 const knobAlong = (steps: [number, number][]) => flat(new T.LatheGeometry(steps.map(([r, x]) => new T.Vector2(r, x)), 14).rotateZ(-Math.PI / 2));
@@ -281,7 +283,7 @@ export function socket(mark: Mark, order: number, k: Kit): { group: T.Group; tag
   mesh([block(0, 0.6, 0.13, 0.12, 0.16, 0.24, 0.01)], k.steel, group);
   const n = stencil(String(order + 1), 0.4, 0.42, '#14110a', 800);
   n.position.set(0, 0.79, 0.31);
-  group.add(n);
+  group.add(n); fuse(group);
   return { group, tag };
 }
 
@@ -296,6 +298,7 @@ export function electrode(k: Kit): { group: T.Group; charge: Dial; warn: Dial } 
   mesh(knob([[0.12, 0.3], [0.17, 0.27], [0.13, 0.24], [0.2, 0.2], [0.15, 0.17], [0.23, 0.12], [0.18, 0.09], [0.25, 0.04], [0.25, 0]], 0, 0, 26), china(), group);
   mesh(g, ball, group);
   mesh(plate(disc(0.33), 0.03, 0.015, 0.008), k.steel, group);
+  fuse(group);
   return { group, charge, warn };
 }
 

@@ -5,6 +5,7 @@ import type { MineKind } from '../game/config';
 import { MinesRun, PANELS, REACH, type Dropped, type Hole } from '../game/mines';
 import type { Point } from '../game/parts';
 import { reflections } from './contact';
+import { fuse } from './fuse';
 import { assemble, block, finish, kit, patches, plate, stencil } from './gear';
 import { LOOKS, dashes, hex, lathe, mineShape, painted, ring, type Look } from './minekinds';
 import { smooth } from './planet';
@@ -378,8 +379,11 @@ export class Silo {
       const side = new T.Group(), flap = new T.Group();
       side.rotation.y = i * SIDE; flap.position.set(0, HINGE.y, HINGE.r);
       add(rail, shell, flap); add(trim, k.mid, flap);
-      this.panels.six.push(add(holed, shell, flap), add(liner, k.black, flap), add(bar, k.mid, flap));
-      this.panels.round.push(add(solid, shell, flap), add(seat, k.mid, flap), add(dish, k.black, flap), add(clamps, k.steel, flap));
+      const six = new T.Group(), round = new T.Group();
+      add(holed, shell, six); add(liner, k.black, six); add(bar, k.mid, six);
+      add(solid, shell, round); add(seat, k.mid, round); add(dish, k.black, round); add(clamps, k.steel, round);
+      for (const g of [six, round, flap]) fuse(g);
+      flap.add(six, round); this.panels.six.push(six); this.panels.round.push(round);
       for (const [kind, look] of Object.entries(LOOKS) as [MineKind, Look][]) {
         const said = this.words.get(kind) ?? [], first = said[0] as T.Mesh | undefined;
         const words = look.words && first ? new T.Mesh(first.geometry, first.material) : stencil(look.words ?? `${i + 1}  THIS SIDE OUT`, 0.92, 0.13, '#c9cfc4');
@@ -403,10 +407,10 @@ export class Silo {
       const side = new T.Group(), p = new T.Group(), lie = new T.Group();
       side.rotation.y = i * SIDE; p.position.set(0, FOOT.y - 0.05, FOOT.r);
       lie.rotation.x = Math.PI / 2; // drawn with the pod behind it
-      add(cover, pale, lie); add(ribs.clone().scale(1, 1, -1), k.mid, lie); add(under.clone().scale(1, 1, -1), green, lie); add(joint, k.dark, lie);
+      add(cover, pale, lie); add(ribs.clone().scale(1, 1, -1), k.mid, lie); add(under.clone().scale(1, 1, -1), green, lie); add(joint, k.dark, lie); fuse(lie);
       p.add(lie); side.add(p); pod.add(side); this.petals.push(p);
     }
-    for (const m of [shell, pale, green]) m.side = T.DoubleSide;
+    fuse(column); fuse(pod);
   }
 
   private buildRoom(): void {
