@@ -2,6 +2,14 @@ import type { LoadResult } from '../game/load';
 import type { PartKind } from '../game/parts';
 import { haulSent } from './haul';
 
+/** How far a finger slides, in page pixels, before the part goes along with it. */
+export const SLIDE = 10;
+/**
+ * Whether a finger that comes up again has tapped a part, to turn it, or dragged it. Thumbs slide a little on every tap, most of all where they have
+ * to stretch. A part that never got away from its spot on the tray can only have been tapped. Over the pod it may have been nudged, unless it was quick.
+ */
+export const tapped = (far: number, ms: number, overPod: boolean): boolean => far < 16 || (overPod ? ms < 350 && far < 30 : far < 44);
+
 const NAMES: Record<PartKind, [one: string, more: string]> = {
   gun: ['gun', 'guns'], box: ['ammo crate', 'ammo crates'], tube: ['second launcher', 'launchers'],
   pack: ['backpack', 'backpacks'], bomb: ['bomb', 'bombs'], crate: ['ammo', 'ammo'], grenade: ['grenade', 'grenades'], stim: ['stim', 'stims'],
