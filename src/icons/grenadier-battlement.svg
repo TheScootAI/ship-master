@@ -1,8 +1,25 @@
 <svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2">
-  <desc>Drawn for Ship Master after the Helldivers 2 icon</desc>
+  <desc>Traced by Dogo314</desc>
   <g transform="translate(-276 -306)">
-    <path style="fill:#081901" transform="translate(0 306)" d="M276 0h256v256H276z"/>
-    <g transform="translate(276 306)"><path d="M14 212l38-20 36 18 36-22 36 22 44-24 38 24v32H14z" style="fill:#699655"/><path d="M52 82h43v22h-43zM103 82h47v22h-47zM158 82h46v22h-46zM52 112h18v22h-18zM78 112h42v22h-42zM128 112h44v22h-44zM180 112h24v22h-24zM52 142h43v22h-43zM103 142h47v22h-47zM158 142h46v22h-46zM52 172h18v18l-18-9zM78 172h42v8l-32 20-10-6zM128 172h44v22l-12 6-32-20zM180 172h24v7l-24 13z" style="fill:#ffe"/></g>
-    <path d="M276 15V0h256v15zM518 .82H290v13.36h228z" style="fill:#699655" transform="matrix(1 0 0 17.06667 0 306)"/>
+    <path style="fill:none" d="M276 306h256v256H276z"/>
+    <clipPath id="a">
+      <path d="M276 306h256v256H276z"/>
+    </clipPath>
+    <g clip-path="url(#a)">
+      <path style="fill:#081901" transform="translate(0 306)" d="M276 0h256v256H276z"/>
+      <path d="M516 1148H292v-38.222L332 1092l36 16 36-16 36 16 36-16 40 17.778z" style="fill:#699655" transform="translate(0 -602)"/>
+      <path style="fill:#ffe" transform="translate(-1104 -582)" d="M1440 972h40v20h-40z"/>
+      <path style="fill:#ffe" transform="translate(-1104 -526)" d="M1440 972h40v20h-40z"/>
+      <path style="fill:#ffe" transform="translate(-1056 -582)" d="M1440 972h40v20h-40z"/>
+      <path style="fill:#ffe" transform="translate(-1056 -526)" d="M1440 972h40v20h-40z"/>
+      <path style="fill:#ffe" transform="translate(-1008 -582)" d="M1440 972h40v20h-40z"/>
+      <path style="fill:#ffe" transform="translate(-1008 -526)" d="M1440 972h40v20h-40z"/>
+      <path style="fill:#ffe" transform="matrix(.4 0 0 1 -240 -554)" d="M1440 972h40v20h-40z"/>
+      <path style="fill:#ffe" transform="translate(-1080 -554)" d="M1440 972h40v20h-40z"/>
+      <path style="fill:#ffe" transform="translate(-1032 -554)" d="M1440 972h40v20h-40z"/>
+      <path style="fill:#ffe" transform="matrix(.4 0 0 1 -120 -554)" d="M1440 972h40v20h-40z"/>
+      <path d="M1440 977.64V972h40v10.084zm60 6.666V972h100v5.64l-80 8.888zm120-6.666V972h100v12.306l-20 2.222zm120 4.444V972h40v5.64z" style="fill:#ffe" transform="matrix(.4 0 0 1.6 -240 -1081.2)"/>
+      <path d="M276 15V0h256v15zM518 .82H290v13.36h228z" style="fill:#699655" transform="matrix(1 0 0 17.06667 0 306)"/>
+    </g>
   </g>
 </svg>

@@ -2,9 +2,9 @@
 
 The stratagem icons in this folder come from the [Helldivers Wiki](https://helldivers.wiki.gg/wiki/Stratagems) (wiki.gg), traced by the wiki contributors named inside each file. They are unchanged apart from their file names, except for six that the wiki has without a background: the Emancipator, Lumberer, Breakthrough, Supply FRV, Incinerator FRV and Orbital EMS Strike were given the same dark ground and colored frame as the others. On the Codes screen, `eagle-rearm.svg` marks the Eagle reload and `extraction.svg` (the Expert Extraction Pilot booster) marks Frank's flight.
 
-Five are our own drawings: `eagle-cluster-bomb.svg`, `eagle-smoke-strike.svg`, `eagle-gas-airstrike.svg`, `eagle-fly-by.svg` and `orbital-smoke-strike.svg`. The jet and frame of the first four are changed from the wiki's Eagle Airstrike icon, and the globe and frame of the last one from its Orbital Precision Strike icon, both traced by Dogo314. They are shared under the same license.
+None is drawn by us. Eleven were until Dec 30, 2026, because the wiki refused the download when they were added. If that happens again, wait and try again: `https://helldivers.wiki.gg/images/<Name>_Stratagem_Icon_Background.svg` is the version with the ground and the frame, and the wiki answers 429 after about 75 files in a row.
 
-`bastion-tank.svg` and `maelstrom-tank.svg` are drawn for this game, and the two tanks themselves (`src/scene/tanks.ts`) are our own models, shaped after pictures of the TD-220 Bastion MK XVI and the TD-110 Maelstrom in Helldivers 2. Their design is by Arrowhead Game Studios. The two icons are shared under the same license as the others.
+The two tanks (`src/scene/tanks.ts`) are our own models, shaped after pictures of the TD-220 Bastion MK XVI and the TD-110 Maelstrom in Helldivers 2. Their design is by Arrowhead Game Studios.
 
 The wiki licenses its content under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), where it is able to: credit the source, no commercial use, share changes under the same license.
 
@@ -18,11 +18,11 @@ The stinky charger (`src/scene/charger.ts`) is our own model, shaped after the p
 
 The five drones and their backpacks (`src/scene/drones.ts`) are our own models, shaped after the pictures of the Guard Dog, Rover, Hot Dog, K-9 and Dog Breath on the Helldivers Wiki. Their design is by Arrowhead Game Studios.
 
-`hellbomb.svg` is drawn for this game after the [NUX-223 Hellbomb icon on the Helldivers Wiki](https://helldivers.wiki.gg/wiki/NUX-223_Hellbomb), and the bomb itself (`src/scene/hellbomb.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. What is inside it is our own idea.
+The Hellbomb (`src/scene/hellbomb.ts`) is our own model, shaped after the pictures of the [NUX-223 Hellbomb on the Helldivers Wiki](https://helldivers.wiki.gg/wiki/NUX-223_Hellbomb). Its design is by Arrowhead Game Studios. What is inside it is our own idea.
 
 The Warp Pack (`src/scene/warppack.ts`) is our own model, shaped after the pictures of the [LIFT-182 Warp Pack on the Helldivers Wiki](https://helldivers.wiki.gg/LIFT-182_Warp_Pack). Its design is by Arrowhead Game Studios.
 
-`hmg-emplacement.svg`, `grenadier-battlement.svg` and `anti-tank-emplacement.svg` are drawn for this game after the stratagem icons of the E/MG-101, the E/GL-21 and the E/AT-12 in Helldivers 2. The guns themselves (`src/scene/emplacement.ts`) are our own models, shaped after those icons, and so is the folding wall with its launcher (`src/scene/yard.ts`), shaped after the pictures of the E/GL-21 on the Helldivers Wiki. Their design is by Arrowhead Game Studios. What the crew does with them is our own idea.
+The guns of the E/MG-101, the E/GL-21 and the E/AT-12 (`src/scene/emplacement.ts`) are our own models, shaped after their stratagem icons, and so is the folding wall with its launcher (`src/scene/yard.ts`), shaped after the pictures of the E/GL-21 on the Helldivers Wiki. Their design is by Arrowhead Game Studios. What the crew does with them is our own idea.
 
 `mortar-sentry.svg`, `ems-mortar-sentry.svg` and `gas-mortar-sentry.svg` are the wiki's own icons of the A/M-12, the A/M-23 and the [A/GM-17](https://helldivers.wiki.gg/wiki/A/GM-17_Gas_Mortar_Sentry), traced by Dogo314. The mortar in its pod (`src/scene/well.ts`) is our own model. Their design is by Arrowhead Game Studios. The broken lift and the sheet are our own idea.
 

@@ -29,6 +29,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 30, 2026: the Maxigun's draft lines: "Get rid of the lunch line for this one". So nobody talks about lunch there; the grenade belt keeps its line, and the hot dog stays.
 - Dec 30, 2026: Gas Mortar Sentry: "Oh there is a gas mortar too. Add that one". The same catching game as the other two mortars.
 - Dec 30, 2026, after trying it: "they stay dizzy too long. You can never recover from dropping one shell". So one dropped shell must not lead to the next.
+- Dec 30, 2026: "Review the stratagem icons some look made up." So every stratagem icon is the Helldivers Wiki's own file, never our drawing.
 - Dec 29, 2026: "Try not to have the same stratagem called twice in a mission." Dec 30: "I got the same strategems in the same mission when there are plenty to get all unique ones." So nothing repeats while the rack has something they have not asked for; only Reinforce comes as often as it is needed.
 - Dec 30, 2026: "Then do a full code review to increase performance and make sure all docs and skills are up to date." And: "feel free to improve the graphics quality anywhere you see fit." Better graphics may not bring back restarts or long loading.
 
