@@ -579,7 +579,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('limits'
     await wait(1200);
     const now = await on.evaluate((e) => { const seen = (s) => { const q = e.querySelector(s); return !!q && getComputedStyle(q).visibility === 'visible' && q.getBoundingClientRect().width > 0; }; return { bar: seen('.time'), clock: seen('.clock') && / s$/.test(e.querySelector('.clock').innerText.trim()), text: e.innerText.replace(/\s+/g, ' ') }; });
     await page.screenshot({ path: `${shots}limits-${level}-${job}.png` });
-    const want = level !== 'Recruit';
+    const want = level !== 'Recruit' && job !== 'portablehellbomb'; // that one has nothing to count until it is armed, and the haul part looks at it then
     console.log(`    ${level}, ${job}: ${now.text}`);
     if (now.bar !== want || (!['sentry', 'frank'].includes(job) && now.clock !== want) || /NaN|Infinity/.test(now.text)) odd.push(`${job}: ${JSON.stringify(now)}`);
     await page.goto(page_url); await page.jump(); // a job on Recruit would never leave by itself
@@ -1323,7 +1323,7 @@ for (const [w, h, touch, badly] of [[390, 763, 1, false], [320, 568, 1, true], [
   await page.waitForSelector('.cart .verdict', { timeout: 90000 });
   await page.screenshot({ path: `${name}-end.png` });
   const told = await page.locator('.cart .verdict').innerText();
-  assert.match(told, badly ? /Ship Master No\. \d+/ : /on the clock/);
+  assert.match(told, badly ? /Ship Master No\.\s\d+/ : /on the clock/);
   await page.evaluate(() => { window.seen = true; });
   await page.locator('.last-run').waitFor({ timeout: 30000 });
   assert.match(await page.locator('.last-run').innerText(), badly ? /The ship is gone/ : /Off the ship/);
