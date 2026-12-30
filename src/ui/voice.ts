@@ -316,7 +316,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return game.cart instanceof HaulRun ? (game.cart.armed ? undefined : say('crew', 'bombeasy', Rank.Alert)) : say('crew', 'crash');
     case 'bomb-armed': return say('crew', 'bombrun', Rank.Alert);
-    case 'bomb-calm': return say('ship', 'bombcalm', Rank.Alert);
+    case 'bomb-calm': return say('ship', 'bombcalm'); // after whoever pats it has finished talking
     case 'bomb-flee': return say('crew', 'bombflee', Rank.Alert);
     case 'bomb-hit': return say('crew', 'bombhit', Rank.Alert);
     case 'bomb-zero': return say('crew', 'bombzero', Rank.Alert);
