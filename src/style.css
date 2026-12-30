@@ -284,6 +284,8 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
 /* The gunship monitor. The bridge camera closes in on it while the desk drops away. */
 .console > header, .console > nav, .console > .window, .console > .deck, .console > .readout, .console > .rack, .console > .pad, .console > .tally { transition: opacity .3s, transform .45s, visibility .45s; }
 .away > header, .away > nav, .away > .window, .away > .deck, .away > .readout, .away > .rack, .away > .pad, .away > .tally { opacity: 0; visibility: hidden; transform: translateY(40px); }
+/* A mini-game that is over catches no taps, not even with the few things in it that say they are visible. */
+.console > :is(.strike, .bench)[style*="visibility: hidden"], .console > :is(.strike, .bench)[style*="visibility: hidden"] * { pointer-events: none !important; }
 .console > :is(.strike, .bench) { position: fixed; inset: 0; z-index: 4; overflow: hidden; touch-action: none; cursor: crosshair; color: #f3f1e6; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
 .glass { position: absolute; inset: 0; box-shadow: inset 0 0 0 5px #15191a, inset 0 0 0 6px var(--steel-hi); background: linear-gradient(#000b, #0000 110px), linear-gradient(#0000 calc(100% - 90px), #000a); }
 /* Player tags, as the game draws them: a bright left edge, a thin frame and a tinted plate. */
