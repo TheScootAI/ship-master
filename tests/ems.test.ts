@@ -31,6 +31,16 @@ describe('the Orbital EMS Strike', () => {
   it.each(['standard', 'veteran'] as const)('%s: a careful hand is done with time to spare', (level) => {
     for (let seed = 1; seed <= 40; seed++) { const run = new EmsRun(level, seed, 'Almo'); play(run, (r) => tuneIn(r, 0.85, 0.5)); expect(run.byItself).toBe(false); expect(run.secondsLeft).toBeGreaterThan(0); }
   });
+  it.each(LEVELS)('%s: a wave that is about right settles, and stays good enough until you lock it', (level) => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const run = new EmsRun(level, seed, 'Almo');
+      while (!run.tuning) run.step();
+      const { knobs, theirs } = run.band; knobs.tall = theirs.tall + 0.05; knobs.long = theirs.long - 0.05;
+      for (let i = 0; i < 30; i++) run.step();
+      const swing = [1, 0]; for (let i = 0; i < 360; i++) { run.step(); swing[0] = Math.min(swing[0], run.match); swing[1] = Math.max(swing[1], run.match); }
+      expect(swing[0]).toBeGreaterThan(GOOD + 0.1); expect(swing[1] - swing[0]).toBeLessThan(0.1);
+    }
+  });
   it('stops the kinds that were tuned in, and only those', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const run = new EmsRun('standard', seed, 'Almo');
