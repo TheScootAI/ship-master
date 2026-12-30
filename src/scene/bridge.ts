@@ -12,6 +12,7 @@ import { SKY, Space } from './outside';
 import { coating } from './paint';
 import { Pods, type PodMark } from './pods';
 import { LOOKS, horizonAt } from './planet';
+import { once } from './target';
 
 export interface BeamMark { id: number; /** Yellow is where they wait for Frank. */ beam: Beam | 'yellow'; x: number; active: boolean }
 export interface ViewRect { x: number; y: number; w: number; h: number }
@@ -66,7 +67,7 @@ export class BridgeScene {
   private look = { x: 0, y: 0, tx: 0, ty: 0 };
 
   /** What you see of the bay through its door. Stage draws it, as large as the page. */
-  readonly beyond = new T.RenderTarget(16, 16, { type: T.HalfFloatType, samples: 4 });
+  readonly beyond = once(new T.RenderTarget(16, 16, { type: T.HalfFloatType, samples: 4 }));
 
   constructor() {
     this.scene.background = new T.Color(0x020304);

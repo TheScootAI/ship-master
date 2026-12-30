@@ -33,7 +33,6 @@ export class Ribbon {
     g.setAttribute('strip', new T.BufferAttribute(strip, 2)); // across, and along
     g.setIndex(index);
     this.level = new Dial(g, 'level');
-    this.at.setUsage(T.DynamicDrawUsage);
     this.mesh = new T.Mesh(g, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 8;

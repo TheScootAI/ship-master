@@ -92,7 +92,7 @@ const tubes = () => { const m = new T.MeshBasicNodeMaterial(); m.fragmentNode = 
 /** Smoke for that many rockets. `puff` is how far across, meters along, how old (0 to 1), and something different for each. */
 const wakes = (many: number) => {
   const g = new T.BufferGeometry(), corners = many * (LINKS + 1) * 2, index: number[] = [], m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
-  for (const [name, size] of [['position', 3], ['puff', 4]] as const) g.setAttribute(name, new T.BufferAttribute(new Float32Array(corners * size), size).setUsage(T.DynamicDrawUsage));
+  for (const [name, size] of [['position', 3], ['puff', 4]] as const) g.setAttribute(name, new T.BufferAttribute(new Float32Array(corners * size), size));
   for (let i = 0; i < many; i++) for (let k = 0; k < LINKS; k++) { const v = i * (LINKS + 1) * 2 + k * 2; index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
   g.setIndex(index);
   const p = attribute<'vec4'>('puff', 'vec4'), lump = noise(vec2(p.y.mul(0.5).add(p.w), p.x.mul(0.5).add(p.w)), 5).r, body = float(1).sub(p.x.abs()), hot = smoothstep(0, 0.07, p.z).oneMinus();

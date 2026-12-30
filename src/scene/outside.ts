@@ -3,6 +3,7 @@ import { Fn, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { EMPTY, alt, clock, deck, empty, fires, gone, heavens, nebula, orbit, paintWorld, sun, world } from './heavens';
 import type { Look } from './planet';
 import { LOOKS } from './planet';
+import { once } from './target';
 
 /** Where the picture of the outside hangs, as you see it from your seat. Beams, pods and the planet's edge are all measured on it. */
 export const SKY = { w: 72, h: 36, y: 2.6, z: -46 };
@@ -27,7 +28,7 @@ export class Space {
   private flat: T.Mesh; private whole: T.Mesh;
   private count = 0;
   private stale = true;
-  private ships = new T.RenderTarget(1024, 256, { type: T.HalfFloatType, samples: 4 });
+  private ships = once(new T.RenderTarget(1024, 256, { type: T.HalfFloatType, samples: 4 }));
   private yard: { scene: T.Scene; camera: T.OrthographicCamera } | null = null;
   private fleet: T.Mesh[] = [];
   private toward = new T.Vector3(0.86, 0.2, -0.2).normalize();
