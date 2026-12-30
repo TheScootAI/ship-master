@@ -81,6 +81,8 @@ import { MissionBar } from './MissionBar';
 import { Hotline, PickupCode, PickupTalk } from './PickupView';
 import { FETCHED, ftl } from '../boot/ftl';
 import { listenForTaps, play, playBought, playJump, playLaunch, playMarch, readyMarch, setMuted } from './sound';
+import { fetchClips } from './clips';
+import { CAST } from './lines';
 import { announce, begin as speak, comment, hush, teach } from './voice';
 
 const FALLING = 4.4; // seconds for the pods of a later mission to go past the windows and land
@@ -181,7 +183,7 @@ export function App() {
   // The loading screen is ready when the 3D and the music are, and after a while anyway, so nothing can lock you out.
   const done = useRef({ rooms: 0, march: 0 });
   const progress = useCallback(() => ftl?.load(FETCHED + 0.03 + 0.24 * done.current.rooms + 0.03 * done.current.march), []);
-  const built = useCallback((part: number) => { done.current.rooms = part; progress(); }, [progress]);
+  const built = useCallback((part: number) => { done.current.rooms = part; progress(); if (part >= 1) fetchClips(['ship', ...LANDING.map((d) => CAST[d.name]), 'crew', 'eagle']); }, [progress]);
   useEffect(() => {
     progress();
     void readyMarch().then(() => { done.current.march = 1; progress(); });

@@ -5,6 +5,7 @@ import { BALL, FLASK, METAL, OPENS, RINGS, THROAT, TIPS, type CoreRun, type Rod 
 import type { Point } from '../game/parts';
 import type { Rng } from '../game/rng';
 import { Bolt, Dial, dial } from './bolt';
+import { fuse } from './fuse';
 import { block, finish, patches, plate, turned, type Kit } from './gear';
 import { smooth } from './planet';
 import { Bits, type Bit } from './range';
@@ -111,6 +112,7 @@ export class Reactor {
     }
     mesh([block(0, low - 0.62, 0, 1.9, 0.46, 0.8, 0.08)], k.dark, group); mesh([block(0, low - 0.36, 0, 1.5, 0.1, 0.6, 0.03)], k.brass, group); mesh([block(0, low - 0.62, 0.42, 1.5, 0.16, 0.04, 0.02)], k.yellow, group);
     mesh([block(0, -3.6, BACK + 0.6, 1.8, 1.46, 0.1, 0.02)], wall, group);
+    fuse(group);
   }
 
   /** The rings and the rods of one level, which stay the same for every run. */

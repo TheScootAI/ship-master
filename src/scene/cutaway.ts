@@ -14,7 +14,7 @@ export class Cutaway {
   readonly cabin = new Cabin();
   readonly caller = new Caller();
   /** Both views, drawn into one picture. */
-  readonly picture = new T.RenderTarget(2, 2, { type: T.HalfFloatType, samples: 4 });
+  readonly picture = new T.RenderTarget(2, 2, { type: T.HalfFloatType, samples: 4, storeMultisampledDepthBuffer: false });
   /** Where the sky ends, 0 to 1 from the top. */
   seam = 1;
   /** Page pixels at the bottom that something else covers. */

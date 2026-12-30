@@ -5,11 +5,15 @@
 import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ids = (process.argv[2] ?? 'laser,machinegun,supplypack,sentry,tesla,mines,resupply,mortar,rearm').split(',');
-const page_ = readFileSync(process.env.PAGE ?? new URL('../dist/index.html', import.meta.url));
-const host = createServer((_, res) => res.setHeader('content-type', 'text/html; charset=utf-8').end(page_)).listen(0, '127.0.0.1');
+const home = process.env.PAGE ? resolve(process.env.PAGE) : fileURLToPath(new URL('../dist/index.html', import.meta.url)), page_ = readFileSync(home);
+const host = createServer((req, res) => {
+  if (!/^\/voices\/[\w.-]+$/.test(req.url)) { res.setHeader('content-type', 'text/html; charset=utf-8').end(page_); return; }
+  try { res.setHeader('content-type', 'audio/mpeg').end(readFileSync(dirname(home) + req.url)); } catch { res.writeHead(404).end(); }
+}).listen(0, '127.0.0.1');
 await new Promise((up) => host.once('listening', up));
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
 const page = await (await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 })).newPage();

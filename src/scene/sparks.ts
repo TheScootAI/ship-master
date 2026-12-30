@@ -12,7 +12,6 @@ class Lights {
     this.mesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1), material, most);
     this.mesh.setColorAt(0, q.setRGB(0, 0, 0));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 8;
-    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   }
   /** Call before the first one of a frame. */
   clear(): void { this.used = 0; }

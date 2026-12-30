@@ -100,7 +100,7 @@ export class Paper {
 
   constructor() {
     const g = new T.BufferGeometry();
-    for (const [name, a, size] of [['position', this.at, 3], ['normal', this.turned, 3], ['spot', this.spot, 2], ['place', this.place, 3]] as const) g.setAttribute(name, new T.BufferAttribute(a, size).setUsage(T.DynamicDrawUsage));
+    for (const [name, a, size] of [['position', this.at, 3], ['normal', this.turned, 3], ['spot', this.spot, 2], ['place', this.place, 3]] as const) g.setAttribute(name, new T.BufferAttribute(a, size));
     const m = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, metalness: 0 }), place = attribute('place', 'vec3') as unknown as T.Node<'vec3'>, spot = attribute('spot', 'vec2') as unknown as T.Node<'vec2'>;
     const crease = patches(place.xy.mul(0.42)).mul(0.07).add(0.93);
     m.colorNode = Fn(() => mix(vec3(0.95, 0.5, 0.07), card(place.xy, spot, place.z).mul(crease), float(frontFacing)))();

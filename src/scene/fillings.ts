@@ -249,7 +249,7 @@ export class Puffs {
   private live: { x: number; y: number; z: number; vx: number; vy: number; size: number; life: number; age: number; ink: [number, number, number, number]; turn: number }[] = [];
   constructor(readonly most = 90) {
     const plane = new T.PlaneGeometry(1, 1), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
-    this.ink = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4); this.ink.setUsage(T.DynamicDrawUsage); plane.setAttribute('ink', this.ink);
+    this.ink = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4); plane.setAttribute('ink', this.ink);
     this.mesh = new T.InstancedMesh(plane, m, most);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; this.mesh.count = 0;
     this.paint(m);

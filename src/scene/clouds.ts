@@ -30,7 +30,6 @@ export class Clouds {
   constructor() {
     const plane = new T.PlaneGeometry(2, 2), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     this.data = new T.InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4);
-    this.data.setUsage(T.DynamicDrawUsage);
     plane.setAttribute('puff', this.data);
     m.fragmentNode = Fn(() => {
       const puff = attribute<'vec4'>('puff', 'vec4'), at = positionGeometry.xy, far = at.length();

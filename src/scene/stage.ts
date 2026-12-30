@@ -35,6 +35,7 @@ import { Battlefield } from './battlefield';
 import { BridgeScene, LEDGE, TURN_SECONDS, type ViewRect } from './bridge';
 import { clear } from './clear';
 import { contacts, graded, grounded, openness, rafters } from './contact';
+import { once } from './target';
 import { Cutaway } from './cutaway';
 import { Hall } from './hall';
 import { Hangar } from './hangar';
@@ -153,7 +154,7 @@ export class Stage {
   /** Which one the crew monitor shows while the camera is on its way. */
   private place: 'field' | Room = 'field';
   /** What the crew monitor shows while the camera flies up to it. */
-  private feed = new T.RenderTarget(738, 504, { type: T.HalfFloatType, samples: 4 });
+  private feed = once(new T.RenderTarget(738, 504, { type: T.HalfFloatType, samples: 4 }));
   private size = { w: 1, h: 1, ratio: 1 };
   /** The monitor's own look (glow, grain, dark corners) comes up after the camera lands on it. */
   private settled = uniform(0);
@@ -295,9 +296,9 @@ export class Stage {
 
   get feedMap(): T.Texture { return this.feed.texture; }
 
-  private shoot(scene: T.Scene, camera: T.Camera) { const p = pass(scene, camera); this.passes.set(scene, p); this.making.push(p); return p.getTextureNode('output'); }
+  private shoot(scene: T.Scene, camera: T.Camera) { const p = pass(scene, camera); once(p.renderTarget); this.passes.set(scene, p); this.making.push(p); return p.getTextureNode('output'); }
   /** Contact shadows for a picture that `shoot` takes. */
-  private open(scene: T.Scene, camera: T.PerspectiveCamera, reach?: number) { const both = openness(this.passes.get(scene)!.getTextureNode('depth'), camera, reach); this.making.push(...both); this.soft.push(...(both as never[])); if (!this.rich) this.lighter(); return both[1]; }
+  private open(scene: T.Scene, camera: T.PerspectiveCamera, reach?: number) { const from = this.passes.get(scene)!; from.renderTarget.storeMultisampledDepthBuffer = true; const both = openness(from.getTextureNode('depth'), camera, reach); this.making.push(...both); this.soft.push(...(both as never[])); if (!this.rich) this.lighter(); return both[1]; }
   private soft: { autoUpdate: boolean }[] = [];
   /** Whether there is still something to leave out before the picture has to get coarser. */
   get rich(): boolean { return contacts.value > 0; }
@@ -632,6 +633,7 @@ export class Stage {
       else if (run instanceof FrankRun) { this.frank.resize(this.size.w, this.size.h, this.size.ratio); this.frank.update(run, still); }
       else if (!(run instanceof LoadRun)) { field.resize(this.size.w, this.size.h, run); field.update(run, still); }
       if (room.zoomedIn) {
+        this.forgetFeed();
         this.settled.value = still ? 1 : Math.min(1, this.settled.value + dt * 3);
         if (this.place === 'frank') { this.turnTo(this.viewOf('frank')); this.frank.draw(renderer); }
         this.show(this.view);
@@ -639,7 +641,7 @@ export class Stage {
       }
     }
     this.settled.value = 0;
-    if (room.zooming && !room.turned) this.drawFeed();
+    if (room.zooming && !room.turned) this.drawFeed(); else this.forgetFeed();
     if (room.turned) room.bay = this.rear.gaze;
     room.update(dt, still || (paused && !room.zooming));
     if (room.turned) this.drawBeyond(); else this.forgetBeyond();
@@ -817,7 +819,12 @@ export class Stage {
   private seen = false;
   private forgetBeyond(): void { if (this.seen && !this.opening) { this.seen = false; this.room.beyond.dispose(); } }
 
+  /** The monitor's picture is only looked at on the way in and out: 20 MB for the rest of the time. */
+  private fed = false;
+  private forgetFeed(): void { if (this.fed) { this.fed = false; this.feed.dispose(); } }
+
   private drawFeed(): void {
+    this.fed = true;
     this.renderer.setRenderTarget(this.feed);
     const place = this[this.place];
     if (this.place === 'frank') this.frank.skies.resize(738 / 504);

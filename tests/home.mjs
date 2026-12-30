@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 const dist = new URL('../dist/', import.meta.url), shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
-const TYPES = { html: 'text/html; charset=utf-8', png: 'image/png', webmanifest: 'application/manifest+json' };
+const TYPES = { html: 'text/html; charset=utf-8', png: 'image/png', webmanifest: 'application/manifest+json', mp3: 'audio/mpeg' };
 const server = createServer((req, res) => {
   const name = new URL(req.url, 'http://x').pathname.slice(1) || 'index.html';
   try { const file = readFileSync(new URL(name, dist)); res.setHeader('content-type', TYPES[name.split('.').pop()]); res.end(file); } catch { res.statusCode = 404; res.end(); }

@@ -2,6 +2,7 @@ import { DOGS, type DogId } from '../game/config';
 import type { GameEvent } from '../game/game';
 import march from '../music/menu-march.mp3';
 import { hornSeconds, type Horn } from '../game/horns';
+import { clip } from './clips';
 
 // Plain synthesized clicks and tones. Real sound design is step 6.
 let ctx: AudioContext | null = null;
@@ -103,41 +104,25 @@ function rush(from: number, to: number, at: number, len: number, level: number) 
   src.stop(t + len);
 }
 
-// The recorded voices. Unpacked here and not fetched, because some places this page is shown forbid fetching.
-const packed = new Map<string, { bytes: ArrayBuffer; seconds: number }>();
-let voices = { ctx: null as AudioContext | null, ready: new Map<string, AudioBuffer>() };
-const LINES = 8; // so many unpacked recordings are kept. Unpacked they are forty times as big, and an evening of play has hundreds of them
-const VOICE_BITS = 40_000; // a second of every recording is this many bits
+/** What is in a sound file that is part of the page. */
+const unpack = (file: string): ArrayBuffer => Uint8Array.from(atob(file.slice(file.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer;
 
-function unpack(file: string) {
-  let v = packed.get(file);
-  if (!v) {
-    const bytes = Uint8Array.from(atob(file.slice(file.indexOf(',') + 1)), (c) => c.charCodeAt(0));
-    packed.set(file, v = { bytes: bytes.buffer, seconds: (bytes.length * 8) / VOICE_BITS });
-  }
-  return v;
-}
-export const voiceSeconds = (file: string): number => unpack(file).seconds;
-
-/** Plays a recording, and gives back a way to cut it off. */
-export function playVoice(file: string): () => void {
-  if (!ctx || muted) return () => {};
+/**
+ * Plays a recording, and gives back a way to cut it off. `began` is called once, when it starts, or when nothing will be heard of it: then the
+ * caption still shows. Nothing is kept: a line is over in seconds, and unpacked it takes as much memory as a hundred packed ones.
+ */
+export function playVoice(name: string, began: () => void): () => void {
+  if (!ctx || muted) { began(); return () => {}; }
   const here = ctx, level = here.createGain();
-  if (voices.ctx !== here) voices = { ctx: here, ready: new Map() };
-  const { ready } = voices;
   let stopped = false, src: AudioBufferSourceNode | null = null;
-  const start = (b: AudioBuffer) => {
-    ready.delete(file); ready.set(file, b); // to the end of the line
-    if (ready.size > LINES) ready.delete(ready.keys().next().value!);
+  clip(name).then((bytes) => here.decodeAudioData(bytes)).then((b) => {
     if (stopped || here.state === 'closed') return;
     src = here.createBufferSource();
     src.buffer = b;
     level.gain.value = 0.85;
     src.connect(level).connect(out);
     src.start();
-  };
-  const b = ready.get(file);
-  if (b) start(b); else here.decodeAudioData(unpack(file).bytes.slice(0)).then(start, () => { /* the caption still shows */ });
+  }).catch(() => {}).then(() => { if (!stopped) began(); });
   return () => { stopped = true; if (src) { level.gain.setTargetAtTime(0, here.currentTime, 0.02); src.stop(here.currentTime + 0.1); } };
 }
 
@@ -148,7 +133,7 @@ let hooter: { ctx: AudioContext; ready: Map<string, AudioBuffer> } | null = null
 export function warmHorns(): void {
   if (!ctx || hooter?.ctx === ctx) return;
   const { ready } = hooter = { ctx, ready: new Map<string, AudioBuffer>() };
-  for (const [path, file] of Object.entries(horns)) ctx.decodeAudioData(unpack(file).bytes.slice(0)).then((b) => ready.set(path, b), () => {});
+  for (const [path, file] of Object.entries(horns)) ctx.decodeAudioData(unpack(file)).then((b) => ready.set(path, b), () => {});
 }
 
 /** Blows a horn, far louder than anything else in the game: everything else ducks under it. Gives back a way to stop it. */
@@ -185,8 +170,8 @@ export async function readyMarch(): Promise<void> {
 let unrolling = false;
 async function unroll(by: BaseAudioContext): Promise<void> {
   unrolling = true;
-  try { song = await by.decodeAudioData(unpack(march).bytes.slice(0)); } catch { /* the next tap tries again */ }
-  packed.delete(march); unrolling = false;
+  try { song = await by.decodeAudioData(unpack(march)); } catch { /* the next tap tries again */ }
+  unrolling = false;
   if (song) tune();
 }
 let shelving: ReturnType<typeof setTimeout> | undefined;

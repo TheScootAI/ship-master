@@ -9,7 +9,9 @@ import assert from 'node:assert/strict';
 
 // Served, the way it is played: a page opened as a file can forget what it has just written down when it is opened again.
 const built = readFileSync(new URL('../dist/index.html', import.meta.url));
-const host = createServer((_, res) => res.setHeader('content-type', 'text/html; charset=utf-8').end(built)).listen(0, '127.0.0.1');
+/** What lies beside the page: the voices. Says no when it is something else. */
+const beside = (req, res) => { if (!/^\/voices\/[\w.-]+$/.test(req.url)) return false; try { res.setHeader('content-type', 'audio/mpeg').setHeader('cache-control', 'max-age=600').end(readFileSync(new URL(`../dist${req.url}`, import.meta.url))); } catch { res.writeHead(404).end(); } return true; };
+const host = createServer((req, res) => { if (!beside(req, res)) res.setHeader('content-type', 'text/html; charset=utf-8').end(built); }).listen(0, '127.0.0.1');
 await new Promise((up) => host.once('listening', up));
 const page_url = process.env.URL ?? `http://127.0.0.1:${host.address().port}/`;
 const data = JSON.parse(readFileSync(new URL('../src/data/stratagems.json', import.meta.url)));
@@ -290,6 +292,7 @@ if (run('loading')) {
   const html = readFileSync(new URL('../dist/index.html', import.meta.url));
   let finish;
   const server = createServer((q, r) => { // a slow line: the first part of the page, and the rest when asked
+    if (beside(q, r)) return;
     if (!q.url.startsWith('/?')) { r.statusCode = 404; r.end(); return; }
     r.setHeader('content-type', 'text/html; charset=utf-8');
     r.write(html.subarray(0, html.length * 0.4)); finish = () => r.end(html.subarray(html.length * 0.4));
@@ -362,12 +365,12 @@ if (run('restart')) {
   await page.waitForSelector('.console:not(.away) .arrows', { timeout: 60000 });
   await page.evaluate(() => { window.seen.shown = 0; window.shift.active.stratagemId = 'laser'; });
   await wait(300);
-  const who = await page.locator('.chip .who').innerText(), code = (await page.code()).join();
   await lock('laser');
   await page.waitForSelector('.console.away');
-  await page.waitForFunction(() => window.seen.shown && !document.querySelector('.opening.on'));
-  assert.equal(await page.evaluate(() => window.seen.name), 'Orbital Laser');
-  await page.waitForFunction(() => document.querySelector('.strike').style.opacity === '1');
+  const next = await page.evaluate(() => { const { diver, stratagemId } = window.shift.active; return { diver, stratagemId }; }); // the laser is gone with the page, and nobody asks for it twice
+  await page.waitForFunction(() => document.querySelector('.strike').style.opacity === '1' && !document.querySelector('.opening.on'));
+  const early = ['laser', 'salvo', 'salvo120', 'napalm', 'rail', 'rhythm', 'gatling', 'ems', 'precision'].includes(first.minigame); // then the heat camera was ready before anybody asked for the laser
+  assert.ok(early || await page.evaluate(() => window.seen.shown), 'nothing covers the building of the ground'); assert.match(await page.evaluate(() => window.seen.name), early ? /^(Orbital Laser)?$/ : /^Orbital Laser$/);
   await page.addInitScript(countMarches);
   await page.reload();
   await page.waitForSelector('#ftl.ready');
@@ -378,9 +381,9 @@ if (run('restart')) {
   await page.waitForFunction(() => window.marches === 1, null, { timeout: 5000 }).catch(() => { throw new Error('no music on the way back in'); });
   await page.locator('.go').tap();
   await page.waitForFunction(() => window.marches === 0, null, { timeout: 5000 }).catch(() => { throw new Error('music during a shift'); });
-  assert.equal(await page.locator('.chip .who').innerText(), who);
-  assert.equal((await page.code()).join(), code, 'the diver who was waiting wants something else now');
-  assert.match(await page.locator('.picks dd').innerText(), /0\s*of 1/);
+  assert.equal(await page.locator('.chip .who').innerText(), next.diver);
+  assert.equal(await page.evaluate(() => window.shift.active.stratagemId), next.stratagemId, 'the diver who was waiting wants something else now');
+  assert.match(await page.locator('.picks dd').innerText(), /1\s*of 2/);
   assert.deepEqual(page.errors, []);
   await page.context().close();
   console.log('ok  restart: the animation covers building a place, and a page that starts over in a mini-game goes on with the shift');
@@ -879,6 +882,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('precision') &
 // 3b3. The EMS: dragging changes the wave both ways, a fitting wave locks with the button, and the bots stop.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ems') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, true, browser, process.argv[4] ?? 'recruit');
+  await page.evaluate(() => new MutationObserver(() => { const v = document.querySelector('.console.away .verdict'); if (v?.innerText) window.verdict = v.innerText; }).observe(document.body, { childList: true, subtree: true, attributes: true }));
   await page.play('ems');
   await page.waitForFunction(() => window.ems?.tuning && getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 60000 });
   const lock = await page.box('.scope .latch'), tube = await page.box('.tube'), hint = await page.box('.strike .bottom span');
@@ -905,7 +909,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ems') && (!pr
   for (const [name, after] of [['hit', 0.3], ['still', 1.6]]) { await page.waitForFunction((s) => window.ems.time > window.ems.landsAt + s, after); await page.screenshot({ path: `${shots}ems-${w}x${h}-${name}.png` }); }
   await page.waitForSelector('.console.away .verdict');
   await page.screenshot({ path: `${shots}ems-${w}x${h}-end.png` });
-  const verdict = await page.locator('.verdict').innerText();
+  const verdict = await page.evaluate(() => window.verdict); // a picture can take longer than the words stay up
   assert.match(verdict, /Nobody moves|Perfect silence/);
   await page.locator('.sheet.codes').waitFor();
   assert.match(await page.locator('.last-run').innerText(), /stopped for/);

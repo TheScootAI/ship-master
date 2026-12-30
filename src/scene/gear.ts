@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, mix, normalGeometry, positionGeometry, smoothstep, texture, uniform, vec2 } from 'three/tsl';
+import { Fn, attribute, mix, normalGeometry, positionGeometry, smoothstep, texture, uniform, vec2 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TUBE_UNIT, gunPoint, tubePoint, type PartKind, type Point } from '../game/parts';
 import { noiseTexture } from './planet';
@@ -14,14 +14,8 @@ grime.needsUpdate = true;
 /** 0 to 1, soft patches. Cheaper on a phone than working noise out for every dot. */
 export const patches = (at: T.Node<'vec2'>): T.Node<'float'> => smoothstep(0.3, 0.72, texture(grime, at).r) as unknown as T.Node<'float'>;
 
-export interface Finish { rough?: number; metal?: number; /** How much bare metal shows on the edges. */ worn?: number; bare?: number }
-/**
- * Painted or bare metal that has been used: smudges, scratches along it, and edges rubbed bright.
- * What differs from one to the next goes in as a `uniform` and not as a number, so that all of them are one and the same shader.
- * Translating shaders is what a phone spends its time on before a new place, and a room has up to thirty of these.
- */
-export function finish(hex: number, look: Finish = {}): T.MeshStandardNodeMaterial {
-  const paint = uniform(new T.Color(hex)), bare = uniform(new T.Color(look.bare ?? 0x9aa3a6)), rough = uniform(look.rough ?? 0.5), metal = uniform(look.metal ?? 0.6), worn = uniform(look.worn ?? 0.5);
+type Num = T.Node<'float'>; type Vec = T.Node<'vec3'>;
+function used(paint: Vec, bare: Vec, rough: Num, metal: Num, worn: Num): T.MeshStandardNodeMaterial {
   const m = new T.MeshStandardNodeMaterial({ side: T.DoubleSide });
   const p = positionGeometry, smudge = patches(vec2(p.x.add(p.z.mul(0.7)), p.y.sub(p.z.mul(0.4))).mul(0.55)), streak = patches(vec2(p.x.mul(0.16), p.y.mul(3.3).add(p.z.mul(1.7)))).pow(3), grain = patches(vec2(p.x.add(p.z), p.y.sub(p.z)).mul(5.3));
   // On a flat plate only the bevels lean, so that is where the paint goes first.
@@ -30,6 +24,47 @@ export function finish(hex: number, look: Finish = {}): T.MeshStandardNodeMateri
   m.colorNode = Fn(() => mix(paint.mul(smudge.mul(0.09).add(grain.mul(0.03)).add(0.88)), bare, rubbed.add(streak.mul(worn.mul(0.1)))))();
   m.roughnessNode = rough.add(smudge.sub(0.5).mul(0.07)).add(grain.sub(0.5).mul(0.03)).sub(rubbed.mul(0.15)).clamp(0.08, 1);
   m.metalnessNode = metal.add(rubbed.mul(0.3)).clamp(0, 1);
+  return m;
+}
+/** What each `finish` was made with, for as long as nobody has painted anything else on it. */
+const coats = new WeakMap<T.Material, { paint: { value: T.Color }; bare: { value: T.Color }; rough: { value: number }; metal: { value: number }; worn: { value: number }; glow: number; look: unknown; shine: unknown }>();
+/** Whether parts of this can go into one shape with parts of another color: see `together`. */
+export const plain = (m: T.Material): boolean => { const c = coats.get(m), q = m as T.MeshStandardNodeMaterial; return !!c && c.look === q.colorNode && !q.transparent && c.shine === q.emissiveNode && !q.positionNode && !q.polygonOffset && q.side === T.DoubleSide; };
+/** Used metal of any color: each corner knows its own. */
+export const manyColored = (): T.MeshStandardNodeMaterial => {
+  const at = (n: string) => attribute(n, 'vec4') as unknown as T.Node<'vec4'>, a = at('coat'), b = at('bared'), c = at('feel');
+  const paint = a.rgb.mul(a.rgb), m = used(paint as never, b.rgb.mul(b.rgb) as never, c.x as never, c.y as never, c.z as never);
+  m.emissiveNode = paint.mul(a.w);
+  return m;
+};
+/**
+ * One shape out of parts of different finishes. A phone pays for every mesh, small or large, and again for its shadow: a room had 350 of them,
+ * most of them one bracket or one stripe. It looks the same, because the wear goes by where a part is in its own shape, and that stays.
+ */
+export function together(parts: [T.BufferGeometry, T.Material][]): T.BufferGeometry {
+  const byte = (v: number) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 255);
+  return mergeGeometries(parts.map(([from, m]) => {
+    const c = coats.get(m)!, g = new T.BufferGeometry(), q = from.index ? from.toNonIndexed() : from, n = q.attributes.position.count, p = c.paint.value, b = c.bare.value;
+    g.setAttribute('position', q.attributes.position); g.setAttribute('normal', q.attributes.normal);
+    for (const [name, four] of [['coat', [byte(p.r), byte(p.g), byte(p.b), c.glow * 255]], ['bared', [byte(b.r), byte(b.g), byte(b.b), 255]], ['feel', [c.rough.value * 255, c.metal.value * 255, c.worn.value * 255, 255]]] as const) {
+      const d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) d.set(four, i * 4);
+      g.setAttribute(name, new T.BufferAttribute(d, 4, true));
+    }
+    return g;
+  }))!;
+}
+
+export interface Finish { rough?: number; metal?: number; /** How much bare metal shows on the edges. */ worn?: number; bare?: number; /** How much it shines of itself, in its own color. */ glow?: number }
+/**
+ * Painted or bare metal that has been used: smudges, scratches along it, and edges rubbed bright.
+ * What differs from one to the next goes in as a `uniform` and not as a number, so that all of them are one and the same shader.
+ * Translating shaders is what a phone spends its time on before a new place, and a room has up to thirty of these.
+ */
+export function finish(hex: number, look: Finish = {}): T.MeshStandardNodeMaterial {
+  const c = { paint: uniform(new T.Color(hex)), bare: uniform(new T.Color(look.bare ?? 0x9aa3a6)), rough: uniform(look.rough ?? 0.5), metal: uniform(look.metal ?? 0.6), worn: uniform(look.worn ?? 0.5) }, glow = look.glow ?? 0;
+  const m = used(c.paint as never, c.bare as never, c.rough as never, c.metal as never, c.worn as never);
+  if (glow) m.emissiveNode = c.paint.mul(uniform(glow));
+  coats.set(m, { ...c, glow, look: m.colorNode, shine: m.emissiveNode });
   return m;
 }
 
@@ -72,13 +107,11 @@ export const kit = (): Kit => ({
   yellow: finish(0xe0b21c, { rough: 0.6, metal: 0.1, worn: 0.6 }), blued: finish(0x565e64, { rough: 0.6, metal: 0.35, worn: 0.5 }), mustard: finish(0xb07a10, { rough: 0.6, metal: 0.1, worn: 0.4 }), olive: finish(0x555b3f, { rough: 0.55, metal: 0.3, worn: 0.6 }), orange: finish(0xb04a1c, { rough: 0.55, metal: 0.2, worn: 0.5 }), black: finish(0x101213, { rough: 0.7, metal: 0.2, worn: 0.15 }),
 });
 
+const mixed = new WeakMap<T.Material, T.Material>(); // one for each kit
 export function assemble(k: Kit, list: Partial<Record<keyof Kit, T.BufferGeometry[]>>): T.Group {
-  const g = new T.Group();
-  for (const [name, parts] of Object.entries(list)) {
-    const m = new T.Mesh(mergeGeometries(parts!)!, k[name as keyof Kit]);
-    m.castShadow = m.receiveShadow = true;
-    g.add(m);
-  }
+  const g = new T.Group(), all: [T.BufferGeometry, T.Material][] = [], add = (shape: T.BufferGeometry, look: T.Material) => { const m = new T.Mesh(shape, look); m.castShadow = m.receiveShadow = true; g.add(m); };
+  for (const [name, parts] of Object.entries(list)) { const m = k[name as keyof Kit]; if (plain(m)) for (const p of parts!) all.push([p, m]); else add(mergeGeometries(parts!)!, m); }
+  if (all.length) { let look = mixed.get(k.dark); if (!look) mixed.set(k.dark, look = manyColored()); add(together(all), look); }
   return g;
 }
 

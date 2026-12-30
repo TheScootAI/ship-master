@@ -129,7 +129,7 @@ export class Lab {
     this.buildCrew();
     scene.add(this.drop.group, this.heart.group, ...this.holes.map((h) => h.group));
     // Sparks, and what comes out of a nose. Everything about one of them follows from its number and the time since.
-    this.bitData = new T.InstancedBufferAttribute(new Float32Array(BITS * 2), 2).setUsage(T.DynamicDrawUsage) as T.InstancedBufferAttribute;
+    this.bitData = new T.InstancedBufferAttribute(new Float32Array(BITS * 2), 2);
     const fleck = new T.PlaneGeometry(1, 1), bit = attribute<'vec2'>('bit', 'vec2'), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }); fleck.setAttribute('bit', this.bitData);
     m.colorNode = mix(vec3(0.62, 0.74, 0.55), vec3(4.4, 2.6, 8), bit.y); m.opacityNode = bit.x.mul(smoothstep(1, 0.45, positionGeometry.xy.mul(2).length()));
     this.bits = new T.InstancedMesh(fleck, m, BITS); this.bits.frustumCulled = false; this.bits.visible = false; this.bits.renderOrder = 10; scene.add(this.bits);

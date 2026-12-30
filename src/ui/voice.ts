@@ -20,9 +20,8 @@ import type { StashRun } from '../game/stash';
 import type { LessonId } from './Lesson';
 import { CAST, LINES, NAMES, type Cast } from './lines';
 import { line } from './mission';
-import { honk, playVoice, voiceSeconds, warmHorns } from './sound';
-
-const files = import.meta.glob<string>('../voices/*.mp3', { eager: true, query: '?inline', import: 'default' });
+import { clipSeconds } from './clips';
+import { honk, playVoice, warmHorns } from './sound';
 
 /** Chatter fills a silence, talk waits its turn, and an alert cuts in. */
 const enum Rank { Chatter, Talk, Alert }
@@ -51,7 +50,7 @@ function say(who: Cast, what: string, rank = Rank.Talk, only?: number, shown = f
   if (rank === Rank.Chatter && (current || queue.length || clock() - quietSince < HUSH)) return;
   const last = said.get(key) ?? -1, pick = only ?? (lines.length < 2 ? 0 : last < 0 ? Math.floor(Math.random() * lines.length) : (last + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length);
   said.set(key, pick);
-  const line: Line = { caption: { who, name: NAMES[who], text: lines[pick], n: ++count }, shown, what, file: files[`../voices/${key}-${pick}.mp3`], rank, asked: clock() };
+  const line: Line = { caption: { who, name: NAMES[who], text: lines[pick], n: ++count }, shown, what, file: `${key}-${pick}`, rank, asked: clock() };
   if (rank === Rank.Alert) { queue = []; cut(); }
   queue.push(line);
   if (!current) next();
@@ -70,7 +69,8 @@ function next(): void {
   if (clock() - line.asked > STALE) return next();
   show(line.shown ? null : line.caption);
   const { file } = line;
-  current = { line, stop: playVoice(file), timer: window.setTimeout(() => { current = null; next(); }, voiceSeconds(file) * 1000 + 120) };
+  const now: NonNullable<typeof current> = current = { line, stop: () => {}, timer: 0 };
+  now.stop = playVoice(file, () => { if (current === now) now.timer = window.setTimeout(() => { current = null; next(); }, clipSeconds(file) * 1000 + 120); }); // the time runs from the first word, which may have to come from afar
 }
 
 /** Nobody starts another line. With `now`, whoever is talking stops too: the game was paused. */

@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../game/parts';
 import { Rng } from '../game/rng';
 import { Person } from './crew';
+import { fuse } from './fuse';
 import { posed } from './people';
 import { paintBanner } from './displays';
 import { block, finish, patches, plate, turned, type Kit } from './gear';
@@ -207,6 +208,7 @@ export class EagleBay {
     this.walker.body.traverse((o) => { if (o instanceof T.Mesh) { const m = o.material as T.Material; o.material = worn.get(m) ?? worn.set(m, shaded(m)).get(m)!; } });
     group.add(this.walker.body);
     group.traverse((o) => { o.castShadow = o.receiveShadow = false; });
+    fuse(group);
     scene.add(group);
   }
 
@@ -259,6 +261,8 @@ export class Crane {
       head.add(leg); this.legs.push(leg);
     }
     this.group.add(head);
+    for (const g of [head, ...this.legs]) fuse(g);
+    fuse(this.group, [this.mast]);
   }
 
   /** `along` is how far down the rail it is, `open` lets go, and `up` is how far the head is hoisted. */

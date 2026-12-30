@@ -70,7 +70,7 @@ export class Outlands {
       const m = (list[i] === 2 ? this.near : this.afar)[t.kind];
       m.setMatrixAt(m.count, t.tree); m.setColorAt(m.count++, c.setScalar(t.shade)); this.cast.setMatrixAt(this.cast.count++, t.shadow);
     } });
-    for (const m of [...this.near, ...this.afar, this.cast]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0; }
+    for (const m of [...this.near, ...this.afar, this.cast]) { m.visible = m.count > 0; for (const a of [m.instanceMatrix, m.instanceColor]) if (a && m.count) { a.clearUpdateRanges(); a.addUpdateRange(0, m.count * a.itemSize); a.needsUpdate = true; } } // only what is drawn goes to the chip
   }
 
   heightAt(x: number, z: number): number { return landHeight(x, z); }
@@ -131,7 +131,7 @@ export class Outlands {
       many[kind]++; i++;
     }
     this.patches = [...patches.values()];
-    const pool = (g: T.BufferGeometry, m: T.Material, n: number, colors = true) => { const mesh = new T.InstancedMesh(g, m, n); if (colors) for (let i = 0; i < n; i++) mesh.setColorAt(i, new T.Color(0.1, 0.1, 0.1)); mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); return mesh; };
+    const pool = (g: T.BufferGeometry, m: T.Material, n: number, colors = true) => { const mesh = new T.InstancedMesh(g, m, n); if (colors) for (let i = 0; i < n; i++) mesh.setColorAt(i, new T.Color(0.1, 0.1, 0.1)); mesh.frustumCulled = false; return mesh; };
     this.near = KINDS.map(([kind], i) => pool(conifer(r, kind, kind === 'spruce' || kind === 'old' ? 2 : 3), woods(), many[i])); this.afar = KINDS.map(([kind], i) => pool(kind === 'dead' ? conifer(r, kind, 0) : distant(r, kind), woods(), many[i]));
     this.cast = pool(flat, this.dark, TREES, false);
     return [...this.near, ...this.afar, this.cast];

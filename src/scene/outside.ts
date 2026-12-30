@@ -3,6 +3,7 @@ import { Fn, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { EMPTY, alt, clock, deck, empty, fires, gone, heavens, nebula, orbit, paintWorld, sun, world } from './heavens';
 import type { Look } from './planet';
 import { LOOKS } from './planet';
+import { once } from './target';
 
 /** Where the picture of the outside hangs, as you see it from your seat. Beams, pods and the planet's edge are all measured on it. */
 export const SKY = { w: 72, h: 36, y: 2.6, z: -46 };
@@ -27,7 +28,7 @@ export class Space {
   private flat: T.Mesh; private whole: T.Mesh;
   private count = 0;
   private stale = true;
-  private ships = new T.RenderTarget(1024, 256, { type: T.HalfFloatType, samples: 4 });
+  private ships = new T.RenderTarget(1024, 256, { type: T.HalfFloatType, depthBuffer: false });
   private yard: { scene: T.Scene; camera: T.OrthographicCamera } | null = null;
   private fleet: T.Mesh[] = [];
   private toward = new T.Vector3(0.86, 0.2, -0.2).normalize();
@@ -59,7 +60,11 @@ export class Space {
       [[-20, new T.Euler(0.16, -1.08, 0, 'YXZ')], [20, new T.Euler(0.1, 1.25, 0, 'YXZ')]].forEach(([x, turn]) => { const ship = sky.hull(turn as T.Euler); ship.rotation.copy(turn as T.Euler); ship.updateMatrixWorld(true); const box = new T.Box3().setFromObject(ship.children[0]), mid = box.getCenter(new T.Vector3()), k = 36 / (box.max.x - box.min.x); ship.scale.setScalar(k); ship.position.set((x as number) - mid.x * k, -mid.y * k, 0); scene.add(ship); });
       this.yard = { scene, camera };
     }
-    const alpha = renderer.getClearAlpha(); renderer.setClearAlpha(0); renderer.setRenderTarget(this.ships); renderer.render(this.yard.scene, this.yard.camera); renderer.setClearAlpha(alpha);
+    // Drawn with smooth edges, and then only the picture is kept: what makes the edges smooth is five times as big.
+    const alpha = renderer.getClearAlpha(), smooth = once(new T.RenderTarget(1024, 256, { type: T.HalfFloatType, samples: 4 }));
+    renderer.setClearAlpha(0); renderer.setRenderTarget(smooth); renderer.render(this.yard.scene, this.yard.camera); renderer.setClearAlpha(alpha);
+    renderer.initRenderTarget(this.ships); renderer.copyTextureToTexture(smooth.texture, this.ships.texture);
+    smooth.dispose();
   }
 
   /** Before the bridge is drawn. The planet's numbers are shared with the other views of space, so they are set every time. */

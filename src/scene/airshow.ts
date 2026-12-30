@@ -49,7 +49,7 @@ class Band {
     const g = new T.BufferGeometry(), index: number[] = [];
     this.pos = new Float32Array(most * 6); this.side = new Float32Array(most * 6); this.info = new Float32Array(most * 8);
     for (let i = 1; i < most; i++) { const k = i * 2; index.push(k - 2, k - 1, k, k, k - 1, k + 1); }
-    for (const [name, a, n] of [['position', this.pos, 3], ['side', this.side, 3], ['info', this.info, 4]] as const) { const b = new T.BufferAttribute(a, n); b.setUsage(T.DynamicDrawUsage); g.setAttribute(name, b); }
+    for (const [name, a, n] of [['position', this.pos, 3], ['side', this.side, 3], ['info', this.info, 4]] as const) { const b = new T.BufferAttribute(a, n); g.setAttribute(name, b); }
     g.setIndex(index);
     this.mesh = new T.Mesh(g, material); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
   }

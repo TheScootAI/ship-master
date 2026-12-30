@@ -3,7 +3,8 @@ import { Game } from '../src/game/game';
 import { Packer } from './packer';
 
 // No speakers here. Every line is over in a second.
-vi.mock('../src/ui/sound', () => ({ playVoice: () => () => {}, voiceSeconds: () => 1, honk: () => () => {}, warmHorns: () => {} }));
+vi.mock('../src/ui/sound', () => ({ playVoice: (_: string, began: () => void) => { began(); return () => {}; }, honk: () => () => {}, warmHorns: () => {} }));
+vi.mock('../src/ui/clips', () => ({ clipSeconds: () => 1 }));
 import { begin, comment, onCaption } from '../src/ui/voice';
 
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('window', globalThis); });

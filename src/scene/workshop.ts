@@ -5,6 +5,7 @@ import { Rng } from '../game/rng';
 import { MARKS, PANEL, type Mark, type Wire, type WireRun, type Zap } from '../game/wire';
 import { reflections } from './contact';
 import { Bolt, Ribbon, haze } from './bolt';
+import { fuse } from './fuse';
 import { block, finish, kit, patches } from './gear';
 import { smooth } from './planet';
 import { Bits, type Bit } from './range';
@@ -74,7 +75,7 @@ export class Workshop {
     sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.025; sun.shadow.radius = 2.5;
     scene.add(this.hemi, sun, sun.target, this.lamp, this.sky, this.show, this.tower.group);
     this.show.position.set(1.2, 4.6, LINE.z + 3.4);
-    this.buildRoom();
+    this.buildRoom(); fuse(scene);
 
     for (const m of MARKS) { const p = plug(m, this.kit); p.group.visible = false; this.plugs.set(m, p); scene.add(p.group); }
     for (let i = 0; i < 6; i++) {

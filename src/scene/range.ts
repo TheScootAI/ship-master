@@ -5,6 +5,7 @@ import type { Point } from '../game/parts';
 import { Rng } from '../game/rng';
 import { reflections } from './contact';
 import { block, finish, kit, patches, stencil } from './gear';
+import { fuse } from './fuse';
 import { smooth } from './planet';
 import { GUN, Sentry } from './sentry';
 import { SCALE, SIZE, Targets, type Plate } from './targets';
@@ -131,7 +132,7 @@ export class Range {
     Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -12, near: 4, far: 48 });
     sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.5;
     scene.add(this.hemi, sun, sun.target, this.flash, this.hit, this.wash);
-    this.buildRange();
+    this.buildRange(); fuse(scene); fuse(this.header);
     this.sentry.group.position.set(POST.x, POST.floor, POST.z);
     scene.add(this.sentry.group);
 

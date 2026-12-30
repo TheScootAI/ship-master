@@ -41,7 +41,7 @@ class Hose {
   private curve = new T.CubicBezierCurve3(new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3());
   constructor() {
     const { RINGS: n, SIDES: m } = Hose, g = new T.BufferGeometry(), index: number[] = [];
-    for (const [name, size] of [['position', 3], ['normal', 3], ['full', 2]] as const) g.setAttribute(name, new T.BufferAttribute(new Float32Array((n + 1) * (m + 1) * size), size).setUsage(T.DynamicDrawUsage));
+    for (const [name, size] of [['position', 3], ['normal', 3], ['full', 2]] as const) g.setAttribute(name, new T.BufferAttribute(new Float32Array((n + 1) * (m + 1) * size), size));
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j; index.push(a, a + 1, a + m + 1, a + 1, a + m + 2, a + m + 1); }
     g.setIndex(index);
     this.place = g.attributes.position as T.BufferAttribute; this.lean = g.attributes.normal as T.BufferAttribute; this.full = g.attributes.full as T.BufferAttribute;
@@ -172,7 +172,7 @@ export class Den {
 
     // The gas itself.
     const plane = new T.PlaneGeometry(2, 2), gas = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
-    this.gasData = new T.InstancedBufferAttribute(new Float32Array(WISPS * 4), 4).setUsage(T.DynamicDrawUsage) as T.InstancedBufferAttribute;
+    this.gasData = new T.InstancedBufferAttribute(new Float32Array(WISPS * 4), 4);
     plane.setAttribute('wisp', this.gasData);
     const wisp = attribute<'vec4'>('wisp', 'vec4'), at = positionGeometry.xy, far = at.length(), from = vec2(wisp.y.mul(7.13), wisp.y.mul(3.71));
     const big = patches(at.mul(0.24).add(from).add(vec2(0, wisp.w.mul(-0.12)))), mid = patches(at.mul(0.62).add(from.mul(1.7)).add(vec2(wisp.w.mul(0.16), wisp.w.mul(-0.2)))), lump = big.mul(0.6).add(mid.mul(0.4));
@@ -182,7 +182,7 @@ export class Den {
     gas.opacityNode = body.mul(wisp.x).clamp(0, 1);
     this.gas = new T.InstancedMesh(plane, gas, WISPS); this.gas.frustumCulled = false; this.gas.count = 0; this.gas.renderOrder = 9; scene.add(this.gas);
     // Sparks and rust when he hits the bars. Everything about one of them follows from its number and the time since.
-    this.bitData = new T.InstancedBufferAttribute(new Float32Array(BITS * 2), 2).setUsage(T.DynamicDrawUsage) as T.InstancedBufferAttribute;
+    this.bitData = new T.InstancedBufferAttribute(new Float32Array(BITS * 2), 2);
     const fleck = new T.PlaneGeometry(1, 1), bit = attribute<'vec2'>('bit', 'vec2'), bits = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }); fleck.setAttribute('bit', this.bitData);
     bits.colorNode = mix(vec3(0.09, 0.065, 0.04), vec3(6, 3, 0.7), bit.y); bits.opacityNode = bit.x.mul(smoothstep(1, 0.5, positionGeometry.xy.mul(2).length()));
     this.bits = new T.InstancedMesh(fleck, bits, BITS); this.bits.frustumCulled = false; this.bits.visible = false; this.bits.renderOrder = 9; scene.add(this.bits);

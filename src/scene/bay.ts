@@ -3,6 +3,7 @@ import { Fn, color, float, mix, mx_noise_float, positionGeometry, positionWorld,
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BAY, type LoadRun, type Part, type Slot } from '../game/load';
 import { MAIN, OUTLINES, REACH, gunPoint, grow, tubePoint, type PartKind, type Point } from '../game/parts';
+import { fuse } from './fuse';
 import { HALF, block, finish, kit, model, patches, plate, stencil } from './gear';
 import { Nuke } from './nuke';
 import { reflections } from './contact';
@@ -144,6 +145,7 @@ export class Bay {
     this.place.add(this.pod);
     this.pod.add(this.inside);
     this.buildPod(k);
+    for (const g of [this.place, this.pod, this.tray, ...this.lids]) fuse(g, this.hatches);
     const burn = new T.MeshBasicNodeMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false });
     burn.colorNode = Fn(() => {
       // Looking straight up the exhaust: streaks run out from a white middle.
