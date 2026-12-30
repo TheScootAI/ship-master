@@ -733,7 +733,7 @@ export function App() {
         <div className={`sheet ${sheet}${ftl && sheet === 'start' && !opened.current ? ' landing' : ''}`} role="dialog" aria-modal="true" aria-label={held ? 'New version ready' : sheet === 'codes' ? 'Codes' : sheet === 'shop' ? 'Stratagems' : sheet === 'debrief' ? 'Mission done' : 'Ship Master'}>
           {held ? (
             <div className="card update">
-              <div className="title"><h2>New version ready</h2><Purse total={purse} /></div>
+              <div className="title"><h2>New version ready</h2></div>
               <p>There is a newer Ship Master. Load it before your next mission. Your slips, your stratagems and your level all stay.</p>
               <button type="button" className="go" autoFocus disabled={updating} onClick={() => update(held)}><b>{updating ? 'Loading it…' : 'Update now'}</b></button>
               <div className="version">Version of {versionName()}</div>

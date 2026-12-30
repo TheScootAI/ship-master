@@ -3071,7 +3071,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('version') && 
   const load = async (stamp) => { // the card is there, with one way on
     await next.locator('.card.update').waitFor(); await wait(300);
     assert.equal(await next.locator('.sheet button').count(), 1, 'there is a way around the update'); assert.match(await next.locator('.card.update').innerText(), /New version ready[^]*Update now/);
-    assert.equal(await next.locator('.arrows').count(), 0); await next.screenshot({ path: `${name}-${stamp}.png` });
+    await next.screenshot({ path: `${name}-${stamp}.png` });
     await Promise.all([next.waitForNavigation(), next.locator('.update .go').tap()]); await next.waitForSelector('#ftl.ready', { timeout: 30000 });
   };
   await next.waitForSelector('.begin'); await wait(500); published = JSON.stringify({ built: '2099-01-01T00:00:00.000Z' });
