@@ -147,7 +147,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (game.landed!.fresh) return; // they talked all the way down
       if (pick?.correct && game.landed?.requestId === pick.requestId) {
         if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
-        if (game.landed.belt?.belt === 'maxigun') { const { gaps, junk, duds } = game.landed.belt; return say(by(pick.diver), junk.length ? 'gunlunch' : gaps + duds > 12 ? 'short' : gaps + duds ? 'thanks' : 'gungood'); }
+        if (game.landed.belt?.belt === 'maxigun') { const { gaps, junk, duds } = game.landed.belt; return say(by(pick.diver), gaps + duds > 12 ? 'short' : gaps + duds + junk.length ? 'thanks' : 'gungood'); }
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
         if (game.landed.dog) return say(by(pick.diver), game.landed.dog.good ? 'gooddog' : 'baddog');
         if (game.landed.fluid) return say(by(pick.diver), game.landed.fluid.loads > 1 ? 'warped' : 'short');
@@ -227,7 +227,7 @@ export function comment(e: GameEvent, game: Game): void {
       say('almo', 'beltnow', Rank.Alert, game.feed!.gear - 1); return game.feed!.gear === 2 ? say('crew', 'beltfaster') : undefined;
     case 'feed-gap': return say('crew', 'beltgap', Rank.Chatter);
     case 'link-dud': return game.feed!.tosses.filter((o) => o.what === 'dud').length === 1 ? say('crew', 'belttops') : undefined;
-    case 'link-junk': return say('crew', 'beltlunch', Rank.Chatter);
+    case 'link-junk': return game.feed!.belt === 'maxigun' ? undefined : say('crew', 'beltlunch', Rank.Chatter); // Scott wants no lunch line at the Maxigun
     case 'shell-throw': return game.sheet!.things.length === 1 ? say('crew', 'sheetgo') : undefined;
     case 'shell-clonk': return say('crew', 'sheetclonk', Rank.Chatter);
     case 'shell-bang': return say('crew', 'sheetbang', Rank.Alert);
