@@ -1,20 +1,22 @@
 import { FEED, SHARED, UNTIMED, type DifficultyId } from './config';
 import { Rng } from './rng';
 
-export type FeedEvent = 'feed-go' | 'feed-faster' | 'link-in' | 'link-out' | 'link-junk' | 'link-miss' | 'feed-gap' | 'feed-junk' | 'feed-waits' | 'feed-last' | 'feed-lid' | 'feed-shut' | 'feed-told' | 'belt-away';
+export type FeedEvent = 'feed-go' | 'feed-faster' | 'link-in' | 'link-tug' | 'link-dud' | 'feed-dud' | 'link-out' | 'link-junk' | 'link-miss' | 'feed-gap' | 'feed-junk' | 'feed-waits' | 'feed-last' | 'feed-lid' | 'feed-shut' | 'feed-told' | 'belt-away';
 
 export interface Link {
-  /** What is in it now. */
-  holds: 'grenade' | 'junk' | null;
+  /** What is in it now. A dud is a grenade that has lost its top. */
+  holds: 'grenade' | 'junk' | 'dud' | null;
   /** Which piece of junk was in it, or is. */
   what: number;
   /** Whoever was here last night did this one. */
   early: boolean;
   /** When you put a grenade in. */
   at: number;
+  /** How far something that is stuck in it has been pulled out, in tugs, and when the last tug was. */
+  tugs: number; tugAt: number;
 }
 /** What was knocked out of a link: when, where the link was, and what. */
-export interface Toss { link: number; at: number; s: number; what: 'grenade' | number }
+export interface Toss { link: number; at: number; s: number; what: 'grenade' | 'dud' | number }
 
 export interface FeedResult {
   diver: string;
@@ -23,6 +25,8 @@ export interface FeedResult {
   gaps: number;
   /** Which other things went in, by their number. */
   junk: number[];
+  /** Grenades without a top that went in. */
+  duds: number;
   /** Grenades that were knocked out again. */
   knocked: number;
   score: number;
@@ -38,6 +42,9 @@ export const MOUTH = 11.4, START = 5;
 /** A second tap on the same link right after the first is a mistake, and not a change of mind. */
 export const GRACE = 0.45;
 const LID = 0.5, SHUT = 1.35, LEAVES = 2, TOLD = 2.9, OVER = 5.4; // seconds after the last link
+/** What does not belong in the belt is wedged in: so many tugs, and it is out. */
+export const TUGS = { junk: 4, dud: 2 };
+const HOLDS = 0.7, SINKS = 1.2; // leave it alone for so many seconds and it slides back in, so many tugs a second
 /** How much faster it goes every time Almo asks. */
 export const PACE = [1, 1.4, 1.85];
 /** After this many links Almo calls for the first time. */
@@ -52,7 +59,7 @@ const LONG = (() => { let sum = 0; for (let m = 0.005; m < WAY; m += 0.01) sum +
 
 /**
  * The belt of a Belt-Fed Grenade Launcher runs past on its way into the drum, and the night shift left holes in it. A tap puts a
- * grenade into an empty link. A tap on anything else knocks that out: good for a banana, bad for a grenade. Almo keeps
+ * grenade into an empty link, and knocks a good grenade out again. A banana, or a grenade without a top, is wedged in and takes a few tugs. Almo keeps
  * asking whether it is ready, and every time it goes faster. Same seed and same input, same run.
  */
 export class FeedRun {
@@ -68,7 +75,7 @@ export class FeedRun {
   tosses: Toss[] = [];
   /** How many links the drum has swallowed. */
   eaten = 0;
-  gaps = 0; junk: number[] = []; knocked = 0; filled = 0;
+  gaps = 0; duds = 0; junk: number[] = []; knocked = 0; filled = 0;
   /** Links filled in a row without a mistake. */
   streak = 0;
   /** When the last hole went into the drum. */
@@ -84,7 +91,7 @@ export class FeedRun {
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string) {
     const rules = this.rules = FEED[level], rng = new Rng(seed);
     this.seconds = rules.seconds;
-    const links: Link[] = this.links = Array.from({ length: LINKS }, () => ({ holds: null, what: -1, early: false, at: -9 }));
+    const links: Link[] = this.links = Array.from({ length: LINKS }, () => ({ holds: null, what: -1, early: false, at: -9, tugs: 0, tugAt: -9 }));
     // The first few are plain holes. After that come the ones that are done, in groups, and now and then something else.
     const free = (i: number, n: number) => links.slice(Math.max(0, i - 1), i + n + 1).every((l) => l.holds === null);
     for (let left = rules.done, tries = 0; left > 0 && tries < 400; tries++) {
@@ -99,6 +106,12 @@ export class FeedRun {
       let i = Math.floor(from + rng.next() * span); while (links[i].holds) i++;
       links[i].holds = 'junk'; links[i].what = kinds[n % ODDS];
     }
+    // The night shift lost some tops as well. Those hide next to good ones wherever there is room.
+    const good = (i: number) => links[i]?.holds === 'grenade';
+    for (let left = rules.topless; left > 0;) {
+      const room = links.map((_, i) => i).filter((i) => i > 6 && i < LINKS - 2 && !links[i].holds && links[i - 1].holds !== 'dud' && links[i + 1].holds !== 'dud'), near = room.filter((i) => good(i - 1) || good(i + 1)), from = near.length ? near : room;
+      links[from[rng.int(from.length)]].holds = 'dud'; left--;
+    }
     this.holes = links.filter((l) => !l.early).length;
   }
 
@@ -107,7 +120,9 @@ export class FeedRun {
   get total(): number { return DRUM; }
   get secondsLeft(): number { return this.timed ? Math.max(0, Math.min(this.seconds, OPENS + this.seconds - Math.min(this.time, this.doneAt))) : Infinity; }
   /** Grenades in the drum by now. */
-  get grenades(): number { return DRUM - LINKS + this.eaten - this.gaps - this.junk.length; }
+  get grenades(): number { return DRUM - LINKS + this.eaten - this.bad; }
+  /** Links that went into the drum without a good grenade in them. */
+  get bad(): number { return this.gaps + this.junk.length + this.duds; }
   /** How far along a link is: 0 where the belt comes in, MOUTH where the drum begins, and further on it is inside. */
   at(i: number): number { return this.moved + START - i; }
   /** Seconds since the last link went in. */
@@ -119,12 +134,12 @@ export class FeedRun {
   get next(): number { for (let i = this.eaten; i < LINKS && this.at(i) >= 0; i++) if (this.links[i].holds !== 'grenade') return i; return -1; }
 
   get result(): FeedResult {
-    const { gaps, junk, knocked, holes } = this, done = Math.max(0, 1 - (gaps + junk.length + (LINKS - this.eaten)) / holes);
+    const { gaps, junk, duds, knocked, holes, bad } = this, done = Math.max(0, 1 - (bad + (LINKS - this.eaten)) / holes);
     const quick = this.timed ? Math.min(1, this.quick / Math.max(1, this.filled) / SWIFT) : UNTIMED;
-    return { diver: this.diver, grenades: this.grenades, total: DRUM, gaps, junk: [...junk], knocked, score: 0.7 * done ** 1.5 + 0.2 * done * quick + 0.1 * done * Math.max(0, 1 - knocked / CLUMSY) };
+    return { diver: this.diver, grenades: this.grenades, total: DRUM, gaps, junk: [...junk], duds, knocked, score: 0.7 * done ** 1.5 + 0.2 * done * quick + 0.1 * done * Math.max(0, 1 - knocked / CLUMSY) };
   }
 
-  /** A finger on a link. */
+  /** A finger on a link. What is stuck in it only moves a bit. Pulling the finger away is one more tug: call it again for that. */
   tap(i: number): void {
     const l = this.links[i], s = this.at(i);
     if (!this.open || !l || s < 0 || s > MOUTH) return;
@@ -133,8 +148,12 @@ export class FeedRun {
       this.events.push('link-in'); return;
     }
     if (l.holds === 'grenade' && this.time - l.at < GRACE) return;
-    this.tosses.push({ link: i, at: this.time, s, what: l.holds === 'junk' ? l.what : 'grenade' });
-    if (l.holds === 'junk') this.events.push('link-junk'); else { this.knocked++; this.streak = 0; this.events.push('link-out'); }
+    if (l.holds !== 'grenade') {
+      l.tugs = Math.floor(l.tugs + 1.001); l.tugAt = this.time;
+      if (l.tugs < TUGS[l.holds]) { this.events.push('link-tug'); return; }
+    }
+    this.tosses.push({ link: i, at: this.time, s, what: l.holds === 'junk' ? l.what : l.holds });
+    if (l.holds !== 'grenade') this.events.push(l.holds === 'junk' ? 'link-junk' : 'link-dud'); else { this.knocked++; this.streak = 0; this.events.push('link-out'); }
     l.holds = null;
   }
   /** A finger next to all of them. */
@@ -170,11 +189,13 @@ export class FeedRun {
       v = this.speed + (v - this.speed) * Math.min(1, dt * (v < this.speed ? 60 : 7)); // off again, but not with a jerk
     }
     this.speed = v; this.moved += v * dt;
+    for (const l of this.links) if (l.tugs > 0 && this.time - l.tugAt > HOLDS) l.tugs = Math.max(0, l.tugs - SINKS * dt);
     const gear = Math.min(2, Math.floor((this.moved / WAY) * 3));
     if (gear > this.gear) { this.gear = gear; this.events.push('feed-faster'); }
     while (this.eaten < LINKS && this.at(this.eaten) >= MOUTH) {
       const l = this.links[this.eaten++];
       if (l.holds === 'junk') { this.junk.push(l.what); this.streak = 0; this.gapAt = this.time; this.events.push('feed-junk'); }
+      if (l.holds === 'dud') { this.duds++; this.streak = 0; this.gapAt = this.time; this.events.push('feed-dud'); }
       if (!l.holds) { this.gaps++; this.streak = 0; this.gapAt = this.time; this.events.push('feed-gap'); }
     }
     if (this.eaten >= LINKS) { this.doneAt = this.time; this.waits = false; }
