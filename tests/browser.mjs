@@ -579,7 +579,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('limits'
     await wait(1200);
     const now = await on.evaluate((e) => { const seen = (s) => { const q = e.querySelector(s); return !!q && getComputedStyle(q).visibility === 'visible' && q.getBoundingClientRect().width > 0; }; return { bar: seen('.time'), clock: seen('.clock') && / s$/.test(e.querySelector('.clock').innerText.trim()), text: e.innerText.replace(/\s+/g, ' ') }; });
     await page.screenshot({ path: `${shots}limits-${level}-${job}.png` });
-    const want = level !== 'Recruit' && job !== 'portablehellbomb'; // that one has nothing to count until it is armed, and the haul part looks at it then
+    const want = level !== 'Recruit';
     console.log(`    ${level}, ${job}: ${now.text}`);
     if (now.bar !== want || (!['sentry', 'frank'].includes(job) && now.clock !== want) || /NaN|Infinity/.test(now.text)) odd.push(`${job}: ${JSON.stringify(now)}`);
     await page.goto(page_url); await page.jump(); // a job on Recruit would never leave by itself
@@ -1303,10 +1303,10 @@ for (const [w, h, touch, badly] of [[390, 763, 1, false], [320, 568, 1, true], [
       ask && [...document.querySelectorAll('.ask *')].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') && 'box cuts off its words'].filter(Boolean);
   });
   assert.deepEqual(await wrong(), []);
-  assert.equal(await page.locator('.cart .clock').isVisible(), false); // nothing to count yet
+  assert.equal(await page.locator('.cart .clock').isVisible(), true);
   await page.evaluate(() => { window.said = []; const { cart } = window, step = cart.step.bind(cart); cart.step = () => { if (!window.seen && document.querySelector('.cart .verdict')) return []; const e = step(); window.said.push(...e); return e; }; }); // the end waits for the camera
   await wheel(page, name, w, h, touch, badly);
-  assert.equal(await page.evaluate(() => window.cart.by), badly ? 'knock' : 'pat');
+  assert.equal(await page.evaluate(() => window.cart.armed), badly);
   if (!badly) {
     await page.evaluate(() => { window.cart.seconds += 60; }); // each picture takes a while here
     await page.waitForSelector('.ask', { timeout: 60000 }); await wait(300);
@@ -1323,12 +1323,13 @@ for (const [w, h, touch, badly] of [[390, 763, 1, false], [320, 568, 1, true], [
   await page.waitForSelector('.cart .verdict', { timeout: 90000 });
   await page.screenshot({ path: `${name}-end.png` });
   const told = await page.locator('.cart .verdict').innerText();
-  assert.match(told, badly ? /Ship Master No\.\s\d+/ : /on the clock/);
+  assert.match(told, badly ? /Ship Master No\.\s\d+/ : /Sound asleep|Good as new/);
   await page.evaluate(() => { window.seen = true; });
   await page.locator('.last-run').waitFor({ timeout: 30000 });
-  assert.match(await page.locator('.last-run').innerText(), badly ? /The ship is gone/ : /Off the ship/);
+  assert.match(await page.locator('.last-run').innerText(), badly ? /The ship is gone/ : /Off the ship, and calm/);
   const heard = await page.evaluate(() => window.said);
-  for (const e of badly ? ['bomb-armed', 'bomb-beep', 'bomb-zero', 'ship-gone', 'ship-new'] : ['bomb-pat', 'bomb-armed', 'bomb-beep', 'pod-away']) assert.ok(heard.includes(e), `never heard ${e}`);
+  for (const e of badly ? ['bomb-armed', 'bomb-beep', 'bomb-flee', 'bomb-zero', 'ship-gone', 'ship-new'] : ['bomb-pat', 'bomb-calm', 'pod-away']) assert.ok(heard.includes(e), `never heard ${e}`);
+  for (const e of badly ? ['bomb-calm'] : ['bomb-armed', 'bomb-beep']) assert.ok(!heard.includes(e), `heard ${e}`);
   assert.deepEqual(page.errors, []);
   console.log(`ok  haul ${w}x${h}: ${told.replace(/\n+/g, ' ')}`);
   await page.context().close();

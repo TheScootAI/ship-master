@@ -156,6 +156,7 @@ describe('no time limits on Recruit', () => {
   });
   it('a Portable Hellbomb waits too, also when it beeps', () => {
     const r = new HaulRun('recruit', 8, 'Almo');
+    (r as unknown as { arm(): void }).arm();
     run(r, 200, () => { if (r.phase === 'roll') drive(r); });
     expect(r.phase).toBe('ask'); expect(r.armed).toBe(true);
     run(r, 30, () => r.answer(true));

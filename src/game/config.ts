@@ -324,15 +324,15 @@ export const CART: Record<DifficultyId, CartRules> = {
 };
 
 /**
- * The same trip with a Portable Hellbomb on the cart. `seconds` is what its screen counts down from once it is
- * armed, and nothing stops it (Helldivers Wiki: 10). Without a time limit only another knock makes it count.
- * `sprint` is how fast the cart goes from then on, `rush` how many boxes are left if it was armed on the way, and
- * `touchy` how hard it takes every knock.
+ * The same trip with a Portable Hellbomb on the cart, just as long. `fuse` is what its screen counts down from once it is
+ * armed, and nothing stops it (Helldivers Wiki: 10); with a lot of hall to go it starts a little higher. Without a time
+ * limit only another knock makes it count. `sprint` is how fast the cart goes from then on, and `touchy` how hard it
+ * takes every knock.
  */
-export const HAUL: Record<DifficultyId, CartRules & { sprint: number; rush: number; touchy: number }> = {
-  recruit: { seconds: Infinity, length: 66, speed: 5, sway: 0.2, room: 0.95, apart: 8.5, boxes: 2, trick: false, sprint: 7.5, rush: 1, touchy: 0.75 },
-  standard: { seconds: 10, length: 68, speed: 6, sway: 0.2, room: 0.68, apart: 7.7, boxes: 3, trick: false, sprint: 10, rush: 1, touchy: 1 },
-  veteran: { seconds: 9, length: 74, speed: 6.8, sway: 0.2, room: 0.58, apart: 8, boxes: 3, trick: true, sprint: 11.5, rush: 1, touchy: 1.15 },
+export const HAUL: Record<DifficultyId, CartRules & { fuse: number; sprint: number; touchy: number }> = {
+  recruit: { seconds: Infinity, length: 80, speed: 5, sway: 0.2, room: 0.95, apart: 8.5, boxes: 2, trick: false, fuse: 10, sprint: 7.5, touchy: 0.55 },
+  standard: { seconds: 28, length: 90, speed: 6, sway: 0.2, room: 0.7, apart: 8, boxes: 3, trick: false, fuse: 10, sprint: 10, touchy: 0.8 },
+  veteran: { seconds: 27, length: 104, speed: 6.8, sway: 0.2, room: 0.6, apart: 8.4, boxes: 3, trick: true, fuse: 9, sprint: 11.5, touchy: 1 },
 };
 
 /**

@@ -106,6 +106,8 @@ export interface Drop {
   wall: FoldResult | null;
   /** A Belt-Fed Grenade Launcher or a Maxigun: how its belt was filled. */
   belt: FeedResult | null;
+  /** A Portable Hellbomb that was already counting when it left. */
+  beeping?: boolean;
 }
 
 const fleet = (fits: (m: Make) => boolean) => STRATAGEMS.map((s) => s.id).filter((id) => id in MAKES && fits(MAKES[id as keyof typeof MAKES]));
@@ -895,7 +897,7 @@ export class Game {
     this.lastLoad = { ...load.result, requestId: this.runFor };
     if (this.lastLoad.haul?.end === 'boom') { this.waiting = null; this.drops = []; } // the whole ship went, and everything on it
     else if (this.lastLoad.haul?.end === 'sky') this.waiting = null; // it never came down
-    else if (this.waiting) this.waiting.missing = this.lastLoad.missing;
+    else if (this.waiting) { this.waiting.missing = this.lastLoad.missing; this.waiting.beeping = this.lastLoad.haul?.armed; }
     this.load = this.cart = null;
     this.launch();
     this.changed('run-done');

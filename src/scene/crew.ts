@@ -150,6 +150,13 @@ soot(on: boolean): void {
     this.walk(phase, phase ? 1 : 0.2, phase ? 0.36 : 0.2);
     this.arms.forEach((a, i) => { a.top.rotation.set(-Math.sin(phase + i * Math.PI) * 0.9 + 0.1, 0, (i ? 1 : -1) * 0.12); a.low.rotation.x = 1.5; });
   }
+  /** Away from here, with both arms up and waving. */
+  panic(phase: number): void {
+    this.walk(phase, 1, 0.16);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1, w = Math.sin(phase * 1.3 + i * 1.9); a.top.rotation.set(0.2 + 0.2 * w, 0, s * (2.45 + 0.3 * w)); a.low.rotation.set(0.45 - 0.3 * w, 0, 0); });
+    this.head.rotation.set(0.1, 0, 0.08 * Math.sin(phase));
+    this.hands(0.1);
+  }
   /** Out of the way, arms in the air. */
   leap(k: number): void {
     const up = Math.sin(Math.min(1, k * 1.6) * Math.PI);

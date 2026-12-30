@@ -6,6 +6,8 @@ ballgame-beeping-0
 ballgame-skyboom-0
 crew-bombeasy-0
 crew-bombeasy-1
+crew-bombflee-0
+crew-bombflee-1
 crew-bombhit-0
 crew-bombhit-1
 crew-bombpat-0
@@ -16,7 +18,7 @@ fibi-beeping-0
 fibi-skyboom-0
 firo-beeping-0
 firo-skyboom-0
-ship-bombpatted-0
+ship-bombcalm-0
 ship-bombsent-0
 ship-portablehellbomb-0
 unclebob-beeping-0
