@@ -291,9 +291,6 @@ export class Game {
     return this.requests.find((r) => r.id === this.activeId)!;
   }
 
-  /** Whether a pick is lost when the page has to start over during its mini-game. Not a replacement, because they are still one short, and not what you have only for this mission. */
-  get lost(): boolean { const id = this.lastPick!.pickedId; return !!this.mission.kit && id !== 'reinforce' && id !== this.mission.loan; }
-
   /** What to keep of this shift. Just after a pick that is the next call, so whatever cannot come back is not asked for again. */
   keep(): KeptShift { const { diver, stratagemId } = this.active; return { level: this.difficulty, stats: { ...this.stats }, mission: this.mission.keep(), spent: [...this.spent], call: { diver, stratagemId } }; }
 
@@ -303,6 +300,9 @@ export class Game {
     Object.assign(game.stats, kept.stats);
     if (kept.mission) game.mission = Mission.resume(kept.mission, seed);
     game.spent = [...kept.spent ?? []];
+    const { mission } = game, again = !!mission.kit && mission.asked.includes(kept.call.stratagemId); // that one was a replacement which they do not need any more
+    mission.catchUp();
+    if (again) { game.requests = []; game.requests.push(game.spawn()); game.activeId = game.requests[0].id; return game; }
     game.active.stratagemId = kept.call.stratagemId;
     game.missing();
     const who = FAVORITES[kept.call.stratagemId] ?? kept.call.diver;

@@ -627,7 +627,7 @@ export const BULLETS: typeof FEED = {
  * Below a score of `poor` it costs them a diver. `unseen` is the score of a call that had nothing to play. `beat` is how long the bridge looks at what they have done
  * before Frank gets ready, in seconds.
  */
-export const MISSION = { push: 0.31, least: 0.3, poor: 0.2, unseen: 0.8, beat: 3.6 };
+export const MISSION = { calls: 5, push: 0.31, least: 0.3, poor: 0.2, unseen: 0.8, beat: 3.6 };
 /**
  * How far each thing takes them, against the usual push, and up to which mission level it is a match for the bots.
  * Above that it does less and less. What is not in here is light gear: a push of 1, up to level 3.

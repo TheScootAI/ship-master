@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// Add one of version (a newer one is ready), again (the page starts over in mini-games), loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
 // hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, after that of catch: mortar or emsmortar, and after that of feed: beltlauncher or maxigun.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
@@ -11,7 +11,8 @@ import assert from 'node:assert/strict';
 const built = readFileSync(new URL('../dist/index.html', import.meta.url));
 /** What lies beside the page: the voices. Says no when it is something else. */
 const beside = (req, res) => { if (!/^\/voices\/[\w.-]+$/.test(req.url)) return false; try { res.setHeader('content-type', 'audio/mpeg').setHeader('cache-control', 'max-age=600').end(readFileSync(new URL(`../dist${req.url}`, import.meta.url))); } catch { res.writeHead(404).end(); } return true; };
-const host = createServer((req, res) => { if (!beside(req, res)) res.setHeader('content-type', 'text/html; charset=utf-8').end(built); }).listen(0, '127.0.0.1');
+let published = readFileSync(new URL('../dist/version.json', import.meta.url), 'utf8'); // what the page is told is the newest version
+const host = createServer((req, res) => { if (req.url.startsWith('/version.json')) res.setHeader('content-type', 'application/json').end(published); else if (!beside(req, res)) res.setHeader('content-type', 'text/html; charset=utf-8').end(built); }).listen(0, '127.0.0.1');
 await new Promise((up) => host.once('listening', up));
 const page_url = process.env.URL ?? `http://127.0.0.1:${host.address().port}/`;
 const data = JSON.parse(readFileSync(new URL('../src/data/stratagems.json', import.meta.url)));
@@ -19,7 +20,7 @@ const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 // Drawing in 3D without a graphics chip is slow, and starves the real flicks the touch part times.
 // These parts run on the plain background, which also checks the game plays without 3D. The rest draw it all.
-const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'loan', 'shop', 'colors'].includes(process.argv[2]);
+const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'loan', 'shop', 'colors', 'version', 'again'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -49,7 +50,7 @@ async function open(w, h, touch = true, chrome = browser, level = null, saved = 
     await page.waitForSelector('#ftl.ready', { timeout: 60000 });
     await page.locator('#ftl-go')[touch ? 'tap' : 'click']();
     await page.locator('.launch button')[touch ? 'tap' : 'click']();
-    if (run3d) await page.locator('.plunge')[touch ? 'tap' : 'click']({ timeout: 60000 }); // nobody waits for the whole drop here: the loading part does
+    if (run3d) await page.locator('.plunge')[touch ? 'tap' : 'click']({ timeout: 300000 }); // nobody waits for the whole drop here: the loading part does
     await page.waitForSelector('.card', { timeout: 60000 });
   };
   await page.jump();
@@ -378,9 +379,9 @@ if (run('restart')) {
   await page.waitForSelector('.sheet.paused');
   assert.equal(await page.locator('.launch').count(), 0, 'the squad drops again in the middle of a shift');
   assert.match(await page.locator('.sheet.paused .card > p').innerText(), /mission is still on/);
-  await page.waitForFunction(() => window.marches === 1, null, { timeout: 5000 }).catch(() => { throw new Error('no music on the way back in'); });
+  await page.waitForFunction(() => window.marches === 1, null, { timeout: 90000 }).catch(() => { throw new Error('no music on the way back in'); });
   await page.locator('.go').tap();
-  await page.waitForFunction(() => window.marches === 0, null, { timeout: 5000 }).catch(() => { throw new Error('music during a shift'); });
+  await page.waitForFunction(() => window.marches === 0, null, { timeout: 90000 }).catch(() => { throw new Error('music during a shift'); });
   assert.equal(await page.locator('.chip .who').innerText(), next.diver);
   assert.equal(await page.evaluate(() => window.shift.active.stratagemId), next.stratagemId, 'the diver who was waiting wants something else now');
   assert.match(await page.locator('.picks dd').innerText(), /1\s*of 2/);
@@ -2968,7 +2969,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   assert.equal(await page.locator('.buy').count(), 0, 'for sale without a slip');
   await page.screenshot({ path: `${name}-poor.png` });
   await page.locator('.shop .go').tap();
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, slips: 5000, open: 2, mission: 2, done: 9 })); });
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, slips: 5000, open: 2, mission: 2, done: 9, tried: ['frv', 'incinerator', 'laser'] })); });
   await page.reload(); await page.jump();
   await page.screenshot({ path: `${name}-rich.png` });
   assert.equal(await page.locator('[data-shop] i').innerText(), 'New', 'no word of what is for sale now');
@@ -3008,24 +3009,63 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   await page.context().close();
 }
 
-// 3n. A page that dies in the middle of a mini-game: the mission goes on, and nobody asks for the same thing again. What was new is still new.
-for (const [w, h] of [[390, 763]].filter(() => run('again'))) {
-  const page = await open(w, h, true, browser, null, { slips: 0, mission: 4, open: 4, owned: ['eat', 'gatling', 'strafing', 'gas', 'sentry'], unused: ['eat'], done: 9 });
+// 3n. A page that dies in the middle of a mini-game: the mission goes on, and nobody asks for the same thing again, not even with the last thing on the rack. What was new or free still is.
+// Without the drawing, which takes minutes here: the mini-game is on all the same, there is only nothing to see.
+for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('again'))) {
+  const page = await open(w, h, true, plain, null, { slips: 0, mission: 2, open: 2, owned: ['eat'], unused: ['eat'], done: 1 }); // with a free try, five things in all
   await page.locator('.begin').tap(); await page.waitForSelector('.arrows');
-  const asked = [], kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')).unused);
-  for (let i = 0; i < 4; i++) {
+  const asked = [], kept = () => page.evaluate(() => { const { unused, tried } = JSON.parse(localStorage.getItem('ship-master')); return { unused, tried }; });
+  for (let i = 0; i < 5; i++) {
     const now = await page.evaluate(() => window.shift.active.stratagemId); asked.push(now);
     await page.evaluate((i) => { document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }); }, now); await wait(200);
+    await page.evaluate(() => { window.shift.miniGames = true; });
     await page.locator(`[data-id=${now}] .face`).tap();
-    await page.waitForFunction(() => window.shift.away, null, { timeout: 30000 }); await wait(1500);
+    await page.waitForFunction(() => window.shift.away); await wait(500);
     await page.reload(); await page.waitForSelector('#ftl.ready', { timeout: 60000 }); await page.locator('#ftl-go').tap();
-    await page.locator('.sheet.paused .go').tap({ timeout: 30000 }); await page.waitForSelector('.arrows');
-    assert.deepEqual(await kept(), ['eat'], 'it is not new any more, but nobody ever had it');
+    await page.locator('.sheet.paused .go').tap({ timeout: 30000 });
+    if (i < 4) await page.waitForSelector('.arrows');
+    assert.deepEqual(await kept(), { unused: ['eat'], tried: [] }, 'it is not new or free any more, but nobody ever had it');
   }
-  assert.equal(asked[0], 'eat'); assert.equal(new Set(asked).size, 4, `asked twice for the same thing: ${asked}`);
+  assert.equal(asked[0], 'eat'); assert.deepEqual([...asked].sort(), ['eat', 'frv', 'machinegun', 'precision', 'resupply'], 'asked twice for the same thing');
+  await page.waitForFunction(() => window.shift.homeward && window.shift.pickup, null, { timeout: 60000 }); // that was all there is, so they want to go home
   assert.deepEqual(page.errors, []);
   console.log(`ok  again ${w}x${h}: ${asked.join(', ')}, each asked for once, with the page starting over in every one`);
   await page.context().close();
+}
+
+// 3o. A game that was left open while a newer version came out: it says so, in the menu and in a pause, loads it on a tap, and the mission goes on.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('version') && (!process.argv[3] || +process.argv[3] === w))) {
+  const mine = published;
+  const page = await open(w, h, true, plain, null, { slips: 0, mission: 2, open: 2, owned: ['eat', 'gatling', 'strafing'], done: 1 }), name = `${shots}version-${w}x${h}`; // with a free try, the fullest menu there is
+  const cut = (sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => { const b = e.getBoundingClientRect(); return (b.left < -0.5 || b.right > innerWidth + 0.5 || b.top < -0.5 || b.bottom > innerHeight + 0.5 || e.scrollWidth > e.clientWidth + 1) && `${e.className} ${e.textContent.slice(0, 40)}`; }).filter(Boolean), sel);
+  const all = '.sheet .card, .newer, .version, .aside button, .begin, .go';
+  await wait(600);
+  assert.match(await page.locator('.version').innerText(), /^Version of \w{3} \d+, \d+:\d\d\s[AP]M$/);
+  assert.equal(await page.locator('.newer').count(), 0, 'this is the newest one'); assert.deepEqual(await cut(all), []);
+  await page.screenshot({ path: `${name}-menu.png` });
+  await page.locator('.begin').tap(); await page.waitForSelector('.arrows');
+  const first = await page.evaluate(() => window.shift.active.stratagemId);
+  await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), first); await wait(200);
+  await page.locator(`[data-id=${first}] .face`).tap(); await page.waitForFunction(() => window.shift.mission.deeds.length === 1);
+  const then = await page.evaluate(() => window.shift.active.stratagemId);
+  published = JSON.stringify({ built: '2099-01-01T00:00:00.000Z' });
+  await page.evaluate(() => { const real = performance.now.bind(performance); performance.now = () => real() + 120_000; localStorage.setItem('ship-master-shift', JSON.stringify({ ...JSON.parse(localStorage.getItem('ship-master-shift')), at: Date.now() - 3 * 3600_000 })); }); // hours later
+  await page.evaluate(() => window.dispatchEvent(new Event('blur'))); // to another app
+  await page.locator('.sheet.paused .newer').waitFor(); await wait(300);
+  assert.match(await page.locator('.newer').innerText(), /Your mission goes on/); assert.deepEqual(await cut(all), []);
+  await page.screenshot({ path: `${name}-paused.png` });
+  await Promise.all([page.waitForNavigation(), page.locator('.newer').tap()]);
+  await page.waitForSelector('#ftl.ready', { timeout: 30000 }); await page.locator('#ftl-go').tap(); await page.waitForSelector('.sheet.paused');
+  assert.deepEqual(await page.evaluate(() => [window.shift.mission.asked, window.shift.active.stratagemId]), [[first], then], 'the mission did not go on');
+  await page.locator('.begin').tap(); await wait(200); if (await page.locator('.begin').count()) await page.locator('.begin').tap();
+  await page.waitForSelector('.arrows'); await page.context().close();
+  const late = await open(w, h, true, plain, null, { slips: 0, mission: 2, open: 2, owned: ['eat', 'gatling', 'strafing'], done: 1 }); // the menu, with everything in it at once
+  await late.locator('.newer').waitFor(); await wait(600);
+  const off = await late.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => { const b = e.getBoundingClientRect(); return b.top < -0.5 || b.bottom > innerHeight + 0.5 || e.scrollWidth > e.clientWidth + 1; }).map((e) => e.className), all);
+  await late.screenshot({ path: `${name}-full.png` }); assert.deepEqual(off, []);
+  assert.deepEqual([...page.errors, ...late.errors], []);
+  published = mine; await late.context().close();
+  console.log(`ok  version ${w}x${h}: says which one it is, offers a newer one, and the mission goes on in it`);
 }
 
 // 4. Every layout: nothing cut off, nothing overlapping, thumbs-sized keys.

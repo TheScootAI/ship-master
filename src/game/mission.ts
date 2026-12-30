@@ -1,4 +1,4 @@
-import { GEAR, LIGHT, MISSION, MISSION_LEVELS, MISSION_PAY, TOO_LIGHT, TOP_LEVEL, ambushes, enough } from './config';
+import { FAVORITES, GEAR, LIGHT, MISSION, MISSION_LEVELS, MISSION_PAY, TOO_LIGHT, TOP_LEVEL, ambushes, enough } from './config';
 import { Rng } from './rng';
 
 export type GoalId = 'factory' | 'gunships' | 'flag' | 'missile' | 'scientists' | 'tower' | 'fuel' | 'jammer';
@@ -31,7 +31,7 @@ export const asLevel = (n: unknown): number => (Number.isFinite(n) ? Math.max(1,
 export interface Deed { diver: string; sent: string; /** How much it helped. */ score: number; /** Who had to be replaced because of it. */ down: string | null; why: Fall | null }
 
 /** What the last call did for the squad. */
-export interface Move { n: number; from: number; to: number; /** The step that it finished. */ step: number | null; /** It was not much of a match for them. */ light: boolean; down: string | null; why: Fall | null; back: string | null }
+export interface Move { n: number; from: number; to: number; /** The step that it finished. */ step: number | null; /** It was not much of a match for them. */ light: boolean; down: string | null; why: Fall | null; back: string | null; /** Hit by you as well, but somebody has had their replacement already, so a spare comes down without a call. */ spare?: string }
 
 export interface KeptMission { goal: GoalId; squad: string[]; kit?: readonly string[]; loan?: string; progress: number; down: string | null; deeds: Deed[]; asked?: string[]; sent: number; earned: number; killed?: number; wrong?: number; flown: boolean; home: boolean; level?: number; reward?: number; traps?: number[] }
 
@@ -82,6 +82,19 @@ export class Mission {
     this.traps = ambushes(this.level).flatMap((often, i) => (this.rng.next() < often ? [i + 1] : [])); // on some missions the bots never get that far
   }
 
+  /** They had their one replacement, or never will get to see it: nothing is asked for twice in a mission, not even that. So from then on nobody goes down any more. */
+  get replaced(): boolean { return this.sent > 0 || this.asked.includes('reinforce'); }
+  /** All that they can ask for, once each. What somebody loves who stayed home is not in it. */
+  get things(): string[] { return (this.kit ?? []).filter((id) => id !== 'reinforce' && (!FAVORITES[id] || this.squad.includes(FAVORITES[id]))); }
+  /** How far they are at least: whatever the ship has, they get the job done with it, so with the last thing on the rack they are there. */
+  private get pace(): number { const all = this.things; return all.length ? all.filter((id) => this.asked.includes(id)).length / all.length : 0; }
+  /** The page started over during a call, so that one is over: a replacement came down, and they got on with whatever it was. */
+  catchUp(): void {
+    if (!this.kit) return;
+    if (this.down && this.replaced) { this.down = null; this.sent = Math.max(1, this.sent); }
+    this.progress = Math.max(this.progress, this.pace);
+  }
+
   get reached(): boolean { return this.progress >= 1; }
   /** Which of the three steps they are on. */
   get step(): number { return stepAt(this.progress); }
@@ -90,8 +103,8 @@ export class Mission {
   outcome({ sent, score }: { sent: string; score: number | null }, hit: readonly string[] = []): { fits: number; job: number; to: number; down: Fall | null } {
     const fits = match(sent, this.level), work = score ?? MISSION.unseen, job = work * fits;
     if (this.down) return { fits, job, to: this.progress, down: null }; // nobody goes anywhere until they are four again
-    const far = Math.min(1, this.progress + MISSION.push * (GEAR[sent] ?? LIGHT)[0] * fits * (MISSION.least + (1 - MISSION.least) * work)), to = far > 0.999 ? 1 : far;
-    const down = to >= 1 ? null : hit.some((d) => this.squad.includes(d)) ? 'hit' : job < enough(this.level) ? (work < MISSION.poor ? 'poor' : 'light') : this.traps.includes(stepAt(to)) ? 'ambush' : null;
+    const far = Math.max(this.pace, Math.min(1, this.progress + MISSION.push * (GEAR[sent] ?? LIGHT)[0] * fits * (MISSION.least + (1 - MISSION.least) * work))), to = far > 0.999 ? 1 : far;
+    const down = to >= 1 || this.replaced ? null : hit.some((d) => this.squad.includes(d)) ? 'hit' : job < enough(this.level) ? (work < MISSION.poor ? 'poor' : 'light') : this.traps.includes(stepAt(to)) ? 'ambush' : null;
     return { fits, job, to, down };
   }
 
@@ -109,7 +122,7 @@ export class Mission {
     }
     this.deeds.push({ diver, sent, score: job, down, why });
     const step = this.reached ? (from < 1 ? 2 : null) : this.step > was ? was : null;
-    return this.move = { n: this.move.n + 1, from, to: this.progress, step, light: !replacing && fits < 0.7, down, why, back };
+    return this.move = { n: this.move.n + 1, from, to: this.progress, step, light: !replacing && fits < 0.7, down, why, back, ...(!replacing && !down && to < 1 && { spare: hit.find((d) => this.squad.includes(d)) }) };
   }
 
   /** The next call happened to be for a replacement, so somebody needs one. */
@@ -120,10 +133,11 @@ export class Mission {
     this.move = { ...this.move, down: this.down, why: 'ambush' };
   }
 
-  /** Everybody is back on board: this much for getting it done. */
+  /** Everybody is back on board: this much for getting it done. With too little on the rack for a whole mission it was a short one, and it pays like a whole one. */
   finish(): number {
     this.home = true;
-    return this.reward = Math.round((MISSION_PAY + this.earned * MISSION_LEVELS[this.level - 1].bonus) / 5) * 5;
+    const { bonus } = MISSION_LEVELS[this.level - 1], short = this.kit ? Math.max(0, MISSION.calls / Math.max(1, this.things.length) - 1) : 0;
+    return this.reward = Math.round((MISSION_PAY + this.earned * (bonus + short * (1 + bonus))) / 5) * 5;
   }
 
   private other(diver: string): string { const rest = this.squad.filter((d) => d !== diver); return rest[this.rng.int(rest.length)]; }

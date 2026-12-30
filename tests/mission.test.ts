@@ -5,6 +5,7 @@ import { LIFT, LiftRun } from '../src/game/lift';
 import { GOALS, GOAL_IDS, Mission, asLevel, match, type Orders } from '../src/game/mission';
 import { SHOP, kitOf } from '../src/game/shop';
 import { STRATAGEMS, byId } from '../src/game/stratagems';
+import { Rng } from '../src/game/rng';
 import { muster } from '../src/game/squad';
 import { pickUp } from './drive';
 
@@ -34,7 +35,7 @@ describe('a mission', () => {
     const spread = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => { let n = 0; for (const m = new Mission(orders, seed); !m.reached; n++) call(m, 0.75); return n; });
     expect(calls(1)).toBe(4);
     expect(Math.min(...spread)).toBeGreaterThanOrEqual(4); expect(Math.max(...spread)).toBeLessThanOrEqual(6);
-    expect(calls(0.25)).toBeGreaterThanOrEqual(7); expect(calls(0.05)).toBeGreaterThan(12);
+    expect(calls(0.25)).toBeGreaterThanOrEqual(7); expect(calls(0.05)).toBeGreaterThan(10); // one of them for the only replacement there is
   });
   it('gets further the better the work, and never back', () => {
     const [poor, fine, best] = [0.3, 0.6, 1].map((s) => { const m = new Mission(orders, 1); call(m, s); return m.progress; });
@@ -214,7 +215,7 @@ describe('mission levels', () => {
   it('a machine gun and a strafing run are fine at first, and not going to cut it further up', () => {
     const [one, three, six, ten] = [1, 3, 6, 10].map((l) => whole(l, light));
     expect(one.calls).toBeLessThan(9); expect(three.calls).toBeLessThan(10);
-    expect(six.calls).toBeGreaterThan(three.calls * 1.3); expect(ten.calls).toBeGreaterThan(one.calls * 3); expect(ten.sent).toBeGreaterThan(4);
+    expect(six.calls).toBeGreaterThan(three.calls * 1.3); expect(ten.calls).toBeGreaterThan(one.calls * 2.5); expect(ten.sent).toBe(1); // nothing repeats, not even a replacement
   });
   it('takes about five calls on every level, with what is a match for it', () => {
     for (let level = 1; level <= TOP_LEVEL; level++) {
@@ -223,7 +224,7 @@ describe('mission levels', () => {
     }
   });
   it('the heavy things still get them there at the top', () => {
-    const top = whole(10, heavy); expect(top.calls).toBeLessThan(10); expect(top.sent).toBeLessThan(2);
+    const top = whole(10, heavy); expect(top.calls).toBeLessThan(10); expect(top.sent).toBeLessThanOrEqual(1);
   });
   it('gets harder with every level, whatever they have', () => {
     const everything = STRATAGEMS.map((q) => q.id).filter((id) => id !== 'reinforce'), took = [...MISSION_LEVELS.keys()].map((i) => whole(i + 1, everything).calls);
@@ -253,45 +254,56 @@ describe('mission levels', () => {
 });
 
 describe('the calls of one mission', () => {
-  const play = (seed: number, level: number, owned: string[], fresh: string[] = [], score = 0.8) => {
-    const all = (g: Game) => { const out: string[] = []; for (let i = 0; i < 40 && !g.homeward; i++) { out.push(g.active.stratagemId); g.advance(0.25); g.advance(0.25); g.advance(0.25); answer(g, i % 4 === 3 ? 0.05 : score); } return out; };
-    const kit = kitOf(owned), g = new Game('standard', seed, { ...orders, level, kit, fresh }), first = all(g);
-    g.deploy({ ...orders, level, kit, fresh: [] });
-    return [first, all(g)].map((calls) => ({ kit, calls: calls.filter((id) => id !== 'reinforce') }));
+  /** Plays it to the end, and says what they asked for. `trouble` is how often something goes wrong: a poor job, a wrong pick, or a page that starts over, also in the middle of a mini-game. */
+  const play = (seed: number, level: number, owned: string[], trouble: number, loan?: string) => {
+    const r = new Rng(seed + 1), kit = kitOf(loan ? [...owned, loan] : owned), squad = muster(FOUR, [loan ?? ''], kit), calls: string[] = [];
+    let g = new Game('standard', seed, { ...orders, squad, level, kit, loan, fresh: owned.slice(0, 2) });
+    const beat = () => { for (let i = 0; i < 4; i++) g.advance(0.25); }, over = () => { g = Game.resume(JSON.parse(JSON.stringify(g.keep())), r.int(1e6)); };
+    for (let i = 0; i < 80 && !g.homeward; i++) {
+      g.miniGames = false; if (r.next() < trouble) over();
+      const id = g.active.stratagemId; beat(); calls.push(id);
+      if (r.next() < trouble) { answer(g, 0, STRATAGEMS.find((s) => s.id !== id)!.id); expect(g.active.stratagemId).toBe(id); beat(); }
+      if (r.next() < trouble) { g.miniGames = true; g.lock(id); expect(g.away).toBe(true); over(); } else answer(g, r.next() < trouble ? 0.02 : 0.8);
+    }
+    expect(g.homeward, `${seed}: it never ends: ${calls}`).toBe(true);
+    return { calls, g };
   };
-  const racks: [string, number, string[]][] = [['a new ship', 1, []], ['a first Eagle', 2, ['strafing']], ['a few things', 4, ['gatling', 'strafing', 'eat', 'minefield', 'gas']], ['everything', 9, Object.keys(SHOP)]];
-  it.each(racks)('never come twice while there is anything else: %s', (_, level, owned) => {
-    for (let seed = 0; seed < 60; seed++) for (const fresh of [[], owned.slice(0, 2)]) for (const { kit, calls } of play(seed, level, owned, fresh)) {
-      const has = kit.filter((id) => id !== 'reinforce' && (id !== 'rearm' || calls.includes(id))).length;
-      expect(new Set(calls).size, `${seed}: ${calls}`).toBe(Math.min(has, calls.length));
-      calls.forEach((id, i) => { const before = calls.slice(0, i).lastIndexOf(id); if (before >= 0) expect(new Set(calls.slice(before, i)).size, `${seed}: ${calls}`).toBeGreaterThanOrEqual(Math.min(has, 3)); }); // and then what was longest ago
+  const racks: [string, number, string[]][] = [['a new ship', 1, []], ['a new ship that never buys anything', 10, []], ['a first Eagle', 2, ['strafing']], ['a few things', 7, ['gatling', 'strafing', 'eat', 'mines', 'gas', 'cluster', 'barrage380']], ['everything', 9, Object.keys(SHOP)]];
+  it.each(racks)('are never the same twice, whatever happens: %s', (_, level, owned) => {
+    let replaced = 0;
+    for (let seed = 0; seed < 120; seed++) for (const trouble of [0, 0.25, 0.6]) for (const loan of owned.length < 9 ? [undefined, 'frv'] : [undefined]) {
+      const { calls } = play(seed, level, owned, trouble, loan);
+      expect(new Set(calls).size, `${seed}: ${calls}`).toBe(calls.length); if (calls.includes('reinforce')) replaced++;
+    }
+    expect(replaced).toBeGreaterThan(20); // it still comes, once
+  });
+  it('a new ship has a short first mission, which pays like a whole one', () => {
+    for (let seed = 0; seed < 30; seed++) {
+      const { calls, g } = play(seed, 1, [], 0); expect(calls.filter((id) => id !== 'reinforce').sort()).toEqual(['machinegun', 'precision', 'resupply']); // and an ambush now and then
+      g.mission.earned = 300; const whole = new Mission({ ...orders, kit: kitOf(['eat', 'gas']) }, 1); whole.earned = 300;
+      expect(whole.finish()).toBe(MISSION_PAY); expect(g.mission.finish()).toBe(MISSION_PAY + 200); // 5 calls instead of 3
     }
   });
-  it('do not come again after the page has started over', () => {
-    for (let seed = 0; seed < 60; seed++) {
-      let g = new Game('standard', seed, { ...orders, level: 4, kit: kitOf(['gatling', 'strafing', 'eat', 'gas']) }); const calls: string[] = [];
-      for (let i = 0; i < 3; i++) { calls.push(g.active.stratagemId); g.advance(0.25); g.advance(0.25); g.advance(0.25); answer(g, 0.8); g.mission.progress = 0.1; g.mission.down = null; g.drops = []; g = Game.resume(JSON.parse(JSON.stringify(g.keep())), seed + 1000); }
-      const seen = calls.filter((id) => id !== 'reinforce'); expect(new Set(seen).size, `${calls}`).toBe(seen.length);
-    }
+  it('after the one replacement nobody goes down again, and whoever you hit has a spare', () => {
+    const m = new Mission({ ...orders, level: 9 }, 1); call(m, 0.02); expect(m.down).toBe(FOUR[0]); call(m, 0.9);
+    expect(m).toMatchObject({ down: null, sent: 1 });
+    expect(call(m, 0.02)).toMatchObject({ down: null }); const hit = call(m, 0.3, FOUR[0], [FOUR[1]]); expect(hit).toMatchObject({ down: null, spare: FOUR[1] }); expect(m.down).toBeNull();
   });
-  it('do not come again after the page has started over in the middle of a mini-game', () => {
-    for (let seed = 0; seed < 60; seed++) {
-      let g = new Game('standard', seed, { ...orders, level: 4, kit: kitOf(['gatling', 'strafing', 'eat', 'gas']) }); const calls: string[] = [];
-      for (let i = 0; i < 6; i++) { g.miniGames = true; calls.push(g.active.stratagemId); g.lock(g.active.stratagemId); expect(g.away).toBe(true); expect(g.lost).toBe(true); g = Game.resume(JSON.parse(JSON.stringify(g.keep())), seed + 1000 * i); }
-      expect(new Set(calls).size, `${calls}`).toBe(6);
-    }
+  it('a page that starts over while a replacement is woken: they came down, and it goes on', () => {
+    const g = new Game('standard', 3, { ...orders, level: 5, kit: kitOf(['eat', 'gas', 'gatling']) }); answer(g, 0.02); expect(g.active.stratagemId).toBe('reinforce');
+    g.advance(0.25); g.advance(0.25); g.advance(0.25); g.miniGames = true; g.lock('reinforce'); expect(g.clone).toBeTruthy();
+    const back = Game.resume(JSON.parse(JSON.stringify(g.keep())), 8); expect(back.mission).toMatchObject({ down: null, sent: 1 }); expect(back.active.stratagemId).not.toBe('reinforce');
   });
-  it('but a replacement does, and what you have only for this mission', () => {
-    const g = new Game('standard', 1, { ...orders, squad: ['Fibi', 'Axeboy', 'Almo', 'Ballgame68'], level: 2, kit: kitOf(['eat', 'frv']), loan: 'frv', fresh: [] });
-    g.miniGames = true;
-    expect(g.active.stratagemId).toBe('frv'); g.lock('frv'); expect(g.lost).toBe(false);
-    g.lastPick = { ...g.lastPick!, pickedId: 'reinforce' }; expect(g.lost).toBe(false);
+  it('a mission from before this, kept while they wait for their second replacement, goes on without it', () => {
+    const g = new Game('standard', 3, { ...orders, level: 5, kit: kitOf(['eat', 'gas', 'gatling']) }), kept = JSON.parse(JSON.stringify(g.keep()));
+    delete kept.mission.asked; kept.mission.deeds = ['eat', 'reinforce', 'gas'].map((sent) => ({ diver: FOUR[0], sent, score: 0.5, down: null, why: null })); Object.assign(kept.mission, { sent: 1, down: FOUR[1] }); kept.call.stratagemId = 'reinforce';
+    const back = Game.resume(kept, 8); expect(back.mission.down).toBeNull(); expect(['eat', 'reinforce', 'gas']).not.toContain(back.active.stratagemId);
   });
   it('Eagle Rearm comes along on every mission that would repeat something without it', () => {
     let came = 0, out = 0;
     for (let seed = 0; seed < 90; seed++) {
       const g = new Game('standard', seed, { ...orders, level: 5, kit: kitOf(['strafing', 'eat']) }), calls: string[] = []; // six of them
-      for (let i = 0; i < 6; i++) { calls.push(g.active.stratagemId); for (let k = 0; k < 4; k++) g.advance(0.25); answer(g, 0.9); g.mission.progress = 0.1; g.mission.down = null; if (g.active.stratagemId === 'reinforce') { answer(g, 0.9); g.mission.down = null; } }
+      for (let i = 0; i < 7 && !g.homeward; i++) { calls.push(g.active.stratagemId); for (let k = 0; k < 4; k++) g.advance(0.25); answer(g, 0.9); if (!g.mission.reached) g.mission.progress = 0.1; }
       const it = calls.filter((id) => id !== 'reinforce'); expect(new Set(it).size, `${seed}: ${calls}`).toBe(it.length);
       if (calls.slice(0, 5).includes('rearm')) came++; else out++;
     }

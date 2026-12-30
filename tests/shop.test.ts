@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GEAR, LIGHT, MISSION_LEVELS, MISSION_PAY, PAY, TOP_LEVEL } from '../src/game/config';
 import { Game } from '../src/game/game';
-import { LOANS, SHELVES, SHOP, loanFor, STARTERS, WITH_EAGLE, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
+import { LOANS, SHELVES, SHOP, loanFor, loansUpTo, STARTERS, WITH_EAGLE, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
 import { STRATAGEMS } from '../src/game/stratagems';
 import { PITCH } from '../src/ui/shop';
 
@@ -73,8 +73,9 @@ describe('a ship with only some of them', () => {
     }
   });
   it('lends an FRV on the second and third mission and the laser on the fourth, unless you have it', () => {
-    expect([1, 2, 3, 4, 5, 50].map((n) => loanFor(n, ['eat']))).toEqual([undefined, 'frv', 'incinerator', 'laser', undefined, undefined]);
-    expect(loanFor(4, ['laser'])).toBeUndefined();
+    expect([1, 2, 3, 4, 5, 50].map((n) => loanFor(n, ['eat'], loansUpTo(n - 1)))).toEqual([undefined, 'frv', 'incinerator', 'laser', undefined, undefined]);
+    expect(loanFor(4, ['laser'], ['frv', 'incinerator'])).toBeUndefined();
+    expect([3, 4, 5, 6].map((n) => loanFor(n, [], loansUpTo(n - 2)))).toEqual(['frv', 'incinerator', 'laser', undefined]); // the page started over during the first one
     for (const id of Object.values(LOANS)) expect(SHOP[id][0], id).toBeGreaterThan(4); // nobody can have it by then
   });
   it('hears of what is lent once in a mission, early, and also when the page starts over', () => {

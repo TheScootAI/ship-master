@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import type { Plugin } from 'vite';
@@ -43,6 +44,21 @@ function voices(inside: boolean): Plugin {
     },
   };
 }
+
+/**
+ * When this version was made: the time of its last commit, so building it twice gives the same page. It is in the page and in a small
+ * file beside it, and a page that was left open on a phone sees there that it is an old one (src/ui/version.ts).
+ */
+function stamp(inside: boolean): Plugin {
+  let at: string;
+  try { at = new Date(execSync('git log -1 --format=%cI', { cwd: new URL('.', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()).toISOString(); } catch { at = new Date().toISOString(); } // a copy without its history
+  return {
+    name: 'stamp',
+    config: () => ({ define: { __BUILT__: JSON.stringify(at) } }),
+    generateBundle() { if (!inside) this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ built: at }) }); },
+  };
+}
+
 function gameInPieces(): Plugin {
   return {
     name: 'game-in-pieces',
@@ -71,7 +87,7 @@ function gameInPieces(): Plugin {
 
 // The build is one HTML file and the voices beside it. With `--mode single` they are inside too, and that one file opens anywhere.
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), earlyScreen(), voices(mode === 'single'), viteSingleFile(), gameInPieces()],
+  plugins: [react(), earlyScreen(), voices(mode === 'single'), stamp(mode === 'single'), viteSingleFile(), gameInPieces()],
   build: { assetsInlineLimit: 10_000_000 },
   assetsInclude: ['**/*.bin'], // the people, sculpted by tools/people
   // Some tests play a hundred whole strikes, which takes GitHub's machine more than the usual 5 seconds.

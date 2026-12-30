@@ -7,7 +7,7 @@ import { LevelPick } from './LevelPick';
 import { waited } from './mission';
 
 /** Everybody is back on board: what your work came to, and the way to the next one. */
-export function Debrief({ game, loan, purse, level, open, news, complete, onLevel, onShop, onNext }: { game: Game; /** What the ship lends you for the next one. */ loan?: string; purse: number; /** For the next one, and the highest that they let you have. */ level: number; open: number; /** There is something new to buy. */ news: boolean; /** You own everything there is, so the way on is the only thing left to do. */ complete: boolean; onLevel: (level: number) => void; onShop: () => void; onNext: () => void }) {
+export function Debrief({ children, game, loan, purse, level, open, news, complete, onLevel, onShop, onNext }: { /** Above everything else. */ children?: React.ReactNode; game: Game; /** What the ship lends you for the next one. */ loan?: string; purse: number; /** For the next one, and the highest that they let you have. */ level: number; open: number; /** There is something new to buy. */ news: boolean; /** You own everything there is, so the way on is the only thing left to do. */ complete: boolean; onLevel: (level: number) => void; onShop: () => void; onNext: () => void }) {
   const { mission, lastFlight } = game, { deeds, wrong, sent, earned, killed, reward, goal } = mission;
   const go = useRef<HTMLButtonElement>(null);
   useEffect(() => go.current?.focus({ preventScroll: true }), []);
@@ -21,6 +21,7 @@ export function Debrief({ game, loan, purse, level, open, news, complete, onLeve
   return (
     <div className="card debrief">
       <div className="title"><h2>Mission done</h2><Purse total={purse} /></div>
+      {children}
       <p><b>{goal.done}.</b> All four are back on board{sent ? `, after ${sent === 1 ? 'one replacement' : `${sent} replacements`}` : ', and it is still the same four'}.</p>
       <dl>{rows.map(([what, n]) => <div key={what}><dt>{what}</dt><dd>{n}</dd></div>)}</dl>
       <LevelPick level={level} open={open} news={open > mission.level && open === level} onLevel={onLevel} />
