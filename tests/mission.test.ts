@@ -297,6 +297,14 @@ describe('the calls of one mission', () => {
     delete kept.mission.asked; kept.mission.deeds = ['eat', 'reinforce', 'gas'].map((sent) => ({ diver: FOUR[0], sent, score: 0.5, down: null, why: null })); Object.assign(kept.mission, { sent: 1, down: FOUR[1] }); kept.call.stratagemId = 'reinforce';
     const back = Game.resume(kept, 8); expect(back.mission.down).toBeNull(); expect(['eat', 'reinforce', 'gas']).not.toContain(back.active.stratagemId);
   });
+  it('at the top, what is too light is asked for less than its share of the rack', () => {
+    let early = 0; const kit = kitOf(Object.keys(SHOP)), light = (id: string) => match(id, 9) <= 0.5;
+    for (let seed = 0; seed < 300; seed++) {
+      const g = new Game('standard', seed, { ...orders, level: 9, kit });
+      for (let i = 0; i < 6; i++) { if (light(g.active.stratagemId)) early++; answer(g, 1); g.mission.progress = Math.min(g.mission.progress, 0.3); g.drops = []; }
+    }
+    const usual = kit.filter(light).length / kit.length, share = early / 1800; expect(share).toBeGreaterThan(0.02); expect(share, `${share} of the calls, ${usual} of the rack`).toBeLessThan(usual * 0.7);
+  });
   it('Eagle Rearm comes along on every mission that would repeat something without it', () => {
     let came = 0, out = 0;
     for (let seed = 0; seed < 90; seed++) {

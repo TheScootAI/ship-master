@@ -58,7 +58,7 @@ async function open(w, h, touch = true, chrome = browser, level = null, saved = 
   page.begin = async (pace) => {
     const want = LEVELS[pace], now = async () => +(await page.locator('.pick b').innerText()).match(/\d+/)[0];
     for (let at; (at = await now()) !== want;) await page.locator(at > want ? '[data-easier]' : '[data-harder]')[touch ? 'tap' : 'click']();
-    await page.locator('.begin')[touch ? 'tap' : 'click']();
+    await page.locator('.begin')[touch ? 'tap' : 'click'](); await page.waitForSelector('.sheet', { state: 'detached' }); // it looks for a newer version first
   };
   /** They want to go home: puts in the code that comes in, with the keys on the pad, and calls Frank. */
   page.fetch = async () => {
@@ -425,7 +425,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
   await endless(page);
   const seen = new Set();
   const start = await page.scrolled();
-  const round = data.length - 7 - (DOGS.length - 1); // no Reinforce while nobody is lost, nine vehicles, and only one exosuit, one FRV, one tank and one Guard Dog in each round of calls
+  const round = data.length - 6 - (DOGS.length - 1); // nine vehicles, and only one exosuit, one FRV, one tank and one Guard Dog in each round of calls
   await page.evaluate(() => { const { bag, active } = window.shift; if (active.stratagemId !== 'rearm' && !bag.includes('rearm')) bag.push('rearm'); }); // Eagle Rearm sits out some rounds, not this one
   const calls = level === 'Standard' ? round : round + 12; // Standard also draws the 3D bridge, slow without a graphics chip
   const came = [];
@@ -487,7 +487,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     });
     if (n === 2 || n === 3) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-result${n}.png` }); }
   }
-  if (level === 'Veteran') assert.ok(seen.size >= 30 && seen.size < round, `${seen.size} different calls`); // up there they ask less for what is too light
+  if (level === 'Veteran') assert.ok(seen.size >= 30 && seen.size <= round, `${seen.size} different calls`); // up there they ask later for what is too light (tests/mission.test.ts), so in one endless mission all of it comes, if the right divers are down there
   else { // what only one diver ever calls for stays away when that diver is not in the squad: the 380mm and the Belt-Fed Grenade Launcher, the cluster bomb, and every FRV
     const squad = await page.evaluate(() => window.shift.mission.squad), away = (squad.includes('Almo') ? 0 : 2) + (squad.includes('UncleBob') ? 0 : 1) + (squad.includes('Ballgame68') ? 0 : 1);
     assert.ok(seen.size >= round - away && seen.size <= round, `${seen.size} different calls, not ${round}, with ${away} that nobody there asks for`);
@@ -549,7 +549,7 @@ if (run('touch')) {
   await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), same(wanted).id);
   await wait(200);
   await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []);
-  await page.waitForSelector('.arrows');
+  await page.waitForSelector('main:not(:has(.sheet)) .arrows');
   await page.drag(x, y, 10, 260, 10); await wait(300);
   assert.equal(await page.entered(), 0);
   assert.match(await page.locator('.picks dd').innerText(), /1\s*of 1/);
@@ -2924,7 +2924,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('loan') && (!p
     await page.waitForFunction((id) => document.querySelector('.arrows') && window.shift.mission.loan === id && !window.shift.mission.progress && !document.querySelector('.launch'), id, { timeout: 20000 });
     assert.equal(await page.locator('.tile .new').filter({ hasText: 'Free' }).count(), 1); assert.equal(await page.locator(`[data-id=${id}] .new`).innerText(), 'Free');
     const asked = [];
-    if (mission === 2) { await page.reload(); await page.waitForSelector('#ftl.ready', { timeout: 30000 }); await page.locator('#ftl-go').tap(); await page.locator('.sheet.paused .go').tap({ timeout: 20000 }); await page.waitForSelector('.arrows'); } // before they have asked for it
+    if (mission === 2) { await page.reload(); await page.waitForSelector('#ftl.ready', { timeout: 30000 }); await page.locator('#ftl-go').tap(); await page.locator('.sheet.paused .go').tap({ timeout: 20000 }); await page.waitForSelector('main:not(:has(.sheet)) .arrows'); } // before they have asked for it
     for (let i = 0; i < 30 && !(await page.locator('.debrief').count()); i++) {
       await page.waitForFunction(() => document.querySelector('.debrief') || (!document.querySelector('.crashed') && document.querySelector('.arrows') && !window.shift.homeward) || window.shift.pickup, null, { timeout: 30000 });
       if (await page.evaluate(() => !!window.shift.pickup)) { await page.fetch(); await page.waitForSelector('.debrief', { timeout: 30000 }); break; }
@@ -2997,7 +2997,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   await page.screenshot({ path: `${name}-bought.png` });
   await page.locator('.shop .go').tap();
   await page.locator('.begin').tap();
-  await page.waitForSelector('.arrows');
+  await page.waitForSelector('main:not(:has(.sheet)) .arrows');
   assert.equal(await page.locator('.tile').count(), 6); // with Eagle Rearm
   assert.equal(same(await page.code()).id, 'cluster', 'they do not want the new one first');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.tile:has(.new)')].map((t) => t.dataset.id)), ['cluster'], 'the new one is not marked');
@@ -3013,7 +3013,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
 // Without the drawing, which takes minutes here: the mini-game is on all the same, there is only nothing to see.
 for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('again'))) {
   const page = await open(w, h, true, plain, null, { slips: 0, mission: 2, open: 2, owned: ['eat'], unused: ['eat'], done: 1 }); // with a free try, six things in all
-  await page.locator('.begin').tap(); await page.waitForSelector('.arrows');
+  await page.locator('.begin').tap(); await page.waitForSelector('main:not(:has(.sheet)) .arrows');
   const asked = [], kept = () => page.evaluate(() => { const { unused, tried } = JSON.parse(localStorage.getItem('ship-master')); return { unused, tried }; });
   for (let i = 0; i < 6; i++) {
     const now = await page.evaluate(() => window.shift.active.stratagemId); asked.push(now);
@@ -3024,7 +3024,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('again'))) {
     await page.waitForFunction(() => window.shift.away); await wait(500);
     await page.reload(); await page.waitForSelector('#ftl.ready', { timeout: 60000 }); await page.locator('#ftl-go').tap();
     await page.locator('.sheet.paused .go').tap({ timeout: 30000 });
-    if (i < 5) await page.waitForSelector('.arrows');
+    if (i < 5) await page.waitForSelector('main:not(:has(.sheet)) .arrows');
     assert.deepEqual(await kept(), { unused: ['eat'], tried: [] }, 'it is not new or free any more, but nobody ever had it');
   }
   assert.equal(asked[0], 'eat'); assert.deepEqual([...asked].sort(), ['eat', 'frv', 'machinegun', 'precision', 'reinforce', 'resupply'], 'asked twice for the same thing');
@@ -3044,7 +3044,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('version') && 
   assert.match(await page.locator('.version').innerText(), /^Version of \w{3} \d+, \d+:\d\d\s[AP]M$/);
   assert.equal(await page.locator('.newer').count(), 0, 'this is the newest one'); assert.deepEqual(await cut(all), []);
   await page.screenshot({ path: `${name}-menu.png` });
-  await page.locator('.begin').tap(); await page.waitForSelector('.arrows');
+  await page.locator('.begin').tap(); await page.waitForSelector('main:not(:has(.sheet)) .arrows');
   const first = await page.evaluate(() => window.shift.active.stratagemId);
   await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), first); await wait(200);
   await page.locator(`[data-id=${first}] .face`).tap(); await page.waitForFunction(() => window.shift.mission.deeds.length === 1);
@@ -3059,7 +3059,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('version') && 
   await page.waitForSelector('#ftl.ready', { timeout: 30000 }); await page.locator('#ftl-go').tap(); await page.waitForSelector('.sheet.paused');
   assert.deepEqual(await page.evaluate(() => [window.shift.mission.asked, window.shift.active.stratagemId]), [[first], then], 'the mission did not go on');
   await page.locator('.begin').tap(); await wait(200); if (await page.locator('.begin').count()) await page.locator('.begin').tap();
-  await page.waitForSelector('.arrows'); await page.context().close();
+  await page.locator('.card.update').waitFor(); await page.context().close(); // another mission instead: not in this version
   const late = await open(w, h, true, plain, null, { slips: 0, mission: 2, open: 2, owned: ['eat', 'gatling', 'strafing'], done: 1 }); // the menu, with everything in it at once
   await late.locator('.newer').waitFor(); await wait(600);
   const off = await late.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => { const b = e.getBoundingClientRect(); return b.top < -0.5 || b.bottom > innerHeight + 0.5 || e.scrollWidth > e.clientWidth + 1; }).map((e) => e.className), all);
@@ -3076,14 +3076,14 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('version') && 
   };
   await next.waitForSelector('.begin'); await wait(500); published = JSON.stringify({ built: '2099-01-01T00:00:00.000Z' });
   await next.locator('.begin').tap(); await load('first'); assert.equal(await purse(), 1234); await next.jump();
-  await next.locator('.begin').tap(); await next.waitForSelector('.arrows'); // the same page came up again: once is enough, so nobody is locked out
+  await next.locator('.begin').tap(); await next.waitForSelector('main:not(:has(.sheet)) .arrows'); // the same page came up again: once is enough, so nobody is locked out
   await next.evaluate(() => { window.shift.mission.progress = 0.99; }); const right = await next.evaluate(() => window.shift.active.stratagemId);
   await next.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), right); await wait(200); await next.locator(`[data-id=${right}] .face`).tap();
   await next.waitForFunction(() => window.shift.pickup, null, { timeout: 60000 }); await next.fetch(); await next.waitForSelector('.debrief', { timeout: 30000 }); await wait(400);
   const now = await purse(); assert.ok(now > 1234); published = JSON.stringify({ built: '2099-02-01T00:00:00.000Z' });
   await next.locator('.debrief .on').tap(); await load('later'); assert.equal(await purse(), now, 'the slips are gone');
   await next.locator('#ftl-go').tap(); await next.waitForSelector('.card.debrief', { timeout: 30000 }); await next.route('**/version.json*', (r) => r.abort());
-  await next.locator('.debrief .on').tap(); await next.locator('.launch button').tap(); await next.waitForSelector('.arrows', { timeout: 30000 }); // no network
+  await next.locator('.debrief .on').tap(); await next.locator('.launch button').tap(); await next.waitForSelector('main:not(:has(.sheet)) .arrows', { timeout: 30000 }); // no network
   assert.deepEqual(next.errors.filter((e) => !/ERR_FAILED/.test(e)), []); published = mine; await next.context().close();
   console.log(`ok  version ${w}x${h}: says which one it is, offers a newer one, the mission goes on in it, and before the next mission it comes first`);
 }
@@ -3208,7 +3208,7 @@ if (run('keyboard')) {
     if (STRIKES.includes(data[want].id)) { await page.waitForSelector('.console.away'); await page.keyboard.down('ArrowUp'); await wait(1500); await page.keyboard.up('ArrowUp'); await finish(page, data[want].id); }
     await back(page, data[want].id);
     await between(page); // the Eagle comes home the call after she flew
-    await page.waitForSelector('.arrows');
+    await page.waitForSelector('main:not(:has(.sheet)) .arrows');
     await wait(100);
   }
   assert.match(await page.locator('.picks dd').innerText(), /6\s*of 6/);
