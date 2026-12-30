@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
@@ -18,6 +19,30 @@ function earlyScreen(): Plugin {
       .replace('/* home.js */', () => read('./src/boot/home.js')),
   };
 }
+
+/**
+ * The voices are most of what there is to download, and nobody speaks before the bridge is up. So they are files of their own, and the
+ * page only knows what each is called and how big it is. A name goes with what is in the file: one that a phone has never needs to be asked for again.
+ * With `inside` they are in the page after all, for places that let it fetch nothing.
+ */
+function voices(inside: boolean): Plugin {
+  const home = new URL('./src/voices/', import.meta.url), ID = 'virtual:voices';
+  let built = false;
+  return {
+    name: 'voices',
+    config: (_, { command }) => { built = command === 'build'; },
+    resolveId: (id) => (id === ID ? `\0${ID}` : null),
+    load(id) {
+      if (id !== `\0${ID}`) return null;
+      const list = Object.fromEntries(readdirSync(home).filter((f) => f.endsWith('.mp3')).sort().map((f) => {
+        const data = readFileSync(new URL(f, home)), name = f.slice(0, -4), as = `voices/${name}.${createHash('sha256').update(data).digest('hex').slice(0, 8)}.mp3`;
+        if (built && !inside) this.emitFile({ type: 'asset', fileName: as, source: data });
+        return [name, [inside ? `data:audio/mpeg;base64,${data.toString('base64')}` : built ? `./${as}` : `/src/voices/${f}`, data.length]];
+      }));
+      return `export default ${JSON.stringify(list)};`;
+    },
+  };
+}
 function gameInPieces(): Plugin {
   return {
     name: 'game-in-pieces',
@@ -28,12 +53,12 @@ function gameInPieces(): Plugin {
         const page = bundle['index.html'];
         if (page?.type !== 'asset') throw new Error('No page to split');
         const html = String(page.source), open = html.indexOf('<script type="module"'), from = html.indexOf('>', open) + 1, to = html.indexOf('</script>', from);
-        const code = html.slice(from, to);
+        // One letter that takes two bytes makes the phone keep all of the code in two bytes a letter, twice as much memory for as long as the page is open.
+        const code = html.slice(from, to).replace(/[^\0-\xff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
         if (open < 0 || /<!--|<\/script/i.test(code)) throw new Error('This code cannot be cut into script tags');
         let pieces = '';
         for (let i = 0, at = 0; i < PIECES; i++) {
-          let end = i === PIECES - 1 ? code.length : Math.round((code.length * (i + 1)) / PIECES);
-          if (/[\uDC00-\uDFFF]/.test(code[end] ?? '')) end++; // never between the two halves of one character
+          const end = i === PIECES - 1 ? code.length : Math.round((code.length * (i + 1)) / PIECES);
           pieces += `<script type="text/plain" data-game>${code.slice(at, end)}</script><script>ftl.load(${((0.7 * (i + 1)) / PIECES).toFixed(3)})</script>\n`;
           at = end;
         }
@@ -44,11 +69,11 @@ function gameInPieces(): Plugin {
   };
 }
 
-// The build is one HTML file with everything inside, so it opens anywhere.
-export default defineConfig({
-  plugins: [react(), earlyScreen(), viteSingleFile(), gameInPieces()],
+// The build is one HTML file and the voices beside it. With `--mode single` they are inside too, and that one file opens anywhere.
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), earlyScreen(), voices(mode === 'single'), viteSingleFile(), gameInPieces()],
   build: { assetsInlineLimit: 10_000_000 },
   assetsInclude: ['**/*.bin'], // the people, sculpted by tools/people
   // Some tests play a hundred whole strikes, which takes GitHub's machine more than the usual 5 seconds.
   test: { testTimeout: 30_000 },
-});
+}));

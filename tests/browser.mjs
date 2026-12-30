@@ -9,7 +9,9 @@ import assert from 'node:assert/strict';
 
 // Served, the way it is played: a page opened as a file can forget what it has just written down when it is opened again.
 const built = readFileSync(new URL('../dist/index.html', import.meta.url));
-const host = createServer((_, res) => res.setHeader('content-type', 'text/html; charset=utf-8').end(built)).listen(0, '127.0.0.1');
+/** What lies beside the page: the voices. Says no when it is something else. */
+const beside = (req, res) => { if (!/^\/voices\/[\w.-]+$/.test(req.url)) return false; try { res.setHeader('content-type', 'audio/mpeg').setHeader('cache-control', 'max-age=600').end(readFileSync(new URL(`../dist${req.url}`, import.meta.url))); } catch { res.writeHead(404).end(); } return true; };
+const host = createServer((req, res) => { if (!beside(req, res)) res.setHeader('content-type', 'text/html; charset=utf-8').end(built); }).listen(0, '127.0.0.1');
 await new Promise((up) => host.once('listening', up));
 const page_url = process.env.URL ?? `http://127.0.0.1:${host.address().port}/`;
 const data = JSON.parse(readFileSync(new URL('../src/data/stratagems.json', import.meta.url)));
@@ -290,6 +292,7 @@ if (run('loading')) {
   const html = readFileSync(new URL('../dist/index.html', import.meta.url));
   let finish;
   const server = createServer((q, r) => { // a slow line: the first part of the page, and the rest when asked
+    if (beside(q, r)) return;
     if (!q.url.startsWith('/?')) { r.statusCode = 404; r.end(); return; }
     r.setHeader('content-type', 'text/html; charset=utf-8');
     r.write(html.subarray(0, html.length * 0.4)); finish = () => r.end(html.subarray(html.length * 0.4));
