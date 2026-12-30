@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, mix, normalWorld, positionLocal, positionView, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, mix, normalWorld, positionLocal, positionView, positionWorld, rand, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CRUISE, SKY_LANE, type FrankRun, type Peak } from '../game/frank';
 import { Rng } from '../game/rng';
@@ -92,6 +92,8 @@ export class Skies {
   readonly pelican = new Pelican();
   /** How much cloud there is all around, 0 to 1. */
   readonly white = uniform(0);
+  /** How far the blue of the sky has gone, 0 to 1: Frank has taken it up a bit, for the view. */
+  private space = uniform(0);
   private slid = uniform(new T.Vector2());
   private high = new T.Group();
   private low = new T.Group();
@@ -120,7 +122,13 @@ export class Skies {
     const { scene, high, low } = this;
     scene.add(high, low, this.pelican.group);
     const dome = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false });
-    dome.fragmentNode = Fn(() => vec4(mix(sky(positionWorld.sub(cameraPosition).normalize()), vec3(0.86, 0.8, 0.74), this.white), 1))();
+    dome.fragmentNode = Fn(() => {
+      const dir = positionWorld.sub(cameraPosition).normalize(), up = dir.y.max(0);
+      // So high up that the blue is only a thin band over the clouds, with the stars out above it.
+      const stars = (many: number, size: number, rare: number) => { const q = vec2(dir.x.div(dir.z.negate().max(0.2)), dir.y).mul(many), cell = q.floor(), much = rand(cell.add(19.7)).pow(rare), off = vec2(rand(cell), rand(cell.add(71.3))).sub(0.5).mul(0.7); return mix(vec3(1, 0.84, 0.66), vec3(0.76, 0.88, 1.1), rand(cell.add(5.1))).mul(smoothstep(much.mul(0.6).add(0.5).mul(size), 0, q.fract().sub(0.5).sub(off).length()).pow(1.6)).mul(much); };
+      const dark = vec3(0.004, 0.007, 0.018).add(vec3(0.05, 0.17, 0.5).mul(up.mul(-13).exp())).add(air(dir).mul(up.mul(-34).exp())).add(stars(24, 0.085, 7).mul(2.8).add(stars(50, 0.12, 5).mul(0.7)).mul(smoothstep(0.06, 0.2, up)));
+      return vec4(mix(mix(sky(dir), dark, this.space), vec3(0.86, 0.8, 0.74), this.white), 1);
+    })();
     const ball = new T.Mesh(new T.SphereGeometry(1800, 32, 20), dome);
     ball.renderOrder = -5; ball.frustumCulled = false;
     scene.add(ball);
@@ -258,6 +266,7 @@ export class Skies {
     ship.pose(0.04 + 0.12 * Math.abs(run.vx) / 9, run.vx * 0.02, rush < 0 ? 0.9 : 0.9 + fast * 1.9);
     ship.lamps.value = t % 1.1 < 0.12 ? 1 : 0.12;
 
+    const up = run.phase === 'fly' && !run.flying && run.chore === 'view' ? 1 : 0; this.space.value = still ? up : this.space.value + (up - this.space.value) * (1 - Math.exp(-dt * (up ? 2.2 : 5)));
     const danger = run.danger;
     this.glow.value = danger ? 0.12 + 0.1 * Math.sin(t * 12) : 0;
     for (const one of this.peaks) if (one.of && !run.peaks.includes(one.of)) one.of = null;

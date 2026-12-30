@@ -28,9 +28,9 @@ export const UP = new T.Vector3(0, 1, 0), SUN_SHIP = new T.Vector3(-0.5, 0.62, 0
 /** How the ship hangs in the first shot. */
 export const TURN = new T.Euler(0.2, -0.98, 0.07, 'YXZ');
 
-/** Space, the planet's edge and its ground, all worked out from the way you look. */
-export const heavens = Fn(() => {
-  const d = positionLocal.normalize(), up = alt.add(1), sky = (at: Vec2) => texture(orbital, at);
+/** Space, the planet's edge and its ground, all worked out from the way you look: straight up is +y. */
+export const heavensAlong = (look: Vec3): Vec3 => Fn(() => {
+  const d = look.normalize(), up = alt.add(1), sky = (at: Vec2) => texture(orbital, at);
   const b = d.y.negate().mul(up), miss = up.mul(up).sub(b.mul(b)).max(0).sqrt(), ahead = step(0, b);
   const near = mix(up, miss, ahead), blur = fwidth(near).max(0.00005), inside = smoothstep(blur, blur.negate(), near.sub(1));
   // Stars: very many faint ones, a few bright ones, blue and gold. They crowd in a band with dark lanes of dust in it.
@@ -76,7 +76,8 @@ export const heavens = Fn(() => {
   const off = near.sub(1).max(0).add(d.y.max(0).mul(0.034)), edge = d.mul(b).add(vec3(0, up, 0)).normalize().dot(sun), round = smoothstep(-0.16, 0.3, edge), tint = mix(vec3(1.5, 0.45, 0.1), mix(world.air, vec3(1), 0.45).mul(1.7), smoothstep(-0.05, 0.34, edge)), thin = mix(float(0.0062), float(0.016), deck);
   const rim = tint.mul(off.div(thin.mul(-0.32)).exp()).mul(0.8).add(world.air.mul(off.div(thin.negate()).exp()).mul(1.5)).add(world.air.mul(off.div(thin.mul(-3.4)).exp()).mul(0.2)).mul(round.mul(toSun.pow(3).mul(1.1).add(0.75))).mul(smoothstep(0.02, 0.12, world.air.length()));
   return mix(space.mul(off.div(thin.negate()).exp().oneMinus().max(0.05)), mix(orbiting, low1, deck), inside).add(rim.mul(inside.oneMinus()));
-});
+})() as unknown as Vec3;
+export const heavens = (): Vec3 => heavensAlong(positionLocal);
 
 /** How a painted thing is lit. `sunny` is how strong the sun is, `fire` how much light comes from flames under it, `size` how much of it one picture of plating covers, and `bump` how deep that is. `turned` is where the sun is as the thing itself sees it. */
 interface Plated { fire?: Float | number; sunny?: number; size?: number; bump?: number; /** How much of the plating is painted over, 0 to 1. */ calm?: number; near?: Crowd; shade?: Sunlit; at?: Vec3; copies?: boolean; /** Black from fire, 0 to 1. */ char?: Float; /** How bright its lamps and hot parts are. */ power?: Float; /** What it gives off itself. */ ember?: Vec3 }

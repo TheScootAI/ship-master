@@ -3,7 +3,7 @@ import { onGround } from './squad';
 import { Rng } from './rng';
 
 export type FrankEvent = 'frank-off' | 'frank-list' | 'frank-grab' | 'frank-back' | 'chore' | 'chore-done' | 'ring' | 'call-on' | 'call-ok' | 'call-caught' | 'peak-near' | 'peak-past' | 'peak-hit' | 'list-done' | 'time-up' | 'touchdown' | 'ramp' | 'frank-verdict';
-export type Chore = 'tea' | 'fish' | 'knit' | 'song' | 'nap';
+export type Chore = 'tea' | 'view' | 'fish' | 'song' | 'nap';
 
 /** The room to fly in, from the middle to each side, and half of the Pelican, in meters. */
 export const SKY_LANE = 7, PELICAN_HALF = 1.7;
@@ -68,9 +68,9 @@ export class FrankRun {
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false) {
     this.rules = FLIGHT[level];
     this.rng = new Rng(seed);
-    // A nap is only for last, and tea comes first.
-    const rest = this.rng.shuffle<Chore>(['fish', 'knit', 'song']);
-    this.list = (['tea', ...rest, 'nap'] as Chore[]).filter((c, i) => (level === 'veteran' ? true : level === 'standard' ? i !== 3 : i === 0 || i === 1 || i === 4));
+    // A nap is only for last, and tea comes first. He never skips the view.
+    const rest = this.rng.shuffle<Chore>(['fish', 'song']).slice(0, this.rules.chores - 3);
+    this.list = ['tea', ...this.rng.shuffle<Chore>(['view', ...rest]), 'nap'];
     this.progress = this.list.map(() => 0);
   }
 

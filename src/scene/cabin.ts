@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, color, float, mix, normalView, positionGeometry, positionLocal, positionViewDirection, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, cameraPosition, color, float, mix, normalView, positionGeometry, positionLocal, positionViewDirection, positionWorld, smoothstep, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Chore, FrankRun } from '../game/frank';
 import { SKY_LANE } from '../game/frank';
@@ -7,6 +7,8 @@ import { Rng } from '../game/rng';
 import { reflections } from './contact';
 import type { Person } from './crew';
 import { paintDisplay, paintGlow } from './displays';
+import { EMPTY, alt, clock, deck, empty, fires, gone, heavensAlong, nebula, paintWorld, sun } from './heavens';
+import { LOOKS } from './planet';
 import { Pilot, blend, type Pose } from './frank';
 import { assemble, block, kit, patches, stencil, turned } from './gear';
 import { DIVERS, soldier } from './skies';
@@ -16,6 +18,10 @@ import { DIVERS, soldier } from './skies';
 type V3 = [number, number, number];
 const FOV = 41, FLOOR = -0.5, WALL = -0.72, REAR = -4.7;
 const EYE = new T.Vector3(0, 0.7, 1.47), AIM = new T.Vector3(0, 0.545, 0);
+/** Where the camera swings to when there is something to see outside, and how far around the window it looks. */
+const ASIDE = new T.Vector3(-0.31, 0.665, 1.24), PAST = new T.Vector3(0.23, 0.57, 0);
+/** How much wider the window shows the outside than it is, how far down that looks, and how the edge leans. */
+const WIDER = 3, LOWER = -0.55, BANK = 0.16;
 const YOKE: V3 = [0, 0.27, 0.42];
 
 const v3 = (a: V3) => new T.Vector3(...a);
@@ -50,15 +56,6 @@ function paintPay(): T.Texture {
   g.fillStyle = '#7c786a'; g.font = `600 30px ${FONT}`; g.fillText('MINISTRY OF PROSPERITY', 210, 478, 380);
   return picture(c);
 }
-/** Stripes of the four divers, one knitted row after another. */
-function knitted(): T.MeshStandardNodeMaterial {
-  const m = new T.MeshStandardNodeMaterial({ side: T.DoubleSide }), at = uv(), row = at.y.mul(34), col = at.x.mul(13), leg = col.fract().sub(0.5).abs().mul(2), wave = row.add(leg.mul(0.55)).fract(), k = at.y.mul(6).floor().mod(4);
-  const [a, b, c, d] = DIVERS.map((h) => color(h));
-  m.colorNode = Fn(() => mix(mix(a, b, k.greaterThan(0.5).select(1, 0)), mix(c, d, k.greaterThan(2.5).select(1, 0)), k.greaterThan(1.5).select(1, 0)).mul(smoothstep(0, 0.35, wave).mul(smoothstep(1, 0.7, wave)).mul(smoothstep(1, 0.6, leg).mul(0.55).add(0.45)).mul(0.75).add(0.35)))();
-  m.roughnessNode = float(1); m.metalnessNode = float(0);
-  return m;
-}
-
 /** Wrist, fingers and palm of a hand around something at `at`. */
 const around = (at: V3, fingers: V3, palm: V3, deep = 0.036): { at: V3; f: V3; p: V3 } => {
   const f = v3(fingers).normalize(), p = v3(palm); p.addScaledVector(f, -p.dot(f)).normalize();
@@ -86,42 +83,42 @@ export class Cabin {
   private outside = new T.PointLight(0xffd7a0, 0, 7, 1.5);
   private beacon!: T.MeshStandardMaterial;
   private daylight = uniform(0);
-  private grown = uniform(0);
   private ramp = new T.Group();
   private wobbler = new T.Group();
   private dice: T.Group[] = [];
   private washing: T.Group[] = [];
   private divers: Person[] = [];
   private legs = new T.Group();
-  private props: Record<'mug' | 'saucer' | 'bowl' | 'flakes' | 'needles' | 'uke', T.Group>;
+  private props: Record<'mug' | 'saucer' | 'bowl' | 'flakes' | 'uke', T.Group>;
   private loose = new Map<T.Group, Loose>();
   private steam: T.Sprite[] = [];
   private zeds: T.Sprite[] = [];
   private notes: T.Sprite[] = [];
   private food: T.Mesh[] = [];
   private fish = new T.Group();
-  private sticks: T.Group[] = [];
-  private scarf!: T.Mesh;
-  private yarn!: T.Group;
   private now: Pose;
   private run: FrankRun | null = null;
   private last = 0;
   private doing: Chore | null = null;
   private since = -9;
+  private space = uniform(0); // whether it is out in space
+  private drift = uniform(0);
+  private gaze = 0; // how far the camera has gone over to the window
+  private earth = new T.PointLight(0x9fcaff, 0, 3, 1.2); // what the planet throws in
   private sway = { x: 0, v: 0, y: 0, w: 0, dive: 0 };
 
   constructor() {
     const { scene, sun } = this;
     scene.background = new T.Color(0x07090b);
     scene.environment = reflections(); scene.environmentIntensity = 0.7;
-    scene.add(new T.HemisphereLight(0xbfd6e6, 0x3a2c1c, 0.51), this.frank.body, this.yoke, this.alarm, this.fill, this.hold, this.outside, sun, sun.target, this.legs);
+    scene.add(new T.HemisphereLight(0xbfd6e6, 0x3a2c1c, 0.51), this.frank.body, this.yoke, this.alarm, this.fill, this.hold, this.outside, this.earth, sun, sun.target, this.legs);
     sun.position.set(0.95, 1.75, 2.1); sun.target.position.set(0, 0.45, 0); sun.castShadow = true;
     sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -0.95, right: 0.95, top: 0.95, bottom: -0.95, near: 0.6, far: 5 });
     sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.006; sun.shadow.radius = 3;
     this.hold.position.set(-0.3, 1.25, -2.2); this.outside.position.set(-0.2, 0.7, -4.2); this.fill.position.set(-0.22, 0.42, 1.05); this.alarm.position.set(0.42, 1.12, 0.35);
-    this.props = { mug: this.buildMug(), saucer: this.buildSaucer(), bowl: this.buildBowl(), flakes: this.buildFlakes(), needles: this.buildNeedles(), uke: this.buildUke() };
+    this.props = { mug: this.buildMug(), saucer: this.buildSaucer(), bowl: this.buildBowl(), flakes: this.buildFlakes(), uke: this.buildUke() };
     for (const g of Object.values(this.props)) { g.visible = false; scene.add(g); this.loose.set(g, { group: g, v: new T.Vector3(), spin: new T.Vector3(), held: false, by: 'right' }); }
-    this.buildShell(); this.buildDash(); this.buildHold(); this.buildLegs(); this.buildAir();
+    this.buildShell(); this.buildWindow(); this.buildDash(); this.buildHold(); this.buildLegs(); this.buildAir();
     this.now = this.flight(null, 0).pose;
   }
 
@@ -178,24 +175,6 @@ export class Cabin {
     mesh(new T.CylinderGeometry(0.024, 0.024, 0.085, 28), label, g); mesh(new T.CylinderGeometry(0.0247, 0.0247, 0.014, 28).translate(0, 0.049, 0), plain(0xe9e4d6, 0.4), g);
     return g;
   }
-  private buildNeedles(): T.Group {
-    const g = new T.Group(), steel = plain(0xc9d2d8, 0.2, 0.9), knob = plain(0xd8433c, 0.4);
-    for (const s of [-1, 1]) {
-      const n = new T.Group(); mesh([new T.CylinderGeometry(0.0033, 0.0033, 0.25, 12), new T.ConeGeometry(0.0033, 0.014, 12).translate(0, 0.132, 0)], steel, n); mesh(new T.SphereGeometry(0.009, 14, 10).translate(0, -0.128, 0), knob, n);
-      this.sticks.push(n); n.userData.side = s; g.add(n);
-    }
-    const cloth = new T.PlaneGeometry(0.15, 1, 14, 50).translate(0, -0.5, 0), m = knitted(), p = positionLocal, down = p.y.negate();
-    m.positionNode = Fn(() => { // it hangs from the needles and then lies over the panel toward you
-      const long = this.grown.mul(0.52).add(0.05), d = down.mul(long), over = d.sub(0.2).max(0), fold = d.mul(21).sin().mul(0.006).add(p.x.mul(44).sin().mul(d.mul(0.02).min(0.004)));
-      return vec3(p.x.mul(d.mul(9).sin().mul(0.05).add(1)), d.min(0.2).negate().sub(over.mul(0.35)), over.mul(0.9).add(fold).add(d.min(0.2).mul(0.24)).add(0.012));
-    })();
-    this.scarf = mesh(cloth, m, g); this.scarf.frustumCulled = false; this.scarf.castShadow = false;
-    this.yarn = new T.Group(); const r = new Rng(8), loops: T.BufferGeometry[] = [];
-    for (let i = 0; i < 26; i++) loops.push(new T.TorusGeometry(0.031, 0.0032, 7, 30).rotateX(r.next() * 6.3).rotateY(r.next() * 6.3));
-    mesh([new T.SphereGeometry(0.03, 16, 12), ...loops], plain(DIVERS[0], 0.95), this.yarn); this.yarn.position.set(0.155, -0.13, 0.13); g.add(this.yarn);
-    mesh(tube([[0.02, 0.0, 0.0], [0.08, -0.12, 0.05], [0.12, -0.15, 0.1], [0.155, -0.11, 0.13]], 0.0016, 24), plain(DIVERS[0], 0.95), g);
-    return g;
-  }
   private buildUke(): T.Group {
     // Lying along x: the head toward +x, strings toward +z.
     const g = new T.Group(), wood = new T.MeshStandardNodeMaterial(), p = positionGeometry;
@@ -241,6 +220,35 @@ export class Cabin {
     // Over his head.
     scene.add(assemble(k, { dark: [zBlock(-0.55, 0.55, 1.07, 1.2, -0.25, 0.36, 0.02)], mid: [zBlock(-0.3, 0.3, 1.055, 1.08, -0.2, 0.33, 0.008)], yellow: [zBlock(-0.55, 0.55, 1.066, 1.078, 0.345, 0.366, 0.002)] }));
     const lamp = this.beacon = new T.MeshStandardMaterial({ color: 0x5a0d06, roughness: 0.25, emissive: 0xff2a10, emissiveIntensity: 0 }); mesh(new T.SphereGeometry(0.032, 24, 12, 0, 6.2832, 0, 1.5708).rotateX(Math.PI).translate(0.24, 1.056, 0.27), lamp, scene);
+  }
+
+  /** The side of the cockpit, with the window he is supposed to look out of for the mission. */
+  private buildWindow(): void {
+    const k = kit(), side = new T.Group(), L = 1.5, [x0, x1, y0, y1] = [0.13, 1.02, 0.34, 0.97];
+    side.position.set(0.67, 0, WALL); side.rotation.y = -Math.atan2(1.47, 0.23); this.scene.add(side); // its x runs forward along the wall, its z into the room
+    const round = <S extends T.Path>(s: S, grow: number, c: number): S => { const [l, r, b, t] = [x0 - grow, x1 + grow, y0 - grow, y1 + grow]; s.moveTo(l + c, b); s.lineTo(r - c, b); s.quadraticCurveTo(r, b, r, b + c); s.lineTo(r, t - c); s.quadraticCurveTo(r, t, r - c, t); s.lineTo(l + c, t); s.quadraticCurveTo(l, t, l, t - c); s.lineTo(l, b + c); s.quadraticCurveTo(l, b, l + c, b); return s; };
+    const ring = (grow: number, hole: number, deep: number, z: number, c: number) => { const s = round(new T.Shape(), grow, c + grow * 0.6); s.holes.push(round(new T.Path(), hole, c)); return flat(new T.ExtrudeGeometry(s, { depth: deep, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 3, curveSegments: 14 }).translate(0, 0, z)); };
+    const bolts = [0.02, 0.27, 0.5, 0.73, 0.98].flatMap((u) => [y0 - 0.034, y1 + 0.034].map((y) => [x0 + u * (x1 - x0), y])).concat([0.3, 0.7].flatMap((u) => [x0 - 0.034, x1 + 0.034].map((x) => [x, y0 + u * (y1 - y0)])));
+    side.add(assemble(k, {
+      mid: [zBlock(0, x0 - 0.03, FLOOR, 1.7, -0.06, 0), zBlock(x1 + 0.03, L, FLOOR, 1.7, -0.06, 0), zBlock(0, L, FLOOR, y0 - 0.03, -0.06, 0), zBlock(0, L, y1 + 0.03, 1.7, -0.06, 0)],
+      dark: [ring(0.065, 0, 0.03, -0.004, 0.11)], rubber: [ring(0.012, -0.018, 0.05, -0.05, 0.1)],
+      steel: bolts.map(([x, y]) => turned([[0, 0], [0, 0.011], [0.006, 0.0095], [0.008, 0]], 0, 0, 10).rotateY(-Math.PI / 2).translate(x, y, 0.031)),
+      yellow: [zBlock(0.02, L - 0.02, y0 - 0.1, y0 - 0.086, 0, 0.004, 0.001)],
+    }));
+    const glass = new T.MeshBasicNodeMaterial();
+    glass.fragmentNode = Fn(() => {
+      // From where the camera ends up, the planet's edge runs through the middle of the glass. Seen wider than it is, so that the edge is round.
+      const ray = positionWorld.sub(cameraPosition).normalize(), ahead = vec3(0.53, 0, -0.848), a = ray.dot(vec3(0.848, 0, 0.53)).mul(WIDER), u = ray.y.mul(WIDER).add(LOWER), f = ray.dot(ahead);
+      const s = Math.sin(BANK), c = Math.cos(BANK), out = heavensAlong(vec3(a.mul(c).sub(u.mul(s)), a.mul(s).add(u.mul(c)), f.negate()));
+      // A little of the cockpit in the glass.
+      const q = uv(), streak = smoothstep(0.09, 0, q.x.add(q.y.mul(0.35)).sub(0.42).abs()).add(smoothstep(0.03, 0, q.x.add(q.y.mul(0.35)).sub(0.56).abs()).mul(0.7));
+      // On the way down there it is a day like any other: haze, and the tops of the clouds.
+      const n = patches(vec2(a.mul(1.3).add(this.drift), u.mul(4.2))), day = mix(mix(vec3(0.3, 0.32, 0.38), vec3(0.85, 0.7, 0.56), n), mix(vec3(0.62, 0.55, 0.48), vec3(0.09, 0.2, 0.42), smoothstep(-0.05, 0.16, ray.y)), smoothstep(-0.075, -0.045, ray.y.sub(n.mul(0.03))));
+      return vec4(mix(day, out, this.space).mul(0.96).add(vec3(0.018, 0.021, 0.026).mul(streak.add(0.25))), 1);
+    })();
+    side.traverse((o) => { o.castShadow = false; }); // or it would stand in the sun, which comes in from the front on this side
+    const pane = new T.Mesh(new T.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, -0.03), glass); side.add(pane);
+    this.earth.position.set(0.6, 0.8, -0.05);
   }
 
   private buildDash(): void {
@@ -351,7 +359,7 @@ export class Cabin {
   }
 
   private act(chore: Chore, t: number, k: number, shock: boolean): Act {
-    const { mug, saucer, bowl, flakes, needles, uke } = this.props;
+    const { mug, saucer, bowl, flakes, uke } = this.props;
     let out: Act;
     if (chore === 'tea') {
       const c = (t % 2.5) / 2.5, sip = ease((c - 0.3) / 0.16) * ease((0.86 - c) / 0.14), at: V3 = [-0.085 + sip * 0.072, 0.43 + sip * 0.148, 0.235 - sip * 0.043], dish: V3 = [0.075, 0.31, 0.27];
@@ -359,10 +367,10 @@ export class Cabin {
     } else if (chore === 'fish') {
       const at: V3 = [0.055, 0.372, 0.31], shake = Math.sin(t * 15) * (t % 1.9 < 1.05 ? 1 : 0), can: V3 = [-0.07, 0.535 + shake * 0.012, 0.3];
       out = { pose: pose(around([can[0] - 0.022, can[1] + 0.012, can[2] - 0.004], [0.5, 0.55, 0.65], [0.75, -0.3, -0.35], 0.03), around([at[0] + 0.012, at[1] - 0.088, at[2]], [-0.85, 0, 0.5], [0, 1, 0], 0.014), 1, 0, { nod: 0.17, look: 0.14, tilt: -0.14, lids: 0.22, brows: 0.7, smile: 1, jaw: 0.3 + 0.2 * Math.sin(t * 5.3) * Math.sin(t * 2.1), eyes: [0.12, -0.42], lean: 0.02 }), props: [{ group: bowl, at, by: 'left' }, { group: flakes, at: can, turn: [0.5, 0, 2.55 + shake * 0.12], by: 'right' }] };
-    } else if (chore === 'knit') {
-      const s = Math.sin(t * 13), c = Math.cos(t * 13), at: V3 = [0, 0.4, 0.3];
-      out = { pose: pose(around([-0.082 + 0.008 * s, 0.375 + 0.006 * c, 0.29], [0.7, 0.25, 0.65], [0.55, -0.55, -0.6], 0.022), around([0.082 + 0.01 * c, 0.375 - 0.008 * s, 0.29], [-0.7, 0.25, 0.65], [-0.55, -0.55, -0.6], 0.022), 1, 1, { nod: 0.17, look: 0.05 * Math.sin(t * 0.9), tilt: 0.08, lids: 0.3, brows: -0.25, smile: 0.35, eyes: [0.05 * s, -0.42], lean: 0.02 }), props: [{ group: needles, at, by: 'right' }] };
-      this.sticks.forEach((n) => { const q = n.userData.side as number; n.rotation.set(0.35, 0, -q * (-0.95 + 0.09 * (q > 0 ? c : s))); n.position.set(q * (0.055 + 0.007 * (q > 0 ? s : c)), -0.004, 0.006 * q); });
+    } else if (chore === 'view') {
+      // Chin in hand, elbow by the window, and a sigh now and then.
+      const sigh = Math.sin(t * 1.15), chin: V3 = [0.085, 0.513, 0.15];
+      out = { pose: pose(around([0.145, 0.275, 0.215], [1, 0.1, -0.1], [0.1, -0.6, -1], 0.02), around(chin, [-0.5, 0.75, 0.1], [-0.3, 0.2, -1], 0.03), 0.3, 0.85, { turn: 0.2, look: 0.36, nod: -0.05 + 0.025 * sigh, tilt: -0.12, lids: 0.34 + 0.16 * Math.max(0, sigh), brows: 0.8, smile: 1, jaw: 0.08 + 0.08 * Math.max(0, sigh), eyes: [0.55, 0.12], lean: 0.05, lift: 0.006 * sigh }), props: [] };
     } else if (chore === 'song') {
       const beat = t * 7.6, strum = Math.sin(beat), at: V3 = [-0.055, 0.31, 0.235], turn: V3 = [-0.12, 0.1, 0.3], frets = 0.17 + 0.035 * Math.sign(Math.sin(t * 1.9)), nx = at[0] + frets * Math.cos(0.3), ny = at[1] + frets * Math.sin(0.3);
       out = { pose: pose(around([-0.095, 0.335 + strum * 0.03, 0.262], [0.82, -0.25 - strum * 0.35, 0.3], [0.1, -0.1, -1], 0.024), around([nx + 0.01, ny, 0.222], [-0.12, 0.55, 0.75], [-0.7, 0.55, -0.35], 0.022), 0, 1, { nod: -0.12 + 0.09 * Math.sin(beat / 2), tilt: 0.16 * Math.sin(beat / 4), look: 0.1 * Math.sin(beat / 8), lids: 0.82, brows: 0.95, jaw: 0.35 + 0.65 * Math.abs(Math.sin(t * 4.3) * Math.sin(t * 1.7 + 0.5)), smile: 0.7, roll: 0.05 * Math.sin(beat / 4) }), props: [{ group: uke, at, turn, by: 'right' }] };
@@ -411,14 +419,15 @@ export class Cabin {
       const lag = p.by === 'right' ? [n.right, goal.right] : [n.left, goal.left]; p.group.position.set(p.at[0] + lag[0][0] - lag[1][0], p.at[1] + lag[0][1] - lag[1][1], p.at[2] + lag[0][2] - lag[1][2]); p.group.rotation.set(...(p.turn ?? [0, 0, 0]));
     }
     for (const l of this.loose.values()) if (!l.held && l.group.visible) { l.v.y -= 9.8 * dt; l.group.position.addScaledVector(l.v, dt); l.group.rotation.x += l.spin.x * dt; l.group.rotation.z += l.spin.z * dt; if (l.group.position.y < -0.25) l.group.visible = false; }
-    this.grown.value = run.list.includes('knit') ? run.progress[run.list.indexOf('knit')] : 0;
-    this.yarn.rotation.set(t * 2, t, 0); this.yarn.position.y = -0.13 + Math.abs(Math.sin(t * 6.5)) * 0.006;
     this.swim(t); this.breathe(t, want, shock);
     const nap = want === 'nap' && !shock ? 1 : 0, feet = this.legs.userData.up as number ?? 0; this.legs.userData.up = feet + (nap - feet) * (1 - Math.exp(-dt * (nap ? 9 : 22)));
     this.legs.position.set(0, 0.02 + 0.34 * this.legs.userData.up, 0.62); this.legs.visible = this.legs.userData.up > 0.02; this.legs.rotation.z = Math.sin(t * 2.2) * 0.015;
     this.move(run, t, dt, still);
     this.board(run, t);
   }
+
+  /** The planet's numbers are shared with every other view of space, so they are set again before each picture. */
+  outdoors(): void { paintWorld(LOOKS.tundra); empty.value.copy(EMPTY); clock.value = this.last; alt.value = 0.16; nebula.value = 0.6; fires.value = 1; deck.value = 0; gone.value = 0.9 + this.last * 0.006; sun.value.set(0.55, 0.3, -0.75).normalize(); }
 
   private swim(t: number): void {
     const { bowl } = this.props; if (!bowl.visible) return;
@@ -443,11 +452,14 @@ export class Cabin {
     this.wobbler.rotation.set(Math.sin(t * 11) * 0.09 + hit * Math.sin(t * 40) * 0.5, Math.sin(t * 3.1) * 0.08, s.x * 0.7 + Math.sin(t * 8.3) * 0.05);
     const tilt = still ? 0 : run.vx * 0.006;
     const shift = new T.Vector3(Math.sin(t * 57) * buzz, Math.sin(t * 71 + 1) * buzz, 0);
-    this.camera.position.copy(EYE).add(shift).add(new T.Vector3(run.vx * 0.0016, 0, 0)); this.camera.up.set(Math.sin(tilt), Math.cos(tilt), 0); this.camera.lookAt(AIM.clone().add(shift.multiplyScalar(0.4)));
+    // It drifts over to the window with him, and is back at once when he takes the stick.
+    const out = run.phase === 'fly' && !run.flying && run.chore === 'view' ? 1 : 0; this.gaze = still ? out : this.gaze + (out - this.gaze) * (1 - Math.exp(-dt * (out ? 3.2 : 13))); const g = this.gaze;
+    this.camera.position.lerpVectors(EYE, ASIDE, g).add(shift).add(new T.Vector3(run.vx * 0.0016, 0, 0)); this.camera.up.set(Math.sin(tilt), Math.cos(tilt), 0); this.camera.lookAt(AIM.clone().lerp(PAST, g).add(shift.multiplyScalar(0.4)));
+    this.space.value = ease(g * 1.6); this.drift.value = run.far * 0.004; this.earth.intensity = g * 0.9;
     this.monitorCamera.position.copy(EYE); this.monitorCamera.lookAt(AIM);
     // The sun comes and goes with the clouds, and moves over him as he turns.
     const cloud = 0.5 + 0.5 * Math.sin(run.far * 0.013) * Math.sin(run.far * 0.0051 + 1), land = run.phase === 'land';
-    this.sun.intensity = land ? 3.4 : 3.5 + cloud * 1.7; this.sun.position.set(0.95 - (run.x / SKY_LANE) * 0.5 - run.vx * 0.04, 1.75, 2.1);
+    this.sun.intensity = (land ? 3.4 : 3.5 + cloud * 1.7) * (1 - 0.45 * this.gaze); this.sun.position.set(0.95 - (run.x / SKY_LANE) * 0.5 - run.vx * 0.04, 1.75, 2.1);
     const near = run.phase === 'fly' && run.danger && run.danger.eta < 2.1 && !run.onStick ? 1 : 0, red = near * (0.55 + 0.45 * Math.sin(t * 13)) + hit * 0.8;
     this.alarm.intensity = red * 2.2; this.beacon.emissiveIntensity = red * 5;
   }
