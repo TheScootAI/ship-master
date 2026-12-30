@@ -302,6 +302,16 @@ soot(on: boolean): void {
   /** Where a hand is in the world, 0 the left one. The body has to be in its place. */
   hand(i: number, out = new T.Vector3()): T.Vector3 { const { low } = this.arms[i]; low.updateWorldMatrix(true, false); return low.localToWorld(out.set(0, -0.3, -0.01)); }
 
+  /** Puts a hand on a spot in the world, elbow out and down, after a pose and with the body in its place. 0 is the left one. */
+  touch(i: number, to: T.Vector3, out = 1): void {
+    const { top, low } = this.arms[i], from = top.parent!; from.updateWorldMatrix(true, false);
+    const d = from.worldToLocal(to.clone()).sub(top.position), hand = 0.3, far = Math.min(ARM + hand - 0.004, Math.max(0.12, d.length())); d.normalize();
+    const bend = Math.PI - Math.acos((ARM * ARM + hand * hand - far * far) / (2 * ARM * hand)), off = Math.acos((ARM * ARM + far * far - hand * hand) / (2 * ARM * far));
+    const pole = new T.Vector3((i ? 1 : -1) * out, -0.6, 0.35).addScaledVector(d, -d.dot(new T.Vector3((i ? 1 : -1) * out, -0.6, 0.35))).normalize();
+    const u = d.clone().multiplyScalar(Math.cos(off)).addScaledVector(pole, Math.sin(off)), w = d.clone().addScaledVector(u, -d.dot(u)).normalize(); // down the upper arm, and where the lower one bends to
+    top.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(u.clone().cross(w), u.clone().negate(), w.clone().negate())); low.rotation.set(bend, 0, 0);
+  }
+
   /** At ease: straight up, feet apart, hands behind the back. */
   stand(): void {
     this.hips.position.y = 0.895; this.hips.rotation.set(0, 0, 0); this.legs.forEach((l, i) => { l.top.rotation.set(0.02, 0, (i ? 1 : -1) * 0.14); l.low.rotation.set(-0.03, 0, 0); });
@@ -448,6 +458,41 @@ soot(on: boolean): void {
     this.arms[0].top.rotation.set(0.35 + 0.85 * bad, 0, -0.25 - 0.3 * bad); this.arms[0].low.rotation.set(0.5 + 0.9 * bad, 0, 0.6 * bad * Math.sin(t * 13));
     this.head.rotation.set(-0.05 + 0.12 * bad, 0.25 * bad * Math.sin(t * 3), 0.05 * Math.sin(t * 1.7));
     this.hands(0.1, 0.9);
+  }
+  /** On a seat that hangs from a rail, with a crate on the knees. `tip` 0 to 1 empties it to the front, and `swing` is how far the legs are behind. */
+  crate(tip: number, swing: number, t: number): void {
+    this.hips.position.set(0, 0, 0); this.hips.rotation.set(0, 0, 0);
+    this.legs.forEach((l, i) => { const s = i ? 1 : -1; l.top.rotation.set(1.3 + 0.04 * Math.sin(t * 1.9 + i), 0, s * 0.2 + swing * 0.12); l.low.rotation.set(-1.3 - 0.1 * Math.sin(t * 2.3 + i * 2), 0, swing * 0.7); });
+    this.chest.rotation.set(-0.12 - 0.22 * tip, 0, -swing * 0.2);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.62 + 0.42 * tip, 0, s * 0.16); a.low.rotation.set(1.02 - 0.42 * tip, 0, -s * 0.12); });
+    this.head.rotation.set(0.06 - 0.1 * tip, 0.05 * Math.sin(t * 1.3), swing * 0.15);
+    this.hands(1.1, 1.1, 0.4); this.feet(0.4);
+  }
+  /** Both arms around something as tall as they are. `work` 0 to 1 is how heavy it is, and `lean` which way it wants to go. */
+  hug(lean: number, work: number, t: number): void {
+    this.squat(0.03 + 0.05 * work, 0.2);
+    const j = 0.02 * work * Math.sin(t * 23);
+    this.chest.rotation.set(-0.17 + j, 0, -lean * 0.8);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.78 + j, 0, s * 0.42); a.low.rotation.set(0.42, 0, -s * 0.98); });
+    this.head.rotation.set(0.12, 0.1 * Math.sin(t * 1.1), -lean * 1.4);
+    this.hands(0.6, 0.6, 0.2);
+  }
+  /** Both feet have just left the floor, in front. `k` 0 to 1 is how far that is. `body` leans back for it. */
+  slips(k: number, t: number): void {
+    this.hips.position.set(0, 0.9, 0); this.hips.rotation.set(0, 0, 0);
+    this.legs.forEach((l, i) => { const s = i ? 1 : -1; l.top.rotation.set((i ? 1.75 : 1.15) * k, 0, s * 0.3); l.low.rotation.set((i ? -0.25 : -0.9) * k, 0, 0); });
+    this.chest.rotation.set(0.35 * k, 0, 0.12 * k);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(1.1 + 0.5 * Math.sin(t * 24 + i * 2.4), 0, s * (0.9 + 0.35 * Math.cos(t * 24 + i * 2.4))); a.low.rotation.set(0.5, 0, 0); });
+    this.head.rotation.set(-0.45 * k, 0, 0.1); this.hands(0.1); this.feet(0.1);
+  }
+  /** Sat down harder than planned: legs out in front, one hand on the head. The floor is at the feet of `body`. */
+  pratfall(t: number): void {
+    this.hips.position.set(0, 0.11, 0); this.hips.rotation.set(0.12, 0, 0);
+    this.legs.forEach((l, i) => { const s = i ? 1 : -1; l.top.rotation.set(1.42, 0, s * 0.34); l.low.rotation.set(-0.12 - 0.1 * i, 0, 0); });
+    this.chest.rotation.set(-0.12, 0, 0.07 * Math.sin(t * 2.6));
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; if (i) { a.top.rotation.set(1.5, 0, 0.55); a.low.rotation.set(2.05, 0, -0.35); } else { a.top.rotation.set(-0.45, 0, s * 0.42); a.low.rotation.set(0.15, 0, 0); } });
+    this.head.rotation.set(0.05 + 0.08 * Math.sin(t * 3.4), 0.25 * Math.sin(t * 2.6), 0.16 * Math.sin(t * 3.4 + 1));
+    this.hands(0.3, 0.8); this.feet(0.15);
   }
   /** On the way down with something that was supposed to go alone. */
   flail(t: number): void {

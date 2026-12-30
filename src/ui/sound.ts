@@ -1052,6 +1052,24 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'chief-splat': rush(600, 50, 0, 0.3, 1); tone(110, 40, 0, 0.26, 'square', 0.36); return [0.4, 0.75, 1.1].forEach((t, i) => tone(311 - i * 40, 290 - i * 40, t, 0.3, 'sawtooth', 0.08));
     case 'sheet-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'mortar-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'grenade-in': { const f = 620 + step * 26; tone(f * (0.97 + 0.06 * Math.random()), f * 0.8, 0, 0.055, 'triangle', 0.075); return rush(5200, 1800, 0, 0.03, 0.12); } // the fuller, the higher
+    case 'grenade-spill': clang(260 + 90 * Math.random(), 0, 0.05); return tone(170, 90, 0.02, 0.07, 'square', 0.06);
+    case 'grenade-helmet': clang(520, 0, 0.11); return tone(300, 190, 0.02, 0.12, 'triangle', 0.1);
+    case 'pin-gone': tone(3300, 3260, 0, 0.5, 'sine', 0.09); tone(4950, 4900, 0.02, 0.3, 'sine', 0.05); return [0.22, 0.42, 0.62, 0.8, 0.96].forEach((t) => tone(1320, 1320, t, 0.07, 'square', 0.075)); // a pin on a steel floor, and then it counts
+    case 'live-out': rush(700, 3200, 0, 0.3, 0.32); return tone(420, 980, 0, 0.3, 'triangle', 0.1);
+    case 'live-binned': clang(210, 0, 0.16); rush(700, 40, 0.05, 0.5, 0.9); tone(86, 30, 0.05, 0.4, 'square', 0.32); clang(330, 0.52, 0.14); return clang(300, 0.66, 0.07); // the lid comes down again
+    case 'missile-early': rush(1500, 60, 0, 0.5, 0.9); tone(90, 40, 0, 0.35, 'square', 0.3); rush(400, 5200, 0.05, 1, 0.75); tone(210, 1700, 0.05, 0.9, 'sawtooth', 0.12); return clang(120, 0.62, 0.3); // and the ceiling
+    case 'floor-bang': rush(1800, 40, 0, 1.2, 1); tone(92, 22, 0, 0.8, 'square', 0.44); clang(120, 0.02, 0.26); [0.5, 0.66, 0.8].forEach((t, i) => clang(480 + i * 130, t, 0.05)); return tone(2900, 2850, 0.25, 1, 'sine', 0.02);
+    case 'cone-on': rush(500, 1500, 0, 0.2, 0.16); tone(140, 260, 0, 0.18, 'sawtooth', 0.05); clang(240, 0.24, 0.24); return [0.3, 0.38, 0.46].forEach((t) => clang(620, t, 0.05));
+    case 'cone-clean': { const f = 392 * 2 ** ([0, 2, 4, 5, 7, 9][Math.min(5, Math.max(0, step - 1))] / 12); return [1, 1.25, 1.5].forEach((k, i) => tone(f * k, f * k, 0.28 + i * 0.07, 0.26, 'triangle', 0.13)); }
+    case 'crew-slips': tone(420, 1300, 0, 0.3, 'triangle', 0.15); rush(800, 60, 0.38, 0.25, 0.8); tone(120, 44, 0.38, 0.2, 'square', 0.28); return [0.2, 0.27, 0.33, 0.41, 0.46, 0.55, 0.62, 0.74].forEach((t) => clang(260 + 240 * Math.random(), t, 0.06)); // up, and down, and everything that was in there
+    case 'floor-swept': tone(96, 104, 0, 1.2, 'sawtooth', 0.1); rush(400, 700, 0, 1.2, 0.3); return [0, 0.4, 0.8].forEach((t) => tone(880, 880, t, 0.14, 'square', 0.045));
+    case 'rack-down': rush(420, 130, 0, 0.7, 0.45); return tone(110, 52, 0, 0.7, 'sawtooth', 0.12);
+    case 'rack-up': rush(140, 480, 0, 0.7, 0.45); tone(52, 118, 0, 0.7, 'sawtooth', 0.12); return clang(150, 0.72, 0.22);
+    case 'cram-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'cram-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'cram-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    case 'missiles-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'feed-go': clang(170, 0, 0.16); rush(300, 900, 0.05, 0.5, 0.3); return tone(60, 95, 0.05, 0.6, 'sawtooth', 0.1); // and the belt begins to move
     case 'feed-faster': [0, 0.13, 0.26].forEach((t, i) => tone(330 + i * 110 + step * 80, 420 + i * 130 + step * 90, t, 0.12, 'square', 0.07)); return rush(300, 1500 + step * 500, 0.1, 0.7, 0.35);
     case 'link-in': { const f = 440 * 2 ** ([0, 2, 4, 7, 9][Math.max(0, step - 1) % 5] / 12 + Math.min(1, Math.floor(Math.max(0, step - 1) / 5) % 2)); rush(3800, 900, 0.1, 0.06, 0.4); clang(420, 0.13, 0.13); tone(150, 70, 0.13, 0.1, 'square', 0.2); return tone(f, f, 0.15, 0.14, 'triangle', 0.11); } // it is there a moment after the tap

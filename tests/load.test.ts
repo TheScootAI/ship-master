@@ -125,7 +125,7 @@ describe('a pod that is loaded by hand', () => {
     expect(g.drops).toHaveLength(1);
   });
   it('is every blue one that does not fly', () => {
-    expect(STRATAGEMS.filter((s) => s.pod === 'blue' && s.minigame !== 'race' && s.minigame !== 'fluid' && s.minigame !== 'feed').map((s) => s.id).sort()).toEqual([...CARGOES].sort()); // the drones fly to theirs: tests/race.test.ts, and the Warp Pack warps: tests/fluid.test.ts
+    expect(STRATAGEMS.filter((s) => s.pod === 'blue' && s.minigame !== 'race' && s.minigame !== 'fluid' && s.minigame !== 'cram' && s.minigame !== 'feed').map((s) => s.id).sort()).toEqual([...CARGOES].sort()); // the drones fly to theirs: tests/race.test.ts, the Warp Pack warps: tests/fluid.test.ts, and the missiles are poured full: tests/cram.test.ts
     expect(STRATAGEMS.filter((s) => s.minigame === 'load').map((s) => s.id).sort()).toEqual(['eat', 'machinegun']);
     expect(STRATAGEMS.filter((s) => s.minigame === 'cart').map((s) => s.id)).toEqual(['supplypack']); // wheeled over from storage: tests/cart.test.ts
   });

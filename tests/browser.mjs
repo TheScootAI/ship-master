@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
-// hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
+// Add one of loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -21,7 +21,7 @@ const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 's
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['rearm', 'beltlauncher', 'antitank', 'mortar', 'emsmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['rearm', 'airburstlauncher', 'beltlauncher', 'antitank', 'mortar', 'emsmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -165,6 +165,17 @@ async function catchAll(page) {
   await page.waitForFunction(() => window.shaft?.sheet);
   await page.evaluate(() => { const { sheet: f } = window.shaft, step = f.step.bind(f); const play = () => { const q = f.flying.filter((a) => !a.missed && a.leg.goal === 'sheet').sort((a, b) => a.leg.lands - b.leg.lands)[0]; if (q) f.aim(q.kind === 'junk' ? (q.leg.to > -0.6 ? q.leg.to - 1.1 : q.leg.to + 1.1) : q.leg.to); return step(); }; f.step = () => Array.from({ length: 8 }, play).flat(); });
 }
+/** Fills the missiles by itself: whichever is open, and what has no pin goes out. This runs in the page. */
+const pourOne = (c) => {
+  const i = c.tubes.findIndex((_, k) => c.ready(k) && c.inside(k) < 25), b = c.liveOnes[0]; if (b) c.tap(b.x, b.y);
+  if (i < 0) return c.hold(false);
+  c.aim(c.mouth(i).x); c.hold(Math.abs(c.x - c.mouth(i).x) < 0.08 && c.inside(i) + c.balls.filter((q) => q.at === 'air').length < 25);
+};
+async function pourAll(page) {
+  await page.waitForFunction(() => window.loft?.cram);
+  await page.evaluate(`window.pourOne = ${pourOne}`);
+  await page.evaluate(() => { const { cram: c } = window.loft, step = c.step.bind(c); c.step = () => Array.from({ length: 8 }, () => { window.pourOne(c); return c.over ? [] : step(); }).flat(); });
+}
 /** Fills the belt by itself, and takes out what is not a grenade. */
 async function fillBelt(page) {
   await page.waitForFunction(() => window.belt?.feed);
@@ -233,7 +244,7 @@ async function perform(page) {
   });
 }
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'beltlauncher') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar') await catchAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'beltlauncher') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -2262,6 +2273,53 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('catch') && (!
   assert.match(said, /(\d+) of \1 shells, \d+ dropped, chief saved/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  catch ${what} ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
+// 3m6. Grenades into missiles: a real thumb tips the crate, slides, lets go too late, and a second one throws out what has no pin.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('cram') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}cram-${w}x${h}`;
+  await page.play('airburstlauncher');
+  // The test hands out the time, as with the bicycle. tests/cram.test.ts covers the clock.
+  await page.waitForFunction(() => window.loft?.cram, null, { timeout: 60000 });
+  await page.evaluate(`window.pourOne = ${pourOne}`);
+  await page.evaluate(() => {
+    const { cram, room } = window.loft, step = cram.step.bind(cram);
+    let ticks = 0, until = null;
+    const most = (f) => Math.max(...f.tubes.map((_, i) => f.inside(i)));
+    const when = { open: (f) => f.time > 2.3, some: (f) => most(f) >= 9, near: (f) => most(f) + f.balls.filter((b) => b.at === 'air').length >= 24, landed: (f) => !f.balls.some((b) => b.at === 'air'), live: (f) => f.liveOnes.some((b) => b.at !== 'air'), binned: (f) => f.binned > 0 && f.time > f.bang.at + 0.12, spilled: (f) => f.spilled >= 5, coned: (f) => f.tubes.some((q) => f.time > q.capAt + 0.36), second: (f) => f.rack === 1 && f.time > f.rackAt + 1.2 && f.packed > 80, called: (f) => f.called > 1.2, told: (f) => f.ended && f.time > f.doneAt + 4.5, gone: (f) => f.over };
+    cram.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(cram); n++, ticks--) { if (window.help) window.pourOne(cram); seen.push(...step()); } if (until?.(cram)) ticks = 0; return seen; };
+    window.go = (what) => { until = when[what]; ticks = 1e9; };
+    window.still = () => ticks <= 0;
+    window.at = (x, y, z) => { const p = room.toPage(x, y, z); return [p.x, p.y]; };
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const state = () => page.evaluate(() => { const { cram: f } = window.loft; return { x: f.x, pressed: f.pressed, inside: f.tubes.map((_, i) => f.inside(i)), chips: [...document.querySelectorAll('.cramming .count b')].map((e) => +e.textContent), spilled: f.spilled, floor: f.onFloor, shown: +document.querySelectorAll('.cramming .gauge i')[1].textContent, binned: f.binned, live: f.liveOnes.map((b) => [b.x, b.y]), steady: f.tubes.findIndex((q) => !q.held), hint: document.querySelector('.cramming .advice').textContent }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` }), at = (x, y) => page.evaluate(([a, b]) => window.at(a, b), [x, y]);
+  await go('open');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.cramming')).opacity === '1', null, { timeout: 60000 });
+  let s = await state(); assert.match(s.hint, /Hold over a missile/);
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.cramming ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { room: g, cram } = window.loft, chips = [...document.querySelectorAll('.cramming .count')].map((e) => e.getBoundingClientRect());
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', g.toPage(-1.02, 1).x < 0 && 'the left missile does not fit', g.toPage(1.02, 1).x > innerWidth && 'the right missile does not fit', g.toPage(0, 3.5).y < top.bottom && 'the crate is behind the bar', chips.some((c) => c.bottom > low.top) && 'the counts are behind the gauges', chips.some((c, i) => i && c.left < chips[i - 1].right) && 'the counts touch', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.cramming .clock')).display === 'none') === cram.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []); await shot('start');
+  const i = s.steady, [x, y] = await at([-0.74, 0, 0.74][i], 0.9);
+  await page.touch('touchStart', [[x, y]]); await go('some'); s = await state(); assert.ok(s.pressed); assert.ok(Math.abs(s.x - [-0.74, 0, 0.74][i]) < 0.05, `the crate is at ${s.x}`); assert.ok(s.inside[i] >= 9); assert.deepEqual(s.chips, s.inside); await shot('pour');
+  await page.touch('touchEnd', []); await go('landed'); s = await state(); assert.equal(s.pressed, false); const kept = s.inside[i];
+  // Off to the side, onto the floor.
+  const [far] = await at(i === 1 ? 0.37 : i ? 0.37 : -0.37, 1); await page.touch('touchStart', [[x, y]]); await page.touch('touchMove', [[far, y]]); await go('spilled'); await page.touch('touchEnd', []); s = await state(); assert.equal(s.shown, s.floor); assert.ok(s.inside[i] <= kept + 6); await shot('spilled'); await go('landed'); s = await state();
+  if (!s.live.length && !s.binned) { await page.touch('touchStart', [[x, y]]); await go('live'); await page.touch('touchEnd', []); s = await state(); }
+  assert.match(s.hint, /No pin! Tap the red one/); await shot('live');
+  const [lx, ly] = await at(...s.live[0]); await page.touch('touchStart', [[lx, ly]]); await page.touch('touchEnd', []); await go('binned'); s = await state(); assert.equal(s.binned, 1); await shot('binned');
+  await page.evaluate(() => { window.help = true; }); await go('coned'); await shot('coned'); await go('second'); await shot('second'); await go('called'); await shot('away'); await go('told'); await page.waitForSelector('.cramming .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.cramming .verdict').innerText();
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /6 of 6 missiles, \d+ spilled/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  cram ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3m6. The belt of the grenade launcher: real thumbs fill links, two at a time, take one out by mistake and a banana on purpose, and let a hole go by.
