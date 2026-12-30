@@ -595,10 +595,10 @@ export const CRAM: Record<DifficultyId, { seconds: number; flow: [number, number
  * until all of it is in (Recruit has no clock: there the belt waits for whoever is late), how many links a second it does at
  * first where nothing is timed, how many of the 60 links somebody has filled already, and how many have something else in them.
  */
-export const FEED: Record<DifficultyId, { seconds: number; pace: number; done: number; junk: number }> = {
-  recruit: { seconds: Infinity, pace: 1.7, done: 14, junk: 3 },
-  standard: { seconds: 27, pace: 0, done: 12, junk: 4 },
-  veteran: { seconds: 22.5, pace: 0, done: 11, junk: 6 },
+export const FEED: Record<DifficultyId, { seconds: number; pace: number; done: number; junk: number; topless: number }> = {
+  recruit: { seconds: Infinity, pace: 1.7, done: 14, junk: 3, topless: 4 },
+  standard: { seconds: 27, pace: 0, done: 13, junk: 5, topless: 8 },
+  veteran: { seconds: 22.5, pace: 0, done: 12, junk: 6, topless: 9 },
 };
 
 /**

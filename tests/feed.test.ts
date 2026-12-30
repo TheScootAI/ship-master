@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DifficultyId } from '../src/game/config';
-import { DRUM, FeedRun, GRACE, LINKS, MOUTH, OPENS, type FeedEvent } from '../src/game/feed';
+import { DRUM, FeedRun, GRACE, LINKS, MOUTH, OPENS, TUGS, type FeedEvent } from '../src/game/feed';
 import { Game } from '../src/game/game';
 import { byId } from '../src/game/stratagems';
 import { send } from './drive';
@@ -17,8 +17,11 @@ describe('filling the belt', () => {
   });
   it('pays for speed: slow hands leave holes, and nobody at all gets nothing', () => {
     const at = (beat: number | null, slips = 0) => mean(seeds.map((s) => play('standard', s, beat, slips).r.result.score));
-    const usual = at(0.45, 0.1), slow = at(0.65, 0.1), idle = at(null); // two taps a second, and one in ten beside it
-    expect(usual).toBeGreaterThan(0.55); expect(usual).toBeLessThan(0.85); expect(slow).toBeLessThan(usual - 0.15); expect(slow).toBeGreaterThan(0.15); expect(idle).toBe(0);
+    const usual = at(0.4, 0.05), slow = at(0.6, 0.05), idle = at(null); // a tap somewhere else every 0.4 seconds, and one in twenty beside it
+    expect(usual).toBeGreaterThan(0.6); expect(usual).toBeLessThan(0.85); expect(slow).toBeLessThan(usual - 0.15); expect(slow).toBeGreaterThan(0.15); expect(idle).toBe(0);
+  });
+  it('gets good hands a bit behind, but not hopelessly', () => { // Scott, 2026-12-30: it was a bit easy
+    const bad = mean(seeds.map((s) => play('standard', s, 0.4).r.bad)); expect(bad).toBeGreaterThan(2); expect(bad).toBeLessThan(7);
   });
   it('is over after exactly as many seconds as the clock says', () => {
     for (const level of ['standard', 'veteran'] as const) { const { r, seen } = play(level, 3, null); expect(r.doneAt).toBeGreaterThan(OPENS + r.seconds - 0.1); expect(r.doneAt).toBeLessThan(OPENS + r.seconds + 0.1); expect(seen.filter((e) => e === 'feed-last')).toHaveLength(1); }
@@ -28,7 +31,7 @@ describe('filling the belt', () => {
   it('starts with half a drum, and with holes where the night shift was tired', () => {
     for (const level of levels) for (const seed of seeds) {
       const r = new FeedRun(level, seed, 'Almo'); expect(r.grenades).toBe(DRUM - LINKS); expect(r.links).toHaveLength(LINKS);
-      expect(r.links.filter((l) => l.early)).toHaveLength(r.rules.done); expect(r.links.filter((l) => l.holds === 'junk')).toHaveLength(r.rules.junk);
+      expect(r.links.filter((l) => l.early)).toHaveLength(r.rules.done); expect(r.links.filter((l) => l.holds === 'junk')).toHaveLength(r.rules.junk); expect(r.links.filter((l) => l.holds === 'dud')).toHaveLength(r.rules.topless);
       expect(r.links.slice(0, 4).every((l) => !l.holds)).toBe(true);
     }
   });
@@ -37,15 +40,21 @@ describe('filling the belt', () => {
     r.tap(0); expect(r.links[0].holds).toBe('grenade'); r.tap(0); expect(r.links[0].holds).toBe('grenade'); expect(r.step()).toContain('link-in');
     until(r, () => r.time > r.links[0].at + GRACE); r.tap(0); expect(r.links[0].holds).toBeNull(); expect(r.knocked).toBe(1); expect(r.tosses.at(-1)!.what).toBe('grenade'); expect(r.step()).toContain('link-out');
   });
-  it('needs two taps for a link with something else in it', () => {
-    const r = new FeedRun('standard', 2, 'Almo'), i = r.links.findIndex((l) => l.holds === 'junk'); until(r, () => r.at(i) > 2);
-    r.tap(i); expect(r.links[i].holds).toBeNull(); expect(r.tosses.at(-1)!.what).toBe(r.links[i].what); expect(r.knocked).toBe(0); r.tap(i); expect(r.links[i].holds).toBe('grenade');
+  it.each(['junk', 'dud'] as const)('a %s is wedged in: it takes a few tugs, slides back when nobody pulls, and only then there is room', (kind) => {
+    const r = new FeedRun('standard', 2, 'Almo'), i = r.links.findIndex((l) => l.holds === kind), what = kind === 'dud' ? 'dud' : r.links[i].what; until(r, () => r.at(i) > 1);
+    for (let k = 1; k < TUGS[kind]; k++) { r.tap(i); expect(r.links[i].holds).toBe(kind); expect(r.links[i].tugs).toBe(k); expect(r.step()).toContain('link-tug'); }
+    const { time } = r; until(r, () => r.time > time + 3.5); expect(r.links[i].tugs).toBe(0); expect(r.links[i].holds).toBe(kind);
+    for (let k = 0; k < TUGS[kind]; k++) r.tap(i);
+    expect(r.links[i].holds).toBeNull(); expect(r.tosses.at(-1)!.what).toBe(what); expect(r.knocked).toBe(0); expect(r.step()).toContain(kind === 'dud' ? 'link-dud' : 'link-junk'); r.tap(i); expect(r.links[i].holds).toBe('grenade');
+  });
+  it('hides the ones without a top next to good ones', () => {
+    for (const level of levels) { let near = 0, all = 0; for (const seed of seeds) { const { links } = new FeedRun(level, seed, 'Almo'); links.forEach((l, i) => { if (l.holds === 'dud') { all++; near += +(links[i - 1].holds === 'grenade' || links[i + 1].holds === 'grenade'); } }); } expect(near / all).toBeGreaterThan(0.7); }
   });
   it('cannot reach what has not come yet, or what is in the drum', () => {
     const r = new FeedRun('standard', 2, 'Almo'); until(r, () => r.open); const far = r.links.findIndex((l, i) => i > 8 && !l.holds); r.tap(far); expect(r.links[far].holds).toBeNull(); until(r, () => r.eaten > 2); r.tap(0); expect(r.links[0].holds).toBeNull(); expect(r.gaps).toBeGreaterThan(1);
   });
   it('swallows a banana if nobody takes it out, and says so', () => {
-    const { r, seen } = play('veteran', 5, null); expect(r.junk).toHaveLength(r.rules.junk); expect(seen.filter((e) => e === 'feed-junk')).toHaveLength(r.rules.junk); expect(r.grenades + r.gaps + r.junk.length).toBe(DRUM);
+    const { r, seen } = play('veteran', 5, null); expect(r.junk).toHaveLength(r.rules.junk); expect(seen.filter((e) => e === 'feed-junk')).toHaveLength(r.rules.junk); expect(r.duds).toBe(r.rules.topless); expect(seen.filter((e) => e === 'feed-dud')).toHaveLength(r.rules.topless); expect(r.grenades + r.gaps + r.junk.length + r.duds).toBe(DRUM);
   });
   it('goes faster twice, every time Almo asks, and never slower', () => {
     const r = new FeedRun('standard', 4, 'Almo'), seen: FeedEvent[] = []; let was = 0; until(r, () => r.open); while (r.open) { seen.push(...r.step()); if (r.open) { expect(r.speed).toBeGreaterThanOrEqual(was - 1e-9); was = r.speed; } }

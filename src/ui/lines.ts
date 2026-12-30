@@ -118,7 +118,7 @@ const HOME = {
   },
   almo: {
     beltready: ['Hey, it\'s Almo. Is my grenade launcher ready yet?', 'Almo here. I don\'t want to rush you. Is it ready?'], beltnow: ['How about now?', 'Now? Is it ready now?'],
-    beltgood: ['It\'s so beautiful! I\'m never letting go of the trigger!', 'All of them? For me? Everybody stand behind me!'], beltholes: ['Boom, boom, click. Boom, click. Who packed this?'], beltjunk: ['Did I just shoot a banana?', 'Why is there ketchup on that bot?', 'I think I just hit a bot with a cup of tea.'],
+    beltgood: ['It\'s so beautiful! I\'m never letting go of the trigger!', 'All of them? For me? Everybody stand behind me!'], beltholes: ['Boom, boom, click. Boom, click. Who packed this?'], beltduds: ['Some of these don\'t have a top! They just go pfft!'], beltjunk: ['Did I just shoot a banana?', 'Why is there ketchup on that bot?', 'I think I just hit a bot with a cup of tea.'],
     home: ['All finished down here. Could we get a ride, please?'], beacon: ['The code worked! I think. We are at the beacon.'],
   },
   unclebob: {
@@ -206,7 +206,7 @@ export const LINES = {
     landed: ['Came as fast as I could!', 'Sorry! Terrible traffic!'],
   },
   crew: {
-    beltstart: ['The night shift left holes in it! You fill, I crank!'], beltfaster: ['Sorry! You heard Almo!'], beltgap: ['That one was empty!', 'You missed one!'], beltlunch: ['Hey, that was my lunch!'],
+    beltstart: ['The night shift left holes in it! You fill, I crank!'], beltfaster: ['Sorry! You heard Almo!'], beltgap: ['That one was empty!', 'You missed one!'], beltlunch: ['Hey, that was my lunch!'], belttug: ['It\'s wedged in there! Pull!'], belttops: ['The tops? They\'re up on my shelf. Don\'t they look nice?'],
     sheetgo: ['Heads up! Here comes the first one!', 'You catch, we throw. What could go wrong?'],
     sheetclonk: ['Nobody move. Okay. It\'s asleep.', 'That one bounced. On my foot.', 'The sign says do not drop them!'],
     sheetbang: ['So that one was live. Good to know.', 'I can\'t feel my eyebrows!'],

@@ -8,11 +8,11 @@ const list = (r: FeedResult): string => { const names = [...new Set(r.junk)].map
 export function tallyOf(r: FeedResult): { title: string; line: string; bad: boolean } {
   const odd = r.junk.length ? ` It also fires ${list(r)}.` : '';
   if (r.grenades === r.total) return { title: 'Not one hole', line: r.knocked ? `All ${DRUM} grenades. Almo is hugging it.` : `All ${DRUM} grenades, and none on the floor. Almo is hugging it.`, bad: false };
-  const few = r.gaps + r.junk.length <= 12;
-  return { title: `${r.grenades} of ${r.total} grenades`, line: `${r.gaps ? few ? 'Almo will hear a click now and then.' : 'Almo will hear a lot of clicks.' : 'No holes in it.'}${odd}`, bad: !few };
+  const few = r.total - r.grenades <= 12, pfft = r.duds ? ` ${r.duds === 1 ? 'One has' : `${r.duds} have`} no top.` : '';
+  return { title: `${r.grenades} of ${r.total} grenades`, line: `${r.gaps ? few ? 'Almo will hear a click now and then.' : 'Almo will hear a lot of clicks.' : 'No holes in it.'}${pfft}${odd}`, bad: !few };
 }
 
 /** The end of the line on the bridge. */
 export const belted = (r: FeedResult): string => `with ${r.grenades} grenades${r.junk.length ? ` and ${r.junk.length === 1 ? THINGS[r.junk[0]] : 'some lunch'}` : ''}`;
 /** The line on the Codes screen. */
-export const filled = (r: FeedResult): [string, string] => [`${r.grenades} of ${r.total} grenades`, `, ${r.gaps === 1 ? '1 hole' : r.gaps ? `${r.gaps} holes` : 'no holes'}${r.junk.length ? `, and ${list(r)}` : ''}`];
+export const filled = (r: FeedResult): [string, string] => [`${r.grenades} of ${r.total} grenades`, `, ${r.gaps === 1 ? '1 hole' : r.gaps ? `${r.gaps} holes` : 'no holes'}${r.duds ? `, ${r.duds} without a top` : ''}${r.junk.length ? `, and ${list(r)}` : ''}`];

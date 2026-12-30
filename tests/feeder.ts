@@ -9,7 +9,8 @@ export class Feeder {
   step(): void {
     const { run } = this, { time: t } = run, i = run.next;
     if (t < this.ready || i < 0 || run.at(i) < this.sees || run.at(i) > MOUTH) return;
-    this.n++; this.ready = t + this.beat * (0.8 + 0.4 * Math.abs(Math.sin(this.n * 2.3)));
+    const again = run.links[i].holds !== null; // another tap on the same spot is quicker than one somewhere else
+    this.n++; this.ready = t + (again ? Math.min(this.beat, 0.17) : this.beat) * (0.8 + 0.4 * Math.abs(Math.sin(this.n * 2.3)));
     if (this.slips && this.n % Math.round(1 / this.slips) === 0) { const k = [...run.links.keys()].find((q) => run.links[q].holds === 'grenade' && run.at(q) > 1 && run.at(q) < MOUTH - 1 && t - run.links[q].at > 0.6); if (k !== undefined) run.tap(k); return; }
     run.tap(i);
   }
