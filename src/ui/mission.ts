@@ -2,9 +2,7 @@ import type { Fall } from '../game/mission';
 import { LINES, type Cast } from './lines';
 
 /** Bad news for the bar. */
-export const fell = (name: string, why: Fall): string => ({
-  hit: `That one hit ${name}!`, poor: `Not enough. The bots got ${name}!`, light: `Too light! The bots got ${name}!`, ambush: `Ambush! The bots got ${name}!`,
-})[why];
+export const fell = (name: string, why: Fall): string => (why === 'hit' ? `That one hit ${name}!` : `Ambush! The bots got ${name}!`);
 
 export const waited = (seconds: number): string => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, '0')}`;
 

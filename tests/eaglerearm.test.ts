@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AMMO, EAGLES, REARM, REARM_SKIPS, type AmmoId, type DifficultyId } from '../src/game/config';
 import { Game } from '../src/game/game';
-import { RearmRun } from '../src/game/rearm';
+import { COMES, RearmRun } from '../src/game/rearm';
 import { SHOP, WITH_EAGLE, bringsRearm, kitOf, offer } from '../src/game/shop';
 import { STRATAGEMS, byId, colorOf } from '../src/game/stratagems';
 import { endless } from './endless';
@@ -41,16 +41,16 @@ describe('Eagle Rearm', () => {
     g.arrow(byId.get(g.active.stratagemId)!.code[0]);
     expect(g.active.entered).toHaveLength(1);
   });
-  it('moves the mission, and costs a diver if she leaves with nothing', () => {
+  it('moves the mission, but hardly if she leaves with nothing', () => {
     for (const well of [true, false]) {
       const g = new Game('standard', 3);
       g.mission.down = null;
       g.active.stratagemId = 'rearm';
       send(g, 'rearm');
-      if (well) for (const w of g.rearm!.order) w.in = w.loads;
+      if (well) { for (const p of g.rearm!.pylons) p.ammo = g.rearm!.ammo[0]; Object.assign(g.rearm!, { doneAt: COMES + 5 }); }
       while (g.rearm) g.advance(1 / 60);
-      expect(g.mission.progress).toBeGreaterThan(0);
-      if (!well) expect(g.mission.deeds.at(-1)).toMatchObject({ sent: 'rearm', why: 'poor' });
+      expect(g.mission.move.poor).toBe(!well);
+      if (well) expect(g.mission.progress).toBeGreaterThan(0.2); else { expect(g.mission.progress).toBeGreaterThan(0); expect(g.mission.progress).toBeLessThan(0.12); }
     }
   });
   it('on its own it is practice, and she does not mind what she had', () => {
@@ -97,7 +97,7 @@ describe('who gets it', () => {
     const n: Record<string, number> = {};
     for (let seed = 0; seed < 300; seed++) {
       const g = new Game('recruit', seed, { goal: 'flag', squad, level: 3, kit: kitOf(owned) });
-      g.mission.report = () => ({ n: 0, from: 0, to: 0, step: null, light: false, down: null, why: null, back: null });
+      g.mission.report = () => ({ n: 0, from: 0, to: 0, step: null, light: false, poor: false, down: null, why: null, back: null });
       for (let i = 0; i < 5; i++) { n[g.active.stratagemId] = (n[g.active.stratagemId] ?? 0) + 1; call(g, g.active.stratagemId); }
     }
     return n;
@@ -108,7 +108,9 @@ describe('who gets it', () => {
     for (const n of most) expect(n).toBeGreaterThan(rearm);
   });
   it('is as usual as the rest where a mission would repeat something without it', () => { // Scott, December 30, 2026: nothing twice while there is enough
-    expect(asked(['strafing'])).toEqual({ rearm: 300, resupply: 300, machinegun: 300, precision: 300, strafing: 300 }); // five things, five calls
+    const g = new Game('recruit', 1, { goal: 'flag', squad, level: 3, kit: kitOf(['strafing']) }), all = new Set<string>(); // six things, six calls
+    for (let i = 0; i < 6; i++) { all.add(g.active.stratagemId); call(g, g.active.stratagemId); g.mission.progress = Math.min(g.mission.progress, 0.9); }
+    expect([...all].sort()).toEqual(['machinegun', 'precision', 'rearm', 'reinforce', 'resupply', 'strafing']);
   });
   it('is never asked for on a ship without an Eagle', () => {
     expect(asked(['gatling', 'eat']).rearm).toBeUndefined();

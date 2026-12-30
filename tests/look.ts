@@ -178,7 +178,7 @@ function steer(run: Strike): void {
 /** Four of them on their way up, picked by the seed. The last one had to be replaced. */
 function squadHome(s: Shot): LiftRun {
   const all = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Argent', 'Fibi'], squad = [0, 1, 2, 3].map((i) => all[(s.seed + i) % 6]);
-  return new LiftRun(s.level, s.seed, { squad, deeds: [{ diver: squad[3], sent: 'ems', score: 0.9, down: squad[3], why: 'hit' }] });
+  return new LiftRun(s.level, s.seed, { squad, deeds: [{ diver: squad[3], sent: 'ems', score: 0.9, down: squad[3] }] });
 }
 
 async function shoot(s: Shot): Promise<string[]> {

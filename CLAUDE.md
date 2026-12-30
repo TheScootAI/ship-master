@@ -30,7 +30,9 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 30, 2026: Gas Mortar Sentry: "Oh there is a gas mortar too. Add that one". The same catching game as the other two mortars.
 - Dec 30, 2026, after trying it: "they stay dizzy too long. You can never recover from dropping one shell". So one dropped shell must not lead to the next.
 - Dec 30, 2026: "Review the stratagem icons some look made up." So every stratagem icon is the Helldivers Wiki's own file, never our drawing.
-- Dec 29, 2026: "Try not to have the same stratagem called twice in a mission." Dec 30: "I got the same strategems in the same mission when there are plenty to get all unique ones." So nothing repeats while the rack has something they have not asked for; only Reinforce comes as often as it is needed.
+- Dec 29, 2026: "Try not to have the same stratagem called twice in a mission." Dec 30: "I got the same strategems in the same mission when there are plenty to get all unique ones." Then, about Reinforce: "Nothing should repeat". So no exceptions: a small rack makes a short mission, and a call cut off by a restart doesn't come back.
+- Dec 30, 2026: Reinforce: "Just make it the same as the others". So it is drawn by chance like the rest. A bad job or a hit never brings one up.
+- Dec 30, 2026: "We should check to see if there is a newer version and prompt the user to update. Like we do in swarmfall. Maybe before any mission start". So every mission start looks first, and the only button is Update now.
 - Dec 30, 2026: "Then do a full code review to increase performance and make sure all docs and skills are up to date." And: "feel free to improve the graphics quality anywhere you see fit." Better graphics may not bring back restarts or long loading.
 - Dec 30, 2026: "The orbital ems strike is to hard. Shorten how long you need to match the waves for." So a wave settles once it fits, and there is one less of them on every level.
 

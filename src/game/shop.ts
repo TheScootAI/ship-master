@@ -53,7 +53,9 @@ export const offer = (id: string, owned: readonly string[], open: number, slips:
 export const kitOf = (owned: readonly string[]): string[] => STRATAGEMS.map((s) => s.id).filter((id) => has(id, owned));
 /** Lent for one mission, for nothing, so that you see what is to come: on which of your missions, counted from 1. */
 export const LOANS: Readonly<Record<number, string>> = { 2: 'frv', 3: 'incinerator', 4: 'laser' };
-export const loanFor = (mission: number, owned: readonly string[]): string | undefined => { const id = LOANS[mission]; return id && !has(id, owned) ? id : undefined; };
+/** `tried` is what they have had already. A try that never got to the end, because the page started over, comes again on the next mission, and the others move up. */
+export const loanFor = (mission: number, owned: readonly string[], tried: readonly string[] = []): string | undefined => loansUpTo(mission).find((id) => !has(id, owned) && !tried.includes(id));
+export const loansUpTo = (mission: number): string[] => Object.keys(LOANS).filter((n) => +n <= mission).map((n) => LOANS[+n]);
 /** What you could walk out with, one at a time. */
 export const forSale = (owned: readonly string[], open: number, slips: number): string[] => Object.keys(SHOP).filter((id) => offer(id, owned, open, slips) === 'yours-to-buy');
 /** Only what is really on sale, and each once: for a list that comes out of a browser. */

@@ -291,7 +291,7 @@ describe('sessions', () => {
 describe('a page that starts over', () => {
   it('goes on with the shift: same tally, same diver waiting', () => {
     const g = new Game('veteran', 11);
-    g.miniGames = false;
+    g.miniGames = false; g.mission.progress = -1; // not home before the end of this
     for (let i = 0; i < 4; i++) { g.advance(0.25); g.advance(0.25); g.lock(g.active.stratagemId); for (let t = 0; t < 12; t++) g.advance(0.25); }
     const kept = JSON.parse(JSON.stringify(g.keep())), back = Game.resume(kept, 999);
     expect(back.difficulty).toBe('veteran');
