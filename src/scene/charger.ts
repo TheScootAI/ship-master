@@ -130,18 +130,19 @@ function bunch({ sac, on, size, many, ball }: Bunch, seed: number, front = -0.25
     const p = new T.Vector3(on[0] + Math.cos(a) * k * size[0], on[1] + Math.sin(a) * k * size[1], on[2] + z * size[2]);
     if (got.some((q) => q.p.distanceTo(p) < (q.r + radius) * 0.66)) continue;
     got.push({ p, r: radius });
-    const g = new T.IcosahedronGeometry(radius, radius > 0.1 ? 5 : 3), pos = g.attributes.position, n = pos.count, seat = new T.Vector3();
-    for (let j = 0; j < n; j++) { seat.fromBufferAttribute(pos, j); const w = 1 + (look(rough, seat.x * 1.7 / radius * 0.1 + i * 0.31, seat.y / radius * 0.17 + seat.z / radius * 0.1) - 0.5) * 0.42; pos.setXYZ(j, seat.x * w + p.x, seat.y * w * 1.03 + p.y, seat.z * w + p.z); }
-    g.computeVertexNormals();
-    const q = mergeVertices(g);
-    const count = q.attributes.position.count, hue = r.next(), deep = 1 - 0.55 * smooth(0.55, 1.05, p.distanceTo(new T.Vector3(...on)) / Math.max(...size)) * 0;
-    q.setAttribute('heart', new T.Float32BufferAttribute(Array.from({ length: count }, () => p.toArray()).flat(), 3));
-    q.setAttribute('sac', new T.Float32BufferAttribute(Array.from({ length: count }, () => [IDS.indexOf(sac), hue, deep]).flat(), 3));
-    q.deleteAttribute('uv');
+    const whole = roundBall(radius > 0.1 ? 5 : 3), q = new T.BufferGeometry(), pos = whole.attributes.position.clone(), count = pos.count, seat = new T.Vector3();
+    for (let j = 0; j < count; j++) { seat.fromBufferAttribute(pos, j).multiplyScalar(radius); const w = 1 + (look(rough, seat.x * 1.7 / radius * 0.1 + i * 0.31, seat.y / radius * 0.17 + seat.z / radius * 0.1) - 0.5) * 0.42; pos.setXYZ(j, seat.x * w + p.x, seat.y * w * 1.03 + p.y, seat.z * w + p.z); }
+    q.setAttribute('position', pos); q.setIndex(whole.index!.clone()); q.computeVertexNormals();
+    const hue = r.next(), deep = 1 - 0.55 * smooth(0.55, 1.05, p.distanceTo(new T.Vector3(...on)) / Math.max(...size)) * 0;
+    q.setAttribute('heart', new T.Float32BufferAttribute(many3(count, p.x, p.y, p.z), 3));
+    q.setAttribute('sac', new T.Float32BufferAttribute(many3(count, IDS.indexOf(sac), hue, deep), 3));
     out.push(q);
   }
   return out;
 }
+const many3 = (n: number, a: number, b: number, c: number) => { const l = new Float32Array(n * 3); for (let i = 0; i < l.length; i += 3) { l[i] = a; l[i + 1] = b; l[i + 2] = c; } return l; };
+/** A ball of 1 meter with shared corners. All sacs are made from these two, because joining the corners is most of the work. */
+const roundBall = (() => { const made = new Map<number, T.BufferGeometry>(); return (detail: number) => { let g = made.get(detail); if (!g) made.set(detail, g = mergeVertices(new T.IcosahedronGeometry(1, detail))); return g; }; })();
 /** Smooth shading for a ball that comes in loose triangles. */
 function mergeVertices(g: T.BufferGeometry): T.BufferGeometry {
   const p = g.attributes.position, seen = new Map<string, number>(), index: number[] = [], pos: number[] = [];

@@ -130,9 +130,9 @@ const nextGoal = (last?: GoalId): GoalId => { const from = GOAL_IDS.filter((g) =
 /** What the four in the pods are going down for. */
 /** What they can ask for from now on: first of all whatever you have just bought, and what the ship lends you. */
 const outfitOf = ({ owned, unused, done }: Saved): Pick<Orders, 'kit' | 'fresh' | 'loan'> => { const loan = loanFor(done + 1, owned); return { kit: kitOf(loan ? [...owned, loan] : owned), fresh: unused, loan }; };
-/** What they are going to ask for early, so the ones who love it have to be there. */
-const firsts = ({ owned, unused, done }: Saved): string[] => [loanFor(done + 1, owned) ?? '', ...unused];
-let orders: Orders = ((s) => ({ goal: nextGoal(), squad: muster(LANDING.map((d) => d.name), firsts(s)), level: s.mission, ...outfitOf(s) }))(load());
+/** Whoever loves what they are going to ask for early has to be there, and with a small rack whoever loves anything in it. */
+const crewFor = (names: readonly string[], s: Saved): string[] => muster(names, [loanFor(s.done + 1, s.owned) ?? '', ...s.unused], outfitOf(s).kit);
+let orders: Orders = ((s) => ({ goal: nextGoal(), squad: crewFor(LANDING.map((d) => d.name), s), level: s.mission, ...outfitOf(s) }))(load());
 land(orders.squad); // before the drop shows them
 const newGame = (pace: DifficultyId = paceOf(orders.level!), all = orders) => new Game(pace, Math.floor(Math.random() * 2 ** 32), all);
 
@@ -216,7 +216,7 @@ export function App() {
   const outfit = () => outfitOf(saved), lent = loanFor(saved.done + 1, saved.owned);
   /** Everyone is back on board. The next four get their orders. */
   const next = () => {
-    orders = { goal: nextGoal(game.mission.goal.id), squad: muster(draw(), firsts(saved)), level: saved.mission, ...outfit() };
+    orders = { goal: nextGoal(game.mission.goal.id), squad: crewFor(draw(), saved), level: saved.mission, ...outfit() };
     land(orders.squad);
     game.deploy(orders, paceOf(saved.mission));
     keepShift(game);
@@ -234,13 +234,14 @@ export function App() {
     game.onEvent = (e) => {
       play(e, game.pickup ? (e === 'arrow' ? game.pickup.entered.length : game.pickup.arrived - 1) : e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.cart instanceof HaulRun ? Math.max(0, Math.round(10 - game.cart.count)) : game.core ? (game.core.phase === 'carry' ? game.core.zone : game.core.notches) : game.stink ? (e === 'cap-turn' ? game.stink.turned : game.stink.puffs.length) : game.fluid ? game.fluid.loads.length : game.spin ? (e === 'spin-looser' ? Math.floor(game.spin.loose * 4) : game.spin.down) : game.fold ? (e === 'wing-boing' ? Math.max(...game.fold.wings.map((w) => w.boingAt === game.fold!.time ? w.lost : 0)) : e === 'belt-tick' ? game.fold.grenades : e === 'fold-told' ? +!game.fold.crushed : game.fold.folded) : game.fling ? (e === 'fling' ? game.fling.flights.length : game.fling.down) : game.feed ? (e === 'link-in' || e === 'rounds-in' ? game.feed.streak : e === 'feed-told' ? +(game.feed.loaded < game.feed.total) : game.feed.gear) : game.sheet ? (e === 'shell-in' ? game.sheet.shells : e === 'sheet-told' ? +(game.sheet.shells < game.sheet.total) : game.sheet.things.length) : game.cram ? (e === 'grenade-in' ? game.cram.inside(Math.max(0, game.cram.under)) : e === 'cone-clean' ? game.cram.full : e === 'cram-told' ? +(game.cram.full < 6) : 0) : game.flyby ? (e === 'show-told' && game.flyby.morale < 0.5 ? -1 : game.flyby.last?.links ?? 0) : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
       comment(e, game);
-      if (!practice.current && !game.away && underway(game)) keepShift(game);
+      if (!practice.current && (!game.away || (e === 'locked-right' && game.lost)) && underway(game)) keepShift(game); // a page that dies in a mini-game does not have them ask for the same thing again
       if (e === 'bomb-beep' || e === 'bomb-pat' || e === 'bomb-calm' || e === 'bomb-flee' || e === 'bomb-hit' || e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust' || e === 'hmg-fire' || e === 'cutout-up' || e === 'cutout-paint' || e === 'dizzy' || e === 'spin-looser' || e === 'wing-click' || e === 'wing-in' || e === 'wing-shakes' || e === 'wing-held' || e === 'wing-caught' || e === 'wing-boing' || e === 'belt-tick' || e === 'belt-jams' || e === 'tank-up' || e === 'spring-back' || e === 'fling' || e === 'fling-miss' || e === 'volunteer-on' || e === 'fling-last' || (game.sheet && e !== 'sheet-told' && e !== 'mortar-away') || (game.cram && e !== 'cram-told' && e !== 'missiles-away') || (game.feed && e !== 'feed-told' && e !== 'belt-away') || QUIET.has(e)) return; // nothing on the screen waits for it
       if (e === 'paid' || e === 'unpaid' || e === 'fined') { // its own slip, so the console does not blink for it
         const pay = game.lastPay!;
         change.current = Math.max(-bank.current, pay.total);
         setSlip(pay);
-        setSaved((s) => ({ ...s, slips: Math.max(0, s.slips + pay.total) }));
+        const got = practice.current || pay.practice ? '' : game.lastPick?.pickedId; // only now they have had it
+        setSaved((s) => ({ ...s, slips: Math.max(0, s.slips + pay.total), unused: s.unused.filter((u) => u !== got) }));
         return;
       }
       if (e === 'locked-right' || e === 'locked-wrong') setSlip(null);
@@ -248,7 +249,6 @@ export function App() {
       if (e === 'pod-away' || e === 'supplies-away' || e === 'relay-away' || e === 'dog-packed' || e === 'party-away' || e === 'gas-away' || e === 'bomb-away' || e === 'pack-away' || e === 'gun-away' || e === 'fold-away' || e === 'mortar-away' || e === 'missiles-away' || e === 'belt-away') playLaunch();
       if (e === 'decoded') read.current = game.activeId;
       if (e === 'locked-right' && !practice.current) { const entered = read.current === game.lastPick!.requestId; setSaved((s) => ({ ...s, taught: learned(s.taught, entered) })); }
-      if (e === 'locked-right' && !practice.current) { const id = game.lastPick!.pickedId; setSaved((s) => (s.unused.includes(id) ? { ...s, unused: s.unused.filter((u) => u !== id) } : s)); }
       if (e === 'ship-new') setSaved((s) => ({ ...s, ships: game.ships }));
       if (e === 'run-done' && game.lastDrill && !practice.current && game.lastDrill.requestId === game.lastPick?.requestId) playLaunch();
       if (e === 'run-done' && game.lastWire && !practice.current && game.lastWire.requestId === game.lastPick?.requestId) playLaunch();
@@ -494,7 +494,7 @@ export function App() {
   /** The mission that the menu would start now. It is made before you start it, so that the place for its first call can be built. */
   const planned = useRef<{ key: string; game: Game } | null>(null);
   const plan = (): Game => {
-    const all = { ...orders, squad: muster(orders.squad, firsts(saved)), level: saved.mission, ...outfit() }, key = JSON.stringify(all);
+    const all = { ...orders, squad: crewFor(orders.squad, saved), level: saved.mission, ...outfit() }, key = JSON.stringify(all);
     if (planned.current?.key !== key) planned.current = { key, game: newGame(paceOf(saved.mission), all) };
     return planned.current.game;
   };
@@ -503,7 +503,7 @@ export function App() {
     practice.current = false; waiting.current = null;
     const g = plan();
     planned.current = null;
-    orders = { ...orders, squad: muster(orders.squad, firsts(saved)), level: saved.mission, ...outfit() }; // whoever loves what you have just bought comes along
+    orders = { ...orders, squad: crewFor(orders.squad, saved), level: saved.mission, ...outfit() }; // whoever loves what you have just bought comes along
     land(orders.squad);
     keepShift(g); setRecovered(false);
     setGame(g);
@@ -660,42 +660,42 @@ export function App() {
       {!slip?.practice && paper}
 
       {stage && <StrikeView game={game} field={stage.field} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <LoadView game={game} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <LoadView game={game} bay={stage.places.bay} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <CartView game={game} hall={stage.hall} bay={stage.bay} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <DrillView game={game} range={stage.range} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <WireView game={game} workshop={stage.workshop} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <MinesView game={game} silo={stage.silo} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <CartView game={game} hall={stage.places.hall} bay={stage.places.bay} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <DrillView game={game} range={stage.places.range} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <WireView game={game} workshop={stage.places.workshop} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <MinesView game={game} silo={stage.places.silo} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <CloneView game={game} vat={stage.vat} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <CloneView game={game} vat={stage.places.vat} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <PackView game={game} packing={stage.packing} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <PackView game={game} packing={stage.places.packing} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <PedalView game={game} gym={stage.gym} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <PedalView game={game} gym={stage.places.gym} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <ConfettiView game={game} office={stage.office} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <ConfettiView game={game} office={stage.places.office} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <FluidView game={game} lab={stage.lab} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <SpinView game={game} rotunda={stage.rotunda} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <FoldView game={game} yard={stage.yard} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <CramView game={game} room={stage.magazine} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <FeedView game={game} benches={stage} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <CatchView game={game} well={stage.well} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <FlingView game={game} gallery={stage.gallery} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <StinkView game={game} den={stage.den} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FluidView game={game} lab={stage.places.lab} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <SpinView game={game} rotunda={stage.places.rotunda} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FoldView game={game} yard={stage.places.yard} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <CramView game={game} room={stage.places.magazine} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FeedView game={game} benches={stage.places} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <CatchView game={game} well={stage.places.well} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FlingView game={game} gallery={stage.places.gallery} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <StinkView game={game} den={stage.places.den} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <RaceView game={game} raceway={stage.race} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <RaceView game={game} raceway={stage.places.race} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <StashView game={game} room={stage.stash} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <StashView game={game} room={stage.places.stash} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <CoreView game={game} armory={stage.armory} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <CoreView game={game} armory={stage.places.armory} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <FlybyView game={game} airshow={stage.airshow} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FlybyView game={game} airshow={stage.places.airshow} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <RearmView game={game} hangar={stage.hangar} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <RearmView game={game} hangar={stage.places.hangar} paused={!running} onPause={() => setSheet('paused')} />}
 
-      {stage && <FrankView game={game} cutaway={stage.frank} paused={!running} onPause={() => setSheet('paused')} />}
-      {stage && <LiftView game={game} outside={!!opening} bay={stage.lift} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FrankView game={game} cutaway={stage.places.frank} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <LiftView game={game} outside={!!opening} bay={stage.places.lift} paused={!running} onPause={() => setSheet('paused')} />}
       {trip === 'dropping' && clip.current && <DropView clip={clip.current} onDone={down} />}
       {trip === 'home' && <button type="button" className="home" autoFocus aria-label="Open the menu" onClick={() => setTrip('done')} />}
       {landed && (trip === 'home' || trip === 'done') && <div className="touchdown" aria-hidden="true" />}

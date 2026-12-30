@@ -10,6 +10,7 @@ A phone game in the browser. You run the bridge console of a destroyer in orbit 
 - **Free or rough first** for music, sounds, pictures and models too. Say the cost before anything paid.
 - **What Scott reports by feel is a real bug.** Reproduce it, fix it, then ask him to try it.
 - **A check without a graphics chip says nothing about speed on a phone.** Don't guess in either direction. List what you couldn't check.
+- **A phone starts the game over when the page takes too much memory.** Nothing may pile up over a visit: see `at` and `pullDown` in `src/scene/stage.ts`, and the README.
 - **Merging to `main` publishes the game.** The workflow runs `npm test` and the build, but not the browser test, so run that yourself first.
 - **A new place must stay light.** Parts that never move become one mesh (`fuse`, `assemble`), nothing is marked `DynamicDrawUsage`, and it is built only when needed. Count with `node tests/frame.mjs <id>`: fewer than 200 draws. The README says why under "What keeps it quick".
 
@@ -28,6 +29,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 30, 2026: the Maxigun's draft lines: "Get rid of the lunch line for this one". So nobody talks about lunch there; the grenade belt keeps its line, and the hot dog stays.
 - Dec 30, 2026: Gas Mortar Sentry: "Oh there is a gas mortar too. Add that one". The same catching game as the other two mortars.
 - Dec 30, 2026, after trying it: "they stay dizzy too long. You can never recover from dropping one shell". So one dropped shell must not lead to the next.
+- Dec 29, 2026: "Try not to have the same stratagem called twice in a mission." Dec 30: "I got the same strategems in the same mission when there are plenty to get all unique ones." So nothing repeats while the rack has something they have not asked for; only Reinforce comes as often as it is needed.
 - Dec 30, 2026: "Then do a full code review to increase performance and make sure all docs and skills are up to date." And: "feel free to improve the graphics quality anywhere you see fit." Better graphics may not bring back restarts or long loading.
 
 ## Commands
@@ -39,6 +41,7 @@ npm test                                 # game rules and every code
 npm run build                            # dist/index.html, with the voices beside it
 npm run test:browser                     # plays the build in Chrome with real touches
 node tests/frame.mjs                     # what one frame of each mini-game costs (needs npm run dev -- --port 4602)
+node tests/memory.mjs                    # how much memory a visit takes: run it after adding a place
 node tests/look.mjs                      # pictures of chosen moments (options at the top of the file)
 python3 tools/draft-voices.py --list     # which lines are still drafts
 ```
