@@ -484,7 +484,10 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(run)) {
     if (n === 2 || n === 3) { await wait(300); await page.screenshot({ path: `${shots}phone-${level}-result${n}.png` }); }
   }
   if (level === 'Veteran') assert.ok(seen.size >= 30 && seen.size < round, `${seen.size} different calls`); // up there they ask less for what is too light
-  else assert.equal(seen.size, round);
+  else { // what only one diver ever calls for stays away when that diver is not in the squad: the 380mm and the Belt-Fed Grenade Launcher, the cluster bomb, and every FRV
+    const squad = await page.evaluate(() => window.shift.mission.squad), away = (squad.includes('Almo') ? 0 : 2) + (squad.includes('UncleBob') ? 0 : 1) + (squad.includes('Ballgame68') ? 0 : 1);
+    assert.ok(seen.size >= round - away && seen.size <= round, `${seen.size} different calls, not ${round}, with ${away} that nobody there asks for`);
+  }
   if (level === 'Standard') assert.deepEqual(came, seen.has('rearm') ? ['rearm'] : [], 'the Eagle comes home when somebody calls for that, and only then'); // and Frank only for a squad that is done
   assert.match(await page.locator('.picks dd').innerText(), new RegExp(`${calls}\\s*of ${calls + 1}`));
   assert.deepEqual(page.errors, []);
