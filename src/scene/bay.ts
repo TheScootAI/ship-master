@@ -239,9 +239,10 @@ export class Bay {
     if (run.cargo === 'portablehellbomb') {
       this.nuke.lie(run, still);
       const shut = run.shutAt === Infinity ? 0 : 1 - hatch, g = this.nuke.group; // it is a tight fit: the doors press it into its foam
-      g.visible = shut < 0.97; g.position.z -= 0.75 * Math.min(1, shut * 1.6);
+      g.visible = shut < 0.9; g.position.z -= 0.75 * Math.min(1, shut * 1.6);
     }
     for (const s of this.sockets) this.light(run, s, t, dt, still);
+    if (run.cargo === 'portablehellbomb') for (const s of this.sockets) for (const c of s.clips) c.mesh.visible = this.nuke.group.visible; // they stick out as far as it does
     this.jolt *= Math.exp(-dt * 9);
     this.seat.intensity *= Math.exp(-dt * 7);
     for (const s of this.sparks) {

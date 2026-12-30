@@ -5,7 +5,7 @@ const secs = (n: number) => `${n.toFixed(1)} s`;
 /** What the monitor says once the Portable Hellbomb is gone, or the ship is. `ship` is the number of the ship you are on by then. */
 export function haulTold(r: LoadResult & { haul: HaulTale }, ship: number): { title: string; line: string } {
   const { end, left, by, bumps, timed } = r.haul;
-  if (end === 'boom') return { title: `Ship Master No. ${ship}`, line: by === 'pat' ? 'The last one was still filling in the form.' : timed ? 'The last one was running very fast in the wrong place.' : 'The last one kept hitting it.' };
+  if (end === 'boom') return { title: `Ship Master No.\u00a0${ship}`, line: by === 'pat' ? 'The last one was still filling in the form.' : timed ? 'The last one was running very fast in the wrong place.' : 'The last one kept hitting it.' };
   if (end === 'sky') return { title: 'So close', line: `It had ${secs(left)} left, and the way down takes longer. The clouds never saw it coming.` };
   if (!timed) return { title: by === 'pat' ? 'Gently does it' : 'Off the ship', line: bumps ? 'It left angry, and that is what it is for.' : 'Not one knock. It left in a very good mood.' };
   if (by === 'pat') return { title: left > 5 ? 'Express delivery' : 'Off the ship', line: `${r.diver} gets it with ${secs(left)} on the clock. You did everything right. Then somebody patted it.` };
