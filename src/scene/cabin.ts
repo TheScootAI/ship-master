@@ -1,3 +1,5 @@
+import { onGround } from '../game/squad';
+import { Favorite, ON_SOLDIER } from './trooper';
 import * as T from 'three/webgpu';
 import { Fn, cameraPosition, color, float, mix, normalView, positionGeometry, positionLocal, positionViewDirection, positionWorld, smoothstep, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -88,6 +90,7 @@ export class Cabin {
   private dice: T.Group[] = [];
   private washing: T.Group[] = [];
   private divers: Person[] = [];
+  private favorite!: Favorite;
   private legs = new T.Group();
   private props: Record<'mug' | 'saucer' | 'bowl' | 'flakes' | 'uke', T.Group>;
   private loose = new Map<T.Group, Loose>();
@@ -312,6 +315,7 @@ export class Cabin {
     const n = stencil('MIND THE GAP', 1.1, 0.17, '#d8b23a'); n.position.set(0, 1.5, 0.012); this.ramp.add(n);
     this.ramp.position.set(0, FLOOR, REAR); scene.add(this.ramp);
     for (const c of DIVERS) { const d = soldier(c); d.body.rotation.y = Math.PI; d.body.visible = false; this.divers.push(d); scene.add(d.body); }
+    this.favorite = new Favorite(this.divers.map((d) => d.head), ...ON_SOLDIER);
   }
 
   /** Feet on the dashboard, for when he is off his feet. */
@@ -394,7 +398,7 @@ export class Cabin {
   }
 
   update(run: FrankRun, still: boolean): void {
-    const fresh = run !== this.run; if (fresh) { this.run = run; this.last = run.time; this.doing = null; this.since = -9; this.sway = { x: 0, v: 0, y: 0, w: 0, dive: 0 }; for (const l of this.loose.values()) { l.held = false; l.group.visible = false; } }
+    const fresh = run !== this.run; if (fresh) { this.run = run; this.favorite.wear(onGround(run.diver)); this.last = run.time; this.doing = null; this.since = -9; this.sway = { x: 0, v: 0, y: 0, w: 0, dive: 0 }; for (const l of this.loose.values()) { l.held = false; l.group.visible = false; } }
     const t = run.time, dt = Math.min(0.1, Math.max(0, t - this.last)); this.last = t;
     // What is in his hands. He drops everything for the stick, and fishes it out from under the panel again.
     const want = run.phase === 'fly' && !run.flying ? run.chore : null;

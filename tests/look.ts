@@ -62,14 +62,14 @@ import { BastionRun, BreakthroughRun, MaelstromRun, EmancipatorRun, FrvRun, Inci
 import { gunner, deliver, pilot } from './pilot';
 import { tuneIn } from './tuner';
 import { CARGO, DOGS, MINE_PODS, type CargoId, type DogId, type DifficultyId, type MineKind, type MortarKind } from '../src/game/config';
-import { launchOrder, squadPods } from '../src/game/squad';
+import { ground, launchOrder, squadPods } from '../src/game/squad';
 import { Stage } from '../src/scene/stage';
 import { FrankRun } from '../src/game/frank';
 import { WireRun } from '../src/game/wire';
 import { drive, mind } from './drive';
 import { Hand } from './wire';
 
-interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'haul' | 'drill' | 'rearm' | 'wire' | MineKind | 'clone' | 'pack' | 'pedal' | 'stink' | 'stash' | 'flyby' | 'core' | 'fluid' | 'feed' | 'maxigun' | 'spin' | 'fold' | 'fling' | 'cram' | MortarKind | DogId | 'confetti' | 'frank' | 'lift' | 'dock' | 'drop' | 'bridge' | 'squad'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; /** When the shell of confetti goes, in parts of the green. */ at?: number; /** Eagle-1 does nothing else. */ only?: Figure; after?: boolean; light?: boolean; leave?: boolean }
+interface Shot { w: number; h: number; ratio: number; strike: StrikeKind | CargoId | 'cart' | 'haul' | 'drill' | 'rearm' | 'wire' | MineKind | 'clone' | 'pack' | 'pedal' | 'stink' | 'stash' | 'flyby' | 'core' | 'fluid' | 'feed' | 'maxigun' | 'spin' | 'fold' | 'fling' | 'cram' | MortarKind | DogId | 'confetti' | 'frank' | 'lift' | 'dock' | 'drop' | 'bridge' | 'squad'; level: DifficultyId; seed: number; steer: 'auto' | 'none' | 'rough'; times: number[]; /** When the shell of confetti goes, in parts of the green. */ at?: number; /** Eagle-1 does nothing else. */ only?: Figure; after?: boolean; light?: boolean; leave?: boolean; /** Who has to come out of the tank, or, with commas, the four on the ground. */ who?: string }
 
 let stage: Stage | null = null;
 let mood: Shot['steer'] = 'auto';
@@ -107,7 +107,7 @@ function fill(run: MinesRun, rough: boolean): void {
 }
 /** The clone. AT=9 starts with that picture of the sheet, and goes on from there. */
 function recall(s: Shot, land: boolean): CloneRun {
-  const run = new CloneRun(s.level, s.seed, 'Axeboy', land, 47);
+  const run = new CloneRun(s.level, s.seed, 'Axeboy', land, 47); if (s.who) run.fallen = s.who;
   if (s.at !== undefined) run.memories.forEach((m, i) => { m.id = MEMORIES[(s.at! + i) % MEMORIES.length]; });
   return run;
 }
@@ -183,6 +183,7 @@ function squadHome(s: Shot): LiftRun {
 
 async function shoot(s: Shot): Promise<string[]> {
   mood = s.steer;
+  if (s.who?.includes(',')) ground(s.who.split(','));
   const canvas = document.createElement('canvas');
   document.body.replaceChildren(canvas);
   stage?.close();
