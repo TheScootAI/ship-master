@@ -51,6 +51,9 @@ export const offer = (id: string, owned: readonly string[], open: number, slips:
 
 /** What the divers can ask for, in the order of the rack. */
 export const kitOf = (owned: readonly string[]): string[] => STRATAGEMS.map((s) => s.id).filter((id) => has(id, owned));
+/** Lent for one mission, for nothing, so that you see what is to come: on which of your missions, counted from 1. */
+export const LOANS: Readonly<Record<number, string>> = { 2: 'frv', 3: 'incinerator', 4: 'laser' };
+export const loanFor = (mission: number, owned: readonly string[]): string | undefined => { const id = LOANS[mission]; return id && !has(id, owned) ? id : undefined; };
 /** What you could walk out with, one at a time. */
 export const forSale = (owned: readonly string[], open: number, slips: number): string[] => Object.keys(SHOP).filter((id) => offer(id, owned, open, slips) === 'yours-to-buy');
 /** Only what is really on sale, and each once: for a list that comes out of a browser. */

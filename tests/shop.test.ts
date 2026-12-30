@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GEAR, LIGHT, MISSION_LEVELS, MISSION_PAY, PAY, TOP_LEVEL } from '../src/game/config';
 import { Game } from '../src/game/game';
-import { SHELVES, SHOP, STARTERS, WITH_EAGLE, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
+import { LOANS, SHELVES, SHOP, loanFor, STARTERS, WITH_EAGLE, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
 import { STRATAGEMS } from '../src/game/stratagems';
 import { PITCH } from '../src/ui/shop';
 
@@ -70,6 +70,22 @@ describe('a ship with only some of them', () => {
       g.deploy(orders(['laser'], 8, ['laser']), 'veteran');
       expect(g.active.stratagemId).toBe('laser');
       expect(g.difficulty).toBe('veteran'); expect(g.rules.drift).toBe('fast');
+    }
+  });
+  it('lends an FRV on the second and third mission and the laser on the fourth, unless you have it', () => {
+    expect([1, 2, 3, 4, 5, 50].map((n) => loanFor(n, ['eat']))).toEqual([undefined, 'frv', 'incinerator', 'laser', undefined, undefined]);
+    expect(loanFor(4, ['laser'])).toBeUndefined();
+    for (const id of Object.values(LOANS)) expect(SHOP[id][0], id).toBeGreaterThan(4); // nobody can have it by then
+  });
+  it('hears of what is lent once in a mission, early, and also when the page starts over', () => {
+    for (let seed = 0; seed < 40; seed++) for (const owned of [[], ['eat'], ['eat', 'gatling', 'strafing', 'gas']]) for (const again of [false, true]) {
+      let g = new Game('recruit', seed, { ...orders([...owned, 'frv'], 2, owned), loan: 'frv' }); const calls: string[] = []; g.miniGames = false;
+      for (let i = 0; i < 60 && !g.homeward; i++) {
+        if (again && i === 1) g = Game.resume(JSON.parse(JSON.stringify(g.keep())), seed + 500); g.miniGames = false;
+        const id = g.active.stratagemId; calls.push(id); g.lock(id); for (let k = 0; k < 40; k++) g.advance(0.25);
+      }
+      const all = calls.filter((id) => id !== 'reinforce'); expect(all.filter((id) => id === 'frv'), `${all}`).toHaveLength(1); expect(all.indexOf('frv')).toBeLessThanOrEqual(again ? 2 : 1);
+      if (owned.length) expect(all[0]).toBe(owned[0]);
     }
   });
   it('keeps its kit when the page starts over', () => {
