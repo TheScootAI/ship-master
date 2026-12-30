@@ -4,9 +4,15 @@ export interface Mate { name: string; /** Like the player ids in the game: the f
 const place = (names: readonly string[]): Mate[] => names.map((name, i) => ({ name, id: `${name[0]}${i + 1}` }));
 /** Four of the divers, anyone, in any order. */
 export const draw = (random: () => number = Math.random): string[] => [...SQUAD].map((name) => ({ name, at: random() })).sort((a, b) => a.at - b.at).slice(0, 4).map((d) => d.name);
-/** The same four, but with everybody in it who has to ask for one of these: they take the places of others, from the last one on. */
-export function muster(names: readonly string[], wanted: readonly string[] = []): string[] {
-  const four = [...names], fans = wanted.flatMap((id) => FAVORITES[id] ?? []);
+/** This many different things last for nearly every mission. */
+const PLENTY = 15;
+/**
+ * The same four, but with everybody in it who has to ask for one of these: they take the places of others, from the last one on.
+ * With a small `kit` everybody comes whose favorite is in it, or that would only lie there while the rest is asked for twice.
+ */
+export function muster(names: readonly string[], wanted: readonly string[] = [], kit: readonly string[] = []): string[] {
+  const few = kit.filter((id) => id !== 'reinforce' && (!FAVORITES[id] || names.includes(FAVORITES[id]))).length < PLENTY;
+  const four = [...names], fans = [...wanted, ...(few ? kit : [])].flatMap((id) => FAVORITES[id] ?? []);
   for (const fan of fans) if (!four.includes(fan)) four[four.map((n) => fans.includes(n)).lastIndexOf(false)] = fan;
   return four;
 }
