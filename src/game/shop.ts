@@ -28,7 +28,7 @@ const WARES: Record<string, readonly [level: number, price: number]> = {
   airburst: [3, 1600], barrage120: [3, 1600], hotdog: [3, 2000], ems: [3, 2400],
   smoke: [4, 1600], orbitalsmoke: [4, 1600], incendiary: [4, 1600], k9: [4, 2400], mortar: [4, 2800], barrage380: [4, 3000],
   rocketpods: [5, 3000], guarddog: [5, 3000], rover: [5, 3000], shield: [5, 3600], hmg: [5, 4000],
-  tankmines: [6, 2800], tesla: [6, 3200], airburstlauncher: [6, 3200], laser: [6, 4000], bomb500: [6, 4000], battlement: [6, 4000], antitank: [6, 4000], warppack: [6, 4000],
+  tankmines: [6, 2800], tesla: [6, 3200], airburstlauncher: [6, 3200], laser: [6, 4000], bomb500: [6, 4000], battlement: [6, 4000], antitank: [6, 4000], warppack: [6, 4000], beltlauncher: [6, 4000],
   emsmortar: [7, 3200], napalm: [7, 4000], railcannon: [7, 4000], gasmines: [7, 4800],
   mech: [8, 8000], emancipator: [8, 8000], lumberer: [8, 8000], breakthrough: [8, 8000], frv: [8, 10000], supplyfrv: [8, 10000],
   incinerator: [9, 10000], bastion: [9, 14000],
@@ -51,6 +51,9 @@ export const offer = (id: string, owned: readonly string[], open: number, slips:
 
 /** What the divers can ask for, in the order of the rack. */
 export const kitOf = (owned: readonly string[]): string[] => STRATAGEMS.map((s) => s.id).filter((id) => has(id, owned));
+/** Lent for one mission, for nothing, so that you see what is to come: on which of your missions, counted from 1. */
+export const LOANS: Readonly<Record<number, string>> = { 2: 'frv', 3: 'incinerator', 4: 'laser' };
+export const loanFor = (mission: number, owned: readonly string[]): string | undefined => { const id = LOANS[mission]; return id && !has(id, owned) ? id : undefined; };
 /** What you could walk out with, one at a time. */
 export const forSale = (owned: readonly string[], open: number, slips: number): string[] => Object.keys(SHOP).filter((id) => offer(id, owned, open, slips) === 'yours-to-buy');
 /** Only what is really on sale, and each once: for a list that comes out of a browser. */

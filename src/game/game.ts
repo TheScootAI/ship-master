@@ -1,6 +1,7 @@
-import { COPIES, DIFFICULTIES, EAGLES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind } from './config';
+import { COPIES, DIFFICULTIES, EAGLES, FAVORITES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind } from './config';
 import { ClusterRun } from './cluster';
 import { CatchRun, type CatchEvent, type CatchResult } from './catch';
+import { FeedRun, type FeedEvent, type FeedResult } from './feed';
 import { CartRun, type CartEvent } from './cart';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
 import { CramRun, type CramEvent, type CramResult } from './cram';
@@ -102,6 +103,8 @@ export interface Drop {
   /** A heavy gun or a wall: how it was made ready. */
   gun: SpinResult | FlingResult | null;
   wall: FoldResult | null;
+  /** A Belt-Fed Grenade Launcher: how its belt was filled. */
+  belt: FeedResult | null;
 }
 
 const fleet = (fits: (m: Make) => boolean) => STRATAGEMS.map((s) => s.id).filter((id) => id in MAKES && fits(MAKES[id as keyof typeof MAKES]));
@@ -114,7 +117,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | FeedEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -145,6 +148,7 @@ export class Game {
     fling: (g, diver, requestId) => g.startFling(diver, requestId),
     catch: (g, diver, requestId, id) => g.startCatch(id as MortarKind, diver, requestId),
     cram: (g, diver, requestId) => g.startCram(diver, requestId),
+    feed: (g, diver, requestId) => g.startFeed(diver, requestId),
     rearm: (g, _diver, requestId) => g.startRearm(requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
     confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
@@ -209,6 +213,9 @@ export class Game {
   /** Airburst rockets getting their grenades, if any. */
   cram: CramRun | null = null;
   lastCram: (CramResult & { requestId: number }) | null = null;
+  /** The belt of a grenade launcher running past, if any. */
+  feed: FeedRun | null = null;
+  lastFeed: (FeedResult & { requestId: number }) | null = null;
   /** The voting cards being cut up, if any. */
   confetti: ConfettiRun | null = null;
   lastConfetti: (ConfettiResult & { requestId: number }) | null = null;
@@ -290,12 +297,13 @@ export class Game {
     game.spent = [...kept.spent ?? []];
     game.active.stratagemId = kept.call.stratagemId;
     game.missing();
-    if (game.mission.squad.includes(kept.call.diver)) game.active.diver = kept.call.diver; // from before there were missions, it can be someone who did not go
+    const who = FAVORITES[kept.call.stratagemId] ?? kept.call.diver;
+    if (game.mission.squad.includes(who)) game.active.diver = who; // from before there were missions, it can be someone who did not go
     return game;
   }
 
   /** Busy on a monitor, so the console waits. */
-  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.frank ?? this.lift; }
+  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.feed ?? this.frank ?? this.lift; }
   get away(): boolean { return !!this.job; }
   /**
    * The mini-game that comes next, by its name in the list, so that its place can be ready before anybody asks for it. Null while
@@ -351,6 +359,7 @@ export class Game {
       else if (this.fling) this.stepFling(this.fling);
       else if (this.sheet) this.stepCatch(this.sheet);
       else if (this.cram) this.stepCram(this.cram);
+      else if (this.feed) this.stepFeed(this.feed);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.lift) this.stepLift(this.lift);
       else if (this.mission.flown && !this.mission.home) this.raise(); // also when the page started over in between
@@ -416,7 +425,7 @@ export class Game {
     this.stats.correct++;
     this.stats.streak++;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: sent.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null };
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: sent.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null, belt: null };
     const bomb = EAGLES[stratagemId];
     if (this.miniGames && bomb) this.spent = [...this.spent.filter((b) => b !== bomb), bomb];
     ground(this.mission.squad);
@@ -432,7 +441,7 @@ export class Game {
   /** Play the mini-game of one stratagem on its own, outside a call. What it readies goes nowhere. */
   practice(stratagemId: string): void {
     ground(this.mission.squad);
-    Game.MINIGAMES[byId.get(stratagemId)!.minigame](this, this.active.diver, 0, stratagemId);
+    Game.MINIGAMES[byId.get(stratagemId)!.minigame](this, FAVORITES[stratagemId] ?? this.active.diver, 0, stratagemId);
     this.changed('switch');
   }
 
@@ -780,6 +789,23 @@ export class Game {
     this.settle(this.lastCram.score);
   }
 
+  private startFeed(diver: string, requestId: number): void {
+    this.lastFeed = null;
+    this.runFor = requestId;
+    this.feed = new FeedRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepFeed(feed: FeedRun): void {
+    for (const e of feed.step()) this.changed(e);
+    if (!feed.over) return;
+    this.lastFeed = { ...feed.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.belt = this.lastFeed;
+    this.feed = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastFeed.score);
+  }
+
   private startConfetti(diver: string, requestId: number): void {
     this.lastConfetti = null;
     this.runFor = requestId;
@@ -941,10 +967,11 @@ export class Game {
    * With a small rack that cannot be helped, and then it is what they asked for longest ago.
    */
   private nextCall(): string {
-    const { kit, level, squad, deeds } = this.mission;
-    const all = STRATAGEMS.map((s) => s.id).filter((id) => !kit || (id !== 'reinforce' && kit.includes(id))); // with a kit nobody goes missing just because it is the turn of that tile
+    const { kit, loan, level, squad, deeds } = this.mission, fan = (id: string) => !FAVORITES[id] || squad.includes(FAVORITES[id]); // without the one who loves it nobody asks for it
     const asked = kit ? [...deeds.map((d) => d.sent), ...(this.lastPick?.correct ? [this.lastPick.pickedId] : []), ...this.requests.map((r) => r.stratagemId)] : []; // the last one is not among their deeds until its mini-game is over
-    const isNew = (id: string) => !asked.includes(id);
+    if (loan && !asked.includes(loan) && (asked.length || !this.bag.length)) { this.bag = this.bag.filter((id) => id !== loan); return loan; } // early, so that you see it on every mission, but after the first thing that you bought
+    const all = STRATAGEMS.map((s) => s.id).filter((id) => !kit || (id !== 'reinforce' && kit.includes(id) && (id !== loan || !asked.includes(id)))).filter(fan); // with a kit nobody goes missing just because it is the turn of that tile, and what is lent comes once
+    const isNew = (id: string) => fan(id) && !asked.includes(id);
     if (!this.bag.some(isNew) && !(kit && this.dealt)) { this.dealt = true; this.rearms = this.round % REARM_SKIPS > 0; this.bag = this.deal(all); }
     // Almo drives a tank and Ballgame68 has the gun, so it stays in the hangar until both of them are down there, if there is anything else.
     const first = (list: string[]) => list.find((id) => (MAKES[id as keyof typeof MAKES]?.crew ?? []).every((d) => squad.includes(d))) ?? list[0], rest = all.filter((id) => id !== 'rearm' || this.rearms);
@@ -960,8 +987,8 @@ export class Game {
     const taken = new Set(this.requests.map((r) => r.diver));
     const stratagemId = this.nextCall(), free = this.mission.squad.filter((d) => !taken.has(d) && d !== this.mission.down);
     const crew = stratagemId in MAKES ? MAKES[stratagemId as keyof typeof MAKES].crew : undefined, keen = free.filter((d) => crew?.includes(d)); // a tank is for the two who love them
-    const divers = keen.length ? keen : free;
-    const diver = divers[this.rng.int(divers.length)];
+    const divers = keen.length ? keen : free, any = divers[this.rng.int(divers.length)];
+    const diver = FAVORITES[stratagemId] ?? any; // if that one is down, this call is for after the replacement
     // Keep beams apart so they stay readable.
     let x = 0.5;
     for (let i = 0; i < 12; i++) {

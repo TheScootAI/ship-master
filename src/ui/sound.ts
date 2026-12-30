@@ -1070,6 +1070,20 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'cram-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'cram-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'missiles-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'feed-go': clang(170, 0, 0.16); rush(300, 900, 0.05, 0.5, 0.3); return tone(60, 95, 0.05, 0.6, 'sawtooth', 0.1); // and the belt begins to move
+    case 'feed-faster': [0, 0.13, 0.26].forEach((t, i) => tone(330 + i * 110 + step * 80, 420 + i * 130 + step * 90, t, 0.12, 'square', 0.07)); return rush(300, 1500 + step * 500, 0.1, 0.7, 0.35);
+    case 'link-in': { const f = 440 * 2 ** ([0, 2, 4, 7, 9][Math.max(0, step - 1) % 5] / 12 + Math.min(1, Math.floor(Math.max(0, step - 1) / 5) % 2)); rush(3800, 900, 0.1, 0.06, 0.4); clang(420, 0.13, 0.13); tone(150, 70, 0.13, 0.1, 'square', 0.2); return tone(f, f, 0.15, 0.14, 'triangle', 0.11); } // it is there a moment after the tap
+    case 'link-out': tone(240, 520, 0, 0.09, 'square', 0.13); [0.5, 0.66, 0.76].forEach((t, i) => clang(300 + i * 60, t, 0.1 - i * 0.025)); return tone(300, 180, 0.05, 0.22, 'sawtooth', 0.08); // over the edge, and down the stairs
+    case 'link-junk': tone(300, 900, 0, 0.13, 'triangle', 0.22); return rush(900, 3200, 0, 0.16, 0.3);
+    case 'link-miss': return tone(170, 140, 0, 0.06, 'triangle', 0.09);
+    case 'feed-gap': return [0, 0.11].forEach((t) => tone(196, 180, t, 0.09, 'sawtooth', 0.13));
+    case 'feed-junk': rush(700, 200, 0, 0.18, 0.5); [0.02, 0.1].forEach((t) => tone(150, 120, t, 0.08, 'square', 0.12)); return tone(330, 233, 0.22, 0.35, 'sawtooth', 0.08);
+    case 'feed-waits': rush(2600, 500, 0, 0.25, 0.25); return tone(900, 380, 0, 0.22, 'sawtooth', 0.04); // brakes
+    case 'feed-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'feed-lid': clang(90, 0, 0.42); clang(140, 0.03, 0.2); rush(420, 50, 0, 0.4, 0.9); return tone(80, 34, 0, 0.35, 'square', 0.35);
+    case 'feed-shut': [0, 0.07, 0.14].forEach((t) => rush(3000, 1600, t, 0.03, 0.3)); return clang(230, 0.22, 0.3);
+    case 'feed-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    case 'belt-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'sneeze-coming': return rush(500, 2600, 0.1, 0.9, 0.12);
     case 'sneeze': return achoo();
     case 'guns-coming': return [0, 0.3, 0.6, 0.9].forEach((t) => tone(t % 0.6 ? 494 : 622, t % 0.6 ? 494 : 622, t, 0.24, 'square', 0.09));

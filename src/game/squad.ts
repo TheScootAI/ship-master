@@ -1,9 +1,15 @@
-import { SQUAD } from './config';
+import { FAVORITES, SQUAD } from './config';
 
 export interface Mate { name: string; /** Like the player ids in the game: the first letter, and the place in the squad. */ id: string }
 const place = (names: readonly string[]): Mate[] => names.map((name, i) => ({ name, id: `${name[0]}${i + 1}` }));
 /** Four of the divers, anyone, in any order. */
 export const draw = (random: () => number = Math.random): string[] => [...SQUAD].map((name) => ({ name, at: random() })).sort((a, b) => a.at - b.at).slice(0, 4).map((d) => d.name);
+/** The same four, but with everybody in it who has to ask for one of these: they take the places of others, from the last one on. */
+export function muster(names: readonly string[], wanted: readonly string[] = []): string[] {
+  const four = [...names], fans = wanted.flatMap((id) => FAVORITES[id] ?? []);
+  for (const fan of fans) if (!four.includes(fan)) four[four.map((n) => fans.includes(n)).lastIndexOf(false)] = fan;
+  return four;
+}
 
 /** The spots that the four pods leave from, in the order in which they go: any order, new for every launch. */
 export const launchOrder = (random: () => number = Math.random): number[] => [0, 1, 2, 3].map((spot) => ({ spot, at: random() })).sort((a, b) => a.at - b.at).map((s) => s.spot);

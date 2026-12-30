@@ -4,6 +4,7 @@ import { LANDING } from '../game/squad';
 import type { Game, GameEvent } from '../game/game';
 import { ClusterRun } from '../game/cluster';
 import { EagleRun } from '../game/eagle';
+import { ASKS } from '../game/feed';
 import { GasRun } from '../game/gas';
 import { HeavyRun } from '../game/heavy';
 import { HORNS, SAD_HORN, hornSeconds } from '../game/horns';
@@ -146,6 +147,7 @@ export function comment(e: GameEvent, game: Game): void {
       if (game.landed!.fresh) return; // they talked all the way down
       if (pick?.correct && game.landed?.requestId === pick.requestId) {
         if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
+        if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : say('almo', gaps ? 'beltholes' : 'beltgood'); }
         if (game.landed.dog) return say(by(pick.diver), game.landed.dog.good ? 'gooddog' : 'baddog');
         if (game.landed.fluid) return say(by(pick.diver), game.landed.fluid.loads > 1 ? 'warped' : 'short');
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
@@ -218,6 +220,10 @@ export function comment(e: GameEvent, game: Game): void {
     case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
     case 'cram-told': return say('ship', game.cram!.full === MISSILES ? 'cramfull' : 'cramhalf', Rank.Alert);
+    case 'link-in': return game.feed!.filled === ASKS ? say('almo', 'beltready') : undefined;
+    case 'feed-faster': say('almo', 'beltnow', Rank.Alert, game.feed!.gear - 1); return game.feed!.gear === 2 ? say('crew', 'beltfaster') : undefined;
+    case 'feed-gap': return say('crew', 'beltgap', Rank.Chatter);
+    case 'link-junk': return say('crew', 'beltlunch', Rank.Chatter);
     case 'shell-throw': return game.sheet!.things.length === 1 ? say('crew', 'sheetgo') : undefined;
     case 'shell-clonk': return say('crew', 'sheetclonk', Rank.Chatter);
     case 'shell-bang': return say('crew', 'sheetbang', Rank.Alert);
@@ -435,6 +441,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.fling) return; // the call only comes in once they have had their fun
   if (game.fold) return; // whoever the wall throws across the room talks first
   if (game.spin) return say('ship', 'hmg', rank);
+  if (game.feed) { say('ship', 'beltlauncher', rank); return say('crew', 'beltstart'); }
   if (game.sheet) return say('ship', game.sheet.what, rank);
   if (game.cram) return say('ship', 'airburstlauncher', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);

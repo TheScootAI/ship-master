@@ -69,6 +69,7 @@ export class Cutaway {
       cabin.resize(w / frame);
       cabin.camera.setViewOffset(w, frame, 0, 0, w, ((H - cut) / H) * h);
       part(cut, H - cut);
+      cabin.outdoors();
       renderer.render(cabin.scene, cabin.camera);
     }
     renderer.autoClearColor = true;

@@ -46,6 +46,7 @@ const PLAN: [string, string, string, number][] = [
   ['AX/FLAM-75 Hot Dog', 'blue', '↓↑←↑←←', 480],
   ['AX/ARC-3 K-9', 'blue', '↓↑←↑→←', 480],
   ['AX/TX-13 Dog Breath', 'blue', '↓↑←↑→↑', 480],
+  ['GL-28 Belt-Fed Grenade Launcher', 'blue', '↓←↑←↑↑', 480], // the same
   ['LIFT-182 Warp Pack', 'blue', '↓←→↓←→', 480], // the same
   ['EXO-45 Patriot Exosuit', 'blue', '←↓→↑←↓↓', 420], // these two are not in the plan: from the Helldivers Wiki
   ['M-102 Gunner FRV', 'blue', '←↓→↓→↓↑', 480],
@@ -101,7 +102,7 @@ describe('stratagem data', () => {
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply', 'hellbomb', 'rearm',
     'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
-    'machinegun', 'eat', 'airburstlauncher', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
+    'machinegun', 'eat', 'airburstlauncher', 'beltlauncher', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
     'hmg', 'shield', 'sentry', 'mortar', 'emsmortar', 'tesla', 'battlement', 'mines', 'incendiary', 'gasmines', 'tankmines', 'antitank',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
@@ -249,7 +250,7 @@ describe('pods', () => {
     expect([...who].sort()).toEqual(['Almo', 'Ballgame68']);
     const g = endless('recruit', 3, ['Axeboy', 'Fibi', 'UncleBob', 'Almo']); // nobody for the gun, so it waits, as long as there is anything else to ask for
     g.miniGames = false;
-    for (let i = 0; i < ROUND - 1; i++) { expect(['bastion', 'maelstrom']).not.toContain(g.active.stratagemId); finish(g); }
+    for (let i = 0; i < ROUND - 2; i++) { /* no FRV either, without Ballgame68 */ expect(['bastion', 'maelstrom']).not.toContain(g.active.stratagemId); finish(g); }
   });
   it('gives every supply a pod, and no strike, nothing a Pelican carries and nothing for the Eagle', () => {
     for (const s of STRATAGEMS.filter((q) => q.id !== 'rearm')) expect(!!s.pod).toBe(s.beam === 'blue' && !(s.minigame in MAKES));

@@ -48,6 +48,8 @@ import { CatchView } from './CatchView';
 import { CramView } from './CramView';
 import { crammed } from './cram';
 import { caught } from './catch';
+import { FeedView } from './FeedView';
+import { belted } from './feed';
 import { lasting } from './pedal';
 import { RaceView } from './RaceView';
 import { StashView } from './StashView';
@@ -66,10 +68,11 @@ import { ConfettiView } from './ConfettiView';
 import { partied } from './confetti';
 import { DropView } from './DropView';
 import { GOALS, GOAL_IDS, asLevel, type GoalId, type Orders } from '../game/mission';
-import { LANDING, draw, land } from '../game/squad';
-import { SHOP, asOwned, forSale, kitOf, offer, paceOf } from '../game/shop';
+import { LANDING, draw, land, muster } from '../game/squad';
+import { SHOP, asOwned, forSale, kitOf, loanFor, offer, paceOf } from '../game/shop';
 import { Debrief } from './Debrief';
 import { LevelPick } from './LevelPick';
+import { Loan } from './Loan';
 import { Lesson, learned, lessonOf, taughtBefore } from './Lesson';
 import { Shop } from './Shop';
 import { LiftView } from './LiftView';
@@ -85,13 +88,13 @@ const KEYBOARD: Record<string, Arrow> = {
   w: 'up', s: 'down', a: 'left', d: 'right',
 };
 
-interface Saved { /** The pace of the mini-games on the Codes screen. Missions have their own. */ level: DifficultyId; mute: boolean; best: Partial<Record<DifficultyId, number>>; /** Requisition slips, earned and not spent. */ slips: number; /** How many there have been of each diver. */ copies: Record<string, number>; /** Which ship this is by now. */ ships: number; /** The level of the next mission, and the highest one that is open. */ mission: number; open: number; /** Bought with slips. */ owned: string[]; /** Of those, what nobody has asked for yet, so that they do first. */ unused: string[]; /** What was for sale the last time you looked. */ seen: string[]; /** How many of the first calls came with a lesson. */ taught: number }
+interface Saved { /** The pace of the mini-games on the Codes screen. Missions have their own. */ level: DifficultyId; mute: boolean; best: Partial<Record<DifficultyId, number>>; /** Requisition slips, earned and not spent. */ slips: number; /** How many there have been of each diver. */ copies: Record<string, number>; /** Which ship this is by now. */ ships: number; /** The level of the next mission, and the highest one that is open. */ mission: number; open: number; /** Bought with slips. */ owned: string[]; /** Of those, what nobody has asked for yet, so that they do first. */ unused: string[]; /** What was for sale the last time you looked. */ seen: string[]; /** How many of the first calls came with a lesson. */ taught: number; /** Missions that you finished. */ done: number }
 function load(): Saved {
-  const fresh: Saved = { level: 'standard', mute: false, best: {}, slips: 0, copies: {}, ships: 1, mission: 1, open: 1, owned: [], unused: [], seen: [], taught: 0 };
+  const fresh: Saved = { level: 'standard', mute: false, best: {}, slips: 0, copies: {}, ships: 1, mission: 1, open: 1, owned: [], unused: [], seen: [], taught: 0, done: 0 };
   try {
     const kept = JSON.parse(localStorage.getItem('ship-master') ?? '{}'), s = { ...fresh, ...kept, taught: taughtBefore(kept) };
     const open = asLevel(s.open);
-    return s.level in DIFFICULTIES && Number.isFinite(s.slips) ? { ...s, open, mission: Math.min(open, asLevel(s.mission)), owned: asOwned(s.owned), unused: asOwned(s.unused).filter((id) => asOwned(s.owned).includes(id)), seen: asOwned(s.seen) } : fresh;
+    return s.level in DIFFICULTIES && Number.isFinite(s.slips) ? { ...s, open, mission: Math.min(open, asLevel(s.mission)), owned: asOwned(s.owned), unused: asOwned(s.unused).filter((id) => asOwned(s.owned).includes(id)), seen: asOwned(s.seen), done: Number.isInteger(kept.done) ? kept.done : open - 1 } : fresh; // before they were counted, every new level was at least one
   } catch { return fresh; }
 }
 
@@ -122,7 +125,12 @@ const underway = (g: Game) => g.stats.calls > 0 || g.active.workSeconds > 0;
 /** The next thing to do down there: never the same as the last time. */
 const nextGoal = (last?: GoalId): GoalId => { const from = GOAL_IDS.filter((g) => g !== last); return from[Math.floor(Math.random() * from.length)]; };
 /** What the four in the pods are going down for. */
-let orders: Orders = (({ mission, owned, unused }) => ({ goal: nextGoal(), squad: LANDING.map((d) => d.name), level: mission, kit: kitOf(owned), fresh: unused }))(load());
+/** What they can ask for from now on: first of all whatever you have just bought, and what the ship lends you. */
+const outfitOf = ({ owned, unused, done }: Saved): Pick<Orders, 'kit' | 'fresh' | 'loan'> => { const loan = loanFor(done + 1, owned); return { kit: kitOf(loan ? [...owned, loan] : owned), fresh: unused, loan }; };
+/** What they are going to ask for early, so the ones who love it have to be there. */
+const firsts = ({ owned, unused, done }: Saved): string[] => [loanFor(done + 1, owned) ?? '', ...unused];
+let orders: Orders = ((s) => ({ goal: nextGoal(), squad: muster(LANDING.map((d) => d.name), firsts(s)), level: s.mission, ...outfitOf(s) }))(load());
+land(orders.squad); // before the drop shows them
 const newGame = (pace: DifficultyId = paceOf(orders.level!), all = orders) => new Game(pace, Math.floor(Math.random() * 2 ** 32), all);
 
 export function App() {
@@ -202,11 +210,10 @@ export function App() {
     const down = setTimeout(() => { setTrip('done'); setSheet(null); announce('landed'); }, FALLING * 1000);
     return () => clearTimeout(down);
   }, [trip]);
-  /** What they can ask for from now on, and first of all whatever you have just bought. */
-  const outfit = () => ({ kit: kitOf(saved.owned), fresh: saved.unused });
+  const outfit = () => outfitOf(saved), lent = loanFor(saved.done + 1, saved.owned);
   /** Everyone is back on board. The next four get their orders. */
   const next = () => {
-    orders = { goal: nextGoal(game.mission.goal.id), squad: draw(), level: saved.mission, ...outfit() };
+    orders = { goal: nextGoal(game.mission.goal.id), squad: muster(draw(), firsts(saved)), level: saved.mission, ...outfit() };
     land(orders.squad);
     game.deploy(orders, paceOf(saved.mission));
     keepShift(game);
@@ -222,10 +229,10 @@ export function App() {
 
   useEffect(() => {
     game.onEvent = (e) => {
-      play(e, game.pickup ? (e === 'arrow' ? game.pickup.entered.length : game.pickup.arrived - 1) : e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.core ? (game.core.phase === 'carry' ? game.core.zone : game.core.notches) : game.stink ? (e === 'cap-turn' ? game.stink.turned : game.stink.puffs.length) : game.fluid ? game.fluid.loads.length : game.spin ? (e === 'spin-looser' ? Math.floor(game.spin.loose * 4) : game.spin.down) : game.fold ? (e === 'wing-boing' ? Math.max(...game.fold.wings.map((w) => w.boingAt === game.fold!.time ? w.lost : 0)) : e === 'belt-tick' ? game.fold.grenades : e === 'fold-told' ? +!game.fold.crushed : game.fold.folded) : game.fling ? (e === 'fling' ? game.fling.flights.length : game.fling.down) : game.sheet ? (e === 'shell-in' ? game.sheet.shells : e === 'sheet-told' ? +(game.sheet.shells < game.sheet.total) : game.sheet.things.length) : game.cram ? (e === 'grenade-in' ? game.cram.inside(Math.max(0, game.cram.under)) : e === 'cone-clean' ? game.cram.full : e === 'cram-told' ? +(game.cram.full < 6) : 0) : game.flyby ? (e === 'show-told' && game.flyby.morale < 0.5 ? -1 : game.flyby.last?.links ?? 0) : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
+      play(e, game.pickup ? (e === 'arrow' ? game.pickup.entered.length : game.pickup.arrived - 1) : e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.core ? (game.core.phase === 'carry' ? game.core.zone : game.core.notches) : game.stink ? (e === 'cap-turn' ? game.stink.turned : game.stink.puffs.length) : game.fluid ? game.fluid.loads.length : game.spin ? (e === 'spin-looser' ? Math.floor(game.spin.loose * 4) : game.spin.down) : game.fold ? (e === 'wing-boing' ? Math.max(...game.fold.wings.map((w) => w.boingAt === game.fold!.time ? w.lost : 0)) : e === 'belt-tick' ? game.fold.grenades : e === 'fold-told' ? +!game.fold.crushed : game.fold.folded) : game.fling ? (e === 'fling' ? game.fling.flights.length : game.fling.down) : game.feed ? (e === 'link-in' ? game.feed.streak : e === 'feed-told' ? +(game.feed.grenades < game.feed.total) : game.feed.gear) : game.sheet ? (e === 'shell-in' ? game.sheet.shells : e === 'sheet-told' ? +(game.sheet.shells < game.sheet.total) : game.sheet.things.length) : game.cram ? (e === 'grenade-in' ? game.cram.inside(Math.max(0, game.cram.under)) : e === 'cone-clean' ? game.cram.full : e === 'cram-told' ? +(game.cram.full < 6) : 0) : game.flyby ? (e === 'show-told' && game.flyby.morale < 0.5 ? -1 : game.flyby.last?.links ?? 0) : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
       comment(e, game);
       if (!practice.current && !game.away && underway(game)) keepShift(game);
-      if (e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust' || e === 'hmg-fire' || e === 'cutout-up' || e === 'cutout-paint' || e === 'dizzy' || e === 'spin-looser' || e === 'wing-click' || e === 'wing-in' || e === 'wing-shakes' || e === 'wing-held' || e === 'wing-caught' || e === 'wing-boing' || e === 'belt-tick' || e === 'belt-jams' || e === 'tank-up' || e === 'spring-back' || e === 'fling' || e === 'fling-miss' || e === 'volunteer-on' || e === 'fling-last' || (game.sheet && e !== 'sheet-told' && e !== 'mortar-away') || (game.cram && e !== 'cram-told' && e !== 'missiles-away') || QUIET.has(e)) return; // nothing on the screen waits for it
+      if (e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust' || e === 'hmg-fire' || e === 'cutout-up' || e === 'cutout-paint' || e === 'dizzy' || e === 'spin-looser' || e === 'wing-click' || e === 'wing-in' || e === 'wing-shakes' || e === 'wing-held' || e === 'wing-caught' || e === 'wing-boing' || e === 'belt-tick' || e === 'belt-jams' || e === 'tank-up' || e === 'spring-back' || e === 'fling' || e === 'fling-miss' || e === 'volunteer-on' || e === 'fling-last' || (game.sheet && e !== 'sheet-told' && e !== 'mortar-away') || (game.cram && e !== 'cram-told' && e !== 'missiles-away') || (game.feed && e !== 'feed-told' && e !== 'belt-away') || QUIET.has(e)) return; // nothing on the screen waits for it
       if (e === 'paid' || e === 'unpaid' || e === 'fined') { // its own slip, so the console does not blink for it
         const pay = game.lastPay!;
         change.current = Math.max(-bank.current, pay.total);
@@ -235,7 +242,7 @@ export function App() {
       }
       if (e === 'locked-right' || e === 'locked-wrong') setSlip(null);
       if (e === 'locked-right') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.away) playLaunch(); }
-      if (e === 'pod-away' || e === 'supplies-away' || e === 'relay-away' || e === 'dog-packed' || e === 'party-away' || e === 'gas-away' || e === 'bomb-away' || e === 'pack-away' || e === 'gun-away' || e === 'fold-away' || e === 'mortar-away' || e === 'missiles-away') playLaunch();
+      if (e === 'pod-away' || e === 'supplies-away' || e === 'relay-away' || e === 'dog-packed' || e === 'party-away' || e === 'gas-away' || e === 'bomb-away' || e === 'pack-away' || e === 'gun-away' || e === 'fold-away' || e === 'mortar-away' || e === 'missiles-away' || e === 'belt-away') playLaunch();
       if (e === 'decoded') read.current = game.activeId;
       if (e === 'locked-right' && !practice.current) { const entered = read.current === game.lastPick!.requestId; setSaved((s) => ({ ...s, taught: learned(s.taught, entered) })); }
       if (e === 'locked-right' && !practice.current) { const id = game.lastPick!.pickedId; setSaved((s) => (s.unused.includes(id) ? { ...s, unused: s.unused.filter((u) => u !== id) } : s)); }
@@ -246,7 +253,7 @@ export function App() {
       if (e === 'run-done' && practice.current) setSheet(from.current);
       else if ((e === 'run-done' || e === 'lift-home') && game.debrief) { // one more level opens for whoever finished the highest one
         const { reward, level } = game.mission;
-        setSaved((s) => { const open = Math.max(s.open, Math.min(TOP_LEVEL, level + 1)); return { ...s, slips: s.slips + reward, open, mission: open > s.open ? open : level }; });
+        setSaved((s) => { const open = Math.max(s.open, Math.min(TOP_LEVEL, level + 1)); return { ...s, done: s.done + 1, slips: s.slips + reward, open, mission: open > s.open ? open : level }; });
         setSheet('debrief');
       }
       if (e !== 'landed' && e !== 'dead-key') setFlash((f) => ({ kind: e, n: f.n + 1 }));
@@ -385,6 +392,10 @@ export function App() {
         if (dir === 'left' || dir === 'right') { e.preventDefault(); held.add(dir); steer(); } else if (e.key === 'Escape') setSheet('paused');
         return;
       }
+      if (game.feed) { // one key for whatever needs a hand first
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat && game.feed.next >= 0) game.feed.tap(game.feed.next); } else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
       if (game.sheet) { // left and right carry the sheet
         if (dir) { e.preventDefault(); held.add(dir); steer(); } else if (e.key === 'Escape') setSheet('paused');
         return;
@@ -480,7 +491,7 @@ export function App() {
   /** The mission that the menu would start now. It is made before you start it, so that the place for its first call can be built. */
   const planned = useRef<{ key: string; game: Game } | null>(null);
   const plan = (): Game => {
-    const all = { ...orders, level: saved.mission, ...outfit() }, key = JSON.stringify(all);
+    const all = { ...orders, squad: muster(orders.squad, firsts(saved)), level: saved.mission, ...outfit() }, key = JSON.stringify(all);
     if (planned.current?.key !== key) planned.current = { key, game: newGame(paceOf(saved.mission), all) };
     return planned.current.game;
   };
@@ -489,7 +500,8 @@ export function App() {
     practice.current = false; waiting.current = null;
     const g = plan();
     planned.current = null;
-    orders = { ...orders, level: saved.mission, ...outfit() };
+    orders = { ...orders, squad: muster(orders.squad, firsts(saved)), level: saved.mission, ...outfit() }; // whoever loves what you have just bought comes along
+    land(orders.squad);
     keepShift(g); setRecovered(false);
     setGame(g);
     setSlip(null);
@@ -552,7 +564,7 @@ export function App() {
   }, [running, lesson, game, game.activeId]);
 
   return (
-    <main className={`console${running ? '' : ' covered'}${lesson ? ` learning learn-${lesson}` : ''}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.cram ? ' cramming-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${lesson ? ` learning learn-${lesson}` : ''}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.cram ? ' cramming-on' : ''}${game.feed ? ' feeding-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || !!game.pickup || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} soon={soon} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -596,7 +608,7 @@ export function App() {
               ? <><b>{byId.get(pick.pickedId)!.name}</b> went off on board. This is ship no. {game.ships}, and {pick.diver} is still waiting</>
               : game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
-              : <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastCore?.requestId === pick.requestId ? sentWith(game.lastCore) : game.lastStink?.requestId === pick.requestId ? smelling(game.lastStink) : game.lastFluid?.requestId === pick.requestId ? warping(game.lastFluid) : game.lastSpin?.requestId === pick.requestId ? turning(game.lastSpin) : game.lastFold?.requestId === pick.requestId ? stowed(game.lastFold) : game.lastFling?.requestId === pick.requestId ? sprung(game.lastFling) : game.lastSheet?.requestId === pick.requestId ? caught(game.lastSheet) : game.lastCram?.requestId === pick.requestId ? crammed(game.lastCram) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : game.lastRearm?.requestId === pick.requestId ? restocked(game.lastRearm) : game.lastFlyby?.requestId === pick.requestId ? cheered(game.lastFlyby) : `${pick.seconds.toFixed(1)} s`}</>}
+              : <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastCore?.requestId === pick.requestId ? sentWith(game.lastCore) : game.lastStink?.requestId === pick.requestId ? smelling(game.lastStink) : game.lastFluid?.requestId === pick.requestId ? warping(game.lastFluid) : game.lastSpin?.requestId === pick.requestId ? turning(game.lastSpin) : game.lastFold?.requestId === pick.requestId ? stowed(game.lastFold) : game.lastFling?.requestId === pick.requestId ? sprung(game.lastFling) : game.lastSheet?.requestId === pick.requestId ? caught(game.lastSheet) : game.lastCram?.requestId === pick.requestId ? crammed(game.lastCram) : game.lastFeed?.requestId === pick.requestId ? belted(game.lastFeed) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : game.lastRearm?.requestId === pick.requestId ? restocked(game.lastRearm) : game.lastFlyby?.requestId === pick.requestId ? cheered(game.lastFlyby) : `${pick.seconds.toFixed(1)} s`}</>}
           </p>
         )}
         {lesson && <Lesson lesson={lesson} game={game} />}
@@ -616,7 +628,7 @@ export function App() {
             {iconFor(decoded) && <img src={iconFor(decoded)} alt="" />}
             <div>
               <strong>{decoded.name}</strong>
-              <span>{help === 'light-tile' ? 'Tap the lit tile in the rack.' : 'Find it in the rack and tap it.'}</span>
+              <span>{game.mission.loan === decoded.id ? `A free try. ${help === 'light-tile' ? 'Tap the lit tile.' : 'Tap it in the rack.'}` : help === 'light-tile' ? 'Tap the lit tile in the rack.' : 'Find it in the rack and tap it.'}</span>
             </div>
           </div>
         ) : (
@@ -631,7 +643,7 @@ export function App() {
         )}
       </section>
 
-      <Rack ref={rack} bring={lesson === 'find'} kit={game.mission.kit} news={saved.unused} litId={help === 'light-tile' && !game.homeward && !game.pickup ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
+      <Rack ref={rack} bring={lesson === 'find'} kit={game.mission.kit} news={saved.unused} loan={game.mission.loan} litId={help === 'light-tile' && !game.homeward && !game.pickup ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
 
       <Pad onArrow={arrow} next={lesson === 'enter' ? byId.get(active.stratagemId)!.code[active.entered.length] : undefined} dimmed={game.pickup ? game.pickup.phase !== 'code' : !!decoded || game.errorLeft > 0 || game.homeward} />
       {game.pickup && trip === 'done' && <Hotline pickup={game.pickup} onCall={() => game.callFrank()} />}
@@ -664,6 +676,7 @@ export function App() {
       {stage && <SpinView game={game} rotunda={stage.rotunda} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <FoldView game={game} yard={stage.yard} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <CramView game={game} room={stage.magazine} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <FeedView game={game} depot={stage.depot} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <CatchView game={game} well={stage.well} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <FlingView game={game} gallery={stage.gallery} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <StinkView game={game} den={stage.den} paused={!running} onPause={() => setSheet('paused')} />}
@@ -692,7 +705,7 @@ export function App() {
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
         <div className={`sheet ${sheet}${ftl && sheet === 'start' && !opened.current ? ' landing' : ''}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : sheet === 'shop' ? 'Stratagems' : sheet === 'debrief' ? 'Mission done' : 'Ship Master'}>
-          {sheet === 'debrief' ? <Debrief game={game} purse={saved.slips} level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} news={news} complete={Object.keys(SHOP).every((id) => offer(id, saved.owned, saved.open, saved.slips) === 'owned')} onShop={openShop} onNext={next} /> : sheet === 'shop' ? (
+          {sheet === 'debrief' ? <Debrief game={game} loan={lent} purse={saved.slips} level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} news={news} complete={Object.keys(SHOP).every((id) => offer(id, saved.owned, saved.open, saved.slips) === 'owned')} onShop={openShop} onNext={next} /> : sheet === 'shop' ? (
             <Shop slips={purse} owned={saved.owned} open={saved.open} game={practice.current ? game : null} played={practice.current ? played.current : null} canPlay={!!stage}
               back={shift ? 'Done' : 'Back to the menu'} onBack={leaveCodes} onTry={rehearse} onBuy={buy} />
           ) : sheet === 'codes' ? (
@@ -709,6 +722,7 @@ export function App() {
               {practice.current && sheet === 'paused' ? <button type="button" className="level quit" onClick={quit}><b>{from.current === 'shop' ? 'Back to the stratagems' : 'Back to the codes'}</b></button> : <>
                 {sheet !== 'start' && <h3>Or start another mission</h3>}
                 <LevelPick level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} />
+                {sheet === 'start' && lent && <Loan id={lent} />}
                 <button type="button" className={sheet === 'start' ? 'go begin' : 'level begin'} onClick={() => (sheet === 'paused' && game.mission.progress > 0 && !sure ? setSure(true) : begin())}><b>{sheet === 'start' ? 'Man your console' : sure ? 'Tap again to give this one up' : `Leave, and start level ${saved.mission}`}</b></button>
               </>}
               {sheet === 'start' && <div className="aside">

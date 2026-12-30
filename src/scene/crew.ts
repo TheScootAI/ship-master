@@ -23,6 +23,8 @@ class Between extends T.Bone {
 interface Arm { top: T.Bone; low: T.Bone; wrist: T.Bone; f1: T.Bone; f2: T.Bone; thumb: T.Bone }
 interface Leg { top: T.Bone; low: T.Bone; foot: T.Bone }
 
+/** The middle of a crank, from the feet of whoever turns it, and how far out its handle is. */
+export const CRANK = { up: 1.2, ahead: 0.44, r: 0.13 };
 export interface Pose { stride: number; /** 0 standing, 1 running */ effort: number; lean: number }
 
 /** Someone in the ship's gray: boots, belt, cap and all. */
@@ -285,6 +287,17 @@ soot(on: boolean): void {
     this.arms.forEach((a, i) => { a.top.rotation.set(1.3 + q(79), 0, (i ? 1 : -1) * 0.12); a.low.rotation.set(0, 0, 0); });
     this.head.rotation.set(0.25, q(101) * 3, (side ? 1 : -1) * 0.32 + q(61));
     this.hands(1.35, 1.35, 0.3); this.feet(0.4);
+  }
+  /** Turning a crank in front of the belly with the right hand, `CRANK` from it. `a` is where the handle is, in radians, `effort` 0 to 1 how fast that goes, and `look` where they look. */
+  crank(a: number, effort: number, t: number, look = 0): void {
+    const { up, ahead, r } = CRANK, x = r * Math.cos(a), y = r * Math.sin(a), lean = 0.1 + 0.2 * effort - 0.05 * Math.sin(a) * (0.4 + effort), puff = Math.sin(t * (3 + 4 * effort)) * 0.015;
+    this.squat(0.03 + 0.025 * effort * (1 - Math.sin(a)), 0.14);
+    this.chest.rotation.set(-lean - puff, 0.12 * Math.cos(a) * (0.5 + effort), -0.05 * Math.cos(a) * effort);
+    const down = this.hips.position.y + 0.1 + 0.4 * Math.cos(lean) - (up + y), out = ahead - 0.4 * Math.sin(lean) + this.hips.position.z, far = Math.max(0.16, Math.min(0.55, Math.hypot(down, out))), open = Math.acos(far / 2 / ARM), side = Math.max(-0.7, Math.min(0.7, (x - 0.2) / far));
+    this.arms[1].top.rotation.set(Math.atan2(out, down) - open + lean, 0, side); this.arms[1].low.rotation.set(2 * open, 0, 0);
+    this.arms[0].top.rotation.set(0.12 + lean, 0, -0.5 - 0.08 * effort * Math.sin(a)); this.arms[0].low.rotation.set(0.9, 0, 1.15); // the other hand is on the hip
+    this.head.rotation.set(lean * 0.9 + 0.2, look, 0.06 * Math.sin(a) * effort);
+    this.hands(1.1, 1.4, 0, 0.8);
   }
   /** Where a hand is in the world, 0 the left one. The body has to be in its place. */
   hand(i: number, out = new T.Vector3()): T.Vector3 { const { low } = this.arms[i]; low.updateWorldMatrix(true, false); return low.localToWorld(out.set(0, -0.3, -0.01)); }

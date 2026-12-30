@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
-// hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
+// Add one of loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -17,11 +17,11 @@ const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 // Drawing in 3D without a graphics chip is slow, and starves the real flicks the touch part times.
 // These parts run on the plain background, which also checks the game plays without 3D. The rest draw it all.
-const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'shop', 'colors'].includes(process.argv[2]);
+const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'loan', 'shop', 'colors'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['rearm', 'airburstlauncher', 'antitank', 'mortar', 'emsmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['rearm', 'airburstlauncher', 'beltlauncher', 'antitank', 'mortar', 'emsmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -176,6 +176,11 @@ async function pourAll(page) {
   await page.evaluate(`window.pourOne = ${pourOne}`);
   await page.evaluate(() => { const { cram: c } = window.loft, step = c.step.bind(c); c.step = () => Array.from({ length: 8 }, () => { window.pourOne(c); return c.over ? [] : step(); }).flat(); });
 }
+/** Fills the belt by itself, and takes out what is not a grenade. */
+async function fillBelt(page) {
+  await page.waitForFunction(() => window.belt?.feed);
+  await page.evaluate(() => { const { feed: f } = window.belt, step = f.step.bind(f), play = () => { if (f.next >= 0 && f.at(f.next) > 1) f.tap(f.next); return step(); }; f.step = () => Array.from({ length: 8 }, play).flat(); });
+}
 /** Carries dark fluid by itself, from the barrel to the ring at a walk. Recruit waits for that as well. */
 async function carry(page) {
   await page.waitForFunction(() => window.warping?.fluid);
@@ -239,7 +244,7 @@ async function perform(page) {
   });
 }
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'mortar' || job === 'emsmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'beltlauncher') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -627,7 +632,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   // A shift that has begun waits for you, and the level of the switch is the one you play.
   await page.locator('.go').tap();
   await page.begin('Standard');
-  await page.waitForFunction(() => document.querySelector('.requests'));
+  await page.waitForFunction(() => document.querySelector('.requests')?.innerText.trim());
   const calls = () => page.evaluate(() => document.querySelector('.requests').innerText);
   const before = await calls();
   await page.locator(`.key.${(await page.code())[0]}`).tap();
@@ -2317,6 +2322,49 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('cram') && (!p
   console.log(`ok  cram ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
+// 3m6. The belt of the grenade launcher: real thumbs fill links, two at a time, take one out by mistake and a banana on purpose, and let a hole go by.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('feed') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}feed-${w}x${h}`;
+  await page.play('beltlauncher');
+  // The test hands out the time here too. tests/feed.test.ts covers the clock.
+  await page.waitForFunction(() => window.belt?.feed, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const { feed } = window.belt, step = feed.step.bind(feed), wants = (f) => (f.next >= 0 && f.at(f.next) > 1.2 ? f.next : -1);
+    let ticks = 0, until = null;
+    const when = { up: (f) => f.time > 2.2, soon: (f) => f.time > window.since + 0.6, junk: (f) => f.links.some((l, i) => l.holds === 'junk' && f.at(i) > 1.5 && f.at(i) < 8), hole: (f) => f.gaps > 0, fast: (f) => f.gear === 2 && f.moved > 47, called: (f) => f.called > 1.2, told: (f) => f.ended && f.time > f.doneAt + 4.7, gone: (f) => f.over };
+    feed.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(feed); n++, ticks--) { if (window.help && wants(feed) >= 0 && (window.help !== 'grenades' || feed.links[wants(feed)].holds === null)) feed.tap(wants(feed)); seen.push(...step()); } if (until?.(feed)) ticks = 0; return seen; };
+    window.go = (what) => { window.since = feed.time; until = when[what]; ticks = 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const state = () => page.evaluate(() => { const { feed: f, depot } = window.belt; return { grenades: f.grenades, gaps: f.gaps, knocked: f.knocked, filled: f.filled, shown: [...document.querySelectorAll('.feeding .gauge i')].map((e) => +e.textContent), hint: document.querySelector('.feeding .advice').textContent, links: f.links.map((l, i) => ({ i, holds: l.holds, at: f.at(i), ...depot.spot(f, i) })).filter((l) => l.at > 0.5 && l.at < 10.5) }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
+  const tap = async (...on) => { await page.touch('touchStart', on.map((p, i) => [p.x, p.y, i])); await page.touch('touchEnd', []); await frames(); };
+  await go('up');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.feeding')).opacity === '1', null, { timeout: 60000 });
+  let s = await state(); assert.match(s.hint, /Tap the empty links/);
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.feeding ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { depot: g, feed } = window.belt, spots = Array.from({ length: 20 }, (_, k) => g.spot(feed, 0, 1.5 + k / 2 - feed.at(0)));
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', spots.some((p) => p.x < 14 || p.x > innerWidth - 4) && 'the belt does not fit', spots.some((p) => p.y < top.bottom || p.y > low.top) && 'the belt is behind something', Math.hypot(spots[0].x - spots[2].x, spots[0].y - spots[2].y) < 36 && 'the links are too small for a thumb', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.feeding .clock')).display === 'none') === feed.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []); await shot('start');
+  const empty = s.links.filter((l) => !l.holds); assert.ok(empty.length >= 2);
+  await tap(empty[0], { ...empty[1], x: empty[1].x + 9, y: empty[1].y + 7 }); s = await state(); assert.equal(s.filled, 2, 'two thumbs at once fill two links'); assert.equal(s.links.find((l) => l.i === empty[0].i).holds, 'grenade');
+  await go('soon'); s = await state(); await shot('filled'); await tap(s.links.find((l) => l.i === empty[0].i)); s = await state(); assert.equal(s.knocked, 1); assert.match(s.hint, /That one was fine/);
+  await tap({ x: w / 2, y: h * 0.7 }); assert.equal((await state()).knocked, 1, 'a tap next to the belt does nothing');
+  await page.evaluate(() => { window.help = 'grenades'; }); await go('junk'); s = await state(); const odd = s.links.find((l) => l.holds === 'junk'); await shot('junk'); await tap(odd); assert.equal((await state()).links.find((l) => l.i === odd.i).holds, null); await tap(odd); assert.equal((await state()).links.find((l) => l.i === odd.i).holds, 'grenade');
+  await page.evaluate(() => { window.help = false; }); await go('hole'); s = await state(); assert.equal(s.gaps, 1); assert.deepEqual(s.shown, [s.grenades, 1]); assert.match(s.hint, /A hole went in/); await shot('hole');
+  await page.evaluate(() => { window.help = 'all'; }); await go('fast'); await shot('fast'); await go('called'); await shot('lid'); await go('told'); await page.waitForSelector('.feeding .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.feeding .verdict').innerText();
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /11\d of 120 grenades, \d+ holes?/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  feed ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
 // 3n. The smoke desk: a real thumb rubs off the cobwebs and the dust, takes a wrong one down, puts it back, shakes one, and fires the smoke.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('stash') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}stash-${w}x${h}`;
@@ -2769,6 +2817,50 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
 }
 
 // 3m. The shop: what is shut stays shut, what you buy is paid for once, comes along on the next mission, is asked for first, and is still yours when the page is opened again.
+// 3l. What the ship lends: on the second mission one that nobody can buy yet, marked as free, asked for once, gone again after it, and the next one announced.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('loan') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true, plain, null, { slips: 0, mission: 2, open: 2, owned: ['eat'], done: 1 }), name = `${shots}loan-${w}x${h}`;
+  const cut = (sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => { const b = e.getBoundingClientRect(); return (b.left < -0.5 || b.right > innerWidth + 0.5 || b.top < -0.5 || b.bottom > innerHeight + 0.5 || e.scrollWidth > e.clientWidth + 1) && e.className + e.textContent; }).filter(Boolean), sel);
+  await wait(600);
+  assert.match(await page.locator('.sheet .loan').innerText(), /Free for one mission\s*M-102 Gunner FRV/);
+  assert.deepEqual(await cut('.sheet .card, .loan, .loan span, .aside button, .begin'), []);
+  await page.screenshot({ path: `${name}-menu.png` });
+  for (const [mission, id, then] of [[2, 'frv', /Incinerator FRV/], [3, 'incinerator', /Orbital Laser/], [4, 'laser', /free try is over\s*Buy your own from level 6/]]) {
+    if (mission === 2) await page.locator('.begin').tap();
+    else { await page.locator('.debrief .on').tap(); await page.locator('.launch button').tap(); }
+    await page.waitForFunction((id) => document.querySelector('.arrows') && window.shift.mission.loan === id && !window.shift.mission.progress && !document.querySelector('.launch'), id, { timeout: 20000 });
+    assert.equal(await page.locator('.tile .new').filter({ hasText: 'Free' }).count(), 1); assert.equal(await page.locator(`[data-id=${id}] .new`).innerText(), 'Free');
+    const asked = [];
+    if (mission === 2) { await page.reload(); await page.waitForSelector('#ftl.ready', { timeout: 30000 }); await page.locator('#ftl-go').tap(); await page.locator('.sheet.paused .go').tap({ timeout: 20000 }); await page.waitForSelector('.arrows'); } // before they have asked for it
+    for (let i = 0; i < 30 && !(await page.locator('.debrief').count()); i++) {
+      await page.waitForFunction(() => document.querySelector('.debrief') || (!document.querySelector('.crashed') && document.querySelector('.arrows') && !window.shift.homeward) || window.shift.pickup, null, { timeout: 30000 });
+      if (await page.evaluate(() => !!window.shift.pickup)) { await page.fetch(); await page.waitForSelector('.debrief', { timeout: 30000 }); break; }
+      if (await page.locator('.debrief').count()) break;
+      const now = await page.evaluate(() => window.shift.active.stratagemId); asked.push(now);
+      await page.evaluate((i) => { document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }); }, now); await wait(160);
+      if (now === id) {
+        if (id !== 'laser') assert.equal(await page.locator('.chip .who').innerText(), 'Ballgame68'); // he loves the horn
+        for (const a of await page.code()) await page.locator(`.key.${a}`).tap();
+        assert.match(await page.locator('.decoded span').innerText(), /A free try\./); assert.deepEqual(await cut('.decoded span, .decoded strong'), []);
+        await page.screenshot({ path: `${name}-${id}.png` });
+      }
+      await page.locator(`[data-id=${now}] .face`).tap(); await wait(200);
+    }
+    assert.equal(asked.filter((q) => q === id).length, 1, `mission ${mission}: ${asked}`);
+    await wait(500);
+    assert.match(await page.locator('.debrief .loan').innerText(), then);
+    assert.deepEqual(await cut('.card.debrief, .debrief .loan, .debrief .loan span, .debrief .on, .debrief .to-shop'), []);
+    await page.screenshot({ path: `${name}-after${mission}.png` });
+  }
+  await page.locator('.debrief .on').tap(); await page.locator('.launch button').tap();
+  await page.waitForFunction(() => document.querySelector('.arrows') && !window.shift.mission.loan && !window.shift.mission.progress && !document.querySelector('.launch'), null, { timeout: 20000 });
+  assert.equal(await page.locator('[data-id=frv], [data-id=incinerator], [data-id=laser]').count(), 0, 'a loan stays on the rack');
+  assert.deepEqual((await page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')))).owned, ['eat']);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  loan ${w}x${h}: two FRVs and the laser, each free for one mission, asked for once, and gone after it`);
+  await page.context().close();
+}
+
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, true, plain, null, { slips: 0, mission: 1, open: 1, owned: [] }), name = `${shots}shop-${w}x${h}`;
   const cut = (sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => { const b = e.getBoundingClientRect(); return (b.left < -0.5 || b.right > innerWidth + 0.5 || b.top < -0.5 || b.bottom > innerHeight + 0.5 || e.scrollWidth > e.clientWidth + 1) && `${e.className || e.tagName}: ${e.textContent.slice(0, 40)}`; }).filter(Boolean), sel);
@@ -2784,7 +2876,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   assert.equal(await page.locator('.buy').count(), 0, 'for sale without a slip');
   await page.screenshot({ path: `${name}-poor.png` });
   await page.locator('.shop .go').tap();
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, slips: 5000, open: 2, mission: 2 })); });
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, slips: 5000, open: 2, mission: 2, done: 9 })); });
   await page.reload(); await page.jump();
   await page.screenshot({ path: `${name}-rich.png` });
   assert.equal(await page.locator('[data-shop] i').innerText(), 'New', 'no word of what is for sale now');

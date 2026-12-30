@@ -44,6 +44,8 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
 
 /** The divers on the surface. Squad size is however many names are here (keep it above SHARED.calls). */
 export const SQUAD = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Argent', 'Fibi'];
+/** Everybody's favorites: nobody else ever asks for one of these. Whoever has just bought one, or gets it lent, has that diver in the squad (`muster` in squad.ts). */
+export const FAVORITES: Readonly<Record<string, string>> = { barrage380: 'Almo', beltlauncher: 'Almo', cluster: 'UncleBob', frv: 'Ballgame68', supplyfrv: 'Ballgame68', incinerator: 'Ballgame68' };
 
 /** How many of each diver there have been, before you came along. */
 export const COPIES: Record<string, number> = { Axeboy: 112, Almo: 23, UncleBob: 47, Ballgame68: 67, 'Firo-Argent': 6, Fibi: 31 };
@@ -589,6 +591,17 @@ export const CRAM: Record<DifficultyId, { seconds: number; flow: [number, number
 };
 
 /**
+ * The belt of the Belt-Fed Grenade Launcher runs past, and its holes have to be filled before the drum swallows them: seconds
+ * until all of it is in (Recruit has no clock: there the belt waits for whoever is late), how many links a second it does at
+ * first where nothing is timed, how many of the 60 links somebody has filled already, and how many have something else in them.
+ */
+export const FEED: Record<DifficultyId, { seconds: number; pace: number; done: number; junk: number }> = {
+  recruit: { seconds: Infinity, pace: 1.7, done: 14, junk: 3 },
+  standard: { seconds: 27, pace: 0, done: 12, junk: 4 },
+  veteran: { seconds: 22.5, pace: 0, done: 11, junk: 6 },
+};
+
+/**
  * A mission takes about 5 calls on every level (Scott, 2026-12-28), for decent work with gear that is a match, replacements included.
  * One perfect call takes the squad `push` of the way, and a right one that went badly still `least` of that.
  * Below a score of `poor` it costs them a diver. `unseen` is the score of a call that had nothing to play. `beat` is how long the bridge looks at what they have done
@@ -602,7 +615,7 @@ export const MISSION = { push: 0.31, least: 0.3, poor: 0.2, unseen: 0.8, beat: 3
 export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   hellbomb: [1.4, 10], barrage380: [1.3, 9], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
-  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8],
+  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], beltlauncher: [1.1, 9],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
   resupply: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], confetti: [0.8, 3], flyby: [0.8, 3],
 };

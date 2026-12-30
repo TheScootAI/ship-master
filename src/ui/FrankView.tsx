@@ -11,7 +11,7 @@ const GAIN = 1.5; // the Pelican moves further than the thumb, so you never run 
 const CHORES: Record<Chore, { name: string; doing: string; art: string }> = {
   tea: { name: 'Tea', doing: 'having a nice cup of Liber-tea', art: 'M5 9h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h2a2 2 0 0 1 0 5h-2M8 3c-1 1 1 2 0 3M12 3c-1 1 1 2 0 3' },
   fish: { name: 'Fish', doing: 'feeding Admiral Bubbles', art: 'M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-4v8zM7.5 11h.01' },
-  knit: { name: 'Knit', doing: 'knitting scarves for the squad', art: 'M6 3h7v13H6zM6 7h7M6 11h7M7 16v3M9.5 16v3M12 16v3M16 3l5 17M21 3l-5 17' },
+  view: { name: 'View', doing: 'admiring the view from space', art: 'M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zM4 16c4-4.5 12-4.5 16 0M8 8h.01M12.5 6.5h.01M16 9.5h.01' },
   song: { name: 'Anthem', doing: 'practicing the anthem', art: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 9 18zM19 16a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 19 16z' },
   nap: { name: 'Nap', doing: 'taking a nap', art: 'M4 5h7l-7 8h7M14 11h6l-6 8h6' },
 };
