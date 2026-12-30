@@ -19,7 +19,7 @@ const DIVERS = {
     frozen: ['They stopped! Free target practice, everybody!'], stuck: ['I can\'t move my legs! My legs!'],
     whosmoke: ['Who called in smoke? I can\'t see anything to shoot!'], notsmoke: ['That is not smoke! What is that?!'],
     biggun: ['A gun this big, all for me? Get behind it! Or don\'t!'],
-    gungood: ['One thousand rounds! I am not stopping until it does!'], gunlunch: ['Who put lunch in my gun? It works! Send more!'],
+    gungood: ['One thousand rounds! I am not stopping until it does!'],
   },
   almo: {
     call: ['Ship Master, we have a small situation down here!', 'Sending the code! Please be quick!', 'Whenever you\'re ready! Preferably now!'],
@@ -38,7 +38,7 @@ const DIVERS = {
     frozen: ['Oh! They all got really quiet.'], stuck: ['Um, I think I\'m a statue. Is that normal?'],
     whosmoke: ['Hey, who called in smoke? Is anybody there?'], notsmoke: ['Um, whatever that was, it wasn\'t smoke.'],
     biggun: ['Wow, that is a lot of gun. Is there a, um, manual?'],
-    gungood: ['Oh, wow. That is really loud. Um, what did you say?'], gunlunch: ['Um, I think my gun just threw its lunch at somebody.'],
+    gungood: ['Oh, wow. That is really loud. Um, what did you say?'],
   },
   unclebob: {
     call: ['Ship Master, it\'s Bob. I could use a hand.', 'More robots. Always more robots. Send it down!', 'My knees can\'t outrun these things. Hurry!'],
@@ -57,7 +57,7 @@ const DIVERS = {
     frozen: ['Well now. Finally, some robots who move at my speed.'], stuck: ['There goes my back again. Oh. No, that was you.'],
     whosmoke: ['Who called in smoke? Didn\'t know we had any.'], notsmoke: ['Smoke don\'t look like that where I come from.'],
     biggun: ['Now that\'s a proper gun. And I can lean on it.'],
-    gungood: ['Can\'t walk while it\'s firing. Suits my knees just fine.'], gunlunch: ['My gun just coughed up somebody\'s lunch. So I ate it.'],
+    gungood: ['Can\'t walk while it\'s firing. Suits my knees just fine.'],
   },
   ballgame: {
     call: ['Bottom of the ninth, Ship Master! I need that call!', 'Code coming in! Swing for the fences!', 'Bases are loaded with bots! Send it!'],
@@ -76,7 +76,7 @@ const DIVERS = {
     frozen: ['They\'re frozen at the plate! Strike \'em out!'], stuck: ['I\'m stuck on base! Somebody wave me home!'],
     whosmoke: ['Who called in smoke? I lost the ball in the fog!'], notsmoke: ['Ball four! That was way outside! And that ain\'t smoke!'],
     biggun: ['Now batting, the biggest gun on the field!'],
-    gungood: ['One thousand pitches, and every one a strike!'], gunlunch: ['Snacks in the stands! Somebody loaded the snack bar!'],
+    gungood: ['One thousand pitches, and every one a strike!'],
   },
   firo: {
     call: ['Firo-Argent, requesting assistance. Urgently.', 'Code sent. Clock\'s ticking.', 'I\'m surrounded. It\'s fine. Send it anyway.'],
@@ -95,7 +95,7 @@ const DIVERS = {
     frozen: ['Nobody move. Good. They listened.'], stuck: ['I can\'t move. I\'m not naming names, Ship Master.'],
     whosmoke: ['Who called in smoke? Nobody ever calls in smoke.'], notsmoke: ['I was promised smoke.'],
     biggun: ['Stationary. Good. Then they can come to me.'],
-    gungood: ['Forty seconds of noise. Then, finally, silence.'], gunlunch: ['Something edible just left the barrel. Very fast.'],
+    gungood: ['Forty seconds of noise. Then, finally, silence.'],
   },
   fibi: {
     call: ['Fibi here! It\'s loud, it\'s on fire, and I need that pod!', 'A dozen bots, one of me. Hardly fair on them. Send it!', 'Sending the code! I typed it with one hand!'],
@@ -114,7 +114,7 @@ const DIVERS = {
     frozen: ['Ooh, statues! My favorite kind of robot!'], stuck: ['I can\'t feel my legs! Or my gun! Is that my gun?'],
     whosmoke: ['Okay, who called in smoke? Was it you?'], notsmoke: ['Ooh! Not smoke! But I kind of like it!'],
     biggun: ['Oh, you beauty! Nobody move, I\'m about to redecorate!'],
-    gungood: ['Ooh, it spins! It spins! Nobody ask for it back!'], gunlunch: ['It shoots snacks, too? Best gun ever!'],
+    gungood: ['Ooh, it spins! It spins! Nobody ask for it back!'],
   },
 };
 /** The way home: `home` asks for the ride, and `beacon` says that the code is good. Up in the hangar nobody says a word. */
