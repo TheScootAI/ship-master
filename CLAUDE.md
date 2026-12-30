@@ -24,6 +24,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 30, 2026: Portable Hellbomb reuses the Supply Pack cart run: "I like it and want to reuse it a bit", then "Do portable hellbomb".
 - Dec 30, 2026: Maxigun: "Can do the same thing for the belt fed mini gun stratagem but with bullets". So it follows what Scott said about the grenade belt too.
 - Dec 30, 2026: the Maxigun's draft lines: "Get rid of the lunch line for this one". So nobody talks about lunch there; the grenade belt keeps its line, and the hot dog stays.
+- Dec 30, 2026: Gas Mortar Sentry: "Oh there is a gas mortar too. Add that one". The same catching game as the other two mortars.
 
 ## Commands
 

@@ -1052,6 +1052,8 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'shell-clonk': clang(150, 0, 0.34); clang(240, 0.2, 0.16); clang(260, 0.33, 0.08); rush(500, 70, 0, 0.22, 0.6); return tone(420, 250, 0.42, 0.3, 'triangle', 0.08); // everybody holds their breath
     case 'shell-bang': rush(1800, 40, 0, 1.3, 1); tone(92, 22, 0, 0.9, 'square', 0.46); clang(120, 0.02, 0.3); [0.5, 0.68, 0.79, 1.02].forEach((t, i) => clang(500 + i * 130, t, 0.05)); return tone(2900, 2850, 0.25, 1.1, 'sine', 0.02);
     case 'shell-zap': clang(170, 0, 0.2); rush(6500, 2600, 0, 0.3, 0.7); for (let t = 0.03; t < 1.4; t += 0.055 + 0.05 * Math.random()) { rush(7000, 3000, t, 0.035, 0.36); tone(110 + 60 * Math.random(), 95, t, 0.05, 'sawtooth', 0.15); } return tone(620, 760, 0.1, 1.2, 'sawtooth', 0.045);
+    case 'shell-gas': clang(165, 0, 0.24); rush(5200, 1500, 0.04, 1.5, 0.55); [0.35, 0.62, 0.95].forEach((t, i) => rush(900 - i * 120, 260, t, 0.1, 0.4)); return [0, 0.45, 0.9].forEach((t, i) => tone(i % 2 ? 330 : 294, i % 2 ? 262 : 370, 0.5 + t, 0.44, 'sine', 0.09)); // a hiss, some coughing, and the room goes round
+    case 'gas-gone': rush(500, 2400, 0, 0.45, 0.25); return tone(330, 494, 0.1, 0.22, 'triangle', 0.1); // fresh air
     case 'crew-up': return tone(280, 390, 0, 0.13, 'triangle', 0.08);
     case 'sheet-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
     case 'chief-leans': return [0, 0.5, 0.95].forEach((t, i) => tone(190 + i * 30, 230 + i * 40, t, 0.24, 'sawtooth', 0.045)); // the railing has an opinion

@@ -24,7 +24,7 @@ The Warp Pack (`src/scene/warppack.ts`) is our own model, shaped after the pictu
 
 `hmg-emplacement.svg`, `grenadier-battlement.svg` and `anti-tank-emplacement.svg` are drawn for this game after the stratagem icons of the E/MG-101, the E/GL-21 and the E/AT-12 in Helldivers 2. The guns themselves (`src/scene/emplacement.ts`) are our own models, shaped after those icons, and so is the folding wall with its launcher (`src/scene/yard.ts`), shaped after the pictures of the E/GL-21 on the Helldivers Wiki. Their design is by Arrowhead Game Studios. What the crew does with them is our own idea.
 
-`mortar-sentry.svg` and `ems-mortar-sentry.svg` are drawn for this game after the stratagem icons of the A/M-12 and the A/M-23 in Helldivers 2. The mortar in its pod (`src/scene/well.ts`) is our own model. Their design is by Arrowhead Game Studios. The broken lift and the sheet are our own idea.
+`mortar-sentry.svg`, `ems-mortar-sentry.svg` and `gas-mortar-sentry.svg` are the wiki's own icons of the A/M-12, the A/M-23 and the [A/GM-17](https://helldivers.wiki.gg/wiki/A/GM-17_Gas_Mortar_Sentry), traced by Dogo314. The mortar in its pod (`src/scene/well.ts`) is our own model. Their design is by Arrowhead Game Studios. The broken lift and the sheet are our own idea.
 
 `airburst-rocket-launcher.svg` is the wiki's own icon, traced by Dogo314. The missiles (`src/scene/rocketroom.ts`) are our own models, shaped after the pictures of the [RL-77 Airburst Rocket Launcher on the Helldivers Wiki](https://helldivers.wiki.gg/wiki/RL-77_Airburst_Rocket_Launcher). Their design is by Arrowhead Game Studios. How the grenades get in is our own idea.
 
