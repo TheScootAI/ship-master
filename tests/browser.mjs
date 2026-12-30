@@ -2322,7 +2322,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('cram') && (!p
   console.log(`ok  cram ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
-// 3m6. The belt of the grenade launcher: real thumbs fill links, two at a time, take one out by mistake, pull out a banana and a grenade without a top, and let a hole go by.
+// 3m6. The belt of the grenade launcher: real thumbs fill links, two at a time, take one out by mistake, take out a banana and a grenade without a top, and let a hole go by.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('feed') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}feed-${w}x${h}`;
   await page.play('beltlauncher');
@@ -2338,11 +2338,9 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('feed') && (!p
   });
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const go = async (what) => { await page.evaluate((a) => window.go(a), what); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
-  const state = () => page.evaluate(() => { const { feed: f, depot } = window.belt; return { grenades: f.grenades, gaps: f.gaps, bad: f.bad, gap: depot.gap, knocked: f.knocked, filled: f.filled, shown: [...document.querySelectorAll('.feeding .gauge i')].map((e) => +e.textContent), hint: document.querySelector('.feeding .advice').textContent, links: f.links.map((l, i) => ({ i, holds: l.holds, tugs: l.tugs, at: f.at(i), ...depot.spot(f, i) })).filter((l) => l.at > 0.5 && l.at < 10.5) }; });
+  const state = () => page.evaluate(() => { const { feed: f, depot } = window.belt; return { grenades: f.grenades, gaps: f.gaps, bad: f.bad, knocked: f.knocked, filled: f.filled, shown: [...document.querySelectorAll('.feeding .gauge i')].map((e) => +e.textContent), hint: document.querySelector('.feeding .advice').textContent, links: f.links.map((l, i) => ({ i, holds: l.holds, at: f.at(i), ...depot.spot(f, i) })).filter((l) => l.at > 0.5 && l.at < 10.5) }; });
   const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
   const link = async (i) => (await state()).links.find((l) => l.i === i);
-  /** Takes hold of it, and pulls it away from the belt. */
-  const pull = async (p, far = 1) => { await page.touch('touchStart', [[p.x, p.y, 0]]); for (let k = 1; k <= 5; k++) await page.touch('touchMove', [[p.x, p.y - (s.gap * far * k) / 5, 0]]); await page.touch('touchEnd', []); await frames(); };
   const tap = async (...on) => { await page.touch('touchStart', on.map((p, i) => [p.x, p.y, i])); await page.touch('touchEnd', []); await frames(); };
   await go('up');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.feeding')).opacity === '1', null, { timeout: 60000 });
@@ -2357,9 +2355,8 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('feed') && (!p
   await go('soon'); s = await state(); await shot('filled'); await tap(s.links.find((l) => l.i === empty[0].i)); s = await state(); assert.equal(s.knocked, 1); assert.match(s.hint, /That one was fine/);
   await tap({ x: w / 2, y: h * 0.7 }); assert.equal((await state()).knocked, 1, 'a tap next to the belt does nothing');
   await page.evaluate(() => { window.help = 'junk'; }); await go('junk'); s = await state(); const odd = s.links.find((l) => l.holds === 'junk'); await shot('junk');
-  await pull(odd, 0.3); assert.equal((await link(odd.i)).tugs, 1, 'a small move is only the first tug'); assert.match((await state()).hint, /Pull again/); await shot('tug');
-  await pull(odd); assert.equal((await link(odd.i)).tugs, 3, 'a long pull is two tugs'); await tap(odd); assert.equal((await link(odd.i)).holds, null); await tap(odd); assert.equal((await link(odd.i)).holds, 'grenade');
-  await page.evaluate(() => { window.help = 'dud'; }); await go('dud'); s = await state(); const topless = s.links.find((l) => l.holds === 'dud'); await shot('dud'); await pull(topless); assert.equal((await link(topless.i)).holds, null, 'one long pull takes it out'); await tap(topless); assert.equal((await link(topless.i)).holds, 'grenade'); assert.equal((await state()).knocked, 1);
+  assert.match(s.hint, /Tap it out/); await tap(odd); assert.equal((await link(odd.i)).holds, null, 'one tap takes it out'); await shot('out'); await tap(odd); assert.equal((await link(odd.i)).holds, 'grenade');
+  await page.evaluate(() => { window.help = 'dud'; }); await go('dud'); s = await state(); const topless = s.links.find((l) => l.holds === 'dud'); await shot('dud'); await tap(topless); assert.equal((await link(topless.i)).holds, null, 'one tap takes it out'); await tap(topless); assert.equal((await link(topless.i)).holds, 'grenade'); assert.equal((await state()).knocked, 1);
   await page.evaluate(() => { window.help = false; }); await go('hole'); s = await state(); assert.equal(s.gaps, 1); assert.deepEqual(s.shown, [s.grenades, s.bad]); assert.match(s.hint, /A hole went in/); await shot('hole');
   await page.evaluate(() => { window.help = 'all'; }); await go('fast'); await shot('fast'); await go('called'); await shot('lid'); await go('told'); await page.waitForSelector('.feeding .verdict', { timeout: 60000 }); await shot('end');
   const verdict = await page.locator('.feeding .verdict').innerText();
