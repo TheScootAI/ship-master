@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { abs, float, max, mix, smoothstep, uniform, uv, vec3 } from 'three/tsl';
-import { CHIEF, POD, SHEET_UP, THROWERS, type CatchRun, type Thing } from '../game/catch';
+import { ABREAST, CHIEF, POD, SHEET_UP, SHELVES, THROWERS, type CatchRun, type Thing } from '../game/catch';
 import type { MortarKind } from '../game/config';
 import type { Point } from '../game/parts';
 import { Rng } from '../game/rng';
@@ -24,7 +24,7 @@ const ENDS = 0.94; // from the middle of the sheet to whoever holds it
 const POD_Z = -0.75, HOLE = 0.78;
 const HAIR = [0x5a3a20, 0x17120f, 0x7a3b1d, 0x2c2622, 0xb9b4a8];
 const ACROSS = 14, DEEP = 10; // the sheet, in squares
-const SLOTS = 16;
+const SLOTS = ABREAST * SHELVES, SHELF = 0.275;
 
 interface One { body: T.Group; person: Person; face: Face; phase: number }
 
@@ -42,7 +42,7 @@ export class Well {
   private odds: T.Mesh[];
   private sheet: T.Mesh; private hands = Array.from({ length: 4 }, () => new T.Vector3());
   private marks: { mesh: T.Mesh; near: { value: number }; bad: { value: number } }[] = [];
-  private pod = new T.Group(); private shutter: T.Mesh; private funnel: T.Mesh; private rack: T.InstancedMesh; private ready = uniform(0);
+  private pod = new T.Group(); private shutter: T.Mesh; private funnel: T.Mesh; private rack: T.InstancedMesh; private lids: T.Mesh[]; private ready = uniform(0);
   private tails!: Record<MortarKind, T.BufferGeometry>;
   private shaft = new Shaft(HOLE, this.kit);
   private flash = new T.PointLight(0xffa040, 0, 14, 1.4);
@@ -83,7 +83,7 @@ export class Well {
 
     this.sheet = this.makeSheet();
     for (let i = 0; i < 6; i++) this.marks.push(this.makeMark());
-    ({ shutter: this.shutter, funnel: this.funnel, rack: this.rack } = this.makePod());
+    ({ shutter: this.shutter, funnel: this.funnel, rack: this.rack, lids: this.lids } = this.makePod());
     this.shaft.group.position.set(POD.x, 0.004, POD_Z); scene.add(this.shaft.group);
     const r = new Rng(5); this.bolts = Array.from({ length: 5 }, () => new Bolt(r)); for (const b of this.bolts) scene.add(b.group);
     this.bits = new Bits(new T.BoxGeometry(0.12, 0.05, 0.08), new T.MeshStandardMaterial({ color: 0x2b2d2c, roughness: 0.8, metalness: 0.4 }), 40, (o, b) => o.rotation.set(b.spin * b.age, b.x * 7, b.spin * b.age * 0.7));
@@ -130,13 +130,13 @@ export class Well {
     return { mesh, near, bad };
   }
 
-  private makePod(): { shutter: T.Mesh; funnel: T.Mesh; rack: T.InstancedMesh } {
+  private makePod(): { shutter: T.Mesh; funnel: T.Mesh; rack: T.InstancedMesh; lids: T.Mesh[] } {
     const { pod } = this, b = new Batch(), eight = (r: number, y: number, h: number, r2 = r) => bare(new T.CylinderGeometry(r2, r, h, 8).rotateY(Math.PI / 8)).translate(0, y + h / 2, 0), add = (g: T.BufferGeometry, to: T.Object3D = pod) => { const m = new T.Mesh(g, this.coat); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
     // A pod with its side open: the magazine in front, and the mortar folded up behind it.
     b.add({ hex: 0x3a4145, rough: 0.5, metal: 0.4 }, eight(0.62, 0.02, 0.3, 0.7), eight(0.7, 0.32, 0.12), eight(0.66, 1.62, 0.16, 0.56)); b.add({ hex: 0x252b2e, rough: 0.6, metal: 0.4 }, eight(0.6, 0.44, 1.18), block(0, 1.02, 0.5, 0.9, 1.2, 0.2, 0.02));
     b.add({ hex: 0x4f9a3a, rough: 0.5, metal: 0.1 }, block(-0.5, 1.02, 0.55, 0.09, 1.24, 0.2, 0.015), block(0.5, 1.02, 0.55, 0.09, 1.24, 0.2, 0.015), block(0, 1.62, 0.56, 1.09, 0.09, 0.2, 0.015), block(0, 0.42, 0.56, 1.09, 0.09, 0.2, 0.015));
     b.add({ hex: 0xe0b21c, rough: 0.5, metal: 0.1 }, eight(0.712, 0.36, 0.035)); b.add({ hex: 0x0b0d0e, rough: 0.9 }, block(0, 1.02, 0.602, 0.9, 1.1, 0.01, 0));
-    b.add({ hex: 0x59636a, rough: 0.45, metal: 0.5 }, ...[1, 2, 3].map((i) => block(0, 0.47 + i * 0.275, 0.63, 0.9, 0.022, 0.06, 0.003)));
+    b.add({ hex: 0x59636a, rough: 0.45, metal: 0.5 }, ...[1, 2, 3].map((i) => block(0, 0.47 + i * SHELF, 0.63, 0.9, 0.022, 0.06, 0.003)));
     const tube = (x: number) => drum([[0.13, 0], [0.13, 0.85], [0.16, 0.87], [0.16, 0.97], [0.115, 0.97], [0.11, 0.4]], 22).rotateZ(-0.09).translate(x, 1.75, -0.52);
     b.add({ hex: 0x454d50, rough: 0.4, metal: 0.6 }, tube(0.1), tube(0.44)); b.add({ hex: 0x2a3033, rough: 0.6, metal: 0.4 }, block(0.27, 1.86, -0.5, 0.78, 0.24, 0.32, 0.04)); b.add({ hex: 0xe0b21c, rough: 0.5 }, ...[0.1, 0.44].map((x) => drum([[0.134, 0], [0.137, 0.01], [0.137, 0.06], [0.134, 0.07]], 22).translate(0, 0.62, 0).rotateZ(-0.09).translate(x, 1.75, -0.52)));
     add(b.build());
@@ -144,13 +144,18 @@ export class Well {
     const funnel = add(f.build()); funnel.position.set(0, 1.78, 0.24);
     const s = new Batch(); s.add({ hex: 0x4f9a3a, tile: 'ribs', rough: 0.5, metal: 0.2, scale: 0.35 }, block(0, 0, 0, 0.94, 1.12, 0.03, 0.004)); s.add({ hex: 0xe0b21c, rough: 0.5 }, block(0, 0.1, 0.02, 0.5, 0.05, 0.02, 0.003), block(0, -0.54, 0.015, 0.94, 0.05, 0.03, 0.004));
     const shutter = add(s.build());
+    // Shelves nobody needs this time are behind a plate, so the pod looks full when it is.
+    const lids = Array.from({ length: SHELVES }, (_, n) => {
+      const h = n * SHELF, l = new Batch(); if (n) { l.add({ hex: 0x4f9a3a, rough: 0.5, metal: 0.15 }, block(0, 1.575 - h / 2, 0.715, 0.93, h, 0.02, 0.004)); l.add({ hex: 0xe0b21c, tile: 'hazard', rough: 0.5, scale: 0.25 }, block(0, 1.6 - h, 0.72, 0.93, 0.05, 0.025, 0.004)); l.add({ hex: 0x2f6424, rough: 0.6, metal: 0.2 }, block(0, 1.6 - h / 2, 0.722, 0.62, h - 0.15, 0.012, 0.004)); }
+      const m = n ? add(l.build()) : new T.Mesh(); m.visible = false; return m;
+    });
     // What is in it so far: their tails, in rows of four.
     const tails = (hex: number, ring: number) => { const round = new Batch(); round.add({ hex, rough: 0.4, metal: 0.2 }, bare(new T.CylinderGeometry(0.096, 0.096, 0.1, 20).rotateX(Math.PI / 2))); round.add({ hex: ring, glow: 0.5 }, bare(new T.TorusGeometry(0.088, 0.012, 6, 22)).translate(0, 0, 0.05)); round.add({ hex: 0xd8dcd6, rough: 0.3, metal: 0.8 }, bare(new T.CylinderGeometry(0.03, 0.03, 0.05, 10).rotateX(Math.PI / 2)).translate(0, 0, 0.05), block(0, 0, 0.05, 0.15, 0.012, 0.03, 0), block(0, 0, 0.05, 0.012, 0.15, 0.03, 0)); return round.build(); };
     this.tails = { mortar: tails(0x9a9a55, 0xf0c020), emsmortar: tails(0xaeb9c4, 0x3fb8ff) };
     const rack = new T.InstancedMesh(this.tails.mortar, this.coat, SLOTS); rack.count = 0; rack.frustumCulled = false; pod.add(rack);
     const lamp = new T.MeshBasicNodeMaterial(); lamp.colorNode = mix(vec3(1.6, 0.6, 0.08), vec3(0.3, 2.6, 0.4), this.ready); const l = new T.Mesh(mergeLamps(), lamp); pod.add(l);
     pod.position.set(POD.x, 0, POD_Z); this.scene.add(pod);
-    return { shutter, funnel, rack };
+    return { shutter, funnel, rack, lids };
   }
 
   private buildRoom(): void {
@@ -213,7 +218,7 @@ export class Well {
     if (!this.lettered) this.letter();
     const t = run.time;
     if (run !== this.run) {
-      this.run = run; this.rack.geometry = this.tails[run.what]; this.last = t; this.done.clear(); this.jolt = this.popped = 0; this.puffs.clear(); this.bits.clear(); this.sparks.clear(); this.flash.intensity = 0; this.black = false;
+      this.run = run; this.rack.geometry = this.tails[run.what]; this.lids.forEach((l, i) => { l.visible = i > 0 && i === SHELVES - run.shelves; }); this.last = t; this.done.clear(); this.jolt = this.popped = 0; this.puffs.clear(); this.bits.clear(); this.sparks.clear(); this.flash.intensity = 0; this.black = false;
       for (const o of [...this.shells.mortar, ...this.shells.emsmortar, ...this.odds]) o.visible = false;
       for (const b of this.bolts) b.stop(); for (const c of this.catchers) c.person.soot(false); this.boss.person.soot(false);
     }
@@ -239,7 +244,7 @@ export class Well {
     this.shutter.position.set(0, 1.02 + 1.12 * (1 - shut) * 0.5, 0.75); this.shutter.scale.y = Math.max(0.02, shut); this.shutter.visible = shut > 0.02;
     const folds = smooth(0.7, 1.2, run.called); this.funnel.scale.set(1 - 0.45 * folds, 1 - 0.8 * folds, 1 - 0.45 * folds);
     rack.count = Math.min(SLOTS, run.shells);
-    for (let i = 0; i < rack.count; i++) { const fresh = i === rack.count - 1 && last?.kind === 'shell' ? Math.max(0, 1 - since / 0.25) : 0; rack.setMatrixAt(i, m.makeTranslation(-0.33 + (i % 4) * 0.22, 0.585 + Math.floor(i / 4) * 0.275 + 0.3 * fresh * fresh, 0.64)); }
+    for (let i = 0; i < rack.count; i++) { const fresh = i === rack.count - 1 && last?.kind === 'shell' ? Math.max(0, 1 - since / 0.25) : 0; rack.setMatrixAt(i, m.makeTranslation(-0.33 + (i % ABREAST) * 0.22, 0.585 + Math.floor(i / ABREAST) * SHELF + 0.3 * fresh * fresh, 0.64)); }
     rack.instanceMatrix.needsUpdate = true;
     if (last && since < 0.2 && this.once(`in${last.id}`)) for (let i = 0; i < 9; i++) this.sparks.add({ x: POD.x + (chance(i) - 0.5) * 0.7, y: POD.up, z: POD_Z + 0.2, vx: (chance(i + 3) - 0.5) * 2, vy: 1.2 + 2 * chance(i + 5), vz: chance(i + 8), life: 0.5 + 0.3 * chance(i), size: 1 });
   }
