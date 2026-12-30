@@ -86,11 +86,12 @@ const scarf = (hue: T.Node<'vec3'>): T.Material => {
   return m;
 };
 
-export type HelmetKind = 'classic' | 'brim' | 'ace';
+export type HelmetKind = 'classic' | 'brim' | 'ace' | 'kodiak';
 export interface Outfit { plate: number; second: number; trim: number; suit: number; helmet: HelmetKind; visor: [number, number, number]; /** What they carry on the chest. */ rig: 'pouches' | 'shells' | 'plain'; /** Round ones, stacked ones, or a big one on the left. */ pads: 'round' | 'stacked' | 'guard'; /** Plates on the legs, or just trousers with pockets. */ legs: 'plates' | 'cloth'; coat?: boolean; crest?: boolean; size?: number }
+const KODIAK_RED: [number, number, number] = [1.7, 0.13, 0.05];
 /** What everybody wears. The cape has the color of their place in the squad. */
 export const OUTFITS: Record<string, Outfit> = {
-  Axeboy: { plate: 0x24282a, second: 0x3b3f40, trim: 0xe3b21c, suit: 0x17191a, helmet: 'classic', visor: [1.5, 0.75, 0.12], rig: 'pouches', pads: 'round', legs: 'plates' },
+  Axeboy: { plate: 0x24282a, second: 0x3b3f40, trim: 0xe3b21c, suit: 0x17191a, helmet: 'kodiak', visor: KODIAK_RED, rig: 'pouches', pads: 'round', legs: 'plates' },
   Almo: { plate: 0xb3ac9a, second: 0x9aa0a0, trim: 0x4678b8, suit: 0x1c2023, helmet: 'brim', visor: [1.5, 0.12, 0.08], rig: 'plain', pads: 'stacked', legs: 'plates' },
   UncleBob: { plate: 0x5f6644, second: 0x44472f, trim: 0xc7a44a, suit: 0x24231c, helmet: 'brim', visor: [1.2, 0.5, 0.1], rig: 'shells', pads: 'round', legs: 'cloth', coat: true, size: 1.02 },
   Ballgame68: { plate: 0x55646f, second: 0x2c343a, trim: 0xd9dcd8, suit: 0x16181b, helmet: 'classic', visor: [0.15, 0.7, 1.5], rig: 'shells', pads: 'guard', legs: 'plates' },
@@ -119,7 +120,8 @@ function helmetParts(kind: HelmetKind, o: Outfit, b: Batch, glass: Batch): void 
   const both = (f: (s: number) => T.BufferGeometry[]) => [...f(1), ...f(-1)], span = (s: number, a: number, c: number): [number, number] => (s > 0 ? [a, c] : [-c, -a]);
   const ear = (s: number, r: number) => [place(pin(r, 0.022, r * 0.92, 28), s * 0.112, 0.128, -0.004, 0, 0, -s * Math.PI / 2)];
   b.add(BLACK, FACE.tube(0.0, 0.05, 4, 32, -0.003)); // the neck goes in here
-  if (kind === 'classic') {
+  if (kind === 'kodiak') kodiakParts(b, glass);
+  else if (kind === 'classic') {
     b.add(own, FACE.tube(0.03, 0.284, 22, 44));
     b.add(BLACK, FACE.plate(0.104, 0.179, -1.32, 1.32, 0.0025, { n: 4, m: 20, soft: 0.002 })); // what the visor sits in
     glass.add(shine, FACE.plate((k) => 0.112 + 0.01 * Math.abs(k * 2 - 1) ** 2, 0.171, -1.22, 1.22, 0.007, { n: 6, m: 26, soft: 0.003 }));
@@ -148,6 +150,65 @@ function helmetParts(kind: HelmetKind, o: Outfit, b: Batch, glass: Batch): void 
     b.add(BLACK, ...both((s) => [FACE.plate(0.022, 0.034, ...span(s, 0.12, 0.4), 0.0185, { n: 1, m: 3, soft: 0.001 })]));
     b.add(second, FACE.plate(0.225, 0.28, -0.42, 0.42, 0.007, { n: 6, m: 7 }), FACE.plate(0.08, 0.28, Math.PI - 0.5, Math.PI + 0.5, 0.01, { n: 8, m: 7 }), ...both((s) => ear(s, 0.046)));
     b.add(trim, ...both((s) => [place(box(0.012, 0.075, 0.03, 0.004), s * 0.121, 0.15, -0.012, -0.35), place(pin(0.014, 0.028, 0.014, 18), s * 0.112, 0.122, 0.004, 0, 0, -s * Math.PI / 2)]));
+  }
+}
+
+// The CW-22 Kodiak, which Axeboy never takes off. After the picture on the Helldivers Wiki: a gray steel shell with a
+// thick peak that has a notch in it, cloth over the crown, a red visor, a dark mask, and guards that stand out beside the jaw.
+const SHELL = new Form([[0.05, 0.108, 0.1, 0.128, 2.5], [0.09, 0.116, 0.112, 0.137, 2.5], [0.15, 0.12, 0.122, 0.142, 2.4], [0.2, 0.119, 0.122, 0.141, 2.4], [0.25, 0.102, 0.105, 0.121, 2.3], [0.28, 0.074, 0.077, 0.088, 2.1], [0.297, 0.042, 0.044, 0.05, 2], [0.3035, 0.018, 0.019, 0.021, 2], [0.305, 0.001, 0.001, 0.001, 2]]);
+const PEAK = new Form([[0.165, 0.134, 0.184, 0.15, 2.5], [0.19, 0.131, 0.168, 0.15, 2.5], [0.22, 0.124, 0.144, 0.145, 2.4], [0.25, 0.11, 0.123, 0.128, 2.3], [0.28, 0.085, 0.1, 0.1, 2.2]]);
+const GUARD = new Form([[0.012, 0.106, 0.112, 0.112, 2.6], [0.04, 0.132, 0.126, 0.132, 2.7], [0.078, 0.152, 0.13, 0.15, 2.8], [0.115, 0.136, 0.128, 0.146, 2.6], [0.15, 0.122, 0.122, 0.142, 2.4]]);
+function kodiakParts(b: Batch, glass: Batch): void {
+  const gray: Coat = { hex: 0x9a9d9e, rough: 0.4, metal: 0.4, scale: 0.35, worn: 0 }, mask: Coat = { hex: 0x666c6f, rough: 0.42, metal: 0.3, scale: 0.35, worn: 0.25 }, deep: Coat = { hex: 0x44494c, rough: 0.5, metal: 0.3, scale: 0.35, worn: 0.25 }, yellow: Coat = { hex: 0xd2bd35, rough: 0.5, metal: 0.1, scale: 0.35 }, wool: Coat = { hex: 0x4a4b4a, rough: 0.92, metal: 0, tile: 'cloth', scale: 0.08 };
+  const both = (f: (s: number) => T.BufferGeometry[]) => [...f(1), ...f(-1)], ramp = (a: number, c: number, v: number) => { const k = Math.max(0, Math.min(1, (v - a) / (c - a))); return k * k * (3 - 2 * k); };
+  /** Between two angles on side `s`, that can change on the way up. */
+  const flank = (s: number, a: Edge, c: Edge): [Edge, Edge] => (s > 0 ? [a, c] : [(k) => -edge(c, k), (k) => -edge(a, k)]);
+  const stud = (f: Form, y: number, a: number, lift: number, r: number, long = 0.006) => { const [x, , z] = f.point(y, a, lift); return place(pin(r, long, r * 0.85, 14), x, y, z, Math.PI / 2, a); };
+  // The shell: closed on top, and open in front below the peak. Its front edge leans back on the way down.
+  const front = (k: number) => 1.44 - 0.42 * k;
+  b.add(gray, SHELL.tube(0.174, 0.305, 18, 56, 0.003), SHELL.plate(0.056, 0.186, front, (k) => TAU - front(k), 0.003, { n: 9, m: 56, soft: 0.0004, under: -0.012 }));
+  b.add(gray, place(pin(0.006, 0.0012), 0, 0.3046, 0)); b.add(deep, stud(SHELL, 0.134, Math.PI, 0.006, 0.034, 0.014)); b.add(STEEL, stud(SHELL, 0.134, Math.PI, 0.013, 0.022, 0.006)); b.add(BLACK, stud(SHELL, 0.134, Math.PI, 0.016, 0.011, 0.004)); // the port that nobody talks about
+  b.add(wool, SHELL.plate(0.2, 0.3035, -0.78, 0.78, 0.006, { n: 11, m: 14, soft: 0.002 }));
+  const over = [0.225, 0.25, 0.272, 0.288], strap = [...over.map((y) => SHELL.point(y, 0.98 + (y - 0.225) * 6, 0.006)), [0, 0.307, -0.012], ...[...over].reverse().map((y) => SHELL.point(y, -0.98 - (y - 0.225) * 6, 0.006))];
+  { const g = new T.TubeGeometry(new T.CatmullRomCurve3(strap.map(([x, y, z]) => new T.Vector3(x, y, z))), 48, 0.0042, 7); g.deleteAttribute('uv'); b.add(BLACK, g); }
+  // The peak: high on both sides, low in the middle, and far out in front.
+  const top = (k: number) => { const u = Math.abs(k * 2 - 1); return 0.229 + 0.033 * ramp(0.2, 0.34, u) - 0.058 * ramp(0.52, 1, u); };
+  b.add(gray, PEAK.plate((k) => 0.172 + 0.007 * Math.abs(k * 2 - 1) ** 2, top, -1.5, 1.5, 0.002, { n: 9, m: 54, soft: 0.005, under: -0.05 }));
+  b.add(BLACK, ...both((s) => [stud(PEAK, 0.196, s * 1.4, 0.003, 0.005), stud(SHELL, 0.136, s * 1.36, 0.005, 0.0055), stud(SHELL, 0.098, s * 1.62, 0.005, 0.0055), SHELL.plate(0.166, 0.196, ...flank(s, (k) => 1.66 - 0.1 * k, (k) => 1.8 - 0.1 * k), 0.007, { n: 2, m: 2, soft: 0.002 })]));
+  // The visor, in a dark frame. The nose of the mask stands in the middle of it.
+  const low = (k: number) => { const u = Math.abs(k * 2 - 1); return 0.139 + 0.012 * ramp(0.24, 0.1, u) + 0.016 * ramp(0.72, 1, u); };
+  b.add(BLACK, FACE.tube(0, 0.2, 9, 40, 0.004), FACE.plate((k) => low(k) - 0.007, 0.192, -1.2, 1.2, 0.007, { n: 3, m: 30, soft: 0.002 }));
+  glass.add({ hex: 0xffffff }, FACE.plate(low, 0.188, -1.12, 1.12, 0.0105, { n: 5, m: 34, soft: 0.003 }));
+  // The mask: cheeks, a snout that gets wider on the way down, a filter in it, and a clasp under that.
+  b.add(mask, ...both((s) => [FACE.plate((k) => 0.014 + 0.01 * (s > 0 ? k : 1 - k), (k) => low(0.5 + s * (0.13 + 0.4 * (s > 0 ? k : 1 - k))) - 0.005, ...flank(s, 0.2, (k) => 1.5 - 0.42 * k), 0.013, { n: 7, m: 12, soft: 0.004 }), FACE.plate(0.052, 0.112, ...flank(s, (k) => 0.74 - 0.14 * k, (k) => 1.36 - 0.14 * k), 0.018, { n: 4, m: 5, soft: 0.004 })]));
+  b.add(yellow, ...both((s) => [SHELL.plate(0.074, 0.152, ...flank(s, (k) => 1.3 - 0.3 * k, (k) => 1.375 - 0.3 * k), 0.007, { n: 6, m: 1, soft: 0.001, under: -0.02 }), FACE.plate((k) => low(0.5 + s * (0.27 + 0.23 * (s > 0 ? k : 1 - k))) - 0.0125, (k) => low(0.5 + s * (0.27 + 0.23 * (s > 0 ? k : 1 - k))) - 0.004, ...flank(s, 0.6, 1.1), 0.0155, { n: 1, m: 8, soft: 0.001 })]));
+  b.add(mask, FACE.plate(0.004, 0.151, (k) => -0.62 + 0.42 * k ** 0.8, (k) => 0.62 - 0.42 * k ** 0.8, 0.032, { n: 10, m: 10, soft: 0.009 }));
+  b.add(BLACK, ...both((s) => [FACE.plate(0.082, 0.09, ...flank(s, 0.62, 0.8), 0.0195, { n: 1, m: 2, soft: 0.001 }), FACE.plate(0.116, 0.121, ...flank(s, 0.68, 0.86), 0.0145, { n: 1, m: 2, soft: 0.001 })]));
+  b.add(deep, FACE.plate(0.008, 0.076, (k) => -0.29 + 0.07 * k, (k) => 0.29 - 0.07 * k, 0.0355, { n: 5, m: 5, soft: 0.003 }));
+  b.add(BLACK, ...both((s) => [FACE.plate(0.043, 0.07, ...flank(s, 0.055, 0.115), 0.0368, { n: 2, m: 1, soft: 0.0005 })]));
+  b.add({ ...STEEL, hex: 0x7f8587 }, FACE.plate(0.012, 0.04, (k) => -0.21 + 0.06 * k, (k) => 0.21 - 0.06 * k, 0.043, { n: 3, m: 5, soft: 0.004 })); b.add(BLACK, FACE.plate(0.011, 0.027, -0.075, 0.075, 0.0445, { n: 2, m: 3, soft: 0.002 }));
+  // The guards: gray above, dark below with holes in them, and a grille in front. The back stays free for the port.
+  b.add(gray, ...both((s) => [GUARD.plate((k) => 0.066 + 0.016 * (s > 0 ? k : 1 - k), 0.146, ...flank(s, (k) => 1.5 - 0.02 * k, (k) => 2.55 - 0.1 * k), 0.004, { n: 6, m: 14, soft: 0.004, under: -0.02 })]));
+  b.add(mask, ...both((s) => [GUARD.plate(0.018, 0.078, ...flank(s, 1.14, 2.48), 0, { n: 6, m: 16, soft: 0.004, under: -0.03 })]));
+  b.add(BLACK, ...both((s) => [GUARD.plate(0.03, 0.07, ...flank(s, 1.24, 1.5), 0.0015, { n: 3, m: 3, soft: 0.001 }), GUARD.plate(0.03, 0.062, ...flank(s, 1.66, 1.92), 0.0015, { n: 3, m: 3, soft: 0.001 }), GUARD.plate(0.032, 0.062, ...flank(s, 2.02, 2.3), 0.0015, { n: 3, m: 3, soft: 0.001 })]));
+  b.add(deep, ...both((s) => [0, 1, 2, 3].map((i) => GUARD.plate(0.034 + i * 0.009, 0.0385 + i * 0.009, ...flank(s, 1.27, 1.47), 0.003, { n: 1, m: 2, soft: 0.0005 }))));
+}
+let kept: { steel: T.BufferGeometry; glass: T.BufferGeometry } | null = null;
+/** The same helmet by itself, for the places where Axeboy has another body. Same measures as here: the neck at zero, 0.3 high, facing +z. */
+export function kodiak(): T.Group {
+  kept ??= (() => { const b = new Batch(), g = new Batch(); kodiakParts(b, g); return { steel: b.build(), glass: g.build() }; })();
+  const all = new T.Group(); for (const [g, m] of [[kept.steel, coating(false)], [kept.glass, mirrored(KODIAK_RED)]] as const) { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; all.add(o); }
+  return all;
+}
+/** How big it is and how high it sits on `caped` and on `soldier`. */
+export const ON_CAPED = [1.12, -0.03] as const, ON_SOLDIER = [1.12, -0.04] as const;
+/** One Kodiak for a squad that looks alike: it goes on the head of whoever is Axeboy, and everybody else keeps their own. */
+export class Favorite {
+  private top = kodiak();
+  constructor(private heads: T.Object3D[], scale: number, y: number) { this.top.rotation.y = Math.PI; this.top.scale.setScalar(scale); this.top.position.y = y; this.wear(['Axeboy']); }
+  wear(squad: readonly string[]): void {
+    const who = squad.indexOf('Axeboy'), { top } = this; top.removeFromParent();
+    this.heads.forEach((h, i) => { for (const o of h.children) o.visible = i !== who; }); top.visible = who >= 0; this.heads[Math.max(0, who)].add(top); // it stays in the place, so that it is cleared away with it
   }
 }
 
@@ -208,6 +269,17 @@ export function gauntlet(b: Batch, trim: Coat): void {
   b.add(leather, place(box(0.066, 0.016, 0.076, 0.007), 0.002, 0.0, 0)); b.add(guard, place(box(0.006, 0.013, 0.02, 0.002), 0.0355, 0.0, -0.008));
 }
 
+/** Mirrored glass with a light behind it. */
+function mirrored([r, g, b]: [number, number, number]): T.Material {
+  const m = new T.MeshStandardNodeMaterial({ roughness: 0.08, metalness: 1 }), slant = float(1).sub(normalView.dot(positionViewDirection).clamp(0, 1));
+  const own = uniform(new T.Vector3(r, g, b));
+  m.colorNode = own.mul(0.32).add(0.05);
+  // What stands around them: a bright strip over their heads, and the light of the floor.
+  const up = reflectVector.y, strip = smoothstep(0.42, 0.52, up).mul(smoothstep(0.72, 0.6, up)), low = smoothstep(-0.25, -0.6, up);
+  m.emissiveNode = own.mul(slant.pow(2).mul(0.35).add(0.05)).add(vec3(1, 0.85, 0.62).mul(strip.mul(0.5))).add(vec3(0.75, 0.85, 1).mul(low.mul(0.16)));
+  return m;
+}
+
 /** One diver. */
 export class Trooper {
   readonly body = new T.Group();
@@ -227,7 +299,7 @@ export class Trooper {
 
   constructor(name: string, wind: T.Node<'float'>, gust: T.Node<'float'>, seed = 0) {
     const o = OUTFITS[name] ?? OUTFITS.Axeboy; this.size = o.size ?? 1;
-    const coat = this.sooty(seed), glass = this.visor(o.visor);
+    const coat = this.sooty(seed), glass = mirrored(o.visor);
     const own: Coat = { hex: o.plate, rough: 0.4, metal: 0.35, scale: 0.4 }, second: Coat = { hex: o.second, rough: 0.46, metal: 0.4, scale: 0.4 }, trim: Coat = { hex: o.trim, rough: 0.5, metal: 0.2, scale: 0.4 }, suit: Coat = { hex: o.suit, rough: 0.92, metal: 0, tile: 'cloth', scale: 0.16 }, strap: Coat = { hex: 0x2b2a24, rough: 0.9, metal: 0, tile: 'cloth', scale: 0.1 }, pocket: Coat = { hex: o.second, rough: 0.9, metal: 0, tile: 'cloth', scale: 0.12 };
     const put = (to: T.Object3D, b: Batch, m: T.Material = coat) => { const q = new T.Mesh(b.build(), m); q.castShadow = q.receiveShadow = true; to.add(q); return q; };
     const both = (f: (s: number) => T.BufferGeometry[]) => [...f(1), ...f(-1)], span = (s: number, a: number, c: number): [number, number] => (s > 0 ? [a, c] : [-c, -a]);
@@ -351,17 +423,6 @@ export class Trooper {
     const q = uv(), torn = texture(mottle, vec2(q.x.mul(1.7).add(mine), q.y.mul(0.35))).r.mul(0.7).add(texture(mottle, q.mul(vec2(5, 2)).add(mine)).g.mul(0.3));
     m.opacityNode = q.y.add(torn.sub(0.45).mul(0.55).mul(this.soot.min(1))).lessThan(1.001).select(1, 0); m.alphaTest = 0.5;
   }
-  /** Mirrored glass with a light behind it. */
-  private visor([r, g, b]: [number, number, number]): T.Material {
-    const m = new T.MeshStandardNodeMaterial({ roughness: 0.08, metalness: 1 }), slant = float(1).sub(normalView.dot(positionViewDirection).clamp(0, 1));
-    const own = uniform(new T.Vector3(r, g, b));
-    m.colorNode = own.mul(0.32).add(0.05);
-    // What stands around them: a bright strip over their heads, and the light of the floor.
-    const up = reflectVector.y, strip = smoothstep(0.42, 0.52, up).mul(smoothstep(0.72, 0.6, up)), low = smoothstep(-0.25, -0.6, up);
-    m.emissiveNode = own.mul(slant.pow(2).mul(0.35).add(0.05)).add(vec3(1, 0.85, 0.62).mul(strip.mul(0.5))).add(vec3(0.75, 0.85, 1).mul(low.mul(0.16)));
-    return m;
-  }
-
   private static bend(top: T.Object3D, low: T.Object3D, to: T.Vector3, pole: T.Vector3, [a, b]: readonly [number, number], knee: boolean): void {
     const d = to.clone().sub(top.position), far = Math.max(0.05, Math.min(a + b - 0.002, d.length())), u = d.normalize(), v = pole.clone().addScaledVector(u, -pole.dot(u)).normalize(), c = (a * a + far * far - b * b) / (2 * a * far), s = Math.sqrt(Math.max(0, 1 - c * c));
     const one = u.clone().multiplyScalar(c).addScaledVector(v, s), Y = one.clone().negate(), Z = v.clone().multiplyScalar(knee ? 1 : -1); Z.addScaledVector(Y, -Z.dot(Y)).normalize();

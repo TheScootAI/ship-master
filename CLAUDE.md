@@ -33,6 +33,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 29, 2026: "Try not to have the same stratagem called twice in a mission." Dec 30: "I got the same strategems in the same mission when there are plenty to get all unique ones." So nothing repeats while the rack has something they have not asked for; only Reinforce comes as often as it is needed.
 - Dec 30, 2026: "Then do a full code review to increase performance and make sure all docs and skills are up to date." And: "feel free to improve the graphics quality anywhere you see fit." Better graphics may not bring back restarts or long loading.
 - Dec 30, 2026: "The orbital ems strike is to hard. Shorten how long you need to match the waves for." So a wave settles once it fits, and there is one less of them on every level.
+- Dec 30, 2026: "Axeboy wants to be wearing his favorite helmet, the kodiak." So Axeboy has the CW-22 Kodiak wherever a diver has a name; the rest of the armor is as it was.
 
 ## Commands
 

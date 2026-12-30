@@ -6,6 +6,7 @@ import type { Point } from '../game/parts';
 import { reflections } from './contact';
 import { Dial, dial } from './bolt';
 import { block, finish, kit, patches, plate, stencil } from './gear';
+import { kodiak } from './trooper';
 import { PORT, cape, collar, helmet, sleeper } from './helmet';
 import sheetUrl from './memories.webp';
 import { smooth } from './planet';
@@ -38,6 +39,8 @@ export class Vat {
   clear = { top: 74, bottom: 170 };
   private size = { w: 1, h: 1 };
   private kit = kit();
+  /** The helmet that most of them have, and the one that Axeboy has. The port is the same. */
+  private usual!: T.Group; private favorite = new T.Group();
   private diver = new T.Group(); // and everything that leaves with them
   private head = new T.Group();
   private plug = new T.Group();
@@ -214,12 +217,12 @@ export class Vat {
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
     for (const n of [2, 3]) if (!this.sets.has(n)) this.lens(n);
-    for (const o of [this.puff, this.smoke, this.arrows, this.nudge, this.sheet, this.plug, this.diver, ...this.doors]) o.visible = true;
+    for (const o of [this.puff, this.smoke, this.arrows, this.nudge, this.sheet, this.plug, this.diver, this.usual, this.favorite, ...this.doors]) o.visible = true;
     this.doors.forEach((d, i) => { d.position.x = i ? 2.6 : -2.6; });
   }
 
   private begin(run: CloneRun): void {
-    this.run = run; this.jolt = 0; this.spun = [];
+    this.run = run; this.favorite.visible = run.fallen === 'Axeboy'; this.usual.visible = !this.favorite.visible; this.jolt = 0; this.spun = [];
     Object.assign(this.look, FRAME.far);
     this.diver.position.y = 0;
     this.letter(this.name, (g) => {
@@ -351,9 +354,11 @@ export class Vat {
     paint.metalnessNode = mix(float(0.45), float(0), band); paint.roughnessNode = mix(float(0.2), float(0.38), band).add(scuff.mul(0.12));
     head.position.y = -1; const inner = new T.Group(); inner.position.y = 1; head.add(inner);
     inner.add(this.plug); // nods along
-    add(h.dome, paint, inner); add(h.spine, finish(0x3a322c, { rough: 0.5, metal: 0.35, worn: 0.6, bare: 0x8a7c6c }), inner);
-    add(h.skirt, finish(0x16191b, { rough: 0.33, metal: 0.55, worn: 0.45 }), inner); add(h.dark, finish(0x24272a, { rough: 0.45, metal: 0.5, worn: 0.7 }), inner);
-    add(h.steel, finish(0x3d4347, { rough: 0.27, metal: 0.9, worn: 0.5 }), inner); add(h.pale, finish(0x7b8285, { rough: 0.42, metal: 0.6, worn: 0.6 }), inner);
+    const usual = new T.Group(); inner.add(usual, this.favorite); this.usual = usual;
+    this.favorite.add(kodiak()); this.favorite.children[0].rotation.y = Math.PI; this.favorite.children[0].scale.setScalar(8.4); this.favorite.children[0].position.y = -1.53;
+    add(h.dome, paint, usual); add(h.spine, finish(0x3a322c, { rough: 0.5, metal: 0.35, worn: 0.6, bare: 0x8a7c6c }), usual);
+    add(h.skirt, finish(0x16191b, { rough: 0.33, metal: 0.55, worn: 0.45 }), usual); add(h.dark, finish(0x24272a, { rough: 0.45, metal: 0.5, worn: 0.7 }), inner);
+    add(h.steel, finish(0x3d4347, { rough: 0.27, metal: 0.9, worn: 0.5 }), inner); add(h.pale, finish(0x7b8285, { rough: 0.42, metal: 0.6, worn: 0.6 }), usual);
     diver.add(head);
     add(c.steel, k.steel, diver); add(c.pale, finish(0x777c7e, { rough: 0.24, metal: 0.85, worn: 0.4 }), diver); add(c.dark, k.rubber, diver);
     const cloth = new T.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0, side: T.DoubleSide }), u = uv().mul(vec2(1300, 900)), weave = u.x.sin().mul(u.y.sin()).mul(0.5).add(0.5), worn = patches(uv().mul(vec2(2.1, 1.7)));
