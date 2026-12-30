@@ -3,6 +3,7 @@ import { ClusterRun } from './cluster';
 import { CatchRun, type CatchEvent, type CatchResult } from './catch';
 import { CartRun, type CartEvent } from './cart';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
+import { CramRun, type CramEvent, type CramResult } from './cram';
 import { CoreRun, type CoreEvent, type CoreResult } from './core';
 import { CloneRun, type CloneEvent, type CloneResult, type Mind } from './clone';
 import { DrillRun, type DrillEvent, type DrillResult } from './drill';
@@ -113,7 +114,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -143,6 +144,7 @@ export class Game {
     fold: (g, diver, requestId) => g.startFold(diver, requestId),
     fling: (g, diver, requestId) => g.startFling(diver, requestId),
     catch: (g, diver, requestId, id) => g.startCatch(id as MortarKind, diver, requestId),
+    cram: (g, diver, requestId) => g.startCram(diver, requestId),
     rearm: (g, _diver, requestId) => g.startRearm(requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
     confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
@@ -204,6 +206,9 @@ export class Game {
   /** Shells for a mortar on their way down to a sheet, if any. */
   sheet: CatchRun | null = null;
   lastSheet: (CatchResult & { requestId: number }) | null = null;
+  /** Airburst rockets getting their grenades, if any. */
+  cram: CramRun | null = null;
+  lastCram: (CramResult & { requestId: number }) | null = null;
   /** The voting cards being cut up, if any. */
   confetti: ConfettiRun | null = null;
   lastConfetti: (ConfettiResult & { requestId: number }) | null = null;
@@ -290,7 +295,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.frank ?? this.lift; }
+  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.frank ?? this.lift; }
   get away(): boolean { return !!this.job; }
   /**
    * The mini-game that comes next, by its name in the list, so that its place can be ready before anybody asks for it. Null while
@@ -345,6 +350,7 @@ export class Game {
       else if (this.fold) this.stepFold(this.fold);
       else if (this.fling) this.stepFling(this.fling);
       else if (this.sheet) this.stepCatch(this.sheet);
+      else if (this.cram) this.stepCram(this.cram);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.lift) this.stepLift(this.lift);
       else if (this.mission.flown && !this.mission.home) this.raise(); // also when the page started over in between
@@ -756,6 +762,22 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastSheet.score);
+  }
+
+  private startCram(diver: string, requestId: number): void {
+    this.lastCram = null;
+    this.runFor = requestId;
+    this.cram = new CramRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepCram(cram: CramRun): void {
+    for (const e of cram.step()) this.changed(e);
+    if (!cram.over) return;
+    this.lastCram = { ...cram.result, requestId: this.runFor };
+    this.cram = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastCram.score);
   }
 
   private startConfetti(diver: string, requestId: number): void {

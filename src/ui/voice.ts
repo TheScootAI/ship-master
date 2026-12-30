@@ -8,6 +8,7 @@ import { GasRun } from '../game/gas';
 import { HeavyRun } from '../game/heavy';
 import { HORNS, SAD_HORN, hornSeconds } from '../game/horns';
 import { BOXES } from '../game/pack';
+import { MISSILES } from '../game/cram';
 import { LASTS } from '../game/pedal';
 import { PelicanRun } from '../game/pelican';
 import { RocketRun } from '../game/rockets';
@@ -209,6 +210,14 @@ export function comment(e: GameEvent, game: Game): void {
     case 'relay-away': { const { charge } = game.pedal!.result; return say('ship', !charge ? 'noshield' : charge < LASTS ? 'halfshield' : 'shielded'); }
     case 'vote-lost': return game.confetti!.lost === 1 ? say('ship', 'uncounted', Rank.Alert) : undefined;
     case 'vote-twice': return game.confetti!.twice === 1 ? say('ship', 'twice') : undefined;
+    case 'pin-gone': return say('crew', 'crampin', Rank.Alert);
+    case 'grenade-helmet': return say('crew', 'crambonk', Rank.Chatter);
+    case 'crew-slips': return say('crew', 'cramslip', Rank.Alert);
+    case 'missile-early': return say('crew', 'cramearly', Rank.Alert);
+    case 'floor-bang': return say('crew', 'crambang', Rank.Alert);
+    case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
+    case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
+    case 'cram-told': return say('ship', game.cram!.full === MISSILES ? 'cramfull' : 'cramhalf', Rank.Alert);
     case 'shell-throw': return game.sheet!.things.length === 1 ? say('crew', 'sheetgo') : undefined;
     case 'shell-clonk': return say('crew', 'sheetclonk', Rank.Chatter);
     case 'shell-bang': return say('crew', 'sheetbang', Rank.Alert);
@@ -427,6 +436,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.fold) return; // whoever the wall throws across the room talks first
   if (game.spin) return say('ship', 'hmg', rank);
   if (game.sheet) return say('ship', game.sheet.what, rank);
+  if (game.cram) return say('ship', 'airburstlauncher', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {
