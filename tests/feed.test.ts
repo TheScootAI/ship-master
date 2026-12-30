@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DifficultyId } from '../src/game/config';
-import { DRUM, FeedRun, GRACE, LINKS, MOUTH, OPENS, TUGS, type FeedEvent } from '../src/game/feed';
+import { DRUM, FeedRun, GRACE, LINKS, MOUTH, OPENS, type FeedEvent } from '../src/game/feed';
 import { Game } from '../src/game/game';
 import { byId } from '../src/game/stratagems';
 import { send } from './drive';
@@ -18,10 +18,10 @@ describe('filling the belt', () => {
   it('pays for speed: slow hands leave holes, and nobody at all gets nothing', () => {
     const at = (beat: number | null, slips = 0) => mean(seeds.map((s) => play('standard', s, beat, slips).r.result.score));
     const usual = at(0.4, 0.05), slow = at(0.6, 0.05), idle = at(null); // a tap somewhere else every 0.4 seconds, and one in twenty beside it
-    expect(usual).toBeGreaterThan(0.6); expect(usual).toBeLessThan(0.85); expect(slow).toBeLessThan(usual - 0.15); expect(slow).toBeGreaterThan(0.15); expect(idle).toBe(0);
+    expect(usual).toBeGreaterThan(0.85); expect(usual).toBeLessThan(0.97); expect(slow).toBeLessThan(usual - 0.2); expect(slow).toBeGreaterThan(0.15); expect(idle).toBe(0);
   });
-  it('gets good hands a bit behind, but not hopelessly', () => { // Scott, 2026-12-30: it was a bit easy
-    const bad = mean(seeds.map((s) => play('standard', s, 0.4).r.bad)); expect(bad).toBeGreaterThan(2); expect(bad).toBeLessThan(7);
+  it('lets good hands and eyes keep up', () => { // Scott, 2026-12-30: with stuck things in it, it was too hard
+    expect(mean(seeds.map((s) => play('standard', s, 0.4).r.bad))).toBeLessThan(1); expect(mean(seeds.map((s) => play('standard', s, 0.5).r.bad))).toBeGreaterThan(0.5);
   });
   it('is over after exactly as many seconds as the clock says', () => {
     for (const level of ['standard', 'veteran'] as const) { const { r, seen } = play(level, 3, null); expect(r.doneAt).toBeGreaterThan(OPENS + r.seconds - 0.1); expect(r.doneAt).toBeLessThan(OPENS + r.seconds + 0.1); expect(seen.filter((e) => e === 'feed-last')).toHaveLength(1); }
@@ -40,12 +40,14 @@ describe('filling the belt', () => {
     r.tap(0); expect(r.links[0].holds).toBe('grenade'); r.tap(0); expect(r.links[0].holds).toBe('grenade'); expect(r.step()).toContain('link-in');
     until(r, () => r.time > r.links[0].at + GRACE); r.tap(0); expect(r.links[0].holds).toBeNull(); expect(r.knocked).toBe(1); expect(r.tosses.at(-1)!.what).toBe('grenade'); expect(r.step()).toContain('link-out');
   });
-  it.each(['junk', 'dud'] as const)('a %s is wedged in: it takes a few tugs, slides back when nobody pulls, and only then there is room', (kind) => {
+  it.each(['junk', 'dud'] as const)('a %s comes out with one tap, and the next one puts a grenade in', (kind) => { // Scott, 2026-12-30: one tap is enough
     const r = new FeedRun('standard', 2, 'Almo'), i = r.links.findIndex((l) => l.holds === kind), what = kind === 'dud' ? 'dud' : r.links[i].what; until(r, () => r.at(i) > 1);
-    for (let k = 1; k < TUGS[kind]; k++) { r.tap(i); expect(r.links[i].holds).toBe(kind); expect(r.links[i].tugs).toBe(k); expect(r.step()).toContain('link-tug'); }
-    const { time } = r; until(r, () => r.time > time + 3.5); expect(r.links[i].tugs).toBe(0); expect(r.links[i].holds).toBe(kind);
-    for (let k = 0; k < TUGS[kind]; k++) r.tap(i);
-    expect(r.links[i].holds).toBeNull(); expect(r.tosses.at(-1)!.what).toBe(what); expect(r.knocked).toBe(0); expect(r.step()).toContain(kind === 'dud' ? 'link-dud' : 'link-junk'); r.tap(i); expect(r.links[i].holds).toBe('grenade');
+    r.tap(i); expect(r.links[i].holds).toBeNull(); expect(r.tosses.at(-1)!.what).toBe(what); expect(r.knocked).toBe(0); expect(r.step()).toContain(kind === 'dud' ? 'link-dud' : 'link-junk');
+    r.tap(i); expect(r.links[i].holds).toBe('grenade'); r.tap(i); expect(r.links[i].holds).toBe('grenade');
+  });
+  it('takes every grenade from the supply, one after the other, also one that replaces another', () => {
+    const { r } = play('standard', 6, 0.4, 0.1), mine = r.links.filter((l) => l.at > 0 && l.holds === 'grenade'); expect(r.knocked).toBeGreaterThan(0); expect(r.takes).toHaveLength(r.filled);
+    for (const l of mine) expect(r.takes[l.nth]).toBe(l.at); expect(new Set(mine.map((l) => l.nth)).size).toBe(mine.length); expect(r.links.filter((l) => l.early).every((l) => l.nth === -1 || l.at > 0)).toBe(true);
   });
   it('hides the ones without a top next to good ones', () => {
     for (const level of levels) { let near = 0, all = 0; for (const seed of seeds) { const { links } = new FeedRun(level, seed, 'Almo'); links.forEach((l, i) => { if (l.holds === 'dud') { all++; near += +(links[i - 1].holds === 'grenade' || links[i + 1].holds === 'grenade'); } }); } expect(near / all).toBeGreaterThan(0.7); }

@@ -207,7 +207,7 @@ export const LINES = {
     landed: ['Came as fast as I could!', 'Sorry! Terrible traffic!'],
   },
   crew: {
-    beltstart: ['The night shift left holes in it! You fill, I crank!'], beltfaster: ['Sorry! You heard Almo!'], beltgap: ['That one was empty!', 'You missed one!'], beltlunch: ['Hey, that was my lunch!'], belttug: ['It\'s wedged in there! Pull!'], belttops: ['The tops? They\'re up on my shelf. Don\'t they look nice?'],
+    beltstart: ['The night shift left holes in it! You fill, I crank!'], beltfaster: ['Sorry! You heard Almo!'], beltgap: ['That one was empty!', 'You missed one!'], beltlunch: ['Hey, that was my lunch!'], belttops: ['The tops? They\'re up on my shelf. Don\'t they look nice?'],
     sheetgo: ['Heads up! Here comes the first one!', 'You catch, we throw. What could go wrong?'],
     sheetclonk: ['Nobody move. Okay. It\'s asleep.', 'That one bounced. On my foot.', 'The sign says do not drop them!'],
     sheetbang: ['So that one was live. Good to know.', 'I can\'t feel my eyebrows!'],

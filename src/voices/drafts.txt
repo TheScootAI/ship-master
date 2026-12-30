@@ -1,12 +1,9 @@
 almo-beeping-0
-almo-beltduds-0
 almo-skyboom-0
 axeboy-beeping-0
 axeboy-skyboom-0
 ballgame-beeping-0
 ballgame-skyboom-0
-crew-belttops-0
-crew-belttug-0
 crew-bombeasy-0
 crew-bombeasy-1
 crew-bombhit-0

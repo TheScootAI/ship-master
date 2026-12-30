@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { mix, smoothstep, uniform, uv, vec3 } from 'three/tsl';
-import { ASKS, LINKS, MOUTH, ODDS, OPENS, TUGS, type FeedRun, type Link, type Toss } from '../game/feed';
+import { ASKS, LINKS, MOUTH, ODDS, OPENS, type FeedRun, type Toss } from '../game/feed';
 import type { Point } from '../game/parts';
 import { reflections } from './contact';
 import { CRANK, Face, Person } from './crew';
@@ -19,11 +19,13 @@ const DRUM = { x: 0.83, r: 1.46, z: FRONT + 1.46, wall: 0.52, rim: 0.86 };
 const TURN = Math.PI * BEND, ALONG = DRUM.x - LEFT, RIGHT = LEFT + MOUTH - TURN - ALONG;
 /** How deep the belt gets in one time around the drum: a bit more than a grenade is tall. */
 const SINKS = 1.66;
-const BOX = { x: -2.02, z: DRUM.z + 0.55, w: 1.36, d: 2.5 }; // the grenades you take
+/** Where the grenades come from: a slope with rollers, from somewhere below the picture up to the belt, in two rows that stand between each other. */
+const SLOPE = { x: -2.2, y: 0.17, z: 1.5, turn: 0.13, rise: 0.09, step: 0.72, apart: 0.62, long: 6, shown: 8 };
+const ROLLS = 0.17, LATE = 0.028; // seconds until the next one stands where the last one was, and how much later each one behind it sets off
 const CREW = { x: -1.05, z: -4.35, size: 4.1, table: 0.97 };
 const PITCH = 0.9; // how far down the camera looks
 const TALL = 1.36; // a grenade
-const FLIES = 0.15; // seconds from the box to the belt
+const FLIES = 0.15; // seconds from the slope to the belt
 const EMPTY = new T.Color(0.62, 1.75, 2.05), RED = new T.Color(1.6, 0.05, 0.03);
 
 /** Where the belt is after `s` links, and which way it goes there, in radians around y. */
@@ -35,6 +37,12 @@ export function route(s: number, out = { x: 0, y: 0, z: 0, turn: 0 }): { x: numb
     const k = Math.max(0, a - 0.25) / (Math.PI * 2 - 0.25); out.y = -SINKS * k;
   }
   return out;
+}
+
+/** Where a grenade in one of the two rows on the slope stands, `back` places from the front. */
+function queue(row: number, back: number): { x: number; y: number; z: number } {
+  const far = (back + row / 2) * SLOPE.step, side = (row - 0.5) * SLOPE.apart, c = Math.cos(SLOPE.turn), s = Math.sin(SLOPE.turn);
+  return { x: SLOPE.x + s * far + c * side, y: SLOPE.y + SLOPE.rise * far, z: SLOPE.z + c * far - s * side };
 }
 
 export class Depot {
@@ -73,7 +81,7 @@ export class Depot {
     this.buildBench();
 
     const many = (g: T.BufferGeometry, n: number, m: T.Material = this.coat, shade = true) => { const o = new T.InstancedMesh(g, m, n); o.castShadow = shade; o.receiveShadow = shade; o.frustumCulled = false; o.count = 0; scene.add(o); return o; };
-    this.grenades = many(grenade(), 64); this.clips = many(clip(), 40); this.duds = many(dud(), 24); this.odds = [banana(), ketchup(), mug()].map((g) => many(g, 8));
+    this.grenades = many(grenade(), 80); this.clips = many(clip(), 40); this.duds = many(dud(), 24); this.odds = [banana(), ketchup(), mug()].map((g) => many(g, 8));
     const glow = new T.MeshBasicMaterial({ color: 0xffffff }); this.lights = many(mergeRing(), 40, glow, false); this.lights.setColorAt(0, EMPTY);
     this.crosses = many(cross(), 8, new T.MeshBasicMaterial({ color: RED }), false);
     this.wheel = this.makeWheel();
@@ -104,10 +112,12 @@ export class Depot {
     for (let i = 0; i < 9; i++) { const q = route(0.4 + i * 1.15), nx = Math.sin(q.turn), nz = Math.cos(q.turn); for (const s of [-1, 1]) b.add({ hex: 0x353d40, rough: 0.45, metal: 0.6 }, block(q.x + nx * 0.6 * s, -0.04, q.z + nz * 0.6 * s, 0.2, 0.1, 0.2, 0.02)); }
     // Where it comes in: a hatch in a yellow frame.
     b.add({ hex: 0xe0b21c, rough: 0.55, metal: 0.15 }, block(3.3, 1.75, BACK, 0.34, 0.16, 1.5, 0.03), block(3.3, 0.85, BACK - 0.72, 0.34, 1.9, 0.14, 0.03), block(3.3, 0.85, BACK + 0.72, 0.34, 1.9, 0.14, 0.03));
-    // The box that you take grenades from.
-    const { x, z, w, d } = BOX, wood = { hex: 0x6b5230, rough: 0.85, metal: 0, tile: 'cloth' as const };
-    b.add(wood, block(x - w / 2, 0.36, z, 0.1, 0.9, d, 0.02), block(x + w / 2, 0.36, z, 0.1, 0.9, d, 0.02), block(x, 0.36, z - d / 2, w + 0.1, 0.9, 0.1, 0.02), block(x, 0.36, z + d / 2, w + 0.1, 0.9, 0.1, 0.02)); b.add({ hex: 0x1a1510, rough: 1 }, block(x, 0.02, z, w, 0.1, d, 0));
-    b.add({ hex: 0xe0b21c, rough: 0.7 }, block(x, 0.62, z + d / 2 + 0.055, w * 0.9, 0.09, 0.02, 0.004));
+    // The slope that grenades come up on: rollers between two rails, on legs, with a stop at the end.
+    const { long, apart } = SLOPE, from = -0.42, half = apart / 2 + 0.4, mid = from + long / 2, on = (g: T.BufferGeometry) => g.rotateX(-Math.atan(SLOPE.rise)).rotateY(SLOPE.turn).translate(SLOPE.x, SLOPE.y, SLOPE.z);
+    b.add({ hex: 0x14181a, rough: 0.8, metal: 0.2 }, on(block(0, -0.13, mid, half * 2, 0.05, long, 0.01)));
+    b.add({ hex: 0xaab2b4, rough: 0.3, metal: 0.85 }, ...Array.from({ length: Math.floor(long / 0.24) }, (_, i) => on(bare(new T.CylinderGeometry(0.055, 0.055, half * 2, 10).rotateZ(Math.PI / 2)).translate(0, -0.056, from + 0.14 + i * 0.24))));
+    b.add({ hex: 0xc9971a, rough: 0.5, metal: 0.2 }, ...[-1, 1].map((s) => on(block(s * half, 0.02, mid, 0.07, 0.32, long, 0.02)))); b.add({ hex: 0xe0b21c, tile: 'hazard', rough: 0.6, scale: 0.4 }, on(block(0, 0.08, from, half * 2 + 0.07, 0.44, 0.08, 0.02)));
+    b.add({ hex: 0x353d40, rough: 0.45, metal: 0.6 }, ...[0.1, 2.4, 4.7].flatMap((z) => [-1, 1].map((s) => on(block(s * (half + 0.03), -0.2, z, 0.1, 0.5, 0.16, 0.02)))));
     // Behind the bench: a wall with pipes and lamps.
     b.add({ hex: 0x3f4b51, tile: 'wall', rough: 0.7, metal: 0.25, scale: 3 }, block(0, 2, -7, 16, 16, 0.3, 0.02)); b.add({ hex: 0x252d31, rough: 0.5, metal: 0.5 }, block(-3.3, 2, -6.7, 0.7, 16, 0.5, 0.05), block(3.5, 2, -6.7, 0.7, 16, 0.5, 0.05));
     b.add({ hex: 0x8a5a34, rough: 0.35, metal: 0.8 }, rod([-2.6, -4, -6.6], [-2.6, 9, -6.6], 0.13), rod([-2.25, -4, -6.65], [-2.25, 9, -6.65], 0.08)); b.add({ hex: 0xffe3b4, glow: 4 }, block(0.3, 4.6, -6.75, 2.6, 0.2, 0.1, 0.02));
@@ -185,7 +195,7 @@ export class Depot {
     const l = new T.Mesh(new T.CircleGeometry(0.2, 28), lamp); l.position.set(2.02, 0.68, -3.8); this.scene.add(l);
     // A word from whoever was here before.
     const note = document.createElement('canvas'), k = note.getContext('2d')!; note.width = 480; note.height = 260; k.fillStyle = '#f3ecd2'; k.fillRect(0, 0, 480, 260); k.fillStyle = '#c9d6e4'; for (let i = 1; i < 6; i++) k.fillRect(0, i * 44, 480, 3); k.fillStyle = '#22304e'; k.textAlign = 'center'; k.font = '700 62px "Segoe Print", "Bradley Hand", "Barlow Semi Condensed", cursive'; k.fillText('Did most of it.', 240, 104); k.font = '600 48px "Segoe Print", "Bradley Hand", "Barlow Semi Condensed", cursive'; k.fillText('The night shift', 262, 196);
-    const paper = new T.Mesh(new T.PlaneGeometry(1.5, 0.82).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: board(note), roughness: 0.95 })); paper.position.set(-1.98, -0.06, BOX.z + 2.05); paper.rotation.y = 0.09; paper.receiveShadow = true; this.scene.add(paper);
+    const paper = new T.Mesh(new T.PlaneGeometry(1.5, 0.82).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: board(note), roughness: 0.95 })); paper.position.set(-0.3, 0.475, DRUM.r + DRUM.rim + 0.55); paper.scale.setScalar(0.86); paper.rotation.y = 0.09; paper.receiveShadow = true; this.pack.add(paper);
     const say = (t: string, w: number, h: number, ink: string, x: number, y: number, z: number, to: T.Object3D, flat = true) => { const m = stencil(t, w, h, ink); if (flat) m.geometry.rotateX(-Math.PI / 2); m.position.set(x, y, z); to.add(m); };
     say('GL-28', 0.72, 0.24, '#d8dccf', 0.98, 0.6, DRUM.r + DRUM.rim + 2.12, this.pack);
     const wings = document.createElement('canvas'), d = wings.getContext('2d')!; wings.width = 512; wings.height = 128; d.fillStyle = '#dfe3d6'; d.translate(256, 64);
@@ -217,8 +227,6 @@ export class Depot {
   toPage(x: number, y: number, z: number): Point { const v = new T.Vector3(x, y, z).project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
   /** Where a link is on the page: its middle. */
   spot(run: FeedRun, i: number, ahead = 0): Point { const q = route(run.at(i) + ahead); return this.toPage(q.x, q.y + 0.6, q.z); }
-  /** How many pixels it is from one link to the next. */
-  get gap(): number { return this.toPage(1, 0.6, FRONT).x - this.toPage(0, 0.6, FRONT).x; }
   /** The link under a finger, or -1. A hole is easier to hit than a grenade, because a hole is what they are after. */
   pick(run: FeedRun, x: number, y: number): number {
     const a = this.toPage(0, 0.6, FRONT), wide = this.toPage(1, 0.6, FRONT).x - a.x, tall = a.y - this.toPage(0, 0.6 + TALL, FRONT).y;
@@ -258,33 +266,43 @@ export class Depot {
     for (const o of all) o.count = 0;
     for (let i = -34; i < LINKS + 1; i++) {
       const s = run.at(i) + more; if (s < -1 || s > MOUTH + 13) continue;
-      const q = route(s), l = i < 0 ? { holds: 'grenade' as const, at: -9, what: -1, tugs: 0, tugAt: -9 } : run.links[i]; if (gone && s > MOUTH - 0.4) q.y += up;
+      const q = route(s), l = i < 0 ? { holds: 'grenade' as const, at: -9, what: -1, nth: -1 } : run.links[i]; if (gone && s > MOUTH - 0.4) q.y += up;
       if (!l) continue; // the end of it
       this.put(clips, q.x, q.y, q.z, 0, q.turn);
       const since = t - l.at, flies = since / FLIES;
-      if (l.holds === 'grenade' && flies < 1 && l.at > 0) { // out of the box and into the link
-        const k = flies * flies * (3 - 2 * flies), n = i % 6, bx = BOX.x + (n % 2 ? 0.3 : -0.3), bz = BOX.z - 0.7 + Math.floor(n / 2) * 0.7;
-        this.put(grenades, bx + (q.x - bx) * k, 0.3 + (q.y - 0.3) * k + 2.1 * Math.sin(Math.PI * Math.min(1, k * 0.96 + 0.04)), bz + (q.z - bz) * k, 0.5 * (1 - k), 0, -0.4 * (1 - k)); this.landed.delete(i);
+      if (l.holds === 'grenade' && flies < 1 && l.at > 0) { // off the slope and into the link
+        const k = flies * flies * (3 - 2 * flies), { x: bx, y: by, z: bz } = queue(l.nth % 2, 0);
+        this.put(grenades, bx + (q.x - bx) * k, by + (q.y - by) * k + 2.1 * Math.sin(Math.PI * Math.min(1, k * 0.96 + 0.04)), bz + (q.z - bz) * k, 0.5 * (1 - k), 0, -0.4 * (1 - k)); this.landed.delete(i);
       } else if (l.holds === 'grenade') {
         const hit = since - FLIES, w = hit < 0.22 && l.at > 0 ? Math.exp(-hit * 16) * Math.cos(hit * 34) : 0; this.put(grenades, q.x, q.y, q.z, 0, q.turn, 0, 1 + 0.16 * w, 1 - 0.24 * w);
         if (l.at > 0 && hit < 0.1 && !this.landed.has(i)) { this.landed.add(i); for (let k = 0; k < 6; k++) { const a = (k + chance(i + k)) * 1.05; this.sparks.add({ x: q.x + 0.35 * Math.cos(a), y: 0.55, z: q.z + 0.35 * Math.sin(a), vx: 2.6 * Math.cos(a), vy: 2 + 2 * chance(k + i * 3), vz: 2.6 * Math.sin(a), life: 0.3 + 0.2 * chance(k), size: 1 }); } }
-      } else if (l.holds === 'junk') { const { up, w, tilt } = this.tugged(l, t); this.put(odds[l.what % ODDS], q.x, q.y + up, q.z, 0, l.what % ODDS ? q.turn + 0.4 : 0.5, 0.05 * Math.sin(t * 9 + i) + tilt, 1 - 0.1 * w, 1 + 0.2 * w); if (s < MOUTH) this.put(this.crosses, q.x, q.y + 1.95 + up + 0.06 * Math.sin(t * 7), q.z, -PITCH); }
-      else if (l.holds === 'dud') { const { up, w, tilt } = this.tugged(l, t); this.put(duds, q.x, q.y + up, q.z, 0, q.turn + i, tilt, 1 - 0.1 * w, 1 + 0.16 * w); } // nothing points at it: you have to see it
-      if (l.holds !== 'grenade' && s < MOUTH + 6 && (l.holds !== 'dud' || s > MOUTH - 2.6 || l.tugs > 0)) { // it says that somebody has to do something about it
+      } else if (l.holds === 'junk') { this.put(odds[l.what % ODDS], q.x, q.y, q.z, 0, l.what % ODDS ? q.turn + 0.4 : 0.5, 0.05 * Math.sin(t * 9 + i)); if (s < MOUTH) this.put(this.crosses, q.x, q.y + 1.95 + 0.06 * Math.sin(t * 7), q.z, -PITCH); }
+      else if (l.holds === 'dud') this.put(duds, q.x, q.y, q.z, 0, q.turn + i); // nothing points at it: you have to see it
+      if (l.holds !== 'grenade' && s < MOUTH + 6 && (l.holds !== 'dud' || s > MOUTH - 2.6)) { // it says that somebody has to do something about it
         const near = Math.max(0, Math.min(1, (s - MOUTH + 3.4) / 2.2)), beat = near > 0 ? 0.7 + 0.5 * Math.sin(t * 22) : 0.85 + 0.15 * Math.sin(t * 6 - i), hot = l.holds !== null || near > 0.4 || s > MOUTH;
         this.put(lights, q.x, q.y, q.z); lights.setColorAt(lights.count - 1, this.tint.copy(hot ? RED : EMPTY).multiplyScalar(s > MOUTH ? 0.7 : beat));
       }
     }
-    // The box, which never runs out.
-    for (let k = 0; k < 6; k++) this.put(grenades, BOX.x + (k % 2 ? 0.31 : -0.31), 0.06 - 0.12 * chance(k), BOX.z - 0.76 + Math.floor(k / 2) * 0.76, 0.05 * (chance(k + 3) - 0.5), k, 0.08 * (chance(k + 5) - 0.5));
+    this.poseSlope(run, t);
     for (const toss of run.tosses) this.poseToss(toss, t);
     for (const o of all) o.instanceMatrix.needsUpdate = true; if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
   }
   private tint = new T.Color();
-  /** How far something that is stuck has come out by now, how much it stretches, and how it leans. */
-  private tugged(l: Pick<Link, 'holds' | 'tugs' | 'tugAt'>, t: number): { up: number; w: number; tilt: number } {
-    const a = t - l.tugAt, w = a < 0.5 ? Math.exp(-a * 9) * Math.cos(a * 38) : 0, k = l.tugs / (l.holds === 'junk' ? TUGS.junk : TUGS.dud);
-    return { up: 0.55 * k * Math.min(1, 0.3 + a / 0.07) + 0.12 * w, w, tilt: 0.3 * k * (Math.floor(l.tugs) % 2 ? 1 : -1) + 0.12 * w };
+  /** The grenades that wait on the slope. One goes, and everything behind it rolls up, one after the other. */
+  private poseSlope(run: FeedRun, t: number): void {
+    const { takes } = run;
+    for (const row of [0, 1]) {
+      const gone = Math.floor((takes.length + 1 - row) / 2);
+      for (let j = 0; j < SLOPE.shown + 2; j++) {
+        let back = j, lean = 0;
+        for (let n = (gone - 1) * 2 + row; n >= 0 && t - takes[n] < 1.2; n -= 2) {
+          const a = t - takes[n] - 0.04 - j * LATE, k = Math.max(0, Math.min(1, a / ROLLS)); back += 1 - k * k * (1.6 - 0.6 * k); // it gains speed, and stops at once
+          if (a > 0) lean += a < ROLLS ? 0.13 * k : 0.13 * Math.exp(-(a - ROLLS) * 13) * Math.cos((a - ROLLS) * 30);
+        }
+        const p = queue(row, back), me = gone + j; // each one stays itself on its way up
+        this.put(this.grenades, p.x, p.y, p.z, lean, me * 2.4 + row, 0.05 * (chance(me * 2 + row) - 0.5));
+      }
+    }
   }
   /** Away it goes, over your shoulder. */
   private poseToss(o: Toss, t: number): void {

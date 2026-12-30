@@ -19,6 +19,8 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 29, 2026: Frank doesn't knit. He admires the view from space, and says: "Divers get 2.4 seconds to admire the view. I get all I want."
 - Dec 29, 2026: New voice lines use the free voice first, not ElevenLabs.
 - Dec 30, 2026: Belt-Fed Grenade Launcher: "The grenade launcher is a bit easy. How about pulling the things already in there takes a little effort to get you a bit behind? And have some of the grenades be missing their tops so those need to be removed as well?"
+- Dec 30, 2026, after trying that: "Now the belt fed grenade is to hard. Just need to tap one to remove the wrong item is enough i guess." So one tap takes out anything wrong; the missing tops stay.
+- Dec 30, 2026: the same launcher: "Change the supply of grenades to not be a box of 6. It is weird to be adding a lot with just that box there not doing anything."
 - Dec 30, 2026: Portable Hellbomb reuses the Supply Pack cart run: "I like it and want to reuse it a bit", then "Do portable hellbomb".
 
 ## Commands
