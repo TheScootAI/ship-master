@@ -48,6 +48,8 @@ const STRAYS = 0.14;
 export const THROWERS = [-1.5, 0.75], CHIEF = -0.4;
 /** How far the sheet can go, and how far from its middle it still catches: well, and with a corner. */
 export const REACH = [-1.95, 0.85], GOOD = 0.42, CORNER = 0.68;
+/** Shells next to each other on a shelf of the pod, and how many shelves there are. */
+export const ABREAST = 4, SHELVES = 4;
 /** Every so many shells on the floor, one of them goes off. */
 export const LUCK = 3;
 const DUCKS = 0.55, FLAT = 1.35, STIFF = 1.5; // seconds: a clonk, a bang, and a shock
@@ -109,6 +111,8 @@ export class CatchRun {
   get timed(): boolean { return this.seconds !== Infinity; }
   get open(): boolean { return this.time >= OPENS && this.phase !== 'done'; }
   get total(): number { return this.rules.total; }
+  /** How many shelves of the pod they fill. */
+  get shelves(): number { return Math.ceil(this.total / ABREAST); }
   get secondsLeft(): number { return this.timed ? Math.max(0, Math.min(this.seconds, OPENS + this.seconds - Math.min(this.time, this.fullAt))) : Infinity; }
   get stunned(): boolean { return !!this.hurt && this.time < this.hurt.until; }
   /** After a bang nobody holds the sheet. Anything else they do with it in their hands. */

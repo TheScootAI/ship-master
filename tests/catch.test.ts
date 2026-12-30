@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CORNER, CatchRun, GOOD, OPENS, REACH, SHEET_UP, SPOTS, type CatchEvent, type Thing } from '../src/game/catch';
+import { ABREAST, CORNER, CatchRun, GOOD, OPENS, REACH, SHEET_UP, SHELVES, SPOTS, type CatchEvent, type Thing } from '../src/game/catch';
 import type { DifficultyId, MortarKind } from '../src/game/config';
 import { Catcher } from './catcher';
 
@@ -64,6 +64,9 @@ describe('catching shells', () => {
   it('is over when the time is, but only once the air is clear', () => {
     const { r, seen } = play('veteran', 1, null); expect(seen).toContain('sheet-last'); expect(r.fullAt).toBeGreaterThanOrEqual(OPENS + r.seconds); expect(r.shells).toBeLessThan(r.total); expect(r.over).toBe(true);
     for (const q of r.things) if (q.kind !== 'chief') expect(q.leg.at).toBeLessThan(OPENS + r.seconds + r.rules.wind + 6);
+  });
+  it.each(levels)('%s: the last shell fills the last shelf', (level) => {
+    const r = new CatchRun(level, 1, 'Almo'); expect(r.shelves * ABREAST).toBe(r.total); expect(r.shelves).toBeLessThanOrEqual(SHELVES);
   });
   it('waits for a Recruit', () => { const r = new CatchRun('recruit', 1, 'Almo'); for (let i = 0; i < 60 * 180; i++) r.step(); expect(r.phase).toBe('catch'); expect(r.secondsLeft).toBe(Infinity); });
   it('never asks for two places at once', () => {
