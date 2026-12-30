@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { mix, smoothstep, uniform, uv, vec3 } from 'three/tsl';
-import { ASKS, LINKS, MOUTH, ODDS, OPENS, TUGS, type FeedRun, type Link, type Toss } from '../game/feed';
+import { ASKS, LINKS, MOUTH, ODDS, OPENS, type FeedRun, type Toss } from '../game/feed';
 import type { Point } from '../game/parts';
 import { reflections } from './contact';
 import { CRANK, Face, Person } from './crew';
@@ -217,8 +217,6 @@ export class Depot {
   toPage(x: number, y: number, z: number): Point { const v = new T.Vector3(x, y, z).project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
   /** Where a link is on the page: its middle. */
   spot(run: FeedRun, i: number, ahead = 0): Point { const q = route(run.at(i) + ahead); return this.toPage(q.x, q.y + 0.6, q.z); }
-  /** How many pixels it is from one link to the next. */
-  get gap(): number { return this.toPage(1, 0.6, FRONT).x - this.toPage(0, 0.6, FRONT).x; }
   /** The link under a finger, or -1. A hole is easier to hit than a grenade, because a hole is what they are after. */
   pick(run: FeedRun, x: number, y: number): number {
     const a = this.toPage(0, 0.6, FRONT), wide = this.toPage(1, 0.6, FRONT).x - a.x, tall = a.y - this.toPage(0, 0.6 + TALL, FRONT).y;
@@ -258,7 +256,7 @@ export class Depot {
     for (const o of all) o.count = 0;
     for (let i = -34; i < LINKS + 1; i++) {
       const s = run.at(i) + more; if (s < -1 || s > MOUTH + 13) continue;
-      const q = route(s), l = i < 0 ? { holds: 'grenade' as const, at: -9, what: -1, tugs: 0, tugAt: -9 } : run.links[i]; if (gone && s > MOUTH - 0.4) q.y += up;
+      const q = route(s), l = i < 0 ? { holds: 'grenade' as const, at: -9, what: -1 } : run.links[i]; if (gone && s > MOUTH - 0.4) q.y += up;
       if (!l) continue; // the end of it
       this.put(clips, q.x, q.y, q.z, 0, q.turn);
       const since = t - l.at, flies = since / FLIES;
@@ -268,9 +266,9 @@ export class Depot {
       } else if (l.holds === 'grenade') {
         const hit = since - FLIES, w = hit < 0.22 && l.at > 0 ? Math.exp(-hit * 16) * Math.cos(hit * 34) : 0; this.put(grenades, q.x, q.y, q.z, 0, q.turn, 0, 1 + 0.16 * w, 1 - 0.24 * w);
         if (l.at > 0 && hit < 0.1 && !this.landed.has(i)) { this.landed.add(i); for (let k = 0; k < 6; k++) { const a = (k + chance(i + k)) * 1.05; this.sparks.add({ x: q.x + 0.35 * Math.cos(a), y: 0.55, z: q.z + 0.35 * Math.sin(a), vx: 2.6 * Math.cos(a), vy: 2 + 2 * chance(k + i * 3), vz: 2.6 * Math.sin(a), life: 0.3 + 0.2 * chance(k), size: 1 }); } }
-      } else if (l.holds === 'junk') { const { up, w, tilt } = this.tugged(l, t); this.put(odds[l.what % ODDS], q.x, q.y + up, q.z, 0, l.what % ODDS ? q.turn + 0.4 : 0.5, 0.05 * Math.sin(t * 9 + i) + tilt, 1 - 0.1 * w, 1 + 0.2 * w); if (s < MOUTH) this.put(this.crosses, q.x, q.y + 1.95 + up + 0.06 * Math.sin(t * 7), q.z, -PITCH); }
-      else if (l.holds === 'dud') { const { up, w, tilt } = this.tugged(l, t); this.put(duds, q.x, q.y + up, q.z, 0, q.turn + i, tilt, 1 - 0.1 * w, 1 + 0.16 * w); } // nothing points at it: you have to see it
-      if (l.holds !== 'grenade' && s < MOUTH + 6 && (l.holds !== 'dud' || s > MOUTH - 2.6 || l.tugs > 0)) { // it says that somebody has to do something about it
+      } else if (l.holds === 'junk') { this.put(odds[l.what % ODDS], q.x, q.y, q.z, 0, l.what % ODDS ? q.turn + 0.4 : 0.5, 0.05 * Math.sin(t * 9 + i)); if (s < MOUTH) this.put(this.crosses, q.x, q.y + 1.95 + 0.06 * Math.sin(t * 7), q.z, -PITCH); }
+      else if (l.holds === 'dud') this.put(duds, q.x, q.y, q.z, 0, q.turn + i); // nothing points at it: you have to see it
+      if (l.holds !== 'grenade' && s < MOUTH + 6 && (l.holds !== 'dud' || s > MOUTH - 2.6)) { // it says that somebody has to do something about it
         const near = Math.max(0, Math.min(1, (s - MOUTH + 3.4) / 2.2)), beat = near > 0 ? 0.7 + 0.5 * Math.sin(t * 22) : 0.85 + 0.15 * Math.sin(t * 6 - i), hot = l.holds !== null || near > 0.4 || s > MOUTH;
         this.put(lights, q.x, q.y, q.z); lights.setColorAt(lights.count - 1, this.tint.copy(hot ? RED : EMPTY).multiplyScalar(s > MOUTH ? 0.7 : beat));
       }
@@ -281,11 +279,6 @@ export class Depot {
     for (const o of all) o.instanceMatrix.needsUpdate = true; if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
   }
   private tint = new T.Color();
-  /** How far something that is stuck has come out by now, how much it stretches, and how it leans. */
-  private tugged(l: Pick<Link, 'holds' | 'tugs' | 'tugAt'>, t: number): { up: number; w: number; tilt: number } {
-    const a = t - l.tugAt, w = a < 0.5 ? Math.exp(-a * 9) * Math.cos(a * 38) : 0, k = l.tugs / (l.holds === 'junk' ? TUGS.junk : TUGS.dud);
-    return { up: 0.55 * k * Math.min(1, 0.3 + a / 0.07) + 0.12 * w, w, tilt: 0.3 * k * (Math.floor(l.tugs) % 2 ? 1 : -1) + 0.12 * w };
-  }
   /** Away it goes, over your shoulder. */
   private poseToss(o: Toss, t: number): void {
     const a = t - o.at; if (a > 0.7) return;

@@ -223,7 +223,6 @@ export function comment(e: GameEvent, game: Game): void {
     case 'link-in': return game.feed!.filled === ASKS ? say('almo', 'beltready') : undefined;
     case 'feed-faster': say('almo', 'beltnow', Rank.Alert, game.feed!.gear - 1); return game.feed!.gear === 2 ? say('crew', 'beltfaster') : undefined;
     case 'feed-gap': return say('crew', 'beltgap', Rank.Chatter);
-    case 'link-tug': return game.feed!.tosses.some((o) => o.what !== 'grenade') ? undefined : say('crew', 'belttug', Rank.Chatter);
     case 'link-dud': return game.feed!.tosses.filter((o) => o.what === 'dud').length === 1 ? say('crew', 'belttops') : undefined;
     case 'link-junk': return say('crew', 'beltlunch', Rank.Chatter);
     case 'shell-throw': return game.sheet!.things.length === 1 ? say('crew', 'sheetgo') : undefined;
