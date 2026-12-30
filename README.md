@@ -119,6 +119,15 @@ Measured on 2026-12-30 with `tests/frame.mjs`, `tests/opening.mjs` and a list of
 - **Pictures drawn in one go** get `once` (`src/scene/target.ts`), so their smooth edges are not written to memory. A picture that is only looked at now and then is let go in between, like `forgetFeed` and `forgetBeyond` in `stage.ts`.
 - **The voices are not in the page.** They lie beside it, under a name that changes with the recording, and are fetched once the ship is built (`src/ui/clips.ts`). Whatever is said before that is fetched at once.
 
+## What keeps it from flickering
+
+Two things made the screen flash for one frame (found on 2026-12-30), and both are easy to bring back.
+
+- **The glow only gets what is held back.** One dot of glint on gold or steel can be a thousand times brighter than a lamp, for one frame, and the glow spread that over half the screen. So `bloom` in `src/scene/stage.ts` lets no dot count for more than `BRIGHTEST`. Always make a glow with that one, never with the one from three.js.
+- **A new size wipes the page.** Even the same size does. So `Bridge.tsx` only notes that something moved (`moved`), and the next frame sets the size and draws right after.
+
+`node tests/flicker.mjs film <id,id>` compares frames 1/60 of a second apart: the first number is the flash, from 0 to 255. Above 5, look at the pictures it keeps with `SHOTS=1`: what moves fast, and lightning, count too. `node tests/flicker.mjs visit` stands still while rooms are built and taken down. Both need `npm run dev -- --port 4602`, and don't save a file while they run: that loads the page again.
+
 ## Polished floors
 
 The floors in the ship reflect what stands on them (`mirrored` in `src/scene/contact.ts`). It is not ray tracing: every dot of the floor looks for what is already in the picture, at half the size, blurred twice. So it only works on the flat floor at height 0, and what is off the screen does not show in it. How polished a floor is stands in `ROOMS` in `src/scene/stage.ts`, as the last number: 0 for carpet, or where the camera doesn't see the floor, and then nothing of it is made. On a phone that is too slow it is the first thing to go (`lighter`), before the contact shadows.
