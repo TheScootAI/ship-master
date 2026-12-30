@@ -595,6 +595,7 @@ export class Stage {
       else if (run instanceof FrankRun) { frank.resize(this.size.w, this.size.h, this.size.ratio); frank.update(run, still); }
       else if (!(run instanceof LoadRun)) { field.resize(this.size.w, this.size.h, run); field.update(run, still); }
       if (room.zoomedIn) {
+        this.forgetFeed();
         this.settled.value = still ? 1 : Math.min(1, this.settled.value + dt * 3);
         if (this.place === 'frank') { this.turnTo(this.frankView); frank.draw(renderer); }
         this.show(this.view);
@@ -602,7 +603,7 @@ export class Stage {
       }
     }
     this.settled.value = 0;
-    if (room.zooming && !room.turned) this.drawFeed();
+    if (room.zooming && !room.turned) this.drawFeed(); else this.forgetFeed();
     if (room.turned) room.bay = this.rear.gaze;
     room.update(dt, still || (paused && !room.zooming));
     if (room.turned) this.drawBeyond(); else this.forgetBeyond();
@@ -778,7 +779,12 @@ export class Stage {
   private seen = false;
   private forgetBeyond(): void { if (this.seen && !this.opening) { this.seen = false; this.room.beyond.dispose(); } }
 
+  /** The monitor's picture is only looked at on the way in and out: 20 MB for the rest of the time. */
+  private fed = false;
+  private forgetFeed(): void { if (this.fed) { this.fed = false; this.feed.dispose(); } }
+
   private drawFeed(): void {
+    this.fed = true;
     this.renderer.setRenderTarget(this.feed);
     const place = this[this.place];
     if (this.place === 'frank') this.frank.skies.resize(738 / 504);
