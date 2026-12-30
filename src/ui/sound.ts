@@ -945,6 +945,14 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'crew-bump': rush(1500, 160, 0, 0.2, 0.5); return tone(520, 240, 0, 0.22, 'sawtooth', 0.09);
     case 'cargo-off': [0.1, 0.32, 0.48, 0.57].forEach((t, i) => { rush(4200, 500, t, 0.07, 0.42 - i * 0.08); tone(310 - i * 30, 180, t, 0.06, 'square', 0.13 - i * 0.025); }); return; // it bounces
     case 'cart-in': rush(500, 3600, 0, 0.7, 0.22); return tone(660, 990, 0.1, 0.25, 'triangle', 0.12);
+    // The Portable Hellbomb. `step` is how many seconds of its ten are gone.
+    case 'bomb-pat': rush(1100, 240, 0, 0.09, 0.7); return tone(170, 92, 0, 0.11, 'triangle', 0.34); // a flat hand on a full can
+    case 'bomb-armed': [0, 0.42].forEach((t) => { tone(440, 880, t, 0.34, 'sawtooth', 0.12); tone(445, 890, t, 0.34, 'square', 0.05); }); clang(240, 0, 0.12); return;
+    case 'bomb-beep': { const f = 1480 * 2 ** (Math.min(10, step) / 24); tone(f, f, 0, 0.09, 'square', 0.13); tone(f * 2, f * 2, 0, 0.05, 'triangle', 0.07); return tone(f / 2, f / 2, 0.02, 0.1, 'sawtooth', 0.05); }
+    case 'bomb-hit': clang(310, 0, 0.16); return tone(1980, 990, 0.05, 0.22, 'square', 0.09); // it complains
+    case 'bomb-zero': tone(1976, 1976, 0, 0.62, 'square', 0.13); return tone(988, 988, 0, 0.62, 'sawtooth', 0.06);
+    case 'bomb-gone': tone(60, 24, 0, 2.6, 'square', 0.34); rush(9000, 45, 0, 2.8, 1); return rush(700, 40, 0.2, 3, 0.9);
+    case 'bomb-sky': rush(900, 40, 0, 2.6, 0.7); tone(74, 26, 0, 1.8, 'square', 0.22); return rush(260, 40, 0.5, 2.6, 0.5); // a long way down, and still
     case 'ask': [784, 587].forEach((f, i) => tone(f, f, i * 0.09, 0.12, 'triangle', 0.18)); return;
     case 'ask-yes': return tone(880, 1175, 0, 0.09, 'triangle', 0.18);
     case 'ask-no': tone(220, 110, 0, 0.4, 'sawtooth', 0.12); return tone(165, 82, 0.05, 0.4, 'square', 0.08);
@@ -1133,7 +1141,7 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'ship-gone': rush(3800, 34, 0, 3.4, 1); tone(48, 22, 0, 2.4, 'square', 0.36); return pops(24, 2, 0.05);
     case 'ship-new': return playJump(0);
     case 'bomb-shut': clang(130, 0, 0.24); rush(1600, 60, 0, 0.45, 0.9); tone(84, 34, 0, 0.4, 'square', 0.3); return rush(5200, 2600, 0.4, 0.7, 0.14);
-    case 'core-told': return;
+    case 'core-told': case 'bomb-told': return;
     case 'bomb-away': return clang(98, 0, 0.2);
     case 'switch': return tone(520, 520, 0, 0.05, 'triangle', 0.12);
   }

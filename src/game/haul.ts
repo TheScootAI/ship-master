@@ -1,0 +1,176 @@
+import { CartRun, HALL, type Block, type Script } from './cart';
+import { HAUL, UNTIMED, type DifficultyId } from './config';
+import type { HaulTale, LoadResult } from './load';
+
+/** How much of what it can take each knock uses up. */
+const KNOCK: Record<Block['kind'], number> = { crates: 1, tools: 0.8, door: 0.55, crew: 0.4 };
+const SWERVE = { over: 10.5, much: 0.09 }; // a sideways pull above this shakes it as well
+const FORGETS = { after: 1.2, pace: 0.07 }; // it calms down again, slowly
+/** Seconds after the cart stands still: when somebody pats it, when they do it again, when it beeps, and when the picture changes. */
+export const PATS = [1.0, 1.32], WAKES = 1.72;
+const LEAVES = { calm: 2.6, armed: 0.65 };
+/** What a knock takes off the screen where time does not. */
+const TICK = 3, TEN = 10;
+/** Less than this on its screen when it leaves, and it goes off above the clouds. */
+export const SKY = 1.2;
+/** Seconds after the screen says zero: when the ship is seen from outside, when it goes, and when there is a new one. */
+export const CUT = 1.05, GOES = 2.2, COMES = 4.5;
+
+const BOMBS: Script = {
+  first: { title: 'Launch Hellbomb?', line: 'This box detects beeping. Beeping is not a reason to skip a box.', yes: 'Launch', no: 'Cancel' },
+  second: { title: 'Is it supposed to beep?', line: 'The manual says no. The manual was also beeping.', yes: 'Yes', no: 'No' },
+  more: [
+    { title: 'Is anyone here under 12?', line: 'The label is very clear about children.', yes: 'All grown up', no: 'I am 11' },
+    { title: 'Rate this countdown', line: 'Your opinion helps us improve.', yes: 'Loved it', no: 'Start over' },
+    { title: 'Return it to storage?', line: 'Storage has locked its door.', yes: 'Launch it', no: 'Return it' },
+    { title: 'Are you sure?', line: 'Take your time. Actually, do not.', yes: 'Very sure', no: 'Not sure' },
+  ],
+  trick: { title: 'Keep it on the ship?', line: 'Read carefully, Ship Master. But fast.', yes: 'No', no: 'Yes' },
+};
+
+/**
+ * A Portable Hellbomb on the cart. Knock it about too much and it starts to count, and nothing makes it stop: then it
+ * has to be off the ship before it gets to zero. Everybody runs, the doors fly open, and the cart goes a lot faster.
+ * Get it to the pod without a knock and somebody gives it a friendly pat. Same seed and same input, same run.
+ */
+export class HaulRun extends CartRun {
+  /** 0 to 1: how upset it is. At 1 it starts. */
+  shock = 0;
+  armedAt = Infinity;
+  by: HaulTale['by'] = 'pat';
+  bumps = 0;
+  /** What was on its screen when it left the ship. */
+  left = 0;
+  end: HaulTale['end'] | null = null;
+  doneAt = Infinity;
+  /** Knocks since it started, for a bomb that only counts those. */
+  private knocks = 0;
+  private shookAt = -9;
+  private beepAt = -9;
+
+  constructor(level: DifficultyId, seed: number, diver: string, wide = false) {
+    super(level, seed, diver, wide, 'portablehellbomb', HAUL[level], BOMBS);
+    this.seconds = HAUL[level].seconds;
+  }
+
+  get armed(): boolean { return this.time >= this.armedAt; }
+  /** The number on its screen. */
+  get count(): number {
+    if (!this.armed) return this.seconds === Infinity ? TEN : this.seconds;
+    return Math.max(0, this.seconds === Infinity ? TEN - TICK * this.knocks : this.seconds - (this.time - this.armedAt));
+  }
+  override get secondsLeft(): number { return this.phase === 'pod' ? this.left : this.count; }
+  override get rollsIn(): number { return this.by === 'knock' ? LEAVES.armed : LEAVES.calm; }
+  // A bang takes its time, wherever it is.
+  override get ended(): boolean { return this.end === 'boom' ? this.time >= this.doneAt + 5.3 : super.ended && (this.end !== 'sky' || this.pod.time > this.pod.shutAt + 2.1); }
+  override get over(): boolean { return this.end === 'boom' ? this.time >= this.doneAt + 8.9 : super.over && (this.end !== 'sky' || this.pod.time > this.pod.shutAt + 4.8); }
+  override get dark(): number { return this.phase === 'boom' ? 0 : super.dark; }
+  /** Seconds since it reached the end of the hall. */
+  get standing(): number { return this.phase === 'in' ? this.time - this.since : 0; }
+  /** 0 to 1: how white the picture is, when it goes off. */
+  get flash(): number {
+    if (this.end !== 'boom') return 0;
+    const t = this.time - this.doneAt, ease = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+    return ease(0.55, 0.78) * (1 - ease(CUT, CUT + 0.28));
+  }
+  /** There is no ship around it anymore, so it is seen from outside. */
+  get outside(): boolean { return this.end === 'boom' && this.time > this.doneAt + CUT; }
+  override get atPod(): boolean { return super.atPod || (this.phase === 'boom' && this.blewAt === 'ask'); }
+  private blewAt: CartRun['phase'] = 'roll';
+
+  override get result(): LoadResult {
+    const { left, bumps, by, end } = this, spare = this.seconds === Infinity ? UNTIMED : Math.min(1, left / (this.seconds * 0.7));
+    const score = end === 'boom' ? 0 : end === 'sky' ? 0.25 : 0.3 + (by === 'pat' ? 0.2 : 0.08) + 0.15 * Math.max(0, 1 - bumps / 4) + 0.3 * spare;
+    return { cargo: 'portablehellbomb', diver: this.diver, missing: end === 'boom' || end === 'sky' ? ['bomb'] : [], total: 1, seconds: null, score, haul: { end: end ?? 'sent', left, bumps, by, timed: this.seconds < Infinity } };
+  }
+
+  protected override clock(passed: (t: number) => boolean): void {
+    const { end, doneAt, time: t } = this, due = (at: number) => passed(doneAt + at);
+    if (end && end !== 'sent' && !this.told && this.ended) { this.told = true; this.events.push('bomb-told'); } // the screen has to hear that there is something to say
+    if (end === 'boom') {
+      if (this.y < this.length) { this.speed *= 0.93; this.y += this.speed / 60; }
+      if (due(0.6)) this.events.push('bomb-gone');
+      if (due(GOES)) this.events.push('ship-gone');
+      if (due(COMES)) this.events.push('ship-new');
+      return;
+    }
+    if (this.phase === 'roll' && t - this.shookAt > FORGETS.after && !this.armed) this.shock = Math.max(0, this.shock - FORGETS.pace / 60);
+    if (this.phase === 'in' && !this.armed) {
+      if (PATS.some((p) => passed(this.since + p))) this.events.push('bomb-pat');
+      if (passed(this.since + WAKES)) this.arm('pat');
+    }
+    if (this.armed) {
+      const n = this.count, every = this.seconds === Infinity || n > 5 ? 1 : n > 2 ? 0.5 : 0.25;
+      if (t - this.beepAt >= every - 1e-6 && this.phase !== 'pod') { this.beepAt = t; this.events.push('bomb-beep'); }
+      if (n <= 0 && this.phase !== 'pod') this.blow();
+    }
+    if (this.end === 'sky' && this.pod.time - this.pod.shutAt > 1.7 && !this.burst) { this.burst = true; this.events.push('bomb-sky'); }
+    this.pod.bomb = { count: this.count, armed: this.armed, beeped: t - this.beepAt };
+  }
+  private burst = false;
+  private told = false;
+  /** Seconds since the last beep. */
+  get beeped(): number { return this.time - this.beepAt; }
+
+  private arm(by: HaulTale['by']): void {
+    if (this.armed) return;
+    this.armedAt = this.time; this.by = by; this.shock = 1;
+    this.beepAt = this.time;
+    this.events.push('bomb-armed');
+    if (by === 'knock') { this.top = HAUL[this.level].sprint; this.questions.splice(HAUL[this.level].rush - 1, this.questions.length - HAUL[this.level].rush); }
+  }
+
+  private blow(): void {
+    this.blewAt = this.phase;
+    this.end = 'boom'; this.phase = 'boom'; this.doneAt = this.time;
+    this.left = 0; this.vx = 0;
+    this.events.push('bomb-zero');
+  }
+
+  protected override roll(dt: number): void {
+    super.roll(dt);
+    if (this.armed) this.speed += (this.top - this.speed) * Math.min(1, dt * 1.4); // nobody has to be told to push
+  }
+  protected override swing(dt: number, pull: number): void {
+    super.swing(dt, pull);
+    if (this.phase === 'roll' && !this.armed) this.shake(Math.max(0, Math.abs(pull) - SWERVE.over) * SWERVE.much * dt);
+  }
+
+  private shake(much: number): void {
+    if (much <= 0) return;
+    this.shookAt = this.time;
+    this.shock = Math.min(1, this.shock + much * HAUL[this.level].touchy);
+    if (this.shock >= 1) this.arm('knock');
+  }
+
+  protected override meet(b: Block, dt: number): void {
+    if (!this.armed || b.kind === 'crates' || b.kind === 'tools') return super.meet(b, dt);
+    // Everybody gets out of the way, and so do the doors.
+    const near = b.y - this.y < 24;
+    if (b.kind === 'door') { if (near) { b.from = Math.max(-HALL.half - 0.3, b.from - 5.5 * dt); b.to = Math.min(HALL.half + 0.3, b.to + 5.5 * dt); } return; }
+    if (b.hitAt !== null || !near) return;
+    const x = (b.from + b.to) / 2, side = Math.abs(x) > 0.15 ? Math.sign(x) : Math.sign(b.pace) || 1, wall = HALL.half - 0.12, go = Math.min(wall, Math.abs(x) + 4.2 * dt) * side - x;
+    b.pace = side * 4.2; b.from += go; b.to += go;
+  }
+
+  protected override bump(b: Block, side: number): void {
+    const was = this.armed;
+    super.bump(b, side);
+    this.bumps++;
+    if (was) { this.knocks++; this.events.push('bomb-hit'); if (this.count <= 0) this.blow(); }
+    else this.shake(KNOCK[b.kind]);
+  }
+  /** It is strapped down, and there is nothing on top of it. */
+  protected override drop(): void { this.sway *= 0.3; this.lean *= 0.6; }
+
+  protected override unload(): void {
+    super.unload();
+    if (this.by === 'knock') this.askedAt = this.time + 0.25;
+  }
+
+  protected override send(): void {
+    this.left = this.count;
+    super.send();
+    this.end = this.seconds < Infinity && this.left < SKY ? 'sky' : 'sent';
+  }
+}

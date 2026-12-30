@@ -99,7 +99,7 @@ export class Doomsday {
     this.flare.visible = this.flareUp.value > 0.004; this.flare.quaternion.copy(camera.quaternion);
     this.ringAt.value = Math.max(0, gone) / 1.7; this.ring.visible = gone > 0.05 && gone < 1.7; this.ring.scale.setScalar(2 + 17 * (1 - Math.exp(-Math.max(0, gone) * 1.9)));
     for (const p of this.puffs) { const a = gone - p.late, k = Math.max(0, a) / 2.7; p.mesh.visible = a > 0 && k < 1; p.k.value = k; p.mesh.position.copy(p.way).multiplyScalar(1 + 0.5 * k).add(new T.Vector3(0, SHIP.y, 1)); p.mesh.scale.setScalar(p.big * (0.25 + 1.1 * (1 - Math.exp(-Math.max(0, a) * 2.6)))); }
-    const d = Math.max(0, gone), out = 1.5 * (1 - Math.exp(-d * 1.4)) + d * 0.34;
+    const d = Math.max(0, gone), out = 1.5 * (1 - Math.exp(-d * 1.4)) + d * 0.34 + 2.4 * (1 - Math.exp(-Math.max(0, here + 0.05) * 2.2)); // the new ship pushes them out of its way
     for (const m of this.chunks) m.visible = gone > 0;
     if (gone > 0) {
       this.ways.forEach((w, i) => { o.position.copy(w.from).addScaledVector(w.way, out).add(new T.Vector3(0, SHIP.y, 0)); o.rotation.set(w.spin.x * d, w.spin.y * d, w.spin.z * d); o.scale.setScalar(w.size); o.updateMatrix(); this.chunks[i % 3].setMatrixAt(Math.floor(i / 3), o.matrix); });

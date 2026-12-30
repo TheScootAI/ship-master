@@ -56,5 +56,6 @@ export const PITCH: Record<string, string> = {
   incinerator: 'A fast car with a flamethrower. What could go wrong?',
   bastion: 'A real tank. Almo drives, Ballgame68 shoots.',
   maelstrom: 'The biggest tank there is. Almo had tears in the visor.',
+  portablehellbomb: 'A very big bang in a very small backpack. It does not like to be bumped.',
   hellbomb: 'The end of the road for anything near it. One wrong move, and that is you.',
 };

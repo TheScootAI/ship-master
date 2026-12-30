@@ -3,6 +3,7 @@ import { ClusterRun } from './cluster';
 import { CatchRun, type CatchEvent, type CatchResult } from './catch';
 import { FeedRun, type BeltKind, type FeedEvent, type FeedResult } from './feed';
 import { CartRun, type CartEvent } from './cart';
+import { HaulRun } from './haul';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
 import { CramRun, type CramEvent, type CramResult } from './cram';
 import { CoreRun, type CoreEvent, type CoreResult } from './core';
@@ -132,6 +133,7 @@ export class Game {
     ...Object.fromEntries((Object.keys(STRIKES) as StrikeKind[]).map((kind) => [kind, (g: Game, diver: string, requestId: number) => g.start(kind, diver, requestId)])),
     load: (g, diver, requestId, id) => g.startLoad(id as CargoId, diver, requestId),
     cart: (g, diver, requestId, id) => g.startLoad(id as CargoId, diver, requestId),
+    haul: (g, diver, requestId, id) => g.startLoad(id as CargoId, diver, requestId),
     drill: (g, diver, requestId) => g.startDrill(diver, requestId),
     wire: (g, diver, requestId) => g.startWire(diver, requestId),
     mines: (g, diver, requestId, id) => g.startMines(id as MineKind, diver, requestId),
@@ -875,6 +877,7 @@ export class Game {
     this.runFor = requestId;
     const seed = this.rng.int(2 ** 31);
     if (cargo === 'supplypack') this.cart = new CartRun(this.difficulty, seed, diver, this.wide); // backpacks come from storage
+    else if (cargo === 'portablehellbomb') this.cart = new HaulRun(this.difficulty, seed, diver, this.wide);
     else this.load = new LoadRun(this.difficulty, seed, diver, this.wide, cargo);
   }
 
@@ -887,10 +890,12 @@ export class Game {
   }
 
   private stepLoad(load: LoadRun | CartRun): void {
-    for (const e of load.step()) this.changed(e);
+    for (const e of load.step()) { if (e === 'ship-new') this.ships++; this.changed(e); }
     if (!load.over) return;
     this.lastLoad = { ...load.result, requestId: this.runFor };
-    if (this.waiting) this.waiting.missing = this.lastLoad.missing;
+    if (this.lastLoad.haul?.end === 'boom') { this.waiting = null; this.drops = []; } // the whole ship went, and everything on it
+    else if (this.lastLoad.haul?.end === 'sky') this.waiting = null; // it never came down
+    else if (this.waiting) this.waiting.missing = this.lastLoad.missing;
     this.load = this.cart = null;
     this.launch();
     this.changed('run-done');

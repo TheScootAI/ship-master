@@ -1,9 +1,10 @@
 import type { LoadResult } from '../game/load';
 import type { PartKind } from '../game/parts';
+import { haulSent } from './haul';
 
 const NAMES: Record<PartKind, [one: string, more: string]> = {
   gun: ['gun', 'guns'], box: ['ammo crate', 'ammo crates'], tube: ['second launcher', 'launchers'],
-  pack: ['backpack', 'backpacks'], crate: ['ammo', 'ammo'], grenade: ['grenade', 'grenades'], stim: ['stim', 'stims'],
+  pack: ['backpack', 'backpacks'], bomb: ['bomb', 'bombs'], crate: ['ammo', 'ammo'], grenade: ['grenade', 'grenades'], stim: ['stim', 'stims'],
 };
 const listed = (missing: PartKind[]): string => {
   const names = [...new Set(missing)].map((k) => NAMES[k][missing.filter((m) => m === k).length > 1 ? 1 : 0]);
@@ -24,4 +25,4 @@ export function verdictOf(r: LoadResult): { title: string; line: string } {
 }
 
 /** The end of the line on the bridge: how the pod that is on its way was packed. */
-export const packing = (r: LoadResult): string => (r.seconds !== null ? `packed in ${r.seconds.toFixed(1)} s` : !r.missing.length ? 'launched by itself' : r.missing.length === r.total ? 'empty' : `without the ${listed(r.missing)}`);
+export const packing = (r: LoadResult): string => (r.haul ? haulSent(r.haul) : r.seconds !== null ? `packed in ${r.seconds.toFixed(1)} s` : !r.missing.length ? 'launched by itself' : r.missing.length === r.total ? 'empty' : `without the ${listed(r.missing)}`);

@@ -1,9 +1,10 @@
-import { CARGO, CART, SHARED, type DifficultyId } from './config';
+import { CARGO, CART, SHARED, type CargoId, type CartRules, type DifficultyId } from './config';
 import { LoadRun, packed, type LoadEvent, type LoadResult } from './load';
 import type { PartKind } from './parts';
 import { Rng } from './rng';
 
-export type CartEvent = 'cart-go' | 'cart-bump' | 'crew-bump' | 'cargo-off' | 'cart-in' | 'ask' | 'ask-yes' | 'ask-no';
+export type CartEvent = 'cart-go' | 'cart-bump' | 'crew-bump' | 'cargo-off' | 'cart-in' | 'ask' | 'ask-yes' | 'ask-no'
+  | 'bomb-pat' | 'bomb-armed' | 'bomb-beep' | 'bomb-hit' | 'bomb-zero' | 'bomb-gone' | 'bomb-sky' | 'bomb-told' | 'ship-gone' | 'ship-new';
 
 /** The ship's main hall, in meters. The cart starts at 0 and rolls toward higher numbers. */
 export const HALL = { half: 1.9, lane: 1.42 };
@@ -28,7 +29,7 @@ export interface Block {
 export interface Item { kind: PartKind; offAt: number | null; /** Where it came off, and which way it went. */ x: number; y: number; side: number }
 export interface Question { title: string; line: string; yes: string; no: string; /** The launch button is on the left. */ flip: boolean }
 
-const OPENS = 1.1; // the camera has arrived
+export const OPENS = 1.1; // the camera has arrived
 const ROLLS_IN = 1.05; // seconds from the end of the run until the picture changes
 /** Meters past the end of the run: where the cart stops, and where the bay door is. The pod stands well behind it. */
 export const STOP = 1.3, DOOR = 1;
@@ -36,16 +37,19 @@ const READS = 0.35; // seconds between two boxes
 const LEAN = { stiff: 24, drag: 2.7, limit: 0.4 }; // how the pile sways
 const GRIP = 15; // meters a second, each second, that the wheels can push sideways
 
-type Words = Omit<Question, 'flip'>;
-const FIRST: Words = { title: 'Launch backpack?', line: 'Please confirm intent to launch.', yes: 'Launch', no: 'Cancel' };
-const MORE: Words[] = [
-  { title: 'Are you sure?', line: 'Support weapons may skip this box. Backpacks may not.', yes: 'Yes', no: 'No' },
-  { title: 'Are you sure you are sure?', line: 'Doubt is not a Super Earth value.', yes: 'Very sure', no: 'Not sure' },
-  { title: 'Was it lifted with the knees?', line: 'Reminder: lumbar injuries are treason against your back.', yes: 'It was', no: 'Ow' },
-  { title: 'Launch cannot be undone', line: 'Neither can this box.', yes: 'Continue', no: 'Go back' },
-];
-/** Here the button that says no is the one that launches. */
-const TRICK: Words = { title: 'Cancel this launch?', line: 'Read carefully, Ship Master.', yes: 'No', no: 'Yes' };
+export type Words = Omit<Question, 'flip'>;
+/** What the computer asks: the first two, some of the rest, and one that is worded the other way around. */
+export interface Script { first: Words; second: Words; more: Words[]; trick: Words }
+const PACKS: Script = {
+  first: { title: 'Launch backpack?', line: 'Please confirm intent to launch.', yes: 'Launch', no: 'Cancel' },
+  second: { title: 'Are you sure?', line: 'Support weapons may skip this box. Backpacks may not.', yes: 'Yes', no: 'No' },
+  more: [
+    { title: 'Are you sure you are sure?', line: 'Doubt is not a Super Earth value.', yes: 'Very sure', no: 'Not sure' },
+    { title: 'Was it lifted with the knees?', line: 'Reminder: lumbar injuries are treason against your back.', yes: 'It was', no: 'Ow' },
+    { title: 'Launch cannot be undone', line: 'Neither can this box.', yes: 'Continue', no: 'Go back' },
+  ],
+  trick: { title: 'Cancel this launch?', line: 'Read carefully, Ship Master.', yes: 'No', no: 'Yes' }, // here the button that says no is the one that launches
+};
 
 /**
  * Why a backpack takes longer: someone has to wheel it over from storage, and
@@ -58,10 +62,11 @@ export class CartRun {
   readonly blocks: Block[] = [];
   readonly items: Item[];
   readonly length: number;
-  readonly top: number;
+  /** The speed it goes for, in meters a second. */
+  top: number;
   readonly questions: Question[] = [];
   seconds: number;
-  phase: 'roll' | 'in' | 'ask' | 'pod' = 'roll';
+  phase: 'roll' | 'in' | 'ask' | 'pod' | 'boom' = 'roll';
   time = 0;
   x = 0; y = 0;
   vx = 0; speed = 0;
@@ -77,26 +82,26 @@ export class CartRun {
   /** The pod everything goes into, once the cart is there. */
   readonly pod: LoadRun;
   late = false;
-  private arrivedAt = 0;
-  private sway = 0;
-  private events: (CartEvent | LoadEvent)[] = [];
-  private since = 0; // when this phase began
-  private doneIn = 0;
+  protected arrivedAt = 0;
+  protected sway = 0;
+  protected events: (CartEvent | LoadEvent)[] = [];
+  protected since = 0; // when this phase began
+  protected doneIn = 0;
   private steady = 0; // nothing else comes off until then
 
-  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false) {
-    const rules = CART[level], rng = new Rng(seed);
+  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false, readonly cargo: CargoId = 'supplypack', protected readonly rules: CartRules = CART[level], script: Script = PACKS) {
+    const rng = new Rng(seed);
     this.seconds = rules.seconds; this.length = rules.length; this.top = rules.speed;
-    this.items = (['pack', ...CARGO.supplypack[level]] as PartKind[]).map((kind) => ({ kind, offAt: null, x: 0, y: 0, side: 1 }));
-    this.pod = new LoadRun(level, seed, diver, wide, 'supplypack');
+    this.items = ([cargo === 'supplypack' ? 'pack' : 'bomb', ...CARGO[cargo][level]] as PartKind[]).map((kind) => ({ kind, offAt: null, x: 0, y: 0, side: 1 }));
+    this.pod = new LoadRun(level, seed, diver, wide, cargo);
     this.furnish(rng, rules.room, rules.apart);
-    const rest = rng.shuffle(MORE.slice(1)), asks = [FIRST, MORE[0], ...rest].slice(0, rules.boxes);
-    if (rules.trick) asks[asks.length - 1] = TRICK;
+    const rest = rng.shuffle(script.more), asks = [script.first, script.second, ...rest].slice(0, rules.boxes);
+    if (rules.trick) asks[asks.length - 1] = script.trick;
     this.questions = asks.map((q) => ({ ...q, flip: !!rng.int(2) }));
   }
 
   /** Puts things in the way, always with a gap of the cart's width and `room` more, never too far from the last one. */
-  private furnish(rng: Rng, room: number, apart: number): void {
+  protected furnish(rng: Rng, room: number, apart: number): void {
     const gap = DOLLY.x * 2 + room, reach = HALL.half - gap / 2;
     let open = 0;
     const kinds: Block['kind'][] = [];
@@ -123,13 +128,15 @@ export class CartRun {
   get over(): boolean { return this.phase === 'pod' && this.pod.over; }
   get secondsLeft(): number { return this.phase === 'pod' ? Math.max(0, this.seconds - this.doneIn) : Math.max(0, Math.min(this.seconds, OPENS + this.seconds - this.time)); }
   /** 0 to 1: how far the picture has gone dark, between the hall and the pod. */
-  get dark(): number { return this.phase === 'roll' ? 0 : this.phase === 'in' ? Math.max(0, Math.min(1, (this.time - this.since - ROLLS_IN + 0.35) / 0.3)) : Math.max(0, 1 - (this.time - this.arrivedAt) / 0.35); }
+  get dark(): number { return this.phase === 'roll' ? 0 : this.phase === 'in' ? Math.max(0, Math.min(1, (this.time - this.since - this.rollsIn + 0.35) / 0.3)) : Math.max(0, 1 - (this.time - this.arrivedAt) / 0.35); }
+  /** How long it stands at the end of the hall before the picture changes. */
+  get rollsIn(): number { return ROLLS_IN; }
   get aboard(): Item[] { return this.items.filter((i) => i.offAt === null); }
 
   get result(): LoadResult {
     const missing = this.phase === 'pod' ? this.pod.result.missing : this.items.filter((i) => i.offAt !== null).map((i) => i.kind);
     const total = this.items.length, seconds = missing.length || this.late ? null : this.doneIn;
-    return { cargo: 'supplypack', diver: this.diver, missing, total, seconds, late: this.late, score: packed(total - missing.length, total, seconds, CART[this.level].seconds, 0.7) };
+    return { cargo: this.cargo, diver: this.diver, missing, total, seconds, late: this.late, score: packed(total - missing.length, total, seconds, this.rules.seconds, 0.7) };
   }
 
   /** Slides the hand to here, from side to side. */
@@ -157,9 +164,17 @@ export class CartRun {
       this.speed += (want - this.speed) * Math.min(1, dt * 18);
       this.y = Math.min(this.length + STOP, this.y + this.speed * dt); this.x *= 1 - dt * 3;
       this.swing(dt, 0);
-      if (this.time - this.since >= ROLLS_IN) this.unload();
+      if (this.time - this.since >= this.rollsIn) this.unload();
     } else if (this.phase === 'ask') { if (passed(this.askedAt)) this.events.push('ask'); }
-    else this.events.push(...this.pod.step());
+    else if (this.phase === 'pod') this.events.push(...this.pod.step());
+    this.clock(passed);
+    const happened = this.events;
+    this.events = [];
+    return happened;
+  }
+
+  /** What happens because time goes by. */
+  protected clock(passed: (t: number) => boolean): void {
     if (this.phase !== 'pod') {
       if (passed(OPENS + this.seconds - 3)) this.events.push('last-seconds');
       if (this.time >= OPENS + this.seconds) {
@@ -168,12 +183,9 @@ export class CartRun {
         this.send();
       }
     }
-    const happened = this.events;
-    this.events = [];
-    return happened;
   }
 
-  private roll(dt: number): void {
+  protected roll(dt: number): void {
     if (this.push.x) this.steer(this.x + this.push.x * 0.75);
     this.speed += (this.top - this.speed) * Math.min(1, dt * 1.7);
     const pull = Math.max(-GRIP, Math.min(GRIP, (this.hand - this.x) * 34 - this.vx * 9.5));
@@ -189,13 +201,13 @@ export class CartRun {
   }
 
   /** The pile lags behind the cart, and sways back. */
-  private swing(dt: number, pull: number): void {
+  protected swing(dt: number, pull: number): void {
     const tall = 0.8 + 0.1 * this.aboard.length; // a taller pile sways more
-    this.sway += (-LEAN.stiff * this.lean - LEAN.drag * this.sway - pull * CART[this.level].sway * tall) * dt;
+    this.sway += (-LEAN.stiff * this.lean - LEAN.drag * this.sway - pull * this.rules.sway * tall) * dt;
     this.lean += this.sway * dt;
   }
 
-  private meet(b: Block, dt: number): void {
+  protected meet(b: Block, dt: number): void {
     const near = Math.abs(b.y - this.y) < 26;
     if (b.kind === 'crew' && b.hitAt === null && near) {
       const x = (b.from + b.to) / 2 + b.pace * dt;
@@ -213,7 +225,7 @@ export class CartRun {
     } else if (b.hitAt === null && right > b.from && left < b.to) this.bump(b, (b.from + b.to) / 2 > this.x ? 1 : -1);
   }
 
-  private bump(b: Block, side: number): void {
+  protected bump(b: Block, side: number): void {
     b.hitAt = this.time; b.side = side;
     this.speed *= 0.25;
     this.sway += side * 1.6;
@@ -222,7 +234,7 @@ export class CartRun {
   }
 
   /** The top of the pile comes off. The backpack itself is strapped down. */
-  private drop(side: number): void {
+  protected drop(side: number): void {
     if (this.time < this.steady) return;
     const loose = this.items.filter((i) => i.offAt === null && i.kind !== 'pack').at(-1);
     this.steady = this.time + 0.9;
@@ -233,14 +245,14 @@ export class CartRun {
   }
 
   /** The crew puts what is left into the pod. */
-  private unload(): void {
+  protected unload(): void {
     this.phase = 'ask';
     this.arrivedAt = this.time;
     this.askedAt = this.time + 0.45;
     this.pod.pack(this.aboard.map((i) => i.kind));
   }
 
-  private send(): void {
+  protected send(): void {
     this.phase = 'pod';
     this.doneIn = Math.min(this.seconds, this.time - OPENS);
     this.pod.close();

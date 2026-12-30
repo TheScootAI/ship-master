@@ -3,12 +3,23 @@ import type { CartRun } from '../game/cart';
 import type { Game } from '../game/game';
 import type { Bay } from '../scene/bay';
 import type { Hall } from '../scene/hall';
+import { HaulRun } from '../game/haul';
+import { haulTold } from './haul';
 import { verdictOf } from './loading';
 import { rumble } from './sound';
 import { showClock } from './clock';
 import { follow } from './touches';
 
 const GAIN = 1.3; // the cart moves further than the thumb, so you never run out of screen
+
+/** The line at the bottom, for a bomb. */
+function told(run: HaulRun): string {
+  if (run.phase === 'pod' || run.phase === 'boom') return '';
+  const meters = `${Math.max(0, Math.ceil(run.length - run.y))} m`;
+  if (run.atPod) return run.seconds === Infinity ? 'It only counts when you hit it.' : 'No stopping it. Launch it.';
+  if (run.armed) return run.phase === 'in' ? (run.by === 'pat' ? 'Oh, come on.' : 'Into the pod!') : run.seconds === Infinity ? `${meters}. It counts your bumps.` : `${meters}! Run!`;
+  return run.y < 9 ? 'Slide to steer. Do not bump it.' : run.phase === 'in' ? 'Not a scratch.' : `${meters} to the pod`;
+}
 
 interface Props { game: Game; hall: Hall; bay: Bay; paused: boolean; onPause: () => void }
 
@@ -21,6 +32,8 @@ export function CartView({ game, hall, bay, paused, onPause }: Props) {
   const clock = useRef<HTMLElement>(null);
   const hint = useRef<HTMLSpanElement>(null);
   const dark = useRef<HTMLDivElement>(null);
+  const mood = useRef<HTMLElement>(null);
+  const wary = useRef<HTMLSpanElement>(null);
   const live = useRef({ game, paused });
   live.current = { game, paused };
   Object.assign(window, { cart: game.cart, hall }); // for tests/browser.mjs, which has to see what is coming
@@ -40,10 +53,19 @@ export function CartView({ game, hall, bay, paused, onPause }: Props) {
       el.style.opacity = String(shown);
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;
-      showClock(el, bar.current!, clock.current!, run.secondsLeft, run.seconds, run.phase !== 'pod' ? 3 : 0);
-      dark.current!.style.opacity = String(run.dark);
+      const bomb = run instanceof HaulRun ? run : null;
+      showClock(el, bar.current!, clock.current!, run.secondsLeft, bomb && !bomb.armed ? Infinity : run.seconds, run.phase !== 'pod' ? 3 : 0);
+      dark.current!.style.background = bomb?.flash ? '#fff8ea' : '';
+      dark.current!.style.opacity = String(bomb?.flash || run.dark);
+      el.classList.toggle('alarm', !!bomb?.armed && !bomb.outside && bomb.phase !== 'pod');
+      if (bomb && mood.current) {
+        const { shock, armed } = bomb, says = armed ? 'Armed' : shock < 0.2 ? 'Calm' : shock < 0.55 ? 'Upset' : 'One more...';
+        mood.current.style.clipPath = `inset(0 ${armed ? 0 : (1 - shock) * 100}% 0 0)`;
+        if (wary.current!.textContent !== says) wary.current!.textContent = says;
+      }
       el.classList.toggle('sent', run.phase === 'pod');
-      const text = run.phase === 'pod' ? '' : run.atPod ? 'Support weapons get to skip this part.' : run.y < 9 ? 'Slide to steer. Swerve too hard and the pile tips.' : `${Math.max(0, Math.ceil(run.length - run.y))} m to the pod`;
+      el.classList.toggle('lost', run.phase === 'boom');
+      const text = bomb ? told(bomb) : run.phase === 'pod' ? '' : run.atPod ? 'Support weapons get to skip this part.' : run.y < 9 ? 'Slide to steer. Swerve too hard and the pile tips.' : `${Math.max(0, Math.ceil(run.length - run.y))} m to the pod`;
       if (hint.current!.textContent !== text) hint.current!.textContent = text;
     };
     raf = requestAnimationFrame(frame);
@@ -73,21 +95,22 @@ export function CartView({ game, hall, bay, paused, onPause }: Props) {
   };
   const end = (e: PointerEvent) => { if (finger.current?.id === e.pointerId) finger.current = null; };
 
-  const run = game.cart, r = run?.result ?? (game.lastLoad?.cargo === 'supplypack' ? game.lastLoad : null), said = r && (run ? run.ended : true) ? verdictOf(r) : null, q = run?.question;
+  const run = game.cart, r = run?.result ?? (game.lastLoad?.cargo === 'supplypack' || game.lastLoad?.haul ? game.lastLoad : null), said = r && (run ? run.ended : true) ? (r.haul ? haulTold({ ...r, haul: r.haul }, game.ships) : verdictOf(r)) : null, q = run?.question;
+  const bomb = run instanceof HaulRun ? run : null, haul = !!r?.haul;
   const yes = q && <button key="yes" type="button" data-yes className={run!.level === 'veteran' ? '' : 'main'} onClick={() => run!.answer(true)}>{q.yes}</button>, no = q && <button key="no" type="button" onClick={() => run!.answer(false)}>{q.no}</button>;
   return (
-    <div className="bench cart" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Wheel the backpack to its pod"
+    <div className={`bench cart${haul ? ' hauling' : ''}`} ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label={haul ? 'Wheel the Portable Hellbomb to its pod' : 'Wheel the backpack to its pod'}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
       <div className="dark" ref={dark} aria-hidden="true" />
       <div className="glass" aria-hidden="true" />
       <div className="top" ref={top}>
-        <strong>{run?.atPod ? 'Confirm launch' : 'Get it to the pod'}</strong>
+        <strong>{haul && r!.haul!.end === 'boom' ? (said ? 'New ship' : 'Oh no') : haul && run?.phase === 'pod' ? 'Bomb away' : run?.atPod ? 'Confirm launch' : bomb?.armed ? 'Get it off the ship!' : haul ? 'Do not wake it' : 'Get it to the pod'}</strong>
         <span className="clock"><b ref={clock}>0.0</b> s</span>
         <button type="button" onClick={onPause}>Pause</button>
         <span className="time"><span ref={bar} /></span>
       </div>
       <div className="bottom" ref={bottom}>
-        <strong>{r ? r.total - r.missing.length : 0}<small> of {r?.total ?? 0} {run?.atPod ? 'in' : 'on the cart'}</small></strong>
+        {haul ? <strong className="mood"><span className="nerves"><i ref={mood} /></span><small ref={wary}>Calm</small></strong> : <strong>{r ? r.total - r.missing.length : 0}<small> of {r?.total ?? 0} {run?.atPod ? 'in' : 'on the cart'}</small></strong>}
         <span ref={hint} />
       </div>
       {q && (

@@ -1,12 +1,14 @@
 import * as T from 'three/webgpu';
 import { Fn, color, float, mix, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DOLLY, DOOR, HALL, type Block, type CartRun, type Item } from '../game/cart';
-import type { PartKind } from '../game/parts';
+import { DOLLY, DOOR, HALL, STOP, type Block, type CartRun, type Item } from '../game/cart';
+import { HaulRun, PATS, WAKES } from '../game/haul';
+import { OUTLINES, type PartKind } from '../game/parts';
 import { reflections } from './contact';
 import { Person } from './crew';
 import { paintDisplay, paintGlow } from './displays';
 import { assemble, block, finish, kit, model, patches, plate, rect, stencil, turned } from './gear';
+import { Nuke } from './nuke';
 import { smooth } from './planet';
 
 const STEP = 4, SLOTS = 16; // meters from one rib of the hall to the next, and how many stretches are kept
@@ -87,13 +89,17 @@ function paintFlag(): T.Texture {
 interface Walker { person: Person; block: Block | null; phase: number }
 interface Lost { item: Item; mesh: T.Object3D; vx: number; vy: number; vz: number; spin: number }
 
-/** The inside of the open pod, as you see it from the hall: a lit, ribbed wall with a space the shape of a backpack. */
-function paintPod(): HTMLCanvasElement {
+/** The inside of the open pod, as you see it from the hall: a lit, ribbed wall with a space the shape of a backpack, or of a bomb. */
+function paintPod(bomb = false): HTMLCanvasElement {
   const c = document.createElement('canvas'), g = c.getContext('2d')!;
   c.width = 256; c.height = 470;
   g.fillStyle = '#2b78bd'; g.fillRect(0, 0, 256, 470);
   g.fillStyle = '#dfe6e6'; g.fillRect(20, 20, 216, 430);
   g.fillStyle = '#aab5b8'; for (let x = 32; x < 232; x += 13) g.fillRect(x, 20, 4, 430);
+  if (bomb) {
+    g.beginPath(); OUTLINES.bomb.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](128 + p.x * 78, 252 - p.y * 78)); g.closePath(); g.fillStyle = '#10171b'; g.fill(); g.lineWidth = 11; g.strokeStyle = '#f4c531'; g.stroke();
+    return c;
+  }
   for (const [x, y, w, h, r] of [[52, 236, 152, 176, 22], [44, 96, 74, 92, 10], [146, 84, 62, 112, 26]]) {
     g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = '#10171b'; g.fill(); g.lineWidth = 11; g.strokeStyle = '#f4c531'; g.stroke();
   }
@@ -117,6 +123,10 @@ export class Hall {
   private pile = new T.Group();
   private wheels: T.Mesh[] = [];
   private gear = new Map<PartKind, T.Group>();
+  private nuke: Nuke;
+  private rack = new T.Group(); // what it stands on
+  /** Has never met a bomb that a friendly pat did not help. */
+  private friend = new Person(3, true);
   private pusher = new Person(1);
   private walkers: Walker[] = [];
   private guards: { person: Person; at: number; side: number }[] = [];
@@ -126,16 +136,20 @@ export class Hall {
   private props = new Map<Block, T.Group>();
   private marks: T.Mesh[] = [];
   private end = new T.Group();
+  private podFor = { pack: picture(paintPod()), bomb: picture(paintPod(true)) }; private pod!: T.MeshBasicMaterial;
   private beacons: T.Material[] = []; // the pod's own light, which shows through the haze
   private lost: Lost[] = [];
   private shine = uniform(0); // how far the cart has come: the light on the deck follows
   private run: CartRun | null = null;
   private last = 0;
   private jolt = 0;
+  /** Fly off whatever the bomb runs into. */
+  private sparks: T.Mesh[] = [];
   private look = { x: 0, fov: 60 };
 
   constructor() {
     const { scene } = this;
+    this.nuke = new Nuke(this.kit, picture(paintGlow()));
     scene.background = new T.Color(0x0f1214);
     scene.fog = new T.Fog(0x14171a, 16, 62);
     scene.environment = reflections();
@@ -167,7 +181,7 @@ export class Hall {
 
   update(run: CartRun, dt: number, still: boolean): void {
     if (run !== this.run) this.begin(run);
-    const t = run.time, step = Math.max(0, t - this.last), { x, y } = run;
+    const haul = run instanceof HaulRun ? run : null, t = run.time, step = Math.max(0, t - this.last), { x, y } = run;
     this.last = t;
     this.shine.value = y;
     // Stretches of hall leapfrog ahead.
@@ -184,7 +198,8 @@ export class Hall {
     this.pile.rotation.z = -run.lean * 0.75; this.pile.position.set(0, BED + rattle * Math.sin(t * 61), 0);
     run.aboard.forEach((item, i) => { const g = this.gear.get(item.kind)!; g.rotation.z = (g.userData.turn as number) - (i ? run.lean * (0.35 + i * 0.2) : 0); });
     this.pusher.body.position.set(x - run.vx * 0.09, 0, -y + 1.16); this.pusher.body.rotation.y = -run.vx * 0.09;
-    this.pusher.shove(y * 2.25, Math.min(1, pace * 1.1) * (run.time < 1.1 ? 0 : 1), tilt);
+    this.pusher.shove(haul && haul.standing > 0.6 ? 0 : y * 2.25, Math.min(1, pace * 1.1) * (run.time < 1.1 ? 0 : 1), tilt, haul?.armed ? 0.12 * pace : 0);
+    if (haul) this.carry(haul, t, dt, still);
     for (const item of run.items) if (item.offAt !== null && item.offAt <= t && !this.lost.some((l) => l.item === item) && run.phase === 'roll') this.fling(item);
     for (const l of this.lost) {
       const m = l.mesh, floor = 0.13;
@@ -203,18 +218,69 @@ export class Hall {
     const bob = still ? 0 : Math.sin(y * 4.5) * 0.012 * pace, shake = still ? 0 : this.jolt * 0.05;
     this.look.x += (x * 0.5 - this.look.x) * Math.min(1, dt * 5);
     const start = 1 - smooth(0, 1.1, t), back = 4.9 + start * 1.3 + pace * 0.35, up = 4.15 + start * 0.25;
+    const near_ = haul && haul.by === 'pat' ? smooth(0.25, 1.0, haul.standing) : 0; // comes closer for the pat
     for (const c of [this.camera, this.monitorCamera]) {
-      c.position.set(this.look.x + shake * Math.sin(t * 91), up + bob + shake * Math.sin(t * 77), -y + back);
-      c.lookAt(this.look.x * 0.9, 0.95, -y - 2.9);
+      c.position.set(this.look.x + shake * Math.sin(t * 91) - near_ * 0.35, up + bob + shake * Math.sin(t * 77) - near_ * 1.5, -y + back - near_ * 1.35);
+      c.lookAt(this.look.x * 0.9 + near_ * 0.42, 0.95 + near_ * 0.42, -y - 2.9 + near_ * 2.9);
       c.rotation.z += still ? 0 : run.vx * -0.004;
       c.updateMatrixWorld();
     }
   }
 
+  /** The bomb, whoever is about to pat it, and the alarm. */
+  private carry(run: HaulRun, t: number, dt: number, still: boolean): void {
+    this.nuke.follow(run, still, this.camera);
+    const on = run.armed ? (still ? 0.6 : 0.35 + 0.65 * Math.exp(-run.beeped * 4)) : 0;
+    this.alarm(on);
+    if (run.armed && run.beeped < dt && !still) this.bump(0.25);
+    this.nuke.near = 1 - smooth(0.2, 0.8, run.standing);
+    this.knock(run, t, still);
+    if (run.by === 'pat' && run.standing > 0.3) { // steps aside, to see what the other one is up to
+      const { pusher } = this, k = smooth(0.35, 0.85, run.standing), scared = run.armed ? smooth(0.3, 0.6, run.standing - WAKES) : 0;
+      pusher.body.position.set(run.x - 0.82 * k - 0.25 * scared, 0, -run.y + 1.16 - 0.36 * k + 0.3 * scared); pusher.body.rotation.y = -1.0 * k;
+      if (k < 0.9) pusher.stroll(run.standing * 11, false); else if (scared > 0) pusher.attend(t, scared, scared); else pusher.stand();
+    }
+    const { friend, nuke } = this, stop = run.length + STOP, s = run.standing;
+    friend.body.visible = stop - run.y < 40;
+    if (run.by === 'knock' || (run.armed && s > WAKES + 0.35)) { // not so friendly anymore
+      const k = run.by === 'knock' ? 1 : smooth(WAKES + 0.35, WAKES + 0.75, s);
+      friend.body.position.set(0.84 + 0.36 * k, 0, -stop + 0.62 + 0.5 * k); friend.body.rotation.y = Math.PI / 2 + 1.9 * k; friend.attend(t, k, k);
+      return;
+    }
+    friend.body.position.set(0.73, 0, -stop + 0.48); friend.body.rotation.y = Math.PI / 2 - 0.1;
+    friend.stand();
+    const reach = smooth(0.5, 0.85, s) * smooth(PATS[1] + 0.42, PATS[1] + 0.2, s), hit = PATS.reduce((m, p) => Math.max(m, s < p ? smooth(p - 0.16, p, s) : 1 - smooth(p, p + 0.16, s)), 0);
+    if (s <= 0) return;
+    if (!still) nuke.group.rotation.z += 0.035 * hit; // it rocks a little
+    nuke.group.updateWorldMatrix(true, false);
+    const spot = nuke.group.localToWorld(new T.Vector3(0.8, 0.5, 0.84)), rest = friend.hand(0).clone(), up_ = spot.clone().add(new T.Vector3(0.15, 0.1, 0.12));
+    friend.touch(0, rest.lerp(up_.lerp(spot, hit), reach));
+  }
+
+  /** What a knock does to the cart, and to whoever pushes it. */
+  private knock(run: HaulRun, t: number, still: boolean): void {
+    const hit = run.blocks.reduce<Block | null>((m, b) => (b.hitAt !== null && b.hitAt <= t && (!m || b.hitAt > m.hitAt!) ? b : m), null), since = hit ? t - hit.hitAt! : 9;
+    const side = hit && ((hit.from + hit.to) / 2 > run.x) !== (hit.kind === 'door') ? 1 : -1, tip = still ? 0 : Math.exp(-since * 6.5) * Math.sin(Math.min(since * 17, Math.PI * 5));
+    this.cart.rotation.z = side * 0.2 * tip; this.cart.position.y = 0.08 * Math.abs(tip); this.pusher.body.rotation.x = -0.16 * Math.max(0, tip); this.pusher.body.rotation.z = side * 0.06 * tip;
+    this.sparks.forEach((m, i) => {
+      const a = i * 2.4, far = 0.06 + since * (2.6 + (i % 4) * 1.1), life = 0.34 + (i % 3) * 0.14;
+      m.visible = since < life && !still;
+      if (m.visible) { m.position.set(run.x + side * 0.55 - side * far * Math.abs(Math.cos(a)) * 0.8, 0.75 + far * (0.5 + 0.5 * Math.sin(a)) - 4.5 * since * since, -hit!.y - run.speed * since + 0.35 + far * 0.4 * Math.sin(a * 1.7)); m.rotation.set(0, 0, a); m.scale.set(1 - since / life, 1, 1); }
+    });
+  }
+
+  /** Red light in the whole hall, `k` 0 to 1. */
+  private alarm(k: number): void {
+    const red = (from: number, much: number) => new T.Color(from).lerp(new T.Color(0xff2a14), k * much);
+    for (const l of this.strips) { l.color.copy(red(LIGHT, 0.92)); l.intensity *= 1 + k * 1.4; }
+    this.fill.color.copy(red(0xc3cbd0, 0.6)); this.key.color.copy(red(LIGHT, 0.45));
+    (this.scene.fog as T.Fog).color.copy(new T.Color(0x14171a).lerp(new T.Color(0x3a0a06), k * 0.8));
+  }
+
   bump(size: number): void { this.jolt = Math.max(this.jolt, size); }
 
   showEverything(): void {
-    for (const g of [...this.stretches, ...this.marks, this.end, ...this.crates, ...this.tools, ...this.doors, ...this.guards.map((q) => q.person.body), ...this.walkers.map((w) => w.person.body)]) g.visible = true;
+    for (const g of [...this.stretches, ...this.marks, ...this.sparks, this.end, this.nuke.group, this.rack, this.friend.body, ...this.crates, ...this.tools, ...this.doors, ...this.guards.map((q) => q.person.body), ...this.walkers.map((w) => w.person.body)]) g.visible = true;
   }
 
   /** Puts everything in its place for a new run. */
@@ -224,7 +290,7 @@ export class Hall {
     this.lost = []; this.props.clear();
     const pools = { crates: [...this.crates], tools: [...this.tools], door: [...this.doors] };
     for (const g of [...this.crates, ...this.tools, ...this.doors]) g.visible = false;
-    for (const w of this.walkers) { w.block = null; w.person.body.visible = false; }
+    for (const w of this.walkers) { w.block = null; w.person.body.visible = false; (w.person.body.userData.box as T.Object3D | undefined)?.position.setY(0); }
     // Stripes on the deck in front of whatever stands there: the plain part is the way through.
     const shut = run.blocks.flatMap((b) => (b.kind === 'crew' ? [] : b.kind === 'door' ? [[b, -HALL.half - 0.2, b.from], [b, b.to, HALL.half + 0.2]] : [[b, b.from, b.to]]) as [Block, number, number][]);
     this.marks.forEach((m, i) => { m.visible = i < shut.length; if (!m.visible) return; const [b, from, to] = shut[i]; m.scale.x = to - from; m.position.set((from + to) / 2, 0.012, -b.y + b.deep + 0.42); });
@@ -238,6 +304,12 @@ export class Hall {
       if (b.kind !== 'door') g.scale.x = (b.to - b.from) / (b.kind === 'crates' ? 1.5 : 1.05);
       else { g.children[0].position.x = b.from; g.children[1].position.x = b.to; }
     }
+    const haul = run instanceof HaulRun;
+    this.pod.map = haul ? this.podFor.bomb : this.podFor.pack;
+    for (const m of this.sparks) m.visible = false;
+    this.cart.rotation.z = this.cart.position.y = 0; this.pusher.body.rotation.x = this.pusher.body.rotation.z = 0;
+    this.rack.visible = haul; this.friend.body.visible = false; this.friend.body.position.y = 0;
+    if (!haul) this.alarm(0);
     for (const [kind, g] of this.gear) { g.visible = run.items.some((i) => i.kind === kind); this.pile.add(g); }
     this.stack(run);
     // Somebody always has time to salute.
@@ -252,6 +324,7 @@ export class Hall {
   /** The pile: the backpack stands on the cart, and the rest sits on top of it. */
   private stack(run: CartRun): void {
     let top = 0.39;
+    if (run instanceof HaulRun) { this.nuke.group.position.set(0, 0.59 + 1.44 * SCALE, 0); this.nuke.group.scale.setScalar(SCALE); this.nuke.group.rotation.set(-0.1, 0, 0); this.nuke.group.userData.turn = 0; return; }
     for (const { kind } of run.items) {
       const g = this.gear.get(kind)!, size = kind === 'pack' ? SCALE : kind === 'crate' ? 0.46 : kind === 'grenade' ? 0.4 : 0.5, low = { pack: 1.06, crate: 0.56, grenade: 0.56, stim: 0.16 }[kind as 'pack'], high = { pack: 0.98, crate: 0.44, grenade: 0.56, stim: 0.16 }[kind as 'pack'];
       g.scale.setScalar(size); g.rotation.set(0, 0, 0); g.userData.turn = 0;
@@ -270,7 +343,7 @@ export class Hall {
   private blocks(run: CartRun, t: number): void {
     for (const [b, g] of this.props) {
       const since = b.hitAt === null ? -1 : t - b.hitAt;
-      if (b.kind === 'door') { g.position.x = since < 0 ? 0 : Math.sin(since * 50) * 0.02 * Math.exp(-since * 7); continue; }
+      if (b.kind === 'door') { g.children[0].position.x = b.from; g.children[1].position.x = b.to; g.position.x = since < 0 ? 0 : Math.sin(since * 50) * 0.02 * Math.exp(-since * 7); continue; }
       const mid = (b.from + b.to) / 2;
       if (since < 0) { g.position.set(mid, 0, -b.y); continue; }
       // Shoved out of the way, tipping as it goes.
@@ -287,11 +360,15 @@ export class Hall {
       person.body.visible = d > -8 && d < 46;
       if (!person.body.visible) continue;
       if (b.hitAt === null) {
+        const runs = run instanceof HaulRun && run.armed && d < 24, there = Math.abs(mid) > HALL.half - 0.13;
+        if (runs) { const box = person.body.userData.box as T.Object3D | undefined; if (box) { box.position.y += (-1.02 - box.position.y) * 0.16; box.rotation.y = 0.5; } } // whatever it was, it can lie there
+        if (runs && there) { person.body.position.set(mid, 0, -b.y); person.body.rotation.y += (Math.sign(mid) * Math.PI * 0.62 - person.body.rotation.y) * 0.25; person.attend(t + b.y, 1, 1); continue; } // against the wall, ears shut
+        if (runs) { person.body.position.set(mid, 0, -b.y); person.body.rotation.y += (-Math.sign(b.pace) * Math.PI / 2 - person.body.rotation.y) * 0.3; person.sprint(mid * 5); continue; }
         w.phase = mid * 4.4 * Math.sign(b.pace);
         person.body.position.set(mid, 0, -b.y);
         const want = b.pace > 0 ? -Math.PI / 2 : Math.PI / 2;
         person.body.rotation.y += (want - person.body.rotation.y) * 0.16;
-        person.stroll(w.phase, !!person.body.userData.carries);
+        person.stroll(w.phase, !!person.body.userData.box);
       } else {
         const k = t - b.hitAt, go = 1 - Math.exp(-k * 5);
         person.body.position.set(Math.max(-1.95, Math.min(1.95, mid + b.side * 0.95 * go)), 0, -b.y - 0.2 * go);
@@ -385,6 +462,12 @@ export class Hall {
     // Two boxes lie in front, and straps hold the backpack.
     pile.add(assemble(k, { olive: [zBlock(-0.41, -0.01, 0, 0.38, -0.4, 0.4, 0.035), zBlock(0.01, 0.41, 0, 0.38, -0.4, 0.4, 0.035)], dark: [-0.21, 0.21].flatMap((x) => [-0.22, 0.22].map((z) => zBlock(x - 0.205, x + 0.205, -0.002, 0.39, z - 0.03, z + 0.03, 0.01))), yellow: [-0.21, 0.21].map((x) => zBlock(x - 0.1, x + 0.1, 0.12, 0.26, 0.39, 0.412, 0.005)), black: [zBlock(-0.46, 0.46, 0.82, 0.86, 0.135, 0.15, 0.004)], steel: [zBlock(-0.05, 0.05, 0.81, 0.87, 0.145, 0.168, 0.006)] }));
     for (const kind of ['pack', 'crate', 'grenade', 'stim'] as const) { const g = model(kind, k); this.gear.set(kind, g); pile.add(g); }
+    this.gear.set('bomb', this.nuke.group); pile.add(this.nuke.group);
+    // The bomb stands in a cradle, and somebody has put a cushion under it.
+    this.rack.add(assemble(k, { orange: [zBlock(-0.36, 0.36, 0.385, 0.6, -0.3, 0.3, 0.06)], dark: [...[-1, 1].flatMap((s) => [zBlock(s * 0.4 - 0.03, s * 0.4 + 0.03, 0.385, 0.86, -0.31, -0.23, 0.01), zBlock(s * 0.4 - 0.03, s * 0.4 + 0.03, 0.385, 0.86, 0.2, 0.28, 0.01)])], yellow: [-1, 1].map((s) => zBlock(s * 0.4 - 0.035, s * 0.4 + 0.035, 0.84, 0.89, -0.32, 0.29, 0.01)) }));
+    pile.add(this.rack); this.scene.add(this.friend.body);
+    const spark = new T.MeshBasicMaterial({ color: new T.Color(3.2, 1.7, 0.5) }), thin = new T.BoxGeometry(0.15, 0.022, 0.022);
+    for (let i = 0; i < 14; i++) { const m = new T.Mesh(thin, spark); m.visible = false; this.sparks.push(m); this.scene.add(m); }
     pile.position.y = BED;
     cart.add(pile);
     this.scene.add(cart, this.pusher.body);
@@ -413,6 +496,7 @@ export class Hall {
       }));
       add(g, this.tools);
     }
+    const pale = finish(0xc3cac6, { rough: 0.6, metal: 0.1, worn: 0.5 });
     for (let i = 0; i < 4; i++) { // half a bulkhead door on each side, stuck
       const g = new T.Group();
       for (const s of [-1, 1]) {
@@ -421,6 +505,7 @@ export class Hall {
           mid: [zBlock(Math.min(0, s * 3), Math.max(0, s * 3), 0.03, 2.35, -0.11, 0.11, 0.03)], dark: [0.5, 1.05, 1.6].map((x) => zBlock(s * x - 0.03, s * x + 0.03, 0.12, 2.26, -0.13, 0.13, 0.01)),
           yellow: [zBlock(s * 0.32 - 0.05, s * 0.32 + 0.05, 1.0, 1.34, 0.1, 0.14, 0.01)],
         }));
+        leaf.add(assemble({ ...k, steel: pale }, { steel: [zBlock(Math.min(s * 0.5, s * 2.9), Math.max(s * 0.5, s * 2.9), 1.5, 1.72, 0.1, 0.13, 0.01), zBlock(Math.min(s * 0.5, s * 2.9), Math.max(s * 0.5, s * 2.9), 0.55, 0.63, 0.1, 0.13, 0.01)] })); // so that it shows from far away, also in the dark
         const edge = new T.BoxGeometry(0.17, 2.32, 0.235), q = edge.attributes.uv; for (let n = 0; n < q.count; n++) q.setXY(n, q.getX(n) * 0.5, q.getY(n) * 6);
         const strip = new T.Mesh(edge, hazard); strip.position.set(s * 0.085, 1.19, 0); leaf.add(strip);
         const beacon = new T.Mesh(new T.CylinderGeometry(0.06, 0.07, 0.1, 14), new T.MeshBasicMaterial({ color: new T.Color(2.6, 0.9, 0.14) })); beacon.position.set(s * 0.1, 2.42, 0); leaf.add(beacon);
@@ -433,7 +518,7 @@ export class Hall {
     for (let i = 0; i < 20; i++) { const m = new T.Mesh(new T.PlaneGeometry(1, 0.42).rotateX(-Math.PI / 2), paint); m.visible = false; m.receiveShadow = true; this.marks.push(m); this.scene.add(m); }
     for (let i = 0; i < 6; i++) {
       const person = new Person(i, true);
-      if (i % 2) { person.body.userData.carries = true; const b = assemble(k, { olive: [zBlock(-0.17, 0.17, 1.02, 1.26, -0.48, -0.2, 0.02)], yellow: [zBlock(-0.12, 0.12, 1.255, 1.27, -0.42, -0.26, 0.004)] }); person.body.add(b); }
+      if (i % 2) { const b = person.body.userData.box = assemble(k, { olive: [zBlock(-0.17, 0.17, 1.02, 1.26, -0.48, -0.2, 0.02)], yellow: [zBlock(-0.12, 0.12, 1.255, 1.27, -0.42, -0.26, 0.004)] }); person.body.add(b); }
       person.body.visible = false; this.scene.add(person.body); this.walkers.push({ person, block: null, phase: 0 });
     }
     for (let i = 0; i < 7; i++) { const person = new Person(i + 2); person.salute(); this.scene.add(person.body); this.guards.push({ person, at: 0, side: 1 }); }
@@ -441,8 +526,8 @@ export class Hall {
 
   /** The way into the pod bay, with a pod waiting in the light. */
   private buildEnd(): void {
-    const { kit: k, end } = this, hull = finish(0x53595b, { rough: 0.74, metal: 0.15, worn: 0.3 }), glow = new T.MeshBasicMaterial({ map: picture(paintPod()), color: new T.Color(1.1, 1.18, 1.22), fog: false, transparent: true });
-    this.beacons.push(glow);
+    const { kit: k, end } = this, hull = finish(0x53595b, { rough: 0.74, metal: 0.15, worn: 0.3 }), glow = new T.MeshBasicMaterial({ map: this.podFor.pack, color: new T.Color(1.1, 1.18, 1.22), fog: false, transparent: true });
+    this.beacons.push(glow); this.pod = glow;
     const hole = [[1.45, 0], [1.45, 2.2], [0.85, 3.05], [-0.85, 3.05], [-1.45, 2.2], [-1.45, 0]].map(([x, y]) => ({ x, y })), out = [[3, 0], [3, HIGH + 0.3], [-3, HIGH + 0.3], [-3, 0]].map(([x, y]) => ({ x, y }));
     const add = (g: T.BufferGeometry, m: T.Material) => { const o = new T.Mesh(g, m); end.add(o); return o; };
     add(plate([...hole, ...out.reverse()].reverse(), 0.35, -0.2, 0.05), hull);

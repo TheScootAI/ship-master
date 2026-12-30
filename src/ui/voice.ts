@@ -2,6 +2,7 @@ import type { FluidRun } from '../game/fluid';
 import { MINE_PODS } from '../game/config';
 import { LANDING } from '../game/squad';
 import type { Game, GameEvent } from '../game/game';
+import { HaulRun } from '../game/haul';
 import { ClusterRun } from '../game/cluster';
 import { EagleRun } from '../game/eagle';
 import { ASKS } from '../game/feed';
@@ -154,6 +155,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'hellbomb') return game.landed.dud ? say(by(pick.diver), 'short') : undefined; // a good one they have already cheered on its way down
+        if (pick.pickedId === 'portablehellbomb') return say(by(pick.diver), 'beeping');
         if (EMPLACED.has(pick.pickedId)) return say(by(pick.diver), 'biggun', Rank.Chatter);
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
@@ -168,7 +170,8 @@ export function comment(e: GameEvent, game: Game): void {
       return;
     }
     case 'mast-up': { const r = game.wire!.result; return say('ship', r.wired < r.total ? 'lowpower' : r.zaps > 2 ? 'smoking' : 'charged', Rank.Alert); }
-    case 'hatch': return say('ship', (game.load ?? game.cart)!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
+    case 'hatch': if (game.cart instanceof HaulRun) return game.cart.end === 'sent' ? say('ship', 'bombsent', Rank.Alert) : undefined;
+      return say('ship', (game.load ?? game.cart)!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
     case 'mine-dropped': return say('crew', 'dropped', Rank.Chatter);
     case 'mines-shut': return say('ship', game.mines!.result.seconds === null ? 'unpacked' : 'packed', Rank.Alert);
     case 'memory-up': if (explained === game || game.clone!.at) return;
@@ -308,9 +311,13 @@ export function comment(e: GameEvent, game: Game): void {
     case 'tank-down': return say('crew', 'flinghit', Rank.Chatter);
     case 'fling-miss': return say('crew', 'flingmiss', Rank.Chatter);
     case 'volunteer-on': return say('crew', 'flingnext', Rank.Chatter);
-    case 'cart-in': return say('ship', 'confirm');
+    case 'cart-in': return game.cart instanceof HaulRun ? (game.cart.armed ? undefined : say('crew', 'bombpat', Rank.Alert)) : say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
-    case 'cart-bump': return say('crew', 'crash');
+    case 'cart-bump': return game.cart instanceof HaulRun ? (game.cart.armed ? undefined : say('crew', 'bombeasy', Rank.Alert)) : say('crew', 'crash');
+    case 'bomb-armed': return (game.cart as HaulRun).by === 'pat' ? say('ship', 'bombpatted', Rank.Alert) : say('crew', 'bombrun', Rank.Alert);
+    case 'bomb-hit': return say('crew', 'bombhit', Rank.Alert);
+    case 'bomb-zero': return say('crew', 'bombzero', Rank.Alert);
+    case 'bomb-sky': return say(by(game.cart!.diver), 'skyboom', Rank.Alert);
     case 'cargo-off': return say('crew', 'lost', Rank.Chatter);
     case 'ask-no': return say('ship', 'cancelled', Rank.Alert);
     case 'ammo-no': return game.rearm!.wrong % 2 ? say('crew', 'notthat', Rank.Alert) : say('eagle', 'nestno', Rank.Alert);
@@ -431,7 +438,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.drill) return say('ship', 'sentry', rank);
   if (game.mines) return say('ship', game.mines.what, rank);
   if (game.clone) return say('ship', 'clone', rank);
-  if (game.cart) return say('ship', 'supplypack', rank);
+  if (game.cart) return say('ship', game.cart.cargo, rank);
   if (game.pack) return say('ship', 'resupply', rank);
   if (game.race) { if (met.has(game.race.dog)) return; met.add(game.race.dog); return say('ship', game.race.dog, rank); } // the second time the trainer talks
   if (game.stash) return say('ship', 'smokedesk', rank, Math.min(1, checked++));

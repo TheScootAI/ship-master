@@ -282,10 +282,11 @@ export const LOAD: Record<DifficultyId, { seconds: number; snap: number; taps: n
 /** The EAT-17 has only its two launchers to pack, so its pod leaves sooner. */
 export const LAUNCHERS: Record<DifficultyId, { seconds: number }> = { recruit: { seconds: Infinity }, standard: { seconds: 8 }, veteran: { seconds: 6 } };
 /** The stratagems whose pods are loaded by hand, and what goes in beside the gun, the two launchers or the backpack. */
-export type CargoId = 'machinegun' | 'eat' | 'supplypack';
+export type CargoId = 'machinegun' | 'eat' | 'supplypack' | 'portablehellbomb';
 export const CARGO: Record<CargoId, Record<DifficultyId, PartKind[]>> = {
   machinegun: { recruit: ['box', 'box', 'box'], standard: ['box', 'box', 'box'], veteran: ['box', 'box', 'box'] },
   eat: { recruit: [], standard: [], veteran: [] },
+  portablehellbomb: { recruit: [], standard: [], veteran: [] },
   supplypack: { recruit: ['crate'], standard: ['crate', 'grenade'], veteran: ['crate', 'grenade', 'stim'] },
 };
 
@@ -315,10 +316,23 @@ export const DRILL: Record<DifficultyId, { show: [number, number]; waits: boolea
  * cart rolls (meters), how much the pile sways, the room to spare in each gap, how far apart they come, and how many
  * boxes the computer wants answered. With `trick`, the last one is worded the other way around.
  */
-export const CART: Record<DifficultyId, { seconds: number; length: number; speed: number; sway: number; room: number; apart: number; boxes: number; trick: boolean }> = {
+export interface CartRules { seconds: number; length: number; speed: number; sway: number; room: number; apart: number; boxes: number; trick: boolean }
+export const CART: Record<DifficultyId, CartRules> = {
   recruit: { seconds: Infinity, length: 80, speed: 5, sway: 0.5, room: 0.95, apart: 8.5, boxes: 2, trick: false },
   standard: { seconds: 25, length: 90, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
   veteran: { seconds: 22, length: 104, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
+};
+
+/**
+ * The same trip with a Portable Hellbomb on the cart. `seconds` is what its screen counts down from once it is
+ * armed, and nothing stops it (Helldivers Wiki: 10). Without a time limit only another knock makes it count.
+ * `sprint` is how fast the cart goes from then on, `rush` how many boxes are left if it was armed on the way, and
+ * `touchy` how hard it takes every knock.
+ */
+export const HAUL: Record<DifficultyId, CartRules & { sprint: number; rush: number; touchy: number }> = {
+  recruit: { seconds: Infinity, length: 66, speed: 5, sway: 0.2, room: 0.95, apart: 8.5, boxes: 2, trick: false, sprint: 7.5, rush: 1, touchy: 0.75 },
+  standard: { seconds: 10, length: 68, speed: 6, sway: 0.2, room: 0.68, apart: 7.7, boxes: 3, trick: false, sprint: 10, rush: 1, touchy: 1 },
+  veteran: { seconds: 9, length: 74, speed: 6.8, sway: 0.2, room: 0.58, apart: 8, boxes: 3, trick: true, sprint: 11.5, rush: 1, touchy: 1.15 },
 };
 
 /**
@@ -623,7 +637,7 @@ export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
   airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], beltlauncher: [1.1, 9], maxigun: [1.05, 8],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
-  resupply: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], confetti: [0.8, 3], flyby: [0.8, 3],
+  resupply: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], portablehellbomb: [1.1, 9], confetti: [0.8, 3], flyby: [0.8, 3],
 };
 export const LIGHT = [1, 3] as const;
 /** What it loses for every level that it is too light for, and what is left of it at least. */

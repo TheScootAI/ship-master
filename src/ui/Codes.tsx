@@ -8,6 +8,7 @@ import { schooling } from './drill';
 import { landing } from './FrankView';
 import { iconFor } from './icons';
 import { tossed } from './confetti';
+import { haulCame } from './haul';
 import { packing } from './loading';
 import { Reset, type Progress } from './Reset';
 import { Purse } from './PaySlip';
@@ -42,6 +43,7 @@ export const artOf = (id: string): string | undefined => iconFor(BONUS.find((b) 
 /** How the game you just played went: a bold part, then the rest. Nothing if you left it early. */
 export function outcome(g: Game): [string, string] | null {
   if (g.lastRun) return report(g.lastRun);
+  if (g.lastLoad?.haul) return haulCame(g.lastLoad.haul);
   if (g.lastLoad) return [`${g.lastLoad.total - g.lastLoad.missing.length} of ${g.lastLoad.total}`, ` in, ${packing(g.lastLoad)}`];
   if (g.lastDrill) return [`${g.lastDrill.taught} of ${g.lastDrill.total} bots`, g.lastDrill.grudges.length ? `, ${schooling(g.lastDrill)}` : ', no divers'];
   if (g.lastWire) return [`${g.lastWire.wired} of ${g.lastWire.total} coils`, `, ${g.lastWire.zaps === 1 ? '1 shock' : `${g.lastWire.zaps} shocks`}`];
