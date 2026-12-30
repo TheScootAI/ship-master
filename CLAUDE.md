@@ -1,0 +1,38 @@
+# Ship Master
+
+A phone game in the browser. You run the bridge console of a destroyer in orbit and answer calls from the divers below.
+
+**Before any work on this game, even one line or a quick question, open the `great-game-v2` skill and follow it.** If it isn't available in this session, say so before you start.
+
+## Rules that get missed
+
+- **New or changed spoken lines start as free drafts:** `python3 tools/draft-voices.py`. This holds for a single line too, and when the old line was a final recording: delete the old clip first, because the tool skips lines that have one. ElevenLabs only when Scott says the words are final. `src/voices/drafts.txt` lists the drafts; tell him which lines are on it.
+- **Free or rough first** for music, sounds, pictures and models too. Say the cost before anything paid.
+- **What Scott reports by feel is a real bug.** Reproduce it, fix it, then ask him to try it.
+- **A check without a graphics chip says nothing about speed on a phone.** Don't guess in either direction. List what you couldn't check.
+- **Merging to `main` publishes the game.** The workflow runs `npm test` and the build, but not the browser test, so run that yourself first.
+
+## Scott's decisions
+
+Add each new one here, in his words, with the date. Never undo one without asking.
+
+- Dec 29, 2026: Frank doesn't knit. He admires the view from space, and says: "Divers get 2.4 seconds to admire the view. I get all I want."
+- Dec 29, 2026: New voice lines use the free voice first, not ElevenLabs.
+
+## Commands
+
+```
+npm install
+npm run dev                              # play it locally
+npm test                                 # game rules and every code
+npm run build                            # one self-contained dist/index.html
+npm run test:browser                     # plays the build in Chrome with real touches
+node tests/look.mjs                      # pictures of chosen moments (options at the top of the file)
+python3 tools/draft-voices.py --list     # which lines are still drafts
+```
+
+## Where things are
+
+Rules in `src/game`, screens in `src/ui`, 3D in `src/scene`, spoken lines in `src/ui/lines.ts`, clips in `src/voices`. The README explains every mini-game and names its files: search it for the one you are changing, and update it when the game changes.
+
+Keep this file to about a page. It is read at the start of every session.
