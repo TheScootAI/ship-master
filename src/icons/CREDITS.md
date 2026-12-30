@@ -29,3 +29,5 @@ The Warp Pack (`src/scene/warppack.ts`) is our own model, shaped after the pictu
 `airburst-rocket-launcher.svg` is the wiki's own icon, traced by Dogo314. The missiles (`src/scene/rocketroom.ts`) are our own models, shaped after the pictures of the [RL-77 Airburst Rocket Launcher on the Helldivers Wiki](https://helldivers.wiki.gg/wiki/RL-77_Airburst_Rocket_Launcher). Their design is by Arrowhead Game Studios. How the grenades get in is our own idea.
 
 `belt-fed-grenade-launcher.svg` is the wiki's icon of the [GL-28 Belt-Fed Grenade Launcher](https://helldivers.wiki.gg/wiki/GL-28_Belt-Fed_Grenade_Launcher). Its backpack and grenades (`src/scene/depot.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios. The night shift, its lunch and the bench are our own idea.
+
+`maxigun.svg` is the wiki's icon of the [M-1000 Maxigun](https://helldivers.wiki.gg/wiki/M-1000_Maxigun), traced by Dogo314. The gun and its backpack (`src/scene/gunbench.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios. The bench, the crayons and the rest of the lunch are our own idea.
