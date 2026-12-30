@@ -621,7 +621,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   // A shift that has begun waits for you, and the level of the switch is the one you play.
   await page.locator('.go').tap();
   await page.begin('Standard');
-  await page.waitForFunction(() => document.querySelector('.requests'));
+  await page.waitForFunction(() => document.querySelector('.requests')?.innerText.trim());
   const calls = () => page.evaluate(() => document.querySelector('.requests').innerText);
   const before = await calls();
   await page.locator(`.key.${(await page.code())[0]}`).tap();
