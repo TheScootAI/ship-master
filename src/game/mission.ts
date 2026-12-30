@@ -33,7 +33,7 @@ export interface Deed { diver: string; sent: string; /** How much it helped. */ 
 /** What the last call did for the squad. */
 export interface Move { n: number; from: number; to: number; /** The step that it finished. */ step: number | null; /** It was not much of a match for them. */ light: boolean; down: string | null; why: Fall | null; back: string | null }
 
-export interface KeptMission { goal: GoalId; squad: string[]; kit?: readonly string[]; loan?: string; progress: number; down: string | null; deeds: Deed[]; sent: number; earned: number; killed?: number; wrong?: number; flown: boolean; home: boolean; level?: number; reward?: number; traps?: number[] }
+export interface KeptMission { goal: GoalId; squad: string[]; kit?: readonly string[]; loan?: string; progress: number; down: string | null; deeds: Deed[]; asked?: string[]; sent: number; earned: number; killed?: number; wrong?: number; flown: boolean; home: boolean; level?: number; reward?: number; traps?: number[] }
 
 const stepAt = (progress: number): number => Math.min(2, Math.floor(progress * 3 + 1e-9));
 
@@ -52,6 +52,8 @@ export class Mission {
   /** Who is waiting to be replaced. */
   down: string | null = null;
   deeds: Deed[] = [];
+  /** All that they asked for and you picked, also when its mini-game never got to the end. */
+  asked: string[] = [];
   /** Reinforcements that went down. */
   sent = 0;
   /** Slips, all together. */
@@ -126,10 +128,10 @@ export class Mission {
 
   private other(diver: string): string { const rest = this.squad.filter((d) => d !== diver); return rest[this.rng.int(rest.length)]; }
 
-  keep(): KeptMission { const { goal, squad, kit, loan, progress, down, deeds, sent, earned, killed, wrong, flown, home, level, reward, traps } = this; return { goal: goal.id, squad: [...squad], ...(kit && { kit: [...kit] }), ...(loan && { loan }), progress, down, deeds: deeds.map((d) => ({ ...d })), sent, earned, killed, wrong, flown, home, level, reward, traps: [...traps] }; }
+  keep(): KeptMission { const { goal, squad, kit, loan, progress, down, deeds, asked, sent, earned, killed, wrong, flown, home, level, reward, traps } = this; return { goal: goal.id, squad: [...squad], ...(kit && { kit: [...kit] }), ...(loan && { loan }), progress, down, deeds: deeds.map((d) => ({ ...d })), asked: [...asked], sent, earned, killed, wrong, flown, home, level, reward, traps: [...traps] }; }
 
   static resume(kept: KeptMission, seed: number): Mission {
     const { goal, squad, kit, loan, level, ...rest } = kept;
-    return Object.assign(new Mission({ goal, squad: [...squad], kit, loan, level }, seed), rest);
+    return Object.assign(new Mission({ goal, squad: [...squad], kit, loan, level }, seed), { asked: kept.deeds.map((d) => d.sent) }, rest); // from before they were counted
   }
 }

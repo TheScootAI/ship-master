@@ -291,7 +291,10 @@ export class Game {
     return this.requests.find((r) => r.id === this.activeId)!;
   }
 
-  /** What to keep of this shift. During a mini-game it is too late: keep what there was before that call. */
+  /** Whether a pick is lost when the page has to start over during its mini-game. Not a replacement, because they are still one short, and not what you have only for this mission. */
+  get lost(): boolean { const id = this.lastPick!.pickedId; return !!this.mission.kit && id !== 'reinforce' && id !== this.mission.loan; }
+
+  /** What to keep of this shift. Just after a pick that is the next call, so whatever cannot come back is not asked for again. */
   keep(): KeptShift { const { diver, stratagemId } = this.active; return { level: this.difficulty, stats: { ...this.stats }, mission: this.mission.keep(), spent: [...this.spent], call: { diver, stratagemId } }; }
 
   /** The shift goes on where it was kept, with the same diver still waiting. */
@@ -433,6 +436,7 @@ export class Game {
     if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: sent.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null, belt: null };
     const bomb = EAGLES[stratagemId];
     if (this.miniGames && bomb) this.spent = [...this.spent.filter((b) => b !== bomb), bomb];
+    this.mission.asked.push(stratagemId);
     ground(this.mission.squad);
     if (this.miniGames && Game.playable(sent)) Game.MINIGAMES[sent.minigame](this, r.diver, r.id, stratagemId);
     else this.launch();
@@ -975,14 +979,14 @@ export class Game {
    * With a small rack that cannot be helped, and then it is what they asked for longest ago.
    */
   private nextCall(): string {
-    const { kit, loan, level, squad, deeds } = this.mission, fan = (id: string) => !FAVORITES[id] || squad.includes(FAVORITES[id]); // without the one who loves it nobody asks for it
-    const asked = kit ? [...deeds.map((d) => d.sent), ...(this.lastPick?.correct ? [this.lastPick.pickedId] : []), ...this.requests.map((r) => r.stratagemId)] : []; // the last one is not among their deeds until its mini-game is over
+    const { kit, loan, level, squad } = this.mission, fan = (id: string) => !FAVORITES[id] || squad.includes(FAVORITES[id]); // without the one who loves it nobody asks for it
+    const asked = kit ? [...this.mission.asked, ...this.requests.map((r) => r.stratagemId)] : [];
     if (loan && !asked.includes(loan) && (asked.length || !this.bag.length)) { this.bag = this.bag.filter((id) => id !== loan); return loan; } // early, so that you see it on every mission, but after the first thing that you bought
     const all = STRATAGEMS.map((s) => s.id).filter((id) => !kit || (id !== 'reinforce' && kit.includes(id) && (id !== loan || !asked.includes(id)))).filter(fan); // with a kit nobody goes missing just because it is the turn of that tile, and what is lent comes once
     const isNew = (id: string) => fan(id) && !asked.includes(id);
     if (!this.bag.some(isNew) && !(kit && this.dealt)) { this.dealt = true; this.rearms = this.round % REARM_SKIPS > 0; this.bag = this.deal(all); }
     // Almo drives a tank and Ballgame68 has the gun, so it stays in the hangar until both of them are down there, if there is anything else.
-    const first = (list: string[]) => list.find((id) => (MAKES[id as keyof typeof MAKES]?.crew ?? []).every((d) => squad.includes(d))) ?? list[0], rest = all.filter((id) => id !== 'rearm' || this.rearms);
+    const first = (list: string[]) => list.find((id) => (MAKES[id as keyof typeof MAKES]?.crew ?? []).every((d) => squad.includes(d))) ?? list[0], some = all.filter((id) => id !== 'rearm' || this.rearms), rest = some.some(isNew) ? some : all; // an Eagle that would stay out this time still beats asking for the same thing twice
     const id = first(this.bag.filter(isNew))
       ?? first(this.rng.shuffle(rest.filter(isNew)).sort((a, b) => match(b, level) - match(a, level))) // held back so far, because it is light or there is another one like it
       ?? first(rest.sort((a, b) => asked.lastIndexOf(a) - asked.lastIndexOf(b)));
