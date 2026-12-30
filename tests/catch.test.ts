@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABREAST, CORNER, mirrored, MUDDLED, CatchRun, GOOD, OPENS, REACH, SHEET_UP, SHELVES, SPOTS, type CatchEvent, type Thing } from '../src/game/catch';
+import { ABREAST, CORNER, mirrored, MUDDLED, CatchRun, GOOD, OPENS, REACH, SETTLE, SHEET_UP, SHELVES, SPOTS, USED_TO_IT, type CatchEvent, type Thing } from '../src/game/catch';
 import type { DifficultyId, MortarKind } from '../src/game/config';
 import { Catcher } from './catcher';
 
@@ -53,8 +53,8 @@ describe('catching shells', () => {
   it('mixes them up with a gas shell: for a while they run the other way, and then to where the finger is', () => {
     const { r, q } = under(CORNER + 0.1, 'gasmortar', 'standard', (a) => a.spot === 1); expect(until(r, () => q.end !== null)).toContain('shell-gas');
     expect(r.hurt!.by).toBe('gas'); expect(r.stunned).toBe(true); expect(r.muddled).toBe(false); r.aim(REACH[0]);
-    until(r, () => r.muddled); expect(r.stunned).toBe(false); for (let i = 0; i < 60; i++) r.step(); expect(r.x).toBeCloseTo(REACH[1], 1); // without touching it again
-    r.aim(-0.9); for (let i = 0; i < 40; i++) r.step(); expect(r.x).toBeCloseTo(mirrored(-0.9), 1);
+    until(r, () => r.muddled); expect(r.stunned).toBe(false); for (let i = 0; i < 40; i++) r.step(); expect(r.x).toBeCloseTo(REACH[1], 1); // without touching it again
+    r.aim(-0.9); for (let i = 0; i < 35; i++) r.step(); expect(r.x).toBeCloseTo(mirrored(-0.9), 1);
     const { until: ends } = r.fumes!; r.aim(REACH[0]); expect(until(r, () => !r.muddled)).toContain('gas-gone'); expect(r.time).toBeGreaterThanOrEqual(ends); expect(ends - r.fumes!.at).toBeCloseTo(MUDDLED); for (let i = 0; i < 40; i++) r.step(); expect(r.x).toBeCloseTo(REACH[0], 1);
   });
   it('turns the arrow keys around too, and does not jump when the air is clear', () => {
@@ -66,6 +66,28 @@ describe('catching shells', () => {
       const r = new CatchRun(level, seed, 'Almo', 'gasmortar'), b = new Catcher(r, 0.75, 0.6); let dizzy = 0, longest = 0;
       for (let i = 0; i < 60 * 240 && !r.over; i++) { b.step(); r.step(); dizzy = r.muddled ? dizzy + 1 / 60 : 0; longest = Math.max(longest, dizzy); if (r.chief && !r.chief.end) expect(r.muddled).toBe(false); }
       expect(r.over).toBe(true); expect(longest).toBeLessThan(MUDDLED + 0.05);
+    }
+  });
+  // Scott, Dec 30, 2026: "they stay dizzy too long. You can never recover from dropping one shell". It was up to sixteen more.
+  it.each(levels)('%s: one gas shell on the floor does not lead to the next, however long it takes to see that left is right', (level) => {
+    for (const wits of [0, 0.7, 1.2, Infinity]) {
+      const runs = seeds.flatMap((seed) => [2, 5].map((nth) => {
+        const r = new CatchRun(level, seed, 'Almo', 'gasmortar'), b = new Catcher(r, 0.25, 0.3, wits);
+        for (let i = 0; i < 60 * 240 && !r.over; i++) {
+          const q = r.dropped || r.shells < nth ? undefined : r.flying.filter((a) => !a.missed && a.kind === 'shell' && a.leg.goal === 'sheet').sort((a, c) => a.leg.lands - c.leg.lands)[0];
+          if (q) r.aim(q.leg.to > -0.6 ? REACH[0] : REACH[1]); else b.step(); // lets that one go
+          r.step();
+        }
+        return r;
+      }));
+      expect(runs.every((r) => r.dropped >= 1 && r.shells === r.total && r.result.saved)).toBe(true);
+      expect(Math.max(...runs.map((r) => r.dropped))).toBeLessThanOrEqual(3); expect(mean(runs.map((r) => r.dropped))).toBeLessThan(1.5);
+    }
+  });
+  it('has them wait upstairs while the crew below is dizzy, and only makes them cough if more gas follows at once', () => {
+    for (const seed of seeds) {
+      const r = new CatchRun('veteran', seed, 'Almo', 'gasmortar'); until(r, () => !!r.fumes); const { until: ends } = r.fumes!, up = new Set(r.things.map((q) => q.id));
+      until(r, () => { for (const q of r.things) if (!up.has(q.id)) expect(q.leg.lands).toBeGreaterThanOrEqual(ends + SETTLE); return r.time > ends + USED_TO_IT - 0.05; }); expect(r.fumes!.until).toBe(ends);
     }
   });
   it.each(levels)('%s: somebody careful fills the pod with gas shells, and clumsy hands get less', (level) => {

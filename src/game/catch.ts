@@ -53,8 +53,11 @@ export const ABREAST = 4, SHELVES = 4;
 /** Every so many shells on the floor, one of them goes off. */
 export const LUCK = 3;
 const DUCKS = 0.55, FLAT = 1.35, STIFF = 1.5, COUGHS = 0.6; // seconds: a clonk, a bang, a shock, and a lungful
-/** How long gas mixes them up once they have coughed, in seconds. */
-export const MUDDLED = 3;
+/**
+ * How long gas mixes them up once they have coughed, in seconds. One shell on the floor must not lead to the next: upstairs
+ * they wait, so that nothing new comes down until `SETTLE` after that, and for `USED_TO_IT` after that it only makes them cough.
+ */
+export const MUDDLED = 1.5, SETTLE = 1.5, USED_TO_IT = 3;
 /** The other way around, as seen by somebody full of gas. */
 export const mirrored = (x: number): number => REACH[0] + REACH[1] - x;
 const HOP = 4.5, SHORT = 4.1, HIGH = 5.5, LOW = 2.7; // how high it goes to the next spot, into the pod from close by, into the pod in one go, and off a corner
@@ -202,7 +205,7 @@ export class CatchRun {
     const at = t + rules.wind, tried = odd ? this.rng.shuffle([0, 1, 2]) : [...this.bag];
     for (const spot of tried) {
       const to = SPOTS[spot] + (this.rng.next() * 2 - 1) * STRAYS, leg = hop(at, rules.g, THROWERS[by], HANDS_UP, HANDS_UP + 0.35, to, SHEET_UP, 'sheet');
-      if (!this.fair(odd ? 'junk' : 'shell', leg, spot)) continue;
+      if (leg.lands < (this.fumes?.until ?? -9) + SETTLE || !this.fair(odd ? 'junk' : 'shell', leg, spot)) continue;
       if (odd) this.junkAt.shift(); else this.bag.splice(this.bag.indexOf(spot), 1);
       this.add(odd ? 'junk' : 'shell', odd ? this.oddments[(rules.junk - this.junkAt.length) % this.oddments.length] : 0, by, THROWERS[by], at, to, spot);
       const [first, last] = rules.gap, k = Math.min(1, thrown / this.total);
@@ -248,6 +251,14 @@ export class CatchRun {
     if (q.spot >= SPOTS.length) send(POD.x, SHORT, 'pod'); else send(SPOTS[q.spot] + (this.rng.next() * 2 - 1) * STRAYS, HOP, 'sheet');
   }
 
+  /** What they have in their hands upstairs goes back on the pile. */
+  private putBack(): void {
+    for (const q of this.things.filter((a) => a.by >= 0 && this.time < a.leg.at)) {
+      this.things.splice(this.things.indexOf(q), 1);
+      if (q.kind === 'junk') this.junkAt.unshift(0); else this.bag.push(q.spot);
+    }
+  }
+
   private finish(q: Thing, end: NonNullable<Thing['end']>): void { q.end = end; q.endAt = this.time; }
 
   private hitFloor(q: Thing): void {
@@ -257,7 +268,7 @@ export class CatchRun {
     this.dropped++;
     const by = this.what === 'emsmortar' ? 'zap' : this.what === 'gasmortar' ? 'gas' : this.dropped % LUCK === 0 ? 'bang' : 'clonk', lasts = { clonk: DUCKS, bang: FLAT, zap: STIFF, gas: COUGHS }[by];
     this.hurt = { by, at: this.time, until: Math.max(this.time + lasts, this.hurt?.until ?? 0) };
-    if (by === 'gas' && !(this.fumes && this.time < this.fumes.until)) this.fumes = { at: this.hurt.until, until: this.hurt.until + MUDDLED }; // more of it does not make it any worse
+    if (by === 'gas' && !(this.fumes && this.time < this.fumes.until + USED_TO_IT)) { this.fumes = { at: this.hurt.until, until: this.hurt.until + MUDDLED }; this.putBack(); }
     this.nextAt = Math.max(this.nextAt, this.time) + lasts * 0.6; // they do look first, upstairs
     this.events.push(`shell-${by}`);
   }
