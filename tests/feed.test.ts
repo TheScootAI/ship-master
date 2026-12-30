@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import type { DifficultyId } from '../src/game/config';
+import { DRUM, FeedRun, GRACE, LINKS, MOUTH, OPENS, type FeedEvent } from '../src/game/feed';
+import { Game } from '../src/game/game';
+import { byId } from '../src/game/stratagems';
+import { send } from './drive';
+import { Feeder } from './feeder';
+
+const levels: DifficultyId[] = ['recruit', 'standard', 'veteran'], seeds = Array.from({ length: 16 }, (_, i) => i + 1), mean = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length;
+const play = (level: DifficultyId, seed: number, beat: number | null = 0.27, slips = 0) => { const r = new FeedRun(level, seed, 'Almo'), b = beat === null ? null : new Feeder(r, beat, slips), seen: FeedEvent[] = []; for (let i = 0; i < 60 * 120 && !r.over; i++) { b?.step(); seen.push(...r.step()); } return { r, seen }; };
+const until = (r: FeedRun, done: () => boolean) => { const seen: FeedEvent[] = []; for (let i = 0; i < 60 * 60 && !done(); i++) seen.push(...r.step()); return seen; };
+
+describe('filling the belt', () => {
+  it.each(levels)('%s: quick hands fill all of it', (level) => {
+    const runs = seeds.map((s) => play(level, s, 0.2).r);
+    expect(runs.every((r) => r.over && r.grenades === DRUM && !r.gaps)).toBe(true); expect(mean(runs.map((r) => r.result.score))).toBeGreaterThan(0.9);
+  });
+  it('pays for speed: slow hands leave holes, and nobody at all gets nothing', () => {
+    const at = (beat: number | null, slips = 0) => mean(seeds.map((s) => play('standard', s, beat, slips).r.result.score));
+    const usual = at(0.45, 0.1), slow = at(0.65, 0.1), idle = at(null); // two taps a second, and one in ten beside it
+    expect(usual).toBeGreaterThan(0.55); expect(usual).toBeLessThan(0.85); expect(slow).toBeLessThan(usual - 0.15); expect(slow).toBeGreaterThan(0.15); expect(idle).toBe(0);
+  });
+  it('is over after exactly as many seconds as the clock says', () => {
+    for (const level of ['standard', 'veteran'] as const) { const { r, seen } = play(level, 3, null); expect(r.doneAt).toBeGreaterThan(OPENS + r.seconds - 0.1); expect(r.doneAt).toBeLessThan(OPENS + r.seconds + 0.1); expect(seen.filter((e) => e === 'feed-last')).toHaveLength(1); }
+  });
+  it('is the same run for the same seed', () => { expect(play('standard', 7, 0.4).r.result).toEqual(play('standard', 7, 0.4).r.result); expect(play('standard', 7).r.links).not.toEqual(play('standard', 8).r.links); });
+
+  it('starts with half a drum, and with holes where the night shift was tired', () => {
+    for (const level of levels) for (const seed of seeds) {
+      const r = new FeedRun(level, seed, 'Almo'); expect(r.grenades).toBe(DRUM - LINKS); expect(r.links).toHaveLength(LINKS);
+      expect(r.links.filter((l) => l.early)).toHaveLength(r.rules.done); expect(r.links.filter((l) => l.holds === 'junk')).toHaveLength(r.rules.junk);
+      expect(r.links.slice(0, 4).every((l) => !l.holds)).toBe(true);
+    }
+  });
+  it('puts a grenade in with one tap, and takes it out with another, but not by accident', () => {
+    const r = new FeedRun('standard', 1, 'Almo'); r.tap(0); expect(r.links[0].holds).toBeNull(); until(r, () => r.open);
+    r.tap(0); expect(r.links[0].holds).toBe('grenade'); r.tap(0); expect(r.links[0].holds).toBe('grenade'); expect(r.step()).toContain('link-in');
+    until(r, () => r.time > r.links[0].at + GRACE); r.tap(0); expect(r.links[0].holds).toBeNull(); expect(r.knocked).toBe(1); expect(r.tosses.at(-1)!.what).toBe('grenade'); expect(r.step()).toContain('link-out');
+  });
+  it('needs two taps for a link with something else in it', () => {
+    const r = new FeedRun('standard', 2, 'Almo'), i = r.links.findIndex((l) => l.holds === 'junk'); until(r, () => r.at(i) > 2);
+    r.tap(i); expect(r.links[i].holds).toBeNull(); expect(r.tosses.at(-1)!.what).toBe(r.links[i].what); expect(r.knocked).toBe(0); r.tap(i); expect(r.links[i].holds).toBe('grenade');
+  });
+  it('cannot reach what has not come yet, or what is in the drum', () => {
+    const r = new FeedRun('standard', 2, 'Almo'); until(r, () => r.open); const far = r.links.findIndex((l, i) => i > 8 && !l.holds); r.tap(far); expect(r.links[far].holds).toBeNull(); until(r, () => r.eaten > 2); r.tap(0); expect(r.links[0].holds).toBeNull(); expect(r.gaps).toBeGreaterThan(1);
+  });
+  it('swallows a banana if nobody takes it out, and says so', () => {
+    const { r, seen } = play('veteran', 5, null); expect(r.junk).toHaveLength(r.rules.junk); expect(seen.filter((e) => e === 'feed-junk')).toHaveLength(r.rules.junk); expect(r.grenades + r.gaps + r.junk.length).toBe(DRUM);
+  });
+  it('goes faster twice, every time Almo asks, and never slower', () => {
+    const r = new FeedRun('standard', 4, 'Almo'), seen: FeedEvent[] = []; let was = 0; until(r, () => r.open); while (r.open) { seen.push(...r.step()); if (r.open) { expect(r.speed).toBeGreaterThanOrEqual(was - 1e-9); was = r.speed; } }
+    expect(seen.filter((e) => e === 'feed-faster')).toHaveLength(2); expect(was).toBeLessThan(4.2);
+  });
+  it('waits for a Recruit, and goes on when the hole is filled', () => {
+    const r = new FeedRun('recruit', 1, 'Almo'), seen = until(r, () => r.time > 40); expect(seen.filter((e) => e === 'feed-waits')).toHaveLength(1); expect(r.waits).toBe(true); expect(r.gaps).toBe(0); expect(r.eaten).toBe(0); expect(r.at(0)).toBeLessThan(MOUTH);
+    const { moved } = r; r.tap(0); r.tap(1); r.tap(2); until(r, () => r.moved > moved + 1); expect(r.waits).toBe(false);
+    for (const s of seeds) expect(play('recruit', s, 1.4).r.gaps).toBe(0);
+  });
+  it('ends with the lid, the handle, and off it goes', () => expect(play('standard', 1).seen.filter((e) => /lid|shut|told|away/.test(e))).toEqual(['feed-lid', 'feed-shut', 'belt-away', 'feed-told']));
+  it('goes down in a blue pod with what was put in it', () => {
+    const g = new Game('standard', 3); g.practice('beltlauncher'); expect(g.feed).not.toBeNull(); expect(byId.get('beltlauncher')!.pod).toBe('blue');
+    const h = new Game('standard', 3); send(h, 'beltlauncher'); const bot = new Feeder(h.feed!); while (h.feed) { bot.step(); h.advance(1 / 60); } expect(h.lastFeed!.grenades).toBe(DRUM); expect(h.drops.at(-1)!.belt!.grenades).toBe(DRUM);
+  });
+});

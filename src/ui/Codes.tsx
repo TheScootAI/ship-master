@@ -18,6 +18,7 @@ import { broken } from './spin';
 import { folded } from './fold';
 import { thrown } from './fling';
 import { bounced } from './catch';
+import { filled } from './feed';
 import { tallyOf } from './stash';
 import { applauded } from './flyby';
 import { survived } from './core';
@@ -52,6 +53,7 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastFold) return folded(g.lastFold);
   if (g.lastFling) return thrown(g.lastFling);
   if (g.lastSheet) return bounced(g.lastSheet);
+  if (g.lastFeed) return filled(g.lastFeed);
   if (g.lastStink) return [`${g.lastStink.lasts} of ${g.lastStink.full} s of gas`, `${g.lastStink.knocks ? `, hit ${g.lastStink.knocks === 1 ? 'once' : `${g.lastStink.knocks} times`}` : ''}${g.lastStink.fouled ? ', and the room had to be aired' : ''}`];
   if (g.lastRace) return [g.lastRace.late ? 'Out of time' : `${PLACES[g.lastRace.place - 1]} of 5`, `, ${g.lastRace.hoops} of ${g.lastRace.total} hoops, ${g.lastRace.shot} of ${g.lastRace.dummies} targets`];
   if (g.lastConfetti) return tossed(g.lastConfetti);
