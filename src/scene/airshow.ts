@@ -149,7 +149,7 @@ export class Airshow {
     (dome.material as T.MeshBasicNodeMaterial).fragmentNode = Fn(() => vec4(sky(positionLocal.normalize()), 1))(); dome.renderOrder = -10; dome.frustumCulled = false;
     scene.add(sun, sun.target, soft, dome, this.bots.group);
     this.buildLand();
-    SQUAD.forEach(([x, z, turn], id) => { const who = caped(id, this.wind, this.gust); who.body.position.set(x, hill(x, z), z); scene.add(who.body); this.squad.push({ who, x, z, turn, id }); }); this.favorite = new Favorite(this.squad.map((s) => s.who.head), ...ON_CAPED);
+    SQUAD.forEach(([x, z, turn], id) => { const who = caped(id, this.wind, this.gust); who.body.position.set(x, hill(x, z), z); scene.add(who.body); this.squad.push({ who, x, z, turn, id }); }); this.favorite = new Favorite(this.squad.map((s) => s.who), ...ON_CAPED);
 
     // Eagle-1, with the fire behind her.
     const hull = new T.Mesh(eagle1Shape({ pods: false }), metalwork()), fire = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }), f = uv(), off = f.x.sub(0.5).abs().mul(2), core = f.y;

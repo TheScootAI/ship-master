@@ -1,10 +1,12 @@
 import * as T from 'three/webgpu';
 import { normalLocal, Fn, float, mix, normalView, positionLocal, positionViewDirection, positionWorld, reflectVector, smoothstep, texture, uniform, userData, uv, vec2, vec3 } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mottle } from './daylight';
+import type { Person } from './crew';
 import { cloth, weave } from './outdoors';
 import { Batch, coating, type Coat } from './paint';
+import type { Palette } from './people';
 
 // A diver from the front and from close by: armor, helmet, rifle and all. In meters, feet at zero, facing +z.
 // Every part of the body is a form, a tube that changes from height to height, and the armor is laid onto those.
@@ -87,11 +89,11 @@ const scarf = (hue: T.Node<'vec3'>): T.Material => {
 };
 
 export type HelmetKind = 'classic' | 'brim' | 'ace' | 'kodiak';
-export interface Outfit { plate: number; second: number; trim: number; suit: number; helmet: HelmetKind; visor: [number, number, number]; /** What they carry on the chest. */ rig: 'pouches' | 'shells' | 'plain'; /** Round ones, stacked ones, or a big one on the left. */ pads: 'round' | 'stacked' | 'guard'; /** Plates on the legs, or just trousers with pockets. */ legs: 'plates' | 'cloth'; coat?: boolean; crest?: boolean; size?: number }
+export interface Outfit { plate: number; second: number; trim: number; suit: number; helmet: HelmetKind; visor: [number, number, number]; /** What they carry on the chest. */ rig: 'pouches' | 'shells' | 'plain' | 'none'; /** Round ones, stacked ones, or a big one on the left. */ pads: 'round' | 'stacked' | 'guard'; /** Plates on the legs, or just trousers with pockets. */ legs: 'plates' | 'cloth'; coat?: boolean; crest?: boolean; size?: number }
 const KODIAK_RED: [number, number, number] = [1.7, 0.13, 0.05];
 /** What everybody wears. The cape has the color of their place in the squad. */
 export const OUTFITS: Record<string, Outfit> = {
-  Axeboy: { plate: 0x24282a, second: 0x3b3f40, trim: 0xe3b21c, suit: 0x17191a, helmet: 'kodiak', visor: KODIAK_RED, rig: 'pouches', pads: 'round', legs: 'plates' },
+  Axeboy: { plate: 0x9a9d9e, second: 0x666c6f, trim: 0xd2bd35, suit: 0xd2d3d2, helmet: 'kodiak', visor: KODIAK_RED, rig: 'none', pads: 'round', legs: 'plates' },
   Almo: { plate: 0xb3ac9a, second: 0x9aa0a0, trim: 0x4678b8, suit: 0x1c2023, helmet: 'brim', visor: [1.5, 0.12, 0.08], rig: 'plain', pads: 'stacked', legs: 'plates' },
   UncleBob: { plate: 0x5f6644, second: 0x44472f, trim: 0xc7a44a, suit: 0x24231c, helmet: 'brim', visor: [1.2, 0.5, 0.1], rig: 'shells', pads: 'round', legs: 'cloth', coat: true, size: 1.02 },
   Ballgame68: { plate: 0x55646f, second: 0x2c343a, trim: 0xd9dcd8, suit: 0x16181b, helmet: 'classic', visor: [0.15, 0.7, 1.5], rig: 'shells', pads: 'guard', legs: 'plates' },
@@ -158,12 +160,86 @@ function helmetParts(kind: HelmetKind, o: Outfit, b: Batch, glass: Batch): void 
 const SHELL = new Form([[0.05, 0.108, 0.1, 0.128, 2.5], [0.09, 0.116, 0.112, 0.137, 2.5], [0.15, 0.12, 0.122, 0.142, 2.4], [0.2, 0.119, 0.122, 0.141, 2.4], [0.25, 0.102, 0.105, 0.121, 2.3], [0.28, 0.074, 0.077, 0.088, 2.1], [0.297, 0.042, 0.044, 0.05, 2], [0.3035, 0.018, 0.019, 0.021, 2], [0.305, 0.001, 0.001, 0.001, 2]]);
 const PEAK = new Form([[0.165, 0.134, 0.184, 0.15, 2.5], [0.19, 0.131, 0.168, 0.15, 2.5], [0.22, 0.124, 0.144, 0.145, 2.4], [0.25, 0.11, 0.123, 0.128, 2.3], [0.28, 0.085, 0.1, 0.1, 2.2]]);
 const GUARD = new Form([[0.012, 0.106, 0.112, 0.112, 2.6], [0.04, 0.132, 0.126, 0.132, 2.7], [0.078, 0.152, 0.13, 0.15, 2.8], [0.115, 0.136, 0.128, 0.146, 2.6], [0.15, 0.122, 0.122, 0.142, 2.4]]);
+const KODIAK = {
+  gray: { hex: 0x9a9d9e, rough: 0.4, metal: 0.4, scale: 0.35, worn: 0 }, mask: { hex: 0x666c6f, rough: 0.42, metal: 0.3, scale: 0.35, worn: 0.25 }, deep: { hex: 0x44494c, rough: 0.5, metal: 0.3, scale: 0.35, worn: 0.25 }, yellow: { hex: 0xd2bd35, rough: 0.5, metal: 0.1, scale: 0.35 },
+  snow: { hex: 0xbfc1c1, rough: 0.92, metal: 0, tile: 'snow', scale: 0.36, worn: 0 }, hide: { hex: 0x6b5b4b, rough: 0.62, metal: 0, scale: 0.3, worn: 0 }, rubber: { hex: 0x3c4042, rough: 0.74, metal: 0.05, scale: 0.3, worn: 0 },
+} satisfies Record<string, Coat>;
+/** Between two angles on side `s`, that can change on the way up. */
+const flank = (s: number, a: Edge, c: Edge): [Edge, Edge] => (s > 0 ? [a, c] : [(k) => -edge(c, k), (k) => -edge(a, k)]);
+const pair = (f: (s: number) => T.BufferGeometry[]) => [...f(1), ...f(-1)];
+/** A small round thing on a form, facing out. */
+const button = (f: Form, y: number, a: number, lift: number, r: number, long = 0.006) => { const [x, , z] = f.point(y, a, lift); return place(pin(r, long, r * 0.85, 14), x, y, z, Math.PI / 2, a); };
+/** Pointed, from the middle of its foot toward `tip`. */
+const spike = (from: V3, tip: V3, r: number) => { const d = new T.Vector3(...tip).sub(new T.Vector3(...from)), g = new T.ConeGeometry(r, d.length(), 7).translate(0, d.length() / 2, 0); g.deleteAttribute('uv'); return g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize())).translate(...from); };
+
+/** The steel on the chest and the back: a plate with six corners, a wing under it on each side, and a leather yoke. */
+function kodiakPlates(b: Batch, pack = true): void {
+  const { gray, mask, deep, yellow, hide, rubber } = KODIAK, side = (k: number) => (k < 0.55 ? 0.33 + (0.27 * k) / 0.55 : 0.6 - (0.16 * (k - 0.55)) / 0.45);
+  b.add(rubber, TORSO.plate(0.03, 0.165, -1.95, 1.95, 0.017, { n: 5, m: 28, soft: 0.004 })); b.add(deep, TORSO.plate(0.052, 0.06, -1.9, 1.9, 0.0185, { n: 1, m: 26, soft: 0.001 }), TORSO.plate(0.105, 0.111, -1.9, 1.9, 0.0185, { n: 1, m: 26, soft: 0.001 }));
+  b.add(hide, TORSO.plate((k) => 0.142 + 0.03 * Math.abs(k * 2 - 1), (k) => 0.225 + 0.03 * Math.abs(k * 2 - 1), -1.3, 1.3, 0.025, { n: 4, m: 20, soft: 0.004 }));
+  b.add(gray, ...pair((s) => [TORSO.plate((k) => 0.216 - 0.05 * (s > 0 ? k : 1 - k), (k) => 0.3 + 0.085 * (s > 0 ? k : 1 - k), ...flank(s, (k) => 0.3 + 0.2 * k, (k) => 1.22 - 0.1 * k), 0.034, { n: 8, m: 9, soft: 0.006 })]));
+  b.add(gray, TORSO.plate(0.208, 0.376, (k) => -side(k), side, 0.05, { n: 12, m: 12, soft: 0.009, puff: 0.003, under: 0.02 }), TORSO.plate((k) => 0.35 - 0.006 * Math.abs(k * 2 - 1), 0.372, -0.36, 0.36, 0.062, { n: 4, m: 12, soft: 0.004 }));
+  b.add(yellow, ...pair((s) => [TORSO.plate(0.238, 0.345, ...flank(s, (k) => side(0.15 + 0.58 * k) + 0.012, (k) => side(0.15 + 0.58 * k) + 0.045), 0.0365, { n: 6, m: 1, soft: 0.001 })]));
+  b.add(BLACK, ...pair((s) => [TORSO.plate(0.262, 0.292, ...flank(s, 0.64, 0.74), 0.042, { n: 3, m: 3, soft: 0.001 }), ...([[0.325, 0.44], [0.238, 0.37], [0.35, 0.3]] as const).map(([y, a]) => button(TORSO, y, s * a, 0.051, 0.0042, 0.004)), ...([[0.2, 0.62], [0.205, 1.05], [0.3, 1.05], [0.34, 0.86]] as const).map(([y, a]) => button(TORSO, y, s * a, 0.0345, 0.0042, 0.004))]));
+  b.add(yellow, TORSO.plate(0.327, 0.335, -0.34, -0.2, 0.0535, { n: 1, m: 2, soft: 0.0005 }), TORSO.plate(0.314, 0.324, (k) => -0.31 - 0.02 * k, (k) => -0.27 - 0.02 * k, 0.0535, { n: 1, m: 1, soft: 0.0005 }), TORSO.plate(0.314, 0.324, (k) => -0.24 + 0.02 * k, (k) => -0.2 + 0.02 * k, 0.0535, { n: 1, m: 1, soft: 0.0005 })); // the small bird
+  // The back, and what is carried there.
+  b.add(gray, TORSO.plate(0.17, 0.405, Math.PI - 1.2, Math.PI + 1.2, 0.03, { n: 8, m: 14, soft: 0.006 }));
+  if (pack) { b.add(mask, place(box(0.27, 0.27, 0.085, 0.022), 0, 0.27, -0.195)); b.add(gray, place(box(0.17, 0.2, 0.03, 0.012), 0, 0.28, -0.243)); b.add(yellow, place(box(0.12, 0.012, 0.004, 0.001), 0, 0.345, -0.2585)); }
+  // Straps over the shoulders, and the clasps that hold the cape.
+  b.add(rubber, ...pair((s) => [TORSO.plate(0.36, 0.436, ...flank(s, 0.62, 0.86), 0.05, { n: 5, m: 2, soft: 0.002 })])); b.add(deep, ...pair((s) => { const [x, y, z] = TORSO.point(0.395, s * 0.74, 0.056); return [place(box(0.044, 0.05, 0.026, 0.006), x, y, z, -0.5, s * 0.5)]; })); b.add(STEEL, ...pair((s) => { const [x, y, z] = TORSO.point(0.395, s * 0.74, 0.071); return [place(box(0.022, 0.012, 0.008, 0.003), x, y, z, -0.5, s * 0.5)]; }));
+}
+/** A slab over the shoulder, taller than the shoulder is, with a second one under it. In the frame of the shoulder. */
+const SLAB = new Form([[-0.15, 0.076, 0.082, 0.082, 3.4], [-0.1, 0.09, 0.098, 0.098, 4], [0.02, 0.092, 0.104, 0.104, 4.4], [0.075, 0.082, 0.094, 0.094, 4], [0.105, 0.058, 0.07, 0.07, 3.4], [0.112, 0.001, 0.001, 0.001, 3]]);
+function kodiakPad(b: Batch, s: number, under = true): void {
+  const { gray, mask, yellow } = KODIAK, out = (l: Edge, r: Edge): [Edge, Edge] => flank(s, (k) => Math.PI / 2 + edge(l, k), (k) => Math.PI / 2 + edge(r, k)), low = (k: number) => 0.05 * Math.max(0, Math.abs(k * 2 - 1) - 0.45);
+  if (under) b.add(mask, SLAB.plate((k) => -0.146 + low(k), -0.05, ...out(-1.2, 1.2), 0.006, { n: 4, m: 14, soft: 0.004 }));
+  b.add(gray, SLAB.plate((k) => -0.09 + low(k), 0.11, ...out(-1.75, 1.75), 0.014, { n: 11, m: 22, soft: 0.007 }), SLAB.plate(-0.062, 0.066, ...out(-0.5, 0.62), 0.021, { n: 6, m: 8, soft: 0.005 }));
+  b.add(yellow, SLAB.plate(-0.075, 0.074, ...out(-0.72, -0.64), 0.0155, { n: 7, m: 1, soft: 0.001 })); b.add(BLACK, ...[-0.95, 0.85].flatMap((a) => [-0.05, 0.05].map((y) => button(SLAB, y, s * (Math.PI / 2 + a), 0.015, 0.0045, 0.004))));
+}
+/** The jacket below the belt, and the belt itself: leather, with a skull on it. */
+const JACKET = new Form([[0.05, 0.166, 0.119, 0.126, 2.4], [0, 0.171, 0.124, 0.131, 2.4], [-0.08, 0.186, 0.138, 0.146, 2.4], [-0.175, 0.2, 0.15, 0.16, 2.4]]);
+function kodiakHips(b: Batch): void {
+  const { snow, hide, deep, rubber } = KODIAK, seam: Coat = { hex: 0x4a4c4d, rough: 0.9 };
+  b.add(snow, PELVIS.tube(-0.16, 0.1, 8, 32), JACKET.plate(-0.168, 0.045, 0.02, TAU + 0.02, 0.002, { n: 7, m: 48, soft: 0.002, under: -0.006 }), JACKET.plate(-0.15, 0.01, -0.02, 0.5, 0.006, { n: 5, m: 6, soft: 0.003 }));
+  b.add(seam, JACKET.plate(-0.166, -0.1615, 0.02, TAU + 0.02, 0.004, { n: 1, m: 48, soft: 0.0005 }), JACKET.plate(-0.142, -0.139, 0.02, 0.46, 0.0085, { n: 1, m: 5, soft: 0.0005 }), JACKET.plate(-0.142, 0.005, 0.01, 0.022, 0.0085, { n: 4, m: 1, soft: 0.0005 }), JACKET.plate(-0.142, 0.005, 0.455, 0.467, 0.0085, { n: 4, m: 1, soft: 0.0005 }));
+  b.add(hide, JACKET.ring(0.014, 0.066, 0.012, 40)); b.add({ ...hide, hex: 0x7d6a57 }, ...[-1.25, -0.52, 0.52, 1.25, 2.3, -2.3].map((a) => JACKET.plate(0.008, 0.072, a - 0.06, a + 0.06, 0.0165, { n: 2, m: 2, soft: 0.002 })));
+  { // the skull
+    const z = JACKET.point(0.04, 0, 0.016)[2], bone: Coat = { hex: 0xb9bdbd, rough: 0.35, metal: 0.8, worn: 0 };
+    b.add(deep, place(pin(0.036, 0.008, 0.034, 28), 0, 0.04, z, Math.PI / 2)); b.add(bone, place(ball(0.024, 1, 0.92, 0.5), 0, 0.045, z + 0.005), place(box(0.024, 0.018, 0.014, 0.004), 0, 0.022, z + 0.006)); b.add(BLACK, ...[-1, 1].map((s) => place(ball(0.0066, 1, 1, 0.6), s * 0.0095, 0.043, z + 0.0155)), place(ball(0.0032, 1, 1.4, 0.6), 0, 0.032, z + 0.0155), ...[-1, 0, 1].map((i) => place(box(0.0014, 0.01, 0.003, 0.0005), i * 0.006, 0.018, z + 0.0135)));
+  }
+  { const [x, , z] = JACKET.point(-0.02, -1.0, 0.026); b.add(rubber, place(box(0.085, 0.13, 0.04, 0.012), x, -0.022, z, 0, -1.0)); b.add(deep, place(box(0.05, 0.07, 0.03, 0.006), x - 0.008, -0.03, z + 0.008, 0, -1.0, 0.12)); }
+  { const [x, , z] = JACKET.point(0.02, 1.35, 0.028); b.add(rubber, place(box(0.09, 0.085, 0.042, 0.012), x, 0.005, z, 0, 1.35)); b.add(hide, place(box(0.092, 0.03, 0.046, 0.008), x, 0.036, z, 0, 1.35)); }
+}
+/** Upper arm, forearm and glove. The screen that shows the arrows is on the left. */
+function kodiakArm(s: number, top: Batch, low: Batch, hand: Batch): void {
+  const { gray, mask, deep, snow, hide, rubber } = KODIAK, out = (l: number, r: number): [Edge, Edge] => flank(s, Math.PI / 2 + l, Math.PI / 2 + r);
+  const sleeve = new Form([[0.02, 0.06, 0.063, 0.063], [-0.08, 0.068, 0.072, 0.07], [-0.19, 0.063, 0.068, 0.066], [-0.29, 0.053, 0.056, 0.056]]), slab = new Form([[0.0, 0.05, 0.054, 0.056, 3.2], [-0.1, 0.057, 0.06, 0.06, 3.6], [-0.26, 0.046, 0.05, 0.048, 3.4]]);
+  top.add(snow, sleeve.tube(-0.29, 0.02, 9, 26)); top.add(hide, ball(0.056).translate(0, -0.29, 0), sleeve.plate(-0.29, -0.185, -Math.PI + 0.02, Math.PI + 0.02, 0.004, { n: 4, m: 26, soft: 0.002 })); top.add(rubber, sleeve.ring(-0.262, -0.24, 0.008, 26, 0.003), sleeve.ring(-0.196, -0.18, 0.007, 26, 0.003));
+  low.add(rubber, FORE.tube(-0.27, 0.02, 8, 24)); low.add(gray, slab.plate((k) => -0.262 + 0.02 * Math.abs(k * 2 - 1), (k) => -0.004 - 0.02 * Math.abs(k * 2 - 1), ...out(-1.25, 1.35), 0.012, { n: 9, m: 14, soft: 0.006 }), slab.plate(-0.235, -0.035, ...out(-0.55, 0.65), 0.019, { n: 7, m: 6, soft: 0.004 }));
+  low.add(mask, slab.plate(-0.225, -0.03, ...out(1.75, 4.1), 0.004, { n: 6, m: 9 })); low.add(BLACK, ...[-0.2, -0.06].map((y) => slab.ring(y, y + 0.02, 0.005, 24, 0.002)), ...[-0.215, -0.055].map((y) => button(slab, y, s * (Math.PI / 2 + 0.05), 0.0195, 0.004, 0.004)));
+  if (s > 0) { low.add(deep, slab.plate(-0.2, -0.045, -0.6, 0.22, 0.017, { n: 5, m: 6 })); low.add({ hex: 0x6fc7ff, glow: 0.9 }, slab.plate(-0.182, -0.092, -0.5, 0.1, 0.0185, { n: 4, m: 5, soft: 0.001 })); low.add({ hex: 0xc9cccc, rough: 0.5 }, ...[0, 1, 2, 3].map((i) => slab.plate(-0.08, -0.062, -0.49 + i * 0.155, -0.38 + i * 0.155, 0.0195, { n: 1, m: 1, soft: 0.001 }))); }
+  hand.add(rubber, place(box(0.034, 0.088, 0.08, 0.014), 0, -0.05, 0.002), ...[0, 1, 2, 3].flatMap((i) => { const z = 0.031 - i * 0.02, l = [0.036, 0.04, 0.037, 0.03][i]; return [place(pill(0.011, l), -s * 0.004, -0.108, z, 0, 0, -s * 0.18), place(pill(0.01, l * 0.7), -s * 0.018, -0.108 - l * 0.9, z, 0, 0, -s * 0.75)]; }), place(pill(0.012, 0.036), -s * 0.012, -0.062, 0.05, -0.55, 0, -s * 0.25));
+  hand.add(mask, place(box(0.014, 0.066, 0.068, 0.006), s * 0.018, -0.045, 0.002)); hand.add(STEEL, ...[-0.02, 0.004, 0.028].map((z) => spike([s * 0.02, -0.07, z], [s * 0.04, -0.118, z + 0.002], 0.0055)));
+}
+/** Trousers, a padded knee, a shin guard that is one tall piece of steel, and a boot for walking on ice. */
+function kodiakLeg(s: number, top: Batch, low: Batch, foot: Batch): void {
+  const { gray, mask, deep, snow, rubber } = KODIAK, guard = new Form([[0.1, 0.066, 0.07, 0.05, 3], [0.03, 0.068, 0.076, 0.066, 3.2], [-0.06, 0.063, 0.074, 0.074, 3.2], [-0.24, 0.056, 0.064, 0.066, 3], [-0.4, 0.052, 0.06, 0.056, 3]]);
+  top.add(snow, THIGH.tube(-0.36, 0.05, 10, 28, 0.01)); top.add(rubber, THIGH.tube(-0.46, -0.315, 5, 26, 0.0115), ...[0, 1, 2].map((i) => THIGH.ring(-0.352 - i * 0.034, -0.32 - i * 0.034, 0.018 - i * 0.002, 28, 0.011)));
+  if (s < 0) { // the plate with the clip, on the right
+    top.add(gray, THIGH.plate((k) => -0.215 + 0.045 * k, (k) => -0.02 - 0.02 * k, -1.75, -0.2, 0.024, { n: 7, m: 12, soft: 0.006 })); top.add(mask, THIGH.plate(-0.16, -0.1, -0.42, -0.12, 0.031, { n: 3, m: 3 })); top.add(BLACK, THIGH.plate(-0.148, -0.138, -0.38, -0.16, 0.0325, { n: 1, m: 2, soft: 0.001 }), THIGH.plate(-0.122, -0.112, -0.38, -0.16, 0.0325, { n: 1, m: 2, soft: 0.001 })); top.add(deep, THIGH.ring(-0.15, -0.112, 0.014, 28, 0.003));
+  } else { top.add(rubber, THIGH.ring(-0.235, -0.215, 0.014, 28, 0.003)); const [x, , z] = THIGH.point(-0.17, 1.45, 0.034); top.add(rubber, place(box(0.05, 0.12, 0.1, 0.014), x, -0.17, z, 0, 0.1)); top.add(deep, place(box(0.055, 0.032, 0.104, 0.008), x, -0.125, z, 0, 0.1)); }
+  low.add(rubber, SHIN.tube(-0.44, 0.03, 10, 26), ...[-0.2, -0.29].map((y) => SHIN.ring(y, y + 0.035, 0.012, 26, 0.005))); low.add(deep, SHIN.plate(-0.35, -0.1, Math.PI - 1, Math.PI + 1, 0.012, { n: 6, m: 8 }));
+  low.add(gray, guard.plate(-0.395, -0.05, -1.2, 1.2, 0.01, { n: 10, m: 16, soft: 0.006 }), guard.plate((k) => -0.05 - 0.075 * Math.abs(k * 2 - 1), (k) => 0.082 - 0.02 * Math.abs(k * 2 - 1), -1.3, 1.3, 0.021, { n: 8, m: 16, soft: 0.007 }));
+  low.add(mask, guard.plate(-0.118, -0.03, (k) => -0.26 - 0.42 * k, (k) => 0.26 + 0.42 * k, 0.0245, { n: 5, m: 8, soft: 0.004 })); low.add(deep, guard.plate(-0.105, -0.045, (k) => -0.14 - 0.3 * k, (k) => 0.14 + 0.3 * k, 0.0262, { n: 4, m: 6, soft: 0.002 }), guard.plate(-0.396, -0.325, -0.16, 0.16, 0.0125, { n: 3, m: 3, soft: 0.002 }));
+  const lay = (g: T.BufferGeometry) => g.rotateX(Math.PI / 2).translate(0, -0.018, 0);
+  foot.add(mask, lay(FOOT.tube(-0.099, 0.184, 14, 24)), SHIN.tube(-0.44, -0.37, 3, 26, 0.012).translate(0, RIG.leg[1], 0)); foot.add(rubber, place(box(0.112, 0.022, 0.3, 0.01), 0, -0.056, 0.04));
+  foot.add(gray, ...[[0.04, 0.062], [0.085, 0.107], [0.13, 0.172]].map(([a, c]) => lay(FOOT.plate(a, c, Math.PI - 1.75, Math.PI + 1.75, 0.008, { n: 3, m: 12, soft: 0.003 }))), ...[-1, 1].map((q) => place(box(0.012, 0.026, 0.2, 0.004), q * 0.054, -0.036, 0.07)));
+  foot.add(STEEL, ...[-1, 1].flatMap((q) => [-0.07, 0.01, 0.075, 0.13].map((z) => spike([q * 0.053, -0.045, z], [q * 0.071, -0.07, z + 0.008], 0.008))), ...[-0.026, 0, 0.026].map((x) => spike([x, -0.045, 0.182], [x * 1.3, -0.068, 0.214], 0.008)));
+}
 function kodiakParts(b: Batch, glass: Batch): void {
-  const gray: Coat = { hex: 0x9a9d9e, rough: 0.4, metal: 0.4, scale: 0.35, worn: 0 }, mask: Coat = { hex: 0x666c6f, rough: 0.42, metal: 0.3, scale: 0.35, worn: 0.25 }, deep: Coat = { hex: 0x44494c, rough: 0.5, metal: 0.3, scale: 0.35, worn: 0.25 }, yellow: Coat = { hex: 0xd2bd35, rough: 0.5, metal: 0.1, scale: 0.35 }, wool: Coat = { hex: 0x4a4b4a, rough: 0.92, metal: 0, tile: 'cloth', scale: 0.08 };
+  const { gray, mask, deep, yellow } = KODIAK, wool: Coat = { hex: 0x4a4b4a, rough: 0.92, metal: 0, tile: 'cloth', scale: 0.08 };
   const both = (f: (s: number) => T.BufferGeometry[]) => [...f(1), ...f(-1)], ramp = (a: number, c: number, v: number) => { const k = Math.max(0, Math.min(1, (v - a) / (c - a))); return k * k * (3 - 2 * k); };
-  /** Between two angles on side `s`, that can change on the way up. */
-  const flank = (s: number, a: Edge, c: Edge): [Edge, Edge] => (s > 0 ? [a, c] : [(k) => -edge(c, k), (k) => -edge(a, k)]);
-  const stud = (f: Form, y: number, a: number, lift: number, r: number, long = 0.006) => { const [x, , z] = f.point(y, a, lift); return place(pin(r, long, r * 0.85, 14), x, y, z, Math.PI / 2, a); };
+    const stud = (f: Form, y: number, a: number, lift: number, r: number, long = 0.006) => { const [x, , z] = f.point(y, a, lift); return place(pin(r, long, r * 0.85, 14), x, y, z, Math.PI / 2, a); };
   // The shell: closed on top, and open in front below the peak. Its front edge leans back on the way down.
   const front = (k: number) => 1.44 - 0.42 * k;
   b.add(gray, SHELL.tube(0.174, 0.305, 18, 56, 0.003), SHELL.plate(0.056, 0.186, front, (k) => TAU - front(k), 0.003, { n: 9, m: 56, soft: 0.0004, under: -0.012 }));
@@ -202,13 +278,38 @@ export function kodiak(): T.Group {
 }
 /** How big it is and how high it sits on `caped` and on `soldier`. */
 export const ON_CAPED = [1.12, -0.03] as const, ON_SOLDIER = [1.12, -0.04] as const;
-/** One Kodiak for a squad that looks alike: it goes on the head of whoever is Axeboy, and everybody else keeps their own. */
+let steel: T.BufferGeometry | null = null, bust: T.BufferGeometry | null = null;
+/** The armor over the chest and the shoulders, in the measures of the chest here: over other clothes, or `whole`, with sleeves and a neck in it. */
+export function kodiakChest(whole = false): T.Mesh {
+  const make = () => {
+    const b = new Batch(), all = new Batch(), on = whole ? all : b; kodiakPlates(on, false); // no pack: it would stick out through a cape
+    if (whole) { on.add(KODIAK.snow, TORSO.tube(-0.1, 0.38, 16, 40, 0.004)); on.add(KODIAK.rubber, TORSO.tube(0.375, 0.6, 8, 40)); }
+    const main = on.build(), parts = [-1, 1].map((s) => { const p = new Batch(), arm = new Batch(), rest = new Batch(); kodiakPad(p, s, whole); if (whole) kodiakArm(s, p, arm, rest); return p.build().translate(s * RIG.shoulder[0], RIG.shoulder[1], RIG.shoulder[2]); });
+    return mergeGeometries([main, ...parts])!;
+  };
+  const o = new T.Mesh(whole ? (bust ??= make()) : (steel ??= make()), coating(false)); o.castShadow = o.receiveShadow = true; return o;
+}
+/** The cape around a neck, in any color. */
+export function shawl(hex: number): T.Mesh { const c = new T.Color(hex); return new T.Mesh(cowl(), scarf(uniform(new T.Vector3(c.r, c.g, c.b)))); }
+/** What Axeboy wears under the steel where the squad has the crew's build: snow camouflage, gray boots and dark gloves. */
+const SNOW: Partial<Palette> = { suit: { hex: 0xc4c6c6, rough: 0.92, patch: [0x7d8183, 0x54595b] }, trim: { hex: 0x6b5b4b, rough: 0.6 }, dark: { hex: 0x7c8183, rough: 0.45 }, glove: { hex: 0x3c4042, rough: 0.7 }, cuffs: { hex: 0x9a9d9e, rough: 0.4 } };
+/** One Kodiak for a squad that looks alike: whoever is Axeboy gets the helmet, the steel and the camouflage, and everybody else keeps their own. */
 export class Favorite {
   private top = kodiak();
-  constructor(private heads: T.Object3D[], scale: number, y: number) { this.top.rotation.y = Math.PI; this.top.scale.setScalar(scale); this.top.position.y = y; this.wear(['Axeboy']); }
-  wear(squad: readonly string[]): void {
-    const who = squad.indexOf('Axeboy'), { top } = this; top.removeFromParent();
-    this.heads.forEach((h, i) => { for (const o of h.children) o.visible = i !== who; }); top.visible = who >= 0; this.heads[Math.max(0, who)].add(top); // it stays in the place, so that it is cleared away with it
+  private plates = kodiakChest();
+  private own: Palette[];
+  constructor(private squad: Person[], scale: number, y: number) {
+    this.own = squad.map((p) => p.colors); squad.forEach((p) => { p.wear(SNOW); }); // so both are ready
+    this.top.rotation.y = this.plates.rotation.y = Math.PI; this.top.scale.setScalar(scale); this.top.position.y = y; this.plates.scale.set(1.06, 1.04, 1.06); this.plates.position.set(0, 0.035, -0.012);
+    this.wear(['Axeboy']);
+  }
+  wear(names: readonly string[]): void {
+    const who = names.indexOf('Axeboy'), { top, plates } = this; top.removeFromParent(); plates.removeFromParent();
+    this.squad.forEach((p, i) => {
+      const bear = i === who; p.wear(bear ? { ...this.own[i], ...SNOW } : this.own[i]);
+      for (const o of p.head.children) o.visible = !bear; for (const o of p.head.parent!.children) if (o.userData.usual) o.visible = !bear;
+    });
+    const on = this.squad[Math.max(0, who)].head; top.visible = plates.visible = who >= 0; on.add(top); on.parent!.add(plates); // they stay in the place, so that they are cleared away with it
   }
 }
 
@@ -299,18 +400,20 @@ export class Trooper {
 
   constructor(name: string, wind: T.Node<'float'>, gust: T.Node<'float'>, seed = 0) {
     const o = OUTFITS[name] ?? OUTFITS.Axeboy; this.size = o.size ?? 1;
-    const coat = this.sooty(seed), glass = mirrored(o.visor);
+    const bear = o.helmet === 'kodiak', coat = this.sooty(seed), glass = mirrored(o.visor);
     const own: Coat = { hex: o.plate, rough: 0.4, metal: 0.35, scale: 0.4 }, second: Coat = { hex: o.second, rough: 0.46, metal: 0.4, scale: 0.4 }, trim: Coat = { hex: o.trim, rough: 0.5, metal: 0.2, scale: 0.4 }, suit: Coat = { hex: o.suit, rough: 0.92, metal: 0, tile: 'cloth', scale: 0.16 }, strap: Coat = { hex: 0x2b2a24, rough: 0.9, metal: 0, tile: 'cloth', scale: 0.1 }, pocket: Coat = { hex: o.second, rough: 0.9, metal: 0, tile: 'cloth', scale: 0.12 };
     const put = (to: T.Object3D, b: Batch, m: T.Material = coat) => { const q = new T.Mesh(b.build(), m); q.castShadow = q.receiveShadow = true; to.add(q); return q; };
     const both = (f: (s: number) => T.BufferGeometry[]) => [...f(1), ...f(-1)], span = (s: number, a: number, c: number): [number, number] => (s > 0 ? [a, c] : [-c, -a]);
 
     // Hips: the belt, what hangs on it, and the plates over it.
     const hips = new Batch();
+    if (bear) kodiakHips(hips); else {
     hips.add(suit, PELVIS.tube(-0.16, 0.1, 8, 32)); hips.add(strap, PELVIS.ring(0.018, 0.066, 0.012, 36));
     hips.add(second, PELVIS.plate((k) => -0.158 + 0.05 * Math.abs(k * 2 - 1), 0.012, (k) => -0.2 - 0.26 * k, (k) => 0.2 + 0.26 * k, 0.024, { n: 7, m: 7 }), ...both((s) => [PELVIS.plate((k) => -0.105 + 0.03 * (s > 0 ? 1 - k : k), 0.012, ...span(s, 1.02, 1.95), 0.026, { n: 5, m: 7 })]));
     hips.add(STEEL, PELVIS.plate(0.014, 0.07, -0.2, 0.2, 0.021, { n: 3, m: 4 })); hips.add(trim, PELVIS.plate(0.03, 0.054, -0.1, 0.1, 0.025, { n: 2, m: 3, soft: 0.002 }));
     hips.add(pocket, ...[[0.52, 0.06], [-0.55, 0.055], [-0.86, 0.05]].flatMap(([a, w]) => { const [x, , z] = PELVIS.point(0.03, a, 0.03); return [place(box(w, 0.085, 0.042, 0.012), x, 0.012, z, 0, a)]; }));
     hips.add(BLACK, ...[0.52, -0.55, -0.86].map((a) => { const [x, , z] = PELVIS.point(0.03, a, 0.045); return place(box(0.03, 0.034, 0.028, 0.004), x, 0.04, z, 0, a); }));
+    }
     if (o.coat) { // down to the knees, and open in front
       const skirt = new Form([[0.03, 0.172, 0.122, 0.13], [-0.1, 0.196, 0.142, 0.155], [-0.25, 0.222, 0.17, 0.19], [-0.42, 0.245, 0.195, 0.215]]), fold = (a: number, y: number) => 0.007 * Math.sin(a * 11) * Math.min(1, (0.03 - y) * 4), cloth: Coat = { hex: o.crest ? 0x1b1c20 : 0x3a3b29, rough: 0.93, tile: 'cloth', scale: 0.14 };
       for (const g of [skirt.plate((k) => -0.4 + 0.05 * Math.abs(k * 2 - 1), 0.02, 0.42, TAU - 0.42, 0.006, { n: 9, m: 46, soft: 0.002, under: -0.002 })]) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)), q = fold(a, p.getY(i)); p.setXYZ(i, p.getX(i) + Math.sin(a) * q, p.getY(i), p.getZ(i) + Math.cos(a) * q); } hips.add(cloth, g); }
@@ -320,14 +423,17 @@ export class Trooper {
 
     // Chest: a breastplate, plates down the belly, a collar that the helmet stands in, and a pack on the back.
     const chest = new Batch();
+    if (bear) { chest.add(KODIAK.snow, TORSO.tube(-0.1, 0.38, 16, 40, 0.004)); chest.add(KODIAK.rubber, TORSO.tube(0.375, 0.6, 8, 40)); kodiakPlates(chest); } else {
     chest.add(suit, TORSO.tube(-0.1, 0.6, 22, 40));
     chest.add(second, ...[0, 1, 2].map((i) => TORSO.plate((k) => -0.02 + i * 0.056 + 0.01 * Math.abs(k * 2 - 1), (k) => 0.03 + i * 0.056 + 0.01 * Math.abs(k * 2 - 1), -0.62 - i * 0.07, 0.62 + i * 0.07, 0.016, { n: 3, m: 9 })), ...both((s) => [TORSO.plate(0.0, 0.14, ...span(s, 0.92, 1.9), 0.012, { n: 5, m: 6 })]));
     chest.add(own, ...both((s) => [TORSO.plate((k) => { const mid = s > 0 ? k : 1 - k; return 0.162 + 0.03 * mid; }, (k) => { const mid = s > 0 ? k : 1 - k; return 0.418 - 0.075 * mid ** 2; }, ...span(s, 0.09, 1.28), 0.03, { n: 12, m: 11, puff: 0.007, soft: 0.007 })]), TORSO.plate(0.15, 0.405, Math.PI - 1.2, Math.PI + 1.2, 0.03, { n: 8, m: 12 }));
     chest.add(second, TORSO.plate((k) => 0.15 + 0.014 * Math.abs(k * 2 - 1), 0.4, (k) => -0.17 - 0.12 * k, (k) => 0.17 + 0.12 * k, 0.041, { n: 9, m: 6 }));
     chest.add(trim, ...both((s) => [TORSO.plate(0.205, 0.217, ...span(s, 0.42, 1.12), 0.042, { n: 1, m: 6, soft: 0.002, under: 0.03 })]), TORSO.plate(0.33, 0.338, -0.15, 0.15, 0.0435, { n: 1, m: 4, soft: 0.001 }), TORSO.plate(0.345, 0.374, 0.35, 0.56, 0.0385, { n: 2, m: 3, soft: 0.001 }));
+    }
     // The collar.
     const neck = new Form([[0.42, 0.135, 0.125, 0.13], [0.455, 0.122, 0.118, 0.122], [0.49, 0.112, 0.112, 0.115]]);
     chest.add(second, neck.ring(0.425, 0.468, 0.004, 40)); chest.add(own, neck.ring(0.47, 0.488, 0.003, 40));
+    if (!bear) {
     // Straps over the shoulders, and the clasps that hold the cape.
     chest.add(strap, ...both((s) => [TORSO.plate(0.36, 0.436, ...span(s, 0.62, 0.86), 0.05, { n: 5, m: 2, soft: 0.002 })])); chest.add(STEEL, ...both((s) => { const [x, y, z] = TORSO.point(0.375, 0.74, 0.056); return [place(pin(0.022, 0.016, 0.02, 22), s * x, y, z, Math.PI / 2 - 0.35, s * 0.6)]; }));
     chest.add(trim, ...both((s) => { const [x, y, z] = TORSO.point(0.375, 0.74, 0.066); return [place(pin(0.009, 0.012, 0.009, 14), s * x, y, z, Math.PI / 2 - 0.35, s * 0.6)]; }));
@@ -335,6 +441,7 @@ export class Trooper {
     chest.add(strap, TORSO.plate(-0.02, 0.425, (k) => sling * (0.5 - 1.22 * k) - 0.085, (k) => sling * (0.5 - 1.22 * k) + 0.085, 0.049, { n: 18, m: 2, soft: 0.002, under: 0.03 }));
     { const [x, , z] = TORSO.point(0.15, sling * 0.03, 0.053); chest.add(STEEL, place(box(0.05, 0.03, 0.008, 0.003), x, 0.15, z, 0, 0, -sling * 0.55)); }
     chest.add(second, place(box(0.27, 0.27, 0.085, 0.022), 0, 0.27, -0.195)); chest.add(BLACK, ...both((s) => [place(pin(0.036, 0.2, 0.036, 20), s * 0.085, 0.27, -0.252)]));
+    }
     if (o.rig === 'pouches') { for (const a of [-0.62, 0, 0.62]) { const [x, , z] = TORSO.point(0.125, a, 0.032); chest.add(pocket, place(box(0.082, 0.088, 0.044, 0.012), x, 0.112, z, 0, a)); chest.add(strap, place(box(0.086, 0.03, 0.048, 0.008), x, 0.146, z, 0, a)); chest.add(STEEL, place(box(0.016, 0.02, 0.05, 0.003), x + 0.004 * Math.sin(a), 0.13, z + 0.003, 0, a)); } }
     if (o.rig === 'shells') for (let i = 0; i < 13; i++) { // a belt of them, from one shoulder to the other hip
       const k = i / 12, y = 0.375 - 0.31 * k, a = 0.66 - 1.3 * k, [x, , z] = TORSO.point(y, a, 0.05 - 0.012 * k);
@@ -347,6 +454,7 @@ export class Trooper {
     // Arms.
     for (const s of [-1, 1]) {
       const top = new T.Group(), low = new T.Group(), hand = new T.Group(), pad = new T.Group(), c = new Batch(), a = new Batch(), f = new Batch(), h = new Batch(), out = (l: number, r: number): [number, number] => (s > 0 ? [Math.PI / 2 + l, Math.PI / 2 + r] : [-Math.PI / 2 - r, -Math.PI / 2 - l]);
+      if (bear) { kodiakPad(c, s); kodiakArm(s, a, f, h); } else {
       a.add(suit, UPPER.tube(-0.29, 0.02, 9, 24), ball(0.052).translate(0, -0.29, 0));
       if (o.pads === 'stacked') { // four narrow ones, like the tail of a lobster
         for (let i = 0; i < 4; i++) c.add(i % 2 ? second : own, SHOULDER.plate((k) => 0.046 - i * 0.043 + 0.02 * Math.abs(k * 2 - 1), (k) => 0.093 - i * 0.043 + 0.012 * Math.abs(k * 2 - 1) * +(i > 0), ...out(-1.6 + i * 0.08, 1.6 - i * 0.08), 0.017 - i * 0.002, { n: 4, m: 14, soft: 0.004 }));
@@ -363,8 +471,9 @@ export class Trooper {
       // A hand in a glove, with the fingers a little bent. Its back faces out.
       h.add(BLACK, place(box(0.034, 0.088, 0.08, 0.014), 0, -0.05, 0.002), ...[0, 1, 2, 3].flatMap((i) => { const z = 0.031 - i * 0.02, l = [0.036, 0.04, 0.037, 0.03][i]; return [place(pill(0.0105, l), -s * 0.004, -0.108, z, 0, 0, -s * 0.18), place(pill(0.0095, l * 0.7), -s * 0.018, -0.108 - l * 0.9, z, 0, 0, -s * 0.75)]; }), place(pill(0.0115, 0.036), -s * 0.012, -0.062, 0.05, -0.55, 0, -s * 0.25));
       h.add(second, place(box(0.012, 0.062, 0.062, 0.005), s * 0.018, -0.045, 0.002));
+      }
       if (s < 0) { // and the same hand closed, with the thumb over it
-        const g = new T.Group(), b = new Batch(); closed(b, s, second); put(g, b); g.visible = false; low.add(g); g.position.y = -RIG.arm[1]; this.fist = g;
+        const g = new T.Group(), b = new Batch(); closed(b, s, second, bear ? KODIAK.rubber : BLACK); put(g, b); g.visible = false; low.add(g); g.position.y = -RIG.arm[1]; this.fist = g;
       }
       hand.position.y = -RIG.arm[1]; low.position.y = -RIG.arm[0]; top.position.set(s * RIG.shoulder[0], RIG.shoulder[1], RIG.shoulder[2]);
       pad.position.copy(top.position);
@@ -374,6 +483,7 @@ export class Trooper {
     // Legs.
     for (const s of [-1, 1]) {
       const top = new T.Group(), low = new T.Group(), foot = new T.Group(), a = new Batch(), f = new Batch(), h = new Batch(), out = (l: number, r: number): [number, number] => (s > 0 ? [l, r] : [-r, -l]);
+      if (bear) kodiakLeg(s, a, f, h); else {
       a.add(suit, THIGH.tube(-0.46, 0.05, 11, 26, o.legs === 'cloth' ? 0.012 : 0)); if (o.legs === 'plates') a.add(own, THIGH.plate((k) => -0.345 + 0.05 * Math.abs(k * 2 - 1), (k) => -0.075 + 0.055 * (s > 0 ? k : 1 - k), ...out(-0.55, 1.75), 0.018, { n: 10, m: 13, soft: 0.007 })); if (o.legs === 'plates') a.add(trim, THIGH.plate(-0.3, -0.13, ...out(1, 1.12), 0.0195, { n: 6, m: 1, soft: 0.001 })); else { a.add(trim, THIGH.plate(-0.4, 0.02, ...out(1.5, 1.62), 0.0135, { n: 8, m: 1, soft: 0.001 })); a.add(pocket, ...[-0.24].map((y) => { const [x, , z] = THIGH.point(y, 0.55 * s, 0.026); return place(box(0.095, 0.12, 0.034, 0.012), x, y, z, 0, 0.55 * s); })); } a.add(strap, THIGH.ring(-0.392, -0.366, 0.006, 26, 0.003));
       if (s < 0) { const [x, , z] = THIGH.point(-0.17, -1.35, 0.03); a.add(BLACK, place(box(0.036, 0.15, 0.085, 0.01), x - 0.006, -0.17, z, 0.06), place(box(0.03, 0.065, 0.042, 0.01), x - 0.006, -0.082, z - 0.018, 0.3)); a.add(STEEL, place(box(0.028, 0.02, 0.07, 0.004), x - 0.006, -0.095, z + 0.02)); }
       else { const [x, , z] = THIGH.point(-0.19, 1.3, 0.036); a.add(pocket, place(box(0.05, 0.12, 0.1, 0.014), x, -0.19, z, 0, 0.1)); a.add(strap, place(box(0.055, 0.035, 0.104, 0.008), x, -0.145, z, 0, 0.1)); }
@@ -383,6 +493,7 @@ export class Trooper {
       // A boot: the form lies down, so what was up is ahead.
       const lay = (g: T.BufferGeometry) => g.rotateX(Math.PI / 2).scale(1, 1, 1);
       h.add({ hex: 0x1d1f1f, rough: 0.6, metal: 0.15, scale: 0.3 }, lay(FOOT.tube(-0.099, 0.184, 14, 24)).translate(0, -0.018, 0)); h.add(own, lay(FOOT.plate(0.085, 0.178, Math.PI - 1.7, Math.PI + 1.7, 0.006, { n: 6, m: 10 })).translate(0, -0.018, 0)); h.add(BLACK, place(box(0.112, 0.024, 0.3, 0.01), 0, -0.058, 0.04)); h.add(second, SHIN.ring(-0.43, -0.4, 0.016, 28).translate(0, RIG.leg[1], 0));
+      }
       foot.position.y = -RIG.leg[1]; low.position.y = -RIG.leg[0]; top.position.set(s * RIG.hip[0], RIG.hip[1], RIG.hip[2]);
       put(top, a); put(low, f); put(foot, h); low.add(foot); top.add(low); this.hips.add(top); this.legs.push({ top, low, foot, side: s });
     }

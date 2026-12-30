@@ -127,7 +127,7 @@ export const BONES = ['hips', 'belly', 'chest', 'sh', 'top', 'elb', 'low', 'pro'
 export const SCULPTED = { arm: 0.7, leg: 0.1 };
 const ZONES = ['suit', 'dark', 'trim', 'steel', 'vest', 'glint', 'coat', 'glove', 'cuffs', 'sole'] as const;
 export type Zone = (typeof ZONES)[number];
-export interface Stuff { hex: number; rough: number; metal?: boolean }
+export interface Stuff { hex: number; rough: number; metal?: boolean; /** Camouflage: streaks of these over it. */ patch?: [number, number] }
 export type Palette = Record<Zone, Stuff>;
 export const UNIFORM: Palette = {
   suit: { hex: 0x8b887c, rough: 0.92 }, dark: { hex: 0x26282a, rough: 0.52 }, trim: { hex: 0xc99a1d, rough: 0.55 }, steel: { hex: 0xb4b9bb, rough: 0.34, metal: true }, vest: { hex: 0xe25a12, rough: 0.8 }, glint: { hex: 0xe6e8dc, rough: 0.5 },
@@ -155,7 +155,16 @@ export function dress(o: Outfit, palette: Palette = UNIFORM): T.BufferGeometry {
   const key = o + JSON.stringify(palette), was = suits.get(key); if (was) return was;
   const c = openClothes(), g = new T.BufferGeometry(), n = c.zone.length, tint = new Uint8Array(n * 8), rgb = new T.Color(), looks = ZONES.map((z) => { const s = palette[z]; rgb.setHex(s.hex); return [Math.sqrt(rgb.r) * 255, Math.sqrt(rgb.g) * 255, Math.sqrt(rgb.b) * 255, s.metal ? s.rough * 120 : 128 + s.rough * 127]; });
   for (let i = 0; i < n; i++) { tint.set(looks[c.zone[i]], i * 4); tint.set(looks[c.zone[i]], (i + n) * 4); }
-  c.set(g); g.setAttribute('tint', new T.BufferAttribute(tint, 4, true)); g.setIndex(c.index(o));
+  c.set(g);
+  ZONES.forEach((z, k) => { // camouflage: streaks that lean, from one corner of the cloth to the next
+    const { patch } = palette[z]; if (!patch) return;
+    const at = g.attributes.position, [gray, dark] = patch.map((h) => { rgb.setHex(h); return [rgb.r, rgb.g, rgb.b].map((v) => Math.sqrt(v) * 255); });
+    for (let i = 0; i < n * 2; i++) { if (c.zone[i % n] !== k) continue; const x = at.getX(i), y = at.getY(i), q = at.getZ(i), u = x * 5 + q * 6 + y * 7, v = y * 12 - x * 5 + q * 4, w = Math.sin(u + 1.4 * Math.sin(v * 0.6)) + Math.sin(v + 1.1 * Math.sin(u * 0.9 + 2));
+      const part = Math.min(1, Math.max(0, (w - 0.1) / 0.8)), q2 = Math.min(1, Math.max(0, (w - 1.1) / 0.8)); // soft at the edge, because the corners lie far apart along an arm
+      if (part > 0) for (let e = 0; e < 3; e++) { const a = tint[i * 4 + e]; tint[i * 4 + e] = a + (gray[e] + (dark[e] - gray[e]) * q2 - a) * part; }
+    }
+  });
+  g.setAttribute('tint', new T.BufferAttribute(tint, 4, true)); g.setIndex(c.index(o));
   g.boundingSphere = o === 'cap' ? new T.Sphere(new T.Vector3(0, 0.18, 0), 0.2) : new T.Sphere(new T.Vector3(0, 0.95, 0), 1.35);
   suits.set(key, g); return g;
 }

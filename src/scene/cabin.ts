@@ -315,7 +315,7 @@ export class Cabin {
     const n = stencil('MIND THE GAP', 1.1, 0.17, '#d8b23a'); n.position.set(0, 1.5, 0.012); this.ramp.add(n);
     this.ramp.position.set(0, FLOOR, REAR); scene.add(this.ramp);
     for (const c of DIVERS) { const d = soldier(c); d.body.rotation.y = Math.PI; d.body.visible = false; this.divers.push(d); scene.add(d.body); }
-    this.favorite = new Favorite(this.divers.map((d) => d.head), ...ON_SOLDIER);
+    this.favorite = new Favorite(this.divers, ...ON_SOLDIER);
   }
 
   /** Feet on the dashboard, for when he is off his feet. */

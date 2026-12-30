@@ -75,6 +75,7 @@ export class Person {
   become(m: T.SkinnedMesh): void { this.ownFace.removeFromParent(); this.wearHead(m); this.dirty(this.grime); }
   /** Without the cap. */
   bare(): void { this.cap.removeFromParent(); }
+  get colors(): Palette { return this.palette; }
   /** Other colors, or other cloth, for some of what they have on. */
   wear(change: Partial<Palette>): void { this.palette = { ...this.palette, ...change }; this.clothes.geometry = dress(this.outfit, this.palette); this.cap.geometry = dress('cap', this.palette); }
   /** Gloves, for hands that have to be seen from far away. */

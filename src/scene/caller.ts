@@ -7,7 +7,7 @@ import { reflections } from './contact';
 import { churn, noise } from './daylight';
 import { smooth } from './planet';
 import { DIVERS } from './skies';
-import { kodiak } from './trooper';
+import { kodiak, kodiakChest, shawl } from './trooper';
 
 /** Capes, in the order of the squad. */
 const CAPES = [...DIVERS, 0xe08a2c, 0xe35fa0];
@@ -51,12 +51,13 @@ function bust(color: number): Bust {
   body.add(head);
   return { body, head, brows, level: 0.052 };
 }
-/** Axeboy wears the Kodiak. Its peak does not move, so what tells you how it is going is two lids under it, over the red. */
+/** Axeboy wears the Kodiak, all of it. The helmet's peak does not move, so what tells you how it is going is two lids under it, over the red. */
 function axeboy(color: number): Bust {
-  const one = bust(color), top = kodiak(), { head } = one; head.clear();
+  const body = new T.Group(), head = new T.Group(), one: Bust = { body, head, brows: [], level: 0.03 }, top = kodiak(), chest = new T.Group();
+  chest.add(kodiakChest(true), shawl(color)); chest.rotation.y = Math.PI; chest.scale.setScalar(1.038); chest.position.y = -0.655; body.add(chest, head);
   top.rotation.y = Math.PI; top.scale.setScalar(1.1); top.position.y = -0.175; head.add(top);
   one.brows = [-1, 1].map((s) => { const b = new T.Group(), lid = new T.Mesh(new RoundedBoxGeometry(0.1, 0.03, 0.012, 2, 0.004), dark); lid.position.x = s * 0.048; b.add(lid); b.position.set(s * 0.002, 0.03, -0.147); b.rotation.y = -s * 0.3; head.add(b); return b; });
-  one.level = 0.03; return one;
+  return one;
 }
 
 /** A diver on a video call, from the middle of a battle: the helmet, right up against the camera. */
