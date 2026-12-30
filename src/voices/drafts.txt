@@ -14,16 +14,12 @@ crew-bombpat-0
 crew-bombrun-0
 crew-bombrun-1
 crew-bombzero-0
-crew-sheetgas-0
-crew-sheetgas-1
-crew-sheetgas-2
 fibi-beeping-0
 fibi-skyboom-0
 firo-beeping-0
 firo-skyboom-0
 ship-bombcalm-0
 ship-bombsent-0
-ship-gasmortar-0
 ship-portablehellbomb-0
 unclebob-beeping-0
 unclebob-skyboom-0
