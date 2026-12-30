@@ -1253,6 +1253,35 @@ async function wheel(page, name, w, h, touch, badly = false) {
   }
   if (touch) { await page.touch('touchEnd', []); assert.notEqual(x, x0); }
 }
+if (run('hands') && (!process.argv[3] || process.argv[3] === 'after')) { // a few other games first, and then thumbs that slide on every tap
+  const page = await open(390, 763, true);
+  const over = async () => { // plays to the end by itself, much faster than real time
+    await page.waitForFunction(() => window.shift.away && !document.querySelector('.opening.on'), null, { timeout: 120000 }); await wait(1200);
+    await page.evaluate(async () => { const g = window.shift; for (let i = 0; i < 9000 && g.away; i++) { g.advance(0.25); if (i % 40 === 39) await new Promise((r) => setTimeout(r)); } });
+    await page.waitForFunction(() => !window.shift.away); await wait(1200);
+  };
+  for (const id of ['shield', 'supplyfrv', 'rearm']) { await page.play(id); await over(); }
+  for (const pod of ['eat', 'machinegun']) {
+    await page.play(pod);
+    await page.waitForFunction(() => window.pod?.load?.open && getComputedStyle(document.querySelector('.bench')).opacity === '1' && !document.querySelector('.opening.on'), null, { timeout: 60000 });
+    await page.evaluate(() => { window.pod.load.seconds = 900; });
+    const caught = await page.evaluate(() => { const own = document.querySelector('.bench'), out = new Set(); for (let x = 2; x < innerWidth; x += 6) for (let y = 2; y < innerHeight; y += 6) { const e = document.elementFromPoint(x, y); if (!own.contains(e)) out.add(`${e?.className} of ${e?.closest('.strike, .bench')?.className}`); } return [...out]; });
+    assert.deepEqual(caught, [], 'something from another game catches taps');
+    const parts = () => page.evaluate(() => { const { bay, load } = window.pod; return load.parts.map((q) => { const a = bay.toPage(q.x, q.y), e = bay.models.get(q).matrixWorld.elements; return { at: [a.x, a.y], turn: q.turn, drawn: Math.atan2(e[1], e[0]).toFixed(1) }; }); });
+    for (let i = 0; i < (await parts()).length; i++) for (const slide of [0, 13, 26]) {
+      const was = (await parts())[i];
+      await page.touch('touchStart', [was.at]); if (slide) await page.touch('touchMove', [[was.at[0] + slide, was.at[1] - slide / 2]]);
+      await page.touch('touchEnd', []); await wait(700);
+      const is = (await parts())[i];
+      assert.equal(is.turn, was.turn + 1, `${pod}, part ${i}, a tap that slides ${slide}`); assert.notEqual(is.drawn, was.drawn);
+    }
+    await page.evaluate(() => { window.pod.load.seconds = 20; }); await over();
+  }
+  assert.deepEqual(page.errors, []);
+  console.log('ok  hands after: after three other games, every part turns, also when the thumb slides');
+  await page.context().close();
+}
+
 // 3g. The backpack: steer the cart through the hall with real touches, then answer the boxes.
 for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('cart') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}cart-${w}x${h}`;

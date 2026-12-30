@@ -4,6 +4,7 @@ import { Game } from '../src/game/game';
 import { BAY, LoadRun, type Part } from '../src/game/load';
 import { OUTLINES, REACH, grow, quarter, type Point } from '../src/game/parts';
 import { STRATAGEMS } from '../src/game/stratagems';
+import { tapped } from '../src/ui/loading';
 import { send } from './drive';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const, CARGOES = Object.keys(CARGO) as CargoId[];
@@ -23,6 +24,22 @@ const placed = (o: Point[], at: { x: number; y: number; turn: number }) => o.map
 const inside = (p: Point, poly: Point[]) => poly.reduce((hit, a, i) => { const b = poly[(i + 1) % poly.length]; return (a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x ? !hit : hit; }, false);
 /** How far a spot is from the edge of an outline. */
 const away = (p: Point, o: Point[]) => Math.min(...o.map((a, i) => { const b = o[(i + 1) % o.length], x = b.x - a.x, y = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / (x * x + y * y))); return Math.hypot(p.x - a.x - t * x, p.y - a.y - t * y); }));
+
+describe('a tap that slides', () => {
+  it('turns a part on the tray, and is still a drag over the pod unless it was quick', () => {
+    expect(tapped(3, 900, true)).toBe(true);
+    expect(tapped(20, 900, false)).toBe(true); // a thumb that has to stretch
+    expect(tapped(20, 120, true)).toBe(true);
+    expect(tapped(20, 900, true)).toBe(false); // nudged into its place
+    expect(tapped(90, 120, false)).toBe(false); // taken out and put back
+  });
+  it('never gets a part from the tray over the pod', () => {
+    for (const cargo of ['machinegun', 'eat'] as const) for (let seed = 0; seed < 200; seed++) {
+      const run = new LoadRun('standard', seed, 'Almo', false, cargo);
+      for (const p of run.parts) expect(run.overPod({ x: p.x, y: p.y + 0.4 }), `${cargo} ${seed} ${p.kind}`).toBe(false);
+    }
+  });
+});
 
 describe('loading a pod', () => {
   it.each(EACH)('%s, %s: the cut-outs fit the pod, never touch each other, and every part has one', (cargo, level) => {

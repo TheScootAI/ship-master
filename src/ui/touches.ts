@@ -4,15 +4,20 @@
  */
 export function watchTouches(): void {
   const down = new Map<number, EventTarget>();
-  const callOff = (id: number) => {
+  const tell = (type: 'pointerup' | 'pointercancel', id: number, spot?: { clientX: number; clientY: number }) => {
     const at = down.get(id);
     down.delete(id);
-    at?.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: id, pointerType: 'touch' }));
+    at?.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, pointerType: 'touch', clientX: spot?.clientX, clientY: spot?.clientY }));
   };
+  const callOff = (id: number) => tell('pointercancel', id);
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && e.target) down.set(e.pointerId, e.target); }, true);
   for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (e) => { down.delete((e as PointerEvent).pointerId); }, true);
   // The last finger is up. What belongs to it has been told by now, or never will be.
-  const empty = (e: TouchEvent) => { if (!e.touches.length) { const left = [...down.keys()]; setTimeout(() => left.forEach(callOff), 0); } };
+  const empty = (e: TouchEvent) => {
+    if (e.touches.length) return;
+    const left = [...down.keys()], [spot] = e.changedTouches, lifted = e.type === 'touchend' && left.length === 1; // it did come up, so a tap is still a tap
+    setTimeout(() => left.forEach((id) => (lifted ? tell('pointerup', id, spot) : callOff(id))), 0);
+  };
   addEventListener('touchend', empty, true);
   addEventListener('touchcancel', empty, true);
   // The only finger on the glass is the newest one. Any other is long gone.

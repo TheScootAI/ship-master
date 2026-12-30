@@ -209,7 +209,7 @@ export class LoadRun {
   /** The part the keyboard moves. */
   get next(): Part | null { return this.parts.find((p) => p.inAt === null && p.out) ?? this.parts.find((p) => p.inAt === null) ?? null; }
 
-  private overPod(q: Point): boolean {
+  overPod(q: Point): boolean {
     const { pod } = this.board, p = quarter({ x: q.x - pod.x, y: q.y - pod.y }, -pod.turn);
     return Math.abs(p.x) < BAY.x + 0.3 && Math.abs(p.y) < BAY.y + 0.3;
   }

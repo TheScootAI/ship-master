@@ -3,11 +3,9 @@ import type { Game } from '../game/game';
 import type { LoadRun, Part } from '../game/load';
 import { MAIN } from '../game/parts';
 import type { Bay } from '../scene/bay';
-import { verdictOf } from './loading';
+import { SLIDE, tapped, verdictOf } from './loading';
 import { showClock } from './clock';
 import { follow } from './touches';
-
-const TAP_PX = 10;
 
 interface Props { game: Game; bay: Bay; paused: boolean; onPause: () => void }
 interface Drag { id: number; part: Part; from: { x: number; y: number }; start: { x: number; y: number }; px: { x: number; y: number }; moved: number; since: number; touch: boolean }
@@ -62,7 +60,7 @@ export function LoadView({ game, bay, paused, onPause }: Props) {
     const at = bay.toBoard(e.clientX, e.clientY), d = drag.current;
     if (d && run.held === d.part) {
       const other = run.at(at.x, at.y);
-      if (d.moved >= TAP_PX || !other || other === d.part) { run.turn(d.part); return; } // a tap from the other hand turns what this one holds
+      if (!other || other === d.part || (d.moved >= SLIDE && run.overPod(run.hand))) { run.turn(d.part); return; } // a tap from the other hand turns what this one holds
       if (e.timeStamp - d.since < 250) run.turn(d.part); // two thumbs tapping in turn
     }
     // Any other finger has nothing left to do: it only rests there, or its part is already in.
@@ -77,9 +75,9 @@ export function LoadView({ game, bay, paused, onPause }: Props) {
     const d = drag.current, run = game.load;
     if (!d || d.id !== e.pointerId || !run || paused) return;
     d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.px.x, e.clientY - d.px.y));
-    if (d.moved < TAP_PX || run.held !== d.part) return;
+    if (d.moved < SLIDE || run.held !== d.part) return;
     // Rides a little above a finger, so the finger does not hide it.
-    const at = bay.toBoard(e.clientX, e.clientY), above = d.touch ? Math.min(1, (d.moved - TAP_PX) / 70) * (MAIN.has(d.part.kind) ? 0.35 : 0.75) : 0;
+    const at = bay.toBoard(e.clientX, e.clientY), above = d.touch ? Math.min(1, (d.moved - SLIDE) / 70) * (MAIN.has(d.part.kind) ? 0.35 : 0.75) : 0;
     run.moveTo(d.start.x + at.x - d.from.x, d.start.y + at.y - d.from.y + above);
   };
   const end = (e: PointerEvent) => {
@@ -87,7 +85,8 @@ export function LoadView({ game, bay, paused, onPause }: Props) {
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
     if (!run || run.held !== d.part) return;
-    const tap = d.moved < TAP_PX && e.type === 'pointerup';
+    const tap = e.type === 'pointerup' && tapped(d.moved, e.timeStamp - d.since, run.overPod(run.hand));
+    if (tap) run.moveTo(d.start.x, d.start.y); // it turns where it was
     run.release(tap);
     if (tap) run.turn(d.part);
   };
