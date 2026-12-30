@@ -57,7 +57,7 @@ export class Meadow {
       const who = caped(id, this.wind); who.body.position.set(x, hill(x, z), z); who.body.rotation.y = turn; group.add(who.body);
       this.squad.push({ who, x, z, turn, id });
     });
-    this.favorite = new Favorite(this.squad.map((s) => s.who.head), ...ON_CAPED);
+    this.favorite = new Favorite(this.squad.map((s) => s.who), ...ON_CAPED);
     group.add(this.bots.group);
 
     const ray = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }), q = uv(), off = q.x.sub(0.5).abs().mul(2);

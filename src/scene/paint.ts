@@ -5,8 +5,8 @@ import { embossed } from './contact';
 
 // Whole rooms in one draw call: every piece brings its own color, shine and pattern along in its corners.
 
-export type Tile = 'plain' | 'floor' | 'grate' | 'wall' | 'ribs' | 'tread' | 'hazard' | 'cloth';
-const TILES: Tile[] = ['plain', 'floor', 'grate', 'wall', 'ribs', 'tread', 'hazard', 'cloth'];
+export type Tile = 'plain' | 'floor' | 'grate' | 'wall' | 'ribs' | 'tread' | 'hazard' | 'cloth' | 'snow';
+const TILES: Tile[] = ['plain', 'floor', 'grate', 'wall', 'ribs', 'tread', 'hazard', 'cloth', 'snow'];
 export interface Coat { hex: number; rough?: number; metal?: number; /** How brightly it shines by itself. */ glow?: number; tile?: Tile; /** How big the pattern is, 1 for two meters. */ scale?: number; /** How far the paint is rubbed off its edges. */ worn?: number }
 /** How many meters one pattern covers. */
 const COVERS = 2, N = 512;
@@ -53,7 +53,13 @@ function patterns(): T.DataArrayTexture {
     } else if (tile === 'cloth') {
       for (let y = 0; y < N; y += 4) for (let x = 0; x < N; x += 4) { const v = 112 + r.next() * 26 + ((x + y) % 8 ? 0 : 14); g.fillStyle = ink(v, 235); g.fillRect(x, y, 4, 4); }
     }
-    if (tile !== 'cloth') { smudge(46, 90); scratch(tile === 'plain' ? 50 : 90, tile === 'tread' ? 14 : 60); }
+    if (tile === 'snow') { // camouflage for the cold: gray and dark streaks on white cloth, all leaning the same way
+      for (const [n, v, big] of [[30, 84, 1], [17, 58, 0.85], [16, 128, 0.6]]) for (let i = 0; i < n; i++) {
+        const x = r.next() * N, y = r.next() * N, long = (50 + r.next() * 62) * big, wide = long * (0.2 + r.next() * 0.16), lean = -0.5 + r.next() * 0.35, edge = Array.from({ length: 11 }, () => 0.62 + r.next() * 0.6);
+        for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.save(); g.translate(x + dx, y + dy); g.rotate(lean); g.beginPath(); edge.forEach((e, k) => { const a = (k / 11) * Math.PI * 2; g.lineTo(Math.cos(a) * long * e, Math.sin(a) * wide * e); }); g.closePath(); g.fillStyle = ink(v, 235); g.fill(); g.restore(); }
+      }
+      for (let y = 0; y < N; y += 4) for (let x = 0; x < N; x += 4) { g.fillStyle = `rgba(${(x + y) % 8 ? 0 : 160},235,0,${0.05 + r.next() * 0.08})`; g.fillRect(x, y, 4, 4); }
+    } else if (tile !== 'cloth') { smudge(46, 90); scratch(tile === 'plain' ? 50 : 90, tile === 'tread' ? 14 : 60); }
     const px = g.getImageData(0, 0, N, N).data;
     data.set(px, layer * N * N * 4);
   });
@@ -76,7 +82,7 @@ export function coating(baked: boolean, seeThrough = false): T.MeshStandardNodeM
   const polish = texture(stack, at.mul(0.31).add(0.11)).depth(0 as never) as unknown as T.Node<'vec4'>; // where boots and mops have been
   m.roughnessNode = surf.x.mul(map.g.add(0.5)).mul(smoothstep(0.47, 0.54, polish.r).mul(0.5).add(0.6)).sub(rubbed.mul(0.15)).clamp(0.12, 1);
   m.metalnessNode = surf.y.add(rubbed.mul(0.4)).clamp(0, 1);
-  m.normalNode = embossed(map.r.add(grime.r.mul(0.25)) as unknown as T.Node<'float'>, 0.011); // seams, bolts and slots catch the lamps
+  m.normalNode = embossed(map.r.mul(surf.w.mul(255).greaterThan(TILES.indexOf('snow') - 0.5).select(0.1, 1)).add(grime.r.mul(0.25)) as unknown as T.Node<'float'>, 0.011); // seams, bolts and slots catch the lamps
   const self = hue.mul(surf.z.mul(GLOW));
   if (baked) {
     const low = attribute('lit', 'vec4') as unknown as T.Node<'vec4'>, lit = low.rgb.mul(low.rgb).mul(LIT);

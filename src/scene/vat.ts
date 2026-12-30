@@ -40,7 +40,7 @@ export class Vat {
   private size = { w: 1, h: 1 };
   private kit = kit();
   /** The helmet that most of them have, and the one that Axeboy has. The port is the same. */
-  private usual!: T.Group; private favorite = new T.Group();
+  private usual!: T.Group; private favorite = new T.Group(); private gray = uniform(0); // and the cape that goes with it
   private diver = new T.Group(); // and everything that leaves with them
   private head = new T.Group();
   private plug = new T.Group();
@@ -222,7 +222,7 @@ export class Vat {
   }
 
   private begin(run: CloneRun): void {
-    this.run = run; this.favorite.visible = run.fallen === 'Axeboy'; this.usual.visible = !this.favorite.visible; this.jolt = 0; this.spun = [];
+    this.run = run; this.favorite.visible = run.fallen === 'Axeboy'; this.gray.value = +this.favorite.visible; this.usual.visible = !this.favorite.visible; this.jolt = 0; this.spun = [];
     Object.assign(this.look, FRAME.far);
     this.diver.position.y = 0;
     this.letter(this.name, (g) => {
@@ -362,7 +362,7 @@ export class Vat {
     diver.add(head);
     add(c.steel, k.steel, diver); add(c.pale, finish(0x777c7e, { rough: 0.24, metal: 0.85, worn: 0.4 }), diver); add(c.dark, k.rubber, diver);
     const cloth = new T.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0, side: T.DoubleSide }), u = uv().mul(vec2(1300, 900)), weave = u.x.sin().mul(u.y.sin()).mul(0.5).add(0.5), worn = patches(uv().mul(vec2(2.1, 1.7)));
-    cloth.colorNode = Fn(() => mix(color(0x15130f), color(0x4a3f37), worn.mul(0.7).add(weave.mul(0.32))).mul(smoothstep(0, 0.05, uv().y).mul(0.6).add(0.4)))();
+    cloth.colorNode = Fn(() => mix(mix(color(0x15130f), color(0x25282a), this.gray), mix(color(0x4a3f37), color(0x6d7376), this.gray), worn.mul(0.7).add(weave.mul(0.32))).mul(smoothstep(0, 0.05, uv().y).mul(0.6).add(0.4)))();
     add(cape(), cloth, diver);
   }
 
