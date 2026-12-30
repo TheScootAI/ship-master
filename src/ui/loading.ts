@@ -25,4 +25,4 @@ export function verdictOf(r: LoadResult): { title: string; line: string } {
 }
 
 /** The end of the line on the bridge: how the pod that is on its way was packed. */
-export const packing = (r: LoadResult): string => (r.haul ? haulSent(r.haul) : r.seconds !== null ? `packed in ${r.seconds.toFixed(1)} s` : !r.missing.length ? 'launched by itself' : r.missing.length === r.total ? 'empty' : `without the ${listed(r.missing)}`);
+export const packing = (r: LoadResult): string => (r.haul ? haulSent(r.haul, !!r.missing.length) : r.seconds !== null ? `packed in ${r.seconds.toFixed(1)} s` : !r.missing.length ? 'launched by itself' : r.missing.length === r.total ? 'empty' : `without the ${listed(r.missing)}`);

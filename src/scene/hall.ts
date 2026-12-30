@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { Fn, color, float, mix, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DOLLY, DOOR, HALL, STOP, type Block, type CartRun, type Item } from '../game/cart';
-import { HaulRun, PATS, WAKES } from '../game/haul';
+import { HaulRun, PATS } from '../game/haul';
 import { OUTLINES, type PartKind } from '../game/parts';
 import { reflections } from './contact';
 import { Person } from './crew';
@@ -105,6 +105,9 @@ function paintPod(bomb = false): HTMLCanvasElement {
   }
   return c;
 }
+
+/** Seconds that somebody hangs in the air before the legs start. */
+const FRIGHT = 0.42;
 
 /** The hall between storage and the pod bay, seen from behind whoever is pushing the cart. */
 export class Hall {
@@ -218,7 +221,7 @@ export class Hall {
     const bob = still ? 0 : Math.sin(y * 4.5) * 0.012 * pace, shake = still ? 0 : this.jolt * 0.05;
     this.look.x += (x * 0.5 - this.look.x) * Math.min(1, dt * 5);
     const start = 1 - smooth(0, 1.1, t), back = 4.9 + start * 1.3 + pace * 0.35, up = 4.15 + start * 0.25;
-    const near_ = haul && haul.by === 'pat' ? smooth(0.25, 1.0, haul.standing) : 0; // comes closer for the pat
+    const near_ = haul && !haul.armed ? smooth(0.25, 1.0, haul.standing) : 0; // comes closer for the pat
     for (const c of [this.camera, this.monitorCamera]) {
       c.position.set(this.look.x + shake * Math.sin(t * 91) - near_ * 0.35, up + bob + shake * Math.sin(t * 77) - near_ * 1.5, -y + back - near_ * 1.35);
       c.lookAt(this.look.x * 0.9 + near_ * 0.42, 0.95 + near_ * 0.42, -y - 2.9 + near_ * 2.9);
@@ -235,19 +238,15 @@ export class Hall {
     if (run.armed && run.beeped < dt && !still) this.bump(0.25);
     this.nuke.near = 1 - smooth(0.2, 0.8, run.standing);
     this.knock(run, t, still);
-    if (run.by === 'pat' && run.standing > 0.3) { // steps aside, to see what the other one is up to
-      const { pusher } = this, k = smooth(0.35, 0.85, run.standing), scared = run.armed ? smooth(0.3, 0.6, run.standing - WAKES) : 0;
-      pusher.body.position.set(run.x - 0.82 * k - 0.25 * scared, 0, -run.y + 1.16 - 0.36 * k + 0.3 * scared); pusher.body.rotation.y = -1.0 * k;
-      if (k < 0.9) pusher.stroll(run.standing * 11, false); else if (scared > 0) pusher.attend(t, scared, scared); else pusher.stand();
+    if (!run.armed && run.standing > 0.3) { // steps aside, to see what the other one is up to
+      const { pusher } = this, k = smooth(0.35, 0.85, run.standing);
+      pusher.body.position.set(run.x - 0.82 * k, 0, -run.y + 1.16 - 0.36 * k); pusher.body.rotation.y = -1.0 * k;
+      if (k < 0.9) pusher.stroll(run.standing * 11, false); else pusher.stand();
     }
     const { friend, nuke } = this, stop = run.length + STOP, s = run.standing;
     friend.body.visible = stop - run.y < 40;
-    if (run.by === 'knock' || (run.armed && s > WAKES + 0.35)) { // not so friendly anymore
-      const k = run.by === 'knock' ? 1 : smooth(WAKES + 0.35, WAKES + 0.75, s);
-      friend.body.position.set(0.84 + 0.36 * k, 0, -stop + 0.62 + 0.5 * k); friend.body.rotation.y = Math.PI / 2 + 1.9 * k; friend.attend(t, k, k);
-      return;
-    }
     friend.body.position.set(0.73, 0, -stop + 0.48); friend.body.rotation.y = Math.PI / 2 - 0.1;
+    if (run.armed) { this.flee(run, t, stop); return; }
     friend.stand();
     const reach = smooth(0.5, 0.85, s) * smooth(PATS[1] + 0.42, PATS[1] + 0.2, s), hit = PATS.reduce((m, p) => Math.max(m, s < p ? smooth(p - 0.16, p, s) : 1 - smooth(p, p + 0.16, s)), 0);
     if (s <= 0) return;
@@ -256,6 +255,21 @@ export class Hall {
     const spot = nuke.group.localToWorld(new T.Vector3(0.8, 0.5, 0.84)), rest = friend.hand(0).clone(), up_ = spot.clone().add(new T.Vector3(0.15, 0.1, 0.12));
     friend.touch(0, rest.lerp(up_.lerp(spot, hit), reach));
   }
+
+  /** Hears it, sees it, and is gone: through the bay door and around the corner, whichever side the cart leaves time for. */
+  private flee(run: HaulRun, t: number, stop: number): void {
+    const { friend } = this, s = t - run.fledAt;
+    if (s < 0) { friend.stand(); friend.body.rotation.y = Math.PI * 0.8; return; } // is that beeping?
+    if (s < FRIGHT) { friend.body.rotation.y = Math.PI; friend.leap(s / FRIGHT); return; }
+    const far = this.escape(run), k = (s - FRIGHT) * 6, turn = Math.min(1, k / 0.6);
+    const x0 = 0.73, z0 = -stop + 0.48, dx = (far ? -2.7 : 2.7) - x0, dz = -2.6, long = Math.hypot(dx, dz), at = Math.min(k, long);
+    friend.body.visible = k < long;
+    friend.body.position.set(x0 + (dx * at) / long, 0, z0 + (dz * at) / long);
+    const to = Math.atan2(-dx, -dz); friend.body.rotation.y = to + (Math.PI - to) * (1 - turn);
+    friend.panic(k * 2.9);
+  }
+  /** Whether there is time to cross in front of it. */
+  private escape(run: HaulRun): boolean { return run.fledFrom > 11; }
 
   /** What a knock does to the cart, and to whoever pushes it. */
   private knock(run: HaulRun, t: number, still: boolean): void {

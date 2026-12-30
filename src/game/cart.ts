@@ -4,7 +4,7 @@ import type { PartKind } from './parts';
 import { Rng } from './rng';
 
 export type CartEvent = 'cart-go' | 'cart-bump' | 'crew-bump' | 'cargo-off' | 'cart-in' | 'ask' | 'ask-yes' | 'ask-no'
-  | 'bomb-pat' | 'bomb-armed' | 'bomb-beep' | 'bomb-hit' | 'bomb-zero' | 'bomb-gone' | 'bomb-sky' | 'bomb-told' | 'ship-gone' | 'ship-new';
+  | 'bomb-pat' | 'bomb-calm' | 'bomb-flee' | 'bomb-armed' | 'bomb-beep' | 'bomb-hit' | 'bomb-zero' | 'bomb-gone' | 'bomb-sky' | 'bomb-told' | 'ship-gone' | 'ship-new';
 
 /** The ship's main hall, in meters. The cart starts at 0 and rolls toward higher numbers. */
 export const HALL = { half: 1.9, lane: 1.42 };

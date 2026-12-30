@@ -16,9 +16,9 @@ const GAIN = 1.3; // the cart moves further than the thumb, so you never run out
 function told(run: HaulRun): string {
   if (run.phase === 'pod' || run.phase === 'boom') return '';
   const meters = `${Math.max(0, Math.ceil(run.length - run.y))} m`;
-  if (run.atPod) return run.seconds === Infinity ? 'It only counts when you hit it.' : 'No stopping it. Launch it.';
-  if (run.armed) return run.phase === 'in' ? (run.by === 'pat' ? 'Oh, come on.' : 'Into the pod!') : run.seconds === Infinity ? `${meters}. It counts your bumps.` : `${meters}! Run!`;
-  return run.y < 9 ? 'Slide to steer. Do not bump it.' : run.phase === 'in' ? 'Not a scratch.' : `${meters} to the pod`;
+  if (run.atPod) return !run.armed ? 'It is calm. Keep it that way.' : run.seconds === Infinity ? 'It only counts when you hit it.' : 'No stopping it. Launch it.';
+  if (run.armed) return run.phase === 'in' ? 'Into the pod!' : run.seconds === Infinity ? `${meters}. It counts your bumps.` : `${meters}! Run!`;
+  return run.y < 9 ? 'Slide to steer. Do not bump it.' : run.phase === 'in' ? (run.calmed ? 'Good bomb.' : run.bumps ? 'There, there.' : 'Not a scratch.') : `${meters} to the pod`;
 }
 
 interface Props { game: Game; hall: Hall; bay: Bay; paused: boolean; onPause: () => void }
@@ -54,7 +54,7 @@ export function CartView({ game, hall, bay, paused, onPause }: Props) {
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;
       const bomb = run instanceof HaulRun ? run : null;
-      showClock(el, bar.current!, clock.current!, run.secondsLeft, bomb && !bomb.armed ? Infinity : run.seconds, run.phase !== 'pod' ? 3 : 0);
+      showClock(el, bar.current!, clock.current!, run.secondsLeft, bomb?.armed && run.seconds < Infinity ? bomb.fuse : run.seconds, run.phase !== 'pod' ? 3 : 0);
       dark.current!.style.background = bomb?.flash ? '#fff8ea' : '';
       dark.current!.style.opacity = String(bomb?.flash || run.dark);
       el.classList.toggle('alarm', !!bomb?.armed && !bomb.outside && bomb.phase !== 'pod');

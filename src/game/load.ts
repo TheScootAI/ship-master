@@ -18,8 +18,8 @@ export interface Part extends Spot {
   /** When it went in. */
   inAt: number | null;
 }
-/** How it went for a bomb that was already counting. */
-export interface HaulTale { end: 'sent' | 'sky' | 'boom'; /** On its screen when it left. */ left: number; bumps: number; /** What set it off: a knock on the way, or a pat at the end of it. */ by: 'knock' | 'pat'; /** Whether time was what it counted. */ timed: boolean }
+/** How it went for a bomb that does not like to be bumped. */
+export interface HaulTale { end: 'sent' | 'sky' | 'boom'; /** Seconds left when it went: on its own screen if it was armed, and otherwise until the pod had to leave. */ left: number; bumps: number; armed: boolean; /** It went off while the computer had a question. */ asked: boolean; /** Whether time was what it counted. */ timed: boolean }
 export interface LoadResult { haul?: HaulTale; cargo: CargoId; diver: string; missing: PartKind[]; total: number; /** Null if the hatch had to close by itself. */ seconds: number | null; /** It ran out of time with everything in, so it left by itself. */ late?: boolean; /** 0 to 1. */ score: number }
 
 /** What a pod is worth, 0 to 1: mostly what is in it, and the rest for getting it all in with time to spare. `best` is the share of the time a quick hand needs. */
@@ -52,7 +52,7 @@ export class LoadRun {
   readonly board;
   readonly seconds: number;
   /** What the bomb in it says: the seconds on its screen, and whether they count. */
-  bomb: { count: number; armed: boolean; /** Seconds since its last beep. */ beeped: number } | null = null;
+  bomb: { count: number; armed: boolean; calmed: boolean; /** Seconds since its last beep. */ beeped: number } | null = null;
   held: Part | null = null;
   /** Where the hand wants the held part. */
   hand: Point = { x: 0, y: 0 };

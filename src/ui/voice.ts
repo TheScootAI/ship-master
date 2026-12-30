@@ -155,7 +155,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'hellbomb') return game.landed.dud ? say(by(pick.diver), 'short') : undefined; // a good one they have already cheered on its way down
-        if (pick.pickedId === 'portablehellbomb') return say(by(pick.diver), 'beeping');
+        if (pick.pickedId === 'portablehellbomb') return say(by(pick.diver), game.landed.beeping ? 'beeping' : 'hellbomb');
         if (EMPLACED.has(pick.pickedId)) return say(by(pick.diver), 'biggun', Rank.Chatter);
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
@@ -170,7 +170,7 @@ export function comment(e: GameEvent, game: Game): void {
       return;
     }
     case 'mast-up': { const r = game.wire!.result; return say('ship', r.wired < r.total ? 'lowpower' : r.zaps > 2 ? 'smoking' : 'charged', Rank.Alert); }
-    case 'hatch': if (game.cart instanceof HaulRun) return game.cart.end === 'sent' ? say('ship', 'bombsent', Rank.Alert) : undefined;
+    case 'hatch': if (game.cart instanceof HaulRun) return game.cart.end === 'sent' ? say('ship', game.cart.result.missing.length ? 'unpacked' : 'bombsent', Rank.Alert) : undefined;
       return say('ship', (game.load ?? game.cart)!.result.missing.length ? 'unpacked' : 'packed', Rank.Alert);
     case 'mine-dropped': return say('crew', 'dropped', Rank.Chatter);
     case 'mines-shut': return say('ship', game.mines!.result.seconds === null ? 'unpacked' : 'packed', Rank.Alert);
@@ -315,7 +315,9 @@ export function comment(e: GameEvent, game: Game): void {
     case 'cart-in': return game.cart instanceof HaulRun ? (game.cart.armed ? undefined : say('crew', 'bombpat', Rank.Alert)) : say('ship', 'confirm');
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return game.cart instanceof HaulRun ? (game.cart.armed ? undefined : say('crew', 'bombeasy', Rank.Alert)) : say('crew', 'crash');
-    case 'bomb-armed': return (game.cart as HaulRun).by === 'pat' ? say('ship', 'bombpatted', Rank.Alert) : say('crew', 'bombrun', Rank.Alert);
+    case 'bomb-armed': return say('crew', 'bombrun', Rank.Alert);
+    case 'bomb-calm': return say('ship', 'bombcalm', Rank.Alert);
+    case 'bomb-flee': return say('crew', 'bombflee', Rank.Alert);
     case 'bomb-hit': return say('crew', 'bombhit', Rank.Alert);
     case 'bomb-zero': return say('crew', 'bombzero', Rank.Alert);
     case 'bomb-sky': return say(by(game.cart!.diver), 'skyboom', Rank.Alert);

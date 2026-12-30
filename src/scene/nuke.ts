@@ -14,7 +14,7 @@ const R = 0.8, W = 512, H = 232;
 const PURPLE = finish(0x59547a, { rough: 0.34, metal: 0.72, worn: 0.35, bare: 0xa7a3c4 }), BRASS = finish(0xd09a22, { rough: 0.36, metal: 0.5, worn: 0.4, bare: 0xfbe6ae }), BAND = finish(0x1d1a26, { rough: 0.55, metal: 0.4, worn: 0.35 });
 
 /** The mood of the bomb: what it has on its screen, and the color of its lamp. */
-interface Mood { shock: number; armed: boolean; count: number; beeped: number }
+interface Mood { shock: number; armed: boolean; /** Somebody has been nice to it. */ calmed?: boolean; count: number; beeped: number }
 
 /**
  * The B-100, after the pictures on the Helldivers Wiki: a can the color of a bruise in a brass frame, with a lantern on
@@ -79,14 +79,26 @@ export class Nuke {
     this.map.needsUpdate = true;
   }
 
+  /** Two eyes and a mouth. */
+  private smile(ink: string): void {
+    if (this.said === 'smile') return;
+    this.paint(' ', ink); this.said = 'smile';
+    const g = this.canvas.getContext('2d')!;
+    g.fillStyle = g.strokeStyle = ink; g.lineWidth = 20; g.lineCap = 'round';
+    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(W / 2 + s * 78, 78, 17, 26, 0, 0, Math.PI * 2); g.fill(); }
+    g.beginPath(); g.ellipse(W / 2, 112, 122, 70, 0, 0.16 * Math.PI, 0.84 * Math.PI); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.28)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
+    this.map.needsUpdate = true;
+  }
+
   /** `front` turns its glow to whoever looks. */
-  show({ shock, armed, count, beeped }: Mood, t: number, still: boolean, camera?: T.Camera): void {
+  show({ shock, armed, calmed, count, beeped }: Mood, t: number, still: boolean, camera?: T.Camera): void {
     if (armed) {
       const on = Math.exp(-Math.max(0, beeped) * 5), zero = count <= 0;
       this.paint(count > 3 || Number.isInteger(count) ? String(Math.ceil(count)) : count.toFixed(1), '#ff5a3c', count > 3 || Number.isInteger(count));
       this.light(zero ? 1.6 : still ? 0.8 : 0.2 + 1.1 * on, 1.6, 0.1, 0.04, zero ? 2 : 0.5 + 1.5 * on);
     } else {
-      this.paint(shock < 0.2 ? 'OK' : shock < 0.55 ? 'HEY' : 'STOP', shock < 0.2 ? '#8fe3b0' : shock < 0.55 ? '#ffd057' : '#ff8a3c');
+      if (calmed) this.smile('#8fe3b0'); else this.paint(shock < 0.2 ? 'OK' : shock < 0.55 ? 'HEY' : 'STOP', shock < 0.2 ? '#8fe3b0' : shock < 0.55 ? '#ffd057' : '#ff8a3c');
       const nervous = still ? 0 : Math.max(0, shock - 0.2) * 0.5 * Math.sin(t * (9 + shock * 26));
       this.light(0.72 + nervous, 1, 1 - 0.45 * shock, 0.95 - 0.8 * shock, 0.35 + shock * 0.6);
     }
@@ -97,7 +109,7 @@ export class Nuke {
     (this.halo?.material as T.MeshBasicMaterial | undefined)?.color.setRGB(r * k * 0.5 * this.near, g * k * 0.5 * this.near, b * k * 0.5 * this.near);
   }
   /** What to show on the way to the pod. */
-  follow(run: HaulRun, still: boolean, camera?: T.Camera): void { this.show({ shock: run.shock, armed: run.armed, count: run.count, beeped: run.beeped }, run.time, still, camera); }
+  follow(run: HaulRun, still: boolean, camera?: T.Camera): void { this.show({ shock: run.shock, armed: run.armed, calmed: run.calmed, count: run.count, beeped: run.beeped }, run.time, still, camera); }
   /** And in it. */
-  lie(run: LoadRun, still: boolean): void { const b = run.bomb; this.show({ shock: 0, armed: !!b?.armed, count: b?.count ?? 10, beeped: b?.beeped ?? 9 }, run.time, still); }
+  lie(run: LoadRun, still: boolean): void { const b = run.bomb; this.show({ shock: 0, armed: !!b?.armed, calmed: b?.calmed, count: b?.count ?? 10, beeped: b?.beeped ?? 9 }, run.time, still); }
 }

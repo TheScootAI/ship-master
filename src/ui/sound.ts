@@ -947,6 +947,8 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'cart-in': rush(500, 3600, 0, 0.7, 0.22); return tone(660, 990, 0.1, 0.25, 'triangle', 0.12);
     // The Portable Hellbomb. `step` is how many seconds of its ten are gone.
     case 'bomb-pat': rush(1100, 240, 0, 0.09, 0.7); return tone(170, 92, 0, 0.11, 'triangle', 0.34); // a flat hand on a full can
+    case 'bomb-calm': tone(660, 660, 0, 0.16, 'sine', 0.13); tone(880, 880, 0.13, 0.4, 'sine', 0.13); return tone(330, 326, 0.05, 0.55, 'triangle', 0.07); // it purrs
+    case 'bomb-flee': return tone(420, 1100, 0, 0.16, 'triangle', 0.12);
     case 'bomb-armed': [0, 0.42].forEach((t) => { tone(440, 880, t, 0.34, 'sawtooth', 0.12); tone(445, 890, t, 0.34, 'square', 0.05); }); clang(240, 0, 0.12); return;
     case 'bomb-beep': { const f = 1480 * 2 ** (Math.min(10, step) / 24); tone(f, f, 0, 0.09, 'square', 0.13); tone(f * 2, f * 2, 0, 0.05, 'triangle', 0.07); return tone(f / 2, f / 2, 0.02, 0.1, 'sawtooth', 0.05); }
     case 'bomb-hit': clang(310, 0, 0.16); return tone(1980, 990, 0.05, 0.22, 'square', 0.09); // it complains
