@@ -378,7 +378,7 @@ export class Stage {
   private margins = new Map<Room, unknown>();
   /** The places for whoever draws the readouts and passes on the taps: always the one that stands now, and only built when something is asked of it. */
   readonly places = Object.fromEntries((Object.keys(ROOMS) as Room[]).map((name) => [name, new Proxy({}, {
-    get: (_, key) => { if (key === 'clear' && !this.standing.has(name)) return this.margins.get(name); const room = this.at(name) as object, v: unknown = Reflect.get(room, key); return typeof v === 'function' ? v.bind(room) : v; },
+    get: (_, key) => { if (key === 'clear' && !this.standing.has(name)) return this.margins.get(name); const room = this.at(name) as object, v: unknown = Reflect.get(room, key); return typeof v === 'function' && key !== 'constructor' ? v.bind(room) : v; },
     set: (_, key, v) => { if (key === 'clear') this.margins.set(name, v); return key === 'clear' && !this.standing.has(name) ? true : Reflect.set(this.at(name) as object, key, v); },
   })])) as unknown as { readonly [R in Room]: ReturnType<Rooms[R][0]> };
   private viewOf(name: Room): T.RenderPipeline { this.at(name); return this.standing.get(name)!.view; }

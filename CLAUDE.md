@@ -10,6 +10,7 @@ A phone game in the browser. You run the bridge console of a destroyer in orbit 
 - **Free or rough first** for music, sounds, pictures and models too. Say the cost before anything paid.
 - **What Scott reports by feel is a real bug.** Reproduce it, fix it, then ask him to try it.
 - **A check without a graphics chip says nothing about speed on a phone.** Don't guess in either direction. List what you couldn't check.
+- **A phone starts the game over when the page takes too much memory.** Nothing may pile up over a visit: see `at` and `pullDown` in `src/scene/stage.ts`, and the README.
 - **Merging to `main` publishes the game.** The workflow runs `npm test` and the build, but not the browser test, so run that yourself first.
 
 ## Scott's decisions
@@ -36,6 +37,7 @@ npm run dev                              # play it locally
 npm test                                 # game rules and every code
 npm run build                            # one self-contained dist/index.html
 npm run test:browser                     # plays the build in Chrome with real touches
+node tests/memory.mjs                    # how much memory a visit takes: run it after adding a place
 node tests/look.mjs                      # pictures of chosen moments (options at the top of the file)
 python3 tools/draft-voices.py --list     # which lines are still drafts
 ```
