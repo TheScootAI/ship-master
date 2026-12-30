@@ -1075,6 +1075,9 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'link-in': { const f = 440 * 2 ** ([0, 2, 4, 7, 9][Math.max(0, step - 1) % 5] / 12 + Math.min(1, Math.floor(Math.max(0, step - 1) / 5) % 2)); rush(3800, 900, 0.1, 0.06, 0.4); clang(420, 0.13, 0.13); tone(150, 70, 0.13, 0.1, 'square', 0.2); return tone(f, f, 0.15, 0.14, 'triangle', 0.11); } // it is there a moment after the tap
     case 'link-out': tone(240, 520, 0, 0.09, 'square', 0.13); [0.5, 0.66, 0.76].forEach((t, i) => clang(300 + i * 60, t, 0.1 - i * 0.025)); return tone(300, 180, 0.05, 0.22, 'sawtooth', 0.08); // over the edge, and down the stairs
     case 'link-junk': tone(300, 900, 0, 0.13, 'triangle', 0.22); return rush(900, 3200, 0, 0.16, 0.3);
+    case 'link-tug': rush(500, 1300, 0, 0.09, 0.3); tone(150, 330, 0, 0.11, 'sawtooth', 0.12); return tone(620, 980, 0.03, 0.09, 'triangle', 0.09); // it gives a little
+    case 'link-dud': tone(260, 760, 0, 0.12, 'triangle', 0.22); clang(260, 0, 0.12); return [0.1, 0.16, 0.21, 0.25].forEach((t, i) => tone(500 + i * 130, 700 + i * 130, t, 0.05, 'triangle', 0.08 - i * 0.015)); // boing, says the spring
+    case 'feed-dud': rush(2600, 500, 0, 0.4, 0.35); return tone(240, 110, 0, 0.32, 'sawtooth', 0.1); // pfft
     case 'link-miss': return tone(170, 140, 0, 0.06, 'triangle', 0.09);
     case 'feed-gap': return [0, 0.11].forEach((t) => tone(196, 180, t, 0.09, 'sawtooth', 0.13));
     case 'feed-junk': rush(700, 200, 0, 0.18, 0.5); [0.02, 0.1].forEach((t) => tone(150, 120, t, 0.08, 'square', 0.12)); return tone(330, 233, 0.22, 0.35, 'sawtooth', 0.08);
