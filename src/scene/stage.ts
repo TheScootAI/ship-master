@@ -33,6 +33,7 @@ import { SpinRun } from '../game/spin';
 import { Bay } from './bay';
 import { Battlefield } from './battlefield';
 import { BridgeScene, LEDGE, TURN_SECONDS, type ViewRect } from './bridge';
+import { clear } from './clear';
 import { contacts, graded, grounded, openness, rafters } from './contact';
 import { Cutaway } from './cutaway';
 import { Hall } from './hall';
@@ -76,6 +77,41 @@ const WHERE: Record<string, Place[]> = {
 const spotOf = (place: Exclude<Place, 'drop'>) => (place === 'heat' || place === 'daylight' ? 'field' : place);
 export const placesFor = (minigame: string): Place[] => WHERE[minigame] ?? ['heat'];
 
+/** The places besides the bridge and the ground: how each is built, and how much its lamps glow. Nothing is built before somebody goes there. */
+const ROOMS = {
+  bay: [() => new Bay(), 0.28],
+  hall: [() => new Hall(), 0.28],
+  range: [() => new Range(), 0.34],
+  hangar: [() => new Hangar(), 0.28],
+  workshop: [() => new Workshop(), 0.42],
+  silo: [() => new Silo(), 0.3],
+  vat: [() => new Vat(), 0.26],
+  packing: [() => new Packing(), 0.3],
+  gym: [() => new Gym(), 0.36],
+  den: [() => new Den(), 0.36],
+  race: [() => new Raceway(), 0.34],
+  office: [() => new Office(), 0.36],
+  stash: [() => new SmokeRoom(), 0.34],
+  airshow: [() => new Airshow(), 0.3],
+  armory: [() => new Armory(), 0.36],
+  lab: [() => new Lab(), 0.4],
+  gallery: [() => new Gallery(), 0.34],
+  well: [() => new Well(), 0.34],
+  magazine: [() => new RocketRoom(), 0.34],
+  depot: [() => new Depot(), 0.34],
+  gunbench: [() => new GunBench(), 0.3],
+  lift: [() => new Homecoming(), 0.26],
+  yard: [() => new Yard(), 0.34],
+  space: [() => new Farewell(), 0.36],
+  rotunda: [() => new Rotunda(), 0.34],
+  frank: [() => new Cutaway(), 0],
+} satisfies Record<string, [() => unknown, number]>;
+type Rooms = typeof ROOMS;
+type Room = keyof Rooms;
+interface Picture { setSize(w: number, h: number): void; dispose(): void }
+/** How many of them stand at once, besides the bridge and the ground: a backpack needs three, and the next one is built meanwhile. */
+const STANDING = 4;
+
 /**
  * Draws the places in the game with one renderer: the bridge, the ground as
  * the gunship monitor sees it, the pod bay, the hall that leads to it, the firing range, the workshop, the Eagle's hangar, the room where mine pods are filled, the one with the clones, the packing line, the bicycle that charges shields, the race of the drones, the office where old votes are cut up, the smoke desk, the sky Eagle-1 performs in, the lab with the dark fluid, the two benches where belts are filled, and Frank's Pelican. Uses WebGPU, or WebGL 2 where a
@@ -84,64 +120,38 @@ export const placesFor = (minigame: string): Place[] => WHERE[minigame] ?? ['hea
 export class Stage {
   readonly room = new BridgeScene();
   readonly field = new Battlefield();
-  readonly bay = new Bay();
-  readonly hall = new Hall();
-  readonly range = new Range();
-  readonly hangar = new Hangar();
-  readonly workshop = new Workshop();
-  readonly silo = new Silo();
-  readonly vat = new Vat();
-  readonly packing = new Packing();
-  readonly gym = new Gym();
-  readonly den = new Den();
-  readonly race = new Raceway();
-  readonly office = new Office();
-  readonly stash = new SmokeRoom();
-  readonly airshow = new Airshow();
-  readonly armory = new Armory();
-  readonly lab = new Lab();
-  readonly gallery = new Gallery();
-  readonly well = new Well();
-  readonly magazine = new RocketRoom();
-  readonly depot = new Depot();
-  readonly gunbench = new GunBench();
-  readonly lift = new Homecoming();
-  readonly yard = new Yard();
-  readonly space = new Farewell();
-  readonly rotunda = new Rotunda();
-  readonly frank = new Cutaway();
+  get bay(): Bay { return this.at('bay'); }
+  get hall(): Hall { return this.at('hall'); }
+  get range(): Range { return this.at('range'); }
+  get hangar(): Hangar { return this.at('hangar'); }
+  get workshop(): Workshop { return this.at('workshop'); }
+  get silo(): Silo { return this.at('silo'); }
+  get vat(): Vat { return this.at('vat'); }
+  get packing(): Packing { return this.at('packing'); }
+  get gym(): Gym { return this.at('gym'); }
+  get den(): Den { return this.at('den'); }
+  get race(): Raceway { return this.at('race'); }
+  get office(): Office { return this.at('office'); }
+  get stash(): SmokeRoom { return this.at('stash'); }
+  get airshow(): Airshow { return this.at('airshow'); }
+  get armory(): Armory { return this.at('armory'); }
+  get lab(): Lab { return this.at('lab'); }
+  get gallery(): Gallery { return this.at('gallery'); }
+  get well(): Well { return this.at('well'); }
+  get magazine(): RocketRoom { return this.at('magazine'); }
+  get depot(): Depot { return this.at('depot'); }
+  get gunbench(): GunBench { return this.at('gunbench'); }
+  get lift(): Homecoming { return this.at('lift'); }
+  get yard(): Yard { return this.at('yard'); }
+  get space(): Farewell { return this.at('space'); }
+  get rotunda(): Rotunda { return this.at('rotunda'); }
+  get frank(): Cutaway { return this.at('frank'); }
   private roomView: T.RenderPipeline;
   private fieldView: T.RenderPipeline;
-  private bayView: T.RenderPipeline;
-  private hallView: T.RenderPipeline;
-  private rangeView: T.RenderPipeline;
-  private hangarView: T.RenderPipeline;
-  private workshopView: T.RenderPipeline;
-  private siloView: T.RenderPipeline;
-  private vatView: T.RenderPipeline;
-  private packingView: T.RenderPipeline;
-  private gymView: T.RenderPipeline;
-  private denView: T.RenderPipeline;
-  private raceView: T.RenderPipeline;
-  private officeView: T.RenderPipeline;
-  private stashView: T.RenderPipeline;
-  private airshowView: T.RenderPipeline;
-  private armoryView: T.RenderPipeline;
-  private labView: T.RenderPipeline;
-  private galleryView: T.RenderPipeline;
-  private wellView: T.RenderPipeline;
-  private magazineView: T.RenderPipeline;
-  private depotView: T.RenderPipeline;
-  private gunbenchView: T.RenderPipeline;
-  private liftView: T.RenderPipeline;
-  private yardView: T.RenderPipeline;
-  private spaceView: T.RenderPipeline;
-  private rotundaView: T.RenderPipeline;
   /** The squad's way down, there only until it has been seen. */
   private squad: { drop: Drop; view: T.RenderPipeline } | null = null;
-  private frankView: T.RenderPipeline;
   /** Which one the crew monitor shows while the camera is on its way. */
-  private place: 'field' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'den' | 'race' | 'office' | 'stash' | 'airshow' | 'armory' | 'lab' | 'gallery' | 'yard' | 'rotunda' | 'well' | 'magazine' | 'depot' | 'gunbench' | 'lift' | 'frank' | 'space' = 'field';
+  private place: 'field' | Room = 'field';
   /** What the crew monitor shows while the camera flies up to it. */
   private feed = new T.RenderTarget(738, 504, { type: T.HalfFloatType, samples: 4 });
   private size = { w: 1, h: 1, ratio: 1 };
@@ -149,8 +159,8 @@ export class Stage {
   private settled = uniform(0);
 
   /** The full-size pictures each view is drawn through, about 100 MB of them. */
-  private pictures = new Map<T.RenderPipeline, { setSize(w: number, h: number): void }[]>();
-  private making: { setSize(w: number, h: number): void }[] = [];
+  private pictures = new Map<T.RenderPipeline, Picture[]>();
+  private making: Picture[] = [];
   private passes = new Map<T.Scene, T.PassNode>();
   private shown: T.RenderPipeline | null = null;
 
@@ -215,12 +225,13 @@ export class Stage {
   /** Whether all of these places have been built. */
   stands(places: Place[]): boolean { return places.every((p) => this.built.has(p)); }
   private *bit(place: Exclude<Place, 'drop' | 'lift'>): Generator<'page' | void> {
+    if (place !== 'heat' && place !== 'daylight') { this.at(place); yield; } // the shapes first
     if (place === 'race') yield* this.race.pieces;
     this.fill(place);
     this.early!.filled = true;
     yield;
-    const { frank, field } = this, sights: [T.Scene, T.Camera, T.RenderTarget][] = place === 'frank' ? [[frank.skies.scene, frank.skies.camera, frank.picture], [frank.cabin.scene, frank.cabin.camera, frank.picture], [frank.caller.scene, frank.caller.camera, frank.picture]]
-      : ((at) => [[at.scene, at.camera, this.passes.get(at.scene)!.renderTarget]] as [T.Scene, T.Camera, T.RenderTarget][])(place === 'heat' || place === 'daylight' ? field : this[place]);
+    const { field } = this, frank = place === 'frank' ? this.frank : null, sights: [T.Scene, T.Camera, T.RenderTarget][] = frank ? [[frank.skies.scene, frank.skies.camera, frank.picture], [frank.cabin.scene, frank.cabin.camera, frank.picture], [frank.caller.scene, frank.caller.camera, frank.picture]]
+      : ((at) => [[at.scene, at.camera, this.passes.get(at.scene)!.renderTarget]] as [T.Scene, T.Camera, T.RenderTarget][])(place === 'heat' || place === 'daylight' ? field : this[place] as Bay);
     for (const sight of sights) yield* this.pieces(...sight, 6);
     yield 'page';
     this.finish(place);
@@ -233,10 +244,10 @@ export class Stage {
     this.place = 'race';
     if (this.touring !== run) { this.touring = run; this.looked = 0; race.resize(this.size.w, this.size.h); }
     race.update(run, 0, false);
-    if (this.looked < race.looks) { race.lookAt(this.looked++); this.whole(() => this.show(this.raceView)); this.wait(); return; }
+    if (this.looked < race.looks) { race.lookAt(this.looked++); this.whole(() => this.show(this.viewOf('race'))); this.wait(); return; }
     this.touring = null; this.rehearsed = run; this.built.add('race');
-    this.show(this.raceView);
-    this.wait(() => { const from = performance.now(); for (let i = 0; i < 4; i++) this.show(this.raceView); this.wait(() => { this.cost = (performance.now() - from) / 4; }); });
+    this.show(this.viewOf('race'));
+    this.wait(() => { const from = performance.now(); for (let i = 0; i < 4; i++) this.show(this.viewOf('race')); this.wait(() => { this.cost = (performance.now() - from) / 4; }); });
   }
 
   /** What lies behind the door at your back: the Eagle's bay, or the lift in front of the hangar. */
@@ -286,7 +297,7 @@ export class Stage {
 
   private shoot(scene: T.Scene, camera: T.Camera) { const p = pass(scene, camera); this.passes.set(scene, p); this.making.push(p); return p.getTextureNode('output'); }
   /** Contact shadows for a picture that `shoot` takes. */
-  private open(scene: T.Scene, camera: T.PerspectiveCamera, reach?: number) { const both = openness(this.passes.get(scene)!.getTextureNode('depth'), camera, reach); this.making.push(...both); this.soft.push(...(both as never[])); return both[1]; }
+  private open(scene: T.Scene, camera: T.PerspectiveCamera, reach?: number) { const both = openness(this.passes.get(scene)!.getTextureNode('depth'), camera, reach); this.making.push(...both); this.soft.push(...(both as never[])); if (!this.rich) this.lighter(); return both[1]; }
   private soft: { autoUpdate: boolean }[] = [];
   /** Whether there is still something to leave out before the picture has to get coarser. */
   get rich(): boolean { return contacts.value > 0; }
@@ -337,39 +348,67 @@ export class Stage {
     // The usual film look bleaches the beam's orange to beige, so the monitor keeps its colors pure.
     this.fieldView = this.film(mix(renderOutput(shot, T.ACESFilmicToneMapping, T.SRGBColorSpace), renderOutput(shot.mul(1.12), T.NeutralToneMapping, T.SRGBColorSpace), this.settled.mul(this.field.natural.oneMinus())));
     this.fieldView.outputColorTransform = false;
+  }
 
-    const indoors = (scene: T.Scene, camera: T.PerspectiveCamera, glow = 0.28, reach?: number) => {
-      scene.traverse((o) => { if (o instanceof T.DirectionalLight && o.castShadow) rafters(o); });
-      const bench = this.shoot(scene, camera), open = this.open(scene, camera, reach), shine = this.bloom(bench, glow, 0.45, 1.1); // not made inside Fn: that runs later, and `film` would miss it
-      return Fn(() => graded(grounded(bench.rgb as never, open)).add(shine.rgb.mul(this.settled.mul(0.7).add(0.3))).mul(mix(float(1), float(1).sub(screenUV.sub(0.5).length().pow(3).mul(1.25)).clamp(0.25, 1), this.settled)))();
-    };
-    this.bayView = this.film(vec4(indoors(this.bay.scene, this.bay.camera), 1));
-    this.hallView = this.film(vec4(indoors(this.hall.scene, this.hall.camera), 1));
-    this.rangeView = this.film(vec4(indoors(this.range.scene, this.range.camera, 0.34), 1));
-    this.hangarView = this.film(vec4(indoors(this.hangar.scene, this.hangar.camera), 1));
-    this.workshopView = this.film(vec4(indoors(this.workshop.scene, this.workshop.camera, 0.42), 1));
-    this.siloView = this.film(vec4(indoors(this.silo.scene, this.silo.camera, 0.3), 1));
-    this.vatView = this.film(vec4(indoors(this.vat.scene, this.vat.camera, 0.26), 1));
-    this.packingView = this.film(vec4(indoors(this.packing.scene, this.packing.camera, 0.3), 1));
-    this.gymView = this.film(vec4(indoors(this.gym.scene, this.gym.camera, 0.36), 1));
-    this.denView = this.film(vec4(indoors(this.den.scene, this.den.camera, 0.36), 1));
-    this.raceView = this.film(vec4(indoors(this.race.scene, this.race.camera, 0.34), 1));
-    this.officeView = this.film(vec4(indoors(this.office.scene, this.office.camera, 0.36), 1));
-    this.stashView = this.film(vec4(indoors(this.stash.scene, this.stash.camera, 0.34), 1));
-    this.airshowView = this.film(vec4(indoors(this.airshow.scene, this.airshow.camera, 0.3), 1));
-    this.armoryView = this.film(vec4(indoors(this.armory.scene, this.armory.camera, 0.36), 1));
-    this.labView = this.film(vec4(indoors(this.lab.scene, this.lab.camera, 0.4), 1));
-    this.galleryView = this.film(vec4(indoors(this.gallery.scene, this.gallery.camera, 0.34), 1));
-    this.wellView = this.film(vec4(indoors(this.well.scene, this.well.camera, 0.34), 1));
-    this.magazineView = this.film(vec4(indoors(this.magazine.scene, this.magazine.camera, 0.34), 1));
-    this.depotView = this.film(vec4(indoors(this.depot.scene, this.depot.camera, 0.34), 1));
-    this.gunbenchView = this.film(vec4(indoors(this.gunbench.scene, this.gunbench.camera, 0.3), 1));
-    this.liftView = this.film(vec4(indoors(this.lift.scene, this.lift.camera, 0.26), 1));
-    this.yardView = this.film(vec4(indoors(this.yard.scene, this.yard.camera, 0.34), 1));
-    this.spaceView = this.film(vec4(indoors(this.space.scene, this.space.camera, 0.36), 1));
-    this.rotundaView = this.film(vec4(indoors(this.rotunda.scene, this.rotunda.camera, 0.34), 1));
-    const both = texture(this.frank.picture.texture); this.making.push(this.frank.picture);
-    this.frankView = this.film(vec4(both.rgb.add(this.bloom(both, 0.3, 0.45, 1.15).rgb), 1));
+  /** The places that stand, the one used longest ago first. The bridge and the ground always do. */
+  private standing = new Map<Room, { room: unknown; view: T.RenderPipeline }>();
+  /**
+   * This place, built now if it does not stand. Only the last few are kept: all of them together, with their shapes, pictures, shadows and
+   * shaders, are more than an iPhone gives a page, and then it starts the game over. One that is gone is built again like the first time.
+   */
+  private at<R extends Room>(name: R): ReturnType<Rooms[R][0]> {
+    let one = this.standing.get(name);
+    if (one) { if (this.latest !== name) { this.standing.delete(name); this.standing.set(name, one); } } // to the end of the line
+    else {
+      for (const old of [...this.standing.keys()]) if (this.standing.size >= STANDING && old !== this.place && old !== this.early?.place) this.pullDown(old);
+      const [build, glow] = ROOMS[name], room = build();
+      if (this.margins.has(name)) (room as { clear: unknown }).clear = this.margins.get(name);
+      let view: T.RenderPipeline;
+      if (room instanceof Cutaway) {
+        const both = texture(room.picture.texture); this.making.push(room.picture);
+        view = this.film(vec4(both.rgb.add(this.bloom(both, 0.3, 0.45, 1.15).rgb), 1));
+      } else view = this.film(vec4(this.indoors(room.scene, room.camera, glow), 1));
+      this.standing.set(name, one = { room, view });
+    }
+    this.latest = name;
+    return one.room as ReturnType<Rooms[R][0]>;
+  }
+  private latest: Room | null = null;
+  /** How much of the page the readouts of each place take. They say so long before it is built. */
+  private margins = new Map<Room, unknown>();
+  /** The places for whoever draws the readouts and passes on the taps: always the one that stands now, and only built when something is asked of it. */
+  readonly places = Object.fromEntries((Object.keys(ROOMS) as Room[]).map((name) => [name, new Proxy({}, {
+    get: (_, key) => { if (key === 'clear' && !this.standing.has(name)) return this.margins.get(name); const room = this.at(name) as object, v: unknown = Reflect.get(room, key); return typeof v === 'function' ? v.bind(room) : v; },
+    set: (_, key, v) => { if (key === 'clear') this.margins.set(name, v); return key === 'clear' && !this.standing.has(name) ? true : Reflect.set(this.at(name) as object, key, v); },
+  })])) as unknown as { readonly [R in Room]: ReturnType<Rooms[R][0]> };
+  private viewOf(name: Room): T.RenderPipeline { this.at(name); return this.standing.get(name)!.view; }
+  private pullDown(name: Room): void {
+    const { room, view } = this.standing.get(name)!, scenes = ({ room: r }: { room: unknown }) => (r instanceof Cutaway ? [r.skies.scene, r.cabin.scene, r.caller.scene] : [(r as Bay).scene]);
+    this.standing.delete(name);
+    this.built.delete(name);
+    if (name === 'lift') this.home = null;
+    if (name === 'race') this.rehearsed = this.touring = null;
+    const gone = scenes({ room });
+    this.scrap(view, gone);
+    clear(gone, [this.room.scene, this.field.scene, ...[...this.standing.values()].flatMap(scenes), ...(this.berth ? [this.berth.docking.scene] : [])]);
+    // The renderer notes for everything it makes which place it was first made for. What other places use too stays, and may not hold on to this one.
+    for (const r of this.renderer.info.resources as Set<{ creator: { scene?: T.Object3D }[] | null }>) if (r.creator?.some((c) => gone.includes(c.scene as T.Scene))) r.creator = null;
+  }
+  /** Forgets a view, and gives back the pictures it was drawn through. */
+  private scrap(view: T.RenderPipeline, scenes: T.Scene[]): void {
+    if (this.shown === view) this.shown = null;
+    const pictures = this.pictures.get(view) ?? [];
+    for (const p of pictures) p.dispose();
+    this.soft = this.soft.filter((o) => !pictures.includes(o as never));
+    this.pictures.delete(view);
+    for (const scene of scenes) this.passes.delete(scene);
+    view.dispose();
+  }
+  /** The look of every place inside the ship. */
+  private indoors(scene: T.Scene, camera: T.PerspectiveCamera, glow: number): T.Node<'vec3'> {
+    scene.traverse((o) => { if (o instanceof T.DirectionalLight && o.castShadow) rafters(o); });
+    const bench = this.shoot(scene, camera), open = this.open(scene, camera), shine = this.bloom(bench, glow, 0.45, 1.1); // not made inside Fn: that runs later, and `film` would miss it
+    return Fn(() => graded(grounded(bench.rgb as never, open)).add(shine.rgb.mul(this.settled.mul(0.7).add(0.3))).mul(mix(float(1), float(1).sub(screenUV.sub(0.5).length().pow(3).mul(1.25)).clamp(0.25, 1), this.settled)))() as unknown as T.Node<'vec3'>;
   }
 
   resize(w: number, h: number, view: ViewRect, pixelRatio: number): void {
@@ -407,16 +446,15 @@ export class Stage {
       this.whole(() => {
         this.room.zoom(true, 0.8, false, this.feedMap, true); this.room.bay = this.hangar.gaze; this.room.update(0, true);
         this.drawBeyond(); this.show(this.roomView);
-        this.show(this.hangarView);
+        this.show(this.viewOf('hangar'));
       });
       this.room.zoom(false, 9, false, this.feedMap);
       return;
     }
-    if (place === 'frank') { this.turnTo(this.frankView); this.frank.resize(this.size.w, this.size.h, this.size.ratio); this.frank.draw(this.renderer); }
+    if (place === 'frank') { this.turnTo(this.viewOf('frank')); this.frank.resize(this.size.w, this.size.h, this.size.ratio); this.frank.draw(this.renderer); }
     this.drawFeed();
     this.show(this.view);
-    this.range.hide();
-    this.workshop.hide();
+    if (place === 'range' || place === 'workshop') this[place].hide();
   }
 
   /** Puts everything there is in this place, as if somebody played there, so that drawing it needs every shader it has. */
@@ -554,48 +592,48 @@ export class Stage {
       this.field.showEverything();
     }
   }
-  private get view(): T.RenderPipeline { return { field: this.fieldView, bay: this.bayView, hall: this.hallView, range: this.rangeView, hangar: this.hangarView, workshop: this.workshopView, silo: this.siloView, vat: this.vatView, packing: this.packingView, gym: this.gymView, den: this.denView, race: this.raceView, office: this.officeView, stash: this.stashView, airshow: this.airshowView, armory: this.armoryView, lab: this.labView, gallery: this.galleryView, yard: this.yardView, space: this.spaceView, rotunda: this.rotundaView, well: this.wellView, magazine: this.magazineView, depot: this.depotView, gunbench: this.gunbenchView, lift: this.liftView, frank: this.frankView }[this.place]; }
+  private get view(): T.RenderPipeline { return this.place === 'field' ? this.fieldView : this.viewOf(this.place); }
 
   /**
    * Draws one frame: the ground, the hall, the pod bay, the range or the hangar while a run fills the screen, and the bridge otherwise.
    * `still` is for people who asked for less motion.
    */
   draw(dt: number, still: boolean, paused: boolean, run: Job): void {
-    const { room, field, bay, hall, range, hangar, workshop, silo, vat, packing, gym, den, race, office, stash, airshow, armory, lab, gallery, yard, rotunda, well, magazine, depot, gunbench, lift, frank, renderer } = this;
+    const { room, field, renderer } = this;
     room.zoom(!!run, dt, still, this.feedMap, run instanceof RearmRun || run instanceof LiftRun);
     if (run) {
       const outside = run instanceof HaulRun && run.outside, pod = outside ? null : run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
       this.place = outside ? 'space' : pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof StinkRun ? 'den' : run instanceof RaceRun ? 'race' : run instanceof ConfettiRun ? 'office' : run instanceof StashRun ? 'stash' : run instanceof FlybyRun ? 'airshow' : run instanceof CoreRun ? 'armory' : run instanceof FluidRun ? 'lab' : run instanceof FlingRun ? 'gallery' : run instanceof FoldRun ? 'yard' : run instanceof SpinRun ? 'rotunda' : run instanceof CatchRun ? 'well' : run instanceof CramRun ? 'magazine' : run instanceof FeedRun ? (run.belt === 'maxigun' ? 'gunbench' : 'depot') : run instanceof LiftRun ? 'lift' : run instanceof FrankRun ? 'frank' : 'field';
       if (!this.opening && this.early && spotOf(this.early.place) === this.place) this.early = null; // this is the same place for something else
       if (outside) { this.space.resize(this.size.w, this.size.h); this.space.update((run as HaulRun).time - (run as HaulRun).doneAt, still); }
-      else if (pod) { bay.resize(this.size.w, this.size.h, pod); bay.update(pod, dt, still); }
-      else if (run instanceof CartRun) { hall.resize(this.size.w, this.size.h); hall.update(run, dt, still); }
-      else if (run instanceof DrillRun) { range.resize(this.size.w, this.size.h, run); range.update(run, dt, still); }
-      else if (run instanceof RearmRun) { hangar.resize(this.size.w, this.size.h); hangar.update(run, dt, still); }
-      else if (run instanceof WireRun) { workshop.resize(this.size.w, this.size.h, run); workshop.update(run, dt, still); }
-      else if (run instanceof MinesRun) { silo.resize(this.size.w, this.size.h, run); silo.update(run, dt, still); }
-      else if (run instanceof CloneRun) { vat.resize(this.size.w, this.size.h, run); vat.update(run, dt, still); }
-      else if (run instanceof PackRun) { packing.resize(this.size.w, this.size.h); packing.update(run, dt, still); }
-      else if (run instanceof PedalRun) { gym.resize(this.size.w, this.size.h); gym.update(run, dt, still); }
-      else if (run instanceof StinkRun) { den.resize(this.size.w, this.size.h); den.update(run, dt, still); }
-      else if (run instanceof RaceRun) { race.resize(this.size.w, this.size.h); race.update(run, dt, still); }
-      else if (run instanceof ConfettiRun) { office.resize(this.size.w, this.size.h); office.update(run, dt, still); }
-      else if (run instanceof StashRun) { stash.resize(this.size.w, this.size.h); stash.update(run, dt, still); }
-      else if (run instanceof FlybyRun) { airshow.resize(this.size.w, this.size.h); airshow.update(run, dt, still); }
-      else if (run instanceof CoreRun) { armory.resize(this.size.w, this.size.h); armory.update(run, dt, still); }
-      else if (run instanceof FluidRun) { lab.resize(this.size.w, this.size.h); lab.update(run, dt, still); }
-      else if (run instanceof LiftRun) { lift.resize(this.size.w, this.size.h); lift.update(run, dt, still); }
-      else if (run instanceof CramRun) { magazine.resize(this.size.w, this.size.h); magazine.update(run, dt, still); }
-      else if (run instanceof CatchRun) { well.resize(this.size.w, this.size.h); well.update(run, dt, still); }
-      else if (run instanceof FeedRun) { const bench = run.belt === 'maxigun' ? gunbench : depot; bench.resize(this.size.w, this.size.h); bench.update(run, dt, still); }
-      else if (run instanceof FlingRun) { gallery.resize(this.size.w, this.size.h); gallery.update(run, dt, still); }
-      else if (run instanceof FoldRun) { yard.resize(this.size.w, this.size.h); yard.update(run, dt, still); }
-      else if (run instanceof SpinRun) { rotunda.resize(this.size.w, this.size.h); rotunda.update(run, dt, still); }
-      else if (run instanceof FrankRun) { frank.resize(this.size.w, this.size.h, this.size.ratio); frank.update(run, still); }
+      else if (pod) { this.bay.resize(this.size.w, this.size.h, pod); this.bay.update(pod, dt, still); }
+      else if (run instanceof CartRun) { this.hall.resize(this.size.w, this.size.h); this.hall.update(run, dt, still); }
+      else if (run instanceof DrillRun) { this.range.resize(this.size.w, this.size.h, run); this.range.update(run, dt, still); }
+      else if (run instanceof RearmRun) { this.hangar.resize(this.size.w, this.size.h); this.hangar.update(run, dt, still); }
+      else if (run instanceof WireRun) { this.workshop.resize(this.size.w, this.size.h, run); this.workshop.update(run, dt, still); }
+      else if (run instanceof MinesRun) { this.silo.resize(this.size.w, this.size.h, run); this.silo.update(run, dt, still); }
+      else if (run instanceof CloneRun) { this.vat.resize(this.size.w, this.size.h, run); this.vat.update(run, dt, still); }
+      else if (run instanceof PackRun) { this.packing.resize(this.size.w, this.size.h); this.packing.update(run, dt, still); }
+      else if (run instanceof PedalRun) { this.gym.resize(this.size.w, this.size.h); this.gym.update(run, dt, still); }
+      else if (run instanceof StinkRun) { this.den.resize(this.size.w, this.size.h); this.den.update(run, dt, still); }
+      else if (run instanceof RaceRun) { this.race.resize(this.size.w, this.size.h); this.race.update(run, dt, still); }
+      else if (run instanceof ConfettiRun) { this.office.resize(this.size.w, this.size.h); this.office.update(run, dt, still); }
+      else if (run instanceof StashRun) { this.stash.resize(this.size.w, this.size.h); this.stash.update(run, dt, still); }
+      else if (run instanceof FlybyRun) { this.airshow.resize(this.size.w, this.size.h); this.airshow.update(run, dt, still); }
+      else if (run instanceof CoreRun) { this.armory.resize(this.size.w, this.size.h); this.armory.update(run, dt, still); }
+      else if (run instanceof FluidRun) { this.lab.resize(this.size.w, this.size.h); this.lab.update(run, dt, still); }
+      else if (run instanceof LiftRun) { this.lift.resize(this.size.w, this.size.h); this.lift.update(run, dt, still); }
+      else if (run instanceof CramRun) { this.magazine.resize(this.size.w, this.size.h); this.magazine.update(run, dt, still); }
+      else if (run instanceof CatchRun) { this.well.resize(this.size.w, this.size.h); this.well.update(run, dt, still); }
+      else if (run instanceof FeedRun) { const bench = run.belt === 'maxigun' ? this.gunbench : this.depot; bench.resize(this.size.w, this.size.h); bench.update(run, dt, still); }
+      else if (run instanceof FlingRun) { this.gallery.resize(this.size.w, this.size.h); this.gallery.update(run, dt, still); }
+      else if (run instanceof FoldRun) { this.yard.resize(this.size.w, this.size.h); this.yard.update(run, dt, still); }
+      else if (run instanceof SpinRun) { this.rotunda.resize(this.size.w, this.size.h); this.rotunda.update(run, dt, still); }
+      else if (run instanceof FrankRun) { this.frank.resize(this.size.w, this.size.h, this.size.ratio); this.frank.update(run, still); }
       else if (!(run instanceof LoadRun)) { field.resize(this.size.w, this.size.h, run); field.update(run, still); }
       if (room.zoomedIn) {
         this.settled.value = still ? 1 : Math.min(1, this.settled.value + dt * 3);
-        if (this.place === 'frank') { this.turnTo(this.frankView); frank.draw(renderer); }
+        if (this.place === 'frank') { this.turnTo(this.viewOf('frank')); this.frank.draw(renderer); }
         this.show(this.view);
         return;
       }
@@ -641,7 +679,7 @@ export class Stage {
   /** Back in your seat. The drop is not needed again. */
   endDrop(): void {
     this.room.rush = 0;
-    if (this.squad) { this.squad.drop.dispose(); this.shrink(this.squad.view); this.pictures.delete(this.squad.view); this.squad.view.dispose(); if (this.shown === this.squad.view) this.shown = null; }
+    if (this.squad) { this.squad.drop.dispose(); this.scrap(this.squad.view, [this.squad.drop.scene]); }
     this.squad = null;
   }
 
@@ -724,7 +762,7 @@ export class Stage {
 
   /** Builds the ship from outside, and the hangar with this squad in it, piece by piece, about `ms` at a time. Draws nothing on the page. */
   private *assemble(run: LiftRun, ms: number): Generator<'behind' | void> {
-    const { lift, room } = this;
+    const { room } = this;
     if (!this.berth) {
       const { docking } = this.openBerth();
       yield;
@@ -732,6 +770,8 @@ export class Stage {
       for (const _ of this.pieces(docking.scene, docking.camera, this.passes.get(docking.scene)!.renderTarget, ms)) { yield; if (this.trip) break; } // it is on the page by now, all of it
       yield;
     }
+    const { lift } = this;
+    yield;
     this.built.add('lift');
     lift.resize(this.size.w, this.size.h);
     for (let i = 0; i < run.squad.length; i++) { lift.enlist(run, i); yield; }
@@ -763,7 +803,7 @@ export class Stage {
     restore();
   }
 
-  close(): void { this.endDrop(); this.berth?.docking.dispose(); this.feed.dispose(); this.room.beyond.dispose(); this.frank.close(); this.renderer.dispose(); }
+  close(): void { this.endDrop(); this.berth?.docking.dispose(); this.feed.dispose(); this.room.beyond.dispose(); this.renderer.dispose(); }
 
   /** The bay as seen through the door, from wherever the bridge camera is on its way there. */
   private drawBeyond(): void {

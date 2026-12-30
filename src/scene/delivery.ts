@@ -50,12 +50,17 @@ export function castBy(model: T.Object3D, sun: T.Vector3, soft: number): { canva
   });
   model.matrix.copy(home);
   const x = (x0 + x1) / 2, z = (z0 + z1) / 2, across = Math.max(x1 - x0, z1 - z0) + soft * 3;
-  return { x, z, across, canvas: soften(across, soft, (g, k, half) => {
-    for (let i = 0; i < flat.length; i += 6) { // all turned the same way round, or two faces would cancel out
-      const [ax, az, bx, bz, cx, cz] = flat.slice(i, i + 6).map((q, n) => (q - (n % 2 ? z : x)) * k + half), turn = (bx - ax) * (cz - az) - (bz - az) * (cx - ax) > 0;
-      g.moveTo(ax, az); if (turn) { g.lineTo(bx, bz); g.lineTo(cx, cz); } else { g.lineTo(cx, cz); g.lineTo(bx, bz); } g.closePath();
+  // First as it is, a few faces at a time: all of them in one go with a soft edge take a phone half a second. Then the soft edge around the whole.
+  const N = 256, hard = document.createElement('canvas'), h = hard.getContext('2d')!, k = N / across; hard.width = hard.height = N;
+  for (let i = 0; i < flat.length;) {
+    h.beginPath();
+    for (const end = Math.min(flat.length, i + 6 * 200); i < end; i += 6) { // all turned the same way round, or two faces would cancel out
+      const ax = (flat[i] - x) * k + N / 2, az = (flat[i + 1] - z) * k + N / 2, bx = (flat[i + 2] - x) * k + N / 2, bz = (flat[i + 3] - z) * k + N / 2, cx = (flat[i + 4] - x) * k + N / 2, cz = (flat[i + 5] - z) * k + N / 2;
+      h.moveTo(ax, az); if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) > 0) { h.lineTo(bx, bz); h.lineTo(cx, cz); } else { h.lineTo(cx, cz); h.lineTo(bx, bz); } h.closePath();
     }
-  }) };
+    h.fill();
+  }
+  return { x, z, across, canvas: soften(across, soft, (g) => { g.drawImage(hard, 0, 0); }) };
 }
 interface Cast { mesh: T.Mesh; x: number; z: number; sun: T.Vector3 }
 /** A vehicle, in the parts that move. The gun mounts sit on the body, and `kicks` is how far each has jumped back. */
