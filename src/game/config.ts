@@ -622,12 +622,12 @@ export const BULLETS: typeof FEED = {
 };
 
 /**
- * A mission takes about 5 calls on every level (Scott, 2026-12-28), for decent work with gear that is a match, replacements included.
+ * A mission takes about 5 calls on every level (Scott, 2026-12-28), for decent work with gear that is a match, a Reinforce included.
  * One perfect call takes the squad `push` of the way, and a right one that went badly still `least` of that.
- * Below a score of `poor` it costs them a diver. `unseen` is the score of a call that had nothing to play. `beat` is how long the bridge looks at what they have done
+ * Below a score of `poor` the bar says that it was not enough. `unseen` is the score of a call that had nothing to play. `beat` is how long the bridge looks at what they have done
  * before Frank gets ready, in seconds.
  */
-export const MISSION = { push: 0.31, least: 0.3, poor: 0.2, unseen: 0.8, beat: 3.6 };
+export const MISSION = { calls: 5, push: 0.25, least: 0.3, poor: 0.2, unseen: 0.8, beat: 3.6 };
 /**
  * How far each thing takes them, against the usual push, and up to which mission level it is a match for the bots.
  * Above that it does less and less. What is not in here is light gear: a push of 1, up to level 3.
@@ -637,7 +637,7 @@ export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
   airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], beltlauncher: [1.1, 9], maxigun: [1.05, 8],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
-  resupply: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], portablehellbomb: [1.1, 9], confetti: [0.8, 3], flyby: [0.8, 3],
+  resupply: [0.9, 10], reinforce: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], portablehellbomb: [1.1, 9], confetti: [0.8, 3], flyby: [0.8, 3],
 };
 export const LIGHT = [1, 3] as const;
 /** What it loses for every level that it is too light for, and what is left of it at least. */
@@ -652,9 +652,6 @@ export const MISSION_LEVELS: readonly { bots: string; bonus: number }[] = [
 ];
 export const TOP_LEVEL = MISSION_LEVELS.length;
 export const MISSION_PAY = 200;
-/** How often the bots get one of them anyway: on the way (from level 5), and near the end. How good a job has to be, or it costs a diver. */
-export const ambushes = (level: number): readonly [middle: number, end: number] => [Math.max(0, 0.1 * (level - 4)), 0.34 + 0.06 * level];
-export const enough = (level: number): number => MISSION.poor + 0.01 * (level - 1);
 /** Which ammunition a stratagem uses up when the Eagle flies it. */
 export const EAGLES: Record<string, AmmoId> = { strafing: 'strafing', airstrike: 'airstrike', cluster: 'cluster', smoke: 'smoke', gas: 'gas', rocketpods: 'rockets', bomb500: 'heavy' };
 /** Eagle Rearm is a bit rarer than everything else: it sits out one of every so many rounds of calls. */

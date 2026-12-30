@@ -11,7 +11,7 @@ const PLENTY = 15;
  * With a small `kit` everybody comes whose favorite is in it, or that would only lie there while the rest is asked for twice.
  */
 export function muster(names: readonly string[], wanted: readonly string[] = [], kit: readonly string[] = []): string[] {
-  const few = kit.filter((id) => id !== 'reinforce' && (!FAVORITES[id] || names.includes(FAVORITES[id]))).length < PLENTY;
+  const few = kit.filter((id) => !FAVORITES[id] || names.includes(FAVORITES[id])).length < PLENTY;
   const four = [...names], fans = [...wanted, ...(few ? kit : [])].flatMap((id) => FAVORITES[id] ?? []);
   for (const fan of fans) if (!four.includes(fan)) four[four.map((n) => fans.includes(n)).lastIndexOf(false)] = fan;
   return four;

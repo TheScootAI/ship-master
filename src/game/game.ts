@@ -291,9 +291,6 @@ export class Game {
     return this.requests.find((r) => r.id === this.activeId)!;
   }
 
-  /** Whether a pick is lost when the page has to start over during its mini-game. Not a replacement, because they are still one short, and not what you have only for this mission. */
-  get lost(): boolean { const id = this.lastPick!.pickedId; return !!this.mission.kit && id !== 'reinforce' && id !== this.mission.loan; }
-
   /** What to keep of this shift. Just after a pick that is the next call, so whatever cannot come back is not asked for again. */
   keep(): KeptShift { const { diver, stratagemId } = this.active; return { level: this.difficulty, stats: { ...this.stats }, mission: this.mission.keep(), spent: [...this.spent], call: { diver, stratagemId } }; }
 
@@ -303,6 +300,10 @@ export class Game {
     Object.assign(game.stats, kept.stats);
     if (kept.mission) game.mission = Mission.resume(kept.mission, seed);
     game.spent = [...kept.spent ?? []];
+    const { mission } = game, again = !!mission.kit && mission.asked.includes(kept.call.stratagemId); // that one was a replacement which they do not need any more
+    mission.catchUp();
+    if (mission.kit) game.bag.splice(game.rng.int(game.bag.length + 1), 0, game.active.stratagemId); // it was dealt a call that nobody made, so that one goes back in
+    if (again) { game.requests = []; game.requests.push(game.spawn()); game.activeId = game.requests[0].id; game.missing(); return game; }
     game.active.stratagemId = kept.call.stratagemId;
     game.missing();
     const who = FAVORITES[kept.call.stratagemId] ?? kept.call.diver;
@@ -315,15 +316,15 @@ export class Game {
   get away(): boolean { return !!this.job; }
   /**
    * The mini-game that comes next, by its name in the list, so that its place can be ready before anybody asks for it. Null while
-   * nobody can say: a mini-game is still being played, and how it goes decides whether they need a replacement, or go home.
+   * nobody can say: a mini-game is still being played, and how it goes decides whether they go home.
    */
   get upNext(): string | null {
     const { job, mission } = this, next = byId.get(this.active.stratagemId)!;
     if (!job && mission.flown) return null;
     if (!job) return this.pickup || this.homeward ? 'frank' : Game.playable(next) ? next.minigame : null;
     if (!this.unpaid || !('ended' in job ? job.ended : 'told' in job && job.told)) return null;
-    const done = (job as unknown as { result: { score: number | null; burned?: string[] } }).result, { to, down } = mission.outcome({ sent: this.lastPick!.pickedId, score: done.score }, done.burned);
-    return to >= 1 ? 'frank' : down ? 'clone' : Game.playable(next) ? next.minigame : null;
+    const done = (job as unknown as { result: { score: number | null } }).result, { to } = mission.outcome({ sent: this.lastPick!.pickedId, score: done.score });
+    return to >= 1 ? 'frank' : Game.playable(next) ? next.minigame : null;
   }
 
   /** They want to go home: their code, and then the call to Frank. */
@@ -545,7 +546,7 @@ export class Game {
   /** Meet a squad that has been through a bit of everything: one of them is new. */
   practiceLift(): void {
     const [one, other] = this.rng.shuffle([...this.mission.squad]);
-    this.mission.deeds = [{ diver: other, sent: 'airstrike', score: 0.6, down: one, why: 'hit' }];
+    this.mission.deeds = [{ diver: other, sent: 'airstrike', score: 0.6, down: one }];
     this.raise(true);
   }
 
@@ -567,7 +568,7 @@ export class Game {
     this.dealt = false;
     this.pickup = null;
     this.lastPick = this.lastPay = null;
-    this.bag = orders.kit ? [...orders.fresh ?? []] : [...this.requests.map((r) => r.stratagemId).filter((id) => id !== 'reinforce'), ...this.bag]; // they never got to ask for it
+    this.bag = orders.kit ? [...orders.fresh ?? []] : [...this.requests.map((r) => r.stratagemId), ...this.bag]; // they never got to ask for it
     this.requests = [];
     for (let i = 0; i < SHARED.calls; i++) this.requests = [...this.requests, this.spawn()];
     this.activeId = this.requests[0].id;
@@ -937,26 +938,20 @@ export class Game {
     if (!practice) { mission.earned += earned; mission.killed += pay.killed; }
     if (call) {
       const { diver, pickedId } = call;
-      const move = mission.report({ diver, sent: pickedId, score }, burned);
-      if (move.down) this.replace();
-      else if (!mission.reached) this.missing();
+      mission.report({ diver, sent: pickedId, score }, burned);
       if (mission.reached) this.goalAt = this.seconds;
+      else this.missing();
     }
     this.changed(pay.killed ? 'fined' : pay.total ? 'paid' : 'unpaid');
     if (call && mission.reached) this.changed('goal');
   }
 
-  /** If the next call is for a replacement anyway, then somebody has to be missing. */
-  private missing(): void { if (this.active.stratagemId === 'reinforce') this.mission.lose(this.active.diver); }
-
-  /** Whoever was going to call next asks for a replacement instead, and for their own thing after that. */
-  private replace(): void {
-    const next = this.requests[0], { mission } = this;
-    if (next.stratagemId === 'reinforce') return;
-    this.bag = [next.stratagemId, ...this.bag.filter((id) => id !== 'reinforce')];
-    const others = mission.squad.filter((d) => d !== mission.down);
-    this.requests = [{ ...next, stratagemId: 'reinforce', diver: next.diver === mission.down ? others[this.rng.int(others.length)] : next.diver }, ...this.requests.slice(1)];
-    this.activeId = this.requests[0].id;
+  /** If it is the turn of a Reinforce, then somebody has to be missing. If that is who you just hit, somebody else calls. */
+  private missing(): void {
+    const { active, mission } = this, { squad, move } = mission;
+    if (active.stratagemId !== 'reinforce') return;
+    if (active.diver === (mission.down ?? move.spare)) { const others = squad.filter((d) => d !== active.diver); active.diver = others[this.rng.int(others.length)]; }
+    mission.lose(active.diver);
   }
 
   private changed(e: GameEvent): void {
@@ -967,7 +962,7 @@ export class Game {
   /** A shuffled round of what they can ask for: one of each fleet, and less of what is too light for these bots. */
   private deal(all: readonly string[]): string[] {
     const { level } = this.mission, waiting = new Set(this.requests.map((r) => r.stratagemId)), some = all.filter((id) => id !== 'rearm' || this.rearms);
-    const right = some.filter((id, i) => id === 'reinforce' || match(id, level) > 0.5 || i % 3 === this.round % 3), has = right.length > some.length / 3 ? right : some; // they know what is too light, and ask for it less, if they have a choice
+    const right = some.filter((id, i) => match(id, level) > 0.5 || i % 3 === this.round % 3), has = right.length > some.length / 3 ? right : some; // they know what is too light, and ask for it less, if they have a choice
     const fleets = FLEETS.map((f) => f.filter((id) => has.includes(id)));
     const ids = this.rng.shuffle(has.filter((id) => fleets.every((f) => !f.includes(id) || f[this.round % f.length] === id)));
     this.round++;
@@ -982,8 +977,8 @@ export class Game {
     const { kit, loan, level, squad } = this.mission, fan = (id: string) => !FAVORITES[id] || squad.includes(FAVORITES[id]); // without the one who loves it nobody asks for it
     const asked = kit ? [...this.mission.asked, ...this.requests.map((r) => r.stratagemId)] : [];
     if (loan && !asked.includes(loan) && (asked.length || !this.bag.length)) { this.bag = this.bag.filter((id) => id !== loan); return loan; } // early, so that you see it on every mission, but after the first thing that you bought
-    const all = STRATAGEMS.map((s) => s.id).filter((id) => !kit || (id !== 'reinforce' && kit.includes(id) && (id !== loan || !asked.includes(id)))).filter(fan); // with a kit nobody goes missing just because it is the turn of that tile, and what is lent comes once
-    const isNew = (id: string) => fan(id) && !asked.includes(id);
+    const all = STRATAGEMS.map((s) => s.id).filter((id) => !kit || (kit.includes(id) && (id !== loan || !asked.includes(id)))).filter(fan); // with a kit nobody goes missing just because it is the turn of that tile, and what is lent comes once
+    const isNew = (id: string) => fan(id) && !asked.includes(id) && (id !== 'reinforce' || !!this.mission.asked.length || !!this.requests.length); // they have just landed, all four of them, so that one is never the very first
     if (!this.bag.some(isNew) && !(kit && this.dealt)) { this.dealt = true; this.rearms = this.round % REARM_SKIPS > 0; this.bag = this.deal(all); }
     // Almo drives a tank and Ballgame68 has the gun, so it stays in the hangar until both of them are down there, if there is anything else.
     const first = (list: string[]) => list.find((id) => (MAKES[id as keyof typeof MAKES]?.crew ?? []).every((d) => squad.includes(d))) ?? list[0], some = all.filter((id) => id !== 'rearm' || this.rearms), rest = some.some(isNew) ? some : all; // an Eagle that would stay out this time still beats asking for the same thing twice

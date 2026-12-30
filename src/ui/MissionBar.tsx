@@ -11,8 +11,10 @@ const NEWS = 5200; // and how long the news of it stays
 function news(mission: Mission, move: Move): { text: string; tone: 'good' | 'bad' } | null {
   if (move.down) return { text: fell(move.down, move.why!), tone: 'bad' };
   if (move.back) return { text: `${move.back} is back in the fight`, tone: 'good' };
+  if (move.spare) return { text: `You hit ${move.spare}! A spare drops in.`, tone: 'bad' };
   if (move.step !== null) return { text: `${mission.goal.steps[move.step]}: done!`, tone: 'good' };
   const more = Math.round((move.to - move.from) * 100);
+  if (move.poor && more) return { text: `That was not enough: only +${more}%`, tone: 'bad' };
   if (move.light && more) return { text: `Too light for level ${mission.level} bots: only +${more}%`, tone: 'good' };
   return more ? { text: `The squad pushes on: +${more}%`, tone: 'good' } : null;
 }
