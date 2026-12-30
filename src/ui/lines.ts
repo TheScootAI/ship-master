@@ -191,7 +191,7 @@ export const LINES = {
     ok: ['Two minutes out. Heavy traffic.', 'Flying as fast as democracy allows.', 'Strong headwind up here. Very strong.', 'Almost there. Nearly. Practically.'],
     tea: ['Right! Kettle\'s on.', 'Liber-tea first. Then, extraction.'],
     fish: ['Morning, Admiral Bubbles!', 'Who\'s a hungry admiral?'],
-    view: ['Divers get 2.4 seconds to admire the view from space. I get a bit more.', 'Ah, space. And I get more than 2.4 seconds to admire it.'],
+    view: ['Divers get 2.4 seconds to admire the view. I get all I want.'],
     song: ['Oh, Super Earth! So super, and so round!'],
     nap: ['Just resting my eyes. For democracy.'],
     seentea: ['I\'m, uh, testing the fuel!'],
