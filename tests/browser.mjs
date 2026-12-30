@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
-// hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
+// Add one of loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -21,7 +21,7 @@ const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 's
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['rearm', 'airburstlauncher', 'beltlauncher', 'antitank', 'mortar', 'emsmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['rearm', 'airburstlauncher', 'beltlauncher', 'antitank', 'mortar', 'emsmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -244,7 +244,7 @@ async function perform(page) {
   });
 }
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'beltlauncher') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'beltlauncher') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack' || job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -1223,6 +1223,33 @@ if (run('hands') && (!process.argv[3] || process.argv[3] === 'cart')) { // the c
   await page.context().close();
 }
 
+/** Steers the cart to the pod with real touches. Badly is into everything there is, until it beeps. */
+async function wheel(page, name, w, h, touch, badly = false) {
+  // Pages are slow to draw here, so the hall waits for the thumb: a few ticks go by after each move.
+  await page.evaluate(() => { const { cart } = window, step = cart.step.bind(cart); window.ticks = 0; cart.step = () => (cart.phase === 'roll' && window.ticks-- <= 0 ? [] : step()); });
+  await page.evaluate((v) => { window.badly = v; }, badly);
+  const x0 = w / 2, y0 = h * 0.7;
+  let x = x0, seen = 0;
+  if (touch) await page.touch('touchStart', [[x, y0]]);
+  for (;;) {
+    const s = await page.evaluate(() => {
+      const { cart, hall } = window;
+      if (cart.phase !== 'roll') return null;
+      const b = cart.blocks.find((q) => q.y + q.deep + 0.55 > cart.y);
+      let to = cart.hand;
+      if (b && window.badly && !cart.armed) return { to: (b.from + b.to) / 2, hand: cart.hand, y: cart.y, mpp: hall.metersPerPixel };
+      if (b) { const from = b.from + (b.pace * (b.y - cart.y)) / 6, until = b.to + (b.pace * (b.y - cart.y)) / 6; to = b.kind === 'door' ? (from + until) / 2 : from + 1.9 > 1.9 - until ? Math.max((from - 1.9) / 2, from - 0.6) : Math.min((until + 1.9) / 2, until + 0.6); }
+      return { to, hand: cart.hand, y: cart.y, mpp: hall.metersPerPixel };
+    });
+    if (!s) break;
+    if (touch) { x += Math.max(-40, Math.min(40, (s.to - s.hand) / s.mpp / 1.3)); await page.touch('touchMove', [[x, y0]]); }
+    else await page.mouse.move(w / 2 + s.to / s.mpp, y0);
+    if (s.y > 15 * (seen + 1) && seen < 3) await page.screenshot({ path: `${name}-${seen++}.png` });
+    await page.evaluate(() => { window.ticks = 16; });
+    await page.waitForFunction(() => window.ticks <= 0 || window.cart.phase !== 'roll');
+  }
+  if (touch) { await page.touch('touchEnd', []); assert.notEqual(x, x0); }
+}
 // 3g. The backpack: steer the cart through the hall with real touches, then answer the boxes.
 for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('cart') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}cart-${w}x${h}`;
@@ -1236,28 +1263,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
       ask && [...document.querySelectorAll('.ask button')].some((b) => b.offsetHeight < 44 || b.offsetWidth < 100) && 'buttons too small'].filter(Boolean);
   });
   assert.deepEqual(await wide(), []);
-  // Pages are slow to draw here, so the hall waits for the thumb: a few ticks go by after each move.
-  await page.evaluate(() => { const { cart } = window, step = cart.step.bind(cart); window.ticks = 0; cart.step = () => (cart.phase === 'roll' && window.ticks-- <= 0 ? [] : step()); });
-  const x0 = w / 2, y0 = h * 0.7;
-  let x = x0, seen = 0;
-  if (touch) await page.touch('touchStart', [[x, y0]]);
-  for (;;) {
-    const s = await page.evaluate(() => {
-      const { cart, hall } = window;
-      if (cart.phase !== 'roll') return null;
-      const b = cart.blocks.find((q) => q.y + q.deep + 0.55 > cart.y);
-      let to = cart.hand;
-      if (b) { const from = b.from + (b.pace * (b.y - cart.y)) / 6, until = b.to + (b.pace * (b.y - cart.y)) / 6; to = b.kind === 'door' ? (from + until) / 2 : from + 1.9 > 1.9 - until ? Math.max((from - 1.9) / 2, from - 0.6) : Math.min((until + 1.9) / 2, until + 0.6); }
-      return { to, hand: cart.hand, y: cart.y, mpp: hall.metersPerPixel };
-    });
-    if (!s) break;
-    if (touch) { x += Math.max(-40, Math.min(40, (s.to - s.hand) / s.mpp / 1.3)); await page.touch('touchMove', [[x, y0]]); }
-    else await page.mouse.move(w / 2 + s.to / s.mpp, y0);
-    if (s.y > 15 * (seen + 1) && seen < 3) await page.screenshot({ path: `${name}-${seen++}.png` });
-    await page.evaluate(() => { window.ticks = 16; });
-    await page.waitForFunction(() => window.ticks <= 0 || window.cart.phase !== 'roll');
-  }
-  if (touch) { await page.touch('touchEnd', []); assert.notEqual(x, x0); }
+  await wheel(page, name, w, h, touch);
   // The first box is turned down once, which starts them over.
   await page.waitForSelector('.ask', { timeout: 60000 });
   await wait(400);
@@ -1280,6 +1286,48 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
   assert.match(said, /\d of 6 in|\d of \d in/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  cart ${w}x${h}: ${said.replace(/\n/g, ' ')}`);
+  await page.context().close();
+}
+// 3g2. The same trip with a Portable Hellbomb: once carefully, until somebody pats it, and once into everything, with nobody at the boxes.
+for (const [w, h, touch, badly] of [[390, 763, 1, false], [320, 568, 1, true], [844, 390, 1, true]].filter(([w]) => run('haul') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, !!touch), name = `${shots}haul-${w}x${h}`;
+  await page.play('portablehellbomb');
+  await page.waitForFunction(() => window.cart?.rolling && getComputedStyle(document.querySelector('.cart')).opacity === '1', null, { timeout: 60000 });
+  const wrong = () => page.evaluate(() => {
+    const box = (q) => document.querySelector(q)?.getBoundingClientRect(), top = box('.cart .top'), low = box('.cart .bottom'), ask = box('.ask');
+    return [low.bottom > innerHeight && 'gauge off the screen', low.height > 60 && 'hint too tall', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', !box('.hauling .nerves')?.width && 'no gauge', box('.hauling .nerves')?.height > 24 && 'gauge too big',
+      ask && (ask.top < top.bottom || ask.bottom > low.top || ask.left < 0 || ask.right > innerWidth) && 'box in the way',
+      ask && [...document.querySelectorAll('.ask *')].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') && 'box cuts off its words'].filter(Boolean);
+  });
+  assert.deepEqual(await wrong(), []);
+  assert.equal(await page.locator('.cart .clock').isVisible(), false); // nothing to count yet
+  await page.evaluate(() => { window.said = []; const { cart } = window, step = cart.step.bind(cart); cart.step = () => { if (!window.seen && document.querySelector('.cart .verdict')) return []; const e = step(); window.said.push(...e); return e; }; }); // the end waits for the camera
+  await wheel(page, name, w, h, touch, badly);
+  assert.equal(await page.evaluate(() => window.cart.by), badly ? 'knock' : 'pat');
+  if (!badly) {
+    await page.evaluate(() => { window.cart.seconds += 60; }); // each picture takes a while here
+    await page.waitForSelector('.ask', { timeout: 60000 }); await wait(300);
+    assert.deepEqual(await wrong(), []);
+    assert.equal(await page.locator('.cart .clock').isVisible(), true);
+    await page.screenshot({ path: `${name}-ask.png` });
+    for (let n = 1; ; n++) {
+      await page.waitForFunction((i) => window.cart.phase === 'pod' || document.querySelector('.ask .bar span')?.textContent.startsWith(`${i} of`), n);
+      if (await page.evaluate(() => window.cart.phase === 'pod')) break;
+      assert.deepEqual(await wrong(), []);
+      await page.locator('.ask [data-yes]').tap();
+    }
+  }
+  await page.waitForSelector('.cart .verdict', { timeout: 90000 });
+  await page.screenshot({ path: `${name}-end.png` });
+  const told = await page.locator('.cart .verdict').innerText();
+  assert.match(told, badly ? /Ship Master No\. \d+/ : /on the clock/);
+  await page.evaluate(() => { window.seen = true; });
+  await page.locator('.last-run').waitFor({ timeout: 30000 });
+  assert.match(await page.locator('.last-run').innerText(), badly ? /The ship is gone/ : /Off the ship/);
+  const heard = await page.evaluate(() => window.said);
+  for (const e of badly ? ['bomb-armed', 'bomb-beep', 'bomb-zero', 'ship-gone', 'ship-new'] : ['bomb-pat', 'bomb-armed', 'bomb-beep', 'pod-away']) assert.ok(heard.includes(e), `never heard ${e}`);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  haul ${w}x${h}: ${told.replace(/\n+/g, ' ')}`);
   await page.context().close();
 }
 

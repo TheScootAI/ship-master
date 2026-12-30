@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CartRun } from '../src/game/cart';
+import { HaulRun } from '../src/game/haul';
 import { ConfettiRun } from '../src/game/confetti';
 import * as config from '../src/game/config';
 import { DrillRun, type Target } from '../src/game/drill';
@@ -55,7 +56,7 @@ import { tuneIn } from './tuner';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, FEED } = config;
+const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, HAUL, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, FEED } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -69,7 +70,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, FEED }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, HAUL, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, FEED }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
@@ -151,6 +152,13 @@ describe('no time limits on Recruit', () => {
     run(r, 30, () => r.answer(true));
     expect(r.over).toBe(true);
     expect(r.result).toMatchObject({ missing: [], late: false, score: 0.7 + 0.3 * config.UNTIMED });
+  });
+  it('a Portable Hellbomb waits too, also when it beeps', () => {
+    const r = new HaulRun('recruit', 8, 'Almo');
+    run(r, 200, () => { if (r.phase === 'roll') drive(r); });
+    expect(r.phase).toBe('ask'); expect(r.armed).toBe(true);
+    run(r, 30, () => r.answer(true));
+    expect(r.over).toBe(true); expect(r.end).toBe('sent');
   });
   it('the race flies by itself, but nobody is ever too late for it', () => {
     for (let seed = 1; seed <= 12; seed++) for (const idle of [true, false]) {

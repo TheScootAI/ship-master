@@ -18,7 +18,9 @@ export interface Part extends Spot {
   /** When it went in. */
   inAt: number | null;
 }
-export interface LoadResult { cargo: CargoId; diver: string; missing: PartKind[]; total: number; /** Null if the hatch had to close by itself. */ seconds: number | null; /** It ran out of time with everything in, so it left by itself. */ late?: boolean; /** 0 to 1. */ score: number }
+/** How it went for a bomb that was already counting. */
+export interface HaulTale { end: 'sent' | 'sky' | 'boom'; /** On its screen when it left. */ left: number; bumps: number; /** What set it off: a knock on the way, or a pat at the end of it. */ by: 'knock' | 'pat'; /** Whether time was what it counted. */ timed: boolean }
+export interface LoadResult { haul?: HaulTale; cargo: CargoId; diver: string; missing: PartKind[]; total: number; /** Null if the hatch had to close by itself. */ seconds: number | null; /** It ran out of time with everything in, so it left by itself. */ late?: boolean; /** 0 to 1. */ score: number }
 
 /** What a pod is worth, 0 to 1: mostly what is in it, and the rest for getting it all in with time to spare. `best` is the share of the time a quick hand needs. */
 export function packed(inside: number, total: number, seconds: number | null, limit: number, best: number): number {
@@ -49,6 +51,8 @@ export class LoadRun {
   readonly slots: Slot[] = [];
   readonly board;
   readonly seconds: number;
+  /** What the bomb in it says: the seconds on its screen, and whether they count. */
+  bomb: { count: number; armed: boolean; /** Seconds since its last beep. */ beeped: number } | null = null;
   held: Part | null = null;
   /** Where the hand wants the held part. */
   hand: Point = { x: 0, y: 0 };
@@ -105,6 +109,12 @@ export class LoadRun {
       return;
     }
     rng.shuffle(small).forEach((kind, i) => this.lay(kind, tray.x + 1.2 * side, tray.y + (small.length > 1 ? 0.66 - i * 1.32 : 0), this.wanted(kind) - 1 - rng.int(taps)));
+  }
+
+  private portablehellbomb(): void {
+    const { tray } = this.board;
+    this.cut(0, 'bomb', 0, 0, 0); // with its screen the right way up
+    this.lay('bomb', tray.x, tray.y, 3);
   }
 
   /** Cuts a part's shape into the panel. */

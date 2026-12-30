@@ -127,7 +127,7 @@ describe('a pod that is loaded by hand', () => {
   it('is every blue one that does not fly', () => {
     expect(STRATAGEMS.filter((s) => s.pod === 'blue' && s.minigame !== 'race' && s.minigame !== 'fluid' && s.minigame !== 'cram' && s.minigame !== 'feed').map((s) => s.id).sort()).toEqual([...CARGOES].sort()); // the drones fly to theirs: tests/race.test.ts, the Warp Pack warps: tests/fluid.test.ts, and the missiles are poured full: tests/cram.test.ts
     expect(STRATAGEMS.filter((s) => s.minigame === 'load').map((s) => s.id).sort()).toEqual(['eat', 'machinegun']);
-    expect(STRATAGEMS.filter((s) => s.minigame === 'cart').map((s) => s.id)).toEqual(['supplypack']); // wheeled over from storage: tests/cart.test.ts
+    expect(STRATAGEMS.filter((s) => s.minigame === 'cart').map((s) => s.id)).toEqual(['supplypack']); expect(STRATAGEMS.filter((s) => s.minigame === 'haul').map((s) => s.id)).toEqual(['portablehellbomb']); // both wheeled over from storage: tests/cart.test.ts and tests/haul.test.ts
   });
   it('the EAT-17 goes with its two launchers and nothing else, and has less time', () => {
     for (const level of LEVELS) expect(new LoadRun(level, 2, 'Almo', false, 'eat').slots.map((s) => s.kind)).toEqual(['tube', 'tube']);
@@ -138,8 +138,8 @@ describe('a pod that is loaded by hand', () => {
     const g = new Game('veteran', 3);
     send(g, cargo);
     const load = g.load ?? g.cart!.pod;
-    expect(!!g.cart).toBe(cargo === 'supplypack');
+    expect(!!g.cart).toBe(cargo === 'supplypack' || cargo === 'portablehellbomb');
     expect(load.cargo).toBe(cargo);
-    expect(new Set(load.parts.map((p) => p.kind))).toEqual(new Set({ machinegun: ['gun', 'box'], eat: ['tube'], supplypack: ['pack', 'crate', 'grenade', 'stim'] }[cargo]));
+    expect(new Set(load.parts.map((p) => p.kind))).toEqual(new Set({ machinegun: ['gun', 'box'], eat: ['tube'], supplypack: ['pack', 'crate', 'grenade', 'stim'], portablehellbomb: ['bomb'] }[cargo]));
   });
 });

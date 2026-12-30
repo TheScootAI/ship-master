@@ -262,5 +262,6 @@ function stim(k: Kit): T.Group {
 }
 
 /** Half as thick as it is, for resting it on things. */
-export const HALF: Record<PartKind, number> = { gun: 0.19, box: 0.22, tube: 0.31, pack: 0.31, crate: 0.21, grenade: 0.27, stim: 0.15 };
-export const model = (kind: PartKind, k: Kit): T.Group => ({ gun, box, tube, pack, crate, grenade, stim })[kind](k);
+export const HALF: Record<PartKind, number> = { gun: 0.19, box: 0.22, tube: 0.31, pack: 0.31, bomb: 0.8, crate: 0.21, grenade: 0.27, stim: 0.15 };
+/** Every part but the bomb, which lives and is in nuke.ts. */
+export const model = (kind: Exclude<PartKind, 'bomb'>, k: Kit): T.Group => ({ gun, box, tube, pack, crate, grenade, stim })[kind](k);

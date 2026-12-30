@@ -4,6 +4,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { BAY, type LoadRun, type Part, type Slot } from '../game/load';
 import { MAIN, OUTLINES, REACH, gunPoint, grow, tubePoint, type PartKind, type Point } from '../game/parts';
 import { HALF, block, finish, kit, model, patches, plate, stencil } from './gear';
+import { Nuke } from './nuke';
 import { reflections } from './contact';
 import { smooth } from './planet';
 
@@ -23,6 +24,7 @@ const CLIPS: Record<PartKind, [Point, Point][]> = {
   box: [[{ x: -0.6, y: 0 }, { x: -1, y: 0 }], [{ x: 0.6, y: -0.12 }, { x: 1, y: 0 }]],
   tube: [[tubePoint(420, 47), { x: 0, y: 1 }], [tubePoint(480, 262), { x: 0, y: -1 }], [tubePoint(900, 73), { x: 0, y: 1 }], [tubePoint(900, 262), { x: 0, y: -1 }]],
   pack: [[{ x: -0.96, y: -0.3 }, { x: -1, y: 0 }], [{ x: 0.96, y: -0.3 }, { x: 1, y: 0 }]],
+  bomb: [[{ x: -1.04, y: 0.3 }, { x: -1, y: 0 }], [{ x: 1.14, y: 0.3 }, { x: 1, y: 0 }], [{ x: 1.14, y: -0.7 }, { x: 1, y: 0 }]],
   crate: [[{ x: -0.56, y: 0.05 }, { x: -1, y: 0 }], [{ x: 0.58, y: 0.05 }, { x: 1, y: 0 }]],
   grenade: [[{ x: -0.27, y: -0.2 }, { x: -1, y: 0 }], [{ x: 0.27, y: -0.28 }, { x: 1, y: 0 }]],
   stim: [[{ x: -0.29, y: 0.13 }, { x: 0, y: 1 }], [{ x: -0.29, y: -0.13 }, { x: 0, y: -1 }]],
@@ -34,6 +36,7 @@ const MARKS: Record<PartKind, [number, number][][]> = {
   gun: [], box: [],
   tube: [[T0(98, 80), T0(98, 255)], [T0(977, 80), T0(977, 255)], [T0(40, 86), T0(290, 86)], [T0(515, 86), T0(630, 86), T0(630, 112), T0(655, 134), T0(690, 134), T0(690, 78), T0(818, 86)]],
   pack: [...[[-0.43, 0.42], [0.43, 0.42], [-0.43, -0.49], [0.43, -0.49]].map(([x, y]) => loop(x - 0.35, y - 0.38, x + 0.35, y + 0.38)), [[-0.2, 1.02], [0.2, 1.02]]],
+  bomb: [loop(-0.47, -0.18, 0.47, 0.36), [[-0.38, 1.24], [0.38, 1.24]]],
   crate: [loop(-0.47, -0.13, 0.32, 0.35), [[-0.17, -0.45], [0.17, -0.45]], [[0.48, 0], [0.48, 0.2]]],
   grenade: [[[-0.18, -0.38], [0.18, -0.38]], [[-0.18, 0.24], [0.18, 0.24]], [[0.29, 0], [0.29, 0.22]]],
   stim: [],
@@ -93,6 +96,7 @@ export class Bay {
   private models = new Map<Part, T.Group>();
   private spares = new Map<PartKind, T.Group[]>();
   private sockets: Socket[] = [];
+  private nuke = new Nuke(this.kit);
   private flame: T.Mesh;
   private smoke: T.Mesh;
   private blown = uniform(0); // seconds since the engine lit
@@ -167,6 +171,7 @@ export class Bay {
     const spark = new T.MeshBasicMaterial({ color: new T.Color(3, 1.9, 0.7), transparent: true, blending: T.AdditiveBlending, depthWrite: false }), bit = new T.BoxGeometry(0.11, 0.016, 0.016);
     for (let i = 0; i < 42; i++) { const mesh = new T.Mesh(bit, spark); mesh.visible = false; scene.add(mesh); this.sparks.push({ mesh, vx: 0, vy: 0, vz: 0, life: 0 }); }
     for (const kind of ['gun', 'box', 'box', 'box', 'tube', 'tube', 'pack', 'crate', 'grenade', 'stim'] as const) this.spares.set(kind, [...(this.spares.get(kind) ?? []), model(kind, k)]);
+    this.spares.set('bomb', [this.nuke.group]);
   }
 
   resize(w: number, h: number, run: LoadRun): void {
@@ -231,6 +236,11 @@ export class Bay {
     this.hatches.forEach((d, i) => { d.position.x = (i ? 1 : -1) * (PIT.x / 2 + doors * (PIT.x + 0.1)); });
 
     for (const p of run.parts) this.pose(run, p, dt);
+    if (run.cargo === 'portablehellbomb') {
+      this.nuke.lie(run, still);
+      const shut = run.shutAt === Infinity ? 0 : 1 - hatch, g = this.nuke.group; // it is a tight fit: the doors press it into its foam
+      g.visible = shut < 0.97; g.position.z -= 0.75 * Math.min(1, shut * 1.6);
+    }
     for (const s of this.sockets) this.light(run, s, t, dt, still);
     this.jolt *= Math.exp(-dt * 9);
     this.seat.intensity *= Math.exp(-dt * 7);
@@ -327,7 +337,7 @@ export class Bay {
     this.pod.position.set(0, 0, AXIS); this.pod.rotation.set(0, 0, 0);
     this.place.updateMatrixWorld(true);
     this.tray.position.set(tray.x, tray.y, 0);
-    this.names.forEach((m, i) => { m.visible = (run.cargo === 'supplypack') === !!i; });
+    this.names.forEach((m, i) => { m.visible = (run.cargo === 'supplypack' || run.cargo === 'portablehellbomb') === !!i; });
     for (const s of this.sparks) s.life = 0;
     this.seat.intensity = 0;
 
