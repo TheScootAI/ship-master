@@ -102,10 +102,13 @@ describe('who gets it', () => {
     }
     return n;
   };
-  it.each([[['strafing']], [['strafing', 'airstrike', 'gatling', 'eat', 'supplypack', 'cluster']]])('is asked for a bit less than the others: %s', (owned) => {
+  it.each([[['strafing', 'gatling']], [['strafing', 'airstrike', 'gatling', 'eat', 'supplypack', 'cluster']]])('is asked for a bit less than the others: %s', (owned) => {
     const { rearm, ...others } = asked(owned), most = Object.values(others), usual = most.reduce((a, b) => a + b) / most.length;
     expect(rearm / usual).toBeGreaterThan(0.45); expect(rearm / usual).toBeLessThan(0.85);
     for (const n of most) expect(n).toBeGreaterThan(rearm);
+  });
+  it('is as usual as the rest where a mission would repeat something without it', () => { // Scott, December 30, 2026: nothing twice while there is enough
+    expect(asked(['strafing'])).toEqual({ rearm: 300, resupply: 300, machinegun: 300, precision: 300, strafing: 300 }); // five things, five calls
   });
   it('is never asked for on a ship without an Eagle', () => {
     expect(asked(['gatling', 'eat']).rearm).toBeUndefined();

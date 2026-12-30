@@ -3004,6 +3004,26 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   await page.context().close();
 }
 
+// 3n. A page that dies in the middle of a mini-game: the mission goes on, and nobody asks for the same thing again. What was new is still new.
+for (const [w, h] of [[390, 763]].filter(() => run('again'))) {
+  const page = await open(w, h, true, browser, null, { slips: 0, mission: 4, open: 4, owned: ['eat', 'gatling', 'strafing', 'gas', 'sentry'], unused: ['eat'], done: 9 });
+  await page.locator('.begin').tap(); await page.waitForSelector('.arrows');
+  const asked = [], kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')).unused);
+  for (let i = 0; i < 4; i++) {
+    const now = await page.evaluate(() => window.shift.active.stratagemId); asked.push(now);
+    await page.evaluate((i) => { document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }); }, now); await wait(200);
+    await page.locator(`[data-id=${now}] .face`).tap();
+    await page.waitForFunction(() => window.shift.away, null, { timeout: 30000 }); await wait(1500);
+    await page.reload(); await page.waitForSelector('#ftl.ready', { timeout: 60000 }); await page.locator('#ftl-go').tap();
+    await page.locator('.sheet.paused .go').tap({ timeout: 30000 }); await page.waitForSelector('.arrows');
+    assert.deepEqual(await kept(), ['eat'], 'it is not new any more, but nobody ever had it');
+  }
+  assert.equal(asked[0], 'eat'); assert.equal(new Set(asked).size, 4, `asked twice for the same thing: ${asked}`);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  again ${w}x${h}: ${asked.join(', ')}, each asked for once, with the page starting over in every one`);
+  await page.context().close();
+}
+
 // 4. Every layout: nothing cut off, nothing overlapping, thumbs-sized keys.
 for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 553, 1], [360, 560, 1], [320, 568, 1], [844, 390, 1], [667, 375, 1], [820, 1180, 1], [1024, 640, 0], [1440, 900, 0], [1920, 1080, 0]].filter(() => run('sizes'))) {
   const page = await open(w, h, !!touch);

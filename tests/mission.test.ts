@@ -274,6 +274,33 @@ describe('the calls of one mission', () => {
       const seen = calls.filter((id) => id !== 'reinforce'); expect(new Set(seen).size, `${calls}`).toBe(seen.length);
     }
   });
+  it('do not come again after the page has started over in the middle of a mini-game', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      let g = new Game('standard', seed, { ...orders, level: 4, kit: kitOf(['gatling', 'strafing', 'eat', 'gas']) }); const calls: string[] = [];
+      for (let i = 0; i < 6; i++) { g.miniGames = true; calls.push(g.active.stratagemId); g.lock(g.active.stratagemId); expect(g.away).toBe(true); expect(g.lost).toBe(true); g = Game.resume(JSON.parse(JSON.stringify(g.keep())), seed + 1000 * i); }
+      expect(new Set(calls).size, `${calls}`).toBe(6);
+    }
+  });
+  it('but a replacement does, and what you have only for this mission', () => {
+    const g = new Game('standard', 1, { ...orders, squad: ['Fibi', 'Axeboy', 'Almo', 'Ballgame68'], level: 2, kit: kitOf(['eat', 'frv']), loan: 'frv', fresh: [] });
+    g.miniGames = true;
+    expect(g.active.stratagemId).toBe('frv'); g.lock('frv'); expect(g.lost).toBe(false);
+    g.lastPick = { ...g.lastPick!, pickedId: 'reinforce' }; expect(g.lost).toBe(false);
+  });
+  it('Eagle Rearm comes along on every mission that would repeat something without it', () => {
+    let came = 0, out = 0;
+    for (let seed = 0; seed < 90; seed++) {
+      const g = new Game('standard', seed, { ...orders, level: 5, kit: kitOf(['strafing', 'eat']) }), calls: string[] = []; // six of them
+      for (let i = 0; i < 6; i++) { calls.push(g.active.stratagemId); for (let k = 0; k < 4; k++) g.advance(0.25); answer(g, 0.9); g.mission.progress = 0.1; g.mission.down = null; if (g.active.stratagemId === 'reinforce') { answer(g, 0.9); g.mission.down = null; } }
+      const it = calls.filter((id) => id !== 'reinforce'); expect(new Set(it).size, `${seed}: ${calls}`).toBe(it.length);
+      if (calls.slice(0, 5).includes('rearm')) came++; else out++;
+    }
+    expect(came).toBeGreaterThan(20); expect(out).toBeGreaterThan(10); // still the rarest of them
+  });
+  it('remembers the calls of a mission that was kept before they were counted', () => {
+    const m = new Mission(orders, 1); call(m, 0.9); const kept = m.keep(); delete kept.asked;
+    expect(Mission.resume(kept, 1).asked).toEqual(['airstrike']);
+  });
 });
 
 describe('favorites', () => {
@@ -303,6 +330,10 @@ describe('favorites', () => {
     expect(muster(FOUR, ['barrage380', 'cluster'])).toEqual(['Fibi', 'Axeboy', 'Almo', 'UncleBob']);
     expect(muster(['Fibi', 'Axeboy', 'Firo-Argent', 'Ballgame68'], ['barrage380', 'cluster'])).toEqual(['Fibi', 'Axeboy', 'UncleBob', 'Almo']);
     expect(muster(['Fibi', 'Axeboy', 'Firo-Argent', 'UncleBob'], ['frv', 'barrage380', 'cluster'])).toEqual(['Fibi', 'Almo', 'Ballgame68', 'UncleBob']);
+  });
+  it('with a small rack everybody comes whose favorite is in it, and with a full one it is anybody', () => {
+    const four = muster(FOUR, [], kitOf(['barrage380', 'frv'])); expect(four).toHaveLength(4); expect(new Set(four).size).toBe(4); expect(four).toEqual(expect.arrayContaining(['Almo', 'Ballgame68']));
+    expect(muster(FOUR, [], kitOf(['eat', 'gas']))).toEqual(FOUR); expect(muster(FOUR, [], kitOf(Object.keys(SHOP)))).toEqual(FOUR);
   });
   it('they play it on the Codes screen too', () => {
     for (const [id, diver] of Object.entries(FAVORITES)) for (let seed = 0; seed < 5; seed++) { const g = new Game('standard', seed, orders); g.practice(id); expect(((g.run ?? g.feed) as unknown as { diver: string }).diver).toBe(diver); }
