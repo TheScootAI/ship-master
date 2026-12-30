@@ -1,6 +1,7 @@
 import { COPIES, DIFFICULTIES, EAGLES, FAVORITES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind } from './config';
 import { ClusterRun } from './cluster';
 import { CatchRun, type CatchEvent, type CatchResult } from './catch';
+import { FeedRun, type FeedEvent, type FeedResult } from './feed';
 import { CartRun, type CartEvent } from './cart';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
 import { CoreRun, type CoreEvent, type CoreResult } from './core';
@@ -101,6 +102,8 @@ export interface Drop {
   /** A heavy gun or a wall: how it was made ready. */
   gun: SpinResult | FlingResult | null;
   wall: FoldResult | null;
+  /** A Belt-Fed Grenade Launcher: how its belt was filled. */
+  belt: FeedResult | null;
 }
 
 const fleet = (fits: (m: Make) => boolean) => STRATAGEMS.map((s) => s.id).filter((id) => id in MAKES && fits(MAKES[id as keyof typeof MAKES]));
@@ -113,7 +116,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | FeedEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -143,6 +146,7 @@ export class Game {
     fold: (g, diver, requestId) => g.startFold(diver, requestId),
     fling: (g, diver, requestId) => g.startFling(diver, requestId),
     catch: (g, diver, requestId, id) => g.startCatch(id as MortarKind, diver, requestId),
+    feed: (g, diver, requestId) => g.startFeed(diver, requestId),
     rearm: (g, _diver, requestId) => g.startRearm(requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
     confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
@@ -204,6 +208,9 @@ export class Game {
   /** Shells for a mortar on their way down to a sheet, if any. */
   sheet: CatchRun | null = null;
   lastSheet: (CatchResult & { requestId: number }) | null = null;
+  /** The belt of a grenade launcher running past, if any. */
+  feed: FeedRun | null = null;
+  lastFeed: (FeedResult & { requestId: number }) | null = null;
   /** The voting cards being cut up, if any. */
   confetti: ConfettiRun | null = null;
   lastConfetti: (ConfettiResult & { requestId: number }) | null = null;
@@ -291,7 +298,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.frank ?? this.lift; }
+  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.feed ?? this.frank ?? this.lift; }
   get away(): boolean { return !!this.job; }
   /**
    * The mini-game that comes next, by its name in the list, so that its place can be ready before anybody asks for it. Null while
@@ -346,6 +353,7 @@ export class Game {
       else if (this.fold) this.stepFold(this.fold);
       else if (this.fling) this.stepFling(this.fling);
       else if (this.sheet) this.stepCatch(this.sheet);
+      else if (this.feed) this.stepFeed(this.feed);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.lift) this.stepLift(this.lift);
       else if (this.mission.flown && !this.mission.home) this.raise(); // also when the page started over in between
@@ -411,7 +419,7 @@ export class Game {
     this.stats.correct++;
     this.stats.streak++;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: sent.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null };
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: sent.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null, belt: null };
     const bomb = EAGLES[stratagemId];
     if (this.miniGames && bomb) this.spent = [...this.spent.filter((b) => b !== bomb), bomb];
     ground(this.mission.squad);
@@ -757,6 +765,23 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastSheet.score);
+  }
+
+  private startFeed(diver: string, requestId: number): void {
+    this.lastFeed = null;
+    this.runFor = requestId;
+    this.feed = new FeedRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepFeed(feed: FeedRun): void {
+    for (const e of feed.step()) this.changed(e);
+    if (!feed.over) return;
+    this.lastFeed = { ...feed.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.belt = this.lastFeed;
+    this.feed = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastFeed.score);
   }
 
   private startConfetti(diver: string, requestId: number): void {

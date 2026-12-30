@@ -143,8 +143,8 @@ describe('a mission in a shift', () => {
   it('works through the same calls as ever, with the replacements in between', () => {
     const g = new Game('standard', 11, orders), asked: string[] = [];
     for (let i = 0; i < 90; i++) { asked.push(g.active.stratagemId); answer(g, i % 5 ? 0.8 : 0.05); g.mission.progress = Math.min(g.mission.progress, 0.5); g.drops = []; }
-    const round = asked.filter((id) => id !== 'reinforce' && id !== 'rearm').slice(0, ROUND - 2); // Almo and Ballgame68 stayed at home, so nobody asks for the 380 or an FRV
-    expect(new Set(round).size).toBe(ROUND - 2); for (const id of ['barrage380', 'frv', 'supplyfrv', 'incinerator']) expect(asked).not.toContain(id);
+    const round = asked.filter((id) => id !== 'reinforce' && id !== 'rearm').slice(0, ROUND - 3); // Almo and Ballgame68 stayed at home, so nobody asks for the 380, the belt-fed launcher or an FRV
+    expect(new Set(round).size).toBe(ROUND - 3); for (const id of ['barrage380', 'beltlauncher', 'frv', 'supplyfrv', 'incinerator']) expect(asked).not.toContain(id);
   });
   it('then nobody asks for anything, the last pod lands, they send a code, and Frank goes when you call', () => {
     const g = new Game('standard', 5, orders), said: GameEvent[] = [];
@@ -279,7 +279,7 @@ describe('the calls of one mission', () => {
 describe('favorites', () => {
   const who = (squad: string[], kit?: string[], fresh?: string[]) => {
     const out: [string, string][] = [];
-    for (let seed = 0; seed < 25; seed++) {
+    for (let seed = 0; seed < 32; seed++) {
       let g = new Game('standard', seed, { ...orders, squad, level: 5, kit, fresh });
       for (let i = 0; i < 60; i++) {
         out.push([g.active.stratagemId, g.active.diver]); answer(g, i % 3 ? 0.8 : 0.05); g.mission.progress = Math.min(g.mission.progress, 0.3); g.drops = [];
@@ -305,7 +305,7 @@ describe('favorites', () => {
     expect(muster(['Fibi', 'Axeboy', 'Firo-Argent', 'UncleBob'], ['frv', 'barrage380', 'cluster'])).toEqual(['Fibi', 'Almo', 'Ballgame68', 'UncleBob']);
   });
   it('they play it on the Codes screen too', () => {
-    for (const [id, diver] of Object.entries(FAVORITES)) for (let seed = 0; seed < 5; seed++) { const g = new Game('standard', seed, orders); g.practice(id); expect((g.run as unknown as { diver: string }).diver).toBe(diver); }
+    for (const [id, diver] of Object.entries(FAVORITES)) for (let seed = 0; seed < 5; seed++) { const g = new Game('standard', seed, orders); g.practice(id); expect(((g.run ?? g.feed) as unknown as { diver: string }).diver).toBe(diver); }
   });
 });
 
