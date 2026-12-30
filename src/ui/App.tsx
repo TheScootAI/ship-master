@@ -82,7 +82,7 @@ import { Hotline, PickupCode, PickupTalk } from './PickupView';
 import { FETCHED, ftl } from '../boot/ftl';
 import { listenForTaps, play, playBought, playJump, playLaunch, playMarch, readyMarch, setMuted } from './sound';
 import { fetchClips } from './clips';
-import { useNewer, versionName } from './version';
+import { loadNewest, newerNow, useNewer, versionName } from './version';
 import { CAST } from './lines';
 import { announce, begin as speak, comment, hush, teach } from './voice';
 
@@ -232,8 +232,21 @@ export function App() {
   const shift = practice.current ? waiting.current : underway(game) ? game : null;
   const newer = useNewer(sheet);
   /** The newest version, and a mission that is on goes on in it. */
-  const update = () => { if (shift) touchShift(); location.reload(); };
-  const fresh = newer && <button type="button" className="newer" onClick={update}><b>A new version is ready</b>Tap to load it.{shift && !shift.debrief ? ' Your mission goes on.' : ''}</button>;
+  const update = (built?: string) => { if (shift) touchShift(); setUpdating(true); void loadNewest(built); };
+  const [updating, setUpdating] = useState(false);
+  /** A mission was about to start in an old version (Scott, December 30, 2026): this newer one comes first. */
+  const [held, setHeld] = useState<string | null>(null);
+  const asking = useRef(false), shown = useRef(sheet), starts = useRef<{ begin: () => void; next: () => void }>(null!);
+  shown.current = sheet;
+  const start = async (how: 'begin' | 'next') => {
+    if (asking.current) return;
+    asking.current = true;
+    const built = await newerNow();
+    asking.current = false;
+    if (shown.current !== sheet) return; // you went somewhere else in the meantime
+    if (built) setHeld(built); else starts.current[how]();
+  };
+  const fresh = newer && <button type="button" className="newer" onClick={() => update()}><b>{updating ? 'Loading it…' : 'A new version is ready'}</b>Tap to load it.{shift && !shift.debrief ? ' Your mission goes on.' : ''}</button>;
   const menu = sheet === 'start' || ((sheet === 'codes' || sheet === 'shop') && !shift);
   const proud = !!game.lift && running; // they come home to it
   const hello = menu || (recovered && !running); // coming back to a mission is an opening too
@@ -519,6 +532,7 @@ export function App() {
     setSlip(null);
     setSheet(null);
   };
+  starts.current = { begin, next };
   const rehearse = (id: string) => {
     const g = newGame(saved.level);
     g.wide = innerWidth > innerHeight;
@@ -716,8 +730,15 @@ export function App() {
       <Captions />
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
-        <div className={`sheet ${sheet}${ftl && sheet === 'start' && !opened.current ? ' landing' : ''}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : sheet === 'shop' ? 'Stratagems' : sheet === 'debrief' ? 'Mission done' : 'Ship Master'}>
-          {sheet === 'debrief' ? <Debrief game={game} loan={lent} purse={saved.slips} level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} news={news} complete={Object.keys(SHOP).every((id) => offer(id, saved.owned, saved.open, saved.slips) === 'owned')} onShop={openShop} onNext={next}>{fresh}</Debrief> : sheet === 'shop' ? (
+        <div className={`sheet ${sheet}${ftl && sheet === 'start' && !opened.current ? ' landing' : ''}`} role="dialog" aria-modal="true" aria-label={held ? 'New version ready' : sheet === 'codes' ? 'Codes' : sheet === 'shop' ? 'Stratagems' : sheet === 'debrief' ? 'Mission done' : 'Ship Master'}>
+          {held ? (
+            <div className="card update">
+              <div className="title"><h2>New version ready</h2><Purse total={purse} /></div>
+              <p>There is a newer Ship Master. Load it before your next mission. Your slips, your stratagems and your level all stay.</p>
+              <button type="button" className="go" autoFocus disabled={updating} onClick={() => update(held)}><b>{updating ? 'Loading it…' : 'Update now'}</b></button>
+              <div className="version">Version of {versionName()}</div>
+            </div>
+          ) : sheet === 'debrief' ? <Debrief game={game} loan={lent} purse={saved.slips} level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} news={news} complete={Object.keys(SHOP).every((id) => offer(id, saved.owned, saved.open, saved.slips) === 'owned')} onShop={openShop} onNext={() => void start('next')}>{fresh}</Debrief> : sheet === 'shop' ? (
             <Shop slips={purse} owned={saved.owned} open={saved.open} game={practice.current ? game : null} played={practice.current ? played.current : null} canPlay={!!stage}
               back={shift ? 'Done' : 'Back to the menu'} onBack={leaveCodes} onTry={rehearse} onBuy={buy} />
           ) : sheet === 'codes' ? (
@@ -736,7 +757,7 @@ export function App() {
                 {sheet !== 'start' && <h3>Or start another mission</h3>}
                 <LevelPick level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} />
                 {sheet === 'start' && lent && <Loan id={lent} />}
-                <button type="button" className={sheet === 'start' ? 'go begin' : 'level begin'} onClick={() => (sheet === 'paused' && game.mission.progress > 0 && !sure ? setSure(true) : begin())}><b>{sheet === 'start' ? 'Man your console' : sure ? 'Tap again to give this one up' : `Leave, and start level ${saved.mission}`}</b></button>
+                <button type="button" className={sheet === 'start' ? 'go begin' : 'level begin'} onClick={() => (sheet === 'paused' && game.mission.progress > 0 && !sure ? setSure(true) : void start('begin'))}><b>{sheet === 'start' ? 'Man your console' : sure ? 'Tap again to give this one up' : `Leave, and start level ${saved.mission}`}</b></button>
               </>}
               {sheet === 'start' && <div className="aside">
                 <button type="button" data-shop onClick={openShop}><SlipMark />Buy stratagems{news && <i>New</i>}</button>

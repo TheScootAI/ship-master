@@ -14,6 +14,7 @@ function news(mission: Mission, move: Move): { text: string; tone: 'good' | 'bad
   if (move.spare) return { text: `You hit ${move.spare}! A spare drops in.`, tone: 'bad' };
   if (move.step !== null) return { text: `${mission.goal.steps[move.step]}: done!`, tone: 'good' };
   const more = Math.round((move.to - move.from) * 100);
+  if (move.poor && more) return { text: `That was not enough: only +${more}%`, tone: 'bad' };
   if (move.light && more) return { text: `Too light for level ${mission.level} bots: only +${more}%`, tone: 'good' };
   return more ? { text: `The squad pushes on: +${more}%`, tone: 'good' } : null;
 }

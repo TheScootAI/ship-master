@@ -274,7 +274,7 @@ async function between(page) {
   return came;
 }
 /** A squad that never gets anywhere and never gets hurt, so that the calls go on and on. The mission part plays the real thing. */
-const endless = (page) => page.evaluate(() => { const { mission } = window.shift; mission.report = () => { mission.down = null; return { n: 0, from: 0, to: 0, step: null, light: false, down: null, why: null, back: null }; }; });
+const endless = (page) => page.evaluate(() => { const { mission } = window.shift; mission.report = () => { mission.down = null; return { n: 0, from: 0, to: 0, step: null, light: false, poor: false, down: null, why: null, back: null }; }; });
 const same = (code) => data.find((s) => s.code.join() === code.join());
 
 const only = process.argv[2];
@@ -404,9 +404,9 @@ if (run('ahead')) {
     await page.waitForSelector('.console.away');
     await page.waitForFunction((k) => (window.shift[k]?.time ?? 0) > 0.5, id === 'hmg' ? 'spin' : 'load', { timeout: 120000 });
     assert.equal(await page.evaluate(() => window.seen), 0, `a loading animation before ${id}, which was ready`);
+    if (id === 'machinegun') await page.evaluate(() => { window.shift.active.stratagemId = 'reinforce'; });
     await page.waitForFunction(() => !window.shift.away, null, { timeout: 300000 }); // until its time is up
-    if (id === 'machinegun') { // an empty pod costs somebody, so the clones are next, and that was known before the call came in
-      assert.equal(await page.evaluate(() => window.shift.active.stratagemId), 'reinforce');
+    if (id === 'machinegun') { // the clones are next, and that was known before the call came in
       assert.equal(await page.evaluate(() => document.querySelector('canvas.bridge').dataset.early), 'clone', 'the next place was not started on while the pod left');
     }
     await page.waitForSelector('.console:not(.away)');
@@ -2779,7 +2779,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('shifts'
     await wait(200);
   }
   await page.waitForSelector('.debrief', { timeout: 30000 });
-  assert.ok(calls >= 5 && calls <= 14, `a mission of ${calls} calls`);
+  assert.ok(calls >= 4 && calls <= 9, `a mission of ${calls} calls`);
   assert.match(await page.locator('.card.debrief').innerText(), /All four are back on board/);
   assert.match(await page.locator('.pick b').innerText(), new RegExp(`Level ${LEVELS[level] + 1}`)); // finishing one opens the next
   const [paid, purse] = await page.evaluate(() => [window.shift.stats.earned, JSON.parse(localStorage.getItem('ship-master')).slips]);
@@ -3012,21 +3012,22 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
 // 3n. A page that dies in the middle of a mini-game: the mission goes on, and nobody asks for the same thing again, not even with the last thing on the rack. What was new or free still is.
 // Without the drawing, which takes minutes here: the mini-game is on all the same, there is only nothing to see.
 for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('again'))) {
-  const page = await open(w, h, true, plain, null, { slips: 0, mission: 2, open: 2, owned: ['eat'], unused: ['eat'], done: 1 }); // with a free try, five things in all
+  const page = await open(w, h, true, plain, null, { slips: 0, mission: 2, open: 2, owned: ['eat'], unused: ['eat'], done: 1 }); // with a free try, six things in all
   await page.locator('.begin').tap(); await page.waitForSelector('.arrows');
   const asked = [], kept = () => page.evaluate(() => { const { unused, tried } = JSON.parse(localStorage.getItem('ship-master')); return { unused, tried }; });
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     const now = await page.evaluate(() => window.shift.active.stratagemId); asked.push(now);
+    assert.equal(await page.evaluate(() => !!window.shift.mission.down), now === 'reinforce', 'somebody is down when it is the turn of a Reinforce, and only then');
     await page.evaluate((i) => { document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }); }, now); await wait(200);
     await page.evaluate(() => { window.shift.miniGames = true; });
     await page.locator(`[data-id=${now}] .face`).tap();
     await page.waitForFunction(() => window.shift.away); await wait(500);
     await page.reload(); await page.waitForSelector('#ftl.ready', { timeout: 60000 }); await page.locator('#ftl-go').tap();
     await page.locator('.sheet.paused .go').tap({ timeout: 30000 });
-    if (i < 4) await page.waitForSelector('.arrows');
+    if (i < 5) await page.waitForSelector('.arrows');
     assert.deepEqual(await kept(), { unused: ['eat'], tried: [] }, 'it is not new or free any more, but nobody ever had it');
   }
-  assert.equal(asked[0], 'eat'); assert.deepEqual([...asked].sort(), ['eat', 'frv', 'machinegun', 'precision', 'resupply'], 'asked twice for the same thing');
+  assert.equal(asked[0], 'eat'); assert.deepEqual([...asked].sort(), ['eat', 'frv', 'machinegun', 'precision', 'reinforce', 'resupply'], 'asked twice for the same thing');
   await page.waitForFunction(() => window.shift.homeward && window.shift.pickup, null, { timeout: 60000 }); // that was all there is, so they want to go home
   assert.deepEqual(page.errors, []);
   console.log(`ok  again ${w}x${h}: ${asked.join(', ')}, each asked for once, with the page starting over in every one`);
@@ -3064,8 +3065,27 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('version') && 
   const off = await late.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => { const b = e.getBoundingClientRect(); return b.top < -0.5 || b.bottom > innerHeight + 0.5 || e.scrollWidth > e.clientWidth + 1; }).map((e) => e.className), all);
   await late.screenshot({ path: `${name}-full.png` }); assert.deepEqual(off, []);
   assert.deepEqual([...page.errors, ...late.errors], []);
-  published = mine; await late.context().close();
-  console.log(`ok  version ${w}x${h}: says which one it is, offers a newer one, and the mission goes on in it`);
+  await late.context().close(); published = mine;
+  // Before every mission it asks again, and a newer one comes first. Slips and level stay, and a mission starts all the same when there is no answer.
+  const next = await open(w, h, true, plain, null, { slips: 1234, mission: 2, open: 3, owned: ['eat'], done: 5 }), purse = () => next.evaluate(() => JSON.parse(localStorage.getItem('ship-master')).slips);
+  const load = async (stamp) => { // the card is there, with one way on
+    await next.locator('.card.update').waitFor(); await wait(300);
+    assert.equal(await next.locator('.sheet button').count(), 1, 'there is a way around the update'); assert.match(await next.locator('.card.update').innerText(), /New version ready[^]*Update now/);
+    assert.equal(await next.locator('.arrows').count(), 0); await next.screenshot({ path: `${name}-${stamp}.png` });
+    await Promise.all([next.waitForNavigation(), next.locator('.update .go').tap()]); await next.waitForSelector('#ftl.ready', { timeout: 30000 });
+  };
+  await next.waitForSelector('.begin'); await wait(500); published = JSON.stringify({ built: '2099-01-01T00:00:00.000Z' });
+  await next.locator('.begin').tap(); await load('first'); assert.equal(await purse(), 1234); await next.jump();
+  await next.locator('.begin').tap(); await next.waitForSelector('.arrows'); // the same page came up again: once is enough, so nobody is locked out
+  await next.evaluate(() => { window.shift.mission.progress = 0.99; }); const right = await next.evaluate(() => window.shift.active.stratagemId);
+  await next.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), right); await wait(200); await next.locator(`[data-id=${right}] .face`).tap();
+  await next.waitForFunction(() => window.shift.pickup, null, { timeout: 60000 }); await next.fetch(); await next.waitForSelector('.debrief', { timeout: 30000 }); await wait(400);
+  const now = await purse(); assert.ok(now > 1234); published = JSON.stringify({ built: '2099-02-01T00:00:00.000Z' });
+  await next.locator('.debrief .on').tap(); await load('later'); assert.equal(await purse(), now, 'the slips are gone');
+  await next.locator('#ftl-go').tap(); await next.waitForSelector('.card.debrief', { timeout: 30000 }); await next.route('**/version.json*', (r) => r.abort());
+  await next.locator('.debrief .on').tap(); await next.locator('.launch button').tap(); await next.waitForSelector('.arrows', { timeout: 30000 }); // no network
+  assert.deepEqual(next.errors.filter((e) => !/ERR_FAILED/.test(e)), []); published = mine; await next.context().close();
+  console.log(`ok  version ${w}x${h}: says which one it is, offers a newer one, the mission goes on in it, and before the next mission it comes first`);
 }
 
 // 4. Every layout: nothing cut off, nothing overlapping, thumbs-sized keys.
