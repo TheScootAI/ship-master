@@ -1,3 +1,5 @@
+import { onGround } from '../game/squad';
+import { Favorite, ON_SOLDIER } from './trooper';
 import * as T from 'three/webgpu';
 import { Fn, attribute, cameraPosition, float, mix, normalWorld, positionLocal, positionView, positionWorld, rand, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -103,6 +105,7 @@ export class Skies {
   private flecks: { mesh: T.Mesh; at: T.Vector3; v: T.Vector3; born: number }[] = [];
   private dust: { mesh: T.Mesh; a: number; far: number; size: number; at: number }[] = [];
   private squad: Person[] = [];
+  private favorite: Favorite;
   private legs = new T.Group();
   private beam: T.Mesh;
   private beamPower = uniform(1);
@@ -213,6 +216,7 @@ export class Skies {
     sun.position.copy(SUN).multiplyScalar(40);
     this.scene.add(sun);
     DIVERS.forEach((c) => { const p = soldier(c); low.add(p.body); this.squad.push(p); });
+    this.favorite = new Favorite(this.squad, ...ON_SOLDIER);
   }
 
   resize(aspect: number): void {
@@ -238,7 +242,7 @@ export class Skies {
   showEverything(): void { this.low.visible = this.high.visible = true; for (const q of [...this.peaks, ...this.sides]) q.mesh.visible = q.skirt.visible = true; for (const f of [...this.flecks, ...this.smoke]) f.mesh.visible = true; }
 
   update(run: FrankRun, still: boolean): void {
-    if (run !== this.run) { this.run = run; this.last = run.time; this.far = 0; this.shake = this.roll = this.swing = 0; this.hits = 0; for (const p of this.peaks) p.of = null; for (const f of [...this.flecks, ...this.smoke]) f.born = -9; }
+    if (run !== this.run) { this.run = run; this.favorite.wear(onGround(run.diver)); this.last = run.time; this.far = 0; this.shake = this.roll = this.swing = 0; this.hits = 0; for (const p of this.peaks) p.of = null; for (const f of [...this.flecks, ...this.smoke]) f.born = -9; }
     const dt = Math.max(0, Math.min(0.1, run.time - this.last)), t = run.time, land = run.phase === 'land', rush = run.phase === 'rush', q = t - run.since;
     this.last = t;
     sunward.value.copy(SUN);
@@ -480,8 +484,8 @@ export function soldier(color: number): Person {
   put(p.head, GEAR.visor, ball(0.112, 0, 0.115, -0.045, 0.98, 0.62, 1));
   put(p.head, GEAR.gold, slab(0.03, 0.012, 0.24, 0, 0.262, 0), slab(0.012, 0.05, 0.02, -0.07, 0.03, -0.135), slab(0.012, 0.05, 0.02, 0.07, 0.03, -0.135));
   const chest = p.head.parent!;
-  put(chest, GEAR.plate, slab(0.36, 0.26, 0.1, 0, 0.31, -0.14), slab(0.3, 0.12, 0.09, 0, 0.12, -0.13), ball(0.1, -0.25, 0.43, 0, 1.1, 0.8, 1.2), ball(0.1, 0.25, 0.43, 0, 1.1, 0.8, 1.2));
-  put(chest, GEAR.gold, slab(0.04, 0.2, 0.012, -0.1, 0.32, -0.194), slab(0.04, 0.2, 0.012, 0.1, 0.32, -0.194), slab(0.09, 0.02, 0.17, -0.27, 0.52, 0), slab(0.09, 0.02, 0.17, 0.27, 0.52, 0));
+  const steel = put(chest, GEAR.plate, slab(0.36, 0.26, 0.1, 0, 0.31, -0.14), slab(0.3, 0.12, 0.09, 0, 0.12, -0.13), ball(0.1, -0.25, 0.43, 0, 1.1, 0.8, 1.2), ball(0.1, 0.25, 0.43, 0, 1.1, 0.8, 1.2));
+  steel.userData.usual = true; put(chest, GEAR.gold, slab(0.04, 0.2, 0.012, -0.1, 0.32, -0.194), slab(0.04, 0.2, 0.012, 0.1, 0.32, -0.194), slab(0.09, 0.02, 0.17, -0.27, 0.52, 0), slab(0.09, 0.02, 0.17, 0.27, 0.52, 0)).userData.usual = true;
   const cloth = new T.PlaneGeometry(0.5, 1.02, 8, 10).translate(0, -0.51, 0), v = cloth.attributes.position;
   for (let i = 0; i < v.count; i++) { const y = -v.getY(i), x = v.getX(i); v.setXYZ(i, x * (0.8 + y * 0.42), -y, 0.035 * Math.sin(x * 24) * y + 0.2 * y * y); }
   cloth.computeVertexNormals();

@@ -13,7 +13,7 @@ page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
 page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|404|No available/.test(m.text()) && console.log(m.text().slice(0, 500)));
 await page.goto(process.env.URL ?? 'http://localhost:4602/tests/look.html');
 await page.waitForFunction(() => window.ready);
-const shots = await page.evaluate((s) => window.shoot(s), { w, h, ratio, strike, level, seed: +seed, steer: process.env.STEER ?? 'auto', after: !!process.env.AFTER, light: !!process.env.LIGHT, leave: !!process.env.LEAVE, only: process.env.ONLY, at: process.env.AT ? +process.env.AT : undefined, times: times.split(',').map(Number) });
+const shots = await page.evaluate((s) => window.shoot(s), { w, h, ratio, strike, level, seed: +seed, steer: process.env.STEER ?? 'auto', after: !!process.env.AFTER, light: !!process.env.LIGHT, leave: !!process.env.LEAVE, only: process.env.ONLY, who: process.env.WHO, at: process.env.AT ? +process.env.AT : undefined, times: times.split(',').map(Number) });
 mkdirSync('shots', { recursive: true });
 shots.forEach((s, i) => writeFileSync(`shots/${name}-${i}.png`, Buffer.from(s.split(',')[1], 'base64')));
 await browser.close();

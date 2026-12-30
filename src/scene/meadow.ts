@@ -8,6 +8,7 @@ import type { Confetti } from './cards';
 import type { Person } from './crew';
 import { mottle } from './daylight';
 import { finish } from './gear';
+import { Favorite, ON_CAPED } from './trooper';
 import { Crowd, caped, farWoods, grassField, ground, hill, ridge, turf, type Post } from './outdoors';
 import { smooth } from './planet';
 
@@ -38,6 +39,7 @@ const sky = (dir: T.Node<'vec3'>): T.Node<'vec3'> => {
 
 export class Meadow {
   readonly group = new T.Group();
+  readonly favorite: Favorite;
   private squad: { who: Person; x: number; z: number; turn: number; id: number }[] = [];
   private lit = uniform(0);
   private bots = new Crowd(FACTORY, (at) => air(at), vec3(5, 2.3, 0.9), vec3(0.06, 0.05, 0.05), vec3(0.2, 0.28, 0.5), this.lit);
@@ -55,6 +57,7 @@ export class Meadow {
       const who = caped(id, this.wind); who.body.position.set(x, hill(x, z), z); who.body.rotation.y = turn; group.add(who.body);
       this.squad.push({ who, x, z, turn, id });
     });
+    this.favorite = new Favorite(this.squad.map((s) => s.who), ...ON_CAPED);
     group.add(this.bots.group);
 
     const ray = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }), q = uv(), off = q.x.sub(0.5).abs().mul(2);

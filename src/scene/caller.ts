@@ -7,12 +7,13 @@ import { reflections } from './contact';
 import { churn, noise } from './daylight';
 import { smooth } from './planet';
 import { DIVERS } from './skies';
+import { kodiak, kodiakChest, shawl } from './trooper';
 
 /** Capes, in the order of the squad. */
 const CAPES = [...DIVERS, 0xe08a2c, 0xe35fa0];
 const HEAD = 0;
 
-interface Bust { body: T.Group; head: T.Group; brows: T.Group[] }
+interface Bust { body: T.Group; head: T.Group; brows: T.Group[]; /** How high the brows are when nothing is the matter. */ level: number }
 const steel = new T.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.42, metalness: 0.45 }), dark = new T.MeshStandardMaterial({ color: 0x1c1f23, roughness: 0.7 }), gold = new T.MeshStandardMaterial({ color: 0xe0a91c, roughness: 0.45, metalness: 0.2 });
 /** The sky and a fire, mirrored in the visor. */
 const visor = new T.MeshBasicNodeMaterial();
@@ -48,7 +49,15 @@ function bust(color: number): Bust {
     const fold = put(body, cape, new T.CylinderGeometry(0.03, 0.045, 0.24, 16).rotateZ(Math.PI / 2 - s * 0.22), s * 0.15, -0.215, 0.075); fold.scale.z = 1.3;
   }
   body.add(head);
-  return { body, head, brows };
+  return { body, head, brows, level: 0.052 };
+}
+/** Axeboy wears the Kodiak, all of it. The helmet's peak does not move, so what tells you how it is going is two lids under it, over the red. */
+function axeboy(color: number): Bust {
+  const body = new T.Group(), head = new T.Group(), one: Bust = { body, head, brows: [], level: 0.03 }, top = kodiak(), chest = new T.Group();
+  chest.add(kodiakChest(true), shawl(color)); chest.rotation.y = Math.PI; chest.scale.setScalar(1.038); chest.position.y = -0.655; body.add(chest, head);
+  top.rotation.y = Math.PI; top.scale.setScalar(1.1); top.position.y = -0.175; head.add(top);
+  one.brows = [-1, 1].map((s) => { const b = new T.Group(), lid = new T.Mesh(new RoundedBoxGeometry(0.1, 0.03, 0.012, 2, 0.004), dark); lid.position.x = s * 0.048; b.add(lid); b.position.set(s * 0.002, 0.03, -0.147); b.rotation.y = -s * 0.3; head.add(b); return b; });
+  return one;
 }
 
 /** A diver on a video call, from the middle of a battle: the helmet, right up against the camera. */
@@ -57,7 +66,7 @@ export class Caller {
   readonly camera = new T.PerspectiveCamera(37, 0.86, 0.05, 20);
   /** 0 to 1 for how far the picture has opened. */
   open = 0;
-  private divers = CAPES.map(bust);
+  private divers = CAPES.map((c, i) => (SQUAD[i] === 'Axeboy' ? axeboy(c) : bust(c)));
   private flash = new T.PointLight(0xffa040, 0, 9, 1.2);
   private bang = uniform(0);
 
@@ -91,13 +100,13 @@ export class Caller {
     if (!call) return;
     const who = SQUAD.indexOf(call.diver), air = t - call.onAt, k = still ? 0.25 : 1;
     this.divers.forEach((d, i) => { d.body.visible = i === who; });
-    const { body, head, brows } = this.divers[who];
+    const { body, head, brows, level } = this.divers[who];
     // Looking around for that shuttle, then at you, and then very close at you.
     const near = smooth(-0.15, 0.15, air), shocked = call.caught ? smooth(0.12, 0.35, air) : 0, fine = call.answered && !call.caught ? 1 : 0;
     const about = (1 - near) * Math.sin((t - call.ringAt) * 4.2 + who);
     head.rotation.set((1 - near) * 0.1 + fine * Math.sin(Math.max(0, air) * 9) * 0.13 * Math.exp(-Math.max(0, air) * 1.2), about * 0.65 * k + shocked * Math.sin(air * 15) * 0.2 * k, shocked * 0.12);
     // Worried while it rings; flat when all is well; and then this.
-    const mood = (1 - near) * 0.24 - shocked * 0.4 - 0.05; brows.forEach((b, i) => { b.rotation.z = (i ? -1 : 1) * mood; b.position.y = 0.052 + (1 - near) * 0.012 - shocked * 0.012; });
+    const mood = (1 - near) * 0.24 - shocked * 0.4 - 0.05; brows.forEach((b, i) => { b.rotation.z = (i ? -1 : 1) * mood; b.position.y = level + (1 - near) * 0.012 - shocked * 0.012; });
     body.position.set(about * 0.03, Math.sin(t * 7) * 0.006 * k, -shocked * 0.2);
     const bang = Math.exp(-((t * 1.3 + who * 0.37) % 1) * 7);
     this.flash.intensity = bang * 6; this.bang.value = bang * k;
