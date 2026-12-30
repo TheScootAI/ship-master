@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { GEAR, LIGHT, MISSION, MISSION_LEVELS, MISSION_PAY, SHARED, SQUAD, TOP_LEVEL, ambushes, type DifficultyId } from '../src/game/config';
+import { FAVORITES, GEAR, LIGHT, MISSION, MISSION_LEVELS, MISSION_PAY, SHARED, SQUAD, TOP_LEVEL, ambushes, type DifficultyId } from '../src/game/config';
 import { FLEETS, Game, type GameEvent } from '../src/game/game';
 import { LIFT, LiftRun } from '../src/game/lift';
 import { GOALS, GOAL_IDS, Mission, asLevel, match, type Orders } from '../src/game/mission';
 import { SHOP, kitOf } from '../src/game/shop';
 import { STRATAGEMS, byId } from '../src/game/stratagems';
+import { muster } from '../src/game/squad';
 import { pickUp } from './drive';
 
 const ROUND = STRATAGEMS.length - FLEETS.flat().length + FLEETS.length - 2; // all that can come up once, without Eagle Rearm, which is not in every round, and the replacements come as needed
@@ -142,8 +143,8 @@ describe('a mission in a shift', () => {
   it('works through the same calls as ever, with the replacements in between', () => {
     const g = new Game('standard', 11, orders), asked: string[] = [];
     for (let i = 0; i < 90; i++) { asked.push(g.active.stratagemId); answer(g, i % 5 ? 0.8 : 0.05); g.mission.progress = Math.min(g.mission.progress, 0.5); g.drops = []; }
-    const round = asked.filter((id) => id !== 'reinforce' && id !== 'rearm').slice(0, ROUND);
-    expect(new Set(round).size).toBe(ROUND);
+    const round = asked.filter((id) => id !== 'reinforce' && id !== 'rearm').slice(0, ROUND - 2); // Almo and Ballgame68 stayed at home, so nobody asks for the 380 or an FRV
+    expect(new Set(round).size).toBe(ROUND - 2); for (const id of ['barrage380', 'frv', 'supplyfrv', 'incinerator']) expect(asked).not.toContain(id);
   });
   it('then nobody asks for anything, the last pod lands, they send a code, and Frank goes when you call', () => {
     const g = new Game('standard', 5, orders), said: GameEvent[] = [];
@@ -272,6 +273,39 @@ describe('the calls of one mission', () => {
       for (let i = 0; i < 3; i++) { calls.push(g.active.stratagemId); g.advance(0.25); g.advance(0.25); g.advance(0.25); answer(g, 0.8); g.mission.progress = 0.1; g.mission.down = null; g.drops = []; g = Game.resume(JSON.parse(JSON.stringify(g.keep())), seed + 1000); }
       const seen = calls.filter((id) => id !== 'reinforce'); expect(new Set(seen).size, `${calls}`).toBe(seen.length);
     }
+  });
+});
+
+describe('favorites', () => {
+  const who = (squad: string[], kit?: string[], fresh?: string[]) => {
+    const out: [string, string][] = [];
+    for (let seed = 0; seed < 25; seed++) {
+      let g = new Game('standard', seed, { ...orders, squad, level: 5, kit, fresh });
+      for (let i = 0; i < 60; i++) {
+        out.push([g.active.stratagemId, g.active.diver]); answer(g, i % 3 ? 0.8 : 0.05); g.mission.progress = Math.min(g.mission.progress, 0.3); g.drops = [];
+        if (i % 7 === 6) g = Game.resume(JSON.parse(JSON.stringify(g.keep())), seed * 100 + i); // and when the page starts over
+      }
+    }
+    return out.filter(([id]) => id in FAVORITES);
+  };
+  it('the 380 is always asked for by Almo, cluster bombs by UncleBob and the FRVs by Ballgame68, also when they were just down', () => {
+    const calls = who(['Ballgame68', 'UncleBob', 'Axeboy', 'Almo']); for (const id of Object.keys(FAVORITES)) expect(calls.filter(([q]) => q === id).length, id).toBeGreaterThan(5);
+    for (const [id, diver] of calls) expect(diver).toBe(FAVORITES[id]);
+  });
+  it('nobody else asks for them when they are not there', () => {
+    const rest = ['Fibi', 'Firo-Argent', 'Axeboy']; // three, and one who loves something else
+    expect(who([...rest, 'Ballgame68']).every(([id]) => FAVORITES[id] === 'Ballgame68')).toBe(true);
+    expect(who([...rest, 'Ballgame68'], kitOf(['cluster', 'barrage380']), ['cluster'])).toEqual([]);
+    expect(who(['Fibi', 'Firo-Argent', 'Axeboy', 'UncleBob'], kitOf(['cluster', 'barrage380'])).every(([id]) => id === 'cluster')).toBe(true);
+  });
+  it('whoever loves something new comes along', () => {
+    expect(muster(FOUR, ['eat'])).toEqual(FOUR); expect(muster(FOUR, ['cluster'])).toEqual(FOUR);
+    expect(muster(FOUR, ['barrage380', 'cluster'])).toEqual(['Fibi', 'Axeboy', 'Almo', 'UncleBob']);
+    expect(muster(['Fibi', 'Axeboy', 'Firo-Argent', 'Ballgame68'], ['barrage380', 'cluster'])).toEqual(['Fibi', 'Axeboy', 'UncleBob', 'Almo']);
+    expect(muster(['Fibi', 'Axeboy', 'Firo-Argent', 'UncleBob'], ['frv', 'barrage380', 'cluster'])).toEqual(['Fibi', 'Almo', 'Ballgame68', 'UncleBob']);
+  });
+  it('they play it on the Codes screen too', () => {
+    for (const [id, diver] of Object.entries(FAVORITES)) for (let seed = 0; seed < 5; seed++) { const g = new Game('standard', seed, orders); g.practice(id); expect((g.run as unknown as { diver: string }).diver).toBe(diver); }
   });
 });
 

@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// Add one of loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
 // hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, catch, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, and after that of catch: mortar or emsmortar.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
@@ -17,7 +17,7 @@ const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 // Drawing in 3D without a graphics chip is slow, and starves the real flicks the touch part times.
 // These parts run on the plain background, which also checks the game plays without 3D. The rest draw it all.
-const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'shop', 'colors'].includes(process.argv[2]);
+const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'loan', 'shop', 'colors'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -2711,6 +2711,50 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
 }
 
 // 3m. The shop: what is shut stays shut, what you buy is paid for once, comes along on the next mission, is asked for first, and is still yours when the page is opened again.
+// 3l. What the ship lends: on the second mission one that nobody can buy yet, marked as free, asked for once, gone again after it, and the next one announced.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('loan') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h, true, plain, null, { slips: 0, mission: 2, open: 2, owned: ['eat'], done: 1 }), name = `${shots}loan-${w}x${h}`;
+  const cut = (sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => { const b = e.getBoundingClientRect(); return (b.left < -0.5 || b.right > innerWidth + 0.5 || b.top < -0.5 || b.bottom > innerHeight + 0.5 || e.scrollWidth > e.clientWidth + 1) && e.className + e.textContent; }).filter(Boolean), sel);
+  await wait(600);
+  assert.match(await page.locator('.sheet .loan').innerText(), /Free for one mission\s*M-102 Gunner FRV/);
+  assert.deepEqual(await cut('.sheet .card, .loan, .loan span, .aside button, .begin'), []);
+  await page.screenshot({ path: `${name}-menu.png` });
+  for (const [mission, id, then] of [[2, 'frv', /Incinerator FRV/], [3, 'incinerator', /Orbital Laser/], [4, 'laser', /free try is over\s*Buy your own from level 6/]]) {
+    if (mission === 2) await page.locator('.begin').tap();
+    else { await page.locator('.debrief .on').tap(); await page.locator('.launch button').tap(); }
+    await page.waitForFunction((id) => document.querySelector('.arrows') && window.shift.mission.loan === id && !window.shift.mission.progress && !document.querySelector('.launch'), id, { timeout: 20000 });
+    assert.equal(await page.locator('.tile .new').filter({ hasText: 'Free' }).count(), 1); assert.equal(await page.locator(`[data-id=${id}] .new`).innerText(), 'Free');
+    const asked = [];
+    if (mission === 2) { await page.reload(); await page.waitForSelector('#ftl.ready', { timeout: 30000 }); await page.locator('#ftl-go').tap(); await page.locator('.sheet.paused .go').tap({ timeout: 20000 }); await page.waitForSelector('.arrows'); } // before they have asked for it
+    for (let i = 0; i < 30 && !(await page.locator('.debrief').count()); i++) {
+      await page.waitForFunction(() => document.querySelector('.debrief') || (!document.querySelector('.crashed') && document.querySelector('.arrows') && !window.shift.homeward) || window.shift.pickup, null, { timeout: 30000 });
+      if (await page.evaluate(() => !!window.shift.pickup)) { await page.fetch(); await page.waitForSelector('.debrief', { timeout: 30000 }); break; }
+      if (await page.locator('.debrief').count()) break;
+      const now = await page.evaluate(() => window.shift.active.stratagemId); asked.push(now);
+      await page.evaluate((i) => { document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }); }, now); await wait(160);
+      if (now === id) {
+        if (id !== 'laser') assert.equal(await page.locator('.chip .who').innerText(), 'Ballgame68'); // he loves the horn
+        for (const a of await page.code()) await page.locator(`.key.${a}`).tap();
+        assert.match(await page.locator('.decoded span').innerText(), /A free try\./); assert.deepEqual(await cut('.decoded span, .decoded strong'), []);
+        await page.screenshot({ path: `${name}-${id}.png` });
+      }
+      await page.locator(`[data-id=${now}] .face`).tap(); await wait(200);
+    }
+    assert.equal(asked.filter((q) => q === id).length, 1, `mission ${mission}: ${asked}`);
+    await wait(500);
+    assert.match(await page.locator('.debrief .loan').innerText(), then);
+    assert.deepEqual(await cut('.card.debrief, .debrief .loan, .debrief .loan span, .debrief .on, .debrief .to-shop'), []);
+    await page.screenshot({ path: `${name}-after${mission}.png` });
+  }
+  await page.locator('.debrief .on').tap(); await page.locator('.launch button').tap();
+  await page.waitForFunction(() => document.querySelector('.arrows') && !window.shift.mission.loan && !window.shift.mission.progress && !document.querySelector('.launch'), null, { timeout: 20000 });
+  assert.equal(await page.locator('[data-id=frv], [data-id=incinerator], [data-id=laser]').count(), 0, 'a loan stays on the rack');
+  assert.deepEqual((await page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')))).owned, ['eat']);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  loan ${w}x${h}: two FRVs and the laser, each free for one mission, asked for once, and gone after it`);
+  await page.context().close();
+}
+
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, true, plain, null, { slips: 0, mission: 1, open: 1, owned: [] }), name = `${shots}shop-${w}x${h}`;
   const cut = (sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => { const b = e.getBoundingClientRect(); return (b.left < -0.5 || b.right > innerWidth + 0.5 || b.top < -0.5 || b.bottom > innerHeight + 0.5 || e.scrollWidth > e.clientWidth + 1) && `${e.className || e.tagName}: ${e.textContent.slice(0, 40)}`; }).filter(Boolean), sel);
@@ -2726,7 +2770,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   assert.equal(await page.locator('.buy').count(), 0, 'for sale without a slip');
   await page.screenshot({ path: `${name}-poor.png` });
   await page.locator('.shop .go').tap();
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, slips: 5000, open: 2, mission: 2 })); });
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, slips: 5000, open: 2, mission: 2, done: 9 })); });
   await page.reload(); await page.jump();
   await page.screenshot({ path: `${name}-rich.png` });
   assert.equal(await page.locator('[data-shop] i').innerText(), 'New', 'no word of what is for sale now');

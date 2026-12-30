@@ -64,10 +64,11 @@ import { ConfettiView } from './ConfettiView';
 import { partied } from './confetti';
 import { DropView } from './DropView';
 import { GOALS, GOAL_IDS, asLevel, type GoalId, type Orders } from '../game/mission';
-import { LANDING, draw, land } from '../game/squad';
-import { SHOP, asOwned, forSale, kitOf, offer, paceOf } from '../game/shop';
+import { LANDING, draw, land, muster } from '../game/squad';
+import { SHOP, asOwned, forSale, kitOf, loanFor, offer, paceOf } from '../game/shop';
 import { Debrief } from './Debrief';
 import { LevelPick } from './LevelPick';
+import { Loan } from './Loan';
 import { Lesson, learned, lessonOf, taughtBefore } from './Lesson';
 import { Shop } from './Shop';
 import { LiftView } from './LiftView';
@@ -83,13 +84,13 @@ const KEYBOARD: Record<string, Arrow> = {
   w: 'up', s: 'down', a: 'left', d: 'right',
 };
 
-interface Saved { /** The pace of the mini-games on the Codes screen. Missions have their own. */ level: DifficultyId; mute: boolean; best: Partial<Record<DifficultyId, number>>; /** Requisition slips, earned and not spent. */ slips: number; /** How many there have been of each diver. */ copies: Record<string, number>; /** Which ship this is by now. */ ships: number; /** The level of the next mission, and the highest one that is open. */ mission: number; open: number; /** Bought with slips. */ owned: string[]; /** Of those, what nobody has asked for yet, so that they do first. */ unused: string[]; /** What was for sale the last time you looked. */ seen: string[]; /** How many of the first calls came with a lesson. */ taught: number }
+interface Saved { /** The pace of the mini-games on the Codes screen. Missions have their own. */ level: DifficultyId; mute: boolean; best: Partial<Record<DifficultyId, number>>; /** Requisition slips, earned and not spent. */ slips: number; /** How many there have been of each diver. */ copies: Record<string, number>; /** Which ship this is by now. */ ships: number; /** The level of the next mission, and the highest one that is open. */ mission: number; open: number; /** Bought with slips. */ owned: string[]; /** Of those, what nobody has asked for yet, so that they do first. */ unused: string[]; /** What was for sale the last time you looked. */ seen: string[]; /** How many of the first calls came with a lesson. */ taught: number; /** Missions that you finished. */ done: number }
 function load(): Saved {
-  const fresh: Saved = { level: 'standard', mute: false, best: {}, slips: 0, copies: {}, ships: 1, mission: 1, open: 1, owned: [], unused: [], seen: [], taught: 0 };
+  const fresh: Saved = { level: 'standard', mute: false, best: {}, slips: 0, copies: {}, ships: 1, mission: 1, open: 1, owned: [], unused: [], seen: [], taught: 0, done: 0 };
   try {
     const kept = JSON.parse(localStorage.getItem('ship-master') ?? '{}'), s = { ...fresh, ...kept, taught: taughtBefore(kept) };
     const open = asLevel(s.open);
-    return s.level in DIFFICULTIES && Number.isFinite(s.slips) ? { ...s, open, mission: Math.min(open, asLevel(s.mission)), owned: asOwned(s.owned), unused: asOwned(s.unused).filter((id) => asOwned(s.owned).includes(id)), seen: asOwned(s.seen) } : fresh;
+    return s.level in DIFFICULTIES && Number.isFinite(s.slips) ? { ...s, open, mission: Math.min(open, asLevel(s.mission)), owned: asOwned(s.owned), unused: asOwned(s.unused).filter((id) => asOwned(s.owned).includes(id)), seen: asOwned(s.seen), done: Number.isInteger(kept.done) ? kept.done : open - 1 } : fresh; // before they were counted, every new level was at least one
   } catch { return fresh; }
 }
 
@@ -120,7 +121,12 @@ const underway = (g: Game) => g.stats.calls > 0 || g.active.workSeconds > 0;
 /** The next thing to do down there: never the same as the last time. */
 const nextGoal = (last?: GoalId): GoalId => { const from = GOAL_IDS.filter((g) => g !== last); return from[Math.floor(Math.random() * from.length)]; };
 /** What the four in the pods are going down for. */
-let orders: Orders = (({ mission, owned, unused }) => ({ goal: nextGoal(), squad: LANDING.map((d) => d.name), level: mission, kit: kitOf(owned), fresh: unused }))(load());
+/** What they can ask for from now on: first of all whatever you have just bought, and what the ship lends you. */
+const outfitOf = ({ owned, unused, done }: Saved): Pick<Orders, 'kit' | 'fresh' | 'loan'> => { const loan = loanFor(done + 1, owned); return { kit: kitOf(loan ? [...owned, loan] : owned), fresh: unused, loan }; };
+/** What they are going to ask for early, so the ones who love it have to be there. */
+const firsts = ({ owned, unused, done }: Saved): string[] => [loanFor(done + 1, owned) ?? '', ...unused];
+let orders: Orders = ((s) => ({ goal: nextGoal(), squad: muster(LANDING.map((d) => d.name), firsts(s)), level: s.mission, ...outfitOf(s) }))(load());
+land(orders.squad); // before the drop shows them
 const newGame = (pace: DifficultyId = paceOf(orders.level!), all = orders) => new Game(pace, Math.floor(Math.random() * 2 ** 32), all);
 
 export function App() {
@@ -200,11 +206,10 @@ export function App() {
     const down = setTimeout(() => { setTrip('done'); setSheet(null); announce('landed'); }, FALLING * 1000);
     return () => clearTimeout(down);
   }, [trip]);
-  /** What they can ask for from now on, and first of all whatever you have just bought. */
-  const outfit = () => ({ kit: kitOf(saved.owned), fresh: saved.unused });
+  const outfit = () => outfitOf(saved), lent = loanFor(saved.done + 1, saved.owned);
   /** Everyone is back on board. The next four get their orders. */
   const next = () => {
-    orders = { goal: nextGoal(game.mission.goal.id), squad: draw(), level: saved.mission, ...outfit() };
+    orders = { goal: nextGoal(game.mission.goal.id), squad: muster(draw(), firsts(saved)), level: saved.mission, ...outfit() };
     land(orders.squad);
     game.deploy(orders, paceOf(saved.mission));
     keepShift(game);
@@ -244,7 +249,7 @@ export function App() {
       if (e === 'run-done' && practice.current) setSheet(from.current);
       else if ((e === 'run-done' || e === 'lift-home') && game.debrief) { // one more level opens for whoever finished the highest one
         const { reward, level } = game.mission;
-        setSaved((s) => { const open = Math.max(s.open, Math.min(TOP_LEVEL, level + 1)); return { ...s, slips: s.slips + reward, open, mission: open > s.open ? open : level }; });
+        setSaved((s) => { const open = Math.max(s.open, Math.min(TOP_LEVEL, level + 1)); return { ...s, done: s.done + 1, slips: s.slips + reward, open, mission: open > s.open ? open : level }; });
         setSheet('debrief');
       }
       if (e !== 'landed' && e !== 'dead-key') setFlash((f) => ({ kind: e, n: f.n + 1 }));
@@ -474,7 +479,7 @@ export function App() {
   /** The mission that the menu would start now. It is made before you start it, so that the place for its first call can be built. */
   const planned = useRef<{ key: string; game: Game } | null>(null);
   const plan = (): Game => {
-    const all = { ...orders, level: saved.mission, ...outfit() }, key = JSON.stringify(all);
+    const all = { ...orders, squad: muster(orders.squad, firsts(saved)), level: saved.mission, ...outfit() }, key = JSON.stringify(all);
     if (planned.current?.key !== key) planned.current = { key, game: newGame(paceOf(saved.mission), all) };
     return planned.current.game;
   };
@@ -483,7 +488,8 @@ export function App() {
     practice.current = false; waiting.current = null;
     const g = plan();
     planned.current = null;
-    orders = { ...orders, level: saved.mission, ...outfit() };
+    orders = { ...orders, squad: muster(orders.squad, firsts(saved)), level: saved.mission, ...outfit() }; // whoever loves what you have just bought comes along
+    land(orders.squad);
     keepShift(g); setRecovered(false);
     setGame(g);
     setSlip(null);
@@ -610,7 +616,7 @@ export function App() {
             {iconFor(decoded) && <img src={iconFor(decoded)} alt="" />}
             <div>
               <strong>{decoded.name}</strong>
-              <span>{help === 'light-tile' ? 'Tap the lit tile in the rack.' : 'Find it in the rack and tap it.'}</span>
+              <span>{game.mission.loan === decoded.id ? `A free try. ${help === 'light-tile' ? 'Tap the lit tile.' : 'Tap it in the rack.'}` : help === 'light-tile' ? 'Tap the lit tile in the rack.' : 'Find it in the rack and tap it.'}</span>
             </div>
           </div>
         ) : (
@@ -625,7 +631,7 @@ export function App() {
         )}
       </section>
 
-      <Rack ref={rack} bring={lesson === 'find'} kit={game.mission.kit} news={saved.unused} litId={help === 'light-tile' && !game.homeward && !game.pickup ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
+      <Rack ref={rack} bring={lesson === 'find'} kit={game.mission.kit} news={saved.unused} loan={game.mission.loan} litId={help === 'light-tile' && !game.homeward && !game.pickup ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
 
       <Pad onArrow={arrow} next={lesson === 'enter' ? byId.get(active.stratagemId)!.code[active.entered.length] : undefined} dimmed={game.pickup ? game.pickup.phase !== 'code' : !!decoded || game.errorLeft > 0 || game.homeward} />
       {game.pickup && trip === 'done' && <Hotline pickup={game.pickup} onCall={() => game.callFrank()} />}
@@ -685,7 +691,7 @@ export function App() {
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
         <div className={`sheet ${sheet}${ftl && sheet === 'start' && !opened.current ? ' landing' : ''}`} role="dialog" aria-modal="true" aria-label={sheet === 'codes' ? 'Codes' : sheet === 'shop' ? 'Stratagems' : sheet === 'debrief' ? 'Mission done' : 'Ship Master'}>
-          {sheet === 'debrief' ? <Debrief game={game} purse={saved.slips} level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} news={news} complete={Object.keys(SHOP).every((id) => offer(id, saved.owned, saved.open, saved.slips) === 'owned')} onShop={openShop} onNext={next} /> : sheet === 'shop' ? (
+          {sheet === 'debrief' ? <Debrief game={game} loan={lent} purse={saved.slips} level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} news={news} complete={Object.keys(SHOP).every((id) => offer(id, saved.owned, saved.open, saved.slips) === 'owned')} onShop={openShop} onNext={next} /> : sheet === 'shop' ? (
             <Shop slips={purse} owned={saved.owned} open={saved.open} game={practice.current ? game : null} played={practice.current ? played.current : null} canPlay={!!stage}
               back={shift ? 'Done' : 'Back to the menu'} onBack={leaveCodes} onTry={rehearse} onBuy={buy} />
           ) : sheet === 'codes' ? (
@@ -702,6 +708,7 @@ export function App() {
               {practice.current && sheet === 'paused' ? <button type="button" className="level quit" onClick={quit}><b>{from.current === 'shop' ? 'Back to the stratagems' : 'Back to the codes'}</b></button> : <>
                 {sheet !== 'start' && <h3>Or start another mission</h3>}
                 <LevelPick level={saved.mission} open={saved.open} onLevel={(mission) => setSaved((s) => ({ ...s, mission }))} />
+                {sheet === 'start' && lent && <Loan id={lent} />}
                 <button type="button" className={sheet === 'start' ? 'go begin' : 'level begin'} onClick={() => (sheet === 'paused' && game.mission.progress > 0 && !sure ? setSure(true) : begin())}><b>{sheet === 'start' ? 'Man your console' : sure ? 'Tap again to give this one up' : `Leave, and start level ${saved.mission}`}</b></button>
               </>}
               {sheet === 'start' && <div className="aside">

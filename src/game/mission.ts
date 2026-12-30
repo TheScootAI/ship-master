@@ -18,7 +18,7 @@ export const GOALS: Record<GoalId, Goal> = {
 export const GOAL_IDS = Object.keys(GOALS) as GoalId[];
 
 /** What a mission is about, and who goes. */
-export interface Orders { goal: GoalId; squad: string[]; /** 1 to 10, the tougher the higher. */ level?: number; /** What the divers can ask for. Everything there is, unless it says so. */ kit?: readonly string[]; /** Brand new, so they ask for it first. */ fresh?: readonly string[] }
+export interface Orders { goal: GoalId; squad: string[]; /** 1 to 10, the tougher the higher. */ level?: number; /** What the divers can ask for. Everything there is, unless it says so. */ kit?: readonly string[]; /** Brand new, so they ask for it first. */ fresh?: readonly string[]; /** Lent for this mission. It is in the kit, and they ask for it once. */ loan?: string }
 
 /** Why somebody is down: the wrong thing came, it hit them, it came too late or in pieces, it was too light for these bots, or they were just there. */
 export type Fall = 'hit' | 'poor' | 'light' | 'ambush';
@@ -33,7 +33,7 @@ export interface Deed { diver: string; sent: string; /** How much it helped. */ 
 /** What the last call did for the squad. */
 export interface Move { n: number; from: number; to: number; /** The step that it finished. */ step: number | null; /** It was not much of a match for them. */ light: boolean; down: string | null; why: Fall | null; back: string | null }
 
-export interface KeptMission { goal: GoalId; squad: string[]; kit?: readonly string[]; progress: number; down: string | null; deeds: Deed[]; sent: number; earned: number; killed?: number; wrong?: number; flown: boolean; home: boolean; level?: number; reward?: number; traps?: number[] }
+export interface KeptMission { goal: GoalId; squad: string[]; kit?: readonly string[]; loan?: string; progress: number; down: string | null; deeds: Deed[]; sent: number; earned: number; killed?: number; wrong?: number; flown: boolean; home: boolean; level?: number; reward?: number; traps?: number[] }
 
 const stepAt = (progress: number): number => Math.min(2, Math.floor(progress * 3 + 1e-9));
 
@@ -45,6 +45,7 @@ export class Mission {
   readonly goal: Goal;
   readonly squad: readonly string[];
   readonly kit: readonly string[] | undefined;
+  readonly loan: string | undefined;
   readonly level: number;
   /** How far they are, 0 to 1. */
   progress = 0;
@@ -73,6 +74,7 @@ export class Mission {
     this.goal = GOALS[orders.goal];
     this.squad = orders.squad;
     this.kit = orders.kit;
+    this.loan = orders.loan;
     this.rng = new Rng(seed ^ 0x3155);
     this.level = asLevel(orders.level);
     this.traps = ambushes(this.level).flatMap((often, i) => (this.rng.next() < often ? [i + 1] : [])); // on some missions the bots never get that far
@@ -124,10 +126,10 @@ export class Mission {
 
   private other(diver: string): string { const rest = this.squad.filter((d) => d !== diver); return rest[this.rng.int(rest.length)]; }
 
-  keep(): KeptMission { const { goal, squad, kit, progress, down, deeds, sent, earned, killed, wrong, flown, home, level, reward, traps } = this; return { goal: goal.id, squad: [...squad], ...(kit && { kit: [...kit] }), progress, down, deeds: deeds.map((d) => ({ ...d })), sent, earned, killed, wrong, flown, home, level, reward, traps: [...traps] }; }
+  keep(): KeptMission { const { goal, squad, kit, loan, progress, down, deeds, sent, earned, killed, wrong, flown, home, level, reward, traps } = this; return { goal: goal.id, squad: [...squad], ...(kit && { kit: [...kit] }), ...(loan && { loan }), progress, down, deeds: deeds.map((d) => ({ ...d })), sent, earned, killed, wrong, flown, home, level, reward, traps: [...traps] }; }
 
   static resume(kept: KeptMission, seed: number): Mission {
-    const { goal, squad, kit, level, ...rest } = kept;
-    return Object.assign(new Mission({ goal, squad: [...squad], kit, level }, seed), rest);
+    const { goal, squad, kit, loan, level, ...rest } = kept;
+    return Object.assign(new Mission({ goal, squad: [...squad], kit, loan, level }, seed), rest);
   }
 }

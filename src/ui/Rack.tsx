@@ -14,6 +14,8 @@ interface Props {
   kit?: readonly string[];
   /** Bought, and not asked for yet. */
   news?: readonly string[];
+  /** Lent for this mission. */
+  loan?: string;
   stamp: { id: string; correct: boolean; n: number } | null;
   onLock: (id: string) => void;
 }
@@ -22,7 +24,7 @@ interface Props {
 const SPINNING = 0.35;
 
 /** A native sideways scroller. The middle tile is the one that fires. */
-export function Rack({ ref, litId, bring, kit, news, stamp, onLock }: Props) {
+export function Rack({ ref, litId, bring, kit, news, loan, stamp, onLock }: Props) {
   const owned = useMemo(() => (kit ? STRATAGEMS.filter((s) => kit.includes(s.id)) : STRATAGEMS), [kit]);
   const strip = useRef<HTMLDivElement>(null);
   const scroll = useRef({ left: 0, at: 0, speed: 0 });
@@ -95,7 +97,7 @@ export function Rack({ ref, litId, bring, kit, news, stamp, onLock }: Props) {
             <button key={mark ? `${s.id}-${stamp!.n}` : s.id} type="button" data-id={s.id}
               className={`tile ${colorOf(s)}${i === center ? ' center' : ''}${litId === s.id ? ' lit' : ''}${mark}`}
               onClick={(e) => { if (e.detail === 0) pick(s.id); /* screen readers and switch controls */ }}>
-              <span className="face">{icon ? <img src={icon} alt="" draggable={false} /> : <b>{initials(s)}</b>}{news?.includes(s.id) && <i className="new">New</i>}</span>
+              <span className="face">{icon ? <img src={icon} alt="" draggable={false} /> : <b>{initials(s)}</b>}{loan === s.id ? <i className="new">Free</i> : news?.includes(s.id) && <i className="new">New</i>}</span>
               <span className="name">{s.name.replace(/^(Orbital|EAT-17|MG-43|A\/MG-43|B-1|FX-12) /, '')}</span>
             </button>
           );

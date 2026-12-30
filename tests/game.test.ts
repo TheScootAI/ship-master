@@ -248,7 +248,7 @@ describe('pods', () => {
     expect([...who].sort()).toEqual(['Almo', 'Ballgame68']);
     const g = endless('recruit', 3, ['Axeboy', 'Fibi', 'UncleBob', 'Almo']); // nobody for the gun, so it waits, as long as there is anything else to ask for
     g.miniGames = false;
-    for (let i = 0; i < ROUND - 1; i++) { expect(['bastion', 'maelstrom']).not.toContain(g.active.stratagemId); finish(g); }
+    for (let i = 0; i < ROUND - 2; i++) { /* no FRV either, without Ballgame68 */ expect(['bastion', 'maelstrom']).not.toContain(g.active.stratagemId); finish(g); }
   });
   it('gives every supply a pod, and no strike, nothing a Pelican carries and nothing for the Eagle', () => {
     for (const s of STRATAGEMS.filter((q) => q.id !== 'rearm')) expect(!!s.pod).toBe(s.beam === 'blue' && !(s.minigame in MAKES));

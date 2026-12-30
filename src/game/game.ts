@@ -1,4 +1,4 @@
-import { COPIES, DIFFICULTIES, EAGLES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind } from './config';
+import { COPIES, DIFFICULTIES, EAGLES, FAVORITES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind } from './config';
 import { ClusterRun } from './cluster';
 import { CatchRun, type CatchEvent, type CatchResult } from './catch';
 import { CartRun, type CartEvent } from './cart';
@@ -285,7 +285,8 @@ export class Game {
     game.spent = [...kept.spent ?? []];
     game.active.stratagemId = kept.call.stratagemId;
     game.missing();
-    if (game.mission.squad.includes(kept.call.diver)) game.active.diver = kept.call.diver; // from before there were missions, it can be someone who did not go
+    const who = FAVORITES[kept.call.stratagemId] ?? kept.call.diver;
+    if (game.mission.squad.includes(who)) game.active.diver = who; // from before there were missions, it can be someone who did not go
     return game;
   }
 
@@ -426,7 +427,7 @@ export class Game {
   /** Play the mini-game of one stratagem on its own, outside a call. What it readies goes nowhere. */
   practice(stratagemId: string): void {
     ground(this.mission.squad);
-    Game.MINIGAMES[byId.get(stratagemId)!.minigame](this, this.active.diver, 0, stratagemId);
+    Game.MINIGAMES[byId.get(stratagemId)!.minigame](this, FAVORITES[stratagemId] ?? this.active.diver, 0, stratagemId);
     this.changed('switch');
   }
 
@@ -919,10 +920,11 @@ export class Game {
    * With a small rack that cannot be helped, and then it is what they asked for longest ago.
    */
   private nextCall(): string {
-    const { kit, level, squad, deeds } = this.mission;
-    const all = STRATAGEMS.map((s) => s.id).filter((id) => !kit || (id !== 'reinforce' && kit.includes(id))); // with a kit nobody goes missing just because it is the turn of that tile
+    const { kit, loan, level, squad, deeds } = this.mission, fan = (id: string) => !FAVORITES[id] || squad.includes(FAVORITES[id]); // without the one who loves it nobody asks for it
     const asked = kit ? [...deeds.map((d) => d.sent), ...(this.lastPick?.correct ? [this.lastPick.pickedId] : []), ...this.requests.map((r) => r.stratagemId)] : []; // the last one is not among their deeds until its mini-game is over
-    const isNew = (id: string) => !asked.includes(id);
+    if (loan && !asked.includes(loan) && (asked.length || !this.bag.length)) { this.bag = this.bag.filter((id) => id !== loan); return loan; } // early, so that you see it on every mission, but after the first thing that you bought
+    const all = STRATAGEMS.map((s) => s.id).filter((id) => !kit || (id !== 'reinforce' && kit.includes(id) && (id !== loan || !asked.includes(id)))).filter(fan); // with a kit nobody goes missing just because it is the turn of that tile, and what is lent comes once
+    const isNew = (id: string) => fan(id) && !asked.includes(id);
     if (!this.bag.some(isNew) && !(kit && this.dealt)) { this.dealt = true; this.rearms = this.round % REARM_SKIPS > 0; this.bag = this.deal(all); }
     // Almo drives a tank and Ballgame68 has the gun, so it stays in the hangar until both of them are down there, if there is anything else.
     const first = (list: string[]) => list.find((id) => (MAKES[id as keyof typeof MAKES]?.crew ?? []).every((d) => squad.includes(d))) ?? list[0], rest = all.filter((id) => id !== 'rearm' || this.rearms);
@@ -938,8 +940,8 @@ export class Game {
     const taken = new Set(this.requests.map((r) => r.diver));
     const stratagemId = this.nextCall(), free = this.mission.squad.filter((d) => !taken.has(d) && d !== this.mission.down);
     const crew = stratagemId in MAKES ? MAKES[stratagemId as keyof typeof MAKES].crew : undefined, keen = free.filter((d) => crew?.includes(d)); // a tank is for the two who love them
-    const divers = keen.length ? keen : free;
-    const diver = divers[this.rng.int(divers.length)];
+    const divers = keen.length ? keen : free, any = divers[this.rng.int(divers.length)];
+    const diver = FAVORITES[stratagemId] ?? any; // if that one is down, this call is for after the replacement
     // Keep beams apart so they stay readable.
     let x = 0.5;
     for (let i = 0; i < 12; i++) {

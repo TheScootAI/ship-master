@@ -44,6 +44,8 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
 
 /** The divers on the surface. Squad size is however many names are here (keep it above SHARED.calls). */
 export const SQUAD = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Argent', 'Fibi'];
+/** Everybody's favorites: nobody else ever asks for one of these. Whoever has just bought one, or gets it lent, has that diver in the squad (`muster` in squad.ts). */
+export const FAVORITES: Readonly<Record<string, string>> = { barrage380: 'Almo', cluster: 'UncleBob', frv: 'Ballgame68', supplyfrv: 'Ballgame68', incinerator: 'Ballgame68' };
 
 /** How many of each diver there have been, before you came along. */
 export const COPIES: Record<string, number> = { Axeboy: 112, Almo: 23, UncleBob: 47, Ballgame68: 67, 'Firo-Argent': 6, Fibi: 31 };
