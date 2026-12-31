@@ -2811,50 +2811,45 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('frank') && (!
   await page.context().close();
 }
 
-// 3j2. Frank at the oil: a thumb down pumps, lifted the pressure falls, a drag brings the ship back over the pipe, and there is a talk about samples.
+// 3j2. Frank at the oil: a tap goes through what is said, then one button does it all, and halfway there is a talk about samples.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('oil') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}oil-${w}x${h}`;
   await page.play('oil'); await page.fetch();
-  await page.waitForFunction(() => window.oil?.phase === 'fly' && getComputedStyle(document.querySelector('.bench.oil')).opacity === '1', null, { timeout: 60000 });
-  // Without a graphics chip the page is slower than the clock, so somebody plays it by hand up to the moments that matter. The rules are in tests/oil.test.ts.
+  await page.waitForFunction(() => window.oil?.line === 'oil-far' && getComputedStyle(document.querySelector('.bench.oil')).opacity === '1' && window.oil.time > 0.5, null, { timeout: 60000 });
+  // Without a graphics chip the page is slower than the clock: the lines wait until they are tapped away here, and the pump is worked by hand up to the moments that matter. The rules are in tests/oil.test.ts.
   await page.evaluate(() => {
+    const o = window.oil; o.story.lines = o.story.lines.map(([e]) => [e, 1e9]); const tell = o.tell.bind(o); o.tell = (l) => tell(l.map(([e]) => [e, 1e9]));
     window.on = (what) => {
-      const o = window.oil, done = { ring: () => o.call && !o.onAir, air: () => o.onAir && o.time > o.call.onAt + 1, wind: () => o.straight < 0.4 && !o.call, count: () => o.counted, burst: () => o.loose && o.time > o.burstAt + 0.7, spent: () => !o.loose, home: () => o.phase === 'land' && o.time > o.since + 2.6 }[what];
-      for (let i = 0; i < 60 * 80 && !done(); i++) {
-        o.hold(what === 'burst' || (!o.call && !o.loose && o.pressure < (o.held ? o.red - 0.04 : o.green + 0.06)));
-        if (what !== 'wind' && o.held) o.steer(o.hand - Math.sign(o.x) * 0.1);
-        o.step();
-      }
+      const done = { ask: () => o.line === 'oil-ask', burst: () => o.loose && o.time > o.burstAt + 0.7, spent: () => !o.loose, home: () => o.phase === 'land' && o.time > o.since + 2.6 }[what];
+      for (let i = 0; i < 60 * 80 && !done(); i++) { if (!o.story) o.hold(what === 'burst' || (!o.loose && o.pressure < (o.held ? o.red - 0.1 : o.green + 0.06))); o.step(); }
       const ok = done(); o.hold(false); return ok;
     };
   });
-  const until = (what) => page.evaluate((what) => window.on(what), what), state = () => page.evaluate(() => { const { pumping, pressure, hand, x, straight } = window.oil; return { pumping, pressure, hand, x, straight }; });
-  const shot = async (what) => { await wait(350); await page.screenshot({ path: `${name}-${what}.png` }); };
+  const until = (what) => page.evaluate((what) => window.on(what), what), state = () => page.evaluate(() => { const { pumping, pressure, line, clock } = window.oil; return { pumping, pressure, line, clock }; });
+  const shot = async (what) => { await wait(500); await page.screenshot({ path: `${name}-${what}.png` }); };
+  const tap = async () => { await page.touch('touchStart', [[w / 2, h * 0.9]]); await page.touch('touchEnd', []); };
   const fits = () => page.evaluate(() => {
-    const box = (s) => document.querySelector(`.bench.oil ${s}`).getBoundingClientRect(), pump = box('.pump'), news = box('.news'), top = box('.top'), sum = box('.samples');
-    return [pump.bottom > innerHeight && 'gauge off the screen', pump.right > innerWidth && 'gauge too wide', news.bottom > pump.top && 'news over the gauge', news.top < top.bottom && 'news over the clock', news.height > 60 && 'news too tall', sum.width && sum.right > innerWidth && 'samples off the screen', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
+    const at = (q) => document.querySelector(q)?.getBoundingClientRect(), news = at('.oil .news'), top = at('.oil .top'), button = at('.oil .press'), job = at('.oil .job'), sum = at('.oil .samples'), said = at('.console > .caption'), more = at('.oil .go-on'), telling = !!window.oil.story;
+    return [button.bottom > innerHeight && 'button off the screen', button.right > innerWidth && 'button too wide', job.height && job.top < news.bottom && 'the job over the news', news.top < top.bottom && 'news over the clock', news.height > 60 && 'news too tall', sum.width && sum.right > innerWidth && 'samples off the screen',
+      telling && said && (said.bottom > more.top + 2 || said.top < news.bottom) && 'the words do not fit', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
   });
-  assert.deepEqual(await fits(), []);
-  assert.ok(await until('ring'), 'somebody calls'); await shot('ring');
-  assert.ok(await until('air'), 'and is on the screen'); await shot('air');
-  await page.evaluate(() => { while (window.oil.call) window.oil.step(); });
-  const before = await state();
-  await page.touch('touchStart', [[w / 2, h * 0.7]]);
-  assert.equal((await state()).pumping, true, 'a thumb down pumps');
-  await page.waitForFunction((p) => window.oil.pressure > p + 0.1, before.pressure);
+  const listen = async (lines) => { for (const [i, line] of lines.entries()) { await page.waitForFunction((l) => window.oil.line === l, line); if (line !== 'oil-far') { await wait(700); assert.deepEqual(await fits(), [], line); } await shot(line.slice(4)); await page.waitForFunction(() => window.oil.time > window.oil.story.since + 0.4); await tap(); if (i === lines.length - 1) await page.waitForFunction(() => !window.oil.story); } };
+  await listen(['oil-far', 'oil-call', 'oil-answer']);
+  await shot('job'); assert.deepEqual(await fits(), []);
+  assert.match(await page.locator('.oil .job').innerText(), /pump out the oil/i);
+  const button = page.locator('.oil .press'), words = (re) => page.waitForFunction((r) => new RegExp(r).test(document.querySelector('.oil .press').textContent), re.source);
+  assert.equal(await button.innerText(), 'Hold to pump'); assert.equal((await state()).pressure, 0);
+  const box = await button.boundingBox();
+  await page.touch('touchStart', [[box.x + box.width / 2, box.y + box.height / 2]]);
+  assert.equal((await state()).pumping, true, 'a thumb on the button pumps');
+  await words(/Let go!/); await shot('letgo');
   await page.touch('touchEnd', []);
   assert.equal((await state()).pumping, false, 'lifted, he stops');
-  await shot('pump');
-  assert.ok(await until('wind'), 'the wind blows him off the pipe'); await shot('wind');
-  const off = await state();
-  await page.touch('touchStart', [[w / 2, h * 0.7]]);
-  await page.touch('touchMove', [[w / 2 - Math.sign(off.x) * 50, h * 0.7]]);
-  const back = await state();
-  assert.ok(Math.abs(back.hand) < Math.abs(off.hand), `a drag goes back over the pipe, not from ${off.hand} to ${back.hand}`);
-  await page.touch('touchEnd', []);
-  assert.ok(await until('count'), 'they say how many samples there are'); await shot('samples');
+  await words(/Good|Hold again/); assert.equal(await page.locator('.oil .job').isVisible(), false, 'who has done it needs no lesson');
+  assert.ok(await until('ask'), 'after one tank they ask about samples');
+  await listen(['oil-ask', 'oil-count', 'oil-rescue', 'oil-knew', 'oil-hurry']);
   assert.match(await page.locator('.bench.oil .samples').innerText(), /^\d+ samples$/i);
-  assert.deepEqual(await fits(), []);
+  await shot('again'); assert.deepEqual(await fits(), []);
   assert.ok(await until('burst'), 'too much on the hose, and it bursts'); await shot('burst');
   await page.locator('.bench.oil .top button').click();
   await page.locator('.go').click();
@@ -2864,7 +2859,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('oil') && (!pr
   await page.waitForSelector('.bench.oil .verdict', { timeout: 60000 });
   await shot('end');
   const verdict = await page.locator('.bench.oil .verdict').innerText();
-  assert.match(verdict, /samples \d+/i);
+  assert.match(verdict, /samples: \d+/i);
   await page.evaluate(() => { window.seen = true; });
   await page.locator('.last-run').waitFor({ timeout: 60000 });
   await page.screenshot({ path: `${name}-sheet.png` });

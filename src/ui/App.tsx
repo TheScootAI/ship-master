@@ -347,7 +347,7 @@ export function App() {
       if (game.lift) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { if (game.lift.ready) game.lift.salute(); else game.lift.hurry(); } } else if (e.key === 'Escape') setSheet('paused'); return; }
       if (game.frank) { // held down, he flies
         if (dir === 'left' || dir === 'right') { e.preventDefault(); held.add(dir); steer(); }
-        else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); space = true; game.frank.hold(true); }
+        else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); space = true; if (!e.repeat) game.frank.hold(true); }
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }

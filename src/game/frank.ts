@@ -3,7 +3,7 @@ import { onGround } from './squad';
 import { Rng } from './rng';
 
 export type FrankEvent = 'frank-off' | 'frank-list' | 'frank-grab' | 'frank-back' | 'chore' | 'chore-done' | 'ring' | 'call-on' | 'call-ok' | 'call-caught' | 'peak-near' | 'peak-past' | 'peak-hit' | 'list-done' | 'time-up' | 'touchdown' | 'ramp' | 'frank-verdict'
-  | 'oil-call' | 'oil-answer' | 'tank-empty' | 'oil-ask' | 'oil-count' | 'oil-rescue' | 'oil-knew' | 'oil-hurry' | 'gust' | 'hose-red' | 'hose-burst' | 'hose-back';
+  | 'oil-far' | 'oil-call' | 'oil-answer' | 'tank-empty' | 'oil-ask' | 'oil-count' | 'oil-rescue' | 'oil-knew' | 'oil-hurry' | 'hose-red' | 'hose-burst' | 'hose-back';
 export type Chore = 'tea' | 'view' | 'fish' | 'song' | 'nap';
 
 /** The room to fly in, from the middle to each side, and half of the Pelican, in meters. */
@@ -12,8 +12,8 @@ export const SKY_LANE = 7, PELICAN_HALF = 1.7;
 export const CRUISE = 46;
 
 export interface Peak { at: number; x: number; half: number; seenAt: number; hit: boolean; /** Which of the shapes it has. */ shape: number }
-export interface Call { ringAt: number; onAt: number; offAt: number; diver: string; caught: Chore | 'oil' | null; answered: boolean }
-export interface FlightResult { diver: string; level: DifficultyId; done: Chore[]; list: Chore[]; dents: number; caught: (Chore | 'oil')[]; /** What the clock said when he landed. Infinity where nobody was counting down. */ left: number; /** How long the squad stood there, in the same seconds as the clock. */ waited: number; /** 0 to 1, where 1 is about as good as it gets. */ score: number; /** Only of the oil run: how much of it he got, 0 to 1, how often the hose burst, and what the squad had with it. */ oil?: { got: number; bursts: number; samples: number } }
+export interface Call { ringAt: number; onAt: number; offAt: number; diver: string; caught: Chore | null; answered: boolean }
+export interface FlightResult { diver: string; level: DifficultyId; done: Chore[]; list: Chore[]; dents: number; caught: Chore[]; /** What the clock said when he landed. Infinity where nobody was counting down. */ left: number; /** How long the squad stood there, in the same seconds as the clock. */ waited: number; /** 0 to 1, where 1 is about as good as it gets. */ score: number; /** Only of the oil run: how much of it he got, 0 to 1, how often the hose burst, and what the squad had with it. */ oil?: { got: number; bursts: number; samples: number } }
 
 /** The three minutes go by a good deal faster than real ones. */
 const FAST = EXTRACT_CLOCK / FLIGHT.standard.seconds;
@@ -21,14 +21,14 @@ const FAST = EXTRACT_CLOCK / FLIGHT.standard.seconds;
 export type Doing = Chore | 'oil';
 /** What a skilled player has left on the clock. */
 const PAR: Record<DifficultyId, number> = { recruit: 1, standard: 80, veteran: 65 };
-export const LEAVES = 4.2; // he looks like he means it for this long, which is one call on the radio
+const LEAVES = 4.2; // he looks like he means it for this long, which is one call on the radio
 const GRAB = 0.16; // from whatever he is holding to the stick
 const SWAP = 0.55; // from one thing on the list to the next
-export const TALK = 1.7; // how long a diver looks at him
+const TALK = 1.7; // how long a diver looks at him
 const RUSH = 2.6; // how long the trip takes when he feels like it
 const LANDING = 6.4, RAMP = 1.1;
-export const SHOCK = 1.9; // after a bump or an awkward call, before he has it all picked up again
-export const SWERVE = 9; // meters a second, at most
+const SHOCK = 1.9; // after a bump or an awkward call, before he has it all picked up again
+const SWERVE = 9; // meters a second, at most
 
 /**
  * Why an empty Pelican takes three minutes: Frank has a list, and will not land
@@ -50,7 +50,7 @@ export class FrankRun {
   peaks: Peak[] = [];
   calls: Call[] = [];
   dents = 0;
-  caught: Doing[] = [];
+  caught: Chore[] = [];
   /** When he last took the stick or let go of it, and when he was last shaken. */
   turnedAt = -9; hitAt = -9; caughtAt = -9; doneAt = -9;
   /** When this phase began. */
@@ -62,8 +62,10 @@ export class FrankRun {
   protected held = false;
   protected doneBy = 0;
   protected rng: Rng;
-  protected divers: string[] = [];
-  protected next = LEAVES + 2.4; // when the next interruption begins
+  private divers: string[] = [];
+  /** When the flying starts. */
+  protected leaves = LEAVES;
+  private next = LEAVES + 2.4; // when the next interruption begins
   private kinds: ('peak' | 'call')[] = [];
   protected events: FrankEvent[] = [];
   private readonly rules;
@@ -80,13 +82,13 @@ export class FrankRun {
   get seconds(): number { return this.rules.seconds; }
   get timed(): boolean { return this.seconds !== Infinity; }
   /** How long the squad has been standing there. */
-  get waited(): number { return Math.max(0, (this.phase === 'fly' || this.phase === 'leave' ? this.time : this.doneBy) - LEAVES) * this.fast; }
+  get waited(): number { return Math.max(0, (this.phase === 'fly' || this.phase === 'leave' ? this.time : this.doneBy) - this.leaves) * this.fast; }
   protected get fast(): number { return FAST; }
   /** What the clock says: three minutes, going by quicker than they should. */
   get clock(): number {
     if (!this.timed) return Infinity;
     if (this.phase === 'leave') return EXTRACT_CLOCK;
-    if (this.phase === 'fly') return Math.max(0, EXTRACT_CLOCK * (1 - (this.time - LEAVES) / this.seconds));
+    if (this.phase === 'fly') return Math.max(0, EXTRACT_CLOCK * (1 - (this.time - this.leaves) / this.seconds));
     return this.left;
   }
   /** Which one he is at, or the length of the list once he is through. */
@@ -138,7 +140,7 @@ export class FrankRun {
     this.time += dt;
     const passed = (t: number) => was < t && this.time >= t;
     if (passed(0.7)) this.events.push('frank-off');
-    if (this.phase === 'leave' && this.time >= LEAVES) { this.enter('fly'); this.turnedAt = this.time; this.hand = this.x; this.events.push('frank-list', 'chore'); }
+    if (this.phase === 'leave' && this.time >= this.leaves) { this.enter('fly'); this.turnedAt = this.time; this.hand = this.x; this.events.push('frank-list', 'chore'); }
     if (this.phase === 'fly') this.fly(dt, passed);
     else if (this.phase === 'rush' && this.time >= this.since + RUSH) { this.enter('land'); this.events.push('touchdown'); }
     else if (this.phase === 'land') {
@@ -198,7 +200,7 @@ export class FrankRun {
       if (this.chore) this.progress[this.at] = 0;
       this.events.push('peak-hit');
     }
-    if (this.time >= LEAVES + this.seconds) { this.left = 0; this.finish('time-up'); }
+    if (this.time >= this.leaves + this.seconds) { this.left = 0; this.finish('time-up'); }
   }
 
   /** He is through his list, or out of time. Either way it is suddenly possible to go fast. */

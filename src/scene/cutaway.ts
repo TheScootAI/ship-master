@@ -9,7 +9,7 @@ import { Skies } from './skies';
 /** How much of the picture the sky keeps once the cabin camera is on. */
 const SEAM = 0.37;
 /** On the oil run there is more to see outside. */
-const OIL_SEAM = 0.47;
+const OIL_SEAM = 0.44;
 
 /** Frank's flight: the Pelican from outside on top, and what he is doing in there underneath. */
 export class Cutaway {
@@ -48,7 +48,7 @@ export class Cutaway {
 
   update(run: FrankRun, still: boolean): void {
     // The cabin camera comes on while he still looks like a professional.
-    const k = smooth(0.95, 1.5, run.time);
+    const k = run instanceof OilRun ? smooth(0, 0.55, run.time - run.opensAt) : smooth(0.95, 1.5, run.time);
     this.rest = run instanceof OilRun ? OIL_SEAM : SEAM;
     this.seam = 1 - (1 - this.rest) * (still ? Math.round(k) : k);
     this.skies.update(run, still); this.cabin.update(run, still); this.caller.update(run, still);
