@@ -169,7 +169,10 @@ export function App() {
   const [trip, setTrip] = useState<'away' | 'jumping' | 'ready' | 'dropping' | 'falling' | 'home' | 'done'>(ftl ? 'away' : 'done');
   const clip = useRef<{ time: number } | null>(null);
   const [landed, setLanded] = useState(false);
-  const running = sheet === null;
+  const [tilted, setTilted] = useState(!!window.tilted?.matches); // a phone on its side: the game waits, under #turn-back
+  useEffect(() => { const q = window.tilted, turn = () => setTilted(!!q?.matches); q?.addEventListener('change', turn); return () => q?.removeEventListener('change', turn); }, []);
+  useEffect(() => { if (tilted && sheet === null) setSheet('paused'); }, [tilted, sheet]); // also when a squad lands meanwhile. Upright again, a tap goes on
+  const running = sheet === null && !tilted;
   /** The first of two taps to leave a mission that has got somewhere. */
   const [sure, setSure] = useState(false);
   useEffect(() => setSure(false), [sheet]);
@@ -297,7 +300,7 @@ export function App() {
   useEffect(() => { game.copies = { ...game.copies, ...saved.copies }; }, [game, saved.copies]); // a shift that waited too: nobody gets the same number twice
 
   useEffect(() => {
-    const shape = () => { game.wide = innerWidth > innerHeight; };
+    const shape = () => { if (!window.tilted?.matches) game.wide = innerWidth > innerHeight; };
     shape();
     addEventListener('resize', shape);
     return () => removeEventListener('resize', shape);
@@ -535,7 +538,7 @@ export function App() {
   starts.current = { begin, next };
   const rehearse = (id: string) => {
     const g = newGame(saved.level);
-    g.wide = innerWidth > innerHeight;
+    g.wide = innerWidth > innerHeight && !window.tilted?.matches;
     playOne(g, id);
     from.current = sheet === 'shop' ? 'shop' : 'codes';
     if (!practice.current) waiting.current = shift;
