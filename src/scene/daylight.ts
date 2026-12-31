@@ -88,9 +88,11 @@ export const hazeOver = Fn(() => {
   return vec4(air(toEye().negate()), float(1).sub(d.mul(haze).mul(d.div(d.add(330))).mul(low).negate().exp()));
 });
 
+/** Which way north is, for whoever stays in the middle while the world turns around them: cosine and sine. */
+export const north = uniform(new T.Vector2(1, 0));
 /** Broken cloud, lit from the side. `dir` is the way you look. */
 export const sky = Fn(([dir]: [Vec3]) => {
-  const up = dir.y.max(0), sheet = dir.xz.div(up.add(0.16)), drift = time.mul(0.0012);
+  const up = dir.y.max(0), sheet = vec2(dir.x.mul(north.x).sub(dir.z.mul(north.y)), dir.x.mul(north.y).add(dir.z.mul(north.x))).div(up.add(0.16)), drift = time.mul(0.0012);
   const big = texture(mottle, sheet.mul(0.052).add(drift)).r, small = texture(mottle, sheet.mul(0.19).add(drift.mul(1.7))).g;
   const thick = smoothstep(0.42, 0.68, big.mul(0.68).add(small.mul(0.32))).mul(smoothstep(0.015, 0.16, up));
   const lit = texture(mottle, sheet.mul(0.052).add(drift).add(sunward.xz.mul(0.012))).r.sub(big).mul(-5).add(0.6).clamp(0, 1);
