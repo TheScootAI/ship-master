@@ -1100,6 +1100,21 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'zero-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'zero-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'rifle-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    // The sewing machine: a needle through thick cloth, and a small motor behind it.
+    case 'sew-stitch': rush(2600 + step * 160, 900, 0, 0.022, 0.2); tone(150 + step * 12, 110, 0, 0.03, 'square', 0.07); return tone(1900 + 90 * Math.random(), 1700, 0.028, 0.012, 'triangle', 0.025);
+    case 'sew-wild': return tone(210, 165, 0, 0.16, 'sawtooth', 0.09);
+    case 'sew-pin': tone(1700, 3100, 0, 0.07, 'sine', 0.13); return tone(420, 300, 0.4, 0.06, 'sine', 0.2); // out, and into the cushion
+    case 'sew-pinned': return tone(500, 440, 0, 0.09, 'triangle', 0.14);
+    case 'sew-snap': clang(1250, 0, 0.2); tone(3400, 3200, 0.01, 0.5, 'sine', 0.08); rush(4200, 700, 0, 0.09, 0.5); tone(130, 46, 0.02, 0.35, 'sawtooth', 0.14); return [0.34, 0.45, 0.53].forEach((t) => tone(2700, 2600, t, 0.03, 'triangle', 0.05));
+    case 'sew-needle': clang(900, 0, 0.07); return tone(620, 930, 0.05, 0.08, 'triangle', 0.12);
+    case 'seam-done': rush(3800, 6200, 0.05, 0.05, 0.3); rush(6200, 3600, 0.16, 0.05, 0.3); return tone(330, 330, 0.1, 0.16, 'triangle', 0.08); // snip
+    case 'seam-clean': rush(3800, 6200, 0.05, 0.05, 0.3); rush(6200, 3600, 0.16, 0.05, 0.3); return [1, 1.25, 1.5].forEach((k, i) => tone(392 * k * 2 ** (step / 6), 392 * k * 2 ** (step / 6), 0.12 + i * 0.07, 0.24, 'triangle', 0.13));
+    case 'patch-on': rush(500, 90, 0, 0.13, 0.7); return tone(95, 60, 0, 0.1, 'sine', 0.35);
+    case 'sew-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'sew-late': [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12)); return [0.6, 0.95, 1.3].forEach((t) => rush(900, 4200, t, 0.22, 0.4)); // and then the tape
+    case 'flag-up': rush(200, 900, 0, 0.7, 0.5); rush(700, 250, 0.7, 0.5, 0.3); return [[392, 0], [392, 0.22], [523, 0.36], [659, 0.7], [784, 0.95]].forEach(([f, t]) => tone(f, f, t + 0.25, t === 0.95 ? 0.7 : 0.26, 'sawtooth', 0.05)); // a bugle
+    case 'sew-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    case 'flag-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'pump-on': rush(300, 2400, 0, 0.3, 0.4); clang(260, 0, 0.1); return tone(70, 118, 0, 0.35, 'sawtooth', 0.09);
     case 'pump-off': clang(210, 0, 0.12); return rush(1800, 260, 0, 0.16, 0.28);
     case 'pump-glug': { const f = 150 + step * 24; rush(900 + step * 130, 600 + step * 90, 0, 0.17, 0.2); return tone(f, f * 1.55, 0, 0.09, 'sine', 0.2); } // the fuller, the higher, like any bottle

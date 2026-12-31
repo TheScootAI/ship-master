@@ -34,6 +34,8 @@ The guns of the E/MG-101, the E/GL-21 and the E/AT-12 (`src/scene/emplacement.ts
 
 `portable-hellbomb.svg` is the wiki's own icon of the [B-100 Portable Hellbomb](https://helldivers.wiki.gg/wiki/B-100_Portable_Hellbomb), traced by Dogo314. The bomb (`src/scene/nuke.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. Its moods, and the trip through the hall, are our own idea.
 
+`one-true-flag.svg` is the wiki's icon of the [CQC-1 One True Flag](https://helldivers.wiki.gg/wiki/CQC-1_One_True_Flag), traced by Dogo314. The emblem on the flag (`src/textures/flag-emblem.webp`) is made from the picture of the flag on that page, and its pole (`src/scene/sewingroom.ts`) is our own model, shaped after it. Their design is by Arrowhead Game Studios. The sewing machine is our own idea.
+
 `sterilizer.svg` is the wiki's icon of the [TX-41 Sterilizer](https://helldivers.wiki.gg/wiki/TX-41_Sterilizer), traced by Dogo314. The gun and its canisters (`src/scene/canisters.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios.
 
 `maxigun.svg` is the wiki's icon of the [M-1000 Maxigun](https://helldivers.wiki.gg/wiki/M-1000_Maxigun), traced by Dogo314. The gun and its backpack (`src/scene/gunbench.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios. The bench, the crayons and the rest of the lunch are our own idea.

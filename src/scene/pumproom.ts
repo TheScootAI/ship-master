@@ -14,15 +14,18 @@ import { smooth } from './planet';
 import { Bits } from './range';
 
 // Where the Cremator gets its fuel. One meter is one unit, the floor is at zero. The two tanks of its backpack stand in front, on
-// a lift, open at the top; the hose hangs from a rail over them. Behind them a few steps lead up to a long corridor, and
+// a bench on a lift, open at the top; the hose hangs from a rail over them. Behind them a few steps lead up to a long corridor, and
 // down that comes General Brasch.
 
-const FROM = 9.6, EYE = 3.35, FIT = { half: 1.42, low: -0.32, high: 3.42 };
+const FROM = 8, EYE = 2.95, FIT = { half: 1.14, low: 0, high: 2.8 };
 const TANK = { x: 0.5, y: 0.26, r: 0.4, open: 0.62 };
 /** Up the outside of a tank: radius and height over its foot. */
 const HULL: [number, number][] = [[0, 0], [0.26, 0.005], [0.35, 0.04], [0.392, 0.11], [0.4, 0.17], [0.4, 1.04], [0.392, 1.12], [0.362, 1.2], [0.3, 1.275], [0.22, 1.325], [0.15, 1.345], [0.14, 1.36], [0.14, 1.46]];
+/** The backpack is drawn at `K` of the sizes in here and stands on a bench, so that it is as big as something on a back. */
+const K = 0.52, BENCH = 0.9, HOLE = 0.66, up = (y: number) => BENCH + K * (y - 0.12), AT = TANK.x * K, MOUTH = up(TANK.y + 1.46), LID = MOUTH + 0.26 * K;
 const LOW = 0.05, HIGH = 1.12, NECK = 1.46;
-const WALL = -1.55, STEP = 0.5, STOPS = -0.92, DOOR = { half: 0.72, high: 2.45 }, END = -21, RAIL = 3.3, SPOUT = 1.98;
+const WALL = -1.55, STEP = 0.5, STOPS = -0.92, DOOR = { half: 0.72, high: 2.45 }, END = -21, RAIL = 3.16, SPOUT = up(1.98);
+const CREW = { x: -0.86, z: -0.3 };
 const PUDDLE = { x: 0.12, z: 0.86 };
 const DARK: Coat = { hex: 0x23272a, rough: 0.48, metal: 0.45, worn: 0.3 }, GRAY: Coat = { hex: 0x8d9495, rough: 0.46, metal: 0.3, worn: 0.4 }, RED: Coat = { hex: 0xb82a1c, rough: 0.42, metal: 0.15, worn: 0.5 }, YELLOW: Coat = { hex: 0xe0b21c, rough: 0.5, metal: 0.15 }, STEEL: Coat = { hex: 0x98a1a4, rough: 0.3, metal: 0.85 };
 /** How high something is that fills a tank up to here, over its foot. */
@@ -42,7 +45,7 @@ export class PumpRoom {
   clear = { top: 74, bottom: 110 };
   private size = { w: 1, h: 1 };
   private coat = coating(false);
-  private kit = new T.Group(); private vats: Vat[] = [];
+  private kit = new T.Group(); private pack = new T.Group(); private vats: Vat[] = [];
   private hose = new T.Group(); private valve = uniform(0); private stream: T.Mesh; private runs = uniform(0);
   private wheel = new T.Group(); private mop = new T.Group();
   private wet = uniform(0);
@@ -65,12 +68,12 @@ export class PumpRoom {
     scene.add(key, key.target, cold, this.flash, this.lamp, this.tip);
     this.buildRoom();
     for (let i = 0; i < 2; i++) this.vats.push(this.makeTank(i));
-    this.makeRack(); scene.add(this.kit);
-    this.stream = this.makeHose(); this.makePool(); this.floorFire = [this.flames(1.7, 0.85, PUDDLE.x, 0, PUDDLE.z - 0.1, this.scene, 1), this.flames(1.3, 0.6, PUDDLE.x + 0.05, 0, PUDDLE.z + 0.14, this.scene, 7)]; this.tankFire = [0, 1].map((i) => this.flames(0.56, 1.6, 0, NECK - 0.05, 0.03, this.vats[i].group, 3 + i * 4)); this.makeWheel(); this.makeMop();
+    this.makeRack(); this.pack.scale.setScalar(K); this.pack.position.y = up(0); this.kit.add(this.pack); scene.add(this.kit);
+    this.stream = this.makeHose(); this.makePool(); this.floorFire = [this.flames(1.7, 0.85, PUDDLE.x, 0, PUDDLE.z - 0.1, this.scene, 1), this.flames(1.3, 0.6, PUDDLE.x + 0.05, 0, PUDDLE.z + 0.14, this.scene, 7)]; this.tankFire = [0, 1].map((i) => this.flames(0.85, 2.5, 0, NECK - 0.05, 0.03, this.vats[i].group, 3 + i * 4)); this.makeWheel(); this.makeMop();
 
     const one = (i: number, hair: number, tash: boolean): One => { const person = new Person(i, i === 2), face = new Face(hair, tash, i % 4, 1.2), body = new T.Group(); person.head.add(face.group); body.rotation.order = 'YXZ'; body.add(person.body); scene.add(body); return { body, person, face }; };
     this.pumper = one(3, 0x8a4a1c, false); this.mopper = one(2, 0x17120f, true);
-    this.pumper.body.position.set(-1.12, 0, -0.98); scene.add(this.general.body);
+    this.pumper.body.position.set(CREW.x, 0, CREW.z); scene.add(this.general.body);
     const drop = (hex: [number, number, number]) => new T.MeshBasicMaterial({ color: new T.Color(...hex) });
     this.drops = new Bits(new T.SphereGeometry(0.016, 8, 6), drop([0.95, 0.42, 0.05]), 40, () => {});
     this.suds = new Bits(new T.SphereGeometry(0.02, 10, 7).scale(1, 0.75, 1), new T.MeshStandardMaterial({ color: 0xf3dfae, roughness: 0.6 }), 60, (o, b) => o.scale.multiplyScalar(Math.max(0, 1 - (b.age / b.life) ** 3)));
@@ -118,35 +121,40 @@ export class PumpRoom {
     const cap = new T.Group(), c = new Batch(), C = (g: T.BufferGeometry) => g.translate(0, 0, 0.17);
     c.add({ hex: 0x565d61, rough: 0.42, metal: 0.4, worn: 0.4 }, C(drum([[0, 0.255], [0.05, 0.255], [0.055, 0.235], [0.12, 0.225], [0.143, 0.2], [0.146, 0.03], [0.16, 0.02], [0.16, 0], [0, 0]], 36)), block(0, 0.02, 0, 0.09, 0.05, 0.1, 0.01)); c.add(YELLOW, C(drum([[0.147, 0.045], [0.153, 0.05], [0.153, 0.075], [0.147, 0.08]], 36))); c.add(STEEL, C(drum([[0, 0.272], [0.034, 0.27], [0.036, 0.25]], 20)), rod([-0.06, 0, 0], [0.06, 0, 0], 0.017, 10));
     this.add(c, cap); cap.position.set(0, NECK + 0.012, -0.17); group.add(cap);
-    group.position.set(i ? TANK.x : -TANK.x, TANK.y, 0); this.kit.add(group);
+    group.position.set(i ? TANK.x : -TANK.x, TANK.y, 0); this.pack.add(group);
     return { group, cap, fuel, foam, boil, lid, froth, head, blob };
   }
 
   /** What the tanks stand on, and what makes two tanks a backpack: a frame, a gauge between them, and the small tank below. */
   private makeRack(): void {
-    const b = new Batch();
-    b.add({ hex: 0x39434a, tile: 'tread', rough: 0.5, metal: 0.45, scale: 0.4 }, block(0, 0.06, 0.04, 2.0, 0.12, 1.02, 0.015)); b.add({ ...YELLOW, tile: 'hazard', scale: 0.22 }, block(0, 0.06, 0.555, 2.0, 0.09, 0.02, 0.004));
+    const b = new Batch(), l = new Batch(), wide = 2 * HOLE - 0.12;
+    // The lift, and the bench on it.
+    l.add({ hex: 0x39434a, tile: 'tread', rough: 0.5, metal: 0.45, scale: 0.4 }, block(0, 0.05, 0.04, wide, 0.1, 1.02, 0.015)); l.add({ ...YELLOW, tile: 'hazard', scale: 0.22 }, block(0, 0.05, 0.555, wide, 0.075, 0.02, 0.004), block(0, BENCH - 0.035, 0.262, 1.0, 0.05, 0.012, 0.003));
+    l.add({ hex: 0x4d575c, tile: 'tread', rough: 0.5, metal: 0.45, scale: 0.3 }, block(0, BENCH - 0.035, 0, 1.02, 0.07, 0.52, 0.012)); l.add(GRAY, block(0, 0.46, 0, 0.56, 0.74, 0.3, 0.02)); l.add(DARK, block(0, 0.12, 0, 0.7, 0.06, 0.42, 0.012), block(0, 0.81, 0, 0.7, 0.06, 0.4, 0.012), ...[-1, 1].map((s) => block(s * 0.3, 0.46, 0, 0.05, 0.7, 0.34, 0.01)));
+    l.add(STEEL, rod([0, 0, 0], [0, -5, 0], 0.16, 24), ...[-1, 1].map((s) => rod([s * 0.44, 0.1, 0.12], [s * 0.44, BENCH - 0.06, 0.12], 0.022, 12))); this.add(l, this.kit);
+    // What makes it a backpack: padded straps, one on each side.
+    b.add({ hex: 0x6a5a3c, tile: 'cloth', rough: 0.9, metal: 0, scale: 0.12 }, ...[-1, 1].map((s) => bend([[s * 0.3, 1.3, -0.3], [s * 0.82, 1.34, -0.32], [s * 1.16, 1.0, -0.26], [s * 1.12, 0.5, -0.2], [s * 0.88, 0.2, -0.24], [s * 0.4, 0.22, -0.32]], 0.05, 8, 40))); b.add(STEEL, ...[-1, 1].map((s) => block(s * 1.14, 0.62, -0.215, 0.14, 0.1, 0.12, 0.01)));
     for (const s of [-1, 1]) b.add(DARK, drum([[0.3, 0.12], [0.3, 0.2], [0.27, 0.27], [0.2, 0.27]], 40).translate(s * TANK.x, 0, 0));
     b.add(DARK, block(0, 0.86, -0.3, 0.7, 1.2, 0.08, 0.03), block(0, 0.92, 0.02, 0.15, 0.98, 0.3, 0.02), block(0, 1.44, 0.02, 0.12, 0.1, 0.2, 0.02)); b.add(STEEL, bend([[-0.36, 1.68, -0.02], [-0.16, 1.62, 0.02], [0, 1.5, 0.05]], 0.024, 8, 20), bend([[0.36, 1.68, -0.02], [0.16, 1.62, 0.02], [0, 1.5, 0.05]], 0.024, 8, 20), bend([[0, 0.44, 0.12], [0, 0.34, 0.24], [-0.1, 0.26, 0.4], [-0.3, 0.24, 0.42]], 0.022, 8, 20));
     b.add({ ...GRAY, hex: 0x4a5053 }, drum([[0, -0.36], [0.05, -0.355], [0.1, -0.32], [0.12, -0.26], [0.12, 0.26], [0.1, 0.32], [0.05, 0.355], [0, 0.36]], 32).rotateZ(Math.PI / 2).translate(0, 0.25, 0.43)); b.add(DARK, ...[-0.2, 0.2].map((x) => drum([[0.121, -0.025], [0.128, -0.02], [0.128, 0.02], [0.121, 0.025]], 32).rotateZ(Math.PI / 2).translate(x, 0.25, 0.43)));
-    b.add(STEEL, rod([0, 0, 0], [0, -5, 0], 0.16, 24)); this.add(b, this.kit);
+    this.add(b, this.pack);
     // How much is in both, in one line of light.
     const m = new T.MeshBasicNodeMaterial(), v = uv().y; m.colorNode = mix(vec3(0.05, 0.05, 0.045), mix(vec3(2, 0.95, 0.12), vec3(0.4, 2.4, 0.5), smoothstep(0.985, 1, this.level)), smoothstep(v.sub(0.012), v.add(0.012), this.level)).mul(smoothstep(0.44, 0.36, v.mul(12).fract().sub(0.5).abs()).mul(0.85).add(0.15));
-    const line = new T.Mesh(new T.PlaneGeometry(0.055, 0.78), m); line.position.set(0, 0.92, 0.176); this.kit.add(line);
+    const line = new T.Mesh(new T.PlaneGeometry(0.055, 0.78), m); line.position.set(0, 0.92, 0.176); this.pack.add(line);
   }
   private level = uniform(0);
 
   /** From the rail down: a carriage, the hose, and a brass spout. Returns what comes out of it. */
   private makeHose(): T.Mesh {
-    const b = new Batch(), top = RAIL - SPOUT;
+    const b = new Batch(), top = (RAIL - SPOUT) / K;
     b.add(YELLOW, block(0, top - 0.09, 0, 0.26, 0.1, 0.16, 0.02)); b.add({ hex: 0x17191a, rough: 0.85, metal: 0.05, tile: 'ribs', scale: 0.09 }, rod([0, 0.3, 0], [0, top - 0.1, 0], 0.036, 14));
     b.add({ hex: 0xc4902e, rough: 0.28, metal: 0.8 }, drum([[0.02, 0], [0.03, 0], [0.036, 0.1], [0.05, 0.12], [0.05, 0.22], [0.056, 0.23], [0.056, 0.3], [0.04, 0.31]], 24)); b.add(RED, block(0.075, 0.18, 0, 0.07, 0.035, 0.04, 0.008), block(0.115, 0.13, 0, 0.022, 0.16, 0.04, 0.008));
     this.add(b, this.hose);
     const l = new T.MeshBasicNodeMaterial(); l.colorNode = mix(vec3(2.4, 0.16, 0.06), vec3(0.3, 2.4, 0.4), this.valve); const lamp = new T.Mesh(new T.SphereGeometry(0.02, 14, 10), l); lamp.position.set(0, 0.265, 0.056); this.hose.add(lamp);
-    this.hose.position.set(-TANK.x, SPOUT, 0); this.scene.add(this.hose);
+    this.hose.scale.setScalar(K); this.hose.position.set(-AT, SPOUT, 0); this.scene.add(this.hose);
     const m = new T.MeshStandardNodeMaterial({ roughness: 0.15 }), n = mx_noise_float(vec2(positionLocal.x.mul(40), positionLocal.y.mul(5).add(time.mul(9)))); m.colorNode = mix(vec3(0.75, 0.26, 0.02), vec3(1, 0.62, 0.16), smoothstep(-0.2, 0.4, n)); m.emissiveNode = vec3(0.3, 0.11, 0.01);
     m.positionNode = positionLocal.mul(vec3(this.runs.mul(n.mul(0.25).add(1)), 1, this.runs));
-    const s = new T.Mesh(new T.CylinderGeometry(0.024, 0.03, 1, 12, 8, true).translate(0, -0.5, 0), m); this.scene.add(s); return s;
+    const s = new T.Mesh(new T.CylinderGeometry(0.024, 0.03, 1, 12, 8, true).translate(0, -0.5, 0), m); s.scale.set(K, 1, K); this.scene.add(s); return s;
   }
 
   /** Flames that stand on a line: tongues of noise that rush up, white at the foot and red at the tips. */
@@ -165,7 +173,7 @@ export class PumpRoom {
   }
 
   private makeWheel(): void {
-    const b = new Batch(), w = new Batch(), x = -1.12, z = -0.98 + CRANK.ahead;
+    const b = new Batch(), w = new Batch(), x = CREW.x, z = CREW.z + CRANK.ahead;
     // A pump on a pillar, with the wheel in front of whoever turns it.
     b.add(DARK, block(x, 0.05, z + 0.16, 0.34, 0.1, 0.34, 0.02), block(x, 0.98, z + 0.17, 0.26, 0.4, 0.2, 0.04)); b.add(GRAY, rod([x, 0.08, z + 0.17], [x, 0.82, z + 0.17], 0.06, 20)); b.add(RED, rod([x, CRANK.up, z + 0.02], [x, CRANK.up, z + 0.2], 0.05, 18)); b.add(GRAY, block(x, 1.17, z + 0.17, 0.2, 0.2, 0.16, 0.03)); b.add({ hex: 0xe9e4d2, rough: 0.6, metal: 0 }, bare(new T.CylinderGeometry(0.075, 0.075, 0.02, 24).rotateX(Math.PI / 2)).translate(x, 0.99, z + 0.28)); b.add(STEEL, drum([[0.074, 0], [0.086, 0.004], [0.086, 0.024], [0.074, 0.028]], 28).rotateX(Math.PI / 2).translate(x, 0.99, z + 0.27), bend([[x, 1.05, z + 0.22], [x - 0.16, 1.32, z + 0.1], [x - 0.34, 1.9, z - 0.35], [x - 0.36, RAIL + 0.3, z - 0.4]], 0.03, 8, 30)); this.add(b);
     w.add(RED, bare(new T.TorusGeometry(CRANK.r + 0.02, 0.016, 10, 36)), ...[0, 1, 2].map((k) => block(0, 0, 0, 2 * CRANK.r, 0.022, 0.014, 0.004).rotateZ((k * Math.PI) / 3))); w.add(DARK, rod([CRANK.r, 0, 0], [CRANK.r, 0, -0.1], 0.016, 10)); this.add(w, this.wheel); this.wheel.position.set(x, CRANK.up, z); this.scene.add(this.wheel);
@@ -177,8 +185,8 @@ export class PumpRoom {
 
   private buildRoom(): void {
     const b = new Batch(), W = 2.4, D = DOOR.half, H = STEP + DOOR.high;
-    b.add({ hex: 0x596369, tile: 'floor', rough: 0.42, metal: 0.4, scale: 0.8 }, block(0, -0.05, 2.95 + 0.62, 2 * W, 0.1, 5.9, 0), block(-W / 2 - 0.55, -0.05, -0.45, W - 1.1, 0.1, 2.2, 0), block(W / 2 + 0.55, -0.05, -0.45, W - 1.1, 0.1, 2.2, 0), block(0, -0.05, -1.02, 2.2, 0.1, 1.06, 0));
-    b.add({ hex: 0xb98d14, tile: 'hazard', rough: 0.7, scale: 0.25 }, block(0, 0.002, 0.64, 2.24, 0.008, 0.08, 0), ...[-1, 1].map((s) => block(s * 1.08, 0.002, 0.08, 0.08, 0.008, 1.2, 0))); b.add({ hex: 0x0b0e10, rough: 1 }, block(0, -2.4, -0.52, 2.2, 4.6, 0.04, 0), ...[-1, 1].map((s) => block(s * 1.1, -2.4, 0.05, 0.04, 4.6, 1.2, 0)));
+    b.add({ hex: 0x596369, tile: 'floor', rough: 0.42, metal: 0.4, scale: 0.8 }, block(0, -0.05, 2.95 + 0.62, 2 * W, 0.1, 5.9, 0), ...[-1, 1].map((s) => block((s * (W + HOLE)) / 2, -0.05, -0.45, W - HOLE, 0.1, 2.2, 0)), block(0, -0.05, -1.02, 2.2, 0.1, 1.06, 0));
+    b.add({ hex: 0xb98d14, tile: 'hazard', rough: 0.7, scale: 0.25 }, block(0, 0.002, 0.64, 2 * HOLE + 0.08, 0.008, 0.08, 0), ...[-1, 1].map((s) => block(s * HOLE, 0.002, 0.08, 0.08, 0.008, 1.2, 0))); b.add({ hex: 0x0b0e10, rough: 1 }, block(0, -2.4, -0.52, 2 * HOLE, 4.6, 0.04, 0), ...[-1, 1].map((s) => block(s * (HOLE + 0.02), -2.4, 0.05, 0.04, 4.6, 1.2, 0)));
     // The wall, with a door in it that somebody should have closed.
     const wall: Coat = { hex: 0x4a4f52, tile: 'wall', rough: 0.62, metal: 0.3, scale: 0.85 }; for (const s of [-1, 1]) b.add(wall, block(s * (D + (W - D) / 2), 2.1, WALL - 0.1, W - D, 4.4, 0.2, 0.01), block(s * (W - 0.1), 2.1, 0.6, 0.2, 4.4, 4.4, 0.01)); b.add(wall, block(0, H + 0.7, WALL - 0.1, 2 * D, 1.4, 0.2, 0.01));
     for (const s of [-1, 1]) { b.add({ ...YELLOW, tile: 'hazard', scale: 0.25 }, block(s * (D + 0.05), STEP + DOOR.high / 2, WALL + 0.03, 0.1, DOOR.high, 0.1, 0.01)); b.add(DARK, block(s * (D + 0.17), H / 2 + 0.1, WALL + 0.06, 0.15, H + 0.2, 0.16, 0.03)); } b.add(DARK, block(0, H + 0.07, WALL + 0.06, 2 * D + 0.48, 0.14, 0.16, 0.03));
@@ -192,7 +200,7 @@ export class PumpRoom {
     // The rail of the hose, drums along the walls, and what everybody can read.
     b.add(STEEL, block(0, RAIL + 0.02, 0, 2 * W, 0.05, 0.05, 0.006)); b.add({ hex: 0x2b3338, rough: 0.5, metal: 0.5 }, block(0, RAIL + 0.11, 0, 2 * W, 0.12, 0.2, 0.02)); b.add({ hex: 0xffe3b4, glow: 5 }, ...[-1, 1].map((s) => block(s * 1.25, 3.05, WALL + 0.04, 0.44, 0.05, 0.04, 0.01)));
     b.add(RED, ...[[1.22, 0], [1.5, 0.34], [1.78, -0.1]].map(([x, z]) => drum([[0, 0.02], [0.2, 0.02], [0.21, 0.05], [0.205, 0.28], [0.215, 0.3], [0.205, 0.32], [0.205, 0.56], [0.215, 0.58], [0.205, 0.6], [0.21, 0.84], [0.2, 0.86], [0.18, 0.84], [0, 0.84]], 28).translate(x, 0, -1.22 + z * 0.5))); b.add(DARK, ...[1.2, 1.31].map((x) => bare(new T.CylinderGeometry(0.03, 0.03, 0.03, 10)).translate(x, 0.86, -1.18)));
-    b.add({ hex: 0xe9e4d2, rough: 0.7, metal: 0 }, block(1.26, 2.35, WALL + 0.02, 0.46, 0.62, 0.02, 0.01)); b.add({ hex: 0xe9e4d2, rough: 0.7, metal: 0 }, block(-1.26, 2.42, WALL + 0.02, 0.46, 0.4, 0.02, 0.01));
+    b.add({ hex: 0xe9e4d2, rough: 0.7, metal: 0 }, block(1.15, 2.35, WALL + 0.02, 0.35, 0.48, 0.02, 0.01)); b.add({ hex: 0xe9e4d2, rough: 0.7, metal: 0 }, block(-1.15, 2.42, WALL + 0.02, 0.35, 0.36, 0.02, 0.01));
     const all = this.add(b); all.castShadow = true;
   }
 
@@ -203,9 +211,9 @@ export class PumpRoom {
     const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 230; c.height = 310; g.textAlign = 'center'; g.fillStyle = '#17150f'; g.lineCap = 'round';
     g.strokeStyle = '#6b3d1c'; g.lineWidth = 26; g.beginPath(); g.moveTo(62, 118); g.lineTo(150, 118); g.stroke(); g.fillStyle = '#ff5a1c'; g.fillRect(158, 105, 12, 26); g.strokeStyle = '#8b8b86'; g.lineWidth = 7; g.beginPath(); g.moveTo(168, 92); g.bezierCurveTo(150, 74, 184, 66, 166, 46); g.stroke();
     g.strokeStyle = '#c4271a'; g.lineWidth = 18; g.beginPath(); g.arc(115, 105, 84, 0, 7); g.moveTo(56, 164); g.lineTo(174, 46); g.stroke(); g.fillStyle = '#17150f'; g.font = '800 46px "Barlow Semi Condensed", "Arial Narrow", sans-serif'; g.fillText('NO', 115, 242); g.fillText('SMOKING', 115, 290);
-    const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; const sign = new T.Mesh(new T.PlaneGeometry(0.43, 0.58), new T.MeshStandardMaterial({ map, transparent: true, roughness: 0.7 })); sign.position.set(1.26, 2.35, WALL + 0.035); this.scene.add(sign);
-    say('YES, SIR,', 0.4, 0.13, '#a3180c', -1.26, 2.52, WALL + 0.035); say('THIS MEANS', 0.4, 0.12, '#a3180c', -1.26, 2.41, WALL + 0.035); say('YOU TOO', 0.4, 0.13, '#a3180c', -1.26, 2.3, WALL + 0.035);
-    say(`FUEL DEPOT`, 0.8, 0.12, '#e0b21c', 0, STEP + DOOR.high + 0.07, WALL + 0.146);
+    const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; const sign = new T.Mesh(new T.PlaneGeometry(0.33, 0.445), new T.MeshStandardMaterial({ map, transparent: true, roughness: 0.7 })); sign.position.set(1.15, 2.35, WALL + 0.035); this.scene.add(sign);
+    say('YES, SIR,', 0.31, 0.1, '#a3180c', -1.15, 2.52, WALL + 0.035); say('THIS MEANS', 0.31, 0.093, '#a3180c', -1.15, 2.42, WALL + 0.035); say('YOU TOO', 0.31, 0.1, '#a3180c', -1.15, 2.32, WALL + 0.035);
+    say('B/FLAM-80', 0.42, 0.09, '#17150f', 0, 0.52, 0.153, 0, this.kit); say(`FUEL DEPOT`, 0.8, 0.12, '#e0b21c', 0, STEP + DOOR.high + 0.07, WALL + 0.146);
   }
 
   resize(w: number, h: number): void {
@@ -219,7 +227,7 @@ export class PumpRoom {
   }
   toPage(x: number, y: number, z = 0): Point { const v = new T.Vector3(x, y, z).project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
   /** Under one of the tanks, for its number. */
-  foot(i: number): Point { return this.toPage(i ? TANK.x : -TANK.x, 0.16, 0.58); }
+  foot(i: number): Point { return this.toPage(i ? AT : -AT, BENCH - 0.1, 0.27); }
 
   update(run: PumpRun, dt: number, still: boolean): void {
     if (!this.lettered) this.letter();
@@ -252,19 +260,19 @@ export class PumpRoom {
     v.group.rotation.z = g && !still ? 0.022 * Math.sin(t * 47) * Math.min(1, g * 1.5) : 0; v.group.position.y = TANK.y + (g && !still ? 0.008 * Math.abs(Math.sin(t * 31)) : 0);
     const over = t - q.overAt, head = over < 1.6 && !run.shut(i) ? smooth(0, 0.12, over) * (1 - smooth(0.7, 1.6, over)) : 0; v.head.scale.setScalar(Math.max(0.001, head)); v.blob.value = head;
     if (q.overAt > this.overs[i]) { this.overs[i] = q.overAt; this.jolt = Math.max(this.jolt, 0.5); }
-    if (step && over < 0.7) for (let k = 0; k < 2; k++) { const a = -1.9 + 3.8 * Math.random(); this.suds.add({ x: v.group.position.x + 0.17 * Math.sin(a), y: TANK.y + NECK, z: 0.17 * Math.cos(a) + 0.05, vx: Math.sin(a) * (0.6 + Math.random()), vy: 0.8 * Math.random(), vz: 0.9 + 0.9 * Math.random(), life: 0.75, size: 0.4 + 1.4 * Math.random() ** 2 }); }
+    if (step && over < 0.7) for (let k = 0; k < 2; k++) { const a = -1.9 + 3.8 * Math.random(); this.suds.add({ x: K * (v.group.position.x + 0.17 * Math.sin(a)), y: MOUTH, z: K * 0.17 * Math.cos(a) + 0.03, vx: Math.sin(a) * (0.3 + 0.6 * Math.random()), vy: 0.6 * Math.random(), vz: 0.8 + 0.6 * Math.random(), life: 0.75, size: 0.3 + 0.9 * Math.random() ** 2 }); }
     const shut = smooth(0, CAP * 0.62, t - q.capAt), blown = run.burnt === 'tanks' ? smooth(ASH + FALLS + 0.9, ASH + FALLS + 1.15, run.here) : 0, on = Math.max(shut, blown); v.cap.rotation.x = -2.05 * (1 - on) + (on === 1 ? 0.05 * Math.exp(-(t - q.capAt - 0.35) * 14) : 0); v.cap.position.y = NECK + 0.012;
-    if (step && t - q.capAt > CAP * 0.62 && t - q.capAt - step <= CAP * 0.62) for (let n = 0; n < 10; n++) this.puffs.add(v.group.position.x, TANK.y + NECK, 0.1, (n - 4.5) * 0.24, 0.1, 0.14, 0.5, [0.9, 0.85, 0.7, 0.35]);
+    if (step && t - q.capAt > CAP * 0.62 && t - q.capAt - step <= CAP * 0.62) for (let n = 0; n < 10; n++) this.puffs.add(K * v.group.position.x, MOUTH, 0.06, (n - 4.5) * 0.14, 0.06, 0.08, 0.5, [0.9, 0.85, 0.7, 0.35]);
   }
 
   private poseHose(run: PumpRun, t: number, step: number): void {
-    const x = TANK.x * (run.x * 2 - 1), v = step ? (x - this.at) / step : 0; this.at = x;
+    const x = AT * (run.x * 2 - 1), v = step ? (x - this.at) / step / K : 0; this.at = x;
     this.sway += (Math.max(-1, Math.min(1, -v * 0.14)) - this.sway) * Math.min(1, step * 9);
-    const up = run.doneAt < Infinity && !run.late ? smooth(0, 0.7, t - run.doneAt) : run.leaving > 0 ? smooth(0, 0.3, run.leaving) : 0, aside = run.doneAt < Infinity ? smooth(0, 0.9, t - run.doneAt) : 0, home = x + (Math.sign(x || 1) * 0.8 - x) * aside;
-    this.hose.position.set(home + Math.sin(this.sway * 0.3) * 0.9, SPOUT + 0.9 * up * 0.35, 0); this.hose.rotation.z = this.sway * 0.2; this.valve.value = run.flow;
-    const i = run.side, on = run.pouring && run.x === i, floor = TANK.y + height(Math.min(BRIM, run.tanks[i].fuel + run.tanks[i].foam * 0.4)); this.runs.value = on ? 0.5 + 0.5 * run.flow : 0;
+    const raised = run.doneAt < Infinity && !run.late ? smooth(0, 0.7, t - run.doneAt) : run.leaving > 0 ? smooth(0, 0.3, run.leaving) : 0, aside = run.doneAt < Infinity ? smooth(0, 0.9, t - run.doneAt) : 0, home = x + (Math.sign(x || 1) * 0.6 - x) * aside;
+    this.hose.position.set(home + Math.sin(this.sway * 0.12) * (RAIL - SPOUT), SPOUT + 0.2 * raised, 0); this.hose.rotation.z = this.sway * 0.12; this.valve.value = run.flow;
+    const i = run.side, on = run.pouring && run.x === i, floor = up(TANK.y + height(Math.min(BRIM, run.tanks[i].fuel + run.tanks[i].foam * 0.4))); this.runs.value = on ? 0.5 + 0.5 * run.flow : 0;
     this.stream.position.set(this.hose.position.x, SPOUT, 0); this.stream.scale.y = on ? Math.max(0.05, SPOUT - floor) : 0.001;
-    if (step && on && Math.random() < step * 26) this.drops.add({ x, y: floor + 0.03, z: 0.12, vx: (Math.random() - 0.5) * 1, vy: 0.8 + Math.random() * 0.8, vz: 0.2, life: 0.2, size: 0.8 });
+    if (step && on && Math.random() < step * 26) this.drops.add({ x, y: floor + 0.02, z: 0.06, vx: (Math.random() - 0.5) * 0.5, vy: 0.5 + Math.random() * 0.5, vz: 0.1, life: 0.16, size: 0.5 });
   }
 
   private poseGeneral(run: PumpRun, t: number, step: number, still: boolean): void {
@@ -291,7 +299,7 @@ export class PumpRoom {
     const end = g.end(); this.tip.position.set(end.x, end.y + 0.02, end.z + 0.06); this.tip.intensity = 0.12 + 0.28 * g.ember.value;
     this.smoked += step; const every = here > 0 ? 0.11 : 0.15;
     while (this.smoked > every) { this.smoked -= every; const r = Math.random(); this.puffs.add(end.x, end.y + 0.02, end.z + 0.03, (r - 0.5) * 0.18, 0.28 + 0.12 * r, 0.12 + 0.12 * r, 1.5 + 0.7 * r, [0.6, 0.6, 0.62, 0.32]); }
-    if (here > ASH && !this.fell) { this.fell = true; const to = new T.Vector3(-TANK.x, run.shut(0) ? TANK.y + NECK + 0.26 : TANK.y + NECK, 0); for (let k = 0; k < 3; k++) this.ash.add({ x: end.x, y: end.y, z: end.z, vx: (to.x - end.x) / FALLS + 0.05 * (k - 1), vy: (to.y - end.y) / FALLS, vz: (to.z - end.z) / FALLS, life: k ? FALLS * 0.9 : FALLS, size: k ? 0.8 : 1.6 }); }
+    if (here > ASH && !this.fell) { this.fell = true; const to = new T.Vector3(-AT, run.shut(0) ? LID : MOUTH, 0); for (let k = 0; k < 3; k++) this.ash.add({ x: end.x, y: end.y, z: end.z, vx: (to.x - end.x) / FALLS + 0.05 * (k - 1), vy: (to.y - end.y) / FALLS, vz: (to.z - end.z) / FALLS, life: k ? FALLS * 0.9 : FALLS, size: k ? 0.8 : 1.6 }); }
   }
 
   private posePumper(run: PumpRun, t: number, step: number, still: boolean): void {
@@ -304,8 +312,8 @@ export class PumpRoom {
 
   private poseMopper(run: PumpRun, t: number, step: number, still: boolean): void {
     const { body, person: p, face } = this.mopper, s = still ? 1 : t, wants = run.puddle > 0.001 && run.here < 0 ? 1 : 0; this.mopping += (wants - this.mopping) * Math.min(1, step * 6);
-    const k = this.mopping, swing = Math.sin(s * 7.5); body.position.set(1.13 - 0.02 * k, 0, 0.32 + 0.3 * k); body.rotation.set(0, Math.PI + 0.35 + 0.75 * k, 0);
-    const m = this.mop; m.position.set(0.97 - (0.33 + 0.2 * swing) * k, 0, 0.62 + (0.28 + 0.06 * Math.cos(s * 7.5)) * k); const lean = 0.5 * k; m.rotation.set(-0.1 * k, 0, -lean + 0.12 * swing * k); const drops = run.burnt === 'floor' ? smooth(0, 0.45, run.here - ASH - FALLS - 0.1) ** 2 : 0; m.rotation.x += 1.5 * drops; m.position.y += 0.03 * drops; m.updateMatrixWorld(true);
+    const k = this.mopping, swing = Math.sin(s * 7.5); body.position.set(0.92 - 0.1 * k, 0, 0.1 + 0.42 * k); body.rotation.set(0, Math.PI + 0.35 + 0.75 * k, 0);
+    const m = this.mop; m.position.set(0.72 - (0.2 + 0.2 * swing) * k, 0, 0.4 + (0.4 + 0.06 * Math.cos(s * 7.5)) * k); const lean = 0.5 * k; m.rotation.set(-0.1 * k, 0, -lean + 0.12 * swing * k); const drops = run.burnt === 'floor' ? smooth(0, 0.45, run.here - ASH - FALLS - 0.1) ** 2 : 0; m.rotation.x += 1.5 * drops; m.position.y += 0.03 * drops; m.updateMatrixWorld(true);
     if (this.sooty) { this.stunned(this.mopper, s, 1); return; }
     if (run.doneAt < Infinity && t > run.doneAt + 0.35 && k < 0.3) { this.wince(this.mopper, run, s, 1); body.updateMatrixWorld(true); if (!drops) p.touch(0, m.localToWorld(new T.Vector3(0, 1.0, 0)), 1); return; }
     p.attend(s, 0, 0.15 * k); if (k > 0.4) p.bow(-0.22, 0.2 * swing); p.head.rotation.set(k > 0.4 ? -0.1 : 0.04, k > 0.4 ? 0 : 0.5 * smooth(-0.2, 0.6, Math.sin(s * 0.9)), 0); body.updateMatrixWorld(true);
@@ -329,14 +337,14 @@ export class PumpRoom {
     this.burning.value = 0.55 + 0.45 * grows; for (const o of this.floorFire) o.scale.set(floor && grows ? 0.35 + 0.65 * grows : 0.001, floor && grows ? grows : 0.001, 1); this.tankFire.forEach((o, i) => { const k = run.burnt === 'tanks' && grows && !run.shut(i) ? grows : 0.001; o.scale.set(k, k, 1); });
     if (since < 0) return;
     if (!this.lit) {
-      this.lit = true; if (run.burnt === 'nothing') { for (let i = 0; i < 4; i++) this.puffs.add(-TANK.x + (i - 1.5) * 0.03, TANK.y + NECK + 0.27, 0.05, (i - 1.5) * 0.15, 0.2, 0.09, 0.8, [0.7, 0.68, 0.65, 0.5]); return; }
+      this.lit = true; if (run.burnt === 'nothing') { for (let i = 0; i < 4; i++) this.puffs.add(-AT + (i - 1.5) * 0.02, LID + 0.01, 0.04, (i - 1.5) * 0.15, 0.2, 0.09, 0.8, [0.7, 0.68, 0.65, 0.5]); return; }
       const big = run.burnt === 'tanks'; this.jolt = big ? 3 : 0.8; this.flash.position.set(0, big ? 2.2 : 0.4, 0.9); this.flash.intensity = big ? 60 : 22;
     }
     if (run.burnt === 'nothing' || !step) return;
     const big = run.burnt === 'tanks', lasts = big ? 0.75 : 1.6; if (since < lasts) this.flash.intensity = Math.max(this.flash.intensity, (big ? 34 : 14) * (0.7 + 0.3 * Math.sin(t * 41)) * (1 - since / lasts));
     if (big) {
       if (since > 0.18 && !this.sooty) { this.sooty = true; this.pumper.person.soot(true); this.mopper.person.soot(true); }
-      if (since < lasts) for (let k = 0; k < 3; k++) { const r = Math.random(), i = +(Math.random() > 0.5); if (run.shut(i)) continue; this.puffs.add((i ? 1 : -1) * TANK.x + (r - 0.5) * 0.12, TANK.y + NECK, 0.1 + 0.25 * Math.random(), (Math.random() - 0.5) * 2.1, 2.6 + 3.2 * r, 0.42 + 0.4 * r, 0.5 + 0.35 * r, k < 1 ? [2.3, 0.5 + 0.35 * r, 0.05, 0.85] : [0.1, 0.09, 0.09, 0.6]); }
+      if (since < lasts) for (let k = 0; k < 3; k++) { const r = Math.random(), i = +(Math.random() > 0.5); if (run.shut(i)) continue; this.puffs.add((i ? 1 : -1) * AT + (r - 0.5) * 0.06, MOUTH, 0.1 + 0.25 * Math.random(), (Math.random() - 0.5) * 2.1, 2.6 + 3.2 * r, 0.42 + 0.4 * r, 0.5 + 0.35 * r, k < 1 ? [2.3, 0.5 + 0.35 * r, 0.05, 0.85] : [0.1, 0.09, 0.09, 0.6]); }
       else if (since < 2.4 && Math.random() < step * 22) this.puffs.add((Math.random() - 0.5) * 2, 1.4 + Math.random(), 0.2, 0, 0.5, 0.5, 1.4, [0.07, 0.07, 0.07, 0.4]);
     } else if (since < lasts) if (Math.random() < step * 26) { const r = Math.random(); this.puffs.add(PUDDLE.x + (r - 0.5) * 1.2, 0.6 + 0.3 * r, PUDDLE.z - 0.15, 0, 0.9, 0.3 + 0.2 * r, 1, [0.06, 0.055, 0.05, 0.4]); }
     if (!big && since > 1.1) this.wet.value *= Math.exp(-step * 6);
