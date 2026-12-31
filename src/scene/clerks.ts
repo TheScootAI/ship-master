@@ -133,7 +133,7 @@ export class Office {
 
   update(run: ConfettiRun, dt: number, still: boolean): void {
     if (!this.painted) { this.painted = true; this.paint(); }
-    if (run !== this.run) { this.run = run; this.meadow.favorite.wear(onGround(run.diver)); this.age = 0; this.pieces = 0; this.loadedFor = null; this.heading = 2.2; this.snap = 0; this.green.value.set(...run.rules.green); this.puffed.value = 9; }
+    if (run !== this.run) { this.run = run; this.meadow.favorites.wear(onGround(run.diver)); this.age = 0; this.pieces = 0; this.loadedFor = null; this.heading = 2.2; this.snap = 0; this.green.value.set(...run.rules.green); this.puffed.value = 9; }
     const t = run.time, below = run.phase === 'party';
     this.age += still ? 0 : dt;
     if (run.fuseAt !== null && this.loadedFor !== run) { this.loadedFor = run; this.confetti.load(run); }

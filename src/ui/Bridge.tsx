@@ -83,7 +83,7 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
         last = now;
         if (!film && dropped) { dropped = false; s.endDrop(); seen = ''; }
         if (film) {
-          if (!dropped) dropped = true; else film.time += Math.min(0.1, gap / 1000); // a slow phone sees all of it, only slower
+          if (!dropped) dropped = true; else if (!window.tilted?.matches) film.time += Math.min(0.1, gap / 1000); // a slow phone sees all of it, only slower
           slow = gap > 30 ? slow + 1 : Math.max(0, slow - 0.5);
           if (slow > 14 && s.rich) { s.lighter(); slow = 0; } else if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
           return s.drawDrop(film.time, Math.min(0.1, gap / 1000));
@@ -155,7 +155,7 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
       };
       const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.room.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
       layout();
-      const move = () => { moved = true; }; // a new size wipes the page, and this comes after the frame has been drawn: the next one does it, and draws right after
+      const move = () => { moved = !window.tilted?.matches; }; // a phone on its side shows none of this, so it stays as it was. A new size wipes the page, and this comes after the frame has been drawn: the next one does it, and draws right after
       const ro = new ResizeObserver(move);
       ro.observe(view.current!);
       addEventListener('resize', move);

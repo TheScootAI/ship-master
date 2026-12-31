@@ -1,5 +1,5 @@
 import { onGround } from '../game/squad';
-import { Favorite, ON_SOLDIER } from './trooper';
+import { Favorites, ON_SOLDIER } from './wardrobe';
 import * as T from 'three/webgpu';
 import { Fn, attribute, cameraPosition, float, mix, normalWorld, positionLocal, positionView, positionWorld, rand, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -105,7 +105,7 @@ export class Skies {
   private flecks: { mesh: T.Mesh; at: T.Vector3; v: T.Vector3; born: number }[] = [];
   private dust: { mesh: T.Mesh; a: number; far: number; size: number; at: number }[] = [];
   private squad: Person[] = [];
-  private favorite: Favorite;
+  private favorites: Favorites;
   private legs = new T.Group();
   private beam: T.Mesh;
   private beamPower = uniform(1);
@@ -216,7 +216,7 @@ export class Skies {
     sun.position.copy(SUN).multiplyScalar(40);
     this.scene.add(sun);
     DIVERS.forEach((c) => { const p = soldier(c); low.add(p.body); this.squad.push(p); });
-    this.favorite = new Favorite(this.squad, ...ON_SOLDIER);
+    this.favorites = new Favorites(this.squad, ...ON_SOLDIER);
   }
 
   resize(aspect: number): void {
@@ -242,7 +242,7 @@ export class Skies {
   showEverything(): void { this.low.visible = this.high.visible = true; for (const q of [...this.peaks, ...this.sides]) q.mesh.visible = q.skirt.visible = true; for (const f of [...this.flecks, ...this.smoke]) f.mesh.visible = true; }
 
   update(run: FrankRun, still: boolean): void {
-    if (run !== this.run) { this.run = run; this.favorite.wear(onGround(run.diver)); this.last = run.time; this.far = 0; this.shake = this.roll = this.swing = 0; this.hits = 0; for (const p of this.peaks) p.of = null; for (const f of [...this.flecks, ...this.smoke]) f.born = -9; }
+    if (run !== this.run) { this.run = run; this.favorites.wear(onGround(run.diver)); this.last = run.time; this.far = 0; this.shake = this.roll = this.swing = 0; this.hits = 0; for (const p of this.peaks) p.of = null; for (const f of [...this.flecks, ...this.smoke]) f.born = -9; }
     const dt = Math.max(0, Math.min(0.1, run.time - this.last)), t = run.time, land = run.phase === 'land', rush = run.phase === 'rush', q = t - run.since;
     this.last = t;
     sunward.value.copy(SUN);
