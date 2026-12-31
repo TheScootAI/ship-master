@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DOGS, RACE, type DifficultyId, type DogId } from '../src/game/config';
 import { FINISH, room } from '../src/game/decks';
 import { Game } from '../src/game/game';
-import { GO, RaceRun, type RaceEvent, type RaceResult } from '../src/game/race';
+import { BODY, GO, RaceRun, type RaceEvent, type RaceResult } from '../src/game/race';
 import { rosette, trainedAs } from '../src/ui/race';
 import { Flyer } from './flyer';
 
@@ -21,6 +21,20 @@ describe('the course', () => {
         expect(Math.abs(h.x)).toBeLessThanOrEqual(r.x + 1e-6);
         expect(h.y).toBeGreaterThanOrEqual(r.low - 1e-6); expect(h.y).toBeLessThanOrEqual(r.high + 1e-6);
         for (const o of run.hazards) expect(Math.abs(o.s - h.s) - o.deep, `seed ${seed}: hoop ${h.id} in a ${o.kind}`).toBeGreaterThan(1.5);
+      }
+    }
+  });
+  it.each(LEVELS)('%s: there is plenty of room around everything, and the hoop behind a wall is in line with the way past it', (level) => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const run = new RaceRun(level, seed, 'Almo');
+      for (const h of run.hazards) {
+        if (h.kind === 'fan' || h.kind === 'crew') continue;
+        const r = room(h.s), b = h.box, up = h.kind === 'shutter' || h.kind === 'stack', right = h.x > (b.x0 + b.x1) / 2, free = { x0: -r.x, x1: r.x, y0: r.low, y1: r.high }; // where the middle of the drone can be
+        if (h.kind === 'shutter') free.y1 = b.y0 - BODY.y; else if (h.kind === 'stack') free.y0 = b.y1 + BODY.y; else if (right) free.x0 = b.x1 + h.swing + BODY.x; else free.x1 = b.x0 - h.swing - BODY.x;
+        const wide = up ? free.y1 - free.y0 : free.x1 - free.x0, all = up ? r.high - r.low : 2 * r.x, what = `seed ${seed}: ${h.kind} in the ${h.deck}`;
+        expect(wide, what).toBeGreaterThanOrEqual(Math.min(2, all * 0.6)); // four drones side by side, or most of a small room
+        const next = run.hoops.find((o) => o.s > h.s)!, off = Math.hypot(Math.max(0, free.x0 - next.x, next.x - free.x1), Math.max(0, free.y0 - next.y, next.y - free.y1));
+        expect(off, `${what}, and the hoop after it`).toBeLessThan(RACE[level].hoop * 0.9); // straight on from the very edge of the gap still goes through it
       }
     }
   });
