@@ -46,6 +46,7 @@ export const PITCH: Record<string, string> = {
   sterilizer: 'Sprays a mist that burns bots and makes them forget who they were after. Stinky fills the canisters himself.',
   maxigun: 'One thousand rounds in forty seconds. You cannot walk while it fires, and nobody has ever wanted to.',
   trueflag: 'The flag of Super Earth, on a very sharp pole. It comes in pieces, and somebody has to sew.',
+  speargun: 'Spears that let out a cloud of gas where they hit. The gas has to come from somewhere.',
   beltlauncher: 'A backpack full of grenades and nothing to slow it down. Almo sleeps next to it.',
   warppack: 'Jump through walls with dark fluid on your back. Do not shake.',
   emsmortar: 'Like the Mortar, but its shells freeze the bots.',
