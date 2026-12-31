@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { BLACK, FACE, FOOT, FORE, Form, PELVIS, RIG, SHELL, SHIN, STEEL, TAU, THIGH, TORSO, ball, box, button, edge, flank, pair, pill, pin, place, spike, type Edge, type Suit } from './forms';
+import { BLACK, FACE, FOOT, FORE, Form, PELVIS, RIG, SHELL, SHIN, STEEL, TAU, THIGH, TORSO, ball, box, button, edge, flank, pair, pill, pin, place, spike, shoe, type Edge, type Suit } from './forms';
 import type { Batch, Coat } from './paint';
 
 // The CW-22 Kodiak, which Axeboy never takes off. After the picture on the Helldivers Wiki: a gray steel shell with a
@@ -71,7 +71,7 @@ function kodiakLeg(s: number, top: Batch, low: Batch, foot: Batch): void {
   low.add(gray, guard.plate(-0.395, -0.05, -1.2, 1.2, 0.01, { n: 10, m: 16, soft: 0.006 }), guard.plate((k) => -0.05 - 0.075 * Math.abs(k * 2 - 1), (k) => 0.082 - 0.02 * Math.abs(k * 2 - 1), -1.3, 1.3, 0.021, { n: 8, m: 16, soft: 0.007 }));
   low.add(mask, guard.plate(-0.118, -0.03, (k) => -0.26 - 0.42 * k, (k) => 0.26 + 0.42 * k, 0.0245, { n: 5, m: 8, soft: 0.004 })); low.add(deep, guard.plate(-0.105, -0.045, (k) => -0.14 - 0.3 * k, (k) => 0.14 + 0.3 * k, 0.0262, { n: 4, m: 6, soft: 0.002 }), guard.plate(-0.396, -0.325, -0.16, 0.16, 0.0125, { n: 3, m: 3, soft: 0.002 }));
   const lay = (g: T.BufferGeometry) => g.rotateX(Math.PI / 2).translate(0, -0.018, 0);
-  foot.add(mask, lay(FOOT.tube(-0.099, 0.184, 14, 24)), SHIN.tube(-0.44, -0.37, 3, 26, 0.012).translate(0, RIG.leg[1], 0)); foot.add(rubber, place(box(0.112, 0.022, 0.3, 0.01), 0, -0.056, 0.04));
+  foot.add(mask, ...shoe().map(lay), SHIN.tube(-0.44, -0.37, 3, 26, 0.012).translate(0, RIG.leg[1], 0)); foot.add(rubber, place(box(0.112, 0.022, 0.3, 0.01), 0, -0.056, 0.04));
   foot.add(gray, ...[[0.04, 0.062], [0.085, 0.107], [0.13, 0.172]].map(([a, c]) => lay(FOOT.plate(a, c, Math.PI - 1.75, Math.PI + 1.75, 0.008, { n: 3, m: 12, soft: 0.003 }))), ...[-1, 1].map((q) => place(box(0.012, 0.026, 0.2, 0.004), q * 0.054, -0.036, 0.07)));
   foot.add(STEEL, ...[-1, 1].flatMap((q) => [-0.07, 0.01, 0.075, 0.13].map((z) => spike([q * 0.053, -0.045, z], [q * 0.071, -0.07, z + 0.008], 0.008))), ...[-0.026, 0, 0.026].map((x) => spike([x, -0.045, 0.182], [x * 1.3, -0.068, 0.214], 0.008)));
 }
