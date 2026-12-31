@@ -8,7 +8,7 @@ import { pelican } from './sound';
 import { follow } from './touches';
 
 /** From one side of the valley to the other is this much of the width of the screen, for a thumb. */
-const SHORT = 0.46;
+const SHORT = 0.72;
 /** What to do right now, in a few words, and whether it is bad news. There is only ever one thing. */
 function job(run: FerryRun, flown: boolean): [string, boolean] {
   const { phase, leg, time: t, q } = run;
