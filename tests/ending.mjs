@@ -33,7 +33,7 @@ for (const id of ids) {
     for (const [o, name] of [...['submit', 'writeBuffer', 'writeTexture', 'copyExternalImageToTexture'].map((k) => [GPUQueue.prototype, k]), ...['createCommandEncoder', 'createBuffer'].map((k) => [d, k]), [GPUCanvasContext.prototype, 'getCurrentTexture']]) { const was = o[name]; o[name] = function (...a) { const from = performance.now(); try { return was.apply(this, a); } finally { n.chip += performance.now() - from; } }; } // waiting for the chip, which is slow here and not on a phone
     wrap(d, 'createTexture', (o) => { const s = o.size, w = s.width ?? s[0], h = s.height ?? s[1] ?? 1; n.mb += (w * h * (s.depthOrArrayLayers ?? s[2] ?? 1) * (o.sampleCount ?? 1) * (/16float/.test(o.format) ? 8 : 4)) / 1e6; });
     for (const p of [GPURenderPassEncoder.prototype, GPURenderBundleEncoder.prototype]) for (const name of ['draw', 'drawIndexed']) p[name] = () => {};
-    const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'feed', 'frank', 'lift'];
+    const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'feed', 'zero', 'frank', 'lift'];
     window.jobOf = (g) => { for (const k of jobs) if (g?.[k]) return g[k]; return null; };
     window.rows = [];
     let back = 0, last = 0;

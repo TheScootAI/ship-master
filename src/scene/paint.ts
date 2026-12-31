@@ -77,7 +77,7 @@ function patterns(): T.DataArrayTexture {
 let stack: T.DataArrayTexture | null = null;
 
 /** What a batch is painted with. With `baked`, the light of the room's own lamps is in its corners too. */
-export function coating(baked: boolean, seeThrough = false): T.MeshStandardNodeMaterial {
+export function coating(baked: boolean, seeThrough = false, relief: T.Node<'float'> | number = 0.011): T.MeshStandardNodeMaterial {
   stack ??= patterns();
   const m = new T.MeshStandardNodeMaterial({ side: seeThrough ? T.DoubleSide : T.FrontSide });
   const own = attribute('hue', 'vec4') as unknown as T.Node<'vec4'>, hue = own.rgb.mul(own.rgb), wear = own.w, surf = attribute('surf', 'vec4') as unknown as T.Node<'vec4'>, at = attribute('across', 'vec2') as unknown as T.Node<'vec2'>;
@@ -88,7 +88,7 @@ export function coating(baked: boolean, seeThrough = false): T.MeshStandardNodeM
   const polish = texture(stack, at.mul(0.31).add(0.11)).depth(0 as never) as unknown as T.Node<'vec4'>; // where boots and mops have been
   m.roughnessNode = surf.x.mul(map.g.add(0.5)).mul(smoothstep(0.47, 0.54, polish.r).mul(0.5).add(0.6)).sub(rubbed.mul(0.15)).clamp(0.12, 1);
   m.metalnessNode = surf.y.add(rubbed.mul(0.4)).clamp(0, 1);
-  m.normalNode = embossed(map.r.mul(surf.w.mul(255).greaterThan(TILES.indexOf('snow') - 0.5).select(0.1, 1)).add(grime.r.mul(0.25)) as unknown as T.Node<'float'>, 0.011); // seams, bolts and slots catch the lamps
+  m.normalNode = embossed(map.r.mul(surf.w.mul(255).greaterThan(TILES.indexOf('snow') - 0.5).select(0.1, 1)).add(grime.r.mul(0.25)) as unknown as T.Node<'float'>, relief as number); // seams, bolts and slots catch the lamps
   const self = hue.mul(surf.z.mul(GLOW));
   if (baked) {
     const low = attribute('lit', 'vec4') as unknown as T.Node<'vec4'>, lit = low.rgb.mul(low.rgb).mul(LIT);

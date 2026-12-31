@@ -1,6 +1,7 @@
 import { COPIES, DIFFICULTIES, EAGLES, FAVORITES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind } from './config';
 import { ClusterRun } from './cluster';
 import { CatchRun, type CatchEvent, type CatchResult } from './catch';
+import { ZeroRun, type RifleKind, type ZeroEvent, type ZeroResult } from './zero';
 import { FeedRun, type BeltKind, type FeedEvent, type FeedResult } from './feed';
 import { CartRun, type CartEvent } from './cart';
 import { HaulRun } from './haul';
@@ -106,6 +107,8 @@ export interface Drop {
   wall: FoldResult | null;
   /** A Belt-Fed Grenade Launcher or a Maxigun: how its belt was filled. */
   belt: FeedResult | null;
+  /** An Anti-Materiel Rifle or an Apex: how well its scope was dialed in. */
+  scope: ZeroResult | null;
   /** A Portable Hellbomb that was already counting when it left. */
   beeping?: boolean;
 }
@@ -120,7 +123,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | FeedEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | FeedEvent | ZeroEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -153,6 +156,8 @@ export class Game {
     catch: (g, diver, requestId, id) => g.startCatch(id as MortarKind, diver, requestId),
     cram: (g, diver, requestId) => g.startCram(diver, requestId),
     feed: (g, diver, requestId) => g.startFeed('beltlauncher', diver, requestId),
+    zero: (g, diver, requestId) => g.startZero('antimateriel', diver, requestId),
+    crank: (g, diver, requestId) => g.startZero('apex', diver, requestId),
     bullets: (g, diver, requestId) => g.startFeed('maxigun', diver, requestId),
     rearm: (g, _diver, requestId) => g.startRearm(requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
@@ -220,6 +225,9 @@ export class Game {
   lastCram: (CramResult & { requestId: number }) | null = null;
   /** The belt of a grenade launcher or a Maxigun running past, if any. */
   feed: FeedRun | null = null;
+  /** A rifle on the long range, if any. */
+  zero: ZeroRun | null = null;
+  lastZero: (ZeroResult & { requestId: number }) | null = null;
   lastFeed: (FeedResult & { requestId: number }) | null = null;
   /** The voting cards being cut up, if any. */
   confetti: ConfettiRun | null = null;
@@ -314,7 +322,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.feed ?? this.frank ?? this.lift; }
+  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.feed ?? this.zero ?? this.frank ?? this.lift; }
   get away(): boolean { return !!this.job; }
   /**
    * The mini-game that comes next, by its name in the list, so that its place can be ready before anybody asks for it. Null while
@@ -371,6 +379,7 @@ export class Game {
       else if (this.sheet) this.stepCatch(this.sheet);
       else if (this.cram) this.stepCram(this.cram);
       else if (this.feed) this.stepFeed(this.feed);
+      else if (this.zero) this.stepZero(this.zero);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.lift) this.stepLift(this.lift);
       else if (this.mission.flown && !this.mission.home) this.raise(); // also when the page started over in between
@@ -436,7 +445,7 @@ export class Game {
     this.stats.correct++;
     this.stats.streak++;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: sent.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null, belt: null };
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: sent.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null, belt: null, scope: null };
     const bomb = EAGLES[stratagemId];
     if (this.miniGames && bomb) this.spent = [...this.spent.filter((b) => b !== bomb), bomb];
     this.mission.asked.push(stratagemId);
@@ -817,6 +826,23 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastFeed.score);
+  }
+
+  private startZero(rifle: RifleKind, diver: string, requestId: number): void {
+    this.lastZero = null;
+    this.runFor = requestId;
+    this.zero = new ZeroRun(this.difficulty, this.rng.int(2 ** 31), diver, rifle);
+  }
+
+  private stepZero(zero: ZeroRun): void {
+    for (const e of zero.step()) this.changed(e);
+    if (!zero.over) return;
+    this.lastZero = { ...zero.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.scope = this.lastZero;
+    this.zero = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastZero.score);
   }
 
   private startConfetti(diver: string, requestId: number): void {
