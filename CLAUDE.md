@@ -48,6 +48,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026: Resupply: "make sure you have to tap the circles to close the latches. Right now it seems like the first one is anywhere on the screen." So a tap counts only on a circle, with a little room around it for a thumb.
 - Dec 31, 2026: "I just realized that we are not using the full length of a phone screen?" So from the Home Screen the game fills the iPhone from edge to edge, behind the clock too (README: "one status bar shorter").
 - Dec 31, 2026: "Hellbomb should be free and should start appearing from level 2 on.  After level 2 there should be a 50% chance you get one free stratagem that you have not bought yet for that mission." So the Hellbomb is never for sale, and the bonus starts on level 3 missions, one lent thing at a time (`FREE_FROM`, `BONUS` in `src/game/shop.ts`).
+- Dec 31, 2026: Spear and W.A.S.P.: "For these lock on ones there should be something about tuning the lock on process. Like you need to move the circle to a group of targets and friendlys and then touch to put the triangle on only the enemies to teach it what it should lock onto." So both share one game, `src/game/seek.ts`.
 
 ## Commands
 

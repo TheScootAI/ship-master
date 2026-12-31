@@ -1081,6 +1081,24 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'cram-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'cram-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'missiles-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    // The lock-on simulator. One electronic voice for everything that is not real, and a click when something is known.
+    case 'group-in': case 'exam-on': rush(900, 5200, 0, 0.35, 0.1); return [0, 0.06, 0.12, 0.18].forEach((t, i) => tone(520 * 1.26 ** i, 560 * 1.26 ** i, t, 0.12, 'triangle', 0.06));
+    case 'tag-on': case 'tag-spy': tone(760, 1140, 0, 0.07, 'square', 0.07); return tone(1140, 1140, 0.07, 0.06, 'square', 0.05);
+    case 'tag-friend': return [0, 0.13].forEach((t) => tone(311, 294, t, 0.1, 'sawtooth', 0.13));
+    case 'tag-off': return tone(880, 520, 0, 0.12, 'triangle', 0.13);
+    case 'tag-lost': return [0, 0.09].forEach((t, i) => tone(520 - i * 130, 430 - i * 130, t, 0.09, 'triangle', 0.13));
+    case 'lock-on': { const f = 587 * 2 ** ([0, 2, 4, 7, 9][step % 5] / 12); clang(980, 0, 0.12); rush(5200, 2600, 0, 0.03, 0.3); tone(f, f, 0.02, 0.22, 'square', 0.055); return tone(f * 2, f * 2, 0.02, 0.26, 'triangle', 0.1); }
+    case 'lock-friend': clang(300, 0, 0.12); return tone(294, 208, 0.02, 0.35, 'sawtooth', 0.12);
+    case 'swarm-out': for (let i = 0; i < 7; i++) { rush(500 + i * 90, 4600, i * 0.045, 0.45, 0.24); tone(300 + i * 50, 1500 + i * 120, i * 0.045, 0.32, 'sawtooth', 0.025); } return rush(1100, 60, 0, 0.4, 0.55);
+    case 'spear-out': clang(140, 0, 0.18); rush(1600, 60, 0, 0.45, 0.85); tone(92, 38, 0, 0.35, 'square', 0.26); rush(400, 3600, 0.08, 1.05, 0.55); return tone(180, 1200, 0.1, 0.9, 'sawtooth', 0.06);
+    case 'sim-hit': rush(1500, 50, 0, 0.7, 0.75); tone(88, 28, 0, 0.45, 'square', 0.28); return clang(260 + 240 * Math.random(), 0.05, 0.12);
+    case 'friend-hit': rush(1300, 60, 0, 0.5, 0.6); tone(420, 1350, 0.03, 0.42, 'triangle', 0.13); tone(1350, 260, 0.46, 0.42, 'triangle', 0.1); return rush(420, 80, 0.88, 0.16, 0.6); // up, and down, and flat on the back
+    case 'exam-tag': return tone(1320, 1320, 0, 0.09, 'square', 0.06);
+    case 'exam-ask': return tone(440, 740, 0, 0.22, 'triangle', 0.15);
+    case 'seek-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'seek-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'seek-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    case 'seeker-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'feed-go': clang(170, 0, 0.16); rush(300, 900, 0.05, 0.5, 0.3); return tone(60, 95, 0.05, 0.6, 'sawtooth', 0.1); // and the belt begins to move
     case 'feed-faster': [0, 0.13, 0.26].forEach((t, i) => tone(330 + i * 110 + step * 80, 420 + i * 130 + step * 90, t, 0.12, 'square', 0.07)); return rush(300, 1500 + step * 500, 0.1, 0.7, 0.35);
     case 'link-in': { const f = 440 * 2 ** ([0, 2, 4, 7, 9][Math.max(0, step - 1) % 5] / 12 + Math.min(1, Math.floor(Math.max(0, step - 1) / 5) % 2)); rush(3800, 900, 0.1, 0.06, 0.4); clang(420, 0.13, 0.13); tone(150, 70, 0.13, 0.1, 'square', 0.2); rush(700, 1500, 0.06, 0.14, 0.12); clang(610, 0.22, 0.05); return tone(f, f, 0.15, 0.14, 'triangle', 0.11); } // it is there a moment after the tap, and then the next one rolls up

@@ -30,12 +30,14 @@ import { FlingRun } from '../src/game/fling';
 import { CatchRun } from '../src/game/catch';
 import { CramRun } from '../src/game/cram';
 import { FeedRun } from '../src/game/feed';
+import { SeekRun } from '../src/game/seek';
 import { Pusher } from './pusher';
 import { Folder } from './folder';
 import { Flinger } from './flinger';
 import { Catcher } from './catcher';
 import { Crammer } from './crammer';
 import { Feeder } from './feeder';
+import { Seeker } from './seeker';
 import { FlybyRun } from '../src/game/flyby';
 import { SmokeRun } from '../src/game/smoke';
 import { StrafeRun } from '../src/game/strafe';
@@ -56,7 +58,7 @@ import { tuneIn } from './tuner';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, HAUL, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, FEED } = config;
+const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, HAUL, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, FEED, SEEK } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -70,7 +72,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, HAUL, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, FEED }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, HAUL, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, FEED, SPEAR: SEEK.spear, WASP: SEEK.wasp }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
@@ -111,6 +113,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   catch: (seed) => { const r = new CatchRun('recruit', seed, 'Almo'), bot = new Catcher(r); return [r, () => bot.step()]; },
   cram: (seed) => { const r = new CramRun('recruit', seed, 'Almo'), bot = new Crammer(r); return [r, () => bot.step()]; },
   feed: (seed) => { const r = new FeedRun('recruit', seed, 'Almo'), bot = new Feeder(r); return [r, () => bot.step()]; },
+  ...Object.fromEntries((['spear', 'wasp'] as const).map((kind) => [kind, (seed: number): [Playable, () => void] => { const r = new SeekRun('recruit', seed, 'Almo', kind), bot = new Seeker(r); return [r, () => bot.step()]; }])),
   bullets: (seed) => { const r = new FeedRun('recruit', seed, 'Almo', 'maxigun'), bot = new Feeder(r); return [r, () => bot.step()]; },
   pedal: (seed) => { const r = new PedalRun('recruit', seed, 'Almo'), rider = new Rider(r); return [r, () => rider.step()]; },
   stink: (seed) => { const r = new StinkRun('recruit', seed, 'Almo'), nose = new Nose(r); return [r, () => nose.step()]; },

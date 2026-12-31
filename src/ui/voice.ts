@@ -224,6 +224,12 @@ export function comment(e: GameEvent, game: Game): void {
     case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
     case 'cram-told': return say('ship', game.cram!.full === MISSILES ? 'cramfull' : 'cramhalf', Rank.Alert);
+    case 'tag-friend': { const { oops } = game.seek!; if (!oops) return; return oops.fake && oops.diver ? say('crew', 'seekbox', Rank.Alert) : oops.diver ? say(by(oops.who), 'notabot', Rank.Alert) : say('crew', 'seekours', Rank.Alert); }
+    case 'tag-spy': return say('crew', 'seekspy', Rank.Chatter);
+    case 'friend-hit': return say('crew', 'seekhit', Rank.Alert);
+    case 'exam-on': return say('crew', 'seekexam', Rank.Alert);
+    case 'exam-ask': return say('crew', 'seekask', Rank.Chatter);
+    case 'seek-told': return say('ship', game.seek!.confused.length ? 'seekmixed' : game.seek!.learned === game.seek!.total ? 'seekfull' : 'seekhalf', Rank.Alert);
     case 'link-in': return game.feed!.filled === ASKS ? say('almo', 'beltready') : undefined;
     case 'rounds-back': return game.feed!.tosses.filter((o) => o.what === 'dud').length === 1 ? say('crew', 'gunback') : undefined;
     case 'feed-faster': if (game.feed!.belt === 'maxigun') return say('crew', 'gunfaster', Rank.Alert, game.feed!.gear - 1);
@@ -458,6 +464,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.feed?.belt === 'maxigun') { say('ship', 'maxigun', rank); return say('crew', 'gunstart'); }
   if (game.feed) { say('ship', 'beltlauncher', rank); return say('crew', 'beltstart'); }
   if (game.sheet) return say('ship', game.sheet.what, rank);
+  if (game.seek) { say('ship', game.seek.seeker, rank); return say('crew', 'seekstart'); }
   if (game.cram) return say('ship', 'airburstlauncher', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);

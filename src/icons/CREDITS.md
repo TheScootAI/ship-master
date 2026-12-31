@@ -33,3 +33,5 @@ The guns of the E/MG-101, the E/GL-21 and the E/AT-12 (`src/scene/emplacement.ts
 `portable-hellbomb.svg` is the wiki's own icon of the [B-100 Portable Hellbomb](https://helldivers.wiki.gg/wiki/B-100_Portable_Hellbomb), traced by Dogo314. The bomb (`src/scene/nuke.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. Its moods, and the trip through the hall, are our own idea.
 
 `maxigun.svg` is the wiki's icon of the [M-1000 Maxigun](https://helldivers.wiki.gg/wiki/M-1000_Maxigun), traced by Dogo314. The gun and its backpack (`src/scene/gunbench.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios. The bench, the crayons and the rest of the lunch are our own idea.
+
+`spear.svg` and `wasp-launcher.svg` are the wiki's icons of the [FAF-14 Spear](https://helldivers.wiki.gg/wiki/FAF-14_Spear) and the [StA-X3 W.A.S.P. Launcher](https://helldivers.wiki.gg/wiki/StA-X3_W.A.S.P._Launcher), traced by Dogo314. Their design is by Arrowhead Game Studios. The simulator, the signs and the cardboard robots are our own idea.

@@ -42,7 +42,7 @@ const sky = (dir: T.Node<'vec3'>): T.Node<'vec3'> => {
 };
 
 /** A band of smoke through points that were left behind, always seen from its broad side. */
-class Band {
+export class Band {
   readonly mesh: T.Mesh;
   private pos: Float32Array; private info: Float32Array; private side: Float32Array;
   private at = new T.Vector3(); private to = new T.Vector3(); private out = new T.Vector3(); private was = new T.Vector3();
@@ -82,7 +82,7 @@ class Band {
   }
 }
 /** Colored smoke in the sun: round, soft, and more and more ragged. */
-const smoke = (color: number[], life: number, much: number): T.Material => {
+export const smoke = (color: number[], life: number, much: number): T.Material => {
   const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false }), i = attribute<'vec4'>('info', 'vec4'), across = i.x, age = i.y, own = uniform(new T.Vector3(color[0], color[1], color[2]));
   const old = age.div(uniform(life)).clamp(0, 1), q = vec2(i.z.mul(0.043), across.mul(0.1).mul(old.add(0.5)).add(own.z.mul(0.37))), puff = texture(mottle, q).r.mul(0.55).add(texture(mottle, q.mul(vec2(2.6, 2.2))).g.mul(0.45)), round = across.mul(across).oneMinus().max(0).sqrt();
   const ragged = across.abs().add(puff.sub(0.5).mul(old.mul(2.6).add(0.75))), sun = attribute<'vec3'>('side', 'vec3').dot(vec3(SUN.x, SUN.y, SUN.z)).mul(across).add(round.mul(0.62)).add(puff.sub(0.5).mul(0.9)).clamp(0, 1);
