@@ -18,7 +18,7 @@ export function advice(run: ZeroRun): [string, boolean] {
   if (hole?.struck === 'gone') return run.wrong < 0.5 || on ? ['Aim, and fire again.', false] : ['No hole! Aim at the middle first.', true];
   if (hole && fresh && hole.struck === 'fluke') return ['Lucky! But the scope is still off.', true];
   if (hole && !run.shows(hole)) { // the hole is gone, and nobody says whether they remember it right
-    if (run.cross.x === hole.set.x && run.cross.y === hole.set.y) return run.rules.slip && !on ? ['It slipped! Aim at the red dot again', true] : ['Turn the wheels to where it hit', false];
+    if (run.cross.x === hole.set.x && run.cross.y === hole.set.y) return fresh ? ['It is off!', true] : run.rules.slip && !on ? ['It slipped! Aim at the red dot again', true] : ['Turn the wheels to where it hit', false];
     return on ? (run.cocked ? ['Fire!', false] : ['Wind it up: circle the button', false]) : ['When it fits, aim at the red dot', false];
   }
   if (hole && run.rests) { const d = Math.hypot(hole.x - mark.x, hole.y - mark.y); return d > 0.8 ? [fresh ? 'It is off!' : 'Turn the wheels: cross on the hole', !!fresh] : ['Good. Now aim at the red dot.', false]; }

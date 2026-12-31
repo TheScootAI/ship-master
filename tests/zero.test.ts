@@ -36,7 +36,7 @@ describe('the long range', () => {
   });
   it('lets the hole go after a moment on the harder levels, and does not say whether they remember it right', () => {
     for (const level of levels) {
-      const r = opened(level, 6), stays = ZERO[level].shows; shoot(r); const s = r.last!; expect(r.shows(s)).toBe(true); until(r, () => r.time > s.lands + Math.min(stays, 10) + 0.1); expect(r.shows(s)).toBe(stays === Infinity); if (stays === Infinity) continue;
+      const r = opened(level, 6), stays = ZERO[level].shows; shoot(r); const s = r.last!; expect(r.shows(s)).toBe(true); until(r, () => r.time > s.lands + Math.min(stays, 10) + 0.1); expect(r.shows(s)).toBe(stays === Infinity); until(r, () => r.time > s.lands + 1.2); expect(r.shows(s)).toBe(stays === Infinity); if (stays === Infinity) continue;
       const m = r.mark; r.aim(-m.x, -m.y); expect(advice(r)[0]).toBe('Turn the wheels to where it hit');
       const fits = (dx: number) => { r.turn(dx, 0); r.settle(); return advice(r); }; const wrong = fits(r.off.x > r.cross.x ? -2 : 2), right = fits(Math.round(r.off.x) - r.cross.x); r.turn(0, Math.round(r.off.y) - r.cross.y); expect(r.wrong).toBeLessThan(1); expect(advice(r)).toEqual(wrong); expect(right).toEqual(wrong);
     }

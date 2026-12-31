@@ -279,7 +279,7 @@ export class LongRange {
     }
     if (c !== this.holes.count || c) { this.holes.count = this.rims.count = this.gone(run, t) ? 0 : c; this.holes.instanceMatrix.needsUpdate = this.rims.instanceMatrix.needsUpdate = true; }
     const h = run.hole; this.ember.visible = !!h && h.struck !== 'gone' && run.shows(h);
-    if (h) { const [x, y] = this.spot(h.station, h.x, h.y, 0), since = t - h.lands; this.ember.position.set(x, y, -STATIONS[h.station].far + 0.5); this.ember.scale.setScalar(STATIONS[h.station].unit * (2.1 + 5 * Math.exp(-since * 7)) * Math.min(1, Math.max(0.01, (run.rules.shows - since) / 0.25))); this.hot.value = 0.5 + 0.5 * Math.sin(since * 5); }
+    if (h) { const [x, y] = this.spot(h.station, h.x, h.y, 0), since = t - h.lands; this.ember.position.set(x, y, -STATIONS[h.station].far + 0.5); this.ember.scale.setScalar(STATIONS[h.station].unit * (2.1 + 5 * Math.exp(-since * 7)) * Math.min(1, Math.max(0.01, (run.rules.shows - since) / 0.08))); this.hot.value = 0.5 + 0.5 * Math.sin(since * 5); }
   }
   private depth(q: Shot): number { return q.struck === 'wall' ? -0.32 : q.struck === 'shield' ? 0.3 : q.struck === 'pipe' ? 0.52 : 0.19; }
   /** The target of this distance has gone down already. */
