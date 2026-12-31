@@ -36,6 +36,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 30, 2026: "Then do a full code review to increase performance and make sure all docs and skills are up to date." And: "feel free to improve the graphics quality anywhere you see fit." Better graphics may not bring back restarts or long loading.
 - Dec 30, 2026: "The orbital ems strike is to hard. Shorten how long you need to match the waves for." So a wave settles once it fits, and there is one less of them on every level.
 - Dec 30, 2026: "Axeboy wants to be wearing his favorite helmet, the kodiak." So Axeboy has the CW-22 Kodiak wherever a diver has a name. Then, about the rest of the armor: "Sure match it to the whole Kodiak outfit". So Axeboy wears the whole set; the capes keep the squad's colors.
+- Dec 30, 2026: the polished floors: "The light reflections look great on the floor but they are wavy when you are moving." So the reflections stay, and they must hold still while the camera moves: check them frame by frame, not in a still.
 
 ## Commands
 
