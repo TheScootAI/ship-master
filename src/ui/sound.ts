@@ -1131,6 +1131,7 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'sew-pin': tone(1700, 3100, 0, 0.07, 'sine', 0.13); return tone(420, 300, 0.4, 0.06, 'sine', 0.2); // out, and into the cushion
     case 'sew-pinned': return tone(500, 440, 0, 0.09, 'triangle', 0.14);
     case 'sew-snap': clang(1250, 0, 0.2); tone(3400, 3200, 0.01, 0.5, 'sine', 0.08); rush(4200, 700, 0, 0.09, 0.5); tone(130, 46, 0.02, 0.35, 'sawtooth', 0.14); return [0.34, 0.45, 0.53].forEach((t) => tone(2700, 2600, t, 0.03, 'triangle', 0.05));
+    case 'sew-turn': return rush(700, 1900, 0, 0.3, 0.12); // the cloth is turned
     case 'sew-needle': clang(900, 0, 0.07); return tone(620, 930, 0.05, 0.08, 'triangle', 0.12);
     case 'seam-done': rush(3800, 6200, 0.05, 0.05, 0.3); rush(6200, 3600, 0.16, 0.05, 0.3); return tone(330, 330, 0.1, 0.16, 'triangle', 0.08); // snip
     case 'seam-clean': rush(3800, 6200, 0.05, 0.05, 0.3); rush(6200, 3600, 0.16, 0.05, 0.3); return [1, 1.25, 1.5].forEach((k, i) => tone(392 * k * 2 ** (step / 6), 392 * k * 2 ** (step / 6), 0.12 + i * 0.07, 0.24, 'triangle', 0.13));

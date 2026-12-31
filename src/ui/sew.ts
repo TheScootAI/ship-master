@@ -1,6 +1,6 @@
 import { LOOSE, PIECES, type SewResult } from '../game/sew';
 
-const NAMES = { sleeve: 'The sleeve for the pole', stars: 'The row of stars', laurels: 'The laurels', globe: 'The globe' };
+const NAMES = { sleeve: 'The sleeve for the pole', star: 'The big star', laurels: 'The laurels', globe: 'The globe' };
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 /** What the monitor says once it hangs there. */
