@@ -78,6 +78,8 @@ import { LevelPick } from './LevelPick';
 import { Loan } from './Loan';
 import { Lesson, learned, lessonOf, taughtBefore } from './Lesson';
 import { Shop } from './Shop';
+import { SpeedLog } from './SpeedLog';
+import { speed } from '../speed';
 import { LiftView } from './LiftView';
 import { MissionBar } from './MissionBar';
 import { Hotline, PickupCode, PickupTalk } from './PickupView';
@@ -312,7 +314,7 @@ export function App() {
   useEffect(() => {
     if (!running) { hush(sheet === 'paused'); return; }
     let raf = 0, last = performance.now();
-    const loop = (now: number) => { if (!stage?.opening) game.advance((now - last) / 1000); last = now; raf = requestAnimationFrame(loop); };
+    const loop = (now: number) => { const from = performance.now(); if (!stage?.opening) game.advance((now - last) / 1000); last = now; speed.worked(performance.now() - from); raf = requestAnimationFrame(loop); };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [game, running, sheet, stage]);
@@ -770,6 +772,7 @@ export function App() {
                 <button type="button" data-codes onClick={openCodes}>Codes</button>
                 <button type="button" data-sound aria-pressed={!saved.mute} onClick={sound}>{saved.mute ? 'Sound off' : 'Sound on'}</button>
               </div>}
+              <SpeedLog />
               <div className="version">Version of {versionName()}</div>
             </div>
           )}

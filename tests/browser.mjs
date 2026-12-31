@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of switch (the console makes room for every mini-game), turned (the phone goes on its side), version (a newer one is ready), again (the page starts over in mini-games), loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// Add one of switch (the console makes room for every mini-game), turned (the phone goes on its side), version (a newer one is ready), again (the page starts over in mini-games), loan (what the ship lends), speedlog (what the game writes down about its own speed), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
 // hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, after that of catch: mortar or emsmortar, and after that of feed: beltlauncher or maxigun.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
@@ -413,32 +413,53 @@ if (run('switch')) {
 }
 
 // 0c. The place for a call is built while the diver is still waiting for it. Whoever is not quicker than that sees no loading animation at all.
+if (run('speedlog')) { // what the game writes down about its own speed can be copied from the menu and from a pause, and it is all there after the page was cut off
+  const page = await open(390, 763);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.begin('Standard');
+  await page.evaluate(() => { window.shift.active.stratagemId = 'laser'; window.shift.lock('laser'); });
+  await page.waitForFunction(() => window.shift.run?.time > 1, null, { timeout: 120000 });
+  await page.evaluate(() => dispatchEvent(new Event('blur')));
+  await page.locator('[data-speed]').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shots}speedlog.png` });
+  await page.locator('[data-speed]').tap(); await page.waitForFunction(() => /^Copied/.test(document.querySelector('[data-speed]').textContent));
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  for (const has of [/^Ship Master speed log\n\nThis visit/, /^laser x\d /m, /^Web(GPU|GL), picture at /m, /^Stops$/m]) assert.match(text, has);
+  if (process.env.SHOW) console.log(text);
+  await page.evaluate(() => { document.execCommand = () => false; Object.defineProperty(navigator, 'clipboard', { value: undefined }); });
+  await page.locator('[data-speed]').tap();
+  assert.ok((await page.locator('.speedlog textarea').inputValue()).startsWith('Ship Master speed log'), 'no way to copy it by hand');
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+  console.log('ok  speedlog: it can be copied from the pause, also by hand, and says how each place ran');
+}
+
 if (run('ahead')) {
   const page = await open(390, 763);
   await page.evaluate(() => { window.seen = 0; new MutationObserver(() => { if (document.querySelector('.opening.on')) window.seen++; }).observe(document.querySelector('.opening'), { attributes: true, childList: true }); });
   await page.waitForSelector('canvas.bridge[data-next]', { state: 'attached', timeout: 120000 }); // the first call is made ready while the menu is up
   await page.begin('Standard');
-  for (const [id, next] of [['mortar', 'catch'], ['machinegun', 'load'], ['hmg', 'spin']]) { // the mortar as the very first call: nothing else redraws the page then
-    await page.evaluate((i) => { window.shift.active.stratagemId = i; }, id);
-    await page.waitForSelector(`canvas.bridge[data-next=${next}]`, { state: 'attached', timeout: 120000 });
+  const early = () => page.evaluate(() => document.querySelector('canvas.bridge').dataset.early), seen = () => page.evaluate(() => window.seen);
+  await page.evaluate(() => { window.shift.active.stratagemId = 'mortar'; }); // not what the menu got ready
+  const before = await early();
+  await wait(4000); // time enough to put a code in
+  for (const [i, id] of ['mortar', 'machinegun'].entries()) {
+    assert.equal(await early(), before, `a place was built while the code for ${id} could be put in`);
     await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), id); await wait(300);
+    const was = await seen();
     await page.locator(`[data-id=${id}] .face`).tap();
     await page.waitForSelector('.console.away');
-    await page.waitForFunction((k) => (window.shift[k]?.time ?? 0) > 0.5, { hmg: 'spin', mortar: 'sheet' }[id] ?? 'load', { timeout: 120000 });
+    await page.waitForFunction((k) => (window.shift[k]?.time ?? 0) > 0.5, { mortar: 'sheet' }[id] ?? 'load', { timeout: 120000 });
     if (id === 'mortar') assert.doesNotMatch(await page.locator('.catching .gauge').first().innerText(), /of 0/, 'the shaft does not know how many shells there are');
-    assert.equal(await page.evaluate(() => window.seen), 0, `a loading animation before ${id}, which was ready`);
-    if (id === 'machinegun') await page.evaluate(() => { window.shift.active.stratagemId = 'reinforce'; });
+    assert.ok((await seen()) > was, `no loading animation before ${id}, which was not ready`);
+    if (i) break;
+    await page.evaluate(() => { window.shift.active.stratagemId = 'machinegun'; });
     await page.waitForFunction(() => !window.shift.away, null, { timeout: 300000 }); // until its time is up
-    if (id === 'machinegun') { // the clones are next, but nothing is built for them while the pod still leaves: that stopped the picture
-      assert.notEqual(await page.evaluate(() => document.querySelector('canvas.bridge').dataset.early), 'clone', 'the next place was started on with the mini-game on the page');
-      await page.waitForSelector('canvas.bridge[data-early=clone]', { state: 'attached', timeout: 120000 }); // and it is as soon as you sit at the console
-      assert.ok(await page.evaluate(() => !document.querySelector('.console.away')), 'the next place was started on before you were back');
-    }
     await page.waitForSelector('.console:not(.away)');
+    await wait(5000);
   }
   assert.deepEqual(page.errors, []);
   await page.context().close();
-  console.log('ok  ahead: the place for a call is started on once you are back at the console, never before, and no loading animation comes up when it is ready');
+  console.log('ok  ahead: the first call is made ready in the menu, nothing is built while a code can be put in, and the loading animation waits for the rest');
 }
 
 // 1. Phone: every code, tapped and swiped in turn, on every level. Standard draws in 3D, so it opens the mini-games as well
@@ -2952,15 +2973,15 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
     window.shaders = { all: 0, late: 0, docking: 0 };
     for (const [on, name] of [[window.WebGL2RenderingContext, 'linkProgram'], [window.GPUDevice, 'createRenderPipeline']]) if (on) {
       const make = on.prototype[name];
-      on.prototype[name] = function (...a) { window.shaders.all++; if (document.querySelector('.docking')) window.shaders.docking++; if (window.shift.lift?.time > 0 && !document.querySelector('.docking, .blackout.on')) window.shaders.late++; return make.apply(this, a); };
+      on.prototype[name] = function (...a) { window.shaders.all++; if (document.querySelector('.docking') && !document.querySelector('.blackout.on')) window.shaders.docking++; if (window.shift.lift?.time > 0 && !document.querySelector('.docking, .blackout.on')) window.shaders.late++; return make.apply(this, a); };
     }
     const f = window.shift.frank; while (f.phase !== 'land') f.step();
     window.wait = setInterval(() => { f.time = Math.min(f.time, f.since + 2); }, 50); // they take their time to get on board, because a page without a graphics chip does too
   });
-  await page.waitForSelector('canvas.bridge[data-next=home]', { state: 'attached', timeout: 240000 });
+  await page.waitForSelector('canvas.bridge[data-next=home]', { state: 'attached', timeout: 30000 }).catch(() => {}); // whoever put the code in quickly gets the rest built in the dark
   await page.screenshot({ path: `${name}-aboard.png` });
   await page.evaluate(() => { clearInterval(window.wait); const f = window.shift.frank; while (!f.over) f.step(); });
-  await page.waitForSelector('.docking'); await page.waitForFunction(() => !document.querySelector('.blackout.on')); await wait(1500);
+  await page.waitForSelector('.docking'); await page.waitForFunction(() => !document.querySelector('.blackout.on'), null, { timeout: 300000 }); await wait(1500);
   assert.deepEqual(await inside('.docking b, .docking span'), []);
   await page.screenshot({ path: `${name}-dock.png` });
   assert.ok(await page.evaluate(() => window.shift.lift.time) < 0.3, 'the lift goes up while they are still outside');

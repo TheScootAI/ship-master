@@ -42,6 +42,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026: "If the phone goes to landscape just pause and tell the user to rotate to portrait". So a phone never shows the game in landscape.
 - Dec 31, 2026: "It has been getting very choppy at the end of a few mini games (eagle airstike as an example) before it returns to the console. Would rather have a loading screen than that if we have to". So no room is built while a mini-game is on the page, its result included.
 - Dec 31, 2026: "For the end of the supply backpack the asking to confirm is weird. Just adjust the time a bit so getting to the end is enough and then show the pod launching". So nothing is asked at the end of the Supply Pack's cart run. The Portable Hellbomb still has its own boxes: Scott has not been asked about those.
+- Dec 31, 2026: "Having a lot of slow down issues", and then: "It was when putting in codes". So nothing is built while there is a code to put in, the extraction code included: the loading animation after the right pick waits for it instead.
 - Dec 31, 2026: the extraction: "He is busy picking up oil from another spot on the planet and gets a call that when he is done there some helldivers could use a lift like it is no big deal. Frank has to finish getting all the oil out." And: "there should be a conversation about how many samples they have, that might be why they come and get us at all." "Almo says the only reason they get us is for the samples". That is the oil run, on the Codes screen. The missions keep the flight with the to-do list until Scott says otherwise.
 - Dec 31, 2026: "After i enter the code and need to select the strat, but a message over the arrow keys that says so." So on every call a message covers the arrow keys from the last arrow until the pick.
 - Dec 31, 2026: Resupply: "make sure you have to tap the circles to close the latches. Right now it seems like the first one is anywhere on the screen." So a tap counts only on a circle, with a little room around it for a thumb.
@@ -59,6 +60,7 @@ node tests/flicker.mjs film <id>         # does anything flash for one frame (ne
 node tests/memory.mjs                    # how much memory a visit takes: run it after adding a place
 node tests/late.mjs <id>                 # what gets its shaders too late (needs the same server)
 node tests/ending.mjs <id>               # how smooth the end of a mini-game is, in the built page
+node tests/codes.mjs                     # how smooth it is to put in a code, in the built page
 node tests/look.mjs                      # pictures of chosen moments (options at the top of the file)
 python3 tools/draft-voices.py --list     # which lines are still drafts
 ```

@@ -62,6 +62,7 @@ import { Farewell } from './farewell';
 import { GunBench } from './gunbench';
 import { Yard } from './yard';
 import { Rotunda } from './rotunda';
+import { speed } from '../speed';
 import { Drop, SHOTS } from './drop';
 import { DOCK, Docking } from './docking';
 
@@ -218,6 +219,7 @@ export class Stage {
     const place = places.find((p) => !this.built.has(p));
     if (this.waiting || !place || place === 'drop' || place === 'lift') return false;
     if (this.early?.place !== place) this.early = { place, filled: false, steps: this.bit(place) };
+    speed.doing(`ahead ${place}`);
     if (this.early.steps.next().done) this.early = null;
     this.wait();
     return true;
@@ -293,6 +295,17 @@ export class Stage {
     setTimeout(look, 0);
   }
 
+  /** For the speed log: how long the graphics chip needs to catch up with what it was just given. Not in WebGL, where asking would hold it up. */
+  askChip(): void {
+    const { device } = this.renderer.backend as unknown as { device?: GPUDevice }, from = performance.now();
+    if (device && !this.waiting) device.queue.onSubmittedWorkDone().then(() => speed.chip(performance.now() - from), () => {});
+  }
+  /** For the speed log: what the page holds on to right now. */
+  get holds(): string {
+    const { memory } = this.renderer.info, { device } = this.renderer.backend as unknown as { device?: GPUDevice };
+    return `${device ? 'WebGPU' : 'WebGL'}, picture at ${this.size.ratio.toFixed(2)}, reflections ${polish.value ? 'on' : 'off'}, contact shadows ${contacts.value ? 'on' : 'off'}, holds ${memory.geometries} shapes, ${memory.textures} pictures, rooms: ${[...this.standing.keys()].join(' ') || 'none'}`;
+  }
+
   get feedMap(): T.Texture { return this.feed.texture; }
 
   private shoot(scene: T.Scene, camera: T.Camera) { const p = pass(scene, camera); once(p.renderTarget); this.passes.set(scene, p); this.making.push(p); return p.getTextureNode('output'); }
@@ -303,6 +316,7 @@ export class Stage {
   get rich(): boolean { return contacts.value > 0 || polish.value > 0; }
   /** Leaves out what costs most and is missed least: first what the floors reflect, then the contact shadows. */
   lighter(): void {
+    speed.note(polish.value ? 'floors stop reflecting' : 'no contact shadows');
     if (polish.value) { polish.value = 0; for (const o of this.floors) o.autoUpdate = false; return; }
     contacts.value = 0; for (const o of this.soft) o.autoUpdate = false;
   }
@@ -375,7 +389,8 @@ export class Stage {
     if (one) { if (this.latest !== name) { this.standing.delete(name); this.standing.set(name, one); } } // to the end of the line
     else {
       for (const old of [...this.standing.keys()]) if (this.standing.size >= STANDING && old !== this.place && old !== this.early?.place) this.pullDown(old);
-      const [build, glow, gloss] = ROOMS[name], room = build();
+      const from = performance.now(), [build, glow, gloss] = ROOMS[name], room = build();
+      speed.doing(`made ${name} ${Math.round(performance.now() - from)}`);
       if (this.margins.has(name)) (room as { clear: unknown }).clear = this.margins.get(name);
       let view: T.RenderPipeline;
       if (room instanceof Cutaway) {
@@ -397,6 +412,7 @@ export class Stage {
   })])) as unknown as { readonly [R in Room]: ReturnType<Rooms[R][0]> };
   private viewOf(name: Room): T.RenderPipeline { this.at(name); return this.standing.get(name)!.view; }
   private pullDown(name: Room): void {
+    speed.doing(`took down ${name}`);
     const { room, view } = this.standing.get(name)!, scenes = ({ room: r }: { room: unknown }) => (r instanceof Cutaway ? [r.skies.scene, r.cabin.scene, r.caller.scene] : [(r as Bay).scene]);
     this.standing.delete(name);
     this.built.delete(name);
@@ -433,6 +449,7 @@ export class Stage {
     this.size = { w, h, ratio: pixelRatio };
     this.room.resize(w, h, view);
     if (was.w === w && was.h === h && was.ratio === pixelRatio) return; // even the same size wipes the page
+    speed.note(`picture ${w}x${h} at ${pixelRatio.toFixed(2)}`);
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(w, h, false);
     this.room.beyond.setSize(Math.round(w * pixelRatio * 0.75), Math.round(h * pixelRatio * 0.75));
@@ -444,6 +461,7 @@ export class Stage {
    * Draws over the page, so draw the bridge again right after.
    */
   warmUp(place: Place): void {
+    speed.doing(`all of ${place}`);
     if (place === 'drop' || place === 'lift') this.built.add(place);
     if (place === 'drop') { const { drop, view } = this.openDrop(); drop.resize(this.size.w, this.size.h); drop.showEverything(); this.show(view); return; }
     if (place === 'lift') {
@@ -732,7 +750,7 @@ export class Stage {
     if (trip.state === 'new') {
       if (!dark) return 'new';
       const home = this.homeFor(run); // whoever called Frank in a hurry waits here a little longer, instead of seeing him dock in jerks
-      if (!home.shaped && this.more(home, false)) return 'new';
+      if (this.more(home, false)) return 'new';
       const { docking, view } = this.openBerth();
       this.room.zoom(false, 9, false, this.feedMap);
       docking.biome = this.room.biome; docking.resize(this.size.w, this.size.h); docking.showEverything();
@@ -766,6 +784,7 @@ export class Stage {
   /** Makes one more piece of it. Says no when there is nothing left to do, or nothing that can be done with the bridge on the page. */
   private more(home: NonNullable<Stage['home']>, seated: boolean): boolean {
     if (home.next === 'done' || (home.next === 'behind' && seated)) return false;
+    speed.doing('way home');
     const { done, value } = home.next === 'behind' ? this.room.aside(() => home.steps.next()) : home.steps.next();
     home.next = done ? 'done' : value || home.next;
     return true;
