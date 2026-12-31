@@ -50,6 +50,6 @@ for (const [i, id] of ids.entries()) {
   await page.evaluate((k) => { window.shift.lock(k); }, id);
   await page.waitForFunction(() => window.jobOf(window.shift)?.time > 0.4, null, { polling: 30 });
   console.log(`${id.padEnd(14)} frames ${String(rows.length).padStart(4)}  js ${js.slice(0, 5).join('/').padEnd(20)} over 25 ms: ${String(js.filter((x) => x > 25).length).padStart(3)}  gaps ${gaps.slice(0, 5).join('/').padEnd(26)} pipelines ${String(made).padStart(3)}  wait ${Date.now() - from}`);
-  if (i < ids.length - 1) { await page.waitForFunction((k) => { if (!window.shift.away) return true; const j = window.jobOf(window.shift); if (j) window.shift.active.stratagemId = k; return false; }, ids[i + 1], { polling: 16 }); }
+  if (i < ids.length - 1) { await page.waitForFunction((k) => { if (!window.shift.away) return window.shift.rest === null; const j = window.jobOf(window.shift); if (j) window.shift.active.stratagemId = k; return false; }, ids[i + 1], { polling: 16 }); }
 }
 await browser.close(); host.close();
