@@ -45,7 +45,7 @@ describe('teaching a launcher what to lock onto', () => {
     const good = play('standard', 3, kind), { r, seen } = play('standard', 3, kind, 0.45, 2); expect(r.confused.length).toBeGreaterThan(0); expect(count(seen, 'friend-hit')).toBeGreaterThan(1); expect(r.groups.at(-1)!.targets.some((q) => q.friend && q.hitAt < Infinity)).toBe(true); expect(r.result.score).toBeLessThan(good.r.result.score - 0.05);
   });
   it('the Spear looks at one after another, and sends one missile for each', () => {
-    const r = new SeekRun('recruit', 1, 'Almo', 'spear'), bot = new Seeker(r, 0.05), seen = until(r, () => r.exam, () => { bot.step(); for (const g of r.groups) expect(g.targets.filter((q) => q.lock > 0 && q.lockedAt === null).length).toBeLessThan(2); }); expect(count(seen, 'spear-out')).toBe(r.total); expect(r.shots).toHaveLength(r.total);
+    const r = new SeekRun('recruit', 1, 'Almo', 'spear'), bot = new Seeker(r, 0.05), seen = until(r, () => r.exam, () => { bot.step(); for (const g of r.groups) expect(g.targets.filter((q) => q.lock > 0 && q.lockedAt === null).length).toBeLessThan(2); }); expect(count(seen, 'spear-fires')).toBe(r.total); expect(r.shots).toHaveLength(r.total);
   });
   it('waits for a Recruit, and for nobody else', () => {
     const r = new SeekRun('recruit', 1, 'Almo', 'spear'); for (let i = 0; i < 60 * 180; i++) r.step(); expect(r.exam).toBe(false); expect(r.secondsLeft).toBe(Infinity);

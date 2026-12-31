@@ -34,10 +34,16 @@ The guns of the E/MG-101, the E/GL-21 and the E/AT-12 (`src/scene/emplacement.ts
 
 `portable-hellbomb.svg` is the wiki's own icon of the [B-100 Portable Hellbomb](https://helldivers.wiki.gg/wiki/B-100_Portable_Hellbomb), traced by Dogo314. The bomb (`src/scene/nuke.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. Its moods, and the trip through the hall, are our own idea.
 
+`one-true-flag.svg` is the wiki's icon of the [CQC-1 One True Flag](https://helldivers.wiki.gg/wiki/CQC-1_One_True_Flag), traced by Dogo314. The emblem on the flag (`src/textures/flag-emblem.webp`) is made from the picture of the flag on that page, and its pole (`src/scene/sewingroom.ts`) is our own model, shaped after it. Their design is by Arrowhead Game Studios. The sewing machine is our own idea.
+
 `sterilizer.svg` is the wiki's icon of the [TX-41 Sterilizer](https://helldivers.wiki.gg/wiki/TX-41_Sterilizer), traced by Dogo314. The gun and its canisters (`src/scene/canisters.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios.
 
 `maxigun.svg` is the wiki's icon of the [M-1000 Maxigun](https://helldivers.wiki.gg/wiki/M-1000_Maxigun), traced by Dogo314. The gun and its backpack (`src/scene/gunbench.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios. The bench, the crayons and the rest of the lunch are our own idea.
 
 `spear.svg` and `wasp-launcher.svg` are the wiki's icons of the [FAF-14 Spear](https://helldivers.wiki.gg/wiki/FAF-14_Spear) and the [StA-X3 W.A.S.P. Launcher](https://helldivers.wiki.gg/wiki/StA-X3_W.A.S.P._Launcher), traced by Dogo314. Their design is by Arrowhead Game Studios. The simulator, the signs and the cardboard robots are our own idea.
+
+`anti-materiel-rifle.svg` and `apex.svg` are the wiki's icons of the [APW-1 Anti-Materiel Rifle](https://helldivers.wiki.gg/wiki/APW-1_Anti-Materiel_Rifle) and the [AMW-20 Apex](https://helldivers.wiki.gg/wiki/AMW-20_Apex). The two rifles and the scope (`src/scene/rifles.ts`, `src/scene/longrange.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios. The tunnel, the targets and the duck are our own idea.
+
+`speargun.svg` is the wiki's icon of the [S-11 Speargun](https://helldivers.wiki.gg/wiki/S-11_Speargun), traced by Dogo314. The gun and its spears (`src/scene/spearroom.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios. Where the gas comes from is our own idea.
 
 `stalwart.svg` and `heavy-machine-gun.svg` are the wiki's icons of the [M-105 Stalwart](https://helldivers.wiki.gg/wiki/M-105_Stalwart) and the [MG-206 Heavy Machine Gun](https://helldivers.wiki.gg/wiki/MG-206_Heavy_Machine_Gun), traced by Dogo314. These guns and the [MG-43](https://helldivers.wiki.gg/wiki/MG-43_Machine_Gun) (`src/scene/guns.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios. The cans, the reel and the folding are our own idea.

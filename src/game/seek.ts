@@ -4,7 +4,7 @@ import type { BotKind, VehicleKind } from './skirmish';
 import { onGround } from './squad';
 
 export type SeekerKind = 'spear' | 'wasp';
-export type SeekEvent = 'group-in' | 'group-done' | 'tag-on' | 'tag-friend' | 'tag-off' | 'tag-lost' | 'tag-spy' | 'lock-on' | 'lock-friend' | 'swarm-out' | 'spear-out' | 'sim-hit' | 'friend-hit' | 'seek-last' | 'seek-late' | 'exam-on' | 'exam-tag' | 'exam-ask' | 'seek-told' | 'seeker-away';
+export type SeekEvent = 'group-in' | 'group-done' | 'tag-on' | 'tag-friend' | 'tag-off' | 'tag-lost' | 'tag-spy' | 'lock-on' | 'lock-friend' | 'swarm-out' | 'spear-fires' | 'sim-hit' | 'friend-hit' | 'seek-last' | 'seek-late' | 'exam-on' | 'exam-tag' | 'exam-ask' | 'seek-told' | 'seeker-away';
 
 /** Somebody in a group. In meters, seen from the launcher: x to the right, z toward you, so what is in front of you has a negative one. */
 export interface Target {
@@ -251,7 +251,7 @@ export class SeekRun {
     const { time: t, shots, sight } = this, swarm = this.seeker === 'wasp', n = swarm ? Math.max(SWARM, marked.length) : marked.length;
     for (let i = 0; i < n; i++) shots.push({ id: this.ids++, target: marked[i % marked.length], group: g, from: t + (swarm ? i * 0.045 : 0), lands: t + sight.fly + (swarm ? i * 0.07 : 0), seed: this.rng.next() });
     for (const q of marked) q.hitAt = Math.min(...shots.filter((s) => s.target === q).map((s) => s.lands));
-    this.events.push(swarm ? 'swarm-out' : 'spear-out');
+    this.events.push(swarm ? 'swarm-out' : 'spear-fires');
   }
   private close(g: Group): void { g.firedAt = this.time; g.doneAt = Math.max(this.time, ...this.shots.filter((s) => s.group === g).map((s) => s.lands)); }
 
