@@ -1,6 +1,6 @@
 // How smooth it is when the next squad launches, in the real page: node tests/launch.mjs. npm run build first. About a minute.
 // Opens the page with a mission that was just finished, starts the next one, and prints what the speed log wrote down between "Next mission" and the first code.
-// built: rooms and shader programs made meanwhile. There should be none, because each can stop the picture on a phone. PAGE=other.html measures another build.
+// built: shader programs made meanwhile. There should be none, because each can stop the picture on a phone. PAGE=other.html measures another build.
 import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -29,8 +29,8 @@ await page.evaluate(() => { window.before = window.programs; });
 await page.locator('.debrief .on').tap();
 await page.waitForTimeout(2000); await page.locator('.launch button').tap();
 await page.waitForFunction(() => !document.querySelector('.sheet, .launch')); await page.waitForTimeout(1500);
-const { programs, early } = await page.evaluate(() => ({ programs: window.programs - window.before, early: document.querySelector('canvas.bridge').dataset.early }));
+const programs = await page.evaluate(() => window.programs - window.before);
 await page.evaluate(() => dispatchEvent(new Event('blur'))); await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined }); }); await page.locator('[data-speed]').evaluate((e) => e.click());
-console.log(`built: ${early ?? 'no room'}, ${programs} shader programs`);
+console.log(`built: ${programs} shader programs`);
 console.log((await page.locator('.speedlog textarea').inputValue()).split('\n\n')[1]);
 await browser.close(); host.close();

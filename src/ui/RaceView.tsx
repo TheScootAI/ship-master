@@ -63,7 +63,7 @@ export function RaceView({ game, raceway, paused, onPause }: Props) {
       if (hoops.current!.textContent !== taken) hoops.current!.textContent = taken;
       const [text, mood] = shout(run), w = word.current!;
       if (w.textContent !== text) { w.textContent = text; w.className = `shout ${mood}`; if (text && !still) w.animate([{ scale: 0.6, opacity: 0 }, { scale: 1.08, opacity: 1, offset: 0.6 }, { scale: 1 }], { duration: 180 }); }
-      const tip = run.phase === 'done' ? '' : run.time < GO + 4 ? 'Slide anywhere to steer. Hoops make it faster.' : run.time < GO + 9 ? 'Line up with a target and it shoots by itself.' : '';
+      const tip = run.phase === 'done' ? '' : run.time < GO + 3 ? 'Slide anywhere to steer. Hoops make it faster.' : run.time < GO + 6.5 ? 'Green arrows show the way past a wall.' : run.time < GO + 11 ? 'Line up with a target and it shoots by itself.' : '';
       const where = run.time < GO + 2 ? `Train the ${DOGS[run.dog].name}` : deckAt(run.s).name;
       if (room.current!.textContent !== where) room.current!.textContent = where;
       if (hint.current!.textContent !== tip) hint.current!.textContent = tip;

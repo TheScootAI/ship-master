@@ -24,7 +24,7 @@ const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 's
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['rearm', 'airburstlauncher', 'beltlauncher', 'maxigun', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['rearm', 'airburstlauncher', 'beltlauncher', 'maxigun', 'trueflag', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -179,6 +179,11 @@ async function pourAll(page) {
   await page.evaluate(`window.pourOne = ${pourOne}`);
   await page.evaluate(() => { const { cram: c } = window.loft, step = c.step.bind(c); c.step = () => Array.from({ length: 8 }, () => { window.pourOne(c); return c.over ? [] : step(); }).flat(); });
 }
+/** Sews the flag by itself. */
+async function sewAll(page) {
+  await page.waitForFunction(() => window.attic?.sew);
+  await page.evaluate(() => { const { sew: f } = window.attic, step = f.step.bind(f); f.step = () => Array.from({ length: 8 }, () => { f.hold(f.phase !== 'done'); f.pull(f.nextPin); f.slide(-f.off * 0.12); return f.over ? [] : step(); }).flat(); });
+}
 /** Fills the belt by itself, and takes out what is not a grenade. */
 async function fillBelt(page) {
   await page.waitForFunction(() => window.belt?.feed);
@@ -247,7 +252,7 @@ async function perform(page) {
   });
 }
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'trueflag') await sewAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -436,14 +441,21 @@ if (run('speedlog')) { // what the game writes down about its own speed can be c
 if (run('ahead')) {
   const page = await open(390, 763);
   await page.evaluate(() => { window.seen = 0; new MutationObserver(() => { if (document.querySelector('.opening.on')) window.seen++; }).observe(document.querySelector('.opening'), { attributes: true, childList: true }); });
+  await page.evaluate(() => {
+    window.built = 0;
+    for (const [on, name] of [[window.WebGL2RenderingContext, 'linkProgram'], [window.GPUDevice, 'createRenderPipeline'], [window.GPUDevice, 'createRenderPipelineAsync']]) if (on) {
+      const make = on.prototype[name];
+      on.prototype[name] = function (...a) { window.built++; return make.apply(this, a); };
+    }
+  });
   await wait(4000); // nor in the menu
   await page.begin('Standard');
-  const early = () => page.evaluate(() => document.querySelector('canvas.bridge').dataset.early), seen = () => page.evaluate(() => window.seen);
+  const built = () => page.evaluate(() => window.built), seen = () => page.evaluate(() => window.seen);
   await page.evaluate(() => { window.shift.active.stratagemId = 'mortar'; });
-  const before = undefined; // what was built: nothing
+  let before = await built();
   await wait(4000); // time enough to put a code in
   for (const [i, id] of ['mortar', 'machinegun'].entries()) {
-    assert.equal(await early(), before, `a place was built while the code for ${id} could be put in`);
+    assert.equal(await built(), before, `a place was built while the code for ${id} could be put in`);
     await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), id); await wait(300);
     const was = await seen();
     await page.locator(`[data-id=${id}] .face`).tap();
@@ -455,7 +467,7 @@ if (run('ahead')) {
     await page.evaluate(() => { window.shift.active.stratagemId = 'machinegun'; });
     await page.waitForFunction(() => !window.shift.away, null, { timeout: 300000 }); // until its time is up
     await page.waitForSelector('.console:not(.away)');
-    await wait(5000);
+    await wait(1000); before = await built(); await wait(4000);
   }
   assert.deepEqual(page.errors, []);
   await page.context().close();
@@ -2661,6 +2673,8 @@ for (const [w, h, dog] of [[390, 763, 'guarddog'], [320, 568, 'k9']].filter(([w]
   assert.deepEqual(await fits(), []);
   const late = await page.evaluate(() => window.late);
   assert.equal(late.shaders, 0, `${late.shaders} shaders were still made during the race`);
+  const walls = await page.evaluate(() => { const { rings, things } = window.derby.raceway, through = []; for (const { group } of rings) group.traverse((o) => { if (o.material?.depthTest === false) through.push(o.uuid); }); return { hoops: rings.length, through: through.length, bare: things.filter((q) => ['panel', 'shutter', 'stack', 'laundry'].includes(q.h.kind) && !q.signed).length }; });
+  assert.ok(walls.hoops > 5 && !walls.through && !walls.bare, `no hoop shows through a wall, and every wall points to the way past it: ${JSON.stringify(walls)}`);
   assert.ok(late.bytes < 1e6, `${(late.bytes / 1e6).toFixed(1)} MB of the course came during the race`);
   assert.equal(await page.evaluate(() => { const { own } = window.derby.raceway; return Math.abs(own.frame.position.y) + Math.abs(own.gun.rotation.x) < 0.02 ? 0 : own.frame.position.y; }), 0, 'a parked drone stands still');
   const r = await page.evaluate(() => window.derby.race.result), verdict = await page.locator('.race .verdict').innerText();
@@ -2945,11 +2959,22 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
   const first = await page.evaluate(() => window.shift.pickup.code.join()), wrong = await page.evaluate(() => (window.shift.pickup.code[0] === 'up' ? 'down' : 'up'));
   await page.locator(`.key.${wrong}`).tap();
   await page.waitForFunction(() => /Wrong arrow/.test(document.querySelector('.readout .hint')?.textContent) && !window.shift.pickup.entered.length);
+  await page.evaluate(() => { // nothing may be built while he is on the phone
+    window.calling = 0;
+    for (const [on, name] of [[window.WebGL2RenderingContext, 'linkProgram'], [window.GPUDevice, 'createRenderPipeline']]) if (on) {
+      const make = on.prototype[name];
+      on.prototype[name] = function (...a) { if (!window.shift.frank) window.calling++; return make.apply(this, a); };
+    }
+  });
   await page.fetch();
-  for (let i = 0; i < 20 && (i < 1 || (await inside('.onair, .hotline')).length); i++) await wait(450); // it slides in, slowly while the rest is being built
+  for (let i = 0; i < 20 && (i < 1 || (await inside('.onair, .hotline')).length); i++) await wait(450); // it slides in
   assert.deepEqual(await inside('.onair, .onair span, .hotline, .hotline b, .beacon span'), []);
   await page.screenshot({ path: `${name}-call.png` });
   await page.waitForFunction(() => window.shift.frank);
+  assert.equal(await page.evaluate(() => window.calling), 0, 'something was built while Frank was on the phone');
+  await page.waitForSelector('.opening.on'); await wait(400);
+  await page.screenshot({ path: `${name}-opening.png` });
+  await page.waitForFunction(() => window.shift.frank.time > 0.2 && !document.querySelector('.opening.on'), null, { timeout: 300000 });
   await page.evaluate(() => { // nothing on the way to the hangar may be new to the graphics chip
     window.shaders = { all: 0, late: 0, docking: 0 };
     for (const [on, name] of [[window.WebGL2RenderingContext, 'linkProgram'], [window.GPUDevice, 'createRenderPipeline']]) if (on) {
@@ -2957,12 +2982,15 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('mission') && 
       on.prototype[name] = function (...a) { window.shaders.all++; if (document.querySelector('.docking') && !document.querySelector('.blackout.on')) window.shaders.docking++; if (window.shift.lift?.time > 0 && !document.querySelector('.docking, .blackout.on')) window.shaders.late++; return make.apply(this, a); };
     }
     const f = window.shift.frank; while (f.phase !== 'land') f.step();
-    window.wait = setInterval(() => { f.time = Math.min(f.time, f.since + 2); }, 50); // they take their time to get on board, because a page without a graphics chip does too
   });
-  await page.waitForSelector('canvas.bridge[data-next=home]', { state: 'attached', timeout: 30000 }).catch(() => {}); // whoever put the code in quickly gets the rest built in the dark
+  await wait(1500);
   await page.screenshot({ path: `${name}-aboard.png` });
-  await page.evaluate(() => { clearInterval(window.wait); const f = window.shift.frank; while (!f.over) f.step(); });
-  await page.waitForSelector('.docking'); await page.waitForFunction(() => !document.querySelector('.blackout.on'), null, { timeout: 300000 }); await wait(1500);
+  assert.ok(await page.evaluate(() => window.shaders.all) < 4, 'the way home was built while they got on board'); // a single one can be part of the flight itself
+  await page.evaluate(() => { const f = window.shift.frank; while (!f.over) f.step(); });
+  await page.waitForSelector('.docking'); await page.waitForSelector('.blackout.on .dial'); await wait(1300); // the way home is built in the dark, under the loading sign
+  assert.deepEqual(await inside('.blackout .dial img'), []); // the sign itself turns, corners and all
+  await page.screenshot({ path: `${name}-night.png` });
+  await page.waitForFunction(() => !document.querySelector('.blackout.on'), null, { timeout: 300000 }); await wait(1500);
   assert.deepEqual(await inside('.docking b, .docking span'), []);
   await page.screenshot({ path: `${name}-dock.png` });
   assert.ok(await page.evaluate(() => window.shift.lift.time) < 0.3, 'the lift goes up while they are still outside');

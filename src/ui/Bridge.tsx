@@ -4,7 +4,7 @@ import { byId } from '../game/stratagems';
 import { LiftRun } from '../game/lift';
 import { launchOrder, squadPods } from '../game/squad';
 import { speed } from '../speed';
-import { Stage, placesFor, type Place } from '../scene/stage';
+import { Stage, type Place } from '../scene/stage';
 
 const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at 30 frames a second
 
@@ -140,11 +140,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
         if (s.opening) { s.opening = false; told = false; onOpening(false); }
         // A place is made behind the loading animation, after the right pick. Never ahead of that while the picture shows: on Scott's iPhone the steps of one
         // room stopped it six times, for up to 1.5 s each, right while the pods went past the windows (December 31, 2026). Before that it was in the codes, and
-        // before that in the last seconds of a mini-game. Only Frank's flight and the way home are begun early, while he is on the phone: Scott asked for that.
-        const calling = !p && !run && !!g.pickup && g.pickup.phase !== 'code' && s.room.seated;
-        const homebound = g.homeward && !g.mission.flown ? new LiftRun(g.difficulty, 1, g.mission) : null; // the way home comes right after the flight, so that gets ready too
-        const building = calling && (s.ahead(placesFor('frank')) || (!!homebound && s.homeAhead(homebound)));
-        if (building) { seen = ''; slow = 0; canvas.current!.dataset.early = 'frank'; } // for the tests
+        // before that in the last seconds of a mini-game, and while Frank was on the phone. So his flight waits for the animation too, and the way home for the dark.
         const state = `${g.seed}.${g.version}.${g.activeId}.${up}.${quiet}`;
         const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p) && !four;
         if (resting && seen === state) return;
@@ -161,14 +157,10 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
         }))], still);
         if (warmAt === Infinity && !warmed) { warmed = true; if (cold.length) warmAt = now + 120; onBuilt(1 / rooms); } // the bridge first, then the shaders it will need
         // Struggling phones get a softer picture instead of a slower one. A new size wipes the canvas, so draw right after.
-        slow = building || s.waiting ? 0 : gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);
+        slow = s.waiting ? 0 : gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);
         if (slow > 14 && s.rich) { s.lighter(); slow = 0; } // the soft shadows go first
         else if (slow > 14 && ratio > 0.7 && !(s.room.turned && s.room.zooming)) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
         s.draw(Math.min(0.1, gap / 1000), still, p, run);
-        if (homebound && g.frank?.phase === 'land' && s.room.zoomedIn && !p) { // the rest of it while they get on board, when nobody has to steer
-          if (s.homeAhead(homebound)) slow = 0;
-          if (s.homeReady(homebound)) canvas.current!.dataset.next = 'home'; // for the tests
-        }
       };
       const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.room.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
       layout();
