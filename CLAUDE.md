@@ -46,6 +46,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026: a new extraction, with Frank pumping oil first, was tried twice and is out of the game: "That oil extraction is not working at all. Need to scrap that idea and try some other options." So don't bring the pumping back. After the first try: "I had no idea what i was suppose to be doing." So a mini-game says its one job on the screen. The missions keep the flight with the to-do list until Scott picks something else.
 - Dec 31, 2026: "After i enter the code and need to select the strat, but a message over the arrow keys that says so." So on every call a message covers the arrow keys from the last arrow until the pick.
 - Dec 31, 2026: Resupply: "make sure you have to tap the circles to close the latches. Right now it seems like the first one is anywhere on the screen." So a tap counts only on a circle, with a little room around it for a thumb.
+- Dec 31, 2026: "I just realized that we are not using the full length of a phone screen?" So from the Home Screen the game fills the iPhone from edge to edge, behind the clock too (README: "one status bar shorter").
 
 ## Commands
 
