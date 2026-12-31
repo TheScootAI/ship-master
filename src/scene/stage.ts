@@ -112,6 +112,8 @@ type Room = keyof Rooms;
 interface Picture { setSize(w: number, h: number): void; dispose(): void }
 /** How many of them stand at once, besides the bridge and the ground: a backpack needs three, and the next one is built meanwhile. */
 const STANDING = 4;
+/** What one dot can add to the glow at most. White is 1, and lamps are 2 to 10. */
+const BRIGHTEST = 10;
 
 /**
  * Draws the places in the game with one renderer: the bridge, the ground as
@@ -308,7 +310,17 @@ export class Stage {
     contacts.value = 0; for (const o of this.soft) o.autoUpdate = false;
   }
   private floors: { autoUpdate: boolean }[] = [];
-  private bloom(...of: Parameters<typeof bloom>) { const b = bloom(...of); this.making.push(b); return b; }
+  /**
+   * The glow around what shines. A glint on metal can be a thousand times brighter than a lamp, in one dot and for one frame, and the glow
+   * made a flash over half the screen out of it. So no dot counts for more than `BRIGHTEST` here. The picture itself keeps it.
+   */
+  private bloom(from: T.TextureNode, strength: number, radius: number, threshold: number) {
+    const seen = Fn(() => { // half the size: each dot stands for four, and every one of them is held back before they are added up
+      const dot = vec2(0.5).div(vec2(from.size(0 as never) as never)), look = (x: number, y: number) => { const c = from.sample(uv().add(dot.mul(vec2(x, y)))).rgb.clamp(0, 1000), top = c.r.max(c.g).max(c.b); return c.mul(float(BRIGHTEST).div(top.max(BRIGHTEST))); };
+      return vec4(look(-1, -1).add(look(1, -1)).add(look(-1, 1)).add(look(1, 1)).mul(0.25), 1);
+    })();
+    const b = bloom(seen as never, strength, radius, threshold); this.making.push(b); return b;
+  }
   private film(output: T.Node): T.RenderPipeline { const v = new T.RenderPipeline(this.renderer, output); this.pictures.set(v, this.making); this.making = []; return v; }
 
   /**
@@ -420,8 +432,10 @@ export class Stage {
   }
 
   resize(w: number, h: number, view: ViewRect, pixelRatio: number): void {
+    const was = this.size;
     this.size = { w, h, ratio: pixelRatio };
     this.room.resize(w, h, view);
+    if (was.w === w && was.h === h && was.ratio === pixelRatio) return; // even the same size wipes the page
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(w, h, false);
     this.room.beyond.setSize(Math.round(w * pixelRatio * 0.75), Math.round(h * pixelRatio * 0.75));
