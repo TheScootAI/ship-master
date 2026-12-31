@@ -22,8 +22,8 @@ const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: num
 const mix1 = (a: number, b: number, k: number) => a + (b - a) * k;
 const v3 = () => new T.Vector3();
 
-interface Thing { h: Hazard; mesh: T.Object3D; /** What moves in it. */ part: T.Object3D | null }
-interface Ring { h: Hoop; group: T.Group; light: T.Mesh; ghost: T.Mesh }
+interface Thing { h: Hazard; mesh: T.Object3D; /** What moves in it. */ part: T.Object3D | null; /** It has arrows on it. */ signed: boolean }
+interface Ring { h: Hoop; group: T.Group; light: T.Mesh }
 interface Bot { d: Dummy; group: T.Object3D }
 interface Fan { person: Person; s: number; x: number; y: number; turn: number; mood: 'salute' | 'cheer' | 'watch' }
 
@@ -97,8 +97,8 @@ export class Raceway {
   private walkers: { person: Person; h: Hazard | null }[] = []; private crowd: Fan[] = [];
   private targets: Targets | null = null;
   private lights = { next: this.ink(4.6, 2.1, 0.32), far: this.ink(1.5, 0.62, 0.1), gone: this.ink(0.5, 0.05, 0.03), took: new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }) };
-  /** The next hoop shows through whatever is in front of it. */
-  private faint = new T.MeshBasicMaterial({ color: new T.Color(0.5, 0.22, 0.03), transparent: true, blending: T.AdditiveBlending, depthTest: false, depthWrite: false, fog: false });
+  /** The arrows on whatever is in the way: they light up one after the other, toward the way past it. */
+  private arrows = [0, 1, 2].map(() => this.ink(0.1, 1.2, 0.3));
   private lamps: T.Mesh[] = []; private lampInk = { off: this.ink(0.06, 0.02, 0.02), red: this.ink(5, 0.35, 0.15), green: this.ink(0.5, 5, 0.9) };
   private streaks = new Streaks(220); private puffs = new Puffs(260);
   private hot = new Map<DogId, T.Color>([['guarddog', new T.Color(2.6, 1.7, 0.7)], ['rover', new T.Color(4.5, 2.6, 0.3)], ['hotdog', new T.Color(3, 1.1, 0.2)], ['k9', new T.Color(1.2, 2.6, 4.6)], ['dogbreath', new T.Color(0.35, 1.7, 0.35)]]);
@@ -213,11 +213,11 @@ export class Raceway {
   }
 
   private ring(h: Hoop, wide: number): Ring {
-    const group = new T.Group(), r = wide + 0.12, light = new T.Mesh(new T.TorusGeometry(r, 0.035, 8, 72), this.lights.far), ghost = new T.Mesh(light.geometry, this.faint), b = new Batch(), arc = (r0: number, r1: number, a0: number, a1: number, thick: number) => plate([...Array.from({ length: 6 }, (_, i) => { const a = mix1(a0, a1, i / 5); return { x: Math.cos(a) * r1, y: Math.sin(a) * r1 }; }), ...Array.from({ length: 6 }, (_, i) => { const a = mix1(a1, a0, i / 5); return { x: Math.cos(a) * r0, y: Math.sin(a) * r0 }; })], thick, 0, 0.012);
+    const group = new T.Group(), r = wide + 0.12, light = new T.Mesh(new T.TorusGeometry(r, 0.035, 8, 72), this.lights.far), b = new Batch(), arc = (r0: number, r1: number, a0: number, a1: number, thick: number) => plate([...Array.from({ length: 6 }, (_, i) => { const a = mix1(a0, a1, i / 5); return { x: Math.cos(a) * r1, y: Math.sin(a) * r1 }; }), ...Array.from({ length: 6 }, (_, i) => { const a = mix1(a1, a0, i / 5); return { x: Math.cos(a) * r0, y: Math.sin(a) * r0 }; })], thick, 0, 0.012);
     for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + TAU / 8; b.add(RUBBER, arc(r - 0.02, r + 0.13, a - 0.34, a + 0.34, 0.16)); b.add(STRIPE, arc(r + 0.13, r + 0.17, a - 0.2, a + 0.2, 0.12)); b.add(STEEL, arc(r - 0.05, r + 0.02, a - 0.08, a + 0.08, 0.2)); }
     const body = this.solid(b); body.userData.mine = light.userData.mine = true; body.castShadow = false;
-    ghost.renderOrder = 7; group.add(body, light, ghost); stand(group, h.s, h.x, h.y); this.scene.add(group);
-    return { h, group, light, ghost };
+    group.add(body, light); stand(group, h.s, h.x, h.y); this.scene.add(group);
+    return { h, group, light };
   }
 
   /** What is in the way, built to the size it has in this race. */
@@ -252,9 +252,31 @@ export class Raceway {
       for (let i = 0; i < sorts; i++) { const k = (i + (h.id % 3)) % 4, x = a + (i + 0.5) * w, o = k === 0 || i === 0 ? new T.Mesh(shorts(0.74, 0.85), this.fabric[0]) : k === 1 ? new T.Mesh(this.shirt(), this.fabric[1 + (i % 3)]) : k === 2 ? new T.Mesh(shorts(0.66, 1.5), this.fabric[2]) : new T.Mesh(new T.PlaneGeometry(0.5, 1.2, 3, 5).translate(0, -0.6, 0), this.fabric[1]); o.position.set(x, line, 0); o.userData.mine = o.castShadow = true; o.userData.at = i * 1.7; part.add(o); b.add({ hex: 0xb98d57, rough: 0.8, metal: 0 }, ...[-0.2, 0.2].map((q) => block(x + q, line + 0.02, 0, 0.025, 0.1, 0.04, 0.003))); }
       group.add(part);
     }
+    const signed = this.sign(h, L, R, b, group);
     if (h.kind !== 'crate') { const m = this.solid(b); m.userData.mine = true; group.add(m); }
     stand(group, h.s, 0, 0); this.scene.add(group);
-    return { h, mesh: group, part };
+    return { h, mesh: group, part, signed };
+  }
+  /** A dark board with three arrows of light, on the face of what can't be flown through. It points to where there is room: no hoop can be seen behind a wall. */
+  private sign(h: Hazard, L: number, R: number, b: Batch, group: T.Group): boolean {
+    const { x0, x1, y0, y1 } = h.box, d = deckAt(h.s), wide = 1.8, inside = (v: number, a: number, e: number) => (a > e ? (a + e) / 2 : Math.max(a, Math.min(e, v)));
+    let u: [number, number], edge: number, mids: number[], long: number, half: number, front = h.deep + 0.06; // which way, where the wall ends, the middle across, the room along and across
+    if (h.kind === 'panel' || h.kind === 'laundry') {
+      const go = h.x > (x0 + x1) / 2 ? 1 : -1; u = [go, 0]; edge = go > 0 ? R : L; long = R - L - 0.4;
+      const top = Math.min(y1, d.ceil) - 0.25, low = y0 + 0.25; half = Math.min(h.kind === 'panel' ? wide / 2 : 0.5, (top - low) / 2); mids = [inside(h.y + 1.1, low + half, top - half)]; // over your own drone, where you see it
+    } else if (h.kind === 'shutter' || h.kind === 'stack') {
+      const go = h.kind === 'stack' ? 1 : -1, big = d.half > 4; u = [0, go]; edge = go > 0 ? y1 : y0; long = Math.min(2.2, (go < 0 && big ? 2.7 : Math.min(y1, d.ceil) - y0) - 0.4); half = Math.min(go > 0 ? 0.65 : wide / 2, (R - L) / 2 - 0.2); const across = (x: number) => inside(x, L + half + 0.15, R - half - 0.15); mids = go > 0 ? [across(h.x - 1.35), across(h.x + 1.35)] : big ? [-2.9, 0, 2.9] : [across(h.x)]; // a container is wide, and there is room under all of it
+      if (mids.length > 1 && mids[1] - mids[0] < 2 * half + 0.2) mids.pop(); // on both sides of your own drone
+      if (go < 0 && big) front += 0.7;
+    } else return false;
+    half = Math.min(half, long * 0.62); const tip = half * 0.55, step = Math.min(0.52, (long - tip) / 3), ink = step * 0.58, all = 3 * step + tip, from = 0.26;
+    const to = (mid: number, p: number, q: number) => (u[0] ? { x: edge - u[0] * p, y: mid + q } : { x: mid + q, y: edge - u[1] * p });
+    for (const mid of mids) { const board = [to(mid, from - 0.07, -half - 0.09), to(mid, from + all + 0.05, half + 0.09)]; b.add({ hex: 0x0b0e10, rough: 0.55, metal: 0.2, worn: 0 }, box(Math.min(board[0].x, board[1].x), Math.max(board[0].x, board[1].x), Math.min(board[0].y, board[1].y), Math.max(board[0].y, board[1].y), front - 0.05, front, 0.012)); }
+    for (let i = 0; i < 3; i++) { // the last one is next to the way out
+      const p = from + (2 - i) * step, m = new T.Mesh(new T.ShapeGeometry(mids.map((mid) => new T.Shape([[p, 0], [p + tip, half], [p + tip + ink, half], [p + ink, 0], [p + tip + ink, -half], [p + tip, -half]].map(([a, q]) => { const o = to(mid, a, q); return new T.Vector2(o.x, o.y); })))), this.arrows[i]);
+      m.position.z = front + 0.012; m.userData.mine = true; group.add(m);
+    }
+    return true;
   }
   private shirt(): T.BufferGeometry { return new T.ShapeGeometry(new T.Shape([[-0.12, 0], [0.12, 0], [0.42, -0.14], [0.36, -0.36], [0.24, -0.3], [0.24, -0.95], [-0.24, -0.95], [-0.24, -0.3], [-0.36, -0.36], [-0.42, -0.14]].map(([x, y]) => new T.Vector2(x, y)))); }
 
@@ -324,8 +346,8 @@ export class Raceway {
 
   private showRings(run: RaceRun, t: number): void {
     const next = run.hoops.find((h) => h.took === null);
-    for (const { h, group, light, ghost } of this.rings) {
-      const ahead = h.s - run.s, since = t - h.at, flash = h.took !== null && h.took !== 'missed'; group.visible = ahead > -6 && ahead < FAR && !(flash && since > 0.3); ghost.visible = h === next && ahead < 34;
+    for (const { h, group, light } of this.rings) {
+      const ahead = h.s - run.s, since = t - h.at, flash = h.took !== null && h.took !== 'missed'; group.visible = ahead > -6 && ahead < FAR && !(flash && since > 0.3);
       if (!group.visible) continue;
       light.material = flash ? this.lights.took : h.took ? this.lights.gone : h === next ? this.lights.next : this.lights.far;
       group.scale.setScalar(flash ? 1 + since * 0.9 : h === next ? 1 + 0.018 * Math.sin(t * 9) : 1); (group.children[0] as T.Mesh).visible = !flash; if (flash) this.lights.took.color.setRGB(0.1, 0.75, 0.32).multiplyScalar(Math.max(0, 1 - since / 0.2) ** 1.5); light.visible = !flash || since < 0.2;
@@ -335,13 +357,15 @@ export class Raceway {
   }
 
   private showThings(run: RaceRun, t: number, still: boolean): void {
+    let close = 1; for (const { h, signed } of this.things) if (signed) close = Math.min(close, Math.abs(h.s - run.s + 2.75) / 6); // they don't dazzle when the camera goes right past them
+    this.arrows.forEach((m, i) => { const k = still ? 0.6 : Math.exp(-3.2 * ((((t * 1.5 - i * 0.22) % 1) + 1) % 1)); m.color.setRGB(0.06, 1.1, 0.3).multiplyScalar((0.55 + 2.6 * k) * (0.12 + 0.88 * close)); });
     for (const { h, mesh, part } of this.things) {
       const ahead = h.s - run.s; mesh.visible = ahead > -6 && ahead < FAR; if (!mesh.visible) continue;
       const since = h.hitAt === null ? -1 : t - h.hitAt;
       if (h.kind === 'fan') part!.rotation.z = run.bladeAt(h, t);
       else if (h.kind === 'crate') { const c = (h.box.x0 + h.box.x1) / 2, go = since < 0 ? 0 : (1 - Math.exp(-since * 4)) * 1.1 * -h.side; part!.position.x = c + run.shift(h) + go; part!.rotation.z = -run.shift(h) * 0.16 + (since < 0 ? 0 : Math.sin(since * 9) * 0.3 * Math.exp(-since * 2)); part!.rotation.y = since < 0 ? 0 : since * 1.6 * -h.side; }
       else if (h.kind === 'laundry') { for (const [i, o] of part!.children.entries()) { const w = o.userData.at as number; o.rotation.x = still ? 0 : 0.1 * Math.sin(t * 2.3 + w) - (since > 0 && since < 1.6 ? Math.sin(since * 14) * Math.exp(-since * 2.4) * 0.8 : 0); if (i === 0) o.visible = since < 0; } }
-      else mesh.children[0].position.x = since >= 0 && since < 0.6 ? Math.sin(since * 60) * 0.03 * Math.exp(-since * 6) : 0;
+      else for (const o of mesh.children) o.position.x = since >= 0 && since < 0.6 ? Math.sin(since * 60) * 0.03 * Math.exp(-since * 6) : 0;
     }
   }
 

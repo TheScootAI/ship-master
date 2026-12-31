@@ -2625,6 +2625,8 @@ for (const [w, h, dog] of [[390, 763, 'guarddog'], [320, 568, 'k9']].filter(([w]
   assert.deepEqual(await fits(), []);
   const late = await page.evaluate(() => window.late);
   assert.equal(late.shaders, 0, `${late.shaders} shaders were still made during the race`);
+  const walls = await page.evaluate(() => { const { rings, things } = window.derby.raceway, through = []; for (const { group } of rings) group.traverse((o) => { if (o.material?.depthTest === false) through.push(o.uuid); }); return { hoops: rings.length, through: through.length, bare: things.filter((q) => ['panel', 'shutter', 'stack', 'laundry'].includes(q.h.kind) && !q.signed).length }; });
+  assert.ok(walls.hoops > 5 && !walls.through && !walls.bare, `no hoop shows through a wall, and every wall points to the way past it: ${JSON.stringify(walls)}`);
   assert.ok(late.bytes < 1e6, `${(late.bytes / 1e6).toFixed(1)} MB of the course came during the race`);
   assert.equal(await page.evaluate(() => { const { own } = window.derby.raceway; return Math.abs(own.frame.position.y) + Math.abs(own.gun.rotation.x) < 0.02 ? 0 : own.frame.position.y; }), 0, 'a parked drone stands still');
   const r = await page.evaluate(() => window.derby.race.result), verdict = await page.locator('.race .verdict').innerText();
