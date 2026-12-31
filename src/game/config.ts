@@ -632,8 +632,8 @@ export const CRAM: Record<DifficultyId, { seconds: number; flow: [number, number
  */
 export const ZERO: Record<DifficultyId, { seconds: number; bull: number; off: [number, number]; sway: number; helped: boolean; slip: number; shows: number }> = {
   recruit: { seconds: Infinity, bull: 1.75, off: [5, 8], sway: 0.5, helped: true, slip: 0, shows: Infinity },
-  standard: { seconds: 45, bull: 1.5, off: [5, 9], sway: 1, helped: true, slip: 0, shows: 1 },
-  veteran: { seconds: 38, bull: 1.3, off: [6, 10], sway: 1.3, helped: false, slip: 3, shows: 0.5 },
+  standard: { seconds: 45, bull: 1.5, off: [5, 9], sway: 1, helped: true, slip: 0, shows: 0.5 },
+  veteran: { seconds: 38, bull: 1.3, off: [6, 10], sway: 1.3, helped: false, slip: 3, shows: 0.25 },
 };
 /** The Apex is wound up before every shot: how many turns that takes, and how many seconds more there are for it. */
 export const CRANKED: Record<DifficultyId, { turns: number; seconds: number }> = { recruit: { turns: 1.5, seconds: 0 }, standard: { turns: 2, seconds: 12 }, veteran: { turns: 2.5, seconds: 12 } };
