@@ -15,4 +15,14 @@ crew-pumpfull-0
 crew-pumpphew-0
 crew-pumpphew-1
 crew-pumpsalute-0
+crew-stowfull-0
+crew-stowmiscut-0
+crew-stowstart-0
+crew-stowtight-0
+crew-stowtwist-0
+crew-stowtwist-1
+ship-canned-0
 ship-cremator-0
+ship-heavygun-0
+ship-stalwart-0
+ship-uncanned-0
