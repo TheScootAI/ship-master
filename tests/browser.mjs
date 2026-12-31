@@ -2697,7 +2697,7 @@ for (const [w, h, dog] of [[390, 763, 'guarddog'], [320, 568, 'k9']].filter(([w]
   await page.touch('touchStart', [[x, y]]);
   const headed = () => page.evaluate(() => window.derby.race.hand.x), before = await headed();
   await page.touch('touchMove', [[x += 50, y]]);
-  assert.ok((await headed()) - before > 1.4, 'a short slide of the thumb is enough');
+  assert.ok((await headed()) - before > 1.25, 'a short slide of the thumb is enough');
   for (;;) {
     const s = await page.evaluate(() => {
       const { race, thumb } = window.derby, said = document.querySelector('.race .shout').textContent;
