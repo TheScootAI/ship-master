@@ -8,7 +8,7 @@ import { showClock } from './clock';
 import { PLACES, rosette } from './race';
 import { whine } from './sound';
 
-const THUMB = 0.03; // meters at the drone for one pixel of the thumb: from one side of a room to the other takes a short slide. The same on every phone, because thumbs are
+const THUMB = 0.027; // meters at the drone for one pixel of the thumb: from one side of a room to the other takes a short slide. The same on every phone, because thumbs are
 const MOUSE = 2.3; // a mouse points at where the drone should be, and a little further
 
 interface Props { game: Game; raceway: Raceway; paused: boolean; onPause: () => void }
