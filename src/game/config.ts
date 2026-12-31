@@ -568,12 +568,13 @@ export const SPIN: Record<DifficultyId, { seconds: number; speed: [number, numbe
  * Folding a Grenadier Battlement: seconds until the pod leaves (Recruit has no clock), how long a wing stays quiet after
  * a push (from, to), how long it shakes before it springs open and how many panels that costs, how many times longer it
  * stays quiet when it was caught at the very last moment, how many seconds sooner a wing shakes for each panel that
- * goes in on the other side, and whether both may shake at once.
+ * goes in on the other side, and whether both may shake at once. Then how many times a wing jerks while the belt runs, and
+ * how little warning that gives (seconds). A jerk costs one panel.
  */
-export const FOLD: Record<DifficultyId, { seconds: number; quiet: [number, number]; warns: number; loses: number; calmer: number; nudge: number; both: boolean }> = {
-  recruit: { seconds: Infinity, quiet: [4.5, 6.5], warns: 2.2, loses: 1, calmer: 2, nudge: 0.5, both: false },
-  standard: { seconds: 34, quiet: [2.8, 4.4], warns: 1.35, loses: 2, calmer: 1.9, nudge: 0.9, both: false },
-  veteran: { seconds: 29, quiet: [2, 3.3], warns: 1.05, loses: 2, calmer: 1.8, nudge: 0.9, both: true },
+export const FOLD: Record<DifficultyId, { seconds: number; quiet: [number, number]; warns: number; loses: number; calmer: number; nudge: number; both: boolean; jerks: number; sudden: number }> = {
+  recruit: { seconds: Infinity, quiet: [3.8, 5.6], warns: 2, loses: 1, calmer: 2, nudge: 0.5, both: false, jerks: 1, sudden: 0.8 },
+  standard: { seconds: 36, quiet: [2.4, 3.8], warns: 1.35, loses: 2, calmer: 1.9, nudge: 0.9, both: false, jerks: 2, sudden: 0.6 },
+  veteran: { seconds: 33, quiet: [2, 3.3], warns: 1.05, loses: 2, calmer: 1.8, nudge: 0.9, both: true, jerks: 2, sudden: 0.5 },
 };
 
 /**
