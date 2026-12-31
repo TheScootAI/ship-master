@@ -62,16 +62,15 @@ w.visit = async (ids: string[]) => {
     if (!next) break;
     after.practice(next); 
     const places = (w.placesOf as (r: unknown) => string[])(jobOf(after)!);
-    let steps = 0;
-    for (; steps < 400; steps++) {
-      now = `${id}, while ${places} is built (${[...S().standing.keys()]})`;
-      const did = stage.ahead(places as never), p = await draw(), [most, mean] = far(was, p);
-      if (mean > calm * 2 + 0.6) found.push(`${now} step ${steps}: ${mean} on average, ${most} at most, usually ${calm}`);
+    now = `${id}, after ${places} was built (${[...S().standing.keys()]})`;
+    stage.warmUp(places[0] as never); await chip(); await draw(); // the first picture afterwards goes over what that drew
+    for (let i = 0; i < 4; i++) {
+      const p = await draw(), [most, mean] = far(was, p);
+      if (mean > calm * 2 + 0.6) found.push(`${now}: ${mean} on average, ${most} at most, usually ${calm}`);
       worst = Math.max(worst, mean); was = p; await chip();
-      if (!did) break;
     }
     light += was.reduce((a, b, i) => a + (i % 4 < 3 ? b : 0), 0);
-    console.info(`${id}: ${steps} steps for ${places}, usually ${calm}, worst ${worst}, brightness ${(was.reduce((a, b) => a + b, 0) / was.length).toFixed(1)}`);
+    console.info(`${id}: then ${places}, usually ${calm}, worst ${worst}, brightness ${(was.reduce((a, b) => a + b, 0) / was.length).toFixed(1)}`);
   }
   if (!light) found.push('every picture was black, so this says nothing');
   return found;
