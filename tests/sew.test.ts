@@ -46,8 +46,11 @@ describe('sewing the One True Flag', () => {
   it('the cloth goes where the finger goes: to the right, and the needle is further left on it', () => {
     const r = new SewRun('standard', 1, 'Almo'); until(r, () => r.open); r.slide(0.03); for (let i = 0; i < 30; i++) r.step(); expect(r.at).toBeCloseTo(0.03, 3); r.slide(-0.06); for (let i = 0; i < 30; i++) r.step(); expect(r.at).toBeCloseTo(-0.03, 3);
   });
-  it('the line winds to both sides on every piece, further than somebody can leave alone', () => {
-    for (const level of LEVELS) for (const seed of SEEDS) for (let seam = 0; seam < 4; seam++) if (seam !== 2) { const r = new SewRun(level, seed, 'Almo'); r.seam = seam; const ways = Array.from({ length: Math.floor(lengthOf(seam) / 0.01) }, (_, i) => r.way(i * 0.01)); expect(Math.max(...ways)).toBeGreaterThan(NEAT * 2); expect(Math.min(...ways)).toBeLessThan(-NEAT * 2); expect(Math.abs(r.way(0))).toBe(0); }
+  it('the line winds a long way on every piece, and never faster than a thumb can follow', () => {
+    for (const level of LEVELS) for (let seed = 1; seed < 40; seed++) for (let seam = 0; seam < 4; seam++) if (seam !== 2) { const r = new SewRun(level, seed, 'Almo'), ways = Array.from({ length: Math.floor(lengthOf(seam) / 0.01) }, (_, i) => r.way(i * 0.01, seam)); expect(Math.max(...ways) - Math.min(...ways)).toBeGreaterThan(NEAT * 2.5); ways.forEach((w, i) => { if (i) expect(Math.abs(w - ways[i - 1]) / 0.01).toBeLessThan(0.75); }); expect(Math.abs(r.way(0))).toBe(0); }
+  });
+  it('looks different every time: another hand for each piece, and another one than in the game before', () => {
+    const g = new Game('recruit', 5); let last: readonly number[] = [], side = 0; for (let i = 0; i < 40; i++) { g.practice('trueflag'); const { hands, opens } = g.sew!; expect(opens).not.toBe(side); expect(Math.sign(g.sew!.way(0.1))).toBe(opens); side = opens; expect(new Set(hands).size).toBe(4); hands.forEach((h, k) => expect(h).not.toBe(last[k])); last = hands; g.sew = null; }
   });
   it('the flag hangs there until somebody salutes it, and only then it leaves', () => {
     const r = new SewRun('veteran', 1, 'Almo'); until(r, () => r.doneAt < Infinity, () => r.salute()); expect(r.salutedAt).toBe(Infinity); // not while it is sewn
