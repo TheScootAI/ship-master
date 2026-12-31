@@ -9,7 +9,7 @@ export const DECKS: Deck[] = [
   deck('kennel', 'The kennel', 0, 24, 3.2, 0, 4.2),
   deck('hall', 'Main hall', 24, 84, 2.6, 0, 4.4),
   deck('mess', 'Mess deck', 84, 128, 3.7, 0, 4.3),
-  deck('duct', 'Air duct', 128, 170, 1.6, 0.9, 3.9),
+  deck('duct', 'Air duct', 128, 170, 2.1, 0.35, 3.95),
   deck('hangar', 'Eagle hangar', 170, 250, 9, -4, 8.5),
   deck('bunks', 'Crew quarters', 250, 298, 2.9, 0, 4.1),
   deck('reactor', 'FTL drive', 298, 356, 5, -3.5, 7.5),
