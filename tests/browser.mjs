@@ -717,20 +717,26 @@ for (const [w, h] of [[390, 763], [320, 568], [440, 860]].filter(([w]) => run('l
   await page.locator(`.key.${code[0] === 'up' ? 'down' : 'up'}`).tap(); // a wrong one: the lesson stays, and points at the first arrow again
   await page.waitForFunction(() => /Wrong arrow/.test(document.querySelector('.hint').textContent));
   for (const a of code) { await page.waitForSelector(`.key.${a}.guide`); assert.equal(await page.locator('.key.guide').count(), 1); await page.locator(`.key.${a}`).tap(); await wait(60); }
-  await card('find', /Find the matching stratagem/);
+  await card('find', /They need the|code of its own/);
   assert.equal(await page.locator('.key.guide').count(), 0);
+  assert.match(await page.locator('.pick-now').innerText(), /tap the lit stratagem/); // on the pad, over the keys and nothing else
+  assert.deepEqual(await page.evaluate(() => {
+    const r = (q) => document.querySelector(q).getBoundingClientRect(), m = r('.pick-now'), pad = r('.pad'), words = document.querySelector('.pick-now');
+    return [m.top < pad.top || m.bottom > pad.bottom || m.left < pad.left || m.right > pad.right ? 'off the pad' : [], words.scrollHeight > words.clientHeight + 1 || words.scrollWidth > words.clientWidth + 1 ? 'cut off' : [], [...document.querySelectorAll('.key .glyph')].some((k) => { const b = k.getBoundingClientRect(); return b.top < m.top || b.bottom > m.bottom || b.left < m.left || b.right > m.right; }) ? 'a key shows' : []].flat();
+  }), []);
   await page.locator('header button', { hasText: 'Pause' }).tap(); await page.locator('.go').tap(); // still there after a pause
   await page.waitForSelector('.lesson[data-step=find]');
   await page.waitForFunction((i) => { const b = document.querySelector(`[data-id=${i}] .face`).getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 12; }, first); // it comes to the middle by itself
   await wait(200);
   await page.evaluate((i) => document.querySelector(`.tile:not([data-id=${i}]) .face`).scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }), first); await wait(200);
   await page.locator(`.tile:not([data-id=${first}]) .face`).first().tap(); // the wrong tile: only the error, and then the same step again
-  await page.waitForSelector('.crashed .error'); assert.equal(await page.locator('.lesson').count(), 0); await page.screenshot({ path: `${name}-error.png` });
-  await card('find', /Find the matching stratagem/); assert.equal(await next(), first);
+  await page.waitForSelector('.crashed .error'); assert.equal(await page.locator('.lesson, .pick-now').count(), 0); await page.screenshot({ path: `${name}-error.png` });
+  await card('find', /They need the|code of its own/); assert.equal(await next(), first);
   await page.waitForFunction((i) => { const b = document.querySelector(`[data-id=${i}] .face`).getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 12; }, first);
   await wait(200); await page.screenshot({ path: `${name}-again.png` });
   await page.locator(`[data-id=${first}] .face`).tap();
   await card('skip', /Recognize this code[^]*Skip the arrows/);
+  assert.equal(await page.locator('.pick-now').count(), 0, 'the next call has its keys back');
   assert.equal(await taught(), 1);
   const second = await next();
   await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), second); await wait(200);
@@ -1667,7 +1673,17 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
     if (s.phase === 'latch') {
       await frames();
       if (shot === 2) { shot = 3; await page.screenshot({ path: `${name}-latch.png` }); }
-      for (const i of [0, 1]) { const b = await page.locator('.hook').nth(i).boundingBox(); assert.ok(b.x > -2 && b.x + b.width < w + 2, 'a latch is off the screen'); await tap([b.x + b.width / 2, b.y + b.height / 2]); }
+      const hooks = [];
+      for (const i of [0, 1]) { const b = await page.locator('.hook').nth(i).boundingBox(); assert.ok(b.x > -2 && b.x + b.width < w + 2, 'a latch is off the screen'); hooks.push([b.x + b.width / 2, b.y + b.height / 2]); }
+      const shut = () => page.evaluate(() => window.packline.pack.latches.map((l) => l !== null));
+      const [l, r] = hooks, gap = Math.hypot(r[0] - l[0], r[1] - l[1]);
+      assert.ok(gap > 60, `the latches are ${gap} pixels apart, so their circles overlap`); // a circle is 29 to each side; between them the nearest one counts
+      if (s.box === 0) { // only the circles count
+        for (const at of [[w * 0.2, h * 0.2], [w * 0.8, h * 0.2], [w * 0.2, h * 0.9], [w * 0.8, h * 0.9], [l[0], l[1] - 60], [r[0], r[1] + 60]]) { await tap(at); assert.deepEqual(await shut(), [false, false], `a tap at ${at} shut a latch`); }
+        await tap(r); assert.deepEqual(await shut(), [false, true]);
+        await tap(r); assert.deepEqual(await shut(), [false, true], 'a shut latch passed the tap on');
+        await tap([l[0] - 30, l[1] + 25]); // a thumb that is a bit off
+      } else for (const at of hooks) await tap(at);
       await page.waitForFunction(() => window.packline.pack.latches.every((l) => l !== null) || window.packline.pack.phase !== 'latch');
       await go('boxed'); await go('ready');
       continue;

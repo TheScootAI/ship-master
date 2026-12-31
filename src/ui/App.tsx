@@ -659,7 +659,7 @@ export function App() {
             {iconFor(decoded) && <img src={iconFor(decoded)} alt="" />}
             <div>
               <strong>{decoded.name}</strong>
-              <span>{game.mission.loan === decoded.id ? `A free try. ${help === 'light-tile' ? 'Tap the lit tile.' : 'Tap it in the rack.'}` : help === 'light-tile' ? 'Tap the lit tile in the rack.' : 'Find it in the rack and tap it.'}</span>
+              <span>{game.mission.loan === decoded.id ? 'Code accepted. A free try.' : 'Code accepted.'}</span>
             </div>
           </div>
         ) : (
@@ -676,7 +676,7 @@ export function App() {
 
       <Rack ref={rack} bring={lesson === 'find'} kit={game.mission.kit} news={saved.unused} loan={game.mission.loan} litId={help === 'light-tile' && !game.homeward && !game.pickup ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
 
-      <Pad onArrow={arrow} next={lesson === 'enter' ? byId.get(active.stratagemId)!.code[active.entered.length] : undefined} dimmed={game.pickup ? game.pickup.phase !== 'code' : !!decoded || game.errorLeft > 0 || game.homeward} />
+      <Pad onArrow={arrow} pick={decoded && !game.errorLeft && !game.homeward && !game.pickup ? (help === 'light-tile' ? 'Now tap the lit stratagem' : 'Now tap the stratagem in the rack') : null} next={lesson === 'enter' ? byId.get(active.stratagemId)!.code[active.entered.length] : undefined} dimmed={game.pickup ? game.pickup.phase !== 'code' : !!decoded || game.errorLeft > 0 || game.homeward} />
       {game.pickup && trip === 'done' && <Hotline pickup={game.pickup} onCall={() => game.callFrank()} />}
 
       <dl className="tally">

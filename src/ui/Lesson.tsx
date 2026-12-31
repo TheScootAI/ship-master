@@ -21,13 +21,13 @@ export function taughtBefore(s: { taught?: unknown; slips?: number; open?: numbe
   return s.slips || (s.open ?? 1) > 1 || s.owned?.length || Object.keys(s.best ?? {}).length ? LESSONS : 0;
 }
 
-/** Over the windows, pointing down at the desk. It is in nobody's way: everything works as it always does. */
+/** Over the windows, pointing down at the desk. What to do once the code is in stands on the pad, on every call (Pad.tsx). It is in nobody's way: everything works as it always does. */
 export function Lesson({ lesson, game }: { lesson: LessonId; game: Game }) {
   const { diver, decodedId } = game.active;
   return (
     <p key={lesson + game.activeId} className="lesson" data-step={lesson} role="status">
       {lesson === 'enter' ? <><b>{diver} is calling</b><span>Enter this code: tap the arrows on the pad, in the same order.</span><small>Recognize it? Just tap the right stratagem.</small></>
-        : lesson === 'find' ? <><b>They need the {byId.get(decodedId!)!.name}</b><span>Find the matching stratagem below and tap it.</span></>
+        : lesson === 'find' ? <><b>They need the {byId.get(decodedId!)!.name}</b><span>Every stratagem has a code of its own.</span></>
         : <><b>Recognize this code?</b><span>Skip the arrows and just tap the right stratagem. It is faster.</span><small>Not sure? Enter the code, and you will see.</small></>}
     </p>
   );
