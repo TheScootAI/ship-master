@@ -110,7 +110,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
           if (slow > 14 && s.rich) { s.lighter(); slow = 0; } else if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
           return s.drawDrop(film.time, Math.min(0.1, gap / 1000));
         }
-        const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.cram ?? g.spear ?? g.pump ?? g.feed ?? g.stow ?? g.frank ?? g.lift;
+        const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.cram ?? g.sew ?? g.spear ?? g.pump ?? g.feed ?? g.stow ?? g.frank ?? g.lift;
         if (run instanceof LiftRun && !s.aboard(run)) { // Frank brings them in while the hangar is built
           const tell = (w: Waiting) => { if (told === w) return; told = w; openAt = now + (w === 'dock' ? 0 : DARK); s.opening = true; onOpening(w); };
           const at = s.bringHome(run, p ? 0 : Math.min(0.1, gap / 1000), still, (told === 'dark' || told === 'night') && now >= openAt, onHeard);
