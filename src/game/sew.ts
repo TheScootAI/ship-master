@@ -41,8 +41,18 @@ const MOST = 0.2; // the cloth goes no further to either side than this
 export const OPENS = 1.6, SWAP = 1.35, SNAPPED = 1.3;
 /** Seconds: from the last stitch until the flag goes up and until you can salute, and from the salute until it is said how it went, until the flag leaves, and to the end. */
 const RAISES = 0.5, READY = 2; export const TOLD = 1.5, LEAVES = 3.8, OVER = 4.4;
-/** Meters of seam from one bend of the chalk line to the next. */
-const WEAVES = 0.72;
+/**
+ * Whoever drew the chalk lines had a different day each time: how many meters one wave takes, and what it looks like, for an angle `q`
+ * and `k`, how far along the piece it is from 0 to 1. Each piece of one flag gets another one.
+ */
+const HANDS: readonly { long: number; draws: (q: number, k: number) => number }[] = [
+  { long: 1.15, draws: (q) => 1.1 * Math.sin(q) }, // one lazy bend
+  { long: 0.72, draws: (q) => 0.82 * Math.sin(q) + 0.3 * Math.sin(q * 1.63) }, // waves, no two alike
+  { long: 0.46, draws: (q) => 0.72 * Math.sin(q) }, // a nervous wiggle
+  { long: 0.8, draws: (q) => 1.1 * Math.sin(q) ** 3 }, // nearly straight, and then a detour
+  { long: 0.6, draws: (q, k) => (0.3 + 0.75 * k) * Math.sin(q) }, // worse and worse
+  { long: 1, draws: (q) => 0.95 * Math.tanh(2 * Math.sin(q)) }, // from one side to the other
+];
 /** A piece below this hangs loose, and one above that was sewn well. */
 export const LOOSE = 0.5, CLEAN = 0.85;
 /** How much of the time somebody quick needs. */
@@ -73,12 +83,16 @@ export class SewRun {
   doneAt = Infinity; salutedAt = Infinity; late = false;
   private owed = 0; private heldFor = 0; private sum = 0; private count = 0; private next = 0; private wild = false;
   private events: SewEvent[] = [];
+  /** For each piece who drew its line, and where that begins. */
+  readonly hands: number[];
+  /** Which side the first line goes to first, 1 is left. */
+  get opens(): number { return Math.cos(this.phases[0]) > 0 ? 1 : -1; }
   private phases: number[];
 
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string) {
     const rules = this.rules = SEW[level], rng = new Rng(seed);
     this.seconds = rules.seconds;
-    this.phases = [0, 1].map(() => rng.next() * 6.28);
+    this.phases = PIECES.map(() => (rng.next() < 0.5 ? 0 : Math.PI) + rng.next() * 0.8 - 0.4); this.hands = rng.shuffle(HANDS.map((_, i) => i)).slice(0, PIECES.length);
     // The first pin comes early, on the straight seam. The others are spread over all that is left.
     const room = PIECES.map((_, i) => lengthOf(i)), all = room.reduce((a, b) => a + b, 0), spread = (all - 0.8) / rules.pins;
     for (let i = 0; i < rules.pins; i++) {
@@ -120,8 +134,8 @@ export class SewRun {
   /** Where the chalk line is: how far to the left of straight ahead, in meters, after `s` meters of a piece. */
   way(s: number, seam = this.seam): number {
     if (seam === 2) { const x = Math.max(-1, Math.min(1, (2 * s) / lengthOf(2) - 1)) * Math.sin(ARC); return GLOBE.laurel * (Math.cos(ARC) - Math.sqrt(1 - x * x)); } // around the globe
-    const [a, b] = this.phases, k = Math.min(1, s / 0.25), q = (s / WEAVES + seam * 0.37) * 2 * Math.PI;
-    return this.rules.weave * k * k * (3 - 2 * k) * (0.82 * Math.sin(q + a) + 0.3 * Math.sin(q * 1.63 + b));
+    const k = Math.min(1, s / 0.25), { long, draws } = HANDS[this.hands[seam]];
+    return this.rules.weave * k * k * (3 - 2 * k) * draws((s / long) * 2 * Math.PI + this.phases[seam], s / lengthOf(seam));
   }
 
   /** Where the needle is on the flag, and which way that lies. While the next piece is put down, it glides there. */

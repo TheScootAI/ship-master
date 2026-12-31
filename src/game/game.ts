@@ -883,10 +883,12 @@ export class Game {
     this.settle(this.lastCram.score);
   }
 
+  private chalked: { hands: readonly number[]; side: number } = { hands: [], side: 0 };
   private startSew(diver: string, requestId: number): void {
     this.lastSew = null;
     this.runFor = requestId;
-    this.sew = new SewRun(this.difficulty, this.rng.int(2 ** 31), diver);
+    do this.sew = new SewRun(this.difficulty, this.rng.int(2 ** 31), diver); while (this.sew.hands.some((h, i) => h === this.chalked.hands[i]) || this.sew.opens === this.chalked.side); // no line looks like the one in the game before
+    this.chalked = { hands: this.sew.hands, side: this.sew.opens };
   }
 
   private stepSew(sew: SewRun): void {
