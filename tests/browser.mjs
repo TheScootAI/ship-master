@@ -190,7 +190,7 @@ async function foldBelts(page) {
   await page.evaluate(() => { const { stow: s } = window.strip, step = s.step.bind(s), play = () => { if (s.phase === 'fold') s.drag(s.way * 0.3, 0); else if (s.phase === 'twist') s.press(!(s.turns % 2)); else if (s.phase === 'cut') s.snip(s.mark); return s.over ? [] : step(); }; s.step = () => Array.from({ length: 8 }, play).flat(); });
 }
 /** The Machine Gun's pod with a shape for every part. Its belts are folded now, but the old way still works. */
-async function oldPod(page) { await page.play('eat'); await page.waitForFunction(() => window.shift.load); await page.evaluate(() => { const g = window.shift; g.startLoad('machinegun', g.load.diver, g.runFor); }); }
+async function oldPod(page) { await page.play('eat'); await page.waitForFunction(() => window.shift.load); await page.evaluate(() => { const g = window.shift; g.startLoad('machinegun', g.load.diver, g.runFor); g.changed('switch'); }); await page.waitForFunction(() => window.pod.load === window.shift.load); }
 /** Carries dark fluid by itself, from the barrel to the ring at a walk. Recruit waits for that as well. */
 async function carry(page) {
   await page.waitForFunction(() => window.warping?.fluid);
