@@ -47,6 +47,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026, after trying it: "I have no idea what is going on with that new extraction sequence", and: "I had no idea what i was suppose to be doing." So the oil run has one job and one big button that says what to do, nothing else happens while somebody talks, and no wind or calls come on top.
 - Dec 31, 2026: "After i enter the code and need to select the strat, but a message over the arrow keys that says so." So on every call a message covers the arrow keys from the last arrow until the pick.
 - Dec 31, 2026: Resupply: "make sure you have to tap the circles to close the latches. Right now it seems like the first one is anywhere on the screen." So a tap counts only on a circle, with a little room around it for a thumb.
+- Dec 31, 2026: "I just realized that we are not using the full length of a phone screen?" So from the Home Screen the game fills the iPhone from edge to edge, behind the clock too (README: "one status bar shorter").
 
 ## Commands
 

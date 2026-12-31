@@ -61,6 +61,36 @@ const quiet = async (why, page) => { await page.waitForSelector('#ftl-go'); asse
 await quiet('from the Home Screen on an iPhone', await open(PHONES.ios27[0], 390, 844, () => Object.defineProperty(navigator, 'standalone', { value: true })));
 await quiet('from the Home Screen on Android', await open(PHONES.android[0], 412, 860, () => { const real = window.matchMedia.bind(window); window.matchMedia = (q) => (q.includes('display-mode') ? { matches: true } : real(q)); }));
 await quiet('on a computer', await open('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36', 1200, 800));
+// From the Home Screen an iPhone starts the page one status bar short (812 of 874) and hands over the rest when html is taller than that. No browser here does
+// either, so this plays the phone's part: html has to ask, a phone that never answers may cut nothing off, and everything follows once the page grows.
+{
+  const asks = (page) => page.evaluate(() => getComputedStyle(document.documentElement).minHeight);
+  const tab = await open(PHONES.ios27[0], 402, 812);
+  assert.equal(await asks(tab), '0px', 'a page in the browser asks for more than it can show');
+  await tab.context().close();
+  const page = await open(PHONES.ios27[0], 402, 812), cdp = await page.context().newCDPSession(page), HOME = '(display-mode:standalone),(display-mode:fullscreen)';
+  await page.route('**/?planet=*', async (route) => { // Chrome can't pretend to be started from the Home Screen, so the page is told that it always is
+    const body = await (await route.fetch()).text(); assert.ok(body.includes(`@media ${HOME}{html{`), 'no rule for the Home Screen'); await route.fulfill({ body: body.replace(`@media ${HOME}{html{`, '@media all{html{'), contentType: 'text/html' });
+  });
+  await page.reload();
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34 } });
+  assert.equal(await asks(page), '812px', 'from the Home Screen html does not ask for the whole screen'); // 100lvh: 812 here, 874 on that iPhone
+  await page.addStyleTag({ content: 'html { min-height: 874px !important; }' });
+  const fills = async (what, h, ...parts) => {
+    await page.waitForTimeout(100);
+    const at = await page.evaluate((parts) => { scrollTo(0, 99); return ['html', 'body', '#root', ...parts].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, Math.round(r.top), Math.round(r.bottom)]; }); }, parts);
+    for (const [q, top, bottom] of at.slice(1)) assert.deepEqual([top, bottom], [0, h], `${what}: ${q} goes from ${top} to ${bottom}, not from 0 to ${h}`);
+  };
+  await fills('short', 812, '#ftl', '#ftl-sky');
+  await page.setViewportSize({ width: 402, height: 874 });
+  await fills('grown', 874, '#ftl', '#ftl-sky');
+  await page.waitForSelector('#ftl.ready'); await page.locator('#ftl-go').tap();
+  await page.waitForSelector('#ftl', { state: 'detached' });
+  await fills('the bridge', 874, '.console', 'canvas.bridge');
+  await page.setViewportSize({ width: 402, height: 812 }); // and if it never grows, the game is as it was
+  await fills('the bridge, short', 812, '.console', 'canvas.bridge');
+  await page.context().close();
+}
 // Android's own question comes up in place of the steps.
 {
   const page = await open(PHONES.android[0], 412, 780);

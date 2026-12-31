@@ -59,7 +59,7 @@ export class SpeedLog {
   away(is: boolean): void { this.last = 0; this.visit.left = is; this.save(); }
 
   save(): void { try { this.store?.setItem(KEEP, JSON.stringify([...this.before, this.visit])); } catch { /* private mode, or full */ } }
-  text(): string { return ['Ship Master speed log', written(this.visit, true), ...[...this.before].reverse().map((v) => written(v, false))].join('\n\n'); }
+  text(): string { return [`Ship Master speed log${typeof window === 'undefined' ? '' : `, page ${innerWidth}x${innerHeight}`}`, written(this.visit, true), ...[...this.before].reverse().map((v) => written(v, false))].join('\n\n'); }
 }
 
 /** One visit, in words. */
