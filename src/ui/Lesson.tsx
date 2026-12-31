@@ -7,7 +7,7 @@ export const LESSONS = 2; // the calls that it takes
 
 /** What a new player has to be told now, after `taught` lessons, or nothing. */
 export function lessonOf(taught: number, game: Game): LessonId | null {
-  if (taught >= LESSONS || game.away || game.errorLeft || game.homeward || game.pickup) return null;
+  if (taught >= LESSONS || game.away || game.errorLeft || game.rest !== null || game.homeward || game.pickup) return null;
   if (game.active.decodedId) return 'find'; // on the next call too, if they entered that one as well
   return taught ? 'skip' : 'enter';
 }

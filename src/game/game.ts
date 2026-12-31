@@ -126,7 +126,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SpearEvent | PumpEvent | FeedEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SpearEvent | PumpEvent | FeedEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -269,6 +269,12 @@ export class Game {
   /** Seconds until the computer works again after a wrong pick. */
   errorLeft = 0;
   activeId = 0;
+  /** Seconds that nobody has called for since the last delivery, or null while somebody is waiting for an answer. It only counts once the pod is down. */
+  rest: number | null = null;
+  /** Whether there are such breathers. The page switches them on. */
+  breathers = false;
+  /** Asked while nobody calls: `away` is not in your seat yet, so it does not count, and `busy` is not ready for the next call. */
+  seat: (rest: number) => 'away' | 'busy' | 'ready' = () => 'ready';
   seconds = 0;
   lastPick: Pick | null = null;
   /** The one stratagem that is played here, when it comes from the Codes screen. */
@@ -380,6 +386,7 @@ export class Game {
       else if (this.mission.flown && !this.mission.home) this.raise(); // also when the page started over in between
       else if (this.pickup) this.stepPickup(this.pickup);
       else if (this.timeToGo) this.askForPickup(false);
+      else if (this.rest !== null) this.breathe(this.rest);
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
@@ -393,10 +400,21 @@ export class Game {
     }
   }
 
+  /** One tick of the breather after a delivery. */
+  private breathe(rest: number): void {
+    if (this.drops.length) return;
+    const at = this.seat(rest);
+    if (at === 'away') return;
+    this.rest = rest + SHARED.tickSeconds;
+    if (this.rest < SHARED.breatherSeconds || at === 'busy') return;
+    this.rest = null;
+    this.changed('next-call');
+  }
+
   arrow(dir: Arrow): void {
     if (this.pickup) { const e = this.pickup.press(dir); return e ? this.changed(e) : undefined; }
     const r = this.active;
-    if (r.decodedId || this.away || this.homeward) return;
+    if (r.decodedId || this.away || this.homeward || this.rest !== null) return;
     if (this.errorLeft) return this.changed('dead-key');
     const code = byId.get(r.stratagemId)!.code;
     if (code[r.entered.length] !== dir) {
@@ -419,7 +437,7 @@ export class Game {
 
   /** Lock in a rack tile, with or without entering the code. A wrong one sends nothing. */
   lock(stratagemId: string): void {
-    if (this.away || this.homeward || this.pickup) return;
+    if (this.away || this.homeward || this.pickup || this.rest !== null) return;
     const r = this.active;
     const last = this.lastPick;
     if (last?.pickedId === stratagemId && this.seconds - last.at < SHARED.doubleTapSeconds) return;
@@ -449,6 +467,7 @@ export class Game {
     else this.launch();
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
     this.activeId = this.requests[0].id;
+    if (this.breathers) this.rest = 0;
     this.changed('locked-right');
     this.unpaid = { requestId: r.id, seconds: r.workSeconds, streak: this.stats.streak };
     if (!this.away) this.settle(null);
@@ -573,7 +592,7 @@ export class Game {
     this.mission = new Mission(orders, this.rng.int(2 ** 31));
     this.goalAt = -Infinity;
     this.dealt = false;
-    this.pickup = null;
+    this.pickup = this.rest = null;
     this.lastPick = this.lastPay = null;
     this.bag = orders.kit ? [...orders.fresh ?? []] : [...this.requests.map((r) => r.stratagemId), ...this.bag]; // they never got to ask for it
     this.requests = [];
@@ -981,7 +1000,7 @@ export class Game {
     if (call) {
       const { diver, pickedId } = call;
       mission.report({ diver, sent: pickedId, score }, burned);
-      if (mission.reached) this.goalAt = this.seconds;
+      if (mission.reached) { this.goalAt = this.seconds; this.rest = null; }
       else this.missing();
     }
     this.changed(pay.killed ? 'fined' : pay.total ? 'paid' : 'unpaid');
