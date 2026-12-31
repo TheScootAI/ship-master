@@ -175,6 +175,8 @@ export class Stage {
 
   /** Places whose shaders are built. The rest are built when someone first goes there, behind the loading animation. */
   private built = new Set<Place>();
+  /** The place for the next call is being built, or about to be. */
+  preparing = false;
   /** A mini-game waits for its place, so its clock must not run. */
   opening = false;
 
@@ -185,6 +187,11 @@ export class Stage {
     if (run instanceof RaceRun && this.rehearsed !== run) return 'race'; // every race has a course of its own
     return needs.find((p) => !this.built.has(p)) ?? null;
   }
+
+  /** Which of these places still has to be built. */
+  unbuilt(places: Place[]): Place | null { return places.find((p) => !this.built.has(p)) ?? null; }
+  /** Builds this place, all at once, while nothing moves. The picture stands still until `waiting` is over. Draws over the page, so draw the bridge again right after. */
+  build(place: Place): void { this.warmUp(place); this.wait(); }
 
   /** The graphics chip is still at work on what `prepare` gave it. Give it nothing else, or it takes longer. */
   waiting = false;

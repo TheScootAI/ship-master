@@ -58,6 +58,8 @@ export const SHARED = {
   doubleTapSeconds: 0.4,
   /** A wrong pick crashes the computer for this long. */
   errorSeconds: 2,
+  /** From the landing of a pod, or from your seat after a strike, until somebody calls again: time for a word from whoever asked, and to load what comes next. */
+  breatherSeconds: 1.8,
   rushSeconds: 45,
   cooldownScale: 0.25,
   accuracy: { deadOn: 0.05, good: 0.12 },

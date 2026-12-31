@@ -56,6 +56,9 @@ function say(who: Cast, what: string, rank = Rank.Talk, only?: number, shown = f
   if (!current) next();
 }
 
+/** Whether anybody is saying something. */
+export const talking = (): boolean => !!current;
+
 function cut(): void {
   if (!current) return;
   clearTimeout(current.timer);
@@ -137,7 +140,9 @@ export function comment(e: GameEvent, game: Game): void {
     case 'locked-wrong': say('ship', 'wrong', Rank.Alert); return say(by(pick!.diver), 'wrong');
     case 'locked-right':
       if (game.away) return begin(game);
+      if (game.rest !== null) return; // first whoever gets this
       return say(by(game.active.diver), 'call', Rank.Chatter);
+    case 'next-call': return say(by(game.active.diver), 'call');
     case 'extract-call': return read(line(by(game.pickup!.diver), 'home', 0));
     case 'extract-ready': return read(line(by(game.pickup!.diver), 'beacon', 0));
     case 'pickup-yes': return read(line('frank', 'fetch', game.seed));
@@ -157,10 +162,10 @@ export function comment(e: GameEvent, game: Game): void {
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'hellbomb') return game.landed.dud ? say(by(pick.diver), 'short') : undefined; // a good one they have already cheered on its way down
         if (pick.pickedId === 'portablehellbomb') return say(by(pick.diver), game.landed.beeping ? 'beeping' : 'hellbomb');
-        if (EMPLACED.has(pick.pickedId)) return say(by(pick.diver), 'biggun', Rank.Chatter);
+        if (EMPLACED.has(pick.pickedId)) return say(by(pick.diver), 'biggun');
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
-      if (pick?.correct) say(by(pick.diver), game.landed && game.landed.stratagemId in MINE_PODS ? game.landed.stratagemId : 'thanks', Rank.Chatter);
+      if (pick?.correct) say(by(pick.diver), game.landed && game.landed.stratagemId in MINE_PODS ? game.landed.stratagemId : 'thanks');
       return;
     }
     case 'solo': return say('ship', 'solo', Rank.Alert);
@@ -345,7 +350,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': stopHorn();
       if (pick && game.lastStink?.requestId === pick.requestId && game.lastStink.into === 'shell') return say(by(pick.diver), game.lastStink.fill > 0.4 ? 'smelly' : 'airy'); // it lands on the one who asked for it
-      if (game.homeward) return; // nobody needs anything any more
+      if (game.homeward || game.rest !== null) return; // nobody needs anything any more, or not yet
       return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'junk-hit': return say('eagle', `rockets${(run as RocketRun).junk.reduce((a, b) => ((b.brokenAt ?? -1) > (a.brokenAt ?? -1) ? b : a)).what}`, Rank.Alert);
     case 'lock-junk': return (run as RocketRun).lock?.what === 'mech' ? say('eagle', 'mind', Rank.Alert, 1) : undefined;
