@@ -30,6 +30,15 @@ describe('folding the wall', () => {
     const seen = wait(r, () => r.boings > 0); expect(seen).toContain('wing-shakes'); expect(r.folded).toBe(8 - FOLD.standard.loses); expect(r.speed).toBe(0);
     const n = r.loaded; r.haul(0.5); for (let i = 0; i < 30; i++) r.step(); expect(r.loaded).toBe(n);
   });
+  it.each(levels)('%s: jerks open while the belt runs, for one panel, with little warning', (level) => {
+    let popped = 0;
+    for (let s = 1; s <= 12; s++) {
+      const r = new FoldRun(level, s, 'Almo'), b = new Folder(r, 0.6, 0.6); let jerks = 0, was = r.wings.map((w) => w.sudden);
+      while (!r.over) { b.step(); const lost = r.step().includes('wing-boing') && r.wings.find((w) => w.boingAt === r.time)!; r.wings.forEach((w, i) => { if (w.sudden && !was[i]) jerks++; if (lost === w && was[i]) { popped++; expect(w.lost).toBe(1); } }); was = r.wings.map((w) => w.sudden); }
+      expect(jerks).toBeLessThanOrEqual(FOLD[level].jerks); if (r.full) expect(jerks).toBe(FOLD[level].jerks);
+    }
+    expect(popped).toBeGreaterThan(8); expect(FOLD[level].sudden).toBeLessThan(FOLD[level].warns / 1.8);
+  });
   it('stays quiet for longer when it is caught at the last moment', () => {
     const until = (late: number) => { const r = opened('standard', 5); shut(r, 0); wait(r, () => r.shaking(r.wings[0]) > late); r.fold(0, 0.2); return { gap: r.wings[0].shakesAt - r.time, caught: r.caught }; };
     const soon = until(0.05), late = until(0.8); expect(soon.caught).toBe(0); expect(late.caught).toBe(1); expect(late.gap).toBeGreaterThan(soon.gap * 1.6);
