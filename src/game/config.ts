@@ -462,9 +462,9 @@ export const STINK: Record<DifficultyId, { seconds: number; swells: number; blow
   veteran: { seconds: 28, swells: 0.64, blows: 0.95, rests: 0, takes: 14.2, pairs: 0.45, rams: [4.5, 11, 16], warns: 1.1, big: 4, bigBlows: 2.6, swing: 1, turns: 5, leaks: 0.08 },
 };
 
-/** The same for the Sterilizer's four canisters. They take a little less in all, because swapping them takes a hand and some gas. */
+/** The same for the Sterilizer's four canisters. They are smaller, so they fill quicker (Scott, Dec 31, 2026). */
 export const CANISTERS: typeof STINK = {
-  recruit: { ...STINK.recruit, takes: 10 }, standard: { ...STINK.standard, takes: 14 }, veteran: { ...STINK.veteran, takes: 12.8 },
+  recruit: { ...STINK.recruit, takes: 8 }, standard: { ...STINK.standard, takes: 11.2 }, veteran: { ...STINK.veteran, takes: 10.2 },
 };
 
 /**
