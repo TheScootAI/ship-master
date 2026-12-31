@@ -46,7 +46,7 @@ describe('a twist', () => {
 
 describe('the cut', () => {
   const cut = (by: number) => { const r = start('recruit'); fill(r); r.snip(r.mark + by); return r; };
-  it('is clean on the mark and one link beside it', () => { for (const by of [-1, 0, 1]) expect(cut(by).now.cut!.off).toBe(0); });
+  it('is clean on the mark and up to two links beside it', () => { for (const by of [-2, -1, 0, 1, 2]) expect(cut(by).now.cut!.off).toBe(0); });
   it('leaves rounds out when it is short, and hangs out when it is long', () => {
     const short = cut(-4), long = cut(4); expect(short.now.cut!.off).toBe(-4); expect(short.loaded).toBeLessThan(175); expect(long.now.cut!.off).toBe(4); expect(long.loaded).toBe(175); expect(long.result).toMatchObject({ long: 1, short: 0 });
   });
