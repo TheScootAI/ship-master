@@ -142,7 +142,7 @@ describe('a pod that is loaded by hand', () => {
     expect(g.drops).toHaveLength(1);
   });
   it('is every blue one that does not fly', () => {
-    expect(STRATAGEMS.filter((s) => s.pod === 'blue' && s.minigame !== 'race' && s.minigame !== 'fluid' && s.minigame !== 'cram' && s.minigame !== 'feed' && s.minigame !== 'bullets').map((s) => s.id).sort()).toEqual([...CARGOES].sort()); // the drones fly to theirs: tests/race.test.ts, the Warp Pack warps: tests/fluid.test.ts, and the missiles are poured full: tests/cram.test.ts
+    expect(STRATAGEMS.filter((s) => s.pod === 'blue' && s.minigame !== 'race' && s.minigame !== 'fluid' && s.minigame !== 'cram' && s.minigame !== 'feed' && s.minigame !== 'bullets' && s.minigame !== 'canisters').map((s) => s.id).sort()).toEqual([...CARGOES].sort()); // the drones fly to theirs: tests/race.test.ts, the Warp Pack warps: tests/fluid.test.ts, and the missiles are poured full: tests/cram.test.ts, and Stinky fills the canisters: tests/stink.test.ts
     expect(STRATAGEMS.filter((s) => s.minigame === 'load').map((s) => s.id).sort()).toEqual(['eat', 'machinegun']);
     expect(STRATAGEMS.filter((s) => s.minigame === 'cart').map((s) => s.id)).toEqual(['supplypack']); expect(STRATAGEMS.filter((s) => s.minigame === 'haul').map((s) => s.id)).toEqual(['portablehellbomb']); // both wheeled over from storage: tests/cart.test.ts and tests/haul.test.ts
   });
