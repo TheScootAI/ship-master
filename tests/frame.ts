@@ -29,7 +29,7 @@ const chip = async () => { const { device } = (stage as any).renderer.backend; a
 w.begin = async () => { stage = await Stage.open(canvas, () => {}); stage.resize(390, 763, { x: 0, y: 60, w: 390, h: 300 }, +(ask.get('ratio') ?? 2)); w.stage = stage; for (let i = 0; i < 4; i++) stage.draw(0.03, false, false, null); await chip(); };
 w.list = () => STRATAGEMS.filter((s) => Game.playable(s)).map((s) => s.id);
 const most = (l: number[], q: number) => [...l].sort((a, b) => a - b)[Math.floor((l.length - 1) * q)];
-const jobOf = (g: Game) => g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.cram ?? g.pump ?? g.feed ?? g.zero ?? g.stow ?? g.frank;
+const jobOf = (g: Game) => g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.cram ?? g.spear ?? g.pump ?? g.feed ?? g.zero ?? g.stow ?? g.frank;
 /** Plays one mini-game without touching it, `seconds` of it, and says what a frame of it takes: the middle one and the worst. */
 w.play = async (id: string, seconds = 6, every = 1 / 30) => {
   const g = new Game('standard', 7), rows: (typeof n & { js: number; rules: number })[] = [];

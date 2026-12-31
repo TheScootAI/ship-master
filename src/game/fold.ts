@@ -20,6 +20,8 @@ export interface Wing {
   heldAt: number; caught: boolean;
   /** How much of a push to keep it shut has been made, 0 to 1. */
   hold: number;
+  /** It jerks: less warning, and only one panel. */
+  sudden: boolean;
 }
 
 export interface FoldResult {
@@ -48,7 +50,7 @@ const HOLD = 0.12;
 const LATE = 0.6; // from here on it counts as the very last moment
 const DOWN = 0.5; // seconds until a wing that sprang open can be pushed again
 /** The belt: how much faster a pull over the whole width of the screen makes it, how fast it can get (grenades a second) and how quickly it slows down. */
-const PULLS = 9, FAST = 11, DRAG = 1.1;
+const PULLS = 8.2, FAST = 10, DRAG = 1.1;
 /** After the end, in seconds: somebody arrives with the end of the belt, the wall sinks, the lid shuts, something knocks from inside, it is told, the pod goes, it is all over. */
 export const LANDS = 0.75, SHUTS = 1.1, DONGS = 2, TOLD = 2.5, AWAY = 3.5, OVER = 5.7;
 /** And when time ran out with a wing still open: the shaft folds it, it is told, and it is all over. */
@@ -68,7 +70,7 @@ export class FoldRun {
   readonly rules;
   time = 0;
   phase: 'fold' | 'belt' | 'done' = 'fold';
-  wings: [Wing, Wing] = [0, 1].map(() => ({ clicks: 0, push: 0, pushedAt: -9, shakesAt: Infinity, boingAt: OUT, lost: PANELS, heldAt: -9, caught: false, hold: 0 })) as [Wing, Wing];
+  wings: [Wing, Wing] = [0, 1].map(() => ({ clicks: 0, push: 0, pushedAt: -9, shakesAt: Infinity, boingAt: OUT, lost: PANELS, heldAt: -9, caught: false, hold: 0, sudden: false })) as [Wing, Wing];
   /** How many grenades are in, and how fast they come. */
   loaded = 0;
   speed = 0;
@@ -82,6 +84,8 @@ export class FoldRun {
   doneAt = Infinity;
   /** Time was up and a wing was still out. */
   crushed = false;
+  /** After how many grenades a wing jerks. */
+  private jerks: number[];
   private rng: Rng;
   private events: FoldEvent[] = [];
 
@@ -89,6 +93,8 @@ export class FoldRun {
     this.rules = FOLD[level];
     this.seconds = this.rules.seconds;
     this.rng = new Rng(seed);
+    const { jerks: n } = this.rules, part = (GRENADES * 0.8) / n; // one in each part of the belt, but not with the last grenades
+    this.jerks = Array.from({ length: n }, (_, i) => part * (i + 0.25 + 0.6 * this.rng.next()));
   }
 
   get timed(): boolean { return this.seconds !== Infinity; }
@@ -108,7 +114,8 @@ export class FoldRun {
   get over(): boolean { return this.time >= (this.crushed ? this.doneAt + CRUSHED_OVER : this.sinksAt + OVER); }
 
   /** How far a wing is from springing open, 0 to 1. 0 is quiet. */
-  shaking(w: Wing): number { return this.phase === 'done' ? 0 : Math.max(0, Math.min(1, (this.time - w.shakesAt) / this.rules.warns)); }
+  shaking(w: Wing): number { return this.phase === 'done' ? 0 : Math.max(0, Math.min(1, (this.time - w.shakesAt) / this.warning(w))); }
+  private warning(w: Wing): number { return w.sudden ? this.rules.sudden : this.rules.warns; }
   /** A wing that has just sprung open is out of reach for a moment. */
   wild(w: Wing): boolean { return this.time < w.boingAt + DOWN; }
 
@@ -155,13 +162,14 @@ export class FoldRun {
     const { time: t } = this, passed = (at: number) => was < at && t >= at;
     if (passed(OUT)) this.events.push('wall-out');
     if (this.phase !== 'done') {
+      if (this.loaded >= this.jerks[0] && this.shut && !this.wings.some((w) => this.shaking(w) > 0 || t < w.heldAt + 0.4)) { this.jerks.shift(); const w = this.wings[this.rng.int(2)]; w.shakesAt = t; w.sudden = true; }
       this.wings.forEach((w, i) => {
         if (t > w.pushedAt + LIFTS) w.push = Math.max(0, w.push - dt * GIVES);
         const other = this.wings[1 - i];
         if (passed(w.shakesAt)) {
           if (!this.rules.both && this.shaking(other) > 0) w.shakesAt = other.shakesAt + this.rules.warns + 0.9; else { w.hold = 0; this.events.push('wing-shakes'); }
         }
-        if (t >= w.shakesAt + this.rules.warns) this.boing(w);
+        if (t >= w.shakesAt + this.warning(w)) this.boing(w);
       });
       if (this.phase === 'belt') {
         if (!this.shut) this.speed = 0;
@@ -185,12 +193,13 @@ export class FoldRun {
   }
 
   private quiet(w: Wing, times: number): void {
+    w.sudden = false;
     const [a, b] = this.rules.quiet;
     w.shakesAt = this.time + (a + (b - a) * this.rng.next()) * times * (this.phase === 'fold' ? 1.1 : 1.15 - (0.4 * this.loaded) / GRENADES); // the more ammunition, the more it creaks
     if (w.clicks < 2) w.shakesAt = Infinity; // one panel has no strength
   }
   private boing(w: Wing): void {
-    const lost = Math.min(w.clicks, this.rules.loses);
+    const lost = Math.min(w.clicks, w.sudden ? 1 : this.rules.loses);
     w.clicks -= lost; w.lost = lost; w.push = 0; w.hold = 0; w.boingAt = this.time; this.boings++; this.speed = 0;
     this.quiet(w, 1); if (w.clicks) w.shakesAt += DOWN;
     this.events.push('wing-boing');
