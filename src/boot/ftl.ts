@@ -11,7 +11,7 @@ interface Ftl {
   clear(): void;
 }
 declare global {
-  interface Window { ftl?: Ftl }
+  interface Window { ftl?: Ftl; /** Matches while a phone lies on its side, and the game waits. See early.js. */ tilted?: MediaQueryList }
   interface WindowEventMap { 'ftl-jump': Event; 'ftl-arrive': Event }
 }
 
