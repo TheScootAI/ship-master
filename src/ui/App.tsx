@@ -533,7 +533,6 @@ export function App() {
     if (planned.current?.key !== key) planned.current = { key, game: newGame(paceOf(saved.mission), all) };
     return planned.current.game;
   };
-  const soon = trip === 'done' && sheet === 'start' ? plan().upNext : sheet === 'debrief' && !game.debrief ? game.upNext : trip === 'done' && recovered && !game.away ? game.upNext : null;
   const begin = () => {
     practice.current = false; waiting.current = null;
     const g = plan();
@@ -604,7 +603,7 @@ export function App() {
 
   return (
     <main className={`console${running ? '' : ' covered'}${lesson ? ` learning learn-${lesson}` : ''}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.cram ? ' cramming-on' : ''}${game.zero ? ' zeroing-on' : ''}${game.feed ? ' feeding-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
-      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || !!game.pickup || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} soon={soon} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
+      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || !!game.pickup || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
@@ -740,7 +739,9 @@ export function App() {
         {opening === true && game.away && <OpeningCard id={practice.current ? played.current! : game.frank ? 'frank' : pick!.pickedId} why={game.rearm && usedUp(game.rearm.spent)} />}
       </div>
       {game.lift && (opening === 'dock' || opening === 'night') && <DockView onSkip={() => { if (stage) stage.skip = true; }} />}
-      <div className={`blackout${game.lift && (opening === 'dark' || opening === 'night') ? ' on' : ''}`} aria-hidden="true" />
+      <div className={`blackout${game.lift && (opening === 'dark' || opening === 'night') ? ' on' : ''}`} aria-hidden="true">
+        {game.lift && (opening === 'night' || opening === 'dock') && <Dial art={artOf('frank')} />}
+      </div>
       <Captions />
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
@@ -798,15 +799,20 @@ function DockView({ onSkip }: { onSkip: () => void }) {
   );
 }
 
-/** Shown while the room of a mini-game is being built. Its parts only turn and fade, which phones keep doing while the page itself is busy. */
+/** The loading sign. Its parts only turn and fade, which phones keep doing while the page itself is busy. */
+const Dial = ({ art }: { art?: string }) => (
+  <div className="dial" aria-hidden="true">
+    <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" pathLength="60" /></svg>
+    <svg viewBox="0 0 120 120"><path d="M60 14a46 46 0 0 1 46 46" /><path d="M60 106a46 46 0 0 1-46-46" /></svg>
+    <img src={art} alt="" />
+  </div>
+);
+
+/** Shown while the room of a mini-game is being built. */
 function OpeningCard({ id, why }: { id: string; why?: string | null }) {
   return (
     <>
-      <div className="dial" aria-hidden="true">
-        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" pathLength="60" /></svg>
-        <svg viewBox="0 0 120 120"><path d="M60 14a46 46 0 0 1 46 46" /><path d="M60 106a46 46 0 0 1-46-46" /></svg>
-        <img src={artOf(id)} alt="" />
-      </div>
+      <Dial art={artOf(id)} />
       <b>{nameOf(id)}</b>
       <span>{why || 'Warming up the monitor'}</span>
     </>
