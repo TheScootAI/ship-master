@@ -15,7 +15,7 @@ const DEEP = 0.5; // the rules' picture is this far to the front
 const V3 = T.Vector3;
 /** Where a spear goes into him, in his own meters, and where his front feet are: he turns around those. */
 const ENTRY = { x: -1.84, y: 1.44 }, FRONT = 1.23, LONG = FRONT - ENTRY.x;
-const YAW = 1.32, INTO = 0.36; // which way he stands, and how far to the front the entry is
+const YAW = 1.32, INTO = 0.36, LOOKS = 0.1; // which way he stands, and how far to the front the entry is
 const FLOOR = 0.6, EDGE = -0.12, BARS = -0.3, BACK = -4.3; // his floor, its edge, the bars and the wall behind him
 const GAP = [-0.98, 1.98] as const, LIFTED = 4.12; // the opening in the bars, and how high its gate hangs
 const SPEAR = 1.4; // meters from end to end
@@ -34,7 +34,7 @@ const bar = (a: number[], b: number[], r: number, sides = 10) => {
   const from = new V3(...a), way = new V3(...b).sub(from), g = bare(new T.CylinderGeometry(r, r, way.length(), sides));
   return g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new V3(0, 1, 0), way.clone().normalize())).translate(from.x + way.x / 2, from.y + way.y / 2, from.z + way.z / 2);
 };
-const FACE = new V3(0, 0, 1), AHEAD = new V3(1, 0, 0), UP = new V3(0, 1, 0), HIT = new V3(0.15, 1.25, -0.25), DUST = new V3(-0.35, 0.75, 0.2);
+const PEEKS = new V3(-0.1, 1.2, 0.05), BACK_TO_US = new V3(0.12, 0, -1), FACE = new V3(0, 0, 1), AHEAD = new V3(1, 0, 0), UP = new V3(0, 1, 0), HIT = new V3(0.15, 1.25, -0.25), DUST = new V3(-0.35, 0.75, 0.2);
 
 /** One spear, lying along x with its tip at zero. Each corner knows its color, how rough and how metal it is, and whether it is the glass. */
 function spearShape(): T.BufferGeometry {
@@ -90,12 +90,14 @@ export class SpearRoom {
   private sick = new T.PointLight(0xb6d422, 0, 6, 1.4);
   private sun = new T.DirectionalLight(0xffeed2, 2.7);
   private run: SpearRun | null = null;
-  private at = new V3(); private walked = 0; private hands = [new V3(), new V3()]; private yaw = 0; private grip = [0.74, 1.2];
+  private at = new V3(); private walked = 0; private hands = [new V3(), new V3()]; private yaw = 0; private pace = 0; private was = new V3(); private grip = [1.26, 0.72];
   private fell: Hold = { tip: new V3(), d: new V3(1, 0, 0) }; private fellFor = -9;
   private tilt = new T.Quaternion(); private lean = new V3();
   private jolt = 0; private painted = false; private seed = 1;
-  private poses = new Map<T.Object3D, T.Quaternion>();
+  private poses = new Map<T.Object3D, T.Quaternion>(); private places = new Map<T.Object3D, T.Vector3>();
   private aims: { c: T.PerspectiveCamera; y: number; far: number }[] = [];
+
+  private neck = this.charger.head.position.clone();
 
   constructor() {
     const { scene, sun } = this;
@@ -184,7 +186,7 @@ export class SpearRoom {
   private poseCharger(run: SpearRun, t: number, still: boolean): void {
     const { charger, yard } = this, s: Stance = { up: 0, x: 0, lunge: 0, roll: 0, paw: 0, angry: 0, mouth: 0, turn: 0.1, nod: 0, breath: still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.9) };
     const look = run.turned, kick = t - run.kickedAt, thrown = kick < 0.9 ? smooth(0, 0.07, kick) * Math.exp(-kick * 4) : 0;
-    s.turn = 0.1 + (still ? 0 : 0.12 * Math.sin(t * 0.7)) + 2.2 * look; s.nod = 0.1 * look + (still ? 0 : 0.03 * Math.sin(t * 1.3)); s.angry = look; s.mouth = look * (0.35 + (still ? 0 : 0.2 * Math.sin(t * 9)));
+    s.turn = 0.1 + (still ? 0 : 0.12 * Math.sin(t * 0.7)) + 3.0 * look; s.nod = 0.1 * look + (still ? 0 : 0.03 * Math.sin(t * 1.3)); s.angry = look; s.mouth = look * (0.35 + (still ? 0 : 0.2 * Math.sin(t * 9)));
     s.up = 0.3 * thrown; s.x = -0.12 * thrown;
     // The leg: up under him while he wonders what that is, out in no time, and slowly back to the floor.
     const l = run.look, winds = l && run.stuck && !still ? smooth(0.1, 1, (t - l.warnsAt) / (l.from - l.warnsAt)) : 0;
@@ -196,16 +198,19 @@ export class SpearRoom {
     charger.swell[1] = charger.swell[0] * 0.5;
     if (near && blow < 0) { s.paw = 0.4 * near; s.nod += 0.15 * near; } if (blow > 0 && blow < 1.6 && !still) { s.x += 0.012 * Math.sin(t * 71); s.mouth = 0.6; }
     charger.pose(s, still ? 0 : t);
+    charger.head.position.copy(this.neck).add(PEEKS.clone().multiplyScalar(look)); // over his own back, or nobody sees that he looks
     // His front feet stay where they are, and the rest of him swings around them, so that his backside is where the rules have it.
-    const rest = this.before(REAR, INTO), rear = this.before(run.rear(), INTO), fx = rest.x + LONG * Math.cos(YAW), fz = INTO - LONG * Math.sin(YAW), yaw = Math.acos(Math.max(-1, Math.min(1, (fx - rear.x) / LONG)));
-    yard.rotation.y = yaw; yard.position.set(fx - FRONT * Math.cos(yaw), FLOOR, fz + FRONT * Math.sin(yaw));
+    const rest = this.before(REAR, INTO), rear = this.before(run.rear(), INTO), fx = rest.x + LONG * Math.cos(YAW), fz = INTO - LONG * Math.sin(YAW), yaw = Math.acos(Math.max(-1, Math.min(1, (fx - rear.x) / LONG))) - LOOKS * look;
+    // To look he swings his front out to the side, around his backside, or that would hide his face.
+    const px = fx - LONG * Math.cos(yaw + LOOKS * look), pz = fz + LONG * Math.sin(yaw + LOOKS * look);
+    yard.rotation.y = yaw; yard.position.set(px - ENTRY.x * Math.cos(yaw), FLOOR, pz + ENTRY.x * Math.sin(yaw));
     charger.torso.position.y += rear.y - FLOOR - ENTRY.y;
   }
 
   /** How a spear is held whose tip is there. */
   private hold(tip: Point, run: SpearRun, t: number): Hold {
     const up = smooth(1.9, 2.6, tip.y), down = smooth(1.45, 0.7, tip.y), rear = run.rear(), off = smooth(0.1, 0.8, Math.hypot(tip.x - rear.x, tip.y - rear.y));
-    const d = new V3(0.74, 0.4, -0.54).lerp(new V3(0.42, 0.86, -0.3), up).lerp(new V3(0.7, -0.24, 0.58), down).normalize(), at = this.before(tip, INTO + 0.4 * off + 1.75 * down);
+    const d = new V3(0.74, 0.4 + 0.24 * (1 - off), -0.54).lerp(new V3(0.42, 0.86, -0.3), up).lerp(new V3(0.7, -0.24, 0.58), down).normalize(), at = this.before(tip, INTO + 0.4 * off + 1.75 * down);
     if (run.stuck) at.addScaledVector(d, 0.2 * smooth(0, 0.09, t - run.stuckAt) + 0.05 * Math.exp(-(t - run.stuckAt) * 7) * Math.sin((t - run.stuckAt) * 38));
     return { tip: at, d };
   }
@@ -243,7 +248,7 @@ export class SpearRoom {
         c.y += 1.7 * Math.sin(k * Math.PI); c.x -= 0.25 * Math.sin(k * Math.PI); h.d.applyAxisAngle(FACE, turn); h.tip.copy(c).addScaledVector(h.d, SPEAR / 2); this.put(n, h, 0);
       } else {
         const k = run.heldAt > 0 ? smooth(0.35, 1.25, (t - run.heldAt + NEXT) / NEXT) : 1; if (k < 1) held = this.between(this.waiting(CASE - 1 - n), held, k); // it stays in the drum until his hands are there
-        const low = smooth(1.45, 0.7, run.tip.y); this.grip = [0.36 + 0.38 * k + 0.22 * low, 0.42 + 0.78 * k + 0.1 * low];
+        this.grip = [0.42 + 0.84 * k, 0.36 + 0.36 * k]; // the left hand at the back and the right one near the glass, so that both are seen from behind
         this.put(n, held, run.gas);
       }
       for (let i = n + 1; i < CASE; i++) this.put(i, this.waiting(CASE - 1 - i), 0, i * 1.3);
@@ -257,14 +262,19 @@ export class SpearRoom {
     let yaw = this.yaw, to = at.clone(); const grab = !!held && (!hurt || kick > 1.05), high = held ? smooth(1.9, 2.6, run.tip.y) : 0;
     if (held && grab) {
       const f = new V3(held.d.x, 0, held.d.z).normalize(), m = held.tip.clone().addScaledVector(held.d, -(this.grip[0] + this.grip[1]) / 2);
-      if (fetching) f.set(-0.45, 0, -1).normalize();
-      yaw = Math.atan2(-f.x, -f.z); const off = 0.4 + 0.1 * smooth(1.45, 0.7, run.tip.y); to = new V3(m.x - f.x * off + f.z * 0.1, 0, Math.min(2.05, m.z - f.z * off - f.x * 0.1));
+      if (fetching) f.set(-0.45, 0, -1).normalize(); else f.lerp(BACK_TO_US, 0.8).normalize(); // he stands behind it, not beside it, with an arm on either side
+      yaw = Math.atan2(-f.x, -f.z); to = new V3(m.x - f.x * 0.36, 0, Math.min(2.05, m.z - f.z * 0.36));
       if (fetching && t < run.heldAt - NEXT * 0.5) to.set(DRUM.x + 0.42, 0, DRUM.z + 0.42);
     } else if (run.done) { to.set(-0.85, 0, 1.75); yaw = Math.PI + 0.5; }
-    const quick = fetching ? 19 : 14, moved = Math.hypot(to.x - at.x, to.z - at.z) * (1 - Math.exp(-dt * quick));
+    const quick = fetching ? 19 : 14;
     if (fresh) at.copy(to); else at.lerp(to, 1 - Math.exp(-dt * quick));
-    let turn = yaw - this.yaw; turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2; this.yaw += fresh ? turn : turn * (1 - Math.exp(-dt * 12)); this.walked += moved * 4.2;
-    const pace = dt ? Math.min(1, moved / dt / 2.2) : 0, body = poker.body;
+    let turn = yaw - this.yaw; turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2; this.yaw += fresh ? turn : turn * (1 - Math.exp(-dt * 12));
+    const body = poker.body;
+    // His feet go by how far the spear takes him, and he stands still for less than a step. Never by where he ends up: that depends on how he stands.
+    if (fresh) this.was.copy(to);
+    const went = this.was.distanceTo(to) * (1 - Math.exp(-dt * 11)); this.was.lerp(to, 1 - Math.exp(-dt * 11));
+    if (dt) { this.walked += went * 4.2; this.pace += (smooth(0.45, 1.6, went / dt) - this.pace) * (1 - Math.exp(-dt * 14)); if (this.pace < 0.04) this.pace = 0; }
+    const pace = this.pace;
     body.position.copy(at); body.rotation.set(0, this.yaw, 0);
     if (hurt) { // the foot gets him in the middle: once around in the air, down on his backside, and up again
       const f = (kick - LANDS) / (FLIES - LANDS), fly = Math.min(1, f), drop = smooth(0.8, 1, f), rise = smooth(0.98, 1.12, kick), flip = fly * Math.PI * 2, away = (0.28 * fly + 0.12 * smooth(1, 1.5, f)) * (1 - rise);
@@ -276,7 +286,7 @@ export class SpearRoom {
     else if (run.done) { if (run.lidded > 0) poker.windUp(0.35 * smooth(0, 0.5, run.lidded), 1, s); else poker.stand(); }
     else poker.hold(this.walked, pace, run.stuck ? 0.45 : 0.12 + 0.35 * smooth(1.2, 0.6, run.tip.y), 0.12 + 0.3 * high);
     // Nobody gets from one pose to another in no time, unless he is kicked.
-    const ease = (p: Person, k: number) => p.body.traverse((o) => { if (o === p.body) return; const was = this.poses.get(o); if (!was) { this.poses.set(o, o.quaternion.clone()); return; } was.slerp(o.quaternion, k); o.quaternion.copy(was); });
+    const ease = (p: Person, k: number) => p.body.traverse((o) => { if (o === p.body) return; const was = this.poses.get(o); if (!was) { this.poses.set(o, o.quaternion.clone()); this.places.set(o, o.position.clone()); return; } was.slerp(o.quaternion, k); o.quaternion.copy(was); const at = this.places.get(o)!; at.lerp(o.position, k); o.position.copy(at); });
     ease(poker, hurt && dt ? 1 - Math.exp(-dt * 24) : k);
     if (held && grab) {
       // His hands are on it, wherever it goes: he steps closer when his arms are too short, and on his toes when it is high.
