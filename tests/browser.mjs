@@ -2636,16 +2636,19 @@ for (const [w, h, dog] of [[390, 763, 'guarddog'], [320, 568, 'k9']].filter(([w]
   assert.deepEqual(await fits(), []);
   let x = w / 2, y = h * 0.7, seen = 0, words = new Set();
   await page.touch('touchStart', [[x, y]]);
+  const headed = () => page.evaluate(() => window.derby.race.hand.x), before = await headed();
+  await page.touch('touchMove', [[x += 50, y]]);
+  assert.ok((await headed()) - before > 1.4, 'a short slide of the thumb is enough');
   for (;;) {
     const s = await page.evaluate(() => {
-      const { race, raceway } = window.derby, said = document.querySelector('.race .shout').textContent;
+      const { race, thumb } = window.derby, said = document.querySelector('.race .shout').textContent;
       if (race.phase !== 'race' && race.phase !== 'grid') return null;
       const to = race.line.find((p) => p.s > race.s + 0.3) ?? race.hand, just = race.hazards.find((q) => q.s < race.s && q.s > race.s - 1 && q.kind !== 'fan');
-      return { to: just ?? to, hand: race.hand, s: race.s, mpp: raceway.metersPerPixel, said };
+      return { to: just ?? to, hand: race.hand, s: race.s, k: thumb, said };
     });
     if (!s) break;
     words.add(s.said);
-    const k = s.mpp * 2.3, clip = (v) => Math.max(-90, Math.min(90, v)); // no thumb jumps further than that
+    const { k } = s, clip = (v) => Math.max(-90, Math.min(90, v)); // no thumb jumps further than that
     x += clip((s.to.x - s.hand.x) / k); y -= clip((s.to.y - s.hand.y) / k);
     if (x < 8 || x > w - 8 || y < 8 || y > h - 8) { await page.touch('touchEnd', []); x = w / 2; y = h * 0.7; await page.touch('touchStart', [[x, y]]); }
     await page.touch('touchMove', [[x, y]]);
