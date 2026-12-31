@@ -9,6 +9,7 @@ import { ASKS } from '../game/feed';
 import { GasRun } from '../game/gas';
 import { HeavyRun } from '../game/heavy';
 import { HORNS, SAD_HORN, hornSeconds } from '../game/horns';
+import type { FerryRun } from '../game/ferry';
 import { BOXES } from '../game/pack';
 import { CANS } from '../game/stow';
 import { MISSILES } from '../game/cram';
@@ -413,6 +414,18 @@ export function comment(e: GameEvent, game: Game): void {
     case 'list-done': return say('frank', 'done', Rank.Alert);
     case 'time-up': return say('frank', 'late', Rank.Alert);
     case 'touchdown': return say('frank', 'landed', Rank.Alert);
+    // The long way: the general, then the divers and Frank on the radio, and the troopers whenever they jump.
+    case 'ferry-open': return say('brasch', 'hangar', Rank.Alert);
+    case 'ferry-wake': return say('brasch', 'asleep', Rank.Chatter);
+    case 'ferry-full': return say('brasch', 'loaded');
+    case 'ferry-late': return say('brasch', 'halfloaded', Rank.Alert);
+    case 'ferry-off': return say('frank', 'twostops');
+    case 'radio': return radio(game.ferry!);
+    case 'trooper-jumps': if (game.ferry!.dropped % 6 === 1) say('seaf', 'jump', Rank.Alert); return;
+    case 'trooper-falls': return say('seaf', 'early', Rank.Alert);
+    case 'ferry-hit': return say('frank', 'scratch');
+    case 'ferry-ramp': return say('frank', 'samplesfirst', Rank.Alert);
+    case 'ramp-again': return say('frank', 'ohright', Rank.Alert);
     case 'climbed-in': { // the driver talks as soon as they sit, and the gunner answers
       const { crew, seed } = run as unknown as PelicanRun, proud = (name: string) => say(by(name), 'tank' in LINES[by(name)] ? 'tank' : 'ride', Rank.Talk);
       if (!crew[0].aboard || seated === seed) return;
@@ -459,6 +472,16 @@ export function comment(e: GameEvent, game: Game): void {
   }
 }
 
+/** What they say to each other on the way, in order: [the flight or the hover, how far into it, who, what]. Every answer waits for its question. */
+const TALKS: ['fly' | 'hover', number, number, 'diver' | 'frank', 'loot' | 'howmany' | 'bribe' | 'bribed' | 'noises' | 'itsradio' | 'soon' | 'faith' | 'dearly'][] = [
+  ['fly', 0, 1, 'diver', 'loot'], ['fly', 0, 4, 'frank', 'howmany'], ['fly', 0, 8, 'diver', 'bribe'], ['hover', 0, 2, 'diver', 'noises'], ['hover', 0, 2, 'frank', 'itsradio'],
+  ['fly', 1, 4, 'diver', 'bribe'], ['fly', 1, 4, 'frank', 'bribed'], ['hover', 1, 2, 'frank', 'soon'], ['fly', 2, 4, 'diver', 'faith'], ['fly', 2, 8, 'frank', 'dearly'],
+];
+function radio(run: FerryRun): void {
+  const diver = by(run.diver);
+  for (const [phase, leg, at, who, what] of TALKS) if (phase === run.phase && leg === run.leg && Math.round(run.q) === at) say(who === 'diver' ? diver : who, what);
+}
+
 /** Before the shift: the squad leaves, burns through the sky, and is down. */
 export function announce(what: 'podsaway' | 'plunge' | 'landed'): void {
   if (what === 'plunge') return say(by(LANDING[Math.floor(Math.random() * 4)].name), 'plunge');
@@ -468,7 +491,7 @@ export function announce(what: 'podsaway' | 'plunge' | 'landed'): void {
 /** The start of a shift, or of a strike. */
 export function begin(game: Game, rank = Rank.Alert): void {
   const { run } = game;
-  if (game.frank || game.lift) return; // he calls in by himself, and they talk to you in person
+  if (game.frank || game.ferry || game.lift) return; // he calls in by himself, and they talk to you in person
   if (game.load) return say('ship', game.load.cargo, rank);
   if (game.rearm) { say('eagle', 'nest', rank); return say('crew', 'home'); }
   if (game.drill) return say('ship', 'sentry', rank);

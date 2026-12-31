@@ -711,3 +711,14 @@ export const FLIGHT: Record<DifficultyId, { seconds: number; chores: number; eac
   standard: { seconds: 38, chores: 4, each: 3.8, ahead: 3, ring: 1.25, peace: [1.8, 2.6], wide: 2 },
   veteran: { seconds: 34, chores: 5, each: 2.8, ahead: 2.5, ring: 0.9, peace: [1.5, 2.4], wide: 2.3 },
 };
+
+/**
+ * The new way to a squad, with troopers to drop off first. Seconds for the hangar and for each spot (Recruit has no clock), how many troopers have
+ * dozed off, seconds of a leg, between two rocks and between two shells, how long a gun aims, how wide a rock is, how often two stand side by side,
+ * how far a shell reaches, how far from the middle of a spot still counts, how hard the wind blows there, seconds between two jumps, and blasts that knock it aside.
+ */
+export const FERRY: Record<DifficultyId, { board: number; asleep: number; leg: number; gap: number; flak: number; aim: number; wide: number; pairs: number; blast: number; spot: number; wind: number; jump: number; kicks: number; hover: number }> = {
+  recruit: { board: Infinity, asleep: 0, leg: 9.5, gap: 2.3, flak: 2.6, aim: 1.6, wide: 3.6, pairs: 0, blast: 4.2, spot: 4.6, wind: 2.6, jump: 0.42, kicks: 0, hover: Infinity },
+  standard: { board: 10, asleep: 1, leg: 9.8, gap: 1.6, flak: 1.7, aim: 1.15, wide: 4.2, pairs: 0.3, blast: 4.8, spot: 3.8, wind: 4.4, jump: 0.42, kicks: 1, hover: 9 },
+  veteran: { board: 7.5, asleep: 2, leg: 10.2, gap: 1.25, flak: 1.25, aim: 0.95, wide: 4.8, pairs: 0.5, blast: 5.2, spot: 3.2, wind: 6.4, jump: 0.4, kicks: 2, hover: 7 },
+};
