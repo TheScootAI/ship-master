@@ -22,7 +22,9 @@ import { Rack, type RackHandle } from './Rack';
 import { CartView } from './CartView';
 import { DrillView } from './DrillView';
 import { RearmView } from './RearmView';
+import { OilRun } from '../game/oil';
 import { FrankView } from './FrankView';
+import { OilView } from './OilView';
 import { schooling } from './drill';
 import { WireView } from './WireView';
 import { charged } from './wire';
@@ -595,7 +597,7 @@ export function App() {
   }, [running, lesson, game, game.activeId]);
 
   return (
-    <main className={`console${running ? '' : ' covered'}${lesson ? ` learning learn-${lesson}` : ''}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.cram ? ' cramming-on' : ''}${game.feed ? ' feeding-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${lesson ? ` learning learn-${lesson}` : ''}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.cram ? ' cramming-on' : ''}${game.feed ? ' feeding-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.frank instanceof OilRun ? ' oiling' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || !!game.pickup || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} soon={soon} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -659,7 +661,7 @@ export function App() {
             {iconFor(decoded) && <img src={iconFor(decoded)} alt="" />}
             <div>
               <strong>{decoded.name}</strong>
-              <span>{game.mission.loan === decoded.id ? `A free try. ${help === 'light-tile' ? 'Tap the lit tile.' : 'Tap it in the rack.'}` : help === 'light-tile' ? 'Tap the lit tile in the rack.' : 'Find it in the rack and tap it.'}</span>
+              <span>{game.mission.loan === decoded.id ? 'Code accepted. A free try.' : 'Code accepted.'}</span>
             </div>
           </div>
         ) : (
@@ -676,7 +678,7 @@ export function App() {
 
       <Rack ref={rack} bring={lesson === 'find'} kit={game.mission.kit} news={saved.unused} loan={game.mission.loan} litId={help === 'light-tile' && !game.homeward && !game.pickup ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
 
-      <Pad onArrow={arrow} next={lesson === 'enter' ? byId.get(active.stratagemId)!.code[active.entered.length] : undefined} dimmed={game.pickup ? game.pickup.phase !== 'code' : !!decoded || game.errorLeft > 0 || game.homeward} />
+      <Pad onArrow={arrow} pick={decoded && !game.errorLeft && !game.homeward && !game.pickup ? (help === 'light-tile' ? 'Now tap the lit stratagem' : 'Now tap the stratagem in the rack') : null} next={lesson === 'enter' ? byId.get(active.stratagemId)!.code[active.entered.length] : undefined} dimmed={game.pickup ? game.pickup.phase !== 'code' : !!decoded || game.errorLeft > 0 || game.homeward} />
       {game.pickup && trip === 'done' && <Hotline pickup={game.pickup} onCall={() => game.callFrank()} />}
 
       <dl className="tally">
@@ -723,6 +725,7 @@ export function App() {
       {stage && <RearmView game={game} hangar={stage.places.hangar} paused={!running} onPause={() => setSheet('paused')} />}
 
       {stage && <FrankView game={game} cutaway={stage.places.frank} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <OilView game={game} cutaway={stage.places.frank} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <LiftView game={game} outside={!!opening} bay={stage.places.lift} paused={!running} onPause={() => setSheet('paused')} />}
       {trip === 'dropping' && clip.current && <DropView clip={clip.current} onDone={down} />}
       {trip === 'home' && <button type="button" className="home" autoFocus aria-label="Open the menu" onClick={() => setTrip('done')} />}

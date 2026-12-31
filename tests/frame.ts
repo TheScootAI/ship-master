@@ -33,7 +33,7 @@ const jobOf = (g: Game) => g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.
 /** Plays one mini-game without touching it, `seconds` of it, and says what a frame of it takes: the middle one and the worst. */
 w.play = async (id: string, seconds = 6, every = 1 / 30) => {
   const g = new Game('standard', 7), rows: (typeof n & { js: number; rules: number })[] = [];
-  if (id !== 'bridge') { g.practice(id); for (let i = 0; i < 400 && !stage.prepare(jobOf(g)!); i++) await chip(); }
+  if (id !== 'bridge') { { if (id === 'frank' || id === 'oil') g.practiceFrank(id === 'oil'); else g.practice(id); } for (let i = 0; i < 400 && !stage.prepare(jobOf(g)!); i++) await chip(); }
   for (let i = 0; i < 40; i++) stage.draw(0.1, false, false, jobOf(g) ?? null);
   await chip();
   const made = { ...n }; late.length = 0;

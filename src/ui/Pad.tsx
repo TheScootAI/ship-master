@@ -12,7 +12,7 @@ interface Touch { x: number; y: number; key: Arrow | null; done: boolean }
  * swipe that runs off the pad and over the rack still belongs to the pad.
  * A touch is either one tap on a key or one swipe in any direction.
  */
-export function Pad({ onArrow, dimmed, next }: { onArrow: (a: Arrow) => void; dimmed: boolean; /** The key to press, for whoever is still learning. */ next?: Arrow }) {
+export function Pad({ onArrow, dimmed, pick, next }: { onArrow: (a: Arrow) => void; dimmed: boolean; /** The code is in, so the keys have nothing left to do: what to do now stands over them. */ pick?: string | null; /** The key to press, for whoever is still learning. */ next?: Arrow }) {
   const touches = useRef(new Map<number, Touch>());
   const [down, setDown] = useState<Arrow | null>(null);
 
@@ -56,6 +56,7 @@ export function Pad({ onArrow, dimmed, next }: { onArrow: (a: Arrow) => void; di
         ))}
         <span className="hub" aria-hidden="true" />
       </div>
+      {pick && <p className="pick-now" role="status"><ArrowGlyph dir="up" /><b>{pick}</b></p>}
     </div>
   );
 }

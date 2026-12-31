@@ -1,5 +1,7 @@
 import type { Game } from '../src/game/game';
 import { PELICAN_HALF, SKY_LANE, type FrankRun } from '../src/game/frank';
+import { OIL } from '../src/game/config';
+import type { OilRun } from '../src/game/oil';
 import { DOLLY, HALL, type CartRun } from '../src/game/cart';
 
 /** Looks ahead and slides over to the next gap, no faster than a careful thumb. A wary one keeps more room from people who walk. */
@@ -41,3 +43,11 @@ export function pickUp(g: Game): void {
 
 /** Picks this stratagem for a diver who asked for just that. */
 export function send(g: Game, id: string): void { g.active.stratagemId = id; g.lock(id); }
+
+/** Works Frank's pump like somebody who has understood it: up to near the red, and let go, a little late every time. The ship goes back over the pipe on the way. */
+export function pump(run: OilRun, late = 0.25): void {
+  const c = run.call, quiet = !!c && run.time > c.ringAt + late, { climb, fall } = OIL[run.level];
+  const held = (run as unknown as { held: boolean }).held, high = run.red - climb * late, low = run.green + fall * late + 0.03;
+  run.hold(!quiet && (held ? run.pressure < high : run.pressure < low));
+  if (Math.abs(run.x) > 1) run.steer(0);
+}

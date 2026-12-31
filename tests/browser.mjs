@@ -674,8 +674,8 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   await page.waitForSelector('.sheet.codes');
   await page.screenshot({ path: `${shots}codes-${w}x${h}.png` });
   const rows = await page.evaluate(() => [...document.querySelectorAll('[data-play]')].map((b) => b.dataset.play));
-  assert.deepEqual(rows, [...data.map((s) => s.id).filter((id) => STRIKES.includes(id)), 'frank', 'lift']);
-  assert.equal(await page.locator('.shelf li').count(), data.length + 2);
+  assert.deepEqual(rows, [...data.map((s) => s.id).filter((id) => STRIKES.includes(id)), 'frank', 'oil', 'lift']);
+  assert.equal(await page.locator('.shelf li').count(), data.length + 3);
   const bad = await page.evaluate(() => { const go = document.querySelector('.go').getBoundingClientRect(), list = document.querySelector('.shelf'); return [go.bottom > innerHeight && 'the way out is off the screen', list.scrollWidth > list.clientWidth && 'the list is too wide', list.clientHeight < innerHeight * 0.4 && 'the list is too short', [...document.querySelectorAll('.shelf li > *')].some((r) => r.getBoundingClientRect().height < 44) && 'a row is too small for a thumb'].filter(Boolean); });
   assert.deepEqual(bad, []);
   for (let i = 0, was = -1; i < 20 && (await top()) !== was; i++) { was = await top(); await flick(-h * 0.35); }
@@ -738,20 +738,26 @@ for (const [w, h] of [[390, 763], [320, 568], [440, 860]].filter(([w]) => run('l
   await page.locator(`.key.${code[0] === 'up' ? 'down' : 'up'}`).tap(); // a wrong one: the lesson stays, and points at the first arrow again
   await page.waitForFunction(() => /Wrong arrow/.test(document.querySelector('.hint').textContent));
   for (const a of code) { await page.waitForSelector(`.key.${a}.guide`); assert.equal(await page.locator('.key.guide').count(), 1); await page.locator(`.key.${a}`).tap(); await wait(60); }
-  await card('find', /Find the matching stratagem/);
+  await card('find', /They need the|code of its own/);
   assert.equal(await page.locator('.key.guide').count(), 0);
+  assert.match(await page.locator('.pick-now').innerText(), /tap the lit stratagem/); // on the pad, over the keys and nothing else
+  assert.deepEqual(await page.evaluate(() => {
+    const r = (q) => document.querySelector(q).getBoundingClientRect(), m = r('.pick-now'), pad = r('.pad'), words = document.querySelector('.pick-now');
+    return [m.top < pad.top || m.bottom > pad.bottom || m.left < pad.left || m.right > pad.right ? 'off the pad' : [], words.scrollHeight > words.clientHeight + 1 || words.scrollWidth > words.clientWidth + 1 ? 'cut off' : [], [...document.querySelectorAll('.key .glyph')].some((k) => { const b = k.getBoundingClientRect(); return b.top < m.top || b.bottom > m.bottom || b.left < m.left || b.right > m.right; }) ? 'a key shows' : []].flat();
+  }), []);
   await page.locator('header button', { hasText: 'Pause' }).tap(); await page.locator('.go').tap(); // still there after a pause
   await page.waitForSelector('.lesson[data-step=find]');
   await page.waitForFunction((i) => { const b = document.querySelector(`[data-id=${i}] .face`).getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 12; }, first); // it comes to the middle by itself
   await wait(200);
   await page.evaluate((i) => document.querySelector(`.tile:not([data-id=${i}]) .face`).scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }), first); await wait(200);
   await page.locator(`.tile:not([data-id=${first}]) .face`).first().tap(); // the wrong tile: only the error, and then the same step again
-  await page.waitForSelector('.crashed .error'); assert.equal(await page.locator('.lesson').count(), 0); await page.screenshot({ path: `${name}-error.png` });
-  await card('find', /Find the matching stratagem/); assert.equal(await next(), first);
+  await page.waitForSelector('.crashed .error'); assert.equal(await page.locator('.lesson, .pick-now').count(), 0); await page.screenshot({ path: `${name}-error.png` });
+  await card('find', /They need the|code of its own/); assert.equal(await next(), first);
   await page.waitForFunction((i) => { const b = document.querySelector(`[data-id=${i}] .face`).getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 12; }, first);
   await wait(200); await page.screenshot({ path: `${name}-again.png` });
   await page.locator(`[data-id=${first}] .face`).tap();
   await card('skip', /Recognize this code[^]*Skip the arrows/);
+  assert.equal(await page.locator('.pick-now').count(), 0, 'the next call has its keys back');
   assert.equal(await taught(), 1);
   const second = await next();
   await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), second); await wait(200);
@@ -1688,7 +1694,17 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
     if (s.phase === 'latch') {
       await frames();
       if (shot === 2) { shot = 3; await page.screenshot({ path: `${name}-latch.png` }); }
-      for (const i of [0, 1]) { const b = await page.locator('.hook').nth(i).boundingBox(); assert.ok(b.x > -2 && b.x + b.width < w + 2, 'a latch is off the screen'); await tap([b.x + b.width / 2, b.y + b.height / 2]); }
+      const hooks = [];
+      for (const i of [0, 1]) { const b = await page.locator('.hook').nth(i).boundingBox(); assert.ok(b.x > -2 && b.x + b.width < w + 2, 'a latch is off the screen'); hooks.push([b.x + b.width / 2, b.y + b.height / 2]); }
+      const shut = () => page.evaluate(() => window.packline.pack.latches.map((l) => l !== null));
+      const [l, r] = hooks, gap = Math.hypot(r[0] - l[0], r[1] - l[1]);
+      assert.ok(gap > 60, `the latches are ${gap} pixels apart, so their circles overlap`); // a circle is 29 to each side; between them the nearest one counts
+      if (s.box === 0) { // only the circles count
+        for (const at of [[w * 0.2, h * 0.2], [w * 0.8, h * 0.2], [w * 0.2, h * 0.9], [w * 0.8, h * 0.9], [l[0], l[1] - 60], [r[0], r[1] + 60]]) { await tap(at); assert.deepEqual(await shut(), [false, false], `a tap at ${at} shut a latch`); }
+        await tap(r); assert.deepEqual(await shut(), [false, true]);
+        await tap(r); assert.deepEqual(await shut(), [false, true], 'a shut latch passed the tap on');
+        await tap([l[0] - 30, l[1] + 25]); // a thumb that is a bit off
+      } else for (const at of hooks) await tap(at);
       await page.waitForFunction(() => window.packline.pack.latches.every((l) => l !== null) || window.packline.pack.phase !== 'latch');
       await go('boxed'); await go('ready');
       continue;
@@ -2753,16 +2769,16 @@ for (const [w, h, slips] of [[390, 763, 1240], [320, 568, 300]].filter(([w]) => 
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('frank') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}frank-${w}x${h}`;
   await page.play('frank'); await page.fetch();
-  await page.waitForFunction(() => window.flight?.phase === 'fly' && getComputedStyle(document.querySelector('.bench.frank')).opacity === '1', null, { timeout: 60000 });
+  await page.waitForFunction(() => window.flight?.phase === 'fly' && getComputedStyle(document.querySelector('.bench.frank:not(.oil)')).opacity === '1', null, { timeout: 60000 });
   // Without a graphics chip the page is slower than the clock, so it is moved on by hand up to the moments that matter. tests/frank.test.ts covers the rules.
   const until = (what) => page.evaluate((what) => { const f = window.flight, ok = { busy: () => f.busy, peak: () => f.danger && f.danger.eta < 2.2, ring: () => f.call && !f.onAir }[what]; for (let i = 0; i < 1800 && !ok(); i++) f.step(); return ok(); }, what);
   const state = () => page.evaluate(() => { const f = window.flight; return { flying: f.flying, hand: f.hand, busy: f.busy, x: f.x }; });
   await until('busy'); await wait(400);
   await page.screenshot({ path: `${name}-tea.png` });
   const bad = await page.evaluate(() => {
-    const box = (s) => document.querySelector(`.bench.frank ${s}`).getBoundingClientRect(), list = box('.list'), news = box('.news'), top = box('.top');
+    const box = (s) => document.querySelector(`.bench.frank:not(.oil) ${s}`).getBoundingClientRect(), list = box('.list'), news = box('.news'), top = box('.top');
     return [list.bottom > innerHeight && 'list off the screen', list.right > innerWidth && 'list too wide', news.top < top.bottom && 'news over the clock', news.height > 60 && 'news too tall', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways',
-      ...[...document.querySelectorAll('.bench.frank .list span')].map((q) => q.scrollWidth > q.parentElement.clientWidth && `${q.textContent} cut off`)].filter(Boolean);
+      ...[...document.querySelectorAll('.bench.frank:not(.oil) .list span')].map((q) => q.scrollWidth > q.parentElement.clientWidth && `${q.textContent} cut off`)].filter(Boolean);
   });
   assert.deepEqual(bad, []);
   assert.ok(await until('peak'), 'a mountain comes');
@@ -2776,22 +2792,84 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('frank') && (!
   await page.touch('touchEnd', []);
   assert.equal((await state()).flying, false, 'lifted, he lets go');
   assert.ok(await until('ring'), 'somebody calls');
-  await page.waitForFunction(() => /is calling/.test(document.querySelector('.bench.frank .news').textContent), null, { polling: 'raf' });
+  await page.waitForFunction(() => /is calling/.test(document.querySelector('.bench.frank:not(.oil) .news').textContent), null, { polling: 'raf' });
   await page.screenshot({ path: `${name}-ring.png` });
-  await page.locator('.bench.frank .top button').click();
+  await page.locator('.bench.frank:not(.oil) .top button').click();
   await page.locator('.go').click();
   assert.equal((await state()).flying, false, 'a pause lets go of the stick');
   // Up to the landing, and then it waits there to have its picture taken.
   await page.evaluate(() => { const f = window.flight, step = f.step.bind(f); f.hold(false); while (!(f.phase === 'land' && f.time > f.since + 2.6)) f.step(); f.step = () => (f.time > f.since + 4.6 && !window.seen ? [] : step()); });
-  await page.waitForSelector('.frank .verdict', { timeout: 60000 });
+  await page.waitForSelector('.frank:not(.oil) .verdict', { timeout: 60000 });
   await wait(300);
   await page.screenshot({ path: `${name}-end.png` });
-  const verdict = await page.locator('.frank .verdict h2').innerText();
+  const verdict = await page.locator('.frank:not(.oil) .verdict h2').innerText();
   await page.evaluate(() => { window.seen = true; });
   await page.locator('.last-run').waitFor({ timeout: 60000 });
   await page.screenshot({ path: `${name}-sheet.png` });
   assert.deepEqual(page.errors, []);
   console.log(`ok  frank ${w}x${h}: ${verdict}`);
+  await page.context().close();
+}
+
+// 3j2. Frank at the oil: a thumb down pumps, lifted the pressure falls, a drag brings the ship back over the pipe, and there is a talk about samples.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('oil') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}oil-${w}x${h}`;
+  await page.play('oil'); await page.fetch();
+  await page.waitForFunction(() => window.oil?.phase === 'fly' && getComputedStyle(document.querySelector('.bench.oil')).opacity === '1', null, { timeout: 60000 });
+  // Without a graphics chip the page is slower than the clock, so somebody plays it by hand up to the moments that matter. The rules are in tests/oil.test.ts.
+  await page.evaluate(() => {
+    window.on = (what) => {
+      const o = window.oil, done = { ring: () => o.call && !o.onAir, air: () => o.onAir && o.time > o.call.onAt + 1, wind: () => o.straight < 0.4 && !o.call, count: () => o.counted, burst: () => o.loose && o.time > o.burstAt + 0.7, spent: () => !o.loose, home: () => o.phase === 'land' && o.time > o.since + 2.6 }[what];
+      for (let i = 0; i < 60 * 80 && !done(); i++) {
+        o.hold(what === 'burst' || (!o.call && !o.loose && o.pressure < (o.held ? o.red - 0.04 : o.green + 0.06)));
+        if (what !== 'wind' && o.held) o.steer(o.hand - Math.sign(o.x) * 0.1);
+        o.step();
+      }
+      const ok = done(); o.hold(false); return ok;
+    };
+  });
+  const until = (what) => page.evaluate((what) => window.on(what), what), state = () => page.evaluate(() => { const { pumping, pressure, hand, x, straight } = window.oil; return { pumping, pressure, hand, x, straight }; });
+  const shot = async (what) => { await wait(350); await page.screenshot({ path: `${name}-${what}.png` }); };
+  const fits = () => page.evaluate(() => {
+    const box = (s) => document.querySelector(`.bench.oil ${s}`).getBoundingClientRect(), pump = box('.pump'), news = box('.news'), top = box('.top'), sum = box('.samples');
+    return [pump.bottom > innerHeight && 'gauge off the screen', pump.right > innerWidth && 'gauge too wide', news.bottom > pump.top && 'news over the gauge', news.top < top.bottom && 'news over the clock', news.height > 60 && 'news too tall', sum.width && sum.right > innerWidth && 'samples off the screen', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
+  });
+  assert.deepEqual(await fits(), []);
+  assert.ok(await until('ring'), 'somebody calls'); await shot('ring');
+  assert.ok(await until('air'), 'and is on the screen'); await shot('air');
+  await page.evaluate(() => { while (window.oil.call) window.oil.step(); });
+  const before = await state();
+  await page.touch('touchStart', [[w / 2, h * 0.7]]);
+  assert.equal((await state()).pumping, true, 'a thumb down pumps');
+  await page.waitForFunction((p) => window.oil.pressure > p + 0.1, before.pressure);
+  await page.touch('touchEnd', []);
+  assert.equal((await state()).pumping, false, 'lifted, he stops');
+  await shot('pump');
+  assert.ok(await until('wind'), 'the wind blows him off the pipe'); await shot('wind');
+  const off = await state();
+  await page.touch('touchStart', [[w / 2, h * 0.7]]);
+  await page.touch('touchMove', [[w / 2 - Math.sign(off.x) * 50, h * 0.7]]);
+  const back = await state();
+  assert.ok(Math.abs(back.hand) < Math.abs(off.hand), `a drag goes back over the pipe, not from ${off.hand} to ${back.hand}`);
+  await page.touch('touchEnd', []);
+  assert.ok(await until('count'), 'they say how many samples there are'); await shot('samples');
+  assert.match(await page.locator('.bench.oil .samples').innerText(), /^\d+ samples$/i);
+  assert.deepEqual(await fits(), []);
+  assert.ok(await until('burst'), 'too much on the hose, and it bursts'); await shot('burst');
+  await page.locator('.bench.oil .top button').click();
+  await page.locator('.go').click();
+  assert.equal((await state()).pumping, false, 'a pause lets go of the pump');
+  assert.ok(await until('spent') && await until('home'), 'he lands');
+  await page.evaluate(() => { const f = window.oil, step = f.step.bind(f); f.step = () => (f.time > f.since + 4.6 && !window.seen ? [] : step()); });
+  await page.waitForSelector('.bench.oil .verdict', { timeout: 60000 });
+  await shot('end');
+  const verdict = await page.locator('.bench.oil .verdict').innerText();
+  assert.match(verdict, /samples \d+/i);
+  await page.evaluate(() => { window.seen = true; });
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  await page.screenshot({ path: `${name}-sheet.png` });
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  oil ${w}x${h}: ${verdict.replace(/\n+/g, '. ')}`);
   await page.context().close();
 }
 

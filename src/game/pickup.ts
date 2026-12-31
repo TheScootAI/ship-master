@@ -43,7 +43,7 @@ export class Pickup {
   private readyAt = 0;
   private heard = 0;
 
-  constructor(level: DifficultyId, rng: Rng, /** Who sends it. */ readonly diver: string, /** From the Codes screen. */ readonly practice = false) { this.code = randomCode(rng, PICKUP.arrows[level]); }
+  constructor(level: DifficultyId, rng: Rng, /** Who sends it. */ readonly diver: string, /** From the Codes screen. */ readonly practice = false, /** Frank turns out to be pumping oil, and not to be at his list. */ readonly oil = false) { this.code = randomCode(rng, PICKUP.arrows[level]); }
 
   /** How many arrows have come in. */
   get arrived(): number { return this.heard; }

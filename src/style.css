@@ -249,7 +249,7 @@ header button:hover, header button:active { color: var(--lit); }
 
 /* The pad: rubber keys with light behind the arrows, set in a worn olive plate. */
 .pad {
-  grid-area: pad; touch-action: none; display: grid; place-items: center; border-radius: 8px; padding: 8px;
+  grid-area: pad; position: relative; touch-action: none; display: grid; place-items: center; border-radius: 8px; padding: 8px;
   background:
     radial-gradient(circle at 9px 9px, #17170f 3px, #8b8569 3px 4px, #0000 4px), radial-gradient(circle at calc(100% - 9px) 9px, #17170f 3px, #8b8569 3px 4px, #0000 4px),
     radial-gradient(circle at 9px calc(100% - 9px), #17170f 3px, #8b8569 3px 4px, #0000 4px), radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #17170f 3px, #8b8569 3px 4px, #0000 4px),
@@ -265,6 +265,10 @@ header button:hover, header button:active { color: var(--lit); }
 .hub { grid-area: 2 / 2; place-self: center; width: 34%; height: 34%; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #0b0c0a, #2a2920); box-shadow: 0 1px 0 #8b8569; }
 .dimmed .key { color: #6b6229; background: linear-gradient(#24292a, #141718); }
 .dimmed .key .glyph { filter: none; }
+/* The code is in: over the keys stands what to do now. The glyph points at the rack, and touches go through to the pad. */
+.pick-now { position: absolute; inset: 6px; margin: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 6px 10px; text-align: center; text-wrap: balance; color: var(--lit); background: repeating-linear-gradient(#0000 0 2px, #0003 2px 3px), radial-gradient(90% 80% at 50% 45%, #3a340ff2, #14120af7); border: 2px solid var(--lit); border-radius: 7px; box-shadow: 0 0 22px #f4de5540, inset 0 0 26px #000a; pointer-events: none; animation: rise .16s ease-out; }
+.pick-now b { font-size: clamp(20px, 6.6vw, 28px); line-height: 1.08; }
+.pick-now .glyph { width: clamp(38px, 7vh, 60px); animation: point .5s ease-in-out infinite alternate-reverse; }
 
 .tally { grid-area: tally; margin: 6px; color: var(--lit); display: grid; align-content: space-evenly; padding: 6px 12px; }
 .tally div { display: grid; }
@@ -515,6 +519,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
     grid-template-areas: 'head head head' 'view view view' 'reqs pad tally' 'read pad tally' 'rack rack rack';
   }
   .deck { grid-row: 3 / -1; margin-top: 14px; }
+  .pick-now .glyph { order: 1; rotate: 180deg; } /* here the rack is below the pad */
 }
 @media (min-width: 800px) and (min-height: 560px) {
   :root { --tile: 100px; }
@@ -590,6 +595,26 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 .franking.console > .caption { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 78px); }
 @media (max-width: 350px) { .frank .list { gap: 4px; } .frank .list span { font-size: 13px; } .frank .news { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .frank .news, .frank .video, .frank .peak svg, .frank .list li { animation: none !important; } }
+
+/* The oil run: the same two views, and at the bottom the pressure gauge over the three tanks. */
+.pump { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); max-width: 520px; margin-inline: auto; display: grid; gap: 8px; pointer-events: none; transition: opacity .3s; }
+.pump.off { opacity: 0; }
+.pump .gauge { --at: 0%; position: relative; height: 38px; border: 3px solid #17130a; border-radius: 6px; box-shadow: 0 0 0 2px #d8a51e, 0 4px 12px #000a; background: linear-gradient(90deg, #3a4146 var(--green), #58b04a 0 var(--red), #cf3a26 0); }
+.pump .gauge span { position: absolute; left: 9px; top: 0; bottom: 0; display: grid; place-items: center; font-size: 16px; font-weight: 700; color: #f3f1e6; }
+.pump .gauge i { position: absolute; left: var(--at); top: -8px; bottom: -8px; width: 8px; margin-left: -4px; border-radius: 4px; background: #fffbe6; border: 2px solid #17130a; box-shadow: 0 0 10px #000; }
+.pump[data-zone=red] .gauge, .pump[data-zone=burst] .gauge { animation: buzz .12s linear infinite; } .pump[data-zone=red] .gauge { box-shadow: 0 0 0 3px #ff5a3c, 0 0 22px #ff5a3c; } .pump[data-zone=burst] .gauge { filter: grayscale(.8) brightness(.7); }
+.pump ol { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pump li { --full: 1; position: relative; overflow: hidden; flex: 1 1 0; height: 34px; border-radius: 17px; border: 2px solid #8d9498; background: #2b3134; opacity: .75; }
+.pump li i { position: absolute; inset: 0; background: linear-gradient(#e79a1d, #8a4a08); transform-origin: 0 50%; transform: scaleX(var(--full)); }
+.pump li span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+.pump li.now { opacity: 1; border-color: #fff6cf; } .pump li.dry span { text-decoration: line-through; text-decoration-thickness: 2px; opacity: .8; }
+.oil .samples { position: absolute; right: 14px; top: calc(max(10px, env(safe-area-inset-top)) + 62px); padding: 4px 10px; font-size: 16px; color: #17130a; text-shadow: none; background: #7fe0d0; border-radius: 5px; box-shadow: 0 3px 8px #0008; visibility: hidden; } .oil .samples.on { visibility: visible; animation: rise .25s ease-out; }
+.bench.oil .verdict { inset: auto 0 calc(max(12px, env(safe-area-inset-bottom)) + 14px); }
+.franking.oiling.console > .caption { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 96px); }
+.franking.oiling.console:has(.oil .verdict) > .caption { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 122px); }
+.oil .pump .gauge span { transition: opacity .4s; } .oil .pump.known .gauge span { opacity: 0; }
+@media (max-height: 620px) { .pump .gauge { height: 32px; } .pump li { height: 28px; } }
+@media (prefers-reduced-motion: reduce) { .pump .gauge, .oil .samples.on { animation: none !important; } }
 
 /* The shield relay: two pedals under your thumbs, and a dial between them that says how fast. */
 .console > .cycling, .cycling:active { cursor: pointer; }

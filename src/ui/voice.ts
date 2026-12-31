@@ -1,4 +1,5 @@
 import type { FluidRun } from '../game/fluid';
+import { OilRun } from '../game/oil';
 import { MINE_PODS } from '../game/config';
 import { LANDING } from '../game/squad';
 import type { Game, GameEvent } from '../game/game';
@@ -375,7 +376,17 @@ export function comment(e: GameEvent, game: Game): void {
     }
     case 'ring': return say(by(game.frank!.call!.diver), 'wait', Rank.Alert);
     case 'call-ok': return say('frank', 'ok');
-    case 'call-caught': say(by(game.frank!.call!.diver), 'caught', Rank.Alert); return say('frank', `seen${game.frank!.caught.at(-1)!}`);
+    case 'oil-call': return say('ship', 'oillift', Rank.Alert);
+    case 'oil-answer': return say('frank', 'oilanswer');
+    case 'oil-ask': return say('ship', 'oilask', Rank.Alert);
+    case 'oil-count': return say(by(game.frank!.diver), 'samples');
+    case 'oil-rescue': return say('ship', 'oilrescue');
+    case 'oil-knew': return say(by(game.mission.squad.includes('Almo') ? 'Almo' : game.frank!.diver), 'knew'); // Almo has always known it
+    case 'oil-hurry': return say('frank', 'oilhurry');
+    case 'hose-burst': return (game.frank as OilRun).talking ? undefined : say('frank', 'oilburst', Rank.Alert);
+    case 'frank-verdict': return game.frank instanceof OilRun && game.frank.got > 0.5 ? say('ship', 'oilhome') : undefined;
+    case 'call-caught': if (game.frank instanceof OilRun) { say(by(game.frank.call!.diver), 'caught', Rank.Alert); return say('frank', 'oilseen'); }
+      say(by(game.frank!.call!.diver), 'caught', Rank.Alert); return say('frank', `seen${game.frank!.caught.at(-1)!}`);
     case 'peak-hit': return say('frank', 'hit', Rank.Alert);
     case 'list-done': return say('frank', 'done', Rank.Alert);
     case 'time-up': return say('frank', 'late', Rank.Alert);

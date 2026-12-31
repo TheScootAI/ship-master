@@ -670,3 +670,13 @@ export const FLIGHT: Record<DifficultyId, { seconds: number; chores: number; eac
   standard: { seconds: 38, chores: 4, each: 3.8, ahead: 3, ring: 1.25, peace: [1.8, 2.6], wide: 2 },
   veteran: { seconds: 34, chores: 5, each: 2.8, ahead: 2.5, ring: 0.9, peace: [1.5, 2.4], wide: 2.3 },
 };
+/**
+ * Frank's oil run: real seconds until the clock runs out (Recruit has none), how long one tank takes with the needle in the green,
+ * how fast the pressure climbs with a thumb on the pump and falls without one (parts of the gauge a second), where the green
+ * starts and the red does, how hard a gust pushes (meters a second) and for how long, how long a call rings, and the peace between two interruptions.
+ */
+export const OIL: Record<DifficultyId, { seconds: number; tank: number; climb: number; fall: number; green: number; red: number; gust: number; blows: number; ring: number; peace: [number, number] }> = {
+  recruit: { seconds: Infinity, tank: 8.5, climb: 0.3, fall: 0.24, green: 0.38, red: 0.84, gust: 1.3, blows: 1.8, ring: 2.4, peace: [3.4, 4.6] },
+  standard: { seconds: 58, tank: 10.5, climb: 0.38, fall: 0.3, green: 0.42, red: 0.82, gust: 1.9, blows: 2, ring: 1.5, peace: [2.4, 3.6] },
+  veteran: { seconds: 54, tank: 11, climb: 0.5, fall: 0.38, green: 0.46, red: 0.8, gust: 2.5, blows: 2.2, ring: 1.1, peace: [1.7, 2.7] },
+};
