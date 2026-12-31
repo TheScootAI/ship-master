@@ -1,6 +1,7 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { EXTRACT_CLOCK } from '../game/config';
 import { SKY_LANE, type Chore, type FlightResult, type FrankRun } from '../game/frank';
+import { OilRun } from '../game/oil';
 import type { Game } from '../game/game';
 import type { Cutaway } from '../scene/cutaway';
 import { pelican } from './sound';
@@ -15,12 +16,12 @@ const CHORES: Record<Chore, { name: string; doing: string; art: string }> = {
   song: { name: 'Anthem', doing: 'practicing the anthem', art: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 9 18zM19 16a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 19 16z' },
   nap: { name: 'Nap', doing: 'taking a nap', art: 'M4 5h7l-7 8h7M14 11h6l-6 8h6' },
 };
-const said = (seconds: number) => { const s = Math.ceil(seconds); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export const said = (seconds: number) => { const s = Math.ceil(seconds); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 /** What the squad thinks of it. */
 export function landing(r: FlightResult): { title: string; line: string } {
   if (r.left <= 0) return { title: 'Right on time. Barely.', line: `${r.done.length} of ${r.list.length} on Frank's list. The squad saw all three minutes of it.` };
-  const line = r.caught.length ? `Seen ${CHORES[r.caught.at(-1)!].doing}. Nobody will believe the report.` : r.dents ? `Nobody saw a thing, except ${r.dents === 1 ? 'one mountain' : `${r.dents} mountains`}.` : 'Nobody suspects a thing. Flight time without stops: 14 seconds.';
+  const line = r.caught.length ? `Seen ${CHORES[r.caught.at(-1) as Chore].doing}. Nobody will believe the report.` : r.dents ? `Nobody saw a thing, except ${r.dents === 1 ? 'one mountain' : `${r.dents} mountains`}.` : 'Nobody suspects a thing. Flight time without stops: 14 seconds.';
   return { title: r.left === Infinity ? `Landed after ${r.waited < EXTRACT_CLOCK ? 'only ' : ''}${said(r.waited)}` : `Landed with ${said(r.left)} to spare`, line };
 }
 
@@ -52,7 +53,7 @@ export function FrankView({ game, cutaway, paused, onPause }: Props) {
   const video = useRef<HTMLDivElement>(null);
   const live = useRef({ game, paused });
   live.current = { game, paused };
-  Object.assign(window, { flight: game.frank, cutaway }); // for tests/browser.mjs
+  if (!(game.frank instanceof OilRun)) Object.assign(window, { flight: game.frank, cutaway }); // for tests/browser.mjs
   const finger = useRef<{ id: number; x: number; hand: number } | null>(null);
 
   useEffect(() => {
@@ -62,7 +63,7 @@ export function FrankView({ game, cutaway, paused, onPause }: Props) {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      const { game: g, paused: p } = live.current, on = g.frank;
+      const { game: g, paused: p } = live.current, on = g.frank instanceof OilRun ? null : g.frank;
       if (on !== run && on) helped = false;
       if (on) run = on; else finger.current = null;
       const rush = on?.phase === 'rush', down = on?.phase === 'land' ? on.time - on.since : 0;
@@ -132,7 +133,7 @@ export function FrankView({ game, cutaway, paused, onPause }: Props) {
   // A thumb that was down when the game was paused is not down any more.
   useEffect(() => { if (paused) { finger.current = null; game.frank?.hold(false); } }, [game, paused]);
 
-  const run = game.frank, r = run?.result ?? game.lastFlight, verdict = r && (!run || run.ended) ? landing(r) : null;
+  const run = game.frank instanceof OilRun ? null : game.frank, last = run?.result ?? game.lastFlight, r = last?.oil ? null : last, verdict = r && (!run || run.ended) ? landing(r) : null;
   return (
     <div className="bench frank" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Fly Pelican-1 to the squad"
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onContextMenu={(e) => e.preventDefault()}>

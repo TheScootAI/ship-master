@@ -14,6 +14,7 @@ import { EmsRun } from './ems';
 import { FlingRun, type FlingEvent, type FlingResult } from './fling';
 import { FluidRun, type FluidEvent, type FluidResult } from './fluid';
 import { FlybyRun, type FlybyEvent, type FlybyResult } from './flyby';
+import { OilRun } from './oil';
 import { FrankRun, type FlightResult, type FrankEvent } from './frank';
 import { GasRun } from './gas';
 import { GatlingRun } from './gatling';
@@ -491,12 +492,12 @@ export class Game {
   }
 
   /** The squad wants to go home. */
-  private askForPickup(practice: boolean): void {
-    this.pickup = new Pickup(this.difficulty, this.rng, this.rng.shuffle([...this.mission.squad])[0], practice);
+  private askForPickup(practice: boolean, oil = false): void {
+    this.pickup = new Pickup(this.difficulty, this.rng, this.rng.shuffle([...this.mission.squad])[0], practice, oil);
   }
 
   /** From the Codes screen: the code, the call and the flight. */
-  practicePickup(): void { this.askForPickup(true); this.changed('switch'); }
+  practicePickup(oil = false): void { this.askForPickup(true, oil); this.changed('switch'); }
 
   /** The code is in, and you pick up the phone. */
   callFrank(): void { const e = this.pickup?.call(); if (e) this.changed(e); }
@@ -505,23 +506,23 @@ export class Game {
     for (const e of pickup.step(SHARED.tickSeconds)) this.changed(e);
     if (!pickup.over) return;
     this.pickup = null;
-    if (this.miniGames) return this.sendFrank(pickup.practice, pickup.diver);
+    if (this.miniGames) return this.sendFrank(pickup.practice, pickup.diver, pickup.oil);
     this.mission.flown = true; // nothing to see here, so they are just back
     this.home();
     this.changed('lift-home');
   }
 
   /** Fly a Pelican down to nobody. Frank likes these best. */
-  practiceFrank(): void {
-    this.sendFrank(true);
+  practiceFrank(oil = false): void {
+    this.sendFrank(true, undefined, oil);
   }
 
   /** Fly a Pelican down to a squad that has had enough. */
-  private sendFrank(practice: boolean, diver = this.active.diver): void {
+  private sendFrank(practice: boolean, diver = this.active.diver, oil = false): void {
     this.lastFlight = null;
     this.breakPractice = practice;
     ground(this.mission.squad);
-    this.frank = new FrankRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
+    this.frank = new (oil ? OilRun : FrankRun)(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
     this.changed('switch');
   }
 

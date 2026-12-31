@@ -596,6 +596,26 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 @media (max-width: 350px) { .frank .list { gap: 4px; } .frank .list span { font-size: 13px; } .frank .news { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .frank .news, .frank .video, .frank .peak svg, .frank .list li { animation: none !important; } }
 
+/* The oil run: the same two views, and at the bottom the pressure gauge over the three tanks. */
+.pump { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); max-width: 520px; margin-inline: auto; display: grid; gap: 8px; pointer-events: none; transition: opacity .3s; }
+.pump.off { opacity: 0; }
+.pump .gauge { --at: 0%; position: relative; height: 38px; border: 3px solid #17130a; border-radius: 6px; box-shadow: 0 0 0 2px #d8a51e, 0 4px 12px #000a; background: linear-gradient(90deg, #3a4146 var(--green), #58b04a 0 var(--red), #cf3a26 0); }
+.pump .gauge span { position: absolute; left: 9px; top: 0; bottom: 0; display: grid; place-items: center; font-size: 16px; font-weight: 700; color: #f3f1e6; }
+.pump .gauge i { position: absolute; left: var(--at); top: -8px; bottom: -8px; width: 8px; margin-left: -4px; border-radius: 4px; background: #fffbe6; border: 2px solid #17130a; box-shadow: 0 0 10px #000; }
+.pump[data-zone=red] .gauge, .pump[data-zone=burst] .gauge { animation: buzz .12s linear infinite; } .pump[data-zone=red] .gauge { box-shadow: 0 0 0 3px #ff5a3c, 0 0 22px #ff5a3c; } .pump[data-zone=burst] .gauge { filter: grayscale(.8) brightness(.7); }
+.pump ol { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pump li { --full: 1; position: relative; overflow: hidden; flex: 1 1 0; height: 34px; border-radius: 17px; border: 2px solid #8d9498; background: #2b3134; opacity: .75; }
+.pump li i { position: absolute; inset: 0; background: linear-gradient(#e79a1d, #8a4a08); transform-origin: 0 50%; transform: scaleX(var(--full)); }
+.pump li span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+.pump li.now { opacity: 1; border-color: #fff6cf; } .pump li.dry span { text-decoration: line-through; text-decoration-thickness: 2px; opacity: .8; }
+.oil .samples { position: absolute; right: 14px; top: calc(max(10px, env(safe-area-inset-top)) + 62px); padding: 4px 10px; font-size: 16px; color: #17130a; text-shadow: none; background: #7fe0d0; border-radius: 5px; box-shadow: 0 3px 8px #0008; visibility: hidden; } .oil .samples.on { visibility: visible; animation: rise .25s ease-out; }
+.bench.oil .verdict { inset: auto 0 calc(max(12px, env(safe-area-inset-bottom)) + 14px); }
+.franking.oiling.console > .caption { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 96px); }
+.franking.oiling.console:has(.oil .verdict) > .caption { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 122px); }
+.oil .pump .gauge span { transition: opacity .4s; } .oil .pump.known .gauge span { opacity: 0; }
+@media (max-height: 620px) { .pump .gauge { height: 32px; } .pump li { height: 28px; } }
+@media (prefers-reduced-motion: reduce) { .pump .gauge, .oil .samples.on { animation: none !important; } }
+
 /* The shield relay: two pedals under your thumbs, and a dial between them that says how fast. */
 .console > .cycling, .cycling:active { cursor: pointer; }
 .bench.cycling .bottom { left: 14px; right: 14px; display: grid; grid-template-columns: minmax(0, 1fr) 148px minmax(0, 1fr); gap: 6px 10px; align-items: end; justify-content: center; max-width: 520px; margin-inline: auto; user-select: none; -webkit-user-select: none; }
