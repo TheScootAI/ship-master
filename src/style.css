@@ -803,6 +803,10 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 .window .achieved { position: absolute; inset: auto 0 8px; margin-inline: auto; width: fit-content; max-width: 100%; display: grid; gap: 1px; padding: 8px 16px 9px; text-align: center; text-wrap: balance; background: #0a0d0de6; border-block: 2px solid var(--lit); animation: rise .35s ease-out; } .achieved b { font-size: 24px; line-height: 1.1; color: var(--lit); } .achieved span { font-size: 15px; }
 .homeward > .requests { visibility: hidden; }
 .homeward > :is(.rack, .pad) { opacity: .3; pointer-events: none; transition: opacity .4s; }
+/* A breather after a delivery. The sign is one that phones keep turning while the page is busy. */
+.breather > .requests { visibility: hidden; } .breather > :is(.rack, .pad) { opacity: .45; transition: opacity .3s; }
+.standby { display: flex; align-items: center; gap: 14px; animation: rise .16s ease-out; } .standby strong { display: block; font-size: 23px; line-height: 1.1; } .standby span { font-size: 16px; color: var(--mid); }
+.standby i { width: 38px; height: 38px; flex: none; border: 4px solid color-mix(in srgb, var(--lit) 25%, transparent); border-top-color: var(--lit); border-radius: 50%; will-change: transform; animation: dial 1.5s linear infinite; }
 @media (max-height: 640px) {
   .window .mission { padding: 4px 7px; gap: 2px 8px; } .mission h2 { font-size: 15px; } .mission p { font-size: 14px; } .trek span { height: 7px; } .mission li { min-width: 24px; font-size: 12px; padding: 1px 0; }
   .mission:is(.good, .bad) h2 { display: none; } .mission:is(.good, .bad) p { grid-area: 1 / 1; } .mission:not(.good, .bad, .brief) p { display: none; }

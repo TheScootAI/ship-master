@@ -41,7 +41,7 @@ async function open(w, h, touch = true, chrome = browser, level = null, saved = 
     if (!localStorage.getItem('ship-master')) localStorage.setItem('ship-master', JSON.stringify({ luck: 0.9, ...saved, ...(l && { level: l }) })); // and the pace of the Codes screen
   }, [level, saved]);
   const page = await ctx.newPage();
-  page.setDefaultTimeout(run3d ? 60000 : 4000); // drawing in 3D without a graphics chip can hold the page up
+  page.setDefaultTimeout(run3d ? 60000 : 12000); // drawing in 3D without a graphics chip can hold the page up. After a delivery nobody calls for up to 7 seconds
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
@@ -416,7 +416,7 @@ if (run('switch')) {
   await page.begin('Standard'); await endless(page);
   for (const id of STRIKES.filter((s) => s !== 'rearm')) { // that one is no call: she comes home by herself
     await page.waitForFunction(() => !document.querySelector('.console.away') && !document.querySelector('.slip'));
-    const opened = await page.evaluate((i) => { const { shift } = window; shift.miniGames = true; shift.active.stratagemId = i; shift.lastPick = null; shift.lock(i); return shift.away; }, id);
+    const opened = await page.evaluate((i) => { const { shift } = window; shift.miniGames = true; shift.active.stratagemId = i; shift.lastPick = shift.rest = null; shift.lock(i); return shift.away; }, id);
     assert(opened, `${id} has no mini-game`);
     await wait(60);
     if (!await page.locator('.console.away').count()) stuck.push(id);
@@ -443,7 +443,7 @@ if (run('speedlog')) { // what the game writes down about its own speed can be c
   await page.locator('[data-speed]').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shots}speedlog.png` });
   await page.locator('[data-speed]').tap(); await page.waitForFunction(() => /^Copied/.test(document.querySelector('[data-speed]').textContent));
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  for (const has of [/^Ship Master speed log\n\nThis visit/, /^laser x\d /m, /^Web(GPU|GL), picture at /m, /^Stops$/m]) assert.match(text, has);
+  for (const has of [/^Ship Master speed log, page \d+x\d+\n\nThis visit/, /^laser x\d /m, /^Web(GPU|GL), picture at /m, /^Stops$/m]) assert.match(text, has);
   if (process.env.SHOW) console.log(text);
   await page.evaluate(() => { document.execCommand = () => false; Object.defineProperty(navigator, 'clipboard', { value: undefined }); });
   await page.locator('[data-speed]').tap();
@@ -477,16 +477,19 @@ if (run('ahead')) {
     await page.waitForSelector('.console.away');
     await page.waitForFunction((k) => (window.shift[k]?.time ?? 0) > 0.5, { mortar: 'sheet' }[id] ?? 'stow', { timeout: 120000 });
     if (id === 'mortar') assert.doesNotMatch(await page.locator('.catching .gauge').first().innerText(), /of 0/, 'the shaft does not know how many shells there are');
+    if (i) { assert.equal(await seen(), was, 'a loading animation, with the place built in the breather before the call'); break; }
     assert.ok((await seen()) > was, `no loading animation before ${id}, which was not ready`);
-    if (i) break;
     await page.evaluate(() => { window.shift.active.stratagemId = 'machinegun'; });
     await page.waitForFunction(() => !window.shift.away, null, { timeout: 300000 }); // until its time is up
-    await page.waitForSelector('.console:not(.away)');
-    await wait(1000); before = await built(); await wait(4000);
+    await page.waitForSelector('.console:not(.away) .standby'); const idle = await built(); // nobody calls until the pod is down and the next place stands
+    assert.equal(await page.locator('.console:not(.away) .arrows').count(), 0); await page.evaluate(() => window.shift.lock('machinegun')); assert.equal(await page.evaluate(() => window.shift.away), false, 'a pick before anybody called');
+    await wait(600); await page.screenshot({ path: `${shots}breather.png` });
+    await page.waitForFunction(() => window.shift.rest === null, null, { timeout: 60000 });
+    await page.waitForSelector('.arrows'); before = await built(); assert.ok(before > idle, 'nothing was built in the breather'); await wait(4000);
   }
   assert.deepEqual(page.errors, []);
   await page.context().close();
-  console.log('ok  ahead: nothing is built in the menu or while a code can be put in, and the loading animation comes before a new place');
+  console.log('ok  ahead: nothing is built in the menu or while a code can be put in. The first place comes behind the loading animation, the next one in the breather after a delivery');
 }
 
 // 1. Phone: every code, tapped and swiped in turn, on every level. Standard draws in 3D, so it opens the mini-games as well
@@ -2852,6 +2855,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
   await page.begin('Standard');
   const total = () => page.evaluate(() => +document.querySelector('.tally .purse').innerText.replace(/\D/g, ''));
   const pick = async (right) => {
+    await page.waitForSelector('.arrows');
     const code = (await page.code()).join(), id = data.find((s) => (s.code.join() === code) === right).id;
     await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }), id);
     await wait(450);
@@ -2866,6 +2870,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('slips'))) {
     return sum;
   };
   const wrong = async () => { // only the error: no slip, no pod, and the same call again
+    await page.waitForSelector('.arrows');
     const asked = await page.evaluate(() => window.shift.active.stratagemId), id = asked === 'eat' ? 'laser' : 'eat';
     await page.evaluate((id) => document.querySelector(`[data-id=${id}]`).scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }), id);
     await wait(450);

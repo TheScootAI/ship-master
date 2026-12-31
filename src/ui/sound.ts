@@ -695,6 +695,7 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'big-kill': rush(1800, 80, 0, 0.8, 0.5); return tone(120, 34, 0, 0.5, 'square', 0.22);
     case 'diver-burned': return tone(760, 180, 0, 0.6, 'sawtooth', 0.16);
     case 'loaded': tone(210, 120, 0, 0.07, 'square', 0.12); return tone(330, 300, 0.07, 0.05, 'square', 0.1);
+    case 'next-call': tone(660, 660, 0, 0.06, 'triangle', 0.1); return tone(880, 880, 0.09, 0.08, 'triangle', 0.1);
     case 'computer-back': return tone(520, 780, 0, 0.12, 'triangle', 0.16);
     case 'out-of-reach': [0, 0.09].forEach((at) => tone(190, 170, at, 0.06, 'square', 0.09)); return;
     case 'dead-key': case 'not-ready': return tone(150, 140, 0, 0.06, 'square', 0.08);
