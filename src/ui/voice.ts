@@ -226,6 +226,16 @@ export function comment(e: GameEvent, game: Game): void {
     case 'floor-bang': return say('crew', 'crambang', Rank.Alert);
     case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
+    case 'foam-over': return say('crew', 'pumpfoam', Rank.Alert);
+    case 'tank-gurgle': return say('crew', 'pumpburp', Rank.Chatter);
+    case 'tank-capped': return game.pump!.doneAt === Infinity && game.pump!.full === 1 ? say('crew', 'pumpfull', Rank.Chatter) : undefined;
+    case 'pump-last': return say('crew', 'pumpclose', Rank.Alert);
+    case 'brasch-talks': return say('brasch', 'walk', Rank.Talk);
+    case 'brasch-comes': return say('crew', 'pumpsalute', Rank.Alert);
+    case 'ash-safe': return say('brasch', 'clean', Rank.Alert);
+    case 'floor-burns': return say('brasch', 'floor', Rank.Alert);
+    case 'fumes-burn': return say('brasch', 'tanks', Rank.Alert);
+    case 'fuel-away': return game.pump!.burnt === 'nothing' ? say('crew', 'pumpphew', Rank.Talk) : undefined;
     case 'cram-told': return say('ship', game.cram!.full === MISSILES ? 'cramfull' : 'cramhalf', Rank.Alert);
     case 'spear-stuck': return !game.spear!.along && !game.spear!.kicks ? say('crew', 'spearfirst') : undefined;
     case 'stinky-feels': return game.spear!.looks.length === 1 ? say('crew', 'spearfelt', Rank.Alert) : undefined; // after that they know
@@ -472,6 +482,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.sheet) return say('ship', game.sheet.what, rank);
   if (game.cram) return say('ship', 'airburstlauncher', rank);
   if (game.spear) { say('ship', 'speargun', rank); return say('crew', 'speargo'); }
+  if (game.pump) return say('ship', 'cremator', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {

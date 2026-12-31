@@ -5,6 +5,7 @@ import { FeedRun, type BeltKind, type FeedEvent, type FeedResult } from './feed'
 import { CartRun, type CartEvent } from './cart';
 import { HaulRun } from './haul';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
+import { PumpRun, type PumpEvent, type PumpResult } from './pump';
 import { CramRun, type CramEvent, type CramResult } from './cram';
 import { SpearRun, type SpearEvent, type SpearResult } from './spear';
 import { CoreRun, type CoreEvent, type CoreResult } from './core';
@@ -125,7 +126,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SpearEvent | FeedEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SpearEvent | PumpEvent | FeedEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -159,6 +160,7 @@ export class Game {
     catch: (g, diver, requestId, id) => g.startCatch(id as MortarKind, diver, requestId),
     cram: (g, diver, requestId) => g.startCram(diver, requestId),
     spear: (g, diver, requestId) => g.startSpear(diver, requestId),
+    pump: (g, diver, requestId) => g.startPump(diver, requestId),
     feed: (g, diver, requestId) => g.startFeed('beltlauncher', diver, requestId),
     bullets: (g, diver, requestId) => g.startFeed('maxigun', diver, requestId),
     rearm: (g, _diver, requestId) => g.startRearm(requestId),
@@ -224,6 +226,8 @@ export class Game {
   lastSheet: (CatchResult & { requestId: number }) | null = null;
   /** Airburst rockets getting their grenades, if any. */
   cram: CramRun | null = null;
+  pump: PumpRun | null = null;
+  lastPump: (PumpResult & { requestId: number }) | null = null;
   lastCram: (CramResult & { requestId: number }) | null = null;
   /** The spears on their way through Stinky, if any. */
   spear: SpearRun | null = null;
@@ -324,7 +328,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.spear ?? this.feed ?? this.frank ?? this.lift; }
+  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.spear ?? this.pump ?? this.feed ?? this.frank ?? this.lift; }
   get away(): boolean { return !!this.job; }
 
   /** They want to go home: their code, and then the call to Frank. */
@@ -369,6 +373,7 @@ export class Game {
       else if (this.sheet) this.stepCatch(this.sheet);
       else if (this.cram) this.stepCram(this.cram);
       else if (this.spear) this.stepSpear(this.spear);
+      else if (this.pump) this.stepPump(this.pump);
       else if (this.feed) this.stepFeed(this.feed);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.lift) this.stepLift(this.lift);
@@ -818,6 +823,22 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastSpear.score);
+  }
+
+  private startPump(diver: string, requestId: number): void {
+    this.lastPump = null;
+    this.runFor = requestId;
+    this.pump = new PumpRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepPump(pump: PumpRun): void {
+    for (const e of pump.step()) this.changed(e);
+    if (!pump.over) return;
+    this.lastPump = { ...pump.result, requestId: this.runFor };
+    this.pump = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastPump.score);
   }
 
   private startFeed(belt: BeltKind, diver: string, requestId: number): void {
