@@ -273,8 +273,8 @@ export function comment(e: GameEvent, game: Game): void {
     case 'feed-gap': return say('crew', 'beltgap', Rank.Chatter);
     case 'link-dud': return game.feed!.tosses.filter((o) => o.what === 'dud').length === 1 ? say('crew', 'belttops') : undefined;
     case 'link-junk': return game.feed!.belt === 'maxigun' ? undefined : say('crew', 'beltlunch', Rank.Chatter); // Scott wants no lunch line at the Maxigun
-    case 'stow-twist': return say('crew', 'stowtwist', Rank.Alert);
-    case 'stow-tight': return say('crew', 'stowtight', Rank.Alert);
+    case 'stow-twist': { const { knots } = game.stow!; return knots % 3 === 1 ? say('crew', 'stowtwist', Rank.Alert, knots > 1 ? 1 : 0) : undefined; } // the first one and every third after it: more was too much for Scott
+    case 'stow-tight': return game.stow!.tight === 1 ? say('crew', 'stowtight', Rank.Alert) : undefined;
     case 'stow-full': return game.stow!.can ? undefined : say('crew', 'stowfull', Rank.Alert);
     case 'stow-miscut': return say('crew', 'stowmiscut', Rank.Alert);
     case 'stow-told': { const { cans, short, long } = game.stow!.result; return cans < CANS ? say('ship', 'uncanned', Rank.Alert) : short || long ? undefined : say('ship', 'canned', Rank.Alert); }
