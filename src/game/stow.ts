@@ -26,7 +26,7 @@ export const FLICK = 0.36;
 export const LID = 0.62, NEXT = 1.35;
 const TIRED = 0.45, TUG = 1.2; // a finger may still be on its way sideways this long after a twist turns up, and pulling this far makes it worse
 const LEAVES = 2.3, TOLD = 3, OVER = 5.6; // seconds after the last can
-const SWIFT = 0.5; // whoever has this much of the time left is as quick as it gets
+const SWIFT = 0.25; // whoever has this much of the time left is as quick as it gets
 
 /** A cut: when, how many links over the can, and how many links too long (or, below 0, too short) that was. */
 export interface Cut { at: number; up: number; off: number }

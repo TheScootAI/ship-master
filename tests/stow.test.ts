@@ -59,11 +59,11 @@ describe('the clock', () => {
   it('ends it with what is in the cans', () => {
     for (const level of ['standard', 'veteran'] as const) { const r = start(level); fill(r); r.snip(r.mark); const seen = until(r, () => r.over); expect(seen).toContain('stow-late'); expect(r.result).toMatchObject({ cans: 1, loaded: 175 }); expect(r.result.score).toBeLessThan(0.4); expect(r.time).toBeLessThan(OPENS + STOW[level].seconds + 6); }
   });
-  it('leaves room for slow hands, and rewards quick and clean ones', () => {
+  it('leaves just enough room for steady hands, and rewards quick and clean ones', () => { // Scott: "The timer need to be about 60% of what it is", which was 40 and 33 seconds
     for (const gun of KINDS) for (let seed = 1; seed <= 4; seed++) {
       const play = (level: DifficultyId, ...how: [number, number, number]) => { const r = start(level, gun, seed), bot = new Stower(r, ...how); until(r, () => r.over, () => bot.step()); return r.result; };
-      const slow = play('standard', 3.5, 0.5, 0), quick = play('standard', 6, 0.25, 0), crooked = play('standard', 6, 0.25, 4);
-      expect(slow.cans, `${gun} ${seed}`).toBe(3); expect(quick.score).toBeGreaterThanOrEqual(slow.score); expect(crooked.score).toBeLessThan(quick.score); expect(play('veteran', 5, 0.3, 0).cans).toBe(3);
+      const slow = play('standard', 4.6, 0.35, 0), quick = play('standard', 6, 0.25, 0), crooked = play('standard', 6, 0.25, 4);
+      expect(slow.cans, `${gun} ${seed}`).toBe(3); expect(quick.score).toBeGreaterThanOrEqual(slow.score); expect(crooked.score).toBeLessThan(quick.score); expect(play('veteran', 7, 0.2, 0).cans).toBe(3);
     }
   });
 });

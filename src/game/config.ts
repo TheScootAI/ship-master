@@ -683,8 +683,8 @@ export const SPEAR: Record<DifficultyId, { seconds: number; spears: number; fill
  */
 export const STOW: Record<DifficultyId, { seconds: number; twists: [number, number, number]; turns: number; tightens: boolean; creep: number }> = {
   recruit: { seconds: Infinity, twists: [1, 1, 2], turns: 3, tightens: false, creep: 0 },
-  standard: { seconds: 40, twists: [1, 2, 2], turns: 3, tightens: true, creep: 0.8 },
-  veteran: { seconds: 33, twists: [2, 2, 3], turns: 4, tightens: true, creep: 2 },
+  standard: { seconds: 24, twists: [1, 2, 2], turns: 3, tightens: true, creep: 0.8 },
+  veteran: { seconds: 20, twists: [2, 2, 3], turns: 4, tightens: true, creep: 2 },
 };
 
 /**
