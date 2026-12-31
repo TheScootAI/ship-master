@@ -657,13 +657,13 @@ export const BULLETS: typeof FEED = {
 
 /**
  * Sewing the One True Flag: seconds for all four pieces, how fast the machine runs at most (meters of seam a second), how far the
- * machine weaves to either side of the line when nobody moves the cloth (meters), how many pins are in it, and whether the machine stops in
+ * chalk line winds to either side of straight ahead (meters), how many pins are in it, and whether the machine stops in
  * front of a pin instead of running into it.
  */
 export const SEW: Record<DifficultyId, { seconds: number; speed: number; weave: number; pins: number; waits: boolean }> = {
-  recruit: { seconds: Infinity, speed: 0.23, weave: 0.068, pins: 4, waits: true },
-  standard: { seconds: 45, speed: 0.29, weave: 0.078, pins: 6, waits: false },
-  veteran: { seconds: 35, speed: 0.37, weave: 0.086, pins: 9, waits: false },
+  recruit: { seconds: Infinity, speed: 0.17, weave: 0.052, pins: 3, waits: true },
+  standard: { seconds: 36, speed: 0.21, weave: 0.057, pins: 4, waits: false },
+  veteran: { seconds: 29, speed: 0.265, weave: 0.062, pins: 6, waits: false },
 };
 
 /**
