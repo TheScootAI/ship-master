@@ -120,7 +120,7 @@ function remember(run: CloneRun, rough: boolean): void {
   const i = m.in.indexOf(false), a = m.rings[i];
   if (run.held === null) { if (Math.round(run.time * 60) % 15 === 0) run.grab(i); } else if (Math.abs(a) < 0.03) run.release(); else run.turn(-Math.sign(a) * Math.min(Math.abs(a), 0.06));
 }
-/** Wheels the cart to the pod and answers its boxes, one and a half seconds each. Rough hands bump into everything. */
+/** Wheels the cart to the pod and answers the bomb's boxes, one and a half seconds each. Rough hands bump into everything. */
 function wheel(run: CartRun, rough: boolean, mute = false): void {
   if (!rough || (run instanceof HaulRun && run.armed)) drive(run, 4); else run.steer(1.3 * Math.sin(run.time * 2.6));
   if (!mute && run.question && run.time > run.askedAt + 1.5) run.answer(true);

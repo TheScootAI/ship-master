@@ -23,7 +23,7 @@ function told(run: HaulRun): string {
 
 interface Props { game: Game; hall: Hall; bay: Bay; paused: boolean; onPause: () => void }
 
-/** Wheeling a backpack to its pod: slide to steer, then answer the computer. */
+/** Wheeling a backpack to its pod: slide to steer. A bomb has questions at the end. */
 export function CartView({ game, hall, bay, paused, onPause }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -54,7 +54,7 @@ export function CartView({ game, hall, bay, paused, onPause }: Props) {
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;
       const bomb = run instanceof HaulRun ? run : null;
-      showClock(el, bar.current!, clock.current!, run.secondsLeft, bomb?.armed && run.seconds < Infinity ? bomb.fuse : run.seconds, run.phase !== 'pod' ? 3 : 0);
+      showClock(el, bar.current!, clock.current!, run.secondsLeft, bomb?.armed && run.seconds < Infinity ? bomb.fuse : run.seconds, run.phase === 'roll' || (bomb && run.phase !== 'pod') ? 3 : 0);
       dark.current!.style.background = bomb?.flash ? '#fff8ea' : '';
       dark.current!.style.opacity = String(bomb?.flash || run.dark);
       el.classList.toggle('alarm', !!bomb?.armed && !bomb.outside && bomb.phase !== 'pod');
@@ -65,7 +65,7 @@ export function CartView({ game, hall, bay, paused, onPause }: Props) {
       }
       el.classList.toggle('sent', run.phase === 'pod');
       el.classList.toggle('lost', run.phase === 'boom');
-      const text = bomb ? told(bomb) : run.phase === 'pod' ? '' : run.atPod ? 'Support weapons get to skip this part.' : run.y < 9 ? 'Slide to steer. Swerve too hard and the pile tips.' : `${Math.max(0, Math.ceil(run.length - run.y))} m to the pod`;
+      const text = bomb ? told(bomb) : run.phase !== 'roll' ? '' : run.y < 9 ? 'Slide to steer. Swerve too hard and the pile tips.' : `${Math.max(0, Math.ceil(run.length - run.y))} m to the pod`;
       if (hint.current!.textContent !== text) hint.current!.textContent = text;
     };
     raf = requestAnimationFrame(frame);
@@ -104,7 +104,7 @@ export function CartView({ game, hall, bay, paused, onPause }: Props) {
       <div className="dark" ref={dark} aria-hidden="true" />
       <div className="glass" aria-hidden="true" />
       <div className="top" ref={top}>
-        <strong>{haul && r!.haul!.end === 'boom' ? (said ? 'New ship' : 'Oh no') : haul && run?.phase === 'pod' ? 'Bomb away' : run?.atPod ? 'Confirm launch' : bomb?.armed ? 'Get it off the ship!' : haul ? 'Do not wake it' : 'Get it to the pod'}</strong>
+        <strong>{haul && r!.haul!.end === 'boom' ? (said ? 'New ship' : 'Oh no') : run?.phase === 'pod' ? (haul ? 'Bomb away' : 'Pod away') : run?.phase === 'load' ? 'In it goes' : run?.atPod ? 'Confirm launch' : bomb?.armed ? 'Get it off the ship!' : haul ? 'Do not wake it' : 'Get it to the pod'}</strong>
         <span className="clock"><b ref={clock}>0.0</b> s</span>
         <button type="button" onClick={onPause}>Pause</button>
         <span className="time"><span ref={bar} /></span>

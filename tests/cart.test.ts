@@ -18,7 +18,7 @@ describe('wheeling a backpack to its pod', () => {
       return run.aboard.length === run.items.length;
     });
     expect(clean).toBe(200);
-    expect(longest).toBeLessThan(CART[level].seconds - 3); // time left to answer the boxes
+    expect(longest).toBeLessThan(CART[level].seconds); // with every one of these hands
   });
   it.each(LEVELS)('%s: every gap lets the cart through, with room to spare', (level) => {
     for (let seed = 0; seed < 200; seed++) for (const b of new CartRun(level, seed, 'Almo').blocks) {
@@ -41,28 +41,39 @@ describe('wheeling a backpack to its pod', () => {
     const seen = until(run, () => run.phase !== 'roll', () => run.steer(Math.floor(run.time * 2.2) % 2 ? 1.4 : -1.4));
     expect(seen).toContain('cargo-off');
   });
-  it('launches after every box, and starts over when one is cancelled', () => {
+  it('getting to the end is enough: the clock stops, and the pod shuts and leaves by itself', () => {
     const run = new CartRun('standard', 8, 'Almo');
-    until(run, () => !!run.question, () => drive(run));
-    run.answer(true); until(run, () => !!run.question);
-    expect(run.asked).toBe(1);
-    run.answer(false); until(run, () => !!run.question);
-    expect(run.asked).toBe(0);
-    for (let i = 0; i < run.questions.length; i++) { until(run, () => !!run.question); run.answer(true); }
-    const seen = until(run, () => run.over);
-    expect(seen.filter((e) => e === 'hatch' || e === 'pod-away')).toEqual(['hatch', 'pod-away']);
+    until(run, () => run.phase !== 'roll', () => drive(run));
+    const left = run.secondsLeft, seen = until(run, () => run.over, () => { expect(run.secondsLeft).toBe(left); expect(run.question).toBeNull(); });
+    expect(left).toBeGreaterThan(0);
+    expect(seen.filter((e) => ['cart-packed', 'ask', 'last-seconds', 'hatch', 'pod-away'].includes(e))).toEqual(['cart-packed', 'hatch', 'pod-away']);
     expect(run.result).toMatchObject({ missing: [], total: 3, late: false });
-    expect(run.result.seconds).toBeLessThan(CART.standard.seconds);
+    expect(run.result.seconds).toBeCloseTo(CART.standard.seconds - left);
+  });
+  it('is in time with its last tenth of a second', () => {
+    const run = new CartRun('standard', 8, 'Almo');
+    until(run, () => run.phase !== 'roll', () => { drive(run); run.seconds = Math.max(5, run.time - 1); });
+    expect(run.secondsLeft).toBeLessThan(0.2);
+    until(run, () => run.over);
+    expect(run.result).toMatchObject({ missing: [], late: false });
+  });
+  it.each(['standard', 'veteran'] as const)('%s: a rough ride still gets there, and scores less than a clean one', (level) => {
+    let inTime = 0;
+    for (let seed = 0; seed < 100; seed++) {
+      const run = new CartRun(level, seed, 'Almo');
+      until(run, () => run.over, () => run.steer(1.3 * Math.sin(run.time * 2.6)));
+      inTime += +!run.late;
+      expect(run.result.score).toBeLessThan(0.6);
+    }
+    expect(inTime).toBeGreaterThan(85);
+    const run = new CartRun(level, 8, 'Almo');
+    until(run, () => run.over, () => drive(run, 4, 0.25));
+    expect(run.result.score).toBeGreaterThan(0.9);
   });
   it('sends an empty pod if the cart never gets there', () => {
     const run = new CartRun('standard', 8, 'Almo');
     until(run, () => run.over, () => { run.speed = 0; });
     expect(run.result.missing.sort()).toEqual(['crate', 'grenade', 'pack']);
-  });
-  it('sends what is in when nobody answers', () => {
-    const run = new CartRun('standard', 8, 'Almo');
-    until(run, () => run.over, () => drive(run));
-    expect(run.result).toMatchObject({ missing: [], late: true, seconds: null });
   });
 });
 
@@ -81,21 +92,22 @@ describe('the end of the hall', () => {
 });
 
 describe('a backpack on its way', () => {
-  it('launches its pod once every box is answered, and says so', () => {
+  it('launches its pod once the cart is there, and says so', () => {
     const g = new Game('standard', 5), events: string[] = [];
     g.onEvent = (e) => events.push(e);
     g.practice('supplypack');
     expect(g.load).toBeNull();
     expect(g.away).toBe(true);
-    while (g.cart) { if (g.cart.rolling) drive(g.cart); if (g.cart.question) g.cart.answer(true); g.advance(1 / 60); }
+    while (g.cart) { if (g.cart.rolling) drive(g.cart); g.advance(1 / 60); }
     expect(g.lastLoad).toMatchObject({ cargo: 'supplypack', total: 1 + CARGO.supplypack.standard.length });
     expect(g.away).toBe(false);
-    expect(events).toEqual(expect.arrayContaining(['cart-go', 'cart-in', 'ask', 'ask-yes', 'hatch', 'pod-away', 'run-done']));
+    expect(events).toEqual(expect.arrayContaining(['cart-go', 'cart-in', 'hatch', 'pod-away', 'run-done']));
+    expect(events).not.toContain('ask');
   });
   it('sends the pod for the diver who asked, without what fell off', () => {
     const g = new Game('standard', 5), { id } = g.active;
     send(g, 'supplypack');
-    while (g.cart) g.advance(0.1); // nobody at the cart, nobody at the boxes
+    while (g.cart) { g.cart.speed = 0; g.advance(1 / 60); } // it never gets there
     expect(g.drops).toHaveLength(1);
     expect(g.drops[0]).toMatchObject({ requestId: id, stratagemId: 'supplypack' });
     expect(g.lastLoad).toMatchObject({ requestId: id, seconds: null, late: true });

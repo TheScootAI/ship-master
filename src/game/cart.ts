@@ -1,9 +1,9 @@
-import { CARGO, CART, SHARED, type CargoId, type CartRules, type DifficultyId } from './config';
+import { CARGO, CART, SHARED, type AskRules, type CargoId, type CartRules, type DifficultyId } from './config';
 import { LoadRun, packed, type LoadEvent, type LoadResult } from './load';
 import type { PartKind } from './parts';
 import { Rng } from './rng';
 
-export type CartEvent = 'cart-go' | 'cart-bump' | 'crew-bump' | 'cargo-off' | 'cart-in' | 'ask' | 'ask-yes' | 'ask-no'
+export type CartEvent = 'cart-go' | 'cart-bump' | 'crew-bump' | 'cargo-off' | 'cart-in' | 'cart-packed' | 'ask' | 'ask-yes' | 'ask-no'
   | 'bomb-pat' | 'bomb-calm' | 'bomb-flee' | 'bomb-armed' | 'bomb-beep' | 'bomb-hit' | 'bomb-zero' | 'bomb-gone' | 'bomb-sky' | 'bomb-told' | 'ship-gone' | 'ship-new';
 
 /** The ship's main hall, in meters. The cart starts at 0 and rolls toward higher numbers. */
@@ -34,28 +34,21 @@ const ROLLS_IN = 1.05; // seconds from the end of the run until the picture chan
 /** Meters past the end of the run: where the cart stops, and where the bay door is. The pod stands well behind it. */
 export const STOP = 1.3, DOOR = 1;
 const READS = 0.35; // seconds between two boxes
+const LOOKS = 0.75; // seconds that the packed pod stands open before it shuts and leaves
 const LEAN = { stiff: 24, drag: 2.7, limit: 0.4 }; // how the pile sways
+const BEST = 0.77; // the share of the time that a run without a bump takes
 const GRIP = 15; // meters a second, each second, that the wheels can push sideways
 
 export type Words = Omit<Question, 'flip'>;
 /** What the computer asks: the first two, some of the rest, and one that is worded the other way around. */
-export interface Script { first: Words; second: Words; more: Words[]; trick: Words }
-const PACKS: Script = {
-  first: { title: 'Launch backpack?', line: 'Please confirm intent to launch.', yes: 'Launch', no: 'Cancel' },
-  second: { title: 'Are you sure?', line: 'Support weapons may skip this box. Backpacks may not.', yes: 'Yes', no: 'No' },
-  more: [
-    { title: 'Are you sure you are sure?', line: 'Doubt is not a Super Earth value.', yes: 'Very sure', no: 'Not sure' },
-    { title: 'Was it lifted with the knees?', line: 'Reminder: lumbar injuries are treason against your back.', yes: 'It was', no: 'Ow' },
-    { title: 'Launch cannot be undone', line: 'Neither can this box.', yes: 'Continue', no: 'Go back' },
-  ],
-  trick: { title: 'Cancel this launch?', line: 'Read carefully, Ship Master.', yes: 'No', no: 'Yes' }, // here the button that says no is the one that launches
-};
+export interface Script extends AskRules { first: Words; second: Words; more: Words[]; last: Words }
 
 /**
- * Why a backpack takes longer: someone has to wheel it over from storage, and
- * then the computer wants to know if you are sure. Steer the cart through the
- * hall without tipping the pile, then answer every box. Same seed and same
- * input, same run.
+ * Why a backpack takes longer: someone has to wheel it over from storage. Steer
+ * the cart through the hall without tipping the pile. Getting to the end is
+ * enough: the clock stops there, and the pod shuts and leaves by itself. With a
+ * `script` the computer has questions first, and the clock runs on until they
+ * are answered. Same seed and same input, same run.
  */
 export class CartRun {
   readonly kind = 'cart';
@@ -66,7 +59,7 @@ export class CartRun {
   top: number;
   readonly questions: Question[] = [];
   seconds: number;
-  phase: 'roll' | 'in' | 'ask' | 'pod' | 'boom' = 'roll';
+  phase: 'roll' | 'in' | 'load' | 'ask' | 'pod' | 'boom' = 'roll';
   time = 0;
   x = 0; y = 0;
   vx = 0; speed = 0;
@@ -89,14 +82,15 @@ export class CartRun {
   protected doneIn = 0;
   private steady = 0; // nothing else comes off until then
 
-  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false, readonly cargo: CargoId = 'supplypack', protected readonly rules: CartRules = CART[level], script: Script = PACKS) {
+  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false, readonly cargo: CargoId = 'supplypack', protected readonly rules: CartRules = CART[level], script: Script | null = null) {
     const rng = new Rng(seed);
     this.seconds = rules.seconds; this.length = rules.length; this.top = rules.speed;
     this.items = ([cargo === 'supplypack' ? 'pack' : 'bomb', ...CARGO[cargo][level]] as PartKind[]).map((kind) => ({ kind, offAt: null, x: 0, y: 0, side: 1 }));
     this.pod = new LoadRun(level, seed, diver, wide, cargo);
     this.furnish(rng, rules.room, rules.apart);
-    const rest = rng.shuffle(script.more), asks = [script.first, script.second, ...rest].slice(0, rules.boxes);
-    if (rules.trick) asks[asks.length - 1] = script.trick;
+    if (!script) return;
+    const rest = rng.shuffle(script.more), asks = [script.first, script.second, ...rest].slice(0, script.boxes);
+    if (script.trick) asks[asks.length - 1] = script.last;
     this.questions = asks.map((q) => ({ ...q, flip: !!rng.int(2) }));
   }
 
@@ -123,10 +117,12 @@ export class CartRun {
   get rolling(): boolean { return this.phase === 'roll' && this.time >= OPENS; }
   get question(): Question | null { return this.phase === 'ask' && this.time >= this.askedAt ? this.questions[this.asked] ?? null : null; }
   /** Set once the pod is what there is to look at. */
-  get atPod(): boolean { return this.phase === 'ask' || this.phase === 'pod'; }
+  get atPod(): boolean { return this.phase === 'load' || this.phase === 'ask' || this.phase === 'pod'; }
+  /** Whether time still counts. */
+  private get timed(): boolean { return this.phase === 'roll' || (this.questions.length > 0 && this.phase !== 'pod'); }
   get ended(): boolean { return this.phase === 'pod' && this.pod.ended; }
   get over(): boolean { return this.phase === 'pod' && this.pod.over; }
-  get secondsLeft(): number { return this.phase === 'pod' ? Math.max(0, this.seconds - this.doneIn) : Math.max(0, Math.min(this.seconds, OPENS + this.seconds - this.time)); }
+  get secondsLeft(): number { return !this.timed ? Math.max(0, this.seconds - this.doneIn) : Math.max(0, Math.min(this.seconds, OPENS + this.seconds - this.time)); }
   /** 0 to 1: how far the picture has gone dark, between the hall and the pod. */
   get dark(): number { return this.phase === 'roll' ? 0 : this.phase === 'in' ? Math.max(0, Math.min(1, (this.time - this.since - this.rollsIn + 0.35) / 0.3)) : Math.max(0, 1 - (this.time - this.arrivedAt) / 0.35); }
   /** How long it stands at the end of the hall before the picture changes. */
@@ -136,7 +132,7 @@ export class CartRun {
   get result(): LoadResult {
     const missing = this.phase === 'pod' ? this.pod.result.missing : this.items.filter((i) => i.offAt !== null).map((i) => i.kind);
     const total = this.items.length, seconds = missing.length || this.late ? null : this.doneIn;
-    return { cargo: this.cargo, diver: this.diver, missing, total, seconds, late: this.late, score: packed(total - missing.length, total, seconds, this.rules.seconds, 0.7) };
+    return { cargo: this.cargo, diver: this.diver, missing, total, seconds, late: this.late, score: packed(total - missing.length, total, seconds, this.rules.seconds, BEST) };
   }
 
   /** Slides the hand to here, from side to side. */
@@ -165,7 +161,8 @@ export class CartRun {
       this.y = Math.min(this.length + STOP, this.y + this.speed * dt); this.x *= 1 - dt * 3;
       this.swing(dt, 0);
       if (this.time - this.since >= this.rollsIn) this.unload();
-    } else if (this.phase === 'ask') { if (passed(this.askedAt)) this.events.push('ask'); }
+    } else if (this.phase === 'load') { if (this.time - this.arrivedAt >= LOOKS) this.send(); }
+    else if (this.phase === 'ask') { if (passed(this.askedAt)) this.events.push('ask'); }
     else if (this.phase === 'pod') this.events.push(...this.pod.step());
     this.clock(passed);
     const happened = this.events;
@@ -175,7 +172,7 @@ export class CartRun {
 
   /** What happens because time goes by. */
   protected clock(passed: (t: number) => boolean): void {
-    if (this.phase !== 'pod') {
+    if (this.timed) {
       if (passed(OPENS + this.seconds - 3)) this.events.push('last-seconds');
       if (this.time >= OPENS + this.seconds) {
         this.late = true;
@@ -197,7 +194,7 @@ export class CartRun {
     for (const b of this.blocks) this.meet(b, dt);
     this.swing(dt, pull);
     if (Math.abs(this.lean) > LEAN.limit) this.drop(Math.sign(this.lean));
-    if (this.y >= this.length) { this.phase = 'in'; this.since = this.time; this.events.push('cart-in'); }
+    if (this.y >= this.length) { this.stopClock(); this.phase = 'in'; this.since = this.time; this.events.push('cart-in'); }
   }
 
   /** The pile lags behind the cart, and sways back. */
@@ -246,15 +243,18 @@ export class CartRun {
 
   /** The crew puts what is left into the pod. */
   protected unload(): void {
-    this.phase = 'ask';
+    this.phase = this.questions.length ? 'ask' : 'load';
     this.arrivedAt = this.time;
     this.askedAt = this.time + 0.45;
     this.pod.pack(this.aboard.map((i) => i.kind));
+    if (this.phase === 'load' && !this.late) this.events.push('cart-packed');
   }
 
+  private stopClock(): void { this.doneIn = Math.min(this.seconds, this.time - OPENS); }
+
   protected send(): void {
+    if (this.timed) this.stopClock();
     this.phase = 'pod';
-    this.doneIn = Math.min(this.seconds, this.time - OPENS);
     this.pod.close();
   }
 }

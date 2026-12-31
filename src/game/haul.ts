@@ -1,5 +1,5 @@
 import { CartRun, HALL, type Block, type Script } from './cart';
-import { HAUL, UNTIMED, type DifficultyId } from './config';
+import { HAUL, UNTIMED, type AskRules, type DifficultyId } from './config';
 import type { HaulTale, LoadResult } from './load';
 
 /** How much of what it can take each knock uses up. */
@@ -20,7 +20,7 @@ export const SKY = 1.2;
 /** Seconds after the screen says zero: when the ship is seen from outside, when it goes, and when there is a new one. */
 export const CUT = 1.05, GOES = 2.2, COMES = 4.5;
 
-const BOMBS: Script = {
+const BOMBS: Omit<Script, keyof AskRules> = {
   first: { title: 'Launch Hellbomb?', line: 'It is in a good mood. Please keep your voice down.', yes: 'Launch', no: 'Cancel' },
   second: { title: 'Was it bumped on the way?', line: 'Be honest. It was there.', yes: 'It was fine', no: 'Start over' },
   more: [
@@ -29,7 +29,7 @@ const BOMBS: Script = {
     { title: 'Did you say goodbye?', line: 'It likes that.', yes: 'Goodbye', no: 'Not yet' },
     { title: 'Are you sure?', line: 'The bomb is sure.', yes: 'Very sure', no: 'Not sure' },
   ],
-  trick: { title: 'Keep it on the ship?', line: 'Read carefully, Ship Master.', yes: 'No', no: 'Yes' },
+  last: { title: 'Keep it on the ship?', line: 'Read carefully, Ship Master.', yes: 'No', no: 'Yes' }, // here the button that says no is the one that launches
 };
 /** The one box that is left when it beeps. */
 const BEEPS = { title: 'Launch Hellbomb?', line: 'This box detects beeping. Beeping is not a reason to skip a box.', yes: 'Launch', no: 'Cancel' };
@@ -63,7 +63,7 @@ export class HaulRun extends CartRun {
   private beepAt = -9;
 
   constructor(level: DifficultyId, seed: number, diver: string, wide = false) {
-    super(level, seed, diver, wide, 'portablehellbomb', HAUL[level], BOMBS);
+    super(level, seed, diver, wide, 'portablehellbomb', HAUL[level], { ...BOMBS, ...HAUL[level] });
     this.fuse = this.seconds === Infinity ? TEN : HAUL[level].fuse;
   }
 

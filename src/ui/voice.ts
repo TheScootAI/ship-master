@@ -312,7 +312,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'tank-down': return say('crew', 'flinghit', Rank.Chatter);
     case 'fling-miss': return say('crew', 'flingmiss', Rank.Chatter);
     case 'volunteer-on': return say('crew', 'flingnext', Rank.Chatter);
-    case 'cart-in': return game.cart instanceof HaulRun ? (game.cart.armed ? undefined : say('crew', 'bombpat', Rank.Alert)) : say('ship', 'confirm');
+    case 'cart-in': return game.cart instanceof HaulRun && !game.cart.armed ? say('crew', 'bombpat', Rank.Alert) : undefined;
     case 'crew-bump': return say('crew', 'hey', Rank.Alert);
     case 'cart-bump': return game.cart instanceof HaulRun ? (game.cart.armed ? undefined : say('crew', 'bombeasy', Rank.Alert)) : say('crew', 'crash');
     case 'bomb-armed': return say('crew', 'bombrun', Rank.Alert);
