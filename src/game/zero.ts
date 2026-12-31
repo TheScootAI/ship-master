@@ -68,6 +68,8 @@ export class ZeroRun {
   left: number;
   /** How far the crank has gone since the last shot, in turns, and where its handle is, in radians, clockwise from the top. */
   wound = 0; handle = 0; winding = false;
+  /** When somebody last pulled the trigger of one that is not wound up: its handle flashes. Winding it ends that. */
+  nagged = -9;
   broken: { station: number; kind: PropKind; at: number }[] = [];
   /** When each distance was done, when the last magazine ran out, and when it was over. */
   clearedAt: number[] = [];
@@ -161,12 +163,13 @@ export class ZeroRun {
   crank(by: number): void {
     if (!this.open || this.reloading || !this.left || this.cocked || by <= 0 || this.time < (this.last?.at ?? -9) + STEADY) return;
     const was = Math.floor(this.wound * 8); this.wound = Math.min(this.turns, this.wound + by / (Math.PI * 2)); this.handle += by;
+    this.nagged = -9;
     if (this.cocked) this.events.push('crank-set'); else if (Math.floor(this.wound * 8) > was) this.events.push('crank-tick');
   }
 
   /** Says whether it went off. */
   fire(): boolean {
-    if (!this.ready) { if (this.open && (this.reloading || !this.cocked)) this.events.push('amr-dry'); return false; }
+    if (!this.ready) { if (this.open && (this.reloading || !this.cocked)) this.events.push('amr-dry'); if (this.open && !this.reloading && this.left && !this.cocked) this.nagged = this.time; return false; }
     const { time: t, station, eye, off } = this, spot = { x: eye.x + off.x, y: eye.y + off.y }, cross = this.mark;
     this.look = eye; this.free = 0; this.slid = 0; this.home = false;
     this.rest = { ...eye };
