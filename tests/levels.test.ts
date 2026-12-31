@@ -34,6 +34,8 @@ import { CramRun } from '../src/game/cram';
 import { SewRun } from '../src/game/sew';
 import { SpearRun } from '../src/game/spear';
 import { FeedRun } from '../src/game/feed';
+import { ZeroRun } from '../src/game/zero';
+import { Zeroer } from './zeroer';
 import { Pusher } from './pusher';
 import { Folder } from './folder';
 import { Flinger } from './flinger';
@@ -122,6 +124,8 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   pump: (seed) => { const r = new PumpRun('recruit', seed, 'Almo'), bot = new Pumper(r); return [r, () => bot.step()]; },
   cram: (seed) => { const r = new CramRun('recruit', seed, 'Almo'), bot = new Crammer(r); return [r, () => bot.step()]; },
   feed: (seed) => { const r = new FeedRun('recruit', seed, 'Almo'), bot = new Feeder(r); return [r, () => bot.step()]; },
+  zero: (seed) => { const r = new ZeroRun('recruit', seed, 'Almo'), bot = new Zeroer(r); return [r, () => bot.step()]; },
+  crank: (seed) => { const r = new ZeroRun('recruit', seed, 'Almo', 'apex'), bot = new Zeroer(r); return [r, () => bot.step()]; },
   bullets: (seed) => { const r = new FeedRun('recruit', seed, 'Almo', 'maxigun'), bot = new Feeder(r); return [r, () => bot.step()]; },
   stow: (seed) => { const r = new StowRun('recruit', seed, 'Almo'), bot = new Stower(r); return [r, () => bot.step()]; },
   pedal: (seed) => { const r = new PedalRun('recruit', seed, 'Almo'), rider = new Rider(r); return [r, () => rider.step()]; },

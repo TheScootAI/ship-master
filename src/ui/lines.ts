@@ -20,7 +20,8 @@ const DIVERS = {
     whosmoke: ['Who called in smoke? I can\'t see anything to shoot!'], notsmoke: ['That is not smoke! What is that?!'],
     biggun: ['A gun this big, all for me? Get behind it! Or don\'t!'],
     flag: ['Ha! It\'s a flag, and it\'s a spear! I\'m planting it in a bot!'],
-    gungood: ['One thousand rounds! I am not stopping until it does!'], speargood: ['It is full of gas, and it is pointy! Best day of my life!'],
+    gungood: ['One thousand rounds! I am not stopping until it does!'],
+    scoped: ['One shot, one bot! Who tuned this? I want to hug them!'], crooked: ['I aim left, it shoots right! I will use it as a club!'], speargood: ['It is full of gas, and it is pointy! Best day of my life!'],
   },
   almo: {
     call: ['Ship Master, we have a small situation down here!', 'Sending the code! Please be quick!', 'Whenever you\'re ready! Preferably now!'],
@@ -40,7 +41,8 @@ const DIVERS = {
     whosmoke: ['Hey, who called in smoke? Is anybody there?'], notsmoke: ['Um, whatever that was, it wasn\'t smoke.'],
     biggun: ['Wow, that is a lot of gun. Is there a, um, manual?'],
     flag: ['Oh, it\'s beautiful. Um, is it okay if I cry a little?'],
-    gungood: ['Oh, wow. That is really loud. Um, what did you say?'], speargood: ['Um, why is it warm? Actually, please don\'t tell me.'],
+    gungood: ['Oh, wow. That is really loud. Um, what did you say?'],
+    scoped: ['Oh, hey! I can see their little faces from here!'], crooked: ['Um, I aimed at the bot, and I hit a tree. Is that normal?'], speargood: ['Um, why is it warm? Actually, please don\'t tell me.'],
   },
   unclebob: {
     call: ['Ship Master, it\'s Bob. I could use a hand.', 'More robots. Always more robots. Send it down!', 'My knees can\'t outrun these things. Hurry!'],
@@ -60,7 +62,8 @@ const DIVERS = {
     whosmoke: ['Who called in smoke? Didn\'t know we had any.'], notsmoke: ['Smoke don\'t look like that where I come from.'],
     biggun: ['Now that\'s a proper gun. And I can lean on it.'],
     flag: ['Now that\'s a flag. Stand up straight, everybody.'],
-    gungood: ['Can\'t walk while it\'s firing. Suits my knees just fine.'], speargood: ['Smells like my old barracks. Works better, though.'],
+    gungood: ['Can\'t walk while it\'s firing. Suits my knees just fine.'],
+    scoped: ['Well, look at that. I can see my house from here.'], crooked: ['The scope is crooked. So am I. We\'ll manage.'], speargood: ['Smells like my old barracks. Works better, though.'],
   },
   ballgame: {
     call: ['Bottom of the ninth, Ship Master! I need that call!', 'Code coming in! Swing for the fences!', 'Bases are loaded with bots! Send it!'],
@@ -80,7 +83,8 @@ const DIVERS = {
     whosmoke: ['Who called in smoke? I lost the ball in the fog!'], notsmoke: ['Ball four! That was way outside! And that ain\'t smoke!'],
     biggun: ['Now batting, the biggest gun on the field!'],
     flag: ['There she goes! Best fans in the galaxy, right here!'],
-    gungood: ['One thousand pitches, and every one a strike!'], speargood: ['Right down the middle! And what a stink on that pitch!'],
+    gungood: ['One thousand pitches, and every one a strike!'],
+    scoped: ['Right down the middle! Strike three!'], crooked: ['This thing throws nothing but curveballs!'], speargood: ['Right down the middle! And what a stink on that pitch!'],
   },
   firo: {
     call: ['Firo-Argent, requesting assistance. Urgently.', 'Code sent. Clock\'s ticking.', 'I\'m surrounded. It\'s fine. Send it anyway.'],
@@ -100,7 +104,8 @@ const DIVERS = {
     whosmoke: ['Who called in smoke? Nobody ever calls in smoke.'], notsmoke: ['I was promised smoke.'],
     biggun: ['Stationary. Good. Then they can come to me.'],
     flag: ['A flag. In a gunfight. Fine, I will carry it.'],
-    gungood: ['Forty seconds of noise. Then, finally, silence.'], speargood: ['They breathe it in, and they stop talking. Lovely.'],
+    gungood: ['Forty seconds of noise. Then, finally, silence.'],
+    scoped: ['It hits what I look at. Good.'], crooked: ['It hits everything except what I look at.'], speargood: ['They breathe it in, and they stop talking. Lovely.'],
   },
   fibi: {
     call: ['Fibi here! It\'s loud, it\'s on fire, and I need that pod!', 'A dozen bots, one of me. Hardly fair on them. Send it!', 'Sending the code! I typed it with one hand!'],
@@ -120,7 +125,8 @@ const DIVERS = {
     whosmoke: ['Okay, who called in smoke? Was it you?'], notsmoke: ['Ooh! Not smoke! But I kind of like it!'],
     biggun: ['Oh, you beauty! Nobody move, I\'m about to redecorate!'],
     flag: ['Everybody look at me! I mean, at the flag!'],
-    gungood: ['Ooh, it spins! It spins! Nobody ask for it back!'], speargood: ['Ooh, it goes thunk, and then it goes pfff!'],
+    gungood: ['Ooh, it spins! It spins! Nobody ask for it back!'],
+    scoped: ['Ooh, I got one in the next valley! Did you see that?'], crooked: ['I aimed at one bot and hit another. I\'m counting it!'], speargood: ['Ooh, it goes thunk, and then it goes pfff!'],
   },
 };
 /** The way home: `home` asks for the ride, and `beacon` says that the code is good. Up in the hangar nobody says a word. */
@@ -165,6 +171,7 @@ export const LINES = {
     battlement: ['Grenadier Battlement. It opens in three seconds. Nobody has written down how it closes.'],
     battlementin: ['Battlement stored. If it knocks, do not answer.'], battlementcrushed: ['Battlement folded by the shaft. The shaft does not get tired.'],
     mortar: ['Mortar sentry. The shell lift is broken. Please use gravity.'], emsmortar: ['EMS mortar sentry. The shells will only stop your heart for a moment.'], gasmortar: ['Gas mortar sentry. The gas masks are in the lift. The lift is broken.'], sheetfull: ['Mortar loaded. The sheet needs washing.'], sheethalf: ['Mortar partly loaded. Please do not step on the rest.'],
+    antimateriel: ['Anti-Materiel Rifle. The scope is new. It is also wrong.'], apex: ['The Apex rifle. Wind it up before every shot. It is not a toy.'], zerogood: ['Scope dialed in. Somebody two hundred meters away is in trouble.'], zerobad: ['Rifle sent. Please aim beside the target.'],
     cremator: ['Cremator. The general is on his way, and his cigar is lit. Please hurry.'],
     sterilizer: ['Sterilizer. It runs on canisters. The canisters run on Stinky.'], cansfull: ['Four canisters full. Please do not shake Stinky for more.'], canshalf: ['Canisters sent. Some of them are only slightly rude.'], cansnone: ['Four canisters of fresh air. The robots will be refreshed.'],
     airburstlauncher: ['Airburst Rocket Launcher. Twenty-five grenades per missile. Please leave the pins in.'], cramfull: ['Six missiles, one hundred and fifty grenades. All fingers accounted for.'], cramhalf: ['Missiles sent. Some of them are mostly air.'], beltlauncher: ['Belt-fed grenade launcher. For Almo. Again.'], trueflag: ['One True Flag. Some assembly required. Crooked stitches will be reported.'], flagup: ['The flag is up. Please salute your screen.'], flagtaped: ['Flag complete. Tape is not in the regulations.'], maxigun: ['Maxigun. One thousand rounds. They last forty seconds.'], speargun: ['Speargun. The spears go into Stinky first. Nobody has told Stinky.'], spearsfull: ['Twelve spears, full of gas. Stinky would like to be left alone now.'], spearshalf: ['Case sent. Some of it is only a stick.'], stalwart: ['Stalwart. Two hundred and fifty rounds to a can. Please fold neatly.'], heavygun: ['Heavy machine gun. The belt weighs more than the crewman.'], canned: ['Three full cans. Folded to regulation.'], uncanned: ['Gun sent. Most of the belt is still upstairs.'],
@@ -233,6 +240,10 @@ export const LINES = {
     sheetgas: ['Left! No, my other left!', 'Why are there two of you? One was enough.', 'I feel fine! Which one of us is me?'],
     sheetjunk: ['Did we just load that? Close the lid. Nobody saw it.'],
     sheetchief: ['Careful up there, chief. Chief?'], sheetsaved: ['Good as new, chief!'], sheetsplat: ['We were only told to catch the shells.'],
+    amrstart: ['Fire one! Then we\'ll see how crooked it is.'], apexstart: ['Wind it up, then shoot. And mind your shoulder!'],
+    amroff: ['It\'s off! Put the cross on the hole!', 'Not even close! Turn the wheels!', 'It\'s off again! Everything is, back here!'], amrhit: ['Dead center! Send me the next one!', 'There it is! Now the far one!'],
+    amrlucky: ['That was luck. Luck is not a setting!'], amrgone: ['Where did that one go? Is there a hole in the ship?'], amrshield: ['Hey! I\'m standing here!', 'That\'s my shield! I\'m behind it!'],
+    amrbulb: ['Who turned out the light?'], amrmug: ['My coffee!'], amrbell: ['Dinner! Oh. No. That was you.'], amrextinguisher: ['There goes the safety equipment!'], amrpipe: ['That was the hot water!'], amrduck: ['You shot the duck! The duck is fine.'],
     pumpfoam: ['Whoa! Too much head on that one!', 'It\'s on my boots! It\'s in my boots!'],
     pumpburp: ['Do you hear that? The tank had beans for lunch.'],
     pumpclose: ['I can smell the cigar!', 'He\'s coming! Look busy! No, be busy!'],

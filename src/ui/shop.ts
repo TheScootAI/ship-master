@@ -42,6 +42,8 @@ export const PITCH: Record<string, string> = {
   battlement: 'A steel wall with a grenade launcher. It hates being folded.',
   antitank: 'A gun that stops tanks, if the crew stops playing with it.',
   airburstlauncher: 'Rockets full of grenades, twenty-five in each. Somebody has to put them in.',
+  antimateriel: 'It can hit a bot from two hundred meters away. Somebody has to tell the scope.',
+  apex: 'A bigger rifle, with a crank. Wind it up, shoot, pick yourself up, wind it up again.',
   cremator: 'Two tanks of fuel on your back, and fire out of the front. What could go wrong?',
   sterilizer: 'Sprays a mist that burns bots and makes them forget who they were after. Stinky fills the canisters himself.',
   maxigun: 'One thousand rounds in forty seconds. You cannot walk while it fires, and nobody has ever wanted to.',
