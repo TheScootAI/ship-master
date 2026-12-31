@@ -316,6 +316,8 @@ soot(on: boolean): void {
   /** Where a hand is in the world, 0 the left one. The body has to be in its place. */
   hand(i: number, out = new T.Vector3()): T.Vector3 { const { low } = this.arms[i]; low.updateWorldMatrix(true, false); return low.localToWorld(out.set(0, -0.3, -0.01)); }
 
+  shoulder(i: number, out = new T.Vector3()): T.Vector3 { return this.arms[i].top.getWorldPosition(out); }
+
   /** Puts a hand on a spot in the world, elbow out and down, after a pose and with the body in its place. 0 is the left one. */
   touch(i: number, to: T.Vector3, out = 1): void {
     const { top, low } = this.arms[i], from = top.parent!; from.updateWorldMatrix(true, false);
