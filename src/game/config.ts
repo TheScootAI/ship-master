@@ -58,6 +58,8 @@ export const SHARED = {
   doubleTapSeconds: 0.4,
   /** A wrong pick crashes the computer for this long. */
   errorSeconds: 2,
+  /** From the landing of a pod, or from your seat after a strike, until somebody calls again: time for a word from whoever asked, and to load what comes next. */
+  breatherSeconds: 1.8,
   rushSeconds: 45,
   cooldownScale: 0.25,
   accuracy: { deadOn: 0.05, good: 0.12 },
@@ -462,9 +464,9 @@ export const STINK: Record<DifficultyId, { seconds: number; swells: number; blow
   veteran: { seconds: 28, swells: 0.64, blows: 0.95, rests: 0, takes: 14.2, pairs: 0.45, rams: [4.5, 11, 16], warns: 1.1, big: 4, bigBlows: 2.6, swing: 1, turns: 5, leaks: 0.08 },
 };
 
-/** The same for the Sterilizer's four canisters. They take a little less in all, because swapping them takes a hand and some gas. */
+/** The same for the Sterilizer's four canisters. They are smaller, so they fill quicker (Scott, Dec 31, 2026). */
 export const CANISTERS: typeof STINK = {
-  recruit: { ...STINK.recruit, takes: 10 }, standard: { ...STINK.standard, takes: 14 }, veteran: { ...STINK.veteran, takes: 12.8 },
+  recruit: { ...STINK.recruit, takes: 8 }, standard: { ...STINK.standard, takes: 11.2 }, veteran: { ...STINK.veteran, takes: 10.2 },
 };
 
 /**
@@ -479,13 +481,14 @@ export const STASH: Record<DifficultyId, { seconds: number; shells: number; smok
 
 /**
  * Racing the drones through the ship: seconds until the pods leave (Recruit has no clock), how fast they fly with no
- * wind behind them (meters a second), how wide the hoops are, how much room there is beside things in the way, how far
+ * wind behind them (meters a second), how wide the hoops are, how much room there is beside things in the way (`spare` around
+ * the best line, `way` for the middle of the drone from side to side, less only in a small room), how far
  * apart everything comes, how much of it is in the way, and how fast each of the four others is next to that speed.
  */
-export const RACE: Record<DifficultyId, { seconds: number; speed: number; hoop: number; spare: number; apart: number; full: number; rivals: [number, number, number, number]; bots: number }> = {
-  recruit: { seconds: Infinity, speed: 10.4, hoop: 1.3, spare: 0.5, apart: 14, full: 0.6, rivals: [0.94, 1.01, 1.08, 1.15], bots: 7 },
-  standard: { seconds: 38, speed: 11.8, hoop: 1.15, spare: 0.36, apart: 13, full: 0.85, rivals: [1.04, 1.11, 1.17, 1.23], bots: 8 },
-  veteran: { seconds: 34, speed: 13.2, hoop: 1, spare: 0.26, apart: 12.5, full: 1, rivals: [1.1, 1.17, 1.23, 1.29], bots: 9 },
+export const RACE: Record<DifficultyId, { seconds: number; speed: number; hoop: number; spare: number; way: number; apart: number; full: number; rivals: [number, number, number, number]; bots: number }> = {
+  recruit: { seconds: Infinity, speed: 10.4, hoop: 1.3, spare: 0.5, way: 2.6, apart: 14, full: 0.6, rivals: [0.94, 1.01, 1.08, 1.15], bots: 7 },
+  standard: { seconds: 38, speed: 11.8, hoop: 1.15, spare: 0.36, way: 2.3, apart: 13, full: 0.85, rivals: [1.04, 1.11, 1.17, 1.23], bots: 8 },
+  veteran: { seconds: 34, speed: 13.2, hoop: 1, spare: 0.26, way: 2, apart: 12.5, full: 1, rivals: [1.1, 1.17, 1.23, 1.29], bots: 9 },
 };
 export type DogId = 'guarddog' | 'rover' | 'hotdog' | 'k9' | 'dogbreath';
 /**
@@ -570,7 +573,7 @@ export const SPIN: Record<DifficultyId, { seconds: number; speed: [number, numbe
 export const FOLD: Record<DifficultyId, { seconds: number; quiet: [number, number]; warns: number; loses: number; calmer: number; nudge: number; both: boolean }> = {
   recruit: { seconds: Infinity, quiet: [4.5, 6.5], warns: 2.2, loses: 1, calmer: 2, nudge: 0.5, both: false },
   standard: { seconds: 34, quiet: [2.8, 4.4], warns: 1.35, loses: 2, calmer: 1.9, nudge: 0.9, both: false },
-  veteran: { seconds: 29, quiet: [2, 3.3], warns: 1.05, loses: 3, calmer: 1.8, nudge: 0.9, both: true },
+  veteran: { seconds: 29, quiet: [2, 3.3], warns: 1.05, loses: 2, calmer: 1.8, nudge: 0.9, both: true },
 };
 
 /**
@@ -658,6 +661,16 @@ export const BULLETS: typeof FEED = {
 };
 
 /**
+ * Folding belts into cans for the machine guns: seconds for all three cans, how many twists there are in the belt for each of them, how many flicks one
+ * takes, whether pulling at a twist makes it tighter, and how many links a second slide in while a full can waits for the cut.
+ */
+export const STOW: Record<DifficultyId, { seconds: number; twists: [number, number, number]; turns: number; tightens: boolean; creep: number }> = {
+  recruit: { seconds: Infinity, twists: [1, 1, 2], turns: 3, tightens: false, creep: 0 },
+  standard: { seconds: 40, twists: [1, 2, 2], turns: 3, tightens: true, creep: 0.8 },
+  veteran: { seconds: 33, twists: [2, 2, 3], turns: 4, tightens: true, creep: 2 },
+};
+
+/**
  * A mission takes about 5 calls on every level (Scott, 2026-12-28), for decent work with gear that is a match, a Reinforce included.
  * One perfect call takes the squad `push` of the way, and a right one that went badly still `least` of that.
  * Below a score of `poor` the bar says that it was not enough. `unseen` is the score of a call that had nothing to play. `beat` is how long the bridge looks at what they have done
@@ -671,7 +684,7 @@ export const MISSION = { calls: 5, push: 0.25, least: 0.3, poor: 0.2, unseen: 0.
 export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   hellbomb: [1.4, 10], barrage380: [1.3, 9], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
-  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], cremator: [1.1, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8], spear: [1.15, 9], wasp: [1.1, 9],
+  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], cremator: [1.1, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8], spear: [1.15, 9], wasp: [1.1, 9], stalwart: [1, 4], heavygun: [1.05, 8],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
   resupply: [0.9, 10], reinforce: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], portablehellbomb: [1.1, 9], confetti: [0.8, 3], flyby: [0.8, 3],
 };

@@ -4,7 +4,7 @@ import { byId } from '../game/stratagems';
 import { LiftRun } from '../game/lift';
 import { launchOrder, squadPods } from '../game/squad';
 import { speed } from '../speed';
-import { Stage, type Place } from '../scene/stage';
+import { Stage, placesFor, type Place } from '../scene/stage';
 
 const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at 30 frames a second
 
@@ -12,6 +12,8 @@ const OPEN_AFTER = 240; // ms that the loading animation gets to come up
 
 /** Nothing to wait for, the loading animation, a black page (before Frank comes, and after), or the ship from outside while he docks. */
 export type Waiting = boolean | 'night' | 'dock' | 'dark';
+/** In the breather after a delivery: seconds until the next place is built. The ring and the dust of a pod that just landed go first. And how long the room takes to stand still for it, in ms. */
+const SETTLE = { pod: 1.1, strike: 0.2 }, HALT = 300;
 const DARK = 380; // ms until the page is black
 
 interface Props {
@@ -58,7 +60,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, moved = false, order: number[] = [], warmAt = Infinity, warming: { from: number; frames: number } | null = null;
+      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, building = false, /** How fast the room moves, 0 to 1. */ pace = 1, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, moved = false, order: number[] = [], warmAt = Infinity, warming: { from: number; frames: number } | null = null;
       const cold: Place[] = [...(live.current.early ? ['drop' as const] : [])], rooms = cold.length + 1; // built before it is needed. The other places wait until you go there: all of them together are more than a phone can hold
       const layout = () => {
         moved = false;
@@ -76,6 +78,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
         if (s.room.zooming) return 'way back';
         if (four) return 'pods launching';
         if (up || p || (quiet && !g.homeward && !g.pickup)) return 'menu';
+        if (g.rest !== null) return building ? 'breather, loading' : 'breather';
         return g.pickup ? (g.pickup.phase === 'code' ? 'extraction code' : 'calling Frank') : g.homeward ? 'mission done' : g.active.decodedId ? 'finding the tile' : 'code';
       };
       const frame = (now: number) => {
@@ -107,7 +110,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
           if (slow > 14 && s.rich) { s.lighter(); slow = 0; } else if (slow > 14 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
           return s.drawDrop(film.time, Math.min(0.1, gap / 1000));
         }
-        const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.cram ?? g.pump ?? g.feed ?? g.seek ?? g.frank ?? g.lift;
+        const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.cram ?? g.pump ?? g.feed ?? g.seek ?? g.stow ?? g.frank ?? g.lift;
         if (run instanceof LiftRun && !s.aboard(run)) { // Frank brings them in while the hangar is built
           const tell = (w: Waiting) => { if (told === w) return; told = w; openAt = now + (w === 'dock' ? 0 : DARK); s.opening = true; onOpening(w); };
           const at = s.bringHome(run, p ? 0 : Math.min(0.1, gap / 1000), still, (told === 'dark' || told === 'night') && now >= openAt, onHeard);
@@ -138,15 +141,21 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
           return;
         }
         if (s.opening) { s.opening = false; told = false; onOpening(false); }
-        // A place is made behind the loading animation, after the right pick. Never ahead of that while the picture shows: on Scott's iPhone the steps of one
+        // A place is made in the breather after a delivery, while nothing moves, or else behind the loading animation, after the right pick. Never ahead of that while the picture shows: on Scott's iPhone the steps of one
         // room stopped it six times, for up to 1.5 s each, right while the pods went past the windows (December 31, 2026). Before that it was in the codes, and
         // before that in the last seconds of a mini-game, and while Frank was on the phone. So his flight waits for the animation too, and the way home for the dark.
+        const calm = g.rest !== null && !p && g.miniGames && s.room.seated && !g.drops.length && g.rest > (g.landed?.requestId === g.lastPick?.requestId ? SETTLE.pod : SETTLE.strike);
+        const soon = calm ? s.unbuilt(placesFor(byId.get(g.active.stratagemId)!.minigame)) : null;
+        if (building && s.waiting) return; // the room stands still, and so does its picture
+        building = !!soon; s.preparing = building; // the next call waits for that
+        pace = Math.max(0, Math.min(1, pace + (building ? -gap : gap) / HALT));
+        if (soon && (pace === 0 || still)) { s.build(soon); seen = ''; slow = 0; }
         const state = `${g.seed}.${g.version}.${g.activeId}.${up}.${quiet}`;
         const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p) && !four;
         if (resting && seen === state) return;
         seen = resting ? state : '';
         s.room.setBeams(up ? [] : [
-          ...(quiet ? [] : g.requests).map((r) => ({ id: r.id + g.seed, beam: byId.get(r.stratagemId)!.beam, x: r.x, active: r.id === g.activeId })),
+          ...(quiet || g.rest !== null ? [] : g.requests).map((r) => ({ id: r.id + g.seed, beam: byId.get(r.stratagemId)!.beam, x: r.x, active: r.id === g.activeId })),
           ...(g.pickup && g.pickup.phase !== 'code' ? [{ id: -9, beam: 'yellow' as const, x: 0.5, active: true }] : []),
           ...g.drops.map((d) => ({ id: d.requestId + g.seed, beam: d.beam, x: d.x, active: true })),
         ]);
@@ -160,7 +169,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
         slow = s.waiting ? 0 : gap > (busy ? 30 : 55) ? slow + 1 : Math.max(0, slow - 0.5);
         if (slow > 14 && s.rich) { s.lighter(); slow = 0; } // the soft shadows go first
         else if (slow > 14 && ratio > 0.7 && !(s.room.turned && s.room.zooming)) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
-        s.draw(Math.min(0.1, gap / 1000), still, p, run);
+        s.draw(Math.min(0.1, gap / 1000) * (run ? 1 : pace), still, p, run);
       };
       const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.room.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
       layout();

@@ -10,7 +10,7 @@ const chip = async () => { const { device } = S().renderer.backend; await device
 const page = () => new Promise(requestAnimationFrame);
 w.begin = async () => { stage = await Stage.open(canvas, () => console.warn('graphics lost')); stage.resize(390, 763, { x: 0, y: 60, w: 390, h: 300 }, +(ask.get('ratio') ?? 1)); w.stage = stage; for (let i = 0; i < 2; i++) { await page(); stage.draw(0.03, false, false, null); } await chip(); };
 w.list = () => STRATAGEMS.filter((s) => Game.playable(s)).map((s) => s.id);
-const jobOf = (g: Game) => g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.cram ?? g.pump ?? g.feed ?? g.seek ?? g.frank;
+const jobOf = (g: Game) => g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.cram ?? g.pump ?? g.feed ?? g.seek ?? g.stow ?? g.frank;
 const half = (h: number) => { const e = (h >> 10) & 31, f = h & 1023, s = h & 0x8000 ? -1 : 1; return e === 31 ? (f ? NaN : s * Infinity) : e ? s * 2 ** (e - 15) * (1 + f / 1024) : s * 2 ** -14 * (f / 1024); };
 /** Every dot of the picture as it is before the glow. */
 const look = async () => {
