@@ -6,6 +6,7 @@ import { ArrowGlyph } from './ArrowGlyph';
 import { wokenAs } from './clone';
 import { schooling } from './drill';
 import { landing } from './FrankView';
+import { pumped, shareOf } from './OilView';
 import { iconFor } from './icons';
 import { tossed } from './confetti';
 import { haulCame } from './haul';
@@ -29,6 +30,7 @@ import { report } from './strikes';
 /** Games that no code calls for. They have their own group at the end of the list. */
 export const BONUS: { id: string; name: string; icon: string; start: (g: Game) => void }[] = [
   { id: 'frank', name: 'Extraction, with Frank', icon: 'extraction.svg', start: (g) => g.practicePickup() },
+  { id: 'oil', name: 'Extraction, the oil run', icon: 'extraction.svg', start: (g) => g.practicePickup(true) },
   { id: 'lift', name: 'The squad comes home', icon: 'extraction.svg', start: (g) => g.practiceLift() },
 ];
 
@@ -65,6 +67,7 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastCore) return survived(g.lastCore);
   if (g.lastFlyby) return applauded(g.lastFlyby);
   if (g.lastRearm) return [`${g.lastRearm.loaded} of ${g.lastRearm.total} loads`, `, ${stocked(g.lastRearm)}`];
+  if (g.lastFlight?.oil) return [`${shareOf(g.lastFlight.oil.got)} of the oil`, `, ${pumped(g.lastFlight).short}`];
   if (g.lastFlight) return [landing(g.lastFlight).title.replace(/\.$/, ''), ''];
   return null;
 }

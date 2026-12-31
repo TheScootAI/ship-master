@@ -42,6 +42,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026: "If the phone goes to landscape just pause and tell the user to rotate to portrait". So a phone never shows the game in landscape.
 - Dec 31, 2026: "It has been getting very choppy at the end of a few mini games (eagle airstike as an example) before it returns to the console. Would rather have a loading screen than that if we have to". So no room is built while a mini-game is on the page, its result included.
 - Dec 31, 2026: "For the end of the supply backpack the asking to confirm is weird. Just adjust the time a bit so getting to the end is enough and then show the pod launching". So nothing is asked at the end of the Supply Pack's cart run. The Portable Hellbomb still has its own boxes: Scott has not been asked about those.
+- Dec 31, 2026: the extraction: "He is busy picking up oil from another spot on the planet and gets a call that when he is done there some helldivers could use a lift like it is no big deal. Frank has to finish getting all the oil out." And: "there should be a conversation about how many samples they have, that might be why they come and get us at all." "Almo says the only reason they get us is for the samples". That is the oil run, on the Codes screen. The missions keep the flight with the to-do list until Scott says otherwise.
 
 ## Commands
 

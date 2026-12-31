@@ -12,7 +12,7 @@ await Promise.all([0, 1, 2, 3].map(async (w) => { for (let k = w; k < ids.length
   await page.goto('http://localhost:4602/tests/frame.html?ratio=1'); await page.waitForFunction(() => window.ready); await page.evaluate(() => window.begin());
   const out = await page.evaluate(async (id) => {
     const { Game } = await import('/src/game/game.ts'), s = window.stage, r = s.renderer, chip = async () => { do await new Promise((z) => setTimeout(z, 1)); while (s.waiting); };
-    const g = new Game('standard', 7); g.practice(id);
+    const g = new Game('standard', 7); { if (id === 'frank' || id === 'oil') g.practiceFrank(id === 'oil'); else g.practice(id); }
     const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'feed', 'frank', 'lift'], job = () => { for (const k of jobs) if (g[k]) return g[k]; return null; };
     for (let i = 0; i < 400 && !s.prepare(job()); i++) await chip();
     for (let i = 0; i < 40; i++) s.draw(0.1, false, false, job()); await chip();

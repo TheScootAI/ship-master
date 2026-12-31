@@ -25,7 +25,7 @@ const look = async () => {
 };
 w.play = async (id: string, frames = 40, every = 0.21) => {
   const g = new Game('standard', 7), rows: (Awaited<ReturnType<typeof look>> & { t: number })[] = [];
-  g.practice(id);
+  { if (id === 'frank' || id === 'oil') g.practiceFrank(id === 'oil'); else g.practice(id); }
   for (let i = 0; i < 600 && !stage.prepare(jobOf(g)!); i++) { await chip(); await page(); }
   for (let i = 0; i < 40; i++) stage.room.zoom(true, 0.1, false, stage.feedMap);
   let t = 0;
@@ -51,7 +51,7 @@ w.visit = async (ids: string[]) => {
   const found: string[] = [], { device } = S().renderer.backend; let now = '', light = 0;
   device?.addEventListener('uncapturederror', (e: any) => found.push(`${now}: ${e.error.message.slice(0, 400)}`));
   for (const [n, id] of ids.entries()) {
-    const g = new Game('standard', 7), after = new Game('standard', 7), next = ids[n + 1]; g.practice(id);
+    const g = new Game('standard', 7), after = new Game('standard', 7), next = ids[n + 1]; { if (id === 'frank' || id === 'oil') g.practiceFrank(id === 'oil'); else g.practice(id); }
     for (let i = 0; i < 600 && !stage.prepare(jobOf(g)!); i++) { await chip(); await page(); }
     for (let i = 0; i < 40; i++) stage.room.zoom(true, 0.1, false, stage.feedMap);
     for (let k = 0; k < 150; k++) g.advance(1 / 60);
@@ -78,7 +78,7 @@ w.visit = async (ids: string[]) => {
 };
 /** Frame after frame, as fast as a phone draws them: what lights up or goes dark for one frame and then is as it was. `wide` is the flash, 0 to 255; `much` is only one square of 12 dots, and there anything that moves counts too. */
 w.film = async (id: string, from = 3, frames = 60, keep = false) => {
-  const g = new Game('standard', 7), found: { t: number; much: number; wide: number; at: string; shots?: string[] }[] = []; g.practice(id);
+  const g = new Game('standard', 7), found: { t: number; much: number; wide: number; at: string; shots?: string[] }[] = []; { if (id === 'frank' || id === 'oil') g.practiceFrank(id === 'oil'); else g.practice(id); }
   for (let i = 0; i < 600 && !stage.prepare(jobOf(g)!); i++) { await chip(); await page(); }
   for (let i = 0; i < 40; i++) stage.room.zoom(true, 0.1, false, stage.feedMap);
   for (let k = 0; k < from * 60 && jobOf(g); k++) { g.advance(1 / 60); if (k % 15 === 0 && jobOf(g)) { await page(); stage.draw(0.25, false, false, jobOf(g)); await chip(); } }
