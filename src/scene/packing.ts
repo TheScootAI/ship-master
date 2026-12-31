@@ -17,9 +17,12 @@ const FRAME = { w: 2.62, low: -0.3, high: 4.1 };
 const PODX = -3.1, TOP = 1.92, TUBE = 1.12; // where the pod stands, how high its cap is, and how wide the hole is
 const CHUTE = new T.Vector3(0.9, 2.62, -0.12);
 const WALL = -2.7;
-const TOSS = 0.38, BIG = 1.15; // seconds, and how much larger than life the supplies are
-/** Where things land that come out of a box. */
-const SPOTS: [x: number, y: number, z: number][] = [[-0.5, 0, 0.8], [0.55, 0, 0.78], [-0.8, BENCH, 0.12], [0.8, BENCH, 0.14], [0.03, 0, 0.84], [-1.06, BENCH, -0.1]]; // on the deck and on the rollers, clear of the box and of the words below
+const BIG = 1.15; // how much larger than life the supplies are
+/** Where things land that come out of a box: all of it on the deck in front of the rollers, where no box slides through it, and clear of the words below. */
+const SPOTS: [x: number, z: number][] = [
+  [-1.02, 0.7], [-0.75, 0.64], [-0.45, 0.72], [-0.12, 0.66], [0.2, 0.71], [0.54, 0.65], [0.8, 0.72], [1.04, 0.66],
+  [-0.92, 0.88], [-0.6, 0.92], [-0.28, 0.86], [0.05, 0.93], [0.38, 0.87], [0.67, 0.92], [0.95, 0.89],
+];
 const KINDS = Object.keys(SUPPLIES) as Stuff[];
 
 const upright = (g: T.BufferGeometry) => g.rotateX(-Math.PI / 2);
@@ -186,8 +189,7 @@ export class Packing {
       return dip + pull * (still ? 1 : 0.75 + 0.25 * Math.sin(t * 47)) * smooth(0, 0.15, since);
     }
     const going = (l.from - rest) * Math.exp(-since * 45), bounce = -0.2 * l.power * Math.sin(Math.min(since, 1) * 24) * Math.exp(-since * 7.5) * Math.min(1, rest * 3);
-    const toss = run.strays.reduce((n, s) => n + (s.backAt === null ? 0 : 0.12 * Math.sin(Math.PI * smooth(0.12, 1, (t - s.backAt) / (TOSS * 1.3)))), 0);
-    return Math.max(0, (rest + going + (still ? 0 : bounce)) * high + toss);
+    return Math.max(0, (rest + going + (still ? 0 : bounce)) * high);
   }
 
   update(run: PackRun, dt: number, still: boolean): void {
@@ -252,7 +254,7 @@ export class Packing {
     const used = new Map(KINDS.map((k) => [k, 0])), next = (k: Stuff) => { const n = used.get(k)!; used.set(k, n + 1); return n; };
     const { phase } = run, busy = phase === 'pour' || phase === 'jump' || phase === 'latch', frac = high / HEAPS[run.box], pile = this.piles[run.box];
     const missing = new Map<Stuff, number>(); // what lies on the deck is not in the pile
-    for (const x of run.strays) missing.set(x.kind, (missing.get(x.kind) ?? 0) + 1);
+    for (const x of run.strays) if (x.box === run.box) missing.set(x.kind, (missing.get(x.kind) ?? 0) + 1);
     if (busy) pile.forEach((it, i) => {
       if (it.nth < (missing.get(it.kind) ?? 0)) return;
       const settled = phase === 'pour' ? smooth(0, 1, (fill * 1.05 - it.comes) / 0.16) : 1;
@@ -290,15 +292,13 @@ export class Packing {
     for (const [k, o] of this.stuff) { for (let i = used.get(k)!; i < o.count; i++) o.setMatrixAt(i, none); o.instanceMatrix.needsUpdate = true; }
   }
 
-  /** Something that is out: up and over onto the deck, two bounces, and the same way back when it is thrown. */
+  /** Something that is out: up and over onto the deck, and two bounces. */
   private strayAt(run: PackRun, x: Stray, high: number, m: T.Matrix4): T.Matrix4 {
-    const [sx, sy, sz] = SPOTS[x.spot], side = Math.sign(sx), seam = new T.Vector3(side * 0.42, RIM + high * 0.6, 0.3), rest = new T.Vector3(sx, sy + THICK[x.kind] + (x.kind === 'mug' ? 0.02 : 0), sz), at = new T.Vector3(), age = run.time - x.outAt, FLY = 0.42;
+    const [sx, sz] = SPOTS[x.spot], side = Math.sign(sx), seam = new T.Vector3(side * 0.42, RIM + high * 0.6, 0.3), rest = new T.Vector3(sx, THICK[x.kind] + (x.kind === 'mug' ? 0.02 : 0), sz), at = new T.Vector3(), age = run.time - x.outAt, FLY = 0.42;
     const lying = new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2, 0, chance(x.id * 3.1) * 6));
-    let roll = 0, size = 1.25; // a little larger than life, so you can hit it
-    if (x.backAt !== null) {
-      const k = Math.min(1, (run.time - x.backAt) / TOSS);
-      at.lerpVectors(rest, seam, k); at.y += 1.1 * Math.sin(k * Math.PI) * (1 - 0.3 * k); roll = k * 9; size = 1.25 - 0.45 * k;
-    } else if (age < FLY) { const k = age / FLY; at.lerpVectors(seam, rest, k); at.y += 0.75 * Math.sin(k * Math.PI); roll = (1 - k) * 11; } else {
+    const size = 1.25; // a little larger than life, so you can see what it is
+    let roll = 0;
+    if (age < FLY) { const k = age / FLY; at.lerpVectors(seam, rest, k); at.y += 0.75 * Math.sin(k * Math.PI); roll = (1 - k) * 11; } else {
       at.copy(rest);
       const b = (age - FLY) / 0.24;
       if (b < 1) { at.y += 0.17 * 4 * b * (1 - b); roll = (1 - b) * 1.4; } else if (b < 1.6) { const c = (b - 1) / 0.6; at.y += 0.04 * 4 * c * (1 - c); }
@@ -375,7 +375,6 @@ export class Packing {
 
   private toPage(v: T.Vector3): Point { v.project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
   /** Page positions, for what the readouts point at. */
-  strayPage(s: Stray): Point { const [x, y, z] = SPOTS[s.spot]; return this.toPage(new T.Vector3(x, y + 0.06, z)); }
   latchPage(side: 0 | 1): Point { return this.toPage(new T.Vector3(side ? 0.3 : -0.3, RIM - 0.04, BOX.d / 2)); }
   /** Beside the packer. */
   packerPage(): Point { const { x, y } = this.packer.body.position; return this.toPage(new T.Vector3(x, y + 0.85, 0)); }

@@ -793,8 +793,6 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'thud': rush(1300, 140, 0, 0.16, 0.45); return tone(120, 52, 0, 0.16, 'square', 0.18);
     case 'big-thud': rush(1900, 70, 0, 0.34, 0.85); tone(96, 30, 0, 0.32, 'square', 0.32); [0.05, 0.09, 0.14, 0.2].forEach((t) => { rush(5200, 1400, t, 0.05, 0.26); tone(620 + 700 * Math.random(), 420, t, 0.04, 'square', 0.06); }); return tone(150, 330, 0.08, 0.2, 'sine', 0.1); // and the springs under it
     case 'pop-out': [0, 0.07, 0.13].forEach((t, i) => tone(520 + i * 170, 1250 + i * 200, t, 0.09, 'sine', 0.13)); return [0.42, 0.52, 0.66].forEach((t) => rush(5200, 1600, t, 0.04, 0.26));
-    case 'toss': return tone(420, 980, 0, 0.2, 'sine', 0.12);
-    case 'toss-in': rush(3400, 600, 0, 0.08, 0.4); return tone(300, 190, 0, 0.08, 'square', 0.12);
     case 'lid-shut': rush(2200, 60, 0, 0.4, 0.8); tone(110, 34, 0, 0.3, 'square', 0.3); return [0.16, 0.4, 0.62, 0.8].forEach((t) => tone(150, 176, t, 0.16, 'sawtooth', 0.06)); // it does not like this
     case 'latch': rush(6000, 1500, 0, 0.05, 0.6); tone(1400, 760, 0, 0.05, 'square', 0.14); return tone(240, 120, 0.02, 0.07, 'square', 0.18);
     case 'lid-pop': tone(180, 920, 0, 0.3, 'sawtooth', 0.14); return rush(1200, 4200, 0, 0.24, 0.4);
@@ -1132,6 +1130,8 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'gas-caught': return [392, 587].forEach((f, i) => tone(f, f * 1.03, i * 0.06, 0.12, 'triangle', 0.13)); // glup
     case 'gas-missed': return tone(230, 120, 0, 0.25, 'triangle', 0.12);
     case 'shell-full': return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.24, 'triangle', 0.15));
+    case 'can-full': [660, 880].forEach((f, i) => tone(f, f, i * 0.09, 0.13, 'square', 0.07)); return rush(5200, 2600, 0, 0.35, 0.22); // a bell, and the valve lets go
+    case 'can-next': rush(900, 2600, 0, 0.22, 0.25); clang(300, 0.02, 0.12); clang(190, 0.3, 0.2); return tone(330 * 2 ** (step / 6), 440 * 2 ** (step / 6), 0.3, 0.12, 'triangle', 0.14); // the table turns, and clicks
     case 'ram-coming': tone(74, 118, 0, 0.9, 'sawtooth', 0.26); rush(500, 900, 0, 0.9, 0.35); return [0, 0.26, 0.52, 0.78].forEach((t) => { tone(620, 470, t, 0.13, 'square', 0.08); rush(900, 90, t + 0.1, 0.1, 0.4); }); // a growl, the alarm, and a foot on the floor
     case 'ram-bars': rush(2600, 50, 0, 0.6, 1); tone(82, 26, 0, 0.5, 'square', 0.4); [1, 1.63, 2.41, 3.7].forEach((k) => tone(196 * k, 190 * k, 0, 1.1 / k, 'sine', 0.16 / k)); return clang(240, 0.02, 0.14); // all the bars at once
     case 'hood-hit': clang(520, 0.05, 0.14); rush(5200, 700, 0.05, 0.3, 0.5); return [0.3, 0.55, 0.74].forEach((t, i) => clang(410 - i * 40, t, 0.08 - i * 0.02)); // and it bounces off things
