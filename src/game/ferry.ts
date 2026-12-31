@@ -16,6 +16,9 @@ export const BOARDS = 1.25, SHUTS = 1.9, LEAVES = 1.7;
 export const ARRIVES = 2.2;
 /** How high it hangs while they jump, and how long one of them is in the air. */
 export const HOVERS = 7.2, FALL = 1.05;
+/** Between two stops it goes back up over the clouds: how high in meters, and the seconds it takes to climb, stay there, and come down. */
+export const SKY = 190, CLIMB = 3, DIVE = 2.8;
+const STAYS = [1.9, 1.3], FROM = 0.5; // in the sky before the first dive and before the others, and hanging there before a climb
 const LIFTS = 1.1; // back up, before the thumb counts again
 const SEEN = 3.6; // seconds a rock is in sight before it is there
 const SPEED = { x: 30, y: 19 }, QUICK = 13;
@@ -30,6 +33,8 @@ export interface Rock { kind: RockKind; at: number; x: number; half: number; /**
 export interface Flak { from: number; at: number; x: number; y: number; hit: boolean }
 export interface Trooper { /** When he was sent, and when he sits. */ sentAt: number; inAt: number; /** Has to be woken first. */ asleep: boolean; wokenAt: number }
 export interface Jump { at: number; /** Where he lets go. */ x: number; y: number; stop: number; /** Out of the door because of a bump, somewhere over nothing. */ fell: boolean; seat: number }
+/** How the valley winds: two waves on top of each other, each with its width in meters, how often it turns, and where it starts. */
+export type Bends = readonly [number, number, number][];
 export type Flavor = 'peaks' | 'flak' | 'canyon';
 export interface FerryResult { diver: string; level: DifficultyId; total: number; boarded: number; dropped: number; /** Out too early. */ lost: number; /** Still there when the divers got in. */ kept: number; dents: number; samples: number; seconds: number; score: number }
 
@@ -53,6 +58,7 @@ export class FerryRun {
   push = { x: 0, y: 0 };
   speed = 0; far = 0;
   rocks: Rock[] = []; flak: Flak[] = []; jumps: Jump[] = [];
+  readonly bends: Bends;
   /** How the three legs are, in a different order every time. */
   readonly flavors: Flavor[];
   dents = 0; hitAt = -9; kickAt = -9;
@@ -70,6 +76,7 @@ export class FerryRun {
     this.troopers = Array.from({ length: TROOPERS }, (_, i) => ({ sentAt: Infinity, inAt: Infinity, asleep: sleepers.includes(i), wokenAt: -9 }));
     this.flavors = rng.shuffle<Flavor>(['peaks', 'flak', 'canyon']);
     this.samples = 3 + rng.int(8);
+    this.bends = [[36 + rng.next() * 6, 0.0088, rng.next() * 6.28], [8, 0.0155, rng.next() * 6.28]];
   }
 
   get q(): number { return this.time - this.since; }
@@ -82,12 +89,28 @@ export class FerryRun {
   get lost(): number { return this.jumps.filter((j) => j.fell).length; }
   /** Those who still have to go here. */
   get toGo(): number { return this.phase === 'hover' ? Math.max(0, this.inside - this.quota) : 0; }
+  /** When it starts to come down, when it is down in the valley, and when the leg is over, in seconds from its start. */
+  get dives(): number { return this.leg ? FROM + CLIMB + STAYS[1] : STAYS[0]; }
+  get low(): number { return this.dives + DIVE; }
+  get long(): number { return this.low + this.rules.low; }
+  /** How high over the valley it is at a moment of this leg, on top of `y`. */
+  height(q = this.q): number {
+    if (this.phase !== 'fly') return 0;
+    return SKY * (this.leg ? soft((q - FROM) / CLIMB) : 1) * (1 - soft((q - this.dives) / DIVE));
+  }
+  /** Up or down, in radians: what the nose does on the way between the sky and the valley. */
+  get tilt(): number { return 0.62 * Math.atan2(this.height(this.q + 0.05) - this.height(this.q - 0.05), 0.1 * FAST); }
+  get diving(): boolean { return this.phase === 'fly' && this.q >= this.dives && this.q < this.low; }
+  /** How far the valley has gone to the side, this many meters ahead. Zero where it is, whatever comes. */
+  aside(ahead: number): number { return this.bends.reduce((sum, [wide, k, p]) => { const a = k * this.far + p; return sum + wide * (Math.sin(a + k * ahead) - Math.sin(a) - k * ahead * Math.cos(a)); }, 0); }
+  /** How sharp the turn is right now, about -1 to 1, to the right above zero. */
+  get turning(): number { return this.bends.reduce((sum, [wide, k, p]) => sum - wide * k * k * Math.sin(k * this.far + p), 0) / 0.005; }
   /** The last seconds of a leg, when it slows down over the spot by itself. */
-  get arriving(): boolean { return this.phase === 'fly' && this.q >= this.rules.leg - ARRIVES; }
+  get arriving(): boolean { return this.phase === 'fly' && this.q >= this.long - ARRIVES; }
   /** Meters to the next spot. */
   get toSpot(): number {
     if (this.phase === 'hover' || this.phase === 'land') return 0;
-    const left = this.rules.leg - (this.phase === 'fly' ? this.q : 0);
+    const left = this.long - (this.phase === 'fly' ? this.q : 0);
     return left > ARRIVES ? FAST * (left - ARRIVES / 2) : (FAST * Math.max(0, left) ** 2) / (2 * ARRIVES);
   }
   /** Whether it hangs right over the spot. */
@@ -128,7 +151,7 @@ export class FerryRun {
     } else if (this.phase === 'fly') this.fly(dt, passed);
     else if (this.phase === 'hover') this.hover(dt, passed);
     else for (const [at, e] of [[RAMP, 'ferry-ramp'], [SAMPLES, 'samples-in'], [SLAM, 'ramp-shuts'], [AGAIN, 'ramp-again'], [HOME, 'ferry-home'], [TOLD, 'ferry-told']] as const) if (q(at)) this.events.push(e);
-    const pace = this.phase !== 'fly' ? 0 : this.arriving ? FAST * Math.max(0, this.rules.leg - this.q) / ARRIVES : FAST * Math.min(1, 0.35 + this.q * (this.leg ? 0.55 : 9));
+    const pace = this.phase !== 'fly' ? 0 : this.arriving ? FAST * Math.max(0, this.long - this.q) / ARRIVES : FAST * Math.min(1, 0.35 + this.q * (this.leg ? 0.55 : 9));
     this.speed = pace; this.far += pace * dt;
     const out = this.events;
     this.events = [];
@@ -137,7 +160,7 @@ export class FerryRun {
 
   private enter(phase: FerryRun['phase'], leg = this.leg): void {
     this.phase = phase; this.since = this.time; this.leg = leg;
-    if (phase === 'fly') { this.nextRock = this.time + 1.9; this.nextFlak = this.time + (this.flavors[leg] === 'flak' ? 1 : 2.6); this.hand = { x: this.x, y: Math.max(this.y, leg ? 13 : 15) }; if (!leg) this.y = this.hand.y; this.events.push('ferry-leg'); }
+    if (phase === 'fly') { this.nextRock = this.time + this.low + 0.8; this.nextFlak = this.time + (leg ? 1.3 : 1.1); this.hand = { x: this.x, y: Math.max(this.y, leg ? 13 : 15) }; if (!leg) this.y = this.hand.y; this.events.push('ferry-leg'); }
     if (phase === 'hover') { // half of them here, and the rest at the next one
       this.quota = leg === STOPS - 1 ? 0 : Math.floor(this.inside / 2);
       this.nextJump = this.time + 0.75; this.windAt = this.time + 0.5; this.wind = 0; this.wasOver = true;
@@ -165,7 +188,7 @@ export class FerryRun {
   private touches(r: Rock): boolean { return r.kind === 'spire' ? Math.abs(r.x - this.x) < r.half + HALF.w : this.y + HALF.h > r.low && this.y - HALF.h < r.high; }
 
   private fly(dt: number, passed: (at: number) => boolean): void {
-    const { rules, time: t } = this, end = this.since + rules.leg;
+    const { rules, time: t } = this, end = this.since + this.long;
     if (passed(end - ARRIVES)) this.events.push('ferry-ahead');
     for (const at of [0.9, 4.3, 7.7]) if (passed(this.since + at)) this.events.push('radio');
     this.trouble(end - ARRIVES - 0.35);
@@ -173,6 +196,7 @@ export class FerryRun {
     const own = this.arriving || (this.leg > 0 && this.q < LIFTS), k = own ? 2.6 : QUICK;
     if (this.arriving) this.hand = { x: this.hand.x * Math.exp(-dt * 3), y: this.hand.y + (HOVERS - this.hand.y) * (1 - Math.exp(-dt * 2.6)) };
     else if (this.push.x || this.push.y) this.steer(this.hand.x + this.push.x * SPEED.x * 0.8 * dt, this.hand.y + this.push.y * SPEED.y * 0.8 * dt);
+    if (!own && this.q > this.low) this.hand.x = clamp(this.hand.x - this.turning * rules.swing * dt, -VALLEY.side, VALLEY.side); // a turn carries it to the outside
     this.glide(dt, k);
     for (const r of this.rocks) if (passed(r.at)) { if (this.touches(r) && !this.shaken) { r.hit = true; this.bump(Math.sign(this.x - r.x) || 1); } else this.events.push('rock-past'); }
     for (const f of this.flak) {
@@ -214,8 +238,11 @@ export class FerryRun {
       this.nextRock = at + rules.gap * (flavor === 'flak' ? 1.6 : 1) * (0.85 + rng.next() * 0.35);
     }
     if (t >= this.nextFlak && t + rules.aim < until) {
-      this.flak.push({ from: t + 0.001, at: t + rules.aim, x: this.x, y: this.y, hit: false });
-      this.nextFlak = t + rules.flak * (flavor === 'flak' ? 1 : 2.4) * (0.8 + rng.next() * 0.5);
+      const above = t < this.since + this.low, at = t + rules.aim;
+      this.flak.push({ from: t + 0.001, at, x: this.x, y: this.y, hit: false });
+      // On the way down there are two at once, so there is a right way and a wrong way out.
+      if (this.diving && rules.pairs) this.flak.push({ from: t + 0.001, at: at + 0.12, x: this.x + (this.x > 3 ? 1 : this.x < -3 ? -1 : rng.next() < 0.5 ? 1 : -1) * rules.blast * 2, y: this.y, hit: false });
+      this.nextFlak = t + rules.flak * (above ? 1.05 : flavor === 'flak' ? 1 : 2.4) * (0.8 + rng.next() * 0.5);
     }
   }
 
@@ -236,4 +263,5 @@ export class FerryRun {
     else if (this.toGo && this.q >= Math.min(rules.hover, 30)) { this.events.push('hover-late'); this.enter('fly', this.leg + 1); }
   }
 }
+const soft = (k: number) => { const u = clamp(k, 0, 1); return u * u * (3 - 2 * u); };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
