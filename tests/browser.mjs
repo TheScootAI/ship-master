@@ -1667,7 +1667,17 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
     if (s.phase === 'latch') {
       await frames();
       if (shot === 2) { shot = 3; await page.screenshot({ path: `${name}-latch.png` }); }
-      for (const i of [0, 1]) { const b = await page.locator('.hook').nth(i).boundingBox(); assert.ok(b.x > -2 && b.x + b.width < w + 2, 'a latch is off the screen'); await tap([b.x + b.width / 2, b.y + b.height / 2]); }
+      const hooks = [];
+      for (const i of [0, 1]) { const b = await page.locator('.hook').nth(i).boundingBox(); assert.ok(b.x > -2 && b.x + b.width < w + 2, 'a latch is off the screen'); hooks.push([b.x + b.width / 2, b.y + b.height / 2]); }
+      const shut = () => page.evaluate(() => window.packline.pack.latches.map((l) => l !== null));
+      const [l, r] = hooks, gap = Math.hypot(r[0] - l[0], r[1] - l[1]);
+      assert.ok(gap > 60, `the latches are ${gap} pixels apart, so their circles overlap`); // a circle is 29 to each side; between them the nearest one counts
+      if (s.box === 0) { // only the circles count
+        for (const at of [[w * 0.2, h * 0.2], [w * 0.8, h * 0.2], [w * 0.2, h * 0.9], [w * 0.8, h * 0.9], [l[0], l[1] - 60], [r[0], r[1] + 60]]) { await tap(at); assert.deepEqual(await shut(), [false, false], `a tap at ${at} shut a latch`); }
+        await tap(r); assert.deepEqual(await shut(), [false, true]);
+        await tap(r); assert.deepEqual(await shut(), [false, true], 'a shut latch passed the tap on');
+        await tap([l[0] - 30, l[1] + 25]); // a thumb that is a bit off
+      } else for (const at of hooks) await tap(at);
       await page.waitForFunction(() => window.packline.pack.latches.every((l) => l !== null) || window.packline.pack.phase !== 'latch');
       await go('boxed'); await go('ready');
       continue;

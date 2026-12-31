@@ -6,7 +6,7 @@ import { contents, tallyOf } from './pack';
 import { strain } from './sound';
 import { follow } from './touches';
 
-const NEAR = 46; // pixels: how close to something on the deck a finger has to be
+const NEAR = 46; // pixels: how close to the middle of a circle a finger has to be. The circles are about 30 wide to each side, the rest is for thumbs
 
 interface Props { game: Game; packing: Packing; paused: boolean; onPause: () => void }
 
@@ -77,9 +77,12 @@ export function PackView({ game, packing, paused, onPause }: Props) {
   const down = (e: PointerEvent) => {
     const { pack } = game;
     if (!pack || paused || e.button !== 0 || (e.target as Element).closest('button')) return;
-    const near = pack.loose.map((s) => { const p = packing.strayPage(s); return { s, off: Math.hypot(p.x - e.clientX, p.y - e.clientY) }; }).sort((a, b) => a.off - b.off)[0];
-    if (near && near.off < NEAR) { pack.toss(near.s); return; }
-    if (pack.phase === 'latch') { pack.latch(e.clientX < innerWidth / 2 ? 0 : 1); return; }
+    const off = (p: { x: number; y: number }) => Math.hypot(p.x - e.clientX, p.y - e.clientY);
+    const circles = pack.loose.map((s) => ({ off: off(packing.strayPage(s)), tap: () => pack.toss(s) }));
+    if (pack.phase === 'latch') for (const i of [0, 1] as const) if (pack.latches[i] === null) circles.push({ off: off(packing.latchPage(i)), tap: () => pack.latch(i) });
+    const near = circles.sort((a, b) => a.off - b.off)[0];
+    if (near && near.off < NEAR) { near.tap(); return; }
+    if (pack.phase === 'latch') return; // only the circles count: a tap next to them shuts nothing
     if (finger.current !== null) return;
     finger.current = e.pointerId;
     follow(root.current!, e.pointerId);
