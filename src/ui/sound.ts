@@ -793,8 +793,6 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'thud': rush(1300, 140, 0, 0.16, 0.45); return tone(120, 52, 0, 0.16, 'square', 0.18);
     case 'big-thud': rush(1900, 70, 0, 0.34, 0.85); tone(96, 30, 0, 0.32, 'square', 0.32); [0.05, 0.09, 0.14, 0.2].forEach((t) => { rush(5200, 1400, t, 0.05, 0.26); tone(620 + 700 * Math.random(), 420, t, 0.04, 'square', 0.06); }); return tone(150, 330, 0.08, 0.2, 'sine', 0.1); // and the springs under it
     case 'pop-out': [0, 0.07, 0.13].forEach((t, i) => tone(520 + i * 170, 1250 + i * 200, t, 0.09, 'sine', 0.13)); return [0.42, 0.52, 0.66].forEach((t) => rush(5200, 1600, t, 0.04, 0.26));
-    case 'toss': return tone(420, 980, 0, 0.2, 'sine', 0.12);
-    case 'toss-in': rush(3400, 600, 0, 0.08, 0.4); return tone(300, 190, 0, 0.08, 'square', 0.12);
     case 'lid-shut': rush(2200, 60, 0, 0.4, 0.8); tone(110, 34, 0, 0.3, 'square', 0.3); return [0.16, 0.4, 0.62, 0.8].forEach((t) => tone(150, 176, t, 0.16, 'sawtooth', 0.06)); // it does not like this
     case 'latch': rush(6000, 1500, 0, 0.05, 0.6); tone(1400, 760, 0, 0.05, 'square', 0.14); return tone(240, 120, 0.02, 0.07, 'square', 0.18);
     case 'lid-pop': tone(180, 920, 0, 0.3, 'sawtooth', 0.14); return rush(1200, 4200, 0, 0.24, 0.4);
