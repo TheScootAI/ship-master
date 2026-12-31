@@ -102,7 +102,7 @@ function finish(g: Game, pick = g.active.stratagemId) {
   if (g.flyby) for (const ace = new Ace(g.flyby); g.flyby;) { ace.step(); g.advance(1 / 60); }
   if (g.confetti) for (const clerk = new Clerk(g.confetti); g.confetti;) { clerk.step(); g.advance(1 / 60); }
   if (g.core) for (const hand = new Tongs(g.core); g.core;) { hand.step(); g.advance(1 / 60); }
-  while (g.away || g.errorLeft) {
+  while (g.away || g.errorLeft) { g.sew?.salute(); // the flag waits for that
     if (g.clone) { g.clone.grab(0); g.clone.turn(9); g.clone.forget(); } // a recruit has all day, so it waits for you
     g.advance(0.25);
   } // a strike or a pod has to finish and a crashed computer has to restart before the next call

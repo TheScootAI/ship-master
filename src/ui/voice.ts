@@ -261,7 +261,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'zero-told': return say('ship', game.zero!.dialed === 3 ? 'zerogood' : 'zerobad', Rank.Alert);
     case 'sew-snap': return say('crew', 'sewsnap', Rank.Alert);
     case 'seam-clean': return game.sew!.each.length === 2 ? say('crew', 'sewgood', Rank.Chatter) : undefined;
-    case 'sew-told': return say('ship', game.sew!.each.length < game.sew!.result.total ? 'flagtaped' : 'flagup', Rank.Alert);
+    case 'flag-ready': return say('ship', game.sew!.each.length < game.sew!.result.total ? 'flagtaped' : 'flagup', Rank.Alert);
     case 'stinky-feels': return game.spear!.looks.length === 1 ? say('crew', 'spearfelt', Rank.Alert) : undefined; // after that they know
     case 'stinky-looks': return game.spear!.stuck ? undefined : say('crew', 'spearlooks', Rank.Chatter);
     case 'stinky-kicks': return say('crew', 'spearkick', Rank.Alert);

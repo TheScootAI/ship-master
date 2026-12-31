@@ -656,14 +656,14 @@ export const BULLETS: typeof FEED = {
 };
 
 /**
- * Sewing the One True Flag: seconds for all four pieces, how fast the machine runs at most (meters of seam a second), how far the cloth
- * slips outward in a bend (meters for each radian), how much it creeps about, how many pins are in it, how much it finds back to the line by
- * itself, and whether the machine stops in front of a pin instead of running into it.
+ * Sewing the One True Flag: seconds for all four pieces, how fast the machine runs at most (meters of seam a second), how far the
+ * machine weaves to either side of the line when nobody moves the cloth (meters), how many pins are in it, and whether the machine stops in
+ * front of a pin instead of running into it.
  */
-export const SEW: Record<DifficultyId, { seconds: number; speed: number; slip: number; creep: number; pins: number; help: number; waits: boolean }> = {
-  recruit: { seconds: Infinity, speed: 0.25, slip: 0.03, creep: 0.02, pins: 4, help: 0.8, waits: true },
-  standard: { seconds: 42, speed: 0.31, slip: 0.05, creep: 0.05, pins: 6, help: 0.3, waits: false },
-  veteran: { seconds: 33, speed: 0.39, slip: 0.065, creep: 0.07, pins: 9, help: 0, waits: false },
+export const SEW: Record<DifficultyId, { seconds: number; speed: number; weave: number; pins: number; waits: boolean }> = {
+  recruit: { seconds: Infinity, speed: 0.23, weave: 0.068, pins: 4, waits: true },
+  standard: { seconds: 45, speed: 0.29, weave: 0.078, pins: 6, waits: false },
+  veteran: { seconds: 35, speed: 0.37, weave: 0.086, pins: 9, waits: false },
 };
 
 /**
