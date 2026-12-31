@@ -4,7 +4,7 @@ import type { BotKind, VehicleKind } from './skirmish';
 import { onGround } from './squad';
 
 export type SeekerKind = 'spear' | 'wasp';
-export type SeekEvent = 'group-in' | 'group-done' | 'tag-on' | 'tag-friend' | 'tag-off' | 'tag-lost' | 'tag-spy' | 'lock-on' | 'lock-friend' | 'swarm-out' | 'spear-fires' | 'sim-hit' | 'friend-hit' | 'seek-last' | 'seek-late' | 'exam-on' | 'exam-tag' | 'exam-ask' | 'seek-told' | 'seeker-away';
+export type SeekEvent = 'group-in' | 'group-done' | 'tag-on' | 'tag-friend' | 'tag-off' | 'tag-lost' | 'tag-spy' | 'tag-suit' | 'tag-mech' | 'lock-on' | 'lock-friend' | 'swarm-out' | 'spear-fires' | 'sim-hit' | 'friend-hit' | 'seek-last' | 'seek-late' | 'exam-on' | 'exam-tag' | 'exam-ask' | 'seek-told' | 'seeker-away';
 
 /** Somebody in a group. In meters, seen from the launcher: x to the right, z toward you, so what is in front of you has a negative one. */
 export interface Target {
@@ -15,6 +15,8 @@ export interface Target {
   who: number;
   /** A bot that says it is not one, or a friend dressed up as a bot. */
   fake: boolean;
+  /** A bot in a costume of cardboard: a small one plays a diver, a hulk plays our mech. */
+  suit: boolean;
   /** Where in the group it walks. */
   dx: number; dz: number; phase: number;
   x: number; z: number;
@@ -40,22 +42,22 @@ export interface Group {
 export interface Shot { id: number; target: Target; group: Group; from: number; lands: number; seed: number }
 export interface SeekResult { seeker: SeekerKind; diver: string; /** Bots it was shown, out of how many. */ taught: number; total: number; /** Whoever it takes for a bot now. */ friends: string[]; kinds: number; known: number; score: number }
 
-type Cast = readonly [kind: Target['kind'], fake?: true];
+type Cast = readonly [kind: Target['kind'], fake?: true | 'suit'];
 /** Who walks in each group, the ones to shoot at first. */
 const LESSONS: Record<SeekerKind, readonly (readonly Cast[])[]> = {
   wasp: [
     [['devastator'], ['devastator'], ['diver']],
     [['berserker'], ['devastator'], ['berserker'], ['diver']],
     [['strider'], ['berserker'], ['devastator'], ['diver'], ['diver']],
-    [['devastator', true], ['berserker'], ['strider'], ['diver', true]],
-    [['strider'], ['devastator'], ['berserker'], ['devastator', true], ['diver', true], ['diver']],
+    [['devastator', 'suit'], ['berserker'], ['strider'], ['diver', true]],
+    [['strider'], ['devastator'], ['berserker', 'suit'], ['devastator', true], ['diver', true], ['diver']],
   ],
   spear: [
     [['hulk'], ['diver']],
     [['tank'], ['mech']],
-    [['hulk'], ['hulk'], ['mech'], ['diver']],
-    [['hulk', true], ['tank'], ['frv']],
-    [['factory'], ['hulk'], ['mech', true]],
+    [['hulk'], ['hulk'], ['frv'], ['diver']],
+    [['hulk', 'suit'], ['tank'], ['mech']],
+    [['factory'], ['hulk', true], ['mech', true]],
   ],
 };
 const EXAM: Record<SeekerKind, readonly Cast[]> = { wasp: [['devastator'], ['berserker'], ['strider'], ['diver'], ['diver']], spear: [['hulk'], ['tank'], ['mech'], ['diver']] };
@@ -201,7 +203,7 @@ export class SeekRun {
       return;
     }
     q.taggedAt = this.time; q.lock = 0; q.lostAt = null;
-    if (q.friend) { this.oops = { who: this.nameOf(q), diver: q.who >= 0, fake: q.fake, at: this.time }; this.events.push('tag-friend'); } else this.events.push(q.fake ? 'tag-spy' : 'tag-on');
+    if (q.friend) { this.oops = { who: this.nameOf(q), diver: q.who >= 0, fake: q.fake, at: this.time }; this.events.push('tag-friend'); } else this.events.push(q.suit ? (q.kind === 'hulk' ? 'tag-mech' : 'tag-suit') : q.fake ? 'tag-spy' : 'tag-on');
   }
   /** The one in the middle of the circle that has no triangle yet, for the keyboard. */
   get nearest(): Target | null {
@@ -221,7 +223,7 @@ export class SeekRun {
     const tall = order.map((i) => cast[i]).sort((a, b) => deepAt(a) - deepAt(b)), back = Math.floor(n / 2), front = tall.splice(back); tall.push(...rng.shuffle(front)); const row = (i: number) => (i < back ? i - (back - 1) / 2 : i - back - (n - back - 1) / 2);
     tall.forEach(([kind, fake], i) => {
       const friend = isFriend(kind), who = kind === 'diver' ? (exam ? shown[divers++] : ((id * 2) % 4) + divers++) : -1;
-      g.targets.push({ id: this.ids++, kind, friend, who, fake: !!fake, dx: (row(i) + (n % 2 ? 0 : i < back ? 0.24 : -0.24) * side) * wide, dz: (i < back ? -0.5 : 0.5) * deep, phase: rng.next() * 6.28, x: 0, z: 0, face: Math.PI + (rng.next() - 0.5) * 1.2, walked: 0, taggedAt: null, lock: 0, lostAt: null, lockedAt: null, asked: false, hitAt: Infinity });
+      g.targets.push({ id: this.ids++, kind, friend, who, fake: !!fake, suit: fake === 'suit', dx: (row(i) + (n % 2 ? 0 : i < back ? 0.24 : -0.24) * side) * wide, dz: (i < back ? -0.5 : 0.5) * deep, phase: rng.next() * 6.28, x: 0, z: 0, face: Math.PI + (rng.next() - 0.5) * 1.2, walked: 0, taggedAt: null, lock: 0, lostAt: null, lockedAt: null, asked: false, hitAt: Infinity });
     });
     this.groups.push(g); this.place(g, 0);
     // Everybody has to fit into the circle at once, also when two walk away from each other.

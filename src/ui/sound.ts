@@ -1186,7 +1186,7 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'missiles-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     // The lock-on simulator. One electronic voice for everything that is not real, and a click when something is known.
     case 'group-in': case 'exam-on': rush(900, 5200, 0, 0.35, 0.1); return [0, 0.06, 0.12, 0.18].forEach((t, i) => tone(520 * 1.26 ** i, 560 * 1.26 ** i, t, 0.12, 'triangle', 0.06));
-    case 'tag-on': case 'tag-spy': tone(760, 1140, 0, 0.07, 'square', 0.07); return tone(1140, 1140, 0.07, 0.06, 'square', 0.05);
+    case 'tag-on': case 'tag-spy': case 'tag-suit': case 'tag-mech': tone(760, 1140, 0, 0.07, 'square', 0.07); return tone(1140, 1140, 0.07, 0.06, 'square', 0.05);
     case 'tag-friend': return [0, 0.13].forEach((t) => tone(311, 294, t, 0.1, 'sawtooth', 0.13));
     case 'tag-off': return tone(880, 520, 0, 0.12, 'triangle', 0.13);
     case 'tag-lost': return [0, 0.09].forEach((t, i) => tone(520 - i * 130, 430 - i * 130, t, 0.09, 'triangle', 0.13));

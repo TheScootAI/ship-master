@@ -53,7 +53,7 @@ export class Proving {
   private herds = new Map<BotKind, Herd>();
   private suits: T.InstancedMesh[]; private cars: T.InstancedMesh[];
   private squad: Person[]; private favorites: Favorites;
-  private boxes: T.Group[]; private signs: { bot: T.Group; mech: T.Group }[] = [];
+  private boxes: T.Group[]; private suited: { diver: T.Group[]; mech: T.Group[] }; private signs: { bot: T.Group; mech: T.Group }[] = [];
   private rockets: T.InstancedMesh; private flames: T.InstancedMesh; private trails: Band[];
   private beams: T.InstancedMesh; private beamInk: T.InstancedBufferAttribute;
   private puffs: T.InstancedMesh; private puffInk: T.InstancedBufferAttribute;
@@ -80,6 +80,7 @@ export class Proving {
     this.squad = [0, 1, 2, 3].map((id) => { const who = caped(id, this.wind, this.gust); who.body.rotation.order = 'YXZ'; scene.add(who.body); return who; });
     this.favorites = new Favorites(this.squad, ...ON_CAPED);
     this.boxes = [this.costume(), this.costume()];
+    this.suited = { diver: [this.playsDiver(), this.playsDiver()], mech: [this.playsMech()] };
     this.signs = [0, 1].map(() => ({ bot: this.sign('NOT A BOT', true), mech: this.sign('I AM A BOT', false) }));
     for (const s of this.signs) scene.add(s.bot, s.mech);
 
@@ -165,6 +166,60 @@ export class Proving {
     return all;
   }
 
+  /** Cardboard boxes in one mesh. What somebody drew on the front comes from the left of the sheet, as `u` and `v` from 0 to 1, and the other sides are bare. */
+  private boxed(parts: { size: [number, number, number]; at: [number, number, number]; tilt?: number; front: [u0: number, v0: number, u1: number, v1: number] | null }[], extra: T.BufferGeometry[], art: T.Material): T.Mesh {
+    const bare = (g: T.BufferGeometry) => { const q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, 0.77 + 0.2 * q.getX(i), 0.04 + 0.9 * q.getY(i)); return g; };
+    const made = parts.map(({ size, at, tilt = 0, front }) => {
+      const g = bare(new T.BoxGeometry(...size)), q = g.attributes.uv; // the last four corners are the side that faces -z
+      if (front) for (let i = 0; i < 4; i++) q.setXY(20 + i, i % 2 ? front[2] : front[0], i < 2 ? front[3] : front[1]);
+      return g.rotateZ(tilt).translate(...at);
+    });
+    const m = new T.Mesh(mergeGeometries([...made, ...extra.map(bare)])!, art); m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+  /** Marker and leftover paint. The sheet is four wide and two high, and what is right of 0.75 stays bare. */
+  private marker(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, ink = '#17120d', wide = 9e9): void {
+    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${size}px "Comic Sans MS", "Arial Black", sans-serif`; g.fillText(text, x, y, wide);
+  }
+  private daub(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, ink: string, seed: number): void { // painted by hand: the ends of the strokes show
+    g.strokeStyle = ink; g.lineCap = 'round'; const n = Math.ceil(h / 9), thick = (h / n) * 1.5; g.lineWidth = thick;
+    for (let i = 0; i < n; i++) { const at = y + ((i + 0.5) / n) * h; g.beginPath(); g.moveTo(x + thick / 2 + 9 * roll(seed + i), at); g.lineTo(x + w - thick / 2 - 9 * roll(seed + i * 1.7), at + 2 * roll(i)); g.stroke(); }
+  }
+  /** A bot that plays a diver: a helmet and armor, both drawn on boxes, and a cape. */
+  private playsDiver(): T.Group {
+    const art = this.card(2, 1, (g, W, H) => {
+      const u = W * 0.375; // the helmet on the left, the armor next to it
+      this.daub(g, 10, 14, u - 20, H - 28, '#23262b', 1); this.daub(g, u * 0.12, H * 0.36, u * 0.76, H * 0.2, '#f0c419', 5); this.daub(g, u * 0.4, H * 0.5, u * 0.2, H * 0.26, '#f0c419', 9);
+      g.strokeStyle = '#8a8f96'; g.lineWidth = 6; for (const x of [0.2, 0.28, 0.72, 0.8]) { g.beginPath(); g.moveTo(u * x, H * 0.68); g.lineTo(u * x, H * 0.86); g.stroke(); }
+      this.daub(g, u + 10, 12, u - 20, H * 0.62, '#23262b', 13); this.daub(g, u + 10, H * 0.68, u - 20, H * 0.1, '#f0c419', 17);
+      ['HELLO', 'FELLOW', 'DIVERS'].forEach((word, i) => this.marker(g, word, u * 1.5, H * (0.13 + i * 0.19), H * 0.19, '#f4ead2', u * 0.78));
+      this.marker(g, 'THIS SIDE UP', u * 1.5, H * 0.89, H * 0.085, '#6b4a26', u * 0.8);
+    });
+    const all = new T.Group(); all.add(this.boxed([{ size: [1.02, 0.94, 0.98], at: [0, 3.2, -0.08], tilt: 0.06, front: [0, 0, 0.375, 1] }, { size: [1.76, 1.42, 1.3], at: [0, 2.02, -0.16], tilt: -0.025, front: [0.375, 0, 0.75, 1] }], [], art));
+    const c = new T.Mesh(cloth(), weave(0xf0b429, this.wind, this.gust)); c.scale.setScalar(2.3); c.position.set(0, 2.78, 0.3); c.castShadow = true; all.add(c);
+    all.visible = false; this.scene.add(all); return all;
+  }
+  /** A hulk that plays our mech: a cab with windows, a box of missiles on one side, and paper rolls for a gun. */
+  private playsMech(): T.Group {
+    const art = this.card(2, 1, (g, W, H) => {
+      const u = W * 0.375, grey = '#7d8180';
+      this.daub(g, 8, 8, u - 16, H - 16, grey, 1); for (const s of [0, 1]) { g.fillStyle = '#1c2630'; g.beginPath(); const x = u * (s ? 0.56 : 0.1); g.moveTo(x, H * 0.12); g.lineTo(x + u * 0.34, H * 0.12); g.lineTo(x + u * (s ? 0.28 : 0.34), H * 0.36); g.lineTo(x + u * (s ? 0 : 0.06), H * 0.36); g.fill(); g.strokeStyle = '#cfe6f2'; g.lineWidth = 5; g.beginPath(); g.moveTo(x + u * 0.12, H * 0.31); g.lineTo(x + u * 0.2, H * 0.17); g.stroke(); }
+      this.marker(g, 'YOUR', u / 2, H * 0.52, H * 0.21, '#17120d', u * 0.76); this.marker(g, 'MECH', u / 2, H * 0.73, H * 0.21, '#17120d', u * 0.76);
+      for (const x of [0.14, 0.86]) { g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(u * x, H * 0.88, H * 0.05, 0, 7); g.fill(); g.strokeStyle = '#17120d'; g.lineWidth = 5; g.stroke(); }
+      this.daub(g, u + 8, 8, u - 16, H - 16, grey, 7); for (let i = 0; i < 12; i++) { g.fillStyle = '#17120d'; g.beginPath(); g.arc(u * (1.2 + 0.3 * (i % 3)), H * (0.14 + 0.24 * Math.floor(i / 3)), H * 0.075, 0, 7); g.fill(); g.fillStyle = '#e01b10'; g.beginPath(); g.arc(u * (1.2 + 0.3 * (i % 3)), H * (0.14 + 0.24 * Math.floor(i / 3)), H * 0.03, 0, 7); g.fill(); }
+    });
+    const rolls = [[-0.13, 0], [0.13, 0], [0, 0.22]].map(([x, y]) => new T.CylinderGeometry(0.125, 0.125, 1.9, 14, 1, false).rotateX(Math.PI / 2).translate(2.0 + x, 3.35 + y, -1.45));
+    const all = new T.Group(); all.add(this.boxed([
+      { size: [2.7, 2.25, 2.1], at: [0, 3.35, -0.12], tilt: 0.02, front: [0, 0, 0.375, 1] }, { size: [1.5, 0.75, 1.3], at: [0.05, 4.8, 0], tilt: -0.05, front: null },
+      { size: [1.15, 1.6, 1.5], at: [-1.98, 4.15, -0.1], tilt: 0.05, front: [0.375, 0, 0.75, 1] }, { size: [0.7, 0.75, 0.9], at: [2.0, 3.42, -0.2], front: null }], rolls, art));
+    all.visible = false; this.scene.add(all); return all;
+  }
+  /** A costume on whoever wears it. It is blown off, and it was the only thing that held them together. */
+  private wear(suit: T.Group, on: T.Matrix4, size: number, dead: number, odd: number): void {
+    const up = dead < 0 ? 0 : 7.5 * dead - 7 * dead * dead, turn = Math.max(0, dead);
+    suit.visible = true; suit.matrixAutoUpdate = false; suit.matrix.copy(on).multiply(new T.Matrix4().compose(new T.Vector3(1.6 * odd * turn, up, 0.8 * turn), new T.Quaternion().setFromEuler(new T.Euler(1.5 * turn, 2.2 * odd * turn, 0.7 * turn)), new T.Vector3(size, size, size))); suit.matrixWorldNeedsUpdate = true;
+  }
+
   resize(w: number, h: number): void {
     this.size = { w, h };
     this.focal = w < h ? Math.max(h / ROOM.h, w / ROOM.w) : h / ROOM.h;
@@ -218,8 +273,8 @@ export class Proving {
   private poseAll(run: SeekRun, t: number, still: boolean): void {
     const { o } = this, right = new T.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion), yaw = Math.atan2(-right.z, right.x);
     for (const h of this.herds.values()) h.n = 0;
-    let suits = 0, cars = 0, boxes = 0, signs = 0, mechSigns = 0, beams = 0; const seen = new Set<number>();
-    for (const b of this.boxes) b.visible = false;
+    let suits = 0, cars = 0, boxes = 0, signs = 0, asDiver = 0, asMech = 0, mechSigns = 0, beams = 0; const seen = new Set<number>();
+    for (const b of [...this.boxes, ...this.suited.diver, ...this.suited.mech]) b.visible = false;
     for (const s of this.signs) s.bot.visible = s.mech.visible = false;
     for (const g of run.groups) {
       if (t < g.bornAt || t > g.doneAt + (g.exam ? 99 : LINGERS)) continue;
@@ -233,7 +288,7 @@ export class Proving {
         if (q.kind === 'diver') { seen.add(q.who); const box = q.fake ? this.boxes[boxes++] : null; this.poseDiver(run, g, q, t, k, dead, y, box, still); }
         else if (q.kind === 'mech') { this.poseSuit(suits++, q, y, k, dead); if (q.fake) this.hang(this.signs[mechSigns++].mech, this.tip(q, y, k, dead), 3.1, -1.55, 1.15); }
         else if (q.kind === 'frv') this.poseCar(cars++, q, y, k, dead);
-        else { const h = this.herds.get(q.kind as BotKind)!; if (h.n < h.body.instanceMatrix.count) this.poseBot(h, q, y, k, dead, t); if (q.fake && dead < 0.05) { const big = q.kind === 'hulk'; this.hang(this.signs[signs++].bot, this.tip(q, y, k, -1), big ? 2.35 : 1.72, big ? -0.98 : -0.72, big ? 1.25 : 0.85, big ? 3.6 : 2.75); } }
+        else { const h = this.herds.get(q.kind as BotKind)!; if (h.n < h.body.instanceMatrix.count) this.poseBot(h, q, y, k, dead, t); if (q.suit) { if (dead < 1.2) { const big = q.kind === 'hulk', suit = big ? this.suited.mech[asMech++] : this.suited.diver[asDiver++]; if (suit) this.wear(suit, this.tip(q, y, k, -1), q.kind === 'berserker' ? 0.88 : 1, dead, q.id % 2 ? 1 : -1); } } else if (q.fake && dead < 0.05) { const big = q.kind === 'hulk'; this.hang(this.signs[signs++].bot, this.tip(q, y, k, -1), big ? 2.35 : 1.72, big ? -0.98 : -0.72, big ? 1.25 : 0.85, big ? 3.6 : 2.75); } }
       }
     }
     this.squad.forEach((w, i) => { w.body.visible = seen.has(i); });
@@ -355,6 +410,6 @@ export class Proving {
     for (const m of all) { m.count = Math.max(1, m.count); m.setMatrixAt(0, o.matrix); m.instanceMatrix.needsUpdate = true; }
     for (const b of this.trails) b.mesh.visible = true;
     this.squad.forEach((w) => { w.body.visible = true; w.body.position.set(0, 0, -30); w.body.scale.setScalar(1); });
-    this.boxes.forEach((b, i) => { this.squad[i].head.parent!.add(b); b.visible = true; }); for (const s of this.signs) for (const g of [s.bot, s.mech]) { g.visible = true; g.matrixAutoUpdate = false; g.matrix.copy(o.matrix); }
+    this.boxes.forEach((b, i) => { this.squad[i].head.parent!.add(b); b.visible = true; }); for (const g of [...this.signs.flatMap((s) => [s.bot, s.mech]), ...this.suited.diver, ...this.suited.mech]) { g.visible = true; g.matrixAutoUpdate = false; g.matrix.copy(o.matrix); }
   }
 }
