@@ -2760,7 +2760,7 @@ for (const [w, h, job] of ['antimateriel', 'apex'].flatMap((job) => [[390, 763, 
   const drag = async (x, y, dx, dy) => { await page.touch('touchStart', [[x, y]]); for (let k = 1; k <= 4; k++) await page.touch('touchMove', [[x + (dx * k) / 4, y + (dy * k) / 4]]); await page.touch('touchEnd', []); await frames(); };
   const press = async () => { const s = await state(); await page.touch('touchStart', [[s.x, s.wheels]]); await page.touch('touchEnd', []); await frames(); };
   const wind = async () => { const s = await state(), at = (k) => [s.x + 34 * Math.sin(k * 0.7), s.wheels - 34 * Math.cos(k * 0.7)]; await page.touch('touchStart', [at(0)]); for (let k = 1; k < 30; k++) await page.touch('touchMove', [at(k)]); await page.touch('touchEnd', []); await frames(); assert.ok((await state()).cocked, 'circling the button winds it up'); };
-  const aim = async () => { for (let k = 0; k < 3; k++) { const s = await state(); if (Math.hypot(s.mark.x, s.mark.y) < 0.6) break; await drag(s.x, s.y, -s.mark.x * s.click, s.mark.y * s.click); } };
+  const aim = async (x = 0, y = 0) => { for (let k = 0; k < 3; k++) { const s = await state(); if (Math.hypot(s.mark.x - x, s.mark.y - y) < 0.6) break; await drag(s.x, s.y, (x - s.mark.x) * s.click, (s.mark.y - y) * s.click); } };
   await go('up');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.zeroing')).opacity === '1', null, { timeout: 60000 }); await frames();
   let q0, s = await state(); assert.match(s.hint, apex ? /Wind it up/ : /Drag to aim|Fire/); assert.equal(s.far, 50); await shot('start');
@@ -2778,8 +2778,9 @@ for (const [w, h, job] of ['antimateriel', 'apex'].flatMap((job) => [[390, 763, 
   if (!apex) { await go('long'); q0 = await state(); assert.match(q0.hint, /where it hit/); await shot('vanished'); } // the rest is from memory
   // One wheel for up and down, the other one for left and right, and neither does the other's work.
   await drag(s.x - s.middle - 34, s.wheels, 0, (s.mark.y - s.hole.y) * s.click); let q = await state(); assert.equal(q.cross.x, s.cross.x); assert.ok(Math.abs(q.mark.y - s.hole.y) <= 0.8, 'the left wheel'); await shot('wheel');
-  await drag(s.x + s.middle + 34, s.wheels, (s.hole.x - s.mark.x) * s.click, 0); q = await state(); assert.ok(q.wrong < 1, `the scope is dialed in: ${q.wrong}`); assert.match(q.hint, /Now aim|Wind|When it fits/); await shot('dialed');
-  if (apex) await wind(); await go('soon'); await aim(); await go('soon'); await aim(); await press(); await go('hit'); s = await state(); assert.equal(s.dialed, 1, 'the second one is in the middle'); await shot('hit'); await go('next'); await shot('far');
+  const short = apex ? 0 : 2 * Math.sign(s.hole.x - s.mark.x); // the Anti-Materiel Rifle is left two clicks out: with the cross on the red, that is a hit and not luck
+  await drag(s.x + s.middle + 34, s.wheels, (s.hole.x - s.mark.x - short) * s.click, 0); q = await state(); assert.ok(Math.abs(q.wrong - Math.abs(short)) < 1, `the scope is dialed in: ${q.wrong}`); assert.match(q.hint, /Now aim|Wind|When it fits/); await shot('dialed');
+  if (apex) await wind(); await go('soon'); await aim(-short / 2); await go('soon'); await aim(-short / 2); await press(); await go('hit'); s = await state(); assert.equal(s.dialed, 1, 'the second one is a hit'); await shot('hit'); await go('next'); await shot('far');
   s = await state(); assert.equal(s.far, 100);
   await page.evaluate(() => { window.help = true; }); await go('last'); await shot('last'); await go('called'); await shot('away'); await go('told'); await page.waitForSelector('.zeroing .verdict', { timeout: 60000 }); await shot('end');
   const verdict = await page.locator('.zeroing .verdict').innerText();

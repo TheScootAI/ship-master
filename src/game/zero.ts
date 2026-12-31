@@ -78,6 +78,8 @@ export class ZeroRun {
   used = 0;
   /** Arrow keys that are held: they aim, or turn the wheels. */
   push: Point = { x: 0, y: 0 }; wheels = false;
+  /** Where the cross was when this distance began. */
+  private began: Point = { x: 0, y: 0 };
   private rest: Point | null = null; private free = 1; private home = false; private slid = 0;
   private nextAt = Infinity;
   private events: ZeroEvent[] = [];
@@ -127,6 +129,8 @@ export class ZeroRun {
   get ready(): boolean { return this.open && this.cocked && !this.reloading && this.left > 0 && this.time >= (this.last?.at ?? -9) + COOLS; }
   /** How far the cross still is from where bullets go. */
   get wrong(): number { const c = this.cross; return Math.hypot(this.off.x - c.x, this.off.y - c.y); }
+  /** Somebody has turned the wheels at this distance. */
+  get turned(): boolean { return this.cross.x !== this.began.x || this.cross.y !== this.began.y; }
   /** The rifle still lies the way it lay for the last shot. */
   get rests(): boolean { return !!this.rest && Math.hypot(this.look.x - this.rest.x, this.look.y - this.rest.y) < 0.3; }
   get dialed(): number { return this.clearedAt.length; }
@@ -179,8 +183,8 @@ export class ZeroRun {
   }
   private strikes(p: Point, cross: Point): Struck {
     const { steel, shield, props } = this.place, { bull } = this.rules;
-    // A hit does not count when they aimed beside the bull to make up for the scope.
-    if (Math.hypot(p.x, p.y) <= bull) return this.wrong <= bull && Math.hypot(cross.x, cross.y) <= bull * 2 ? 'bull' : 'fluke';
+    // It counts when the cross was on the red (half a click over its edge is fine), even if the wheels are a click or two out: nobody can see that. It is only luck when they aimed beside it, or never touched the wheels.
+    if (Math.hypot(p.x, p.y) <= bull) return this.turned && Math.hypot(cross.x, cross.y) <= bull + 0.5 ? 'bull' : 'fluke';
     const prop = props.find((q) => !this.isBroken(q.kind) && inside(p, q));
     if (prop) return prop.kind;
     if (inside(p, shield)) return 'shield';
@@ -203,7 +207,7 @@ export class ZeroRun {
     if (this.left === 0 && this.phase === 'aim' && !this.reloading && s && s.landed && t > s.lands + 0.5) { this.reloadAt = t; this.events.push('amr-reload'); }
     if (this.phase === 'next') {
       if (passed(this.nextAt + SWINGS)) {
-        this.station++; this.rest = null; this.home = false; this.free = 1; this.off = this.stray(); this.look = this.away(); this.left = ROUNDS[this.rifle]; this.reloadAt = -9; this.events.push('range-next');
+        this.station++; this.rest = null; this.home = false; this.free = 1; this.began = this.cross; this.off = this.stray(); this.look = this.away(); this.left = ROUNDS[this.rifle]; this.reloadAt = -9; this.events.push('range-next');
       }
       if (t >= this.nextAt + NEXT) this.phase = 'aim';
     }
