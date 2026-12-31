@@ -5,8 +5,8 @@ import { embossed } from './contact';
 
 // Whole rooms in one draw call: every piece brings its own color, shine and pattern along in its corners.
 
-export type Tile = 'plain' | 'floor' | 'grate' | 'wall' | 'ribs' | 'tread' | 'hazard' | 'cloth' | 'snow';
-const TILES: Tile[] = ['plain', 'floor', 'grate', 'wall', 'ribs', 'tread', 'hazard', 'cloth', 'snow'];
+export type Tile = 'plain' | 'floor' | 'grate' | 'wall' | 'ribs' | 'tread' | 'hazard' | 'cloth' | 'snow' | 'city';
+const TILES: Tile[] = ['plain', 'floor', 'grate', 'wall', 'ribs', 'tread', 'hazard', 'cloth', 'snow', 'city'];
 export interface Coat { hex: number; rough?: number; metal?: number; /** How brightly it shines by itself. */ glow?: number; tile?: Tile; /** How big the pattern is, 1 for two meters. */ scale?: number; /** How far the paint is rubbed off its edges. */ worn?: number }
 /** How many meters one pattern covers. */
 const COVERS = 2, N = 512;
@@ -52,6 +52,12 @@ function patterns(): T.DataArrayTexture {
       for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${r.next() > 0.5 ? 150 : 60},150,0,.6)`; g.fillRect(r.next() * N, r.next() * N, 1 + r.next() * 9, 1 + r.next() * 5); }
     } else if (tile === 'cloth') {
       for (let y = 0; y < N; y += 4) for (let x = 0; x < N; x += 4) { const v = 112 + r.next() * 26 + ((x + y) % 8 ? 0 : 14); g.fillStyle = ink(v, 235); g.fillRect(x, y, 4, 4); }
+    }
+    if (tile === 'city') { // camouflage for streets: round patches in three grays, some of them run together
+      for (const [n, v, big] of [[26, 78, 0.9], [22, 52, 0.8], [18, 146, 0.65]]) for (let i = 0; i < n; i++) {
+        let x = r.next() * N, y = r.next() * N; g.fillStyle = ink(v, 235);
+        for (let k = 0; k < 5; k++) { const d = (17 + r.next() * 19) * big, a = r.next() * 6.28; for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.beginPath(); g.ellipse(x + dx, y + dy, d * 1.25, d * 0.85, a, 0, 6.29); g.fill(); } x += Math.cos(a) * d * 1.2; y += Math.sin(a) * d * 0.9; }
+      }
     }
     if (tile === 'snow') { // camouflage for the cold: gray and dark streaks on white cloth, all leaning the same way
       for (const [n, v, big] of [[30, 84, 1], [17, 58, 0.85], [16, 128, 0.6]]) for (let i = 0; i < n; i++) {

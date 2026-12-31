@@ -7,7 +7,7 @@ import { reflections } from './contact';
 import { churn, noise } from './daylight';
 import { smooth } from './planet';
 import { DIVERS } from './skies';
-import { kodiak, kodiakChest, shawl } from './trooper';
+import { SUITS, chestOf, helmetOf, shawl } from './wardrobe';
 
 /** Capes, in the order of the squad. */
 const CAPES = [...DIVERS, 0xe08a2c, 0xe35fa0];
@@ -51,10 +51,10 @@ function bust(color: number): Bust {
   body.add(head);
   return { body, head, brows, level: 0.052 };
 }
-/** Axeboy wears the Kodiak, all of it. The helmet's peak does not move, so what tells you how it is going is two lids under it, over the red. */
-function axeboy(color: number): Bust {
-  const body = new T.Group(), head = new T.Group(), one: Bust = { body, head, brows: [], level: 0.03 }, top = kodiak(), chest = new T.Group();
-  chest.add(kodiakChest(true), shawl(color)); chest.rotation.y = Math.PI; chest.scale.setScalar(1.038); chest.position.y = -0.655; body.add(chest, head);
+/** Somebody with an outfit of their own, all of it. Nothing on such a helmet moves, so what tells you how it is going is two lids over the glass. */
+function dressed(name: string, color: number): Bust {
+  const body = new T.Group(), head = new T.Group(), one: Bust = { body, head, brows: [], level: 0.03 }, top = helmetOf(name), chest = new T.Group();
+  chest.add(chestOf(name, true), shawl(color)); chest.rotation.y = Math.PI; chest.scale.setScalar(1.038); chest.position.y = -0.655; body.add(chest, head);
   top.rotation.y = Math.PI; top.scale.setScalar(1.1); top.position.y = -0.175; head.add(top);
   one.brows = [-1, 1].map((s) => { const b = new T.Group(), lid = new T.Mesh(new RoundedBoxGeometry(0.1, 0.03, 0.012, 2, 0.004), dark); lid.position.x = s * 0.048; b.add(lid); b.position.set(s * 0.002, 0.03, -0.147); b.rotation.y = -s * 0.3; head.add(b); return b; });
   return one;
@@ -66,7 +66,7 @@ export class Caller {
   readonly camera = new T.PerspectiveCamera(37, 0.86, 0.05, 20);
   /** 0 to 1 for how far the picture has opened. */
   open = 0;
-  private divers = CAPES.map((c, i) => (SQUAD[i] === 'Axeboy' ? axeboy(c) : bust(c)));
+  private divers = CAPES.map((c, i) => (SUITS[SQUAD[i]] ? dressed(SQUAD[i], c) : bust(c)));
   private flash = new T.PointLight(0xffa040, 0, 9, 1.2);
   private bang = uniform(0);
 
