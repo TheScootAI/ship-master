@@ -41,6 +41,8 @@ export const RISES = 0.95, OUT = 1.5, OPENS = 2.6;
 export const PANELS = 4, GRENADES = 60;
 /** How much of the screen's width it takes to push each panel in. The spring gets harder and harder. */
 const STIFF = [0.3, 0.4, 0.52, 0.66];
+/** Lift the finger for the next swipe and the spring waits this long, then takes the panel back this fast (panels a second). Any quicker, and short or unhurried swipes never got the last panels in. */
+const LIFTS = 0.25, GIVES = 1.2;
 /** And to keep one shut. */
 const HOLD = 0.12;
 const LATE = 0.6; // from here on it counts as the very last moment
@@ -154,7 +156,7 @@ export class FoldRun {
     if (passed(OUT)) this.events.push('wall-out');
     if (this.phase !== 'done') {
       this.wings.forEach((w, i) => {
-        if (t > w.pushedAt + 0.1) w.push = Math.max(0, w.push - dt * 2.6);
+        if (t > w.pushedAt + LIFTS) w.push = Math.max(0, w.push - dt * GIVES);
         const other = this.wings[1 - i];
         if (passed(w.shakesAt)) {
           if (!this.rules.both && this.shaking(other) > 0) w.shakesAt = other.shakesAt + this.rules.warns + 0.9; else { w.hold = 0; this.events.push('wing-shakes'); }
@@ -184,7 +186,7 @@ export class FoldRun {
 
   private quiet(w: Wing, times: number): void {
     const [a, b] = this.rules.quiet;
-    w.shakesAt = this.time + (a + (b - a) * this.rng.next()) * times * (this.phase === 'fold' ? 0.9 : 1.15 - (0.4 * this.loaded) / GRENADES); // the more ammunition, the more it creaks
+    w.shakesAt = this.time + (a + (b - a) * this.rng.next()) * times * (this.phase === 'fold' ? 1.1 : 1.15 - (0.4 * this.loaded) / GRENADES); // the more ammunition, the more it creaks
     if (w.clicks < 2) w.shakesAt = Infinity; // one panel has no strength
   }
   private boing(w: Wing): void {

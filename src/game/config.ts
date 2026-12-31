@@ -565,7 +565,7 @@ export const SPIN: Record<DifficultyId, { seconds: number; speed: [number, numbe
 export const FOLD: Record<DifficultyId, { seconds: number; quiet: [number, number]; warns: number; loses: number; calmer: number; nudge: number; both: boolean }> = {
   recruit: { seconds: Infinity, quiet: [4.5, 6.5], warns: 2.2, loses: 1, calmer: 2, nudge: 0.5, both: false },
   standard: { seconds: 34, quiet: [2.8, 4.4], warns: 1.35, loses: 2, calmer: 1.9, nudge: 0.9, both: false },
-  veteran: { seconds: 29, quiet: [2, 3.3], warns: 1.05, loses: 3, calmer: 1.8, nudge: 0.9, both: true },
+  veteran: { seconds: 29, quiet: [2, 3.3], warns: 1.05, loses: 2, calmer: 1.8, nudge: 0.9, both: true },
 };
 
 /**
