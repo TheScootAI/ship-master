@@ -29,7 +29,7 @@ const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A player who has been at it for a while: every mission level open, and everything bought. */
-const VETERAN = { slips: 0, mission: 10, open: 10, owned: data.map((s) => s.id) };
+const VETERAN = { slips: 0, mission: 10, open: 10, owned: data.map((s) => s.id).filter((id) => id !== 'hellbomb') };
 const LEVELS = { Recruit: 1, Standard: 5, Veteran: 9 }; // a mission level at each pace
 
 async function open(w, h, touch = true, chrome = browser, level = null, saved = VETERAN) {
@@ -38,7 +38,7 @@ async function open(w, h, touch = true, chrome = browser, level = null, saved = 
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(t, (e) => { if (window.deaf && e.isTrusted) e.stopImmediatePropagation(); }, true);
   });
   await ctx.addInitScript(([l, saved]) => { // the first time only, so that what the game writes down stays
-    if (!localStorage.getItem('ship-master')) localStorage.setItem('ship-master', JSON.stringify({ ...saved, ...(l && { level: l }) })); // and the pace of the Codes screen
+    if (!localStorage.getItem('ship-master')) localStorage.setItem('ship-master', JSON.stringify({ luck: 0.9, ...saved, ...(l && { level: l }) })); // and the pace of the Codes screen
   }, [level, saved]);
   const page = await ctx.newPage();
   page.setDefaultTimeout(run3d ? 60000 : 4000); // drawing in 3D without a graphics chip can hold the page up
@@ -2816,7 +2816,7 @@ for (const level of ['Recruit', 'Standard', 'Veteran'].filter(() => run('shifts'
   const page = await open(390, 763, true, plain, null, { slips: 0, mission: LEVELS[level], open: LEVELS[level], owned: ['laser', 'eat'] });
   await page.begin(level);
   await page.waitForSelector('.mission');
-  assert.equal(await page.locator('.tile').count(), 6, 'the rack has more in it than the ship');
+  assert.equal(await page.locator('.tile').count(), level === 'Recruit' ? 6 : 7, 'the rack has more in it than the ship'); // the Hellbomb comes with level 2
   let calls = 0, asked, missing;
   for (; calls < 30 && !(await page.locator('.debrief').count()); calls++) {
     await page.waitForFunction(() => document.querySelector('.debrief') || (!document.querySelector('.crashed') && document.querySelector('.arrows') && !window.shift.homeward) || window.shift.pickup, null, { timeout: 30000 });
@@ -2972,10 +2972,13 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('loan') && (!p
   assert.match(await page.locator('.sheet .loan').innerText(), /Free for one mission\s*M-102 Gunner FRV/);
   assert.deepEqual(await cut('.sheet .card, .loan, .loan span, .aside button, .begin'), []);
   await page.screenshot({ path: `${name}-menu.png` });
-  for (const [mission, id, then] of [[2, 'frv', /Incinerator FRV/], [3, 'incinerator', /Orbital Laser/], [4, 'laser', /free try is over\s*Buy your own from level 6/]]) {
+  for (let [mission, id, then] of [[2, 'frv', /Incinerator FRV/], [3, 'incinerator', /Orbital Laser/], [4, 'laser', /Free for one mission/], [5, null, /free try is over\s*Buy your own (from level \d+|for [\d,]+ slips)/]]) {
+    if (mission > 3) await page.evaluate((r) => { Math.random = () => r; }, mission === 4 ? 0.2 : 0.9); // after the fourth they are lucky, after the fifth they are not
+    id ??= await page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')).luck < 0.5 && 'bonus');
     if (mission === 2) await page.locator('.begin').tap();
     else { await page.locator('.debrief .on').tap(); await page.locator('.launch button').tap(); }
-    await page.waitForFunction((id) => document.querySelector('.arrows') && window.shift.mission.loan === id && !window.shift.mission.progress && !document.querySelector('.launch'), id, { timeout: 20000 });
+    await page.waitForFunction((id) => document.querySelector('.arrows') && (id === 'bonus' ? !['laser', undefined].includes(window.shift.mission.loan) : window.shift.mission.loan === id) && !window.shift.mission.progress && !document.querySelector('.launch'), id, { timeout: 20000 });
+    if (id === 'bonus') id = await page.evaluate(() => window.shift.mission.loan);
     assert.equal(await page.locator('.tile .new').filter({ hasText: 'Free' }).count(), 1); assert.equal(await page.locator(`[data-id=${id}] .new`).innerText(), 'Free');
     const asked = [];
     if (mission === 2) { await page.reload(); await page.waitForSelector('#ftl.ready', { timeout: 30000 }); await page.locator('#ftl-go').tap(); await page.locator('.sheet.paused .go').tap({ timeout: 20000 }); await page.waitForSelector('main:not(:has(.sheet)) .arrows'); } // before they have asked for it
@@ -2986,7 +2989,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('loan') && (!p
       const now = await page.evaluate(() => window.shift.active.stratagemId); asked.push(now);
       await page.evaluate((i) => { document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }); }, now); await wait(160);
       if (now === id) {
-        if (id !== 'laser') assert.equal(await page.locator('.chip .who').innerText(), 'Ballgame68'); // he loves the horn
+        if (mission < 4) assert.equal(await page.locator('.chip .who').innerText(), 'Ballgame68'); // he loves the horn
         for (const a of await page.code()) await page.locator(`.key.${a}`).tap();
         assert.match(await page.locator('.decoded span').innerText(), /A free try\./); assert.deepEqual(await cut('.decoded span, .decoded strong'), []);
         await page.screenshot({ path: `${name}-${id}.png` });
@@ -3004,7 +3007,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('loan') && (!p
   assert.equal(await page.locator('[data-id=frv], [data-id=incinerator], [data-id=laser]').count(), 0, 'a loan stays on the rack');
   assert.deepEqual((await page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')))).owned, ['eat']);
   assert.deepEqual(page.errors, []);
-  console.log(`ok  loan ${w}x${h}: two FRVs and the laser, each free for one mission, asked for once, and gone after it`);
+  console.log(`ok  loan ${w}x${h}: two FRVs, the laser and then a bonus, each free for one mission, asked for once, and gone after it`);
   await page.context().close();
 }
 
@@ -3052,12 +3055,12 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   await page.locator('.shop .go').tap();
   await page.locator('.begin').tap();
   await page.waitForSelector('main:not(:has(.sheet)) .arrows');
-  assert.equal(await page.locator('.tile').count(), 6); // with Eagle Rearm
+  assert.equal(await page.locator('.tile').count(), 7); // with Eagle Rearm and the Hellbomb
   assert.equal(same(await page.code()).id, 'cluster', 'they do not want the new one first');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.tile:has(.new)')].map((t) => t.dataset.id)), ['cluster'], 'the new one is not marked');
   await page.reload(); await page.jump().catch(() => {}); // straight back into the mission
   assert.deepEqual((await kept()).owned, ['cluster']);
-  assert.equal(await page.locator('.tile').count(), 6, 'the rack forgot what is in it');
+  assert.equal(await page.locator('.tile').count(), 7, 'the rack forgot what is in it');
   assert.deepEqual(page.errors, []);
   console.log(`ok  shop ${w}x${h}: bought one for ${price}, and it came along`);
   await page.context().close();
@@ -3066,10 +3069,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
 // 3n. A page that dies in the middle of a mini-game: the mission goes on, and nobody asks for the same thing again, not even with the last thing on the rack. What was new or free still is.
 // Without the drawing, which takes minutes here: the mini-game is on all the same, there is only nothing to see.
 for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('again'))) {
-  const page = await open(w, h, true, plain, null, { slips: 0, mission: 2, open: 2, owned: ['eat'], unused: ['eat'], done: 1 }); // with a free try, six things in all
+  const page = await open(w, h, true, plain, null, { slips: 0, mission: 2, open: 2, owned: ['eat'], unused: ['eat'], done: 1 }); // with a free try and the Hellbomb, seven things in all
   await page.locator('.begin').tap(); await page.waitForSelector('main:not(:has(.sheet)) .arrows');
   const asked = [], kept = () => page.evaluate(() => { const { unused, tried } = JSON.parse(localStorage.getItem('ship-master')); return { unused, tried }; });
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     const now = await page.evaluate(() => window.shift.active.stratagemId); asked.push(now);
     assert.equal(await page.evaluate(() => !!window.shift.mission.down), now === 'reinforce', 'somebody is down when it is the turn of a Reinforce, and only then');
     await page.evaluate((i) => { document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }); }, now); await wait(200);
@@ -3078,10 +3081,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(() => run('again'))) {
     await page.waitForFunction(() => window.shift.away); await wait(500);
     await page.reload(); await page.waitForSelector('#ftl.ready', { timeout: 60000 }); await page.locator('#ftl-go').tap();
     await page.locator('.sheet.paused .go').tap({ timeout: 30000 });
-    if (i < 5) await page.waitForSelector('main:not(:has(.sheet)) .arrows');
+    if (i < 6) await page.waitForSelector('main:not(:has(.sheet)) .arrows');
     assert.deepEqual(await kept(), { unused: ['eat'], tried: [] }, 'it is not new or free any more, but nobody ever had it');
   }
-  assert.equal(asked[0], 'eat'); assert.deepEqual([...asked].sort(), ['eat', 'frv', 'machinegun', 'precision', 'reinforce', 'resupply'], 'asked twice for the same thing');
+  assert.equal(asked[0], 'eat'); assert.deepEqual([...asked].sort(), ['eat', 'frv', 'hellbomb', 'machinegun', 'precision', 'reinforce', 'resupply'], 'asked twice for the same thing');
   await page.waitForFunction(() => window.shift.homeward && window.shift.pickup, null, { timeout: 60000 }); // that was all there is, so they want to go home
   assert.deepEqual(page.errors, []);
   console.log(`ok  again ${w}x${h}: ${asked.join(', ')}, each asked for once, with the page starting over in every one`);
