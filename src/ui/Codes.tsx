@@ -20,6 +20,7 @@ import { folded } from './fold';
 import { thrown } from './fling';
 import { bounced } from './catch';
 import { poured as crammed } from './cram';
+import { pumped } from './pump';
 import { filled } from './feed';
 import { canned } from './stow';
 import { tallyOf } from './stash';
@@ -58,6 +59,7 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastFling) return thrown(g.lastFling);
   if (g.lastSheet) return bounced(g.lastSheet);
   if (g.lastCram) return crammed(g.lastCram);
+  if (g.lastPump) return pumped(g.lastPump);
   if (g.lastFeed) return filled(g.lastFeed);
   if (g.lastStow) return canned(g.lastStow);
   if (g.lastStink) return [`${g.lastStink.into === 'canisters' ? `${g.lastStink.packed} of ${g.lastStink.cans} canisters, ` : ''}${g.lastStink.lasts} of ${g.lastStink.full} s of gas`, `${g.lastStink.knocks ? `, hit ${g.lastStink.knocks === 1 ? 'once' : `${g.lastStink.knocks} times`}` : ''}${g.lastStink.fouled ? ', and the room had to be aired' : ''}`];

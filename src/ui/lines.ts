@@ -159,6 +159,7 @@ export const LINES = {
     battlement: ['Grenadier Battlement. It opens in three seconds. Nobody has written down how it closes.'],
     battlementin: ['Battlement stored. If it knocks, do not answer.'], battlementcrushed: ['Battlement folded by the shaft. The shaft does not get tired.'],
     mortar: ['Mortar sentry. The shell lift is broken. Please use gravity.'], emsmortar: ['EMS mortar sentry. The shells will only stop your heart for a moment.'], gasmortar: ['Gas mortar sentry. The gas masks are in the lift. The lift is broken.'], sheetfull: ['Mortar loaded. The sheet needs washing.'], sheethalf: ['Mortar partly loaded. Please do not step on the rest.'],
+    cremator: ['Cremator. The general is on his way, and he is smoking. Please hurry.'],
     sterilizer: ['Sterilizer. It runs on canisters. The canisters run on Stinky.'], cansfull: ['Four canisters full. Please do not shake Stinky for more.'], canshalf: ['Canisters sent. Some of them are only slightly rude.'], cansnone: ['Four canisters of fresh air. The robots will be refreshed.'],
     airburstlauncher: ['Airburst Rocket Launcher. Twenty-five grenades per missile. Please leave the pins in.'], cramfull: ['Six missiles, one hundred and fifty grenades. All fingers accounted for.'], cramhalf: ['Missiles sent. Some of them are mostly air.'], beltlauncher: ['Belt-fed grenade launcher. For Almo. Again.'], maxigun: ['Maxigun. One thousand rounds. They last forty seconds.'], stalwart: ['Stalwart. Two hundred and fifty rounds to a can. Please fold neatly.'], heavygun: ['Heavy machine gun. The belt weighs more than the crewman.'], canned: ['Three full cans. Folded to regulation.'], uncanned: ['Gun sent. Most of the belt is still upstairs.'],
     guarddog: ['Guard Dog. It must be trained before it may have a gun. It already has the gun.'], rover: ['Rover. It is house-trained. The laser is not.'], hotdog: ['Hot Dog. Please keep it away from the curtains.'],
@@ -224,6 +225,12 @@ export const LINES = {
     sheetgas: ['Left! No, my other left!', 'Why are there two of you? One was enough.', 'I feel fine! Which one of us is me?'],
     sheetjunk: ['Did we just load that? Close the lid. Nobody saw it.'],
     sheetchief: ['Careful up there, chief. Chief?'], sheetsaved: ['Good as new, chief!'], sheetsplat: ['We were only told to catch the shells.'],
+    pumpfoam: ['Whoa! Too much head on that one!', 'It\'s on my boots! It\'s in my boots!'],
+    pumpburp: ['Do you hear that? The tank had beans for lunch.'],
+    pumpclose: ['I can smell the cigar!', 'He\'s coming! Look busy! No, be busy!'],
+    pumpfull: ['One full! Now the other one!'],
+    pumpsalute: ['General on deck!'],
+    pumpphew: ['He put his ash on the tank. On the tank!', 'I think my heart stopped. Sir, thank you, sir.'],
     cramgo: ['Three more! My arms are getting longer.', 'Hug the next one. Gently. It can explode.'],
     crampin: ['Pin! That one has no pin!', 'Why is that one blinking?', 'Who keeps pulling the pins?!'],
     cramslip: ['Who put grenades on the floor?!', 'I\'m fine! I stepped on a bomb, but I\'m fine!'],
@@ -273,6 +280,12 @@ export const LINES = {
     seesmoke: ['That is just a cloud. Just a cloud!'], seesheep: ['That cloud has legs.'], seesoup: ['That cloud is in a bowl. I was hungry that year.'], seepopcorn: ['That cloud smells like butter.'], seelaundry: ['That cloud has a sock in it.'], seeparty: ['That cloud has confetti in it.'], seecandy: ['A cloud on a stick. Is that smoke?'], seebare: ['The label is gone. Give it a shake!'],
     boomsheep: ['Beatrice! There you are!'], boomsoup: ['Tomato. A very old tomato.'], boompopcorn: ['So that\'s where movie night went.'], boomlaundry: ['My good socks!'], boomparty: ['That was for my retirement party.'], boomcandy: ['It\'s in my beard. It\'s pink.'],
     right: ['It\'s in! Real smoke! I can\'t do it. My hands are shaking. You press it!'], away: ['Go, my smoke! Go!'], wrongaway: ['That was not smoke. Nobody say anything.'], notime: ['No time! Any of them will do!'], noticed: ['They noticed! They actually noticed it!'],
+  },
+  brasch: {
+    walk: ['I put out my first fire with another fire!', 'Is that fuel I smell? Good!', 'In my day, we carried the fire in our pockets!', 'I quit smoking once. Worst minute of my life!'],
+    clean: ['Full to the brim. Just how I like my coffee.', 'No smoking? This is not smoking. This is breathing.'],
+    floor: ['Somebody warmed up the floor for me. Thoughtful.'],
+    tanks: ['Now that is a proper light. Carry on!'],
   },
   eagle: {
     order: ['Eagle One here. Point me at something ugly.', 'Copy, Ship Master. Engines are already hot!', 'Eagle One! Freedom has wings, and they\'re mine!', 'Democracy called. I\'m on my way!', 'Eagle One, loaded with liberty!'],
@@ -328,4 +341,4 @@ export const LINES = {
 export type Cast = keyof typeof LINES;
 /** Which recordings belong to which diver. */
 export const CAST: Record<string, keyof typeof DIVERS> = { Axeboy: 'axeboy', Almo: 'almo', UncleBob: 'unclebob', Ballgame68: 'ballgame', 'Firo-Argent': 'firo', Fibi: 'fibi' };
-export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Argent', fibi: 'Fibi', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1', frank: 'Pelican-1', gary: 'Gary' };
+export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Argent', fibi: 'Fibi', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1', frank: 'Pelican-1', gary: 'Gary', brasch: 'General Brasch' };
