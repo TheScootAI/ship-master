@@ -526,7 +526,6 @@ export function App() {
     if (planned.current?.key !== key) planned.current = { key, game: newGame(paceOf(saved.mission), all) };
     return planned.current.game;
   };
-  const soon = trip === 'done' && sheet === 'start' ? plan().upNext : sheet === 'debrief' && !game.debrief ? game.upNext : trip === 'done' && recovered && !game.away ? game.upNext : null;
   const begin = () => {
     practice.current = false; waiting.current = null;
     const g = plan();
@@ -597,7 +596,7 @@ export function App() {
 
   return (
     <main className={`console${running ? '' : ' covered'}${lesson ? ` learning learn-${lesson}` : ''}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.cram ? ' cramming-on' : ''}${game.feed ? ' feeding-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
-      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || !!game.pickup || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} soon={soon} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
+      <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || !!game.pickup || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
         <h1>Ship Master</h1>
