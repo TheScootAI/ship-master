@@ -61,6 +61,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026, after more races: "the first wall leaves way to little space to make it through.  Make sure there is plenty of room to get around things.  Also a circle appeared in a spot i could not get to." So every gap is at least two meters for the middle of the drone, or most of a small room, and a hoop behind a wall is in line with the gap.
 - Dec 31, 2026: Resupply: "When doing the resupply and things fall on the floor, why would i touch them?" Then: "Drop the tapping". So what falls out stays on the floor as the joke, and nobody is asked to touch it.
 - Dec 31, 2026: "Dress unclebob up in this armor" (the RS-89 Shadow Paragon). The same way as Axeboy's: the whole set, everywhere.
+- Dec 31, 2026: One True Flag: "I thought i was moving the fabric but it was moving for me.   I should have to move it side to side". So the machine weaves off the line by itself, and only the player's hand keeps it on (`weave` in `SEW`): never let the cloth follow the line alone. And: "Add a salute button at the end like when we salute the helldivers on their return." So the flag hangs there until it is saluted.
 
 ## Commands
 

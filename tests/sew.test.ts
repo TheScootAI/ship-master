@@ -25,12 +25,12 @@ describe('sewing the One True Flag', () => {
       expect(r.result).toMatchObject({ pieces: 4, total: 4, snapped: 0 }); expect(r.late).toBe(false);
       expect(r.result.straight).toBeGreaterThan(0.8); expect(r.result.score).toBeGreaterThan(0.75); expect(r.result.score).toBeLessThanOrEqual(1);
       expect(count(seen, 'seam-done')).toBe(4); expect(count(seen, 'patch-on')).toBe(3); expect(count(seen, 'sew-pin')).toBe(r.rules.pins); expect(count(seen, 'sew-stitch')).toBe(r.stitches.length); expect(r.stitches.length).toBeLessThan(340);
-      expect(seen.filter((e) => ['flag-up', 'sew-told', 'flag-away'].includes(e))).toEqual(['flag-up', 'sew-told', 'flag-away']);
+      expect(seen.filter((e) => ['flag-up', 'flag-ready', 'flag-salute', 'sew-told', 'flag-away'].includes(e))).toEqual(['flag-up', 'flag-ready', 'flag-salute', 'sew-told', 'flag-away']);
     }
   });
   it.each(LEVELS)('%s: careful is worth more than rough, and rough more than not steering at all', (level) => {
-    const mean = (...how: number[]) => SEEDS.reduce((n, s) => n + play(level, s, ...how).r.result.score, 0) / SEEDS.length, straight = () => { let n = 0; for (const s of SEEDS) { const r = new SewRun(level, s, 'Almo'); until(r, () => r.over || r.time > 60, () => { r.hold(true); r.pull(r.nextPin); }); n += r.result.score; } return n / SEEDS.length; };
-    const good = mean(), rough = mean(0.25, 0.02), none = straight(); expect(good).toBeGreaterThan(rough); expect(rough).toBeGreaterThan(none); expect(none).toBeLessThan(level === 'recruit' ? 0.75 : 0.5);
+    const mean = (...how: number[]) => SEEDS.reduce((n, s) => n + play(level, s, ...how).r.result.score, 0) / SEEDS.length, straight = () => { let n = 0; for (const s of SEEDS) { const r = new SewRun(level, s, 'Almo'); until(r, () => r.over || r.time > 60, () => { r.hold(true); r.pull(r.nextPin); r.salute(); }); n += r.result.score; } return n / SEEDS.length; };
+    const good = mean(), rough = mean(0.25, 0.02, 0.22, 0.6), none = straight(); expect(good).toBeGreaterThan(rough); expect(rough).toBeGreaterThan(none); expect(rough).toBeGreaterThan(0.5); expect(none).toBeLessThan(0.52);
   });
   it('is the same run with the same seed and the same hands', () => { const a = play('veteran', 9).r, b = play('veteran', 9).r; expect(a.result).toEqual(b.result); expect(a.time).toBe(b.time); });
   it('runs only while it is held, faster and faster, and brakes when it is let go', () => {
@@ -41,8 +41,16 @@ describe('sewing the One True Flag', () => {
   it('the cloth goes where the finger goes: to the right, and the needle is further left on it', () => {
     const r = new SewRun('standard', 1, 'Almo'); until(r, () => r.open); r.slide(0.03); for (let i = 0; i < 30; i++) r.step(); expect(r.off).toBeCloseTo(0.03, 3); r.slide(-0.06); for (let i = 0; i < 30; i++) r.step(); expect(r.off).toBeCloseTo(-0.03, 3);
   });
+  it('weaves to both sides on every piece when nobody moves the cloth, and leaves the line far behind', () => {
+    for (const level of LEVELS) for (const seed of SEEDS) for (let seam = 0; seam < 4; seam++) { const r = new SewRun(level, seed, 'Almo'); r.seam = seam; const ways = Array.from({ length: Math.floor(lengthOf(seam) / 0.01) }, (_, i) => r.way(i * 0.01)); expect(Math.max(...ways)).toBeGreaterThan(NEAT * 2.5); expect(Math.min(...ways)).toBeLessThan(-NEAT * 2.5); expect(Math.abs(r.way(0))).toBe(0); }
+  });
+  it('the flag hangs there until somebody salutes it, and only then it leaves', () => {
+    const r = new SewRun('veteran', 1, 'Almo'); until(r, () => r.doneAt < Infinity, () => r.salute()); expect(r.salutedAt).toBe(Infinity); // not while it is sewn
+    until(r, () => r.ready); for (let i = 0; i < 60 * 60; i++) r.step(); expect(r.ready).toBe(true); expect(r.ended).toBe(false); expect(r.over).toBe(false); const score = r.result.score;
+    r.salute(); r.salute(); expect(r.ready).toBe(false); const seen = until(r, () => r.over); expect(count(seen, 'flag-salute')).toBe(1); expect(r.result.score).toBe(score);
+  });
   it('never sews beside the flag, however hard it is pulled', () => {
-    for (const way of [1, -1]) { const r = new SewRun('recruit', 3, 'Almo'); until(r, () => r.over, () => { r.hold(true); r.slide(way * 0.01); r.pull(r.nextPin); }); for (const p of r.stitches) { expect(p.x).toBeGreaterThan(0); expect(Math.abs(p.y)).toBeLessThan(FLAG.high / 2 + 0.001); } expect(r.result.score).toBeLessThan(0.3); }
+    for (const way of [1, -1]) { const r = new SewRun('recruit', 3, 'Almo'); until(r, () => r.over, () => { r.hold(true); r.slide(way * 0.01); r.pull(r.nextPin); r.salute(); }); for (const p of r.stitches) { expect(p.x).toBeGreaterThan(0); expect(Math.abs(p.y)).toBeLessThan(FLAG.high / 2 + 0.001); } expect(r.result.score).toBeLessThan(0.3); }
   });
   it('a pin that is still in breaks the needle, and the machine stands still until there is a new one', () => {
     const r = new SewRun('veteran', 2, 'Almo'), seen = until(r, () => r.snapped > 0, () => r.hold(true)); expect(seen).toContain('sew-snap'); expect(r.open).toBe(false); const at = r.s;
@@ -53,7 +61,7 @@ describe('sewing the One True Flag', () => {
   });
   it('a pin comes out once, and only from the piece that is being sewn', () => { const r = new SewRun('veteran', 1, 'Almo'), p = r.pins[0]; until(r, () => r.open); expect(r.pull(p)).toBe(true); expect(r.pull(p)).toBe(false); expect(r.pull(r.pins.find((q) => q.seam > 0))).toBe(false); expect(r.pull(undefined)).toBe(false); });
   it('when the time is up the rest goes on with tape, and nothing at all is worth nothing', () => {
-    const r = new SewRun('veteran', 1, 'Almo'), seen = until(r, () => r.over); expect(seen).toContain('sew-late'); expect(r.result).toMatchObject({ pieces: 0, score: 0 }); expect(tallyOf(r.result)).toMatchObject({ title: 'Held together with tape', bad: true });
+    const r = new SewRun('veteran', 1, 'Almo'), seen = until(r, () => r.over, () => r.salute()); expect(seen).toContain('sew-late'); expect(r.result).toMatchObject({ pieces: 0, score: 0 }); expect(tallyOf(r.result)).toMatchObject({ title: 'Held together with tape', bad: true });
     const half = new SewRun('standard', 1, 'Almo'), bot = new Sewer(half); until(half, () => half.over, () => { bot.step(); if (half.each.length >= 2) half.hold(false); }); expect(half.result.pieces).toBe(2); expect(half.result.score).toBeGreaterThan(0.15); expect(half.result.score).toBeLessThan(0.6); expect(sewn(half.result)).toBe('held together with some tape');
   });
   it('says what became of it', () => {

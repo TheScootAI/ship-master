@@ -989,7 +989,7 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'lift-start': tone(70, 46, 0, 0.35, 'square', 0.3); rush(1500, 200, 0, 0.5, 0.5); tone(38, 74, 0.15, 1.2, 'sawtooth', 0.13); return tone(74, 60, 1.3, 3.8, 'sawtooth', 0.09); // the brakes let go, and the motor pulls
     case 'lift-top': tone(95, 30, 0, 0.5, 'square', 0.36); rush(2200, 90, 0, 0.6, 0.7); return rush(6500, 2600, 0.15, 1, 0.16);
     case 'lift-ready': return [659, 880].forEach((f, i) => tone(f, f, i * 0.12, 0.22, 'triangle', 0.14));
-    case 'lift-salute': [0, 0.05, 0.1].forEach((t) => rush(500, 2600, t, 0.16, 0.22)); [0.17, 0.22, 0.26].forEach((t) => { tone(150, 70, t, 0.09, 'square', 0.14); rush(1800, 500, t, 0.05, 0.34); }); return applause(1.1, 1.8, 0.18); // sleeves go up, and four fists stop beside four helmets
+    case 'lift-salute': case 'flag-salute': [0, 0.05, 0.1].forEach((t) => rush(500, 2600, t, 0.16, 0.22)); [0.17, 0.22, 0.26].forEach((t) => { tone(150, 70, t, 0.09, 'square', 0.14); rush(1800, 500, t, 0.05, 0.34); }); return applause(1.1, 1.8, 0.18); // sleeves go up, and four fists stop beside four helmets
     case 'touchdown': rush(1400, 60, 0.9, 0.9, 0.6); return tone(88, 30, 0.95, 0.4, 'square', 0.3);
     case 'ramp': tone(90, 140, 0, 0.8, 'sawtooth', 0.07); rush(700, 300, 0, 0.8, 0.2); return tone(80, 40, 0.85, 0.2, 'square', 0.24);
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);
@@ -1113,6 +1113,7 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'sew-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
     case 'sew-late': [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12)); return [0.6, 0.95, 1.3].forEach((t) => rush(900, 4200, t, 0.22, 0.4)); // and then the tape
     case 'flag-up': rush(200, 900, 0, 0.7, 0.5); rush(700, 250, 0.7, 0.5, 0.3); return [[392, 0], [392, 0.22], [523, 0.36], [659, 0.7], [784, 0.95]].forEach(([f, t]) => tone(f, f, t + 0.25, t === 0.95 ? 0.7 : 0.26, 'sawtooth', 0.05)); // a bugle
+    case 'flag-ready': return [659, 880].forEach((f, i) => tone(f, f, i * 0.12, 0.22, 'triangle', 0.14));
     case 'sew-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'flag-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'pump-on': rush(300, 2400, 0, 0.3, 0.4); clang(260, 0, 0.1); return tone(70, 118, 0, 0.35, 'sawtooth', 0.09);
