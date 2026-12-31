@@ -646,12 +646,12 @@ export const SEEK: Record<'spear' | 'wasp', Record<DifficultyId, { seconds: numb
 /**
  * The new scope on the Anti-Materiel Rifle: seconds until the pod has to go (Recruit has no clock), how big the bull is and how far
  * off the scope starts at every distance (in clicks), how much the rifle sways, whether it goes back by itself to where it lay for
- * the last shot when a wheel is turned, how far it slips after a shot when it does not, and for how many seconds a bullet hole stays.
+ * the last shot when a wheel is turned and how far it slips after a shot when it does not.
  */
-export const ZERO: Record<DifficultyId, { seconds: number; bull: number; off: [number, number]; sway: number; helped: boolean; slip: number; shows: number }> = {
-  recruit: { seconds: Infinity, bull: 1.75, off: [5, 8], sway: 0.5, helped: true, slip: 0, shows: Infinity },
-  standard: { seconds: 45, bull: 1.5, off: [5, 9], sway: 1, helped: true, slip: 0, shows: 2 },
-  veteran: { seconds: 38, bull: 1.3, off: [6, 10], sway: 1.3, helped: false, slip: 3, shows: 1 },
+export const ZERO: Record<DifficultyId, { seconds: number; bull: number; off: [number, number]; sway: number; helped: boolean; slip: number }> = {
+  recruit: { seconds: Infinity, bull: 1.75, off: [5, 8], sway: 0.5, helped: true, slip: 0 },
+  standard: { seconds: 45, bull: 1.5, off: [5, 9], sway: 1, helped: true, slip: 0 },
+  veteran: { seconds: 38, bull: 1.3, off: [6, 10], sway: 1.3, helped: false, slip: 3 },
 };
 /** The Apex is wound up before every shot: how many turns that takes, and how many seconds more there are for it. */
 export const CRANKED: Record<DifficultyId, { turns: number; seconds: number }> = { recruit: { turns: 1.5, seconds: 0 }, standard: { turns: 2, seconds: 12 }, veteran: { turns: 2.5, seconds: 12 } };
@@ -674,14 +674,14 @@ export const BULLETS: typeof FEED = {
 };
 
 /**
- * Sewing the One True Flag: seconds for all four pieces, how fast the machine runs at most (meters of seam a second), how far the cloth
- * slips outward in a bend (meters for each radian), how much it creeps about, how many pins are in it, how much it finds back to the line by
- * itself, and whether the machine stops in front of a pin instead of running into it.
+ * Sewing the One True Flag: seconds for all four pieces, how fast the machine runs at most (meters of seam a second), how far the
+ * chalk line winds to either side of straight ahead (meters), how many pins are in it, and whether the machine stops in
+ * front of a pin instead of running into it.
  */
-export const SEW: Record<DifficultyId, { seconds: number; speed: number; slip: number; creep: number; pins: number; help: number; waits: boolean }> = {
-  recruit: { seconds: Infinity, speed: 0.25, slip: 0.03, creep: 0.02, pins: 4, help: 0.8, waits: true },
-  standard: { seconds: 42, speed: 0.31, slip: 0.05, creep: 0.05, pins: 6, help: 0.3, waits: false },
-  veteran: { seconds: 33, speed: 0.39, slip: 0.065, creep: 0.07, pins: 9, help: 0, waits: false },
+export const SEW: Record<DifficultyId, { seconds: number; speed: number; weave: number; pins: number; waits: boolean }> = {
+  recruit: { seconds: Infinity, speed: 0.17, weave: 0.052, pins: 3, waits: true },
+  standard: { seconds: 36, speed: 0.21, weave: 0.057, pins: 4, waits: false },
+  veteran: { seconds: 29, speed: 0.265, weave: 0.062, pins: 6, waits: false },
 };
 
 /**
@@ -758,8 +758,8 @@ export const FLIGHT: Record<DifficultyId, { seconds: number; chores: number; eac
  * dozed off, seconds of a leg, between two rocks and between two shells, how long a gun aims, how wide a rock is, how often two stand side by side,
  * how far a shell reaches, how far from the middle of a spot still counts, how hard the wind blows there, seconds between two jumps, and blasts that knock it aside.
  */
-export const FERRY: Record<DifficultyId, { board: number; asleep: number; leg: number; gap: number; flak: number; aim: number; wide: number; pairs: number; blast: number; spot: number; wind: number; jump: number; kicks: number; hover: number }> = {
-  recruit: { board: Infinity, asleep: 0, leg: 9.5, gap: 2.3, flak: 2.6, aim: 1.6, wide: 3.6, pairs: 0, blast: 4.2, spot: 4.6, wind: 2.6, jump: 0.42, kicks: 0, hover: Infinity },
-  standard: { board: 10, asleep: 1, leg: 9.8, gap: 1.6, flak: 1.7, aim: 1.15, wide: 4.2, pairs: 0.3, blast: 4.8, spot: 3.8, wind: 4.4, jump: 0.42, kicks: 1, hover: 9 },
-  veteran: { board: 7.5, asleep: 2, leg: 10.2, gap: 1.25, flak: 1.25, aim: 0.95, wide: 4.8, pairs: 0.5, blast: 5.2, spot: 3.2, wind: 6.4, jump: 0.4, kicks: 2, hover: 7 },
+export const FERRY: Record<DifficultyId, { board: number; asleep: number; /** Seconds down in the valley, each time. */ low: number; /** Meters a second that a sharp turn pushes it aside. */ swing: number; gap: number; flak: number; aim: number; wide: number; pairs: number; blast: number; spot: number; wind: number; jump: number; kicks: number; hover: number }> = {
+  recruit: { board: Infinity, asleep: 0, low: 7.4, swing: 2.5, gap: 2.3, flak: 2.6, aim: 1.6, wide: 3.6, pairs: 0, blast: 4.2, spot: 4.6, wind: 2.6, jump: 0.42, kicks: 0, hover: Infinity },
+  standard: { board: 10, asleep: 1, low: 7.6, swing: 5, gap: 1.6, flak: 1.7, aim: 1.15, wide: 4.2, pairs: 0.3, blast: 4.8, spot: 3.8, wind: 4.4, jump: 0.42, kicks: 1, hover: 9 },
+  veteran: { board: 7.5, asleep: 2, low: 8, swing: 7, gap: 1.25, flak: 1.25, aim: 0.95, wide: 4.8, pairs: 0.5, blast: 5.2, spot: 3.2, wind: 6.4, jump: 0.4, kicks: 2, hover: 7 },
 };

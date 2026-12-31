@@ -21,7 +21,7 @@ await Promise.all([0, 1, 2, 3].map(async (w) => { for (let k = w; k < ids.length
     let after = 0, decidedAt = null; const t0 = performance.now();
     for (let t = 0; t < 200 && after < 45; t += 1 / 15) {
       for (let k = 0; k < 4; k++) g.advance(1 / 60);
-      const j = job(); if (!j) after++; const dec = j && (j.ended || j.told); if (dec && decidedAt === null) decidedAt = t;
+      const j = job(); if (j?.ready && j.salute) j.salute(); if (!j) after++; const dec = j && (j.ended || j.told); if (dec && decidedAt === null) decidedAt = t;
       const a = performance.now(); s.draw(1 / 15, false, false, j); const js = performance.now() - a;
       { let n = 0; const sc = [...s.standing.values()].filter((x) => x.room.scene).map((x) => { let n = 0; x.room.scene.traverseVisible((o) => { if (o.isLight) n++; }); return n; }).join('/') + '+' + (() => { let n = 0; s.field.scene.traverseVisible((o) => { if (o.isLight) n++; }); return n; })(); if (sc !== window.was_) { if (window.was_) lines.push(`   ${t.toFixed(1)} s lights ${window.was_} -> ${sc}`); window.was_ = sc; } }
       if (now.length && decidedAt === null) { lines.push(`   ${t.toFixed(1)} s playing: ${now.length} made, js ${js.toFixed(0)}`); now = []; } else if (now.length) { const m = seen(); lines.push(`   ${t.toFixed(1)} s ${!j ? 'WAY BACK' : dec ? 'RESULT' : 'playing'} js ${js.toFixed(0)}: ${now.map((l) => { const i = +l.split('_').pop(), o = m.get(i), chain = []; for (let q = o; q; q = q.parent) chain.push(q.name || q.type); return `${l.replace('renderPipeline_', '')}<${chain.slice(0, 4).join('<')}${o?.geometry ? ' ' + o.geometry.type + ':' + (o.geometry.attributes.position?.count ?? 0) : ''}`; }).join('; ')}`); now = []; }

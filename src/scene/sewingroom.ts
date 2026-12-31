@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { abs, mix, smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import type { Point } from '../game/parts';
-import { LOOSE, OPENS, SNAPPED, STITCH, SWAP, spotOn, type Pin, type SewRun } from '../game/sew';
+import { CLEAN, LEAVES, OPENS, SNAPPED, STITCH, SWAP, spotOn, type Pin, type SewRun } from '../game/sew';
 import { reflections } from './contact';
 import { Face, Person } from './crew';
 import { drum, rod } from './emplacement';
@@ -9,6 +9,7 @@ import { ball, bare, bend, chance } from './fillings';
 import { FlagCloth, POLE, TABLE } from './flagcloth';
 import { block, stencil } from './gear';
 import { Batch, coating } from './paint';
+import { OwnArm } from './ownarm';
 import { smooth } from './planet';
 import { Bits } from './range';
 
@@ -41,6 +42,7 @@ export class SewingRoom {
   private ink = uniform(new T.Color(THREADS[0]));
   private lamp = new T.PointLight(0xffd9a0, 0.7, 1.6, 1.6); private show = new T.PointLight(0xfff0d8, 0, 6, 1.2); private bad = new T.PointLight(0xff3010, 0, 2, 1.5);
   private sewer: One; private guests: One[] = [];
+  private arm = new OwnArm(this.coat);
   private bits: Bits; private lint: Bits;
   private run: SewRun | null = null; private last = 0; private jolt = 0; private turned = 0; private lettered = false; private snaps = 0;
   private views: { c: T.PerspectiveCamera; from: T.Vector3; to: T.Vector3; fov: [number, number] }[] = [];
@@ -80,7 +82,7 @@ export class SewingRoom {
     this.guests = [one(1, 0x17120f, -0.98, -1.25), one(0, 0x5a3a20, 1.0, -1.3)];
     this.bits = new Bits(bare(new T.CylinderGeometry(0.0035, 0.002, 0.05, 6)), new T.MeshStandardMaterial({ color: 0xf0f4f4, metalness: 0.8, roughness: 0.2, emissive: 0x555550 }), 8, (o, b) => o.rotation.set(b.spin * b.age, b.spin * b.age * 0.6, 0));
     this.lint = new Bits(new T.SphereGeometry(0.004, 5, 4), new T.MeshBasicMaterial({ color: new T.Color(1.6, 1.3, 0.7) }), 40, (o, b) => o.scale.multiplyScalar(Math.max(0, 1 - b.age / b.life)));
-    scene.add(this.bits.mesh, this.lint.mesh);
+    scene.add(this.bits.mesh, this.lint.mesh, this.arm.group);
   }
 
   private solid(b: Batch, to: T.Object3D = this.scene): T.Mesh { const m = new T.Mesh(b.build(), this.coat); m.castShadow = m.receiveShadow = true; to.add(m); return m; }
@@ -192,29 +194,29 @@ export class SewingRoom {
   /** How many page pixels a meter of cloth is at the needle. */
   get scale(): number { return this.size.w / 2 / WIDE; }
   /** Where the head of a pin is on the page. */
-  spot(p: Pin): Point & { flat: boolean } { const q = spotOn(p.seam, p.at), s = this.cloth.spot(q.x - Math.sin(q.a) * 0.055 * p.side, q.y + Math.cos(q.a) * 0.055 * p.side); return { ...this.toPage(s.x, TABLE.top + 0.02, s.z), flat: s.flat }; }
+  spot(run: SewRun, p: Pin): Point & { flat: boolean } { const q = spotOn(p.seam, p.at, run.way(p.at, p.seam) + 0.055 * p.side), s = this.cloth.spot(q.x, q.y); return { ...this.toPage(s.x, TABLE.top + 0.02, s.z), flat: s.flat }; }
   /** The pin under a finger. */
   pick(run: SewRun, x: number, y: number): Pin | undefined {
     let best: Pin | undefined, least = 36;
-    for (const p of run.pins) { if (p.seam !== run.seam || p.outAt < Infinity || p.hitAt < Infinity || p.at < run.s) continue; const q = this.spot(p), far = Math.hypot(q.x - x, q.y - y); if (q.flat && far < least) { least = far; best = p; } }
+    for (const p of run.pins) { if (p.seam !== run.seam || p.outAt < Infinity || p.hitAt < Infinity || p.at < run.s) continue; const q = this.spot(run, p), far = Math.hypot(q.x - x, q.y - y); if (q.flat && far < least) { least = far; best = p; } }
     return best;
   }
 
   update(run: SewRun, dt: number, still: boolean): void {
     if (!this.lettered) this.letter();
-    const t = run.time; if (run !== this.run) { this.run = run; this.last = t; this.jolt = this.turned = 0; this.snaps = run.snapped; this.bits.clear(); this.lint.clear(); }
+    const t = run.time; if (run !== this.run) { this.run = run; this.last = t; this.jolt = this.turned = 0; this.snaps = run.snapped; this.bits.clear(); this.lint.clear(); this.cloth.mark(run); }
     const step = Math.min(0.1, Math.max(0, t - this.last)); this.last = t;
-    const { cloth, pole } = this, up = run.raised, goes = smooth(-0.15, 1.15, up), hung = Math.max(0, Math.min(1.12, up / 1.15)), away = Math.max(0, run.called - 4.6), rise = away * away * 16;
+    const { cloth, pole } = this, up = run.raised, goes = smooth(-0.15, 1.15, up), hung = Math.max(0, Math.min(1.12, up / 1.15)), away = Math.max(0, t - run.salutedAt - LEAVES), rise = away * away * 16;
     const pose = run.pose; cloth.lay(pose, run.phase === 'done' ? 9 : run.phase === 'swap' ? (t > run.swapAt + SWAP - 0.3 ? run.seam + 1 : run.seam) : run.seam, run.phase === 'sew' ? run.s : run.phase === 'swap' && t > run.swapAt + SWAP - 0.3 ? 0 : 99, hung, still ? 1 : t, rise); cloth.stitch(run.stitches); pole.position.y = rise;
     // What lies on it: everything up to the piece that is being sewn. In the end the rest is on it too, with tape.
     const done = run.each.length, strips: [number, number, number][] = [];
     for (const i of [0, 1, 2] as const) {
       const seam = i + 1, comes = run.phase === 'swap' && run.seam + 1 === seam ? (t - run.swapAt - SWAP + 0.62) / 0.27 : seam <= run.seam ? 1 : 0, taped = run.phase === 'done' && done <= seam, there = taped || comes > 0;
-      const bad = done > seam ? Math.max(0, LOOSE - run.each[seam]) * 0.42 : taped ? 0.09 * (i - 0.6) : 0; cloth.piece(i, +there, taped ? 1 - smooth(0, 0.2, run.called - 0.1 * i) : 1 - Math.min(1, comes) ** 2, (i % 2 ? -1 : 1) * bad);
+      const bad = done > seam ? Math.max(0, CLEAN - run.each[seam]) * 0.5 : taped ? 0.09 * (i - 0.6) : 0; cloth.piece(i, +there, taped ? 1 - smooth(0, 0.2, run.called - 0.1 * i) : 1 - Math.min(1, comes) ** 2, (i % 2 ? -1 : 1) * bad);
       if (taped) strips.push(...TAPE[seam]);
     }
     if (run.phase === 'done' && !done) strips.push(...TAPE[0]); cloth.stick(run.called > 0.25 ? strips : []);
-    cloth.droop(done ? Math.max(0, LOOSE - run.each[0]) * 0.8 : 0.3);
+    cloth.droop(done ? Math.max(0, CLEAN - run.each[0]) * 0.6 : 0.3);
 
     // The machine. The needle goes down once for every stitch.
     const sews = run.phase === 'sew', v = run.v; this.turned += (v * step * Math.PI * 2) / STITCH; const high = still && v ? 0.4 : 0.5 - 0.5 * Math.cos(this.turned), broken = run.broken;
@@ -226,14 +228,14 @@ export class SewingRoom {
     this.off.value += (Math.max(0, Math.min(1, (Math.abs(run.off) - 0.007) / 0.02)) - this.off.value) * Math.min(1, step * 16); this.near.value = sews && run.time > OPENS - 0.8 ? 0.95 : 0;
     this.posePins(run, t); this.poseCrew(run, t, up, still);
     this.show.intensity = 3 * smooth(0.5, 1.4, up); this.lamp.intensity = 0.7 * (1 - 0.6 * goes); if (away > 0 && away - step <= 0) this.jolt = 1.4;
-    this.jolt *= Math.exp(-step * 8); const shake = still ? 0 : this.jolt * 0.012 + v * 0.0012; this.look(goes, shake * Math.sin(t * 91), shake * Math.sin(t * 77));
+    this.jolt *= Math.exp(-step * 8); const shake = still ? 0 : this.jolt * 0.012 + v * 0.0012; this.look(goes, shake * Math.sin(t * 91), shake * Math.sin(t * 77)); this.arm.pose(this.camera, t - run.salutedAt, still);
   }
   private p = new T.Vector3(); private m = new T.Matrix4(); private q = new T.Quaternion(); private s = new T.Vector3(1, 1, 1); private c = new T.Color();
 
   private posePins(run: SewRun, t: number): void {
     const { shafts, heads, m, q, p, s, c, cloth } = this, side = new T.Vector3(), rise = new T.Vector3(), way = new T.Vector3(), basis = new T.Matrix4(); let n = 0; this.beat.value = 0;
     run.pins.forEach((pin, i) => {
-      const seam = spotOn(pin.seam, pin.at), here = cloth.spot(seam.x, seam.y), head = cloth.spot(seam.x - Math.sin(seam.a) * 0.055 * pin.side, seam.y + Math.cos(seam.a) * 0.055 * pin.side), out = t - pin.outAt, comes = pin.seam === run.seam || pin.outAt < Infinity ? 1 : run.phase === 'swap' && pin.seam === run.seam + 1 && t > run.swapAt + SWAP - 0.36 ? 1 : 0;
+      const on = run.way(pin.at, pin.seam), seam = spotOn(pin.seam, pin.at, on), top = spotOn(pin.seam, pin.at, on + 0.055 * pin.side), here = cloth.spot(seam.x, seam.y), head = cloth.spot(top.x, top.y), out = t - pin.outAt, comes = pin.seam === run.seam || pin.outAt < Infinity ? 1 : run.phase === 'swap' && pin.seam === run.seam + 1 && t > run.swapAt + SWAP - 0.36 ? 1 : 0;
       if (!comes || pin.hitAt < Infinity || (run.phase === 'done' && pin.outAt === Infinity) || (pin.outAt === Infinity && !(here.flat && head.flat))) return;
       side.set(head.x - here.x, 0, head.z - here.z).normalize(); p.set(here.x, TABLE.top + 0.013, here.z); side.y = 0.12; side.normalize();
       if (out >= 0) { // up and away, and into the cushion
@@ -252,20 +254,20 @@ export class SewingRoom {
   private poseCrew(run: SewRun, t: number, up: number, still: boolean): void {
     const { person: p, face } = this.sewer, s = still ? 1 : t, turn = smooth(0.25, 0.95, up), good = run.result.score > 0.55;
     p.body.rotation.y = Math.PI * (1 - turn); p.body.position.set(0, 0, -0.86 - 0.42 * turn);
-    if (turn > 0.5) p.hail(smooth(0.9, 1.25, up));
+    if (turn > 0.5) p.hail(smooth(0.05, 0.35, t - run.salutedAt));
     else if (run.phase === 'done') { p.attend(s, 0, 0); face.set(good ? 0.6 : 0.3, good ? -0.8 : 0.8); }
     else {
-      const v = run.v / run.rules.speed; p.man(0, -run.off * 3, s); p.easy(); p.head.rotation.x += 0.02 + 0.03 * Math.sin(s * 1.9); p.head.rotation.z = 0.05 * Math.sin(s * 1.1); p.body.updateMatrixWorld(true);
+      const v = run.v / run.rules.speed; p.man(0, -run.at * 2, s); p.easy(); p.head.rotation.x += 0.02 + 0.03 * Math.sin(s * 1.9); p.head.rotation.z = 0.05 * Math.sin(s * 1.1); p.body.updateMatrixWorld(true);
       const swap = run.phase === 'swap' ? Math.sin(Math.min(1, (t - run.swapAt) / SWAP) * Math.PI) : 0, hurt = run.broken ? 1 - Math.min(1, (t - run.snapAt) / 1.1) : 0, j = still ? 0 : 0.003 * v * Math.sin(t * 60);
-      for (const i of [0, 1]) p.touch(i, this.p.set((i ? -1 : 1) * (i ? 0.3 : 0.33) + run.off * 0.5, TABLE.top + 0.045 + 0.16 * swap + 0.13 * hurt + j, -0.4 + 0.03 * Math.sin(t * 2.2 + i * 2) * v - 0.06 * hurt).clone());
+      for (const i of [0, 1]) p.touch(i, this.p.set((i ? -1 : 1) * (i ? 0.3 : 0.33) + run.at * 0.6, TABLE.top + 0.045 + 0.16 * swap + 0.13 * hurt + j, -0.4 + 0.03 * Math.sin(t * 2.2 + i * 2) * v - 0.06 * hurt).clone());
       face.set(hurt > 0.2 ? 0.9 : 0.05 + 0.12 * v, hurt > 0.2 ? 1 : Math.abs(run.off) > 0.03 ? 0.8 : -0.3); face.look(-run.off * 2, -0.35);
     }
-    this.guests.forEach((g, i) => { if (up > 0.8) g.person.hail(smooth(0.95 + i * 0.15, 1.3 + i * 0.15, up)); else g.person.stand(); });
+    this.guests.forEach((g, i) => { if (up > 0.8) g.person.hail(smooth(0.12 + i * 0.12, 0.42 + i * 0.12, t - run.salutedAt)); else g.person.stand(); });
   }
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
-    this.cloth.showEverything(); this.shafts.count = this.heads.count = 1; this.needle.visible = true; this.bits.add({ y: 1 }); this.bits.update(0.01, 0); this.lint.add({ y: 1 }); this.lint.update(0.01, 0); this.run = null;
+    this.arm.group.visible = true; this.cloth.showEverything(); this.shafts.count = this.heads.count = 1; this.needle.visible = true; this.bits.add({ y: 1 }); this.bits.update(0.01, 0); this.lint.add({ y: 1 }); this.lint.update(0.01, 0); this.run = null;
   }
 }
 /** Where the tape goes on a piece that nobody got to: [x, y, turn]. */

@@ -182,7 +182,7 @@ async function pourAll(page) {
 /** Sews the flag by itself. */
 async function sewAll(page) {
   await page.waitForFunction(() => window.attic?.sew);
-  await page.evaluate(() => { const { sew: f } = window.attic, step = f.step.bind(f); f.step = () => Array.from({ length: 8 }, () => { f.hold(f.phase !== 'done'); f.pull(f.nextPin); f.slide(-f.off * 0.12); return f.over ? [] : step(); }).flat(); });
+  await page.evaluate(() => { const { sew: f } = window.attic, step = f.step.bind(f); f.step = () => Array.from({ length: 8 }, () => { f.hold(f.phase !== 'done'); f.pull(f.nextPin); f.slide(-f.off * 0.3); f.salute(); return f.over ? [] : step(); }).flat(); });
 }
 /** Dips the spears by itself, and pulls out when he turns around. This runs in the page. */
 const dipOne = (p) => { if (p.gas >= 1) p.send('case'); else if (!p.look) p.send('rear'); else if (p.stuck) p.drag(-0.5, -0.3); };
@@ -2663,14 +2663,14 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('sew') && (!pr
   await page.evaluate(() => {
     const { sew } = window.attic, step = sew.step.bind(sew);
     let ticks = 0, until = null;
-    const when = { open: (f) => f.time > 1.9, sewing: (f) => f.s > 0.12, more: (f) => f.stitches.length > 14, pin: (f) => f.nextPin && f.nextPin.at - f.s < 0.17, stars: (f) => f.seam === 1 && f.s > 0.1, globe: (f) => f.seam === 3 && f.s > 0.8, raised: (f) => f.called > 2.2, told: (f) => f.ended && f.time > f.doneAt + 3.2, gone: (f) => f.over };
-    sew.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(sew); n++, ticks--) { if (window.help) { sew.hold(true); sew.pull(sew.nextPin); sew.slide(-sew.off * 0.12); } seen.push(...step()); } if (until?.(sew)) ticks = 0; return seen; };
+    const when = { open: (f) => f.time > 1.9, sewing: (f) => f.s > 0.12, more: (f) => f.stitches.length > 14, pin: (f) => f.nextPin && f.nextPin.at - f.s < 0.17, stars: (f) => f.seam === 1 && f.s > 0.4, laurels: (f) => f.seam === 2 && f.s > 0.2, globe: (f) => f.seam === 3 && f.s > 0.4, raised: (f) => f.called > 3, up: (f) => f.time > f.salutedAt + 0.8, told: (f) => f.ended && f.time > f.salutedAt + 2.6, gone: (f) => f.over };
+    sew.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(sew); n++, ticks--) { if (window.help) { sew.hold(true); sew.pull(sew.nextPin); sew.slide(-sew.off * 0.3); } seen.push(...step()); } if (until?.(sew)) ticks = 0; return seen; };
     window.go = (what) => { until = when[what]; ticks = 1e9; }; window.ticks = (n) => { until = null; ticks = n; };
     window.still = () => ticks <= 0;
   });
   const settle = async () => { await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
   const go = async (what) => { await page.evaluate((a) => window.go(a), what); await settle(); };
-  const state = () => page.evaluate(() => { const { sew: f, room } = window.attic, p = f.nextPin, q = p && room.spot(p); return { s: f.s, off: f.off, pressed: f.pressed, pin: q && [q.x, q.y], flat: q?.flat, out: f.pins.filter((e) => e.outAt < Infinity).length, needle: (({ x, y }) => [x, y])(room.toPage(0, 0.93, 0)), scale: room.scale, hint: document.querySelector('.sewing .advice').textContent }; });
+  const state = () => page.evaluate(() => { const { sew: f, room } = window.attic, p = f.nextPin, q = p && room.spot(f, p); return { s: f.s, left: f.off > 0, off: f.at, pressed: f.pressed, pin: q && [q.x, q.y], flat: q?.flat, out: f.pins.filter((e) => e.outAt < Infinity).length, needle: (({ x, y }) => [x, y])(room.toPage(0, 0.93, 0)), scale: room.scale, hint: document.querySelector('.sewing .advice').textContent }; });
   const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
   await go('open');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.sewing')).opacity === '1', null, { timeout: 60000 });
@@ -2681,16 +2681,19 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('sew') && (!pr
   });
   assert.deepEqual(bad, []); await shot('start');
   const x = w / 2, y = h * 0.8;
-  await page.touch('touchStart', [[x, y]]); await go('sewing'); s = await state(); assert.ok(s.pressed); const then = s.off;
-  await page.touch('touchMove', [[x + 12, y]]); await page.evaluate(() => window.ticks(12)); await settle(); s = await state(); assert.ok(s.off - then > 6 / s.scale && s.off - then < 18 / s.scale, `the cloth went ${((s.off - then) * s.scale).toFixed(1)} of 12 pixels`);
+  await page.touch('touchStart', [[x, y]]); await go('sewing'); s = await state(); assert.ok(s.pressed); const then = s.off, side = s.left ? -1 : 1; // back over the line: there is no room beside the sleeve
+  await page.touch('touchMove', [[x + 20 * side, y]]); await page.evaluate(() => window.ticks(12)); await settle(); s = await state(); const went = (s.off - then) * side * s.scale; assert.ok(went > 7 && went < 16, `the cloth went ${went.toFixed(1)} pixels for 20 of the finger`);
   await page.touch('touchMove', [[x, y]]); await go('more'); await shot('sewing');
   await go('pin'); s = await state(); assert.match(s.hint, /Tap the pin/); assert.ok(s.flat); await shot('pin');
   await page.touch('touchStart', [[x, y, 0], [...s.pin, 1]]); let now = await state(); assert.equal(now.out, s.out + 1, 'the second finger takes the pin out'); assert.ok(now.pressed, 'and the first one goes on sewing');
   await page.touch('touchEnd', []); assert.equal((await state()).pressed, false);
   // And the same with keys.
   await page.keyboard.down(' '); assert.ok((await state()).pressed, 'the space bar runs the machine'); await page.keyboard.up(' '); assert.equal((await state()).pressed, false);
-  now = await state(); await page.keyboard.down('ArrowRight'); await page.evaluate(() => window.ticks(20)); await settle(); await page.keyboard.up('ArrowRight'); assert.ok((await state()).off > now.off + 0.02, 'the arrow slides the cloth');
-  await page.evaluate(() => { window.help = true; }); await go('stars'); await shot('stars'); await go('globe'); await shot('globe'); await go('raised'); await shot('raised'); await go('told'); await page.waitForSelector('.sewing .verdict', { timeout: 60000 }); await shot('end');
+  now = await state(); const key = now.left ? 'ArrowLeft' : 'ArrowRight', way = now.left ? -1 : 1; await page.keyboard.down(key); await page.evaluate(() => window.ticks(12)); await settle(); await page.keyboard.up(key); assert.ok(((await state()).off - now.off) * way > 0.02, 'the arrow slides the cloth'); // back over the line: there is no room beside the sleeve
+  await page.evaluate(() => { window.help = true; }); await go('stars'); await shot('stars'); await go('laurels'); await shot('laurels'); await go('globe'); await shot('globe'); await go('raised'); await shot('raised');
+  const button = page.locator('.sewing .salute'), at = await button.boundingBox(); assert.ok(at.y + at.height <= h && at.height >= 50, 'the salute is a big button on the screen'); await page.evaluate(() => window.ticks(300)); await settle(); assert.equal(await button.count(), 1, 'the flag waits');
+  await page.touch('touchStart', [[at.x + at.width / 2, at.y + at.height / 2]]); await page.touch('touchEnd', []); await page.waitForFunction(() => window.attic.sew.salutedAt < Infinity, null, { timeout: 60000 }); await go('up'); assert.equal(await button.count(), 0, 'one salute is enough'); await shot('salute');
+  await go('told'); await page.waitForSelector('.sewing .verdict', { timeout: 60000 }); await shot('end');
   const verdict = await page.locator('.sewing .verdict').innerText();
   await page.evaluate(() => window.go('gone'));
   await page.locator('.last-run').waitFor({ timeout: 60000 });
@@ -2802,7 +2805,7 @@ for (const [w, h, job] of ['antimateriel', 'apex'].flatMap((job) => [[390, 763, 
   await page.evaluate(() => {
     const { zero } = window.tunnel, step = zero.step.bind(zero);
     let ticks = 0, until = null;
-    const when = { up: (z) => z.time > 2.7, nag: (z) => z.time > z.nagged + 0.19, dark: (z) => z.time > z.nagged + 0.39, soon: (z) => z.time > window.since + 0.5, hit: (z) => z.last?.landed && z.time > z.last.lands + 0.6, long: (z) => z.time > window.since + 1.4, next: (z) => z.phase === 'aim' && z.station > window.from, last: (z) => z.station === 2 && z.hole && z.time > z.last.lands + 0.3, told: (z) => z.ended && z.time > z.doneAt + 3.4, called: (z) => z.called > 1.6, gone: (z) => z.over };
+    const when = { up: (z) => z.time > 2.7, nag: (z) => z.time > z.nagged + 0.19, dark: (z) => z.time > z.nagged + 0.39, soon: (z) => z.time > window.since + 0.5, fly: (z) => z.last && z.time > z.last.at + 0.08, there: (z) => z.last?.landed && z.time > z.last.lands + 0.05, hit: (z) => z.last?.landed && z.time > z.last.lands + 0.6, long: (z) => z.time > window.since + 1.4, next: (z) => z.phase === 'aim' && z.station > window.from, last: (z) => z.station === 2 && z.hole && z.time > z.last.lands + 0.3, told: (z) => z.ended && z.time > z.doneAt + 3.4, called: (z) => z.called > 1.6, gone: (z) => z.over };
     zero.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(zero); n++, ticks--) { if (window.help) window.dial(zero); seen.push(...step()); } if (until?.(zero)) ticks = 0; return seen; };
     window.go = (what) => { window.since = zero.time; window.from = zero.station; until = when[what]; ticks = 1e9; };
     window.still = () => ticks <= 0;
@@ -2828,8 +2831,8 @@ for (const [w, h, job] of ['antimateriel', 'apex'].flatMap((job) => [[390, 763, 
     assert.equal(await flash(), 0); s = await state(); await page.touch('touchStart', [[s.x, s.wheels]]); await page.touch('touchMove', [[s.x + 5, s.wheels + 4]]); await page.touch('touchEnd', []); await frames(); assert.equal((await state()).shots, 0, 'it does not fire before it is wound up');
     await go('nag'); assert.ok(await flash() > 1, 'the handle flashes'); await shot('flash'); await go('dark'); assert.ok(await flash() < 0.1, 'and goes dark in between'); await shot('dark'); await wind(); assert.equal(await flash(), 0, 'winding ends it');
   }
-  await aim(); s = await state(); assert.match(s.hint, /Fire/); await press(); assert.equal((await state()).shots, 1); await go('hit'); s = await state(); assert.equal(s.dialed, 0); assert.ok(s.hole); assert.match(s.hint, /off/); await shot('off');
-  if (!apex) { await go('long'); q0 = await state(); assert.match(q0.hint, /where it hit/); assert.deepEqual(await page.evaluate(() => [window.tunnel.room.ember.visible, window.tunnel.room.holes.count]), [false, 0], 'the hole does not stay'); await shot('vanished'); } // the rest is from memory
+  await aim(); s = await state(); assert.match(s.hint, /Fire/); await press(); assert.equal((await state()).shots, 1); await go('fly'); assert.ok(await page.evaluate(() => window.tunnel.room.tracer.visible), 'they see it fly'); await shot('fly'); await go('there'); await shot('there'); await go('hit'); s = await state(); assert.equal(s.dialed, 0); assert.ok(s.hole); assert.match(s.hint, /off/); await shot('off');
+  if (!apex) { await go('long'); q0 = await state(); assert.match(q0.hint, /where it hit/); await shot('vanished'); } // the rest is from memory
   // One wheel for up and down, the other one for left and right, and neither does the other's work.
   await drag(s.x - s.middle - 34, s.wheels, 0, (s.mark.y - s.hole.y) * s.click); let q = await state(); assert.equal(q.cross.x, s.cross.x); assert.ok(Math.abs(q.mark.y - s.hole.y) <= 0.8, 'the left wheel'); await shot('wheel');
   await drag(s.x + s.middle + 34, s.wheels, (s.hole.x - s.mark.x) * s.click, 0); q = await state(); assert.ok(q.wrong < 1, `the scope is dialed in: ${q.wrong}`); assert.match(q.hint, /Now aim|Wind|When it fits/); await shot('dialed');
@@ -3162,7 +3165,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ferry') && (!
   // The test hands out the time, and flies the parts between. tests/ferry.test.ts covers the rules.
   await page.evaluate(() => {
     const { ferry: f } = window.ferries, step = f.step.bind(f); let ticks = 0, until = null;
-    const when = { open: () => f.open, next: () => f.time > window.from + 0.5, shut: () => f.phase === 'shut' && f.q > 1.5, fly: () => f.phase === 'fly' && f.q > 0.9, danger: () => f.danger, hover: () => f.phase === 'hover' && f.q > 0.6, half: () => f.dropped >= 3, second: () => f.leg === 1 && f.phase === 'fly' && f.q > 3, home: () => f.leg === 2 && f.phase === 'fly' && f.q > 5, land: () => f.phase === 'land' && f.q > 3.6, told: () => f.phase === 'land' && f.q > 7.4, gone: () => f.over };
+    const when = { open: () => f.open, next: () => f.time > window.from + 0.5, shut: () => f.phase === 'shut' && f.q > 1.5, fly: () => f.phase === 'fly' && f.q > 0.9, danger: () => f.danger, hover: () => f.phase === 'hover' && f.q > 0.6, half: () => f.dropped >= 3, sky: () => f.leg === 1 && f.phase === 'fly' && f.height() > 189, second: () => f.leg === 1 && f.phase === 'fly' && f.q > f.low + 1.5, home: () => f.leg === 2 && f.phase === 'fly' && f.q > f.low + 1.5, land: () => f.phase === 'land' && f.q > 3.6, told: () => f.phase === 'land' && f.q > 7.4, gone: () => f.over };
     const bad = (x, y) => f.rocks.some((r) => r.at > f.time && r.at < f.time + 1.7 && (r.kind === 'spire' ? Math.abs(r.x - x) < r.half + 5.7 : y + 2.7 > r.low && y - 2.7 < r.high)) || f.flak.some((b) => b.at > f.time && Math.hypot((b.x - x) * 0.8, b.y - y) < f.rules.blast + 1);
     const steer = () => { // the same hand as tests/copilot.ts
       if (!window.help) return;
@@ -3200,7 +3203,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ferry') && (!
   await page.touch('touchMove', [[w / 2 + 40, h * 0.7 + 40]]); await frames(); const low = await state(); assert.ok(low.hand.y < right.hand.y - 2, 'a drag down flies lower'); await page.touch('touchEnd', []);
   await shot('fly'); await go('danger'); await shot('danger');
   await page.evaluate(() => { window.help = true; }); await go('hover'); await shot('hover'); assert.match((await state()).hint, /circle/); await go('half'); await shot('drop');
-  await go('second'); await shot('second'); await go('home'); await shot('home'); await go('land'); await shot('land'); await go('told'); await page.waitForSelector('.ferrying .verdict'); await shot('end');
+  await go('sky'); await shot('sky'); assert.match((await state()).hint, /over the clouds/); await go('second'); await shot('second'); await go('home'); await shot('home'); await go('land'); await shot('land'); await go('told'); await page.waitForSelector('.ferrying .verdict'); await shot('end');
   const verdict = await page.locator('.ferrying .verdict').innerText(); assert.match(verdict, /super samples secured/); assert.match(verdict, /Also on board: 4 Helldivers/);
   await page.evaluate(() => window.go('gone')); await page.locator('.last-run').waitFor({ timeout: 60000 }); const said = await page.locator('.last-run').innerText(); assert.match(said, /of 12 troopers/);
   assert.deepEqual(page.errors, []); console.log(`ok  ferry ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`); await page.context().close();

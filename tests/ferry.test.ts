@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DifficultyId } from '../src/game/config';
-import { FerryRun, TROOPERS, type FerryEvent } from '../src/game/ferry';
+import { FerryRun, SKY, TROOPERS, type FerryEvent } from '../src/game/ferry';
 import { Copilot } from './copilot';
 
 const fly = (level: DifficultyId, seed: number, slow = 0.3, taps = 4, rough = 0) => { const run = new FerryRun(level, seed, 'Almo'), pilot = new Copilot(run, slow, taps, rough), seen: FerryEvent[] = []; while (!run.over && run.time < 200) { pilot.step(); seen.push(...run.step()); }; return { run, seen, r: run.result }; };
@@ -33,5 +33,17 @@ describe('the pick-up with troopers on board', () => {
     expect(fly('standard', 7).r).toEqual(fly('standard', 7).r);
     expect(new Set(SEEDS.map((s) => new FerryRun('standard', s, 'Almo').flavors.join())).size).toBeGreaterThan(4);
     expect(fly('standard', 2).seen.filter((e) => e === 'ferry-aboard')).toHaveLength(TROOPERS);
+  });
+  it('goes back up over the clouds between two stops, and is down in the valley before the first rock', () => {
+    for (const level of LEVELS) for (const seed of SEEDS.slice(0, 6)) {
+      const run = new FerryRun(level, seed, 'Almo'), pilot = new Copilot(run), highest = [0, 0, 0];
+      while (!run.over) { pilot.step(); run.step(); if (run.phase === 'fly') highest[run.leg] = Math.max(highest[run.leg], run.height()); else expect(run.height()).toBe(0); for (const r of run.rocks) if (Math.abs(r.at - run.time) < 0.05) expect(run.height()).toBe(0); }
+      for (const h of highest) expect(h).toBeGreaterThan(SKY * 0.99);
+    }
+  });
+  it('flies around bends both ways, and they push', () => {
+    const run = new FerryRun('standard', 4, 'Almo'), pilot = new Copilot(run); let left = 0, right = 0, most = 0;
+    while (!run.over) { pilot.step(); run.step(); if (run.phase !== 'fly') continue; left = Math.min(left, run.turning); right = Math.max(right, run.turning); most = Math.max(most, Math.abs(run.aside(150))); expect(run.aside(0)).toBeCloseTo(0); }
+    expect(left).toBeLessThan(-0.4); expect(right).toBeGreaterThan(0.4); expect(most).toBeGreaterThan(20);
   });
 });

@@ -40,6 +40,7 @@ for (const id of ids) {
     const raf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (f) => raf((now) => {
       const was = { ...n }, a = performance.now(), job = window.jobOf(window.shift);
+      if (job?.ready && job.salute) job.salute(); // the flag waits for that
       f(now);
       const js = performance.now() - a - (n.chip - was.chip), decided = job && !!(job.ended || job.told);
       if (job) back = 0; else if (!back) back = now;

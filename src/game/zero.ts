@@ -3,7 +3,7 @@ import type { Point } from './parts';
 import { Rng } from './rng';
 
 export type PropKind = 'bulb' | 'mug' | 'extinguisher' | 'bell' | 'pipe' | 'duck';
-/** What a bullet can end up in. `shield` is what the one who looks at the holes hides behind, `wall` the boards behind the target, and what is `gone` leaves no hole that anybody can see. */
+/** What a bullet can end up in. `shield` is what the one who looks at the holes hides behind, `wall` the boards behind the target, and what is `gone` hits nothing that anybody can see. */
 export type Struck = 'bull' | 'fluke' | 'plate' | 'shield' | 'wall' | 'gone' | PropKind;
 export type ZeroEvent = 'amr-fire' | `amr-${Struck}` | 'amr-dry' | 'amr-reload' | 'scope-click' | 'scope-stop' | 'range-next' | 'zero-last' | 'zero-late' | 'rifle-away' | 'zero-told' | 'crank-tick' | 'crank-set';
 
@@ -119,10 +119,8 @@ export class ZeroRun {
   get open(): boolean { return this.phase === 'aim' && this.time >= OPENS && !this.late; }
   get reloading(): boolean { return this.time < this.reloadAt + RELOADS; }
   get last(): Shot | undefined { return this.shots.at(-1); }
-  /** The hole that says what to do: the last one, once it is there, as long as it is on this target. */
+  /** The shot that says what to do. Nothing on the target shows it (Scott: "You can see it fly, that is enough"): the last one, once it is there, as long as it is on this target. */
   get hole(): Shot | null { const s = this.last; return s && s.landed && s.station === this.station && this.phase === 'aim' ? s : null; }
-  /** Whether anybody can still see where that one went. On the harder levels a hole does not stay, and they have to remember it. */
-  shows(s: Shot): boolean { return s.struck === 'bull' || this.time < s.lands + this.rules.shows; }
   /** How many turns it takes, and whether that has been done. */
   get turns(): number { return this.rifle === 'apex' ? CRANKED[this.level].turns : 0; }
   get cocked(): boolean { return this.wound >= this.turns; }
