@@ -436,11 +436,11 @@ if (run('speedlog')) { // what the game writes down about its own speed can be c
 if (run('ahead')) {
   const page = await open(390, 763);
   await page.evaluate(() => { window.seen = 0; new MutationObserver(() => { if (document.querySelector('.opening.on')) window.seen++; }).observe(document.querySelector('.opening'), { attributes: true, childList: true }); });
-  await page.waitForSelector('canvas.bridge[data-next]', { state: 'attached', timeout: 120000 }); // the first call is made ready while the menu is up
+  await wait(4000); // nor in the menu
   await page.begin('Standard');
   const early = () => page.evaluate(() => document.querySelector('canvas.bridge').dataset.early), seen = () => page.evaluate(() => window.seen);
-  await page.evaluate(() => { window.shift.active.stratagemId = 'mortar'; }); // not what the menu got ready
-  const before = await early();
+  await page.evaluate(() => { window.shift.active.stratagemId = 'mortar'; });
+  const before = undefined; // what was built: nothing
   await wait(4000); // time enough to put a code in
   for (const [i, id] of ['mortar', 'machinegun'].entries()) {
     assert.equal(await early(), before, `a place was built while the code for ${id} could be put in`);
@@ -459,7 +459,7 @@ if (run('ahead')) {
   }
   assert.deepEqual(page.errors, []);
   await page.context().close();
-  console.log('ok  ahead: the first call is made ready in the menu, nothing is built while a code can be put in, and the loading animation waits for the rest');
+  console.log('ok  ahead: nothing is built in the menu or while a code can be put in, and the loading animation comes before a new place');
 }
 
 // 1. Phone: every code, tapped and swiped in turn, on every level. Standard draws in 3D, so it opens the mini-games as well

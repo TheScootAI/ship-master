@@ -42,7 +42,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026: "If the phone goes to landscape just pause and tell the user to rotate to portrait". So a phone never shows the game in landscape.
 - Dec 31, 2026: "It has been getting very choppy at the end of a few mini games (eagle airstike as an example) before it returns to the console. Would rather have a loading screen than that if we have to". So no room is built while a mini-game is on the page, its result included.
 - Dec 31, 2026: "For the end of the supply backpack the asking to confirm is weird. Just adjust the time a bit so getting to the end is enough and then show the pod launching". So nothing is asked at the end of the Supply Pack's cart run. The Portable Hellbomb still has its own boxes: Scott has not been asked about those.
-- Dec 31, 2026: "Having a lot of slow down issues", and then: "It was when putting in codes". So nothing is built while there is a code to put in, the extraction code included: the loading animation after the right pick waits for it instead.
+- Dec 31, 2026: "Having a lot of slow down issues", and then: "It was when putting in codes". So nothing is built while there is a code to put in, the extraction code included: the loading animation after the right pick waits for it instead. Then: "It was slow when launching the hellpods out the window". So nothing is built in the menu or during a launch either, only behind the loading animation, and while Frank is on the phone.
 - Dec 31, 2026: a new extraction, with Frank pumping oil first, was tried twice and is out of the game: "That oil extraction is not working at all. Need to scrap that idea and try some other options." So don't bring the pumping back. After the first try: "I had no idea what i was suppose to be doing." So a mini-game says its one job on the screen. The missions keep the flight with the to-do list until Scott picks something else.
 - Dec 31, 2026: "After i enter the code and need to select the strat, but a message over the arrow keys that says so." So on every call a message covers the arrow keys from the last arrow until the pick.
 - Dec 31, 2026: Resupply: "make sure you have to tap the circles to close the latches. Right now it seems like the first one is anywhere on the screen." So a tap counts only on a circle, with a little room around it for a thumb.
@@ -63,6 +63,7 @@ node tests/memory.mjs                    # how much memory a visit takes: run it
 node tests/late.mjs <id>                 # what gets its shaders too late (needs the same server)
 node tests/ending.mjs <id>               # how smooth the end of a mini-game is, in the built page
 node tests/codes.mjs                     # how smooth it is to put in a code, in the built page
+node tests/launch.mjs                    # how smooth the launch of the next squad is, in the built page
 node tests/look.mjs                      # pictures of chosen moments (options at the top of the file)
 python3 tools/draft-voices.py --list     # which lines are still drafts
 ```
