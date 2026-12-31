@@ -399,10 +399,9 @@ export function App() {
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
-      if (game.pack) { // hold Enter to crouch, left and right for the latches, down to throw something back
+      if (game.pack) { // hold Enter to crouch, left and right for the latches
         const { pack } = game;
         if (dir === 'left' || dir === 'right') { e.preventDefault(); if (!e.repeat) pack.latch(dir === 'left' ? 0 : 1); }
-        else if (dir === 'down') { e.preventDefault(); if (!e.repeat && pack.loose[0]) pack.toss(pack.loose[0]); }
         else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) pack.press(); }
         else if (e.key === 'Escape') setSheet('paused');
         return;

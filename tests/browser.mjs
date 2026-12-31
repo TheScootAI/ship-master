@@ -1670,7 +1670,7 @@ for (const [kind, all, w, h, touch, oops] of minefields.filter(([k, , w]) => run
   await page.context().close();
 }
 
-// 3k. Packing a resupply: real presses, held for the right time, both latches, and what falls out is thrown back.
+// 3k. Packing a resupply: real presses, held for the right time, both latches, and what falls out stays on the deck.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}pack-${w}x${h}`;
   await page.play('resupply');
@@ -1685,7 +1685,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
   });
   const go = async (what) => { await page.evaluate((k) => window.until(k), what); await page.waitForFunction(() => window.enough(), null, { timeout: 60000 }); await page.evaluate(() => window.until('hold')); };
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  const state = () => page.evaluate(() => { const { pack: p } = window.packline; return { box: p.box, phase: p.phase, pose: p.pose, loose: p.loose.length, done: p.done, charge: p.charge }; });
+  const state = () => page.evaluate(() => { const { pack: p } = window.packline; return { box: p.box, phase: p.phase, pose: p.pose, strays: p.strays.length, done: p.done, charge: p.charge }; });
   const tap = async (at) => { await page.touch('touchStart', [at]); await page.touch('touchEnd', []); };
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.packing')).opacity === '1' && window.packline.pack.pose === 'stand', null, { timeout: 60000 });
   await page.evaluate(() => window.until('hold'));
@@ -1695,7 +1695,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
     return [low.bottom > innerHeight && 'text off the screen', low.height > 90 && 'text too tall', (squat.right > innerWidth || squat.top < 0) && 'gauge off the screen', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', document.querySelector('.bench.packing .clock').hidden === window.packline.pack.timed && 'clock is wrong for this level'].filter(Boolean);
   });
   assert.deepEqual(bad, []);
-  let jumps = 0, shot = 0, threw = 0;
+  let jumps = 0, shot = 0, fell = 0;
   const green = [], drift = [];
   for (let s = await state(); s.phase !== 'done' && jumps < 40; s = await state()) {
     if (s.phase === 'latch') {
@@ -1739,10 +1739,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
     if (much) {
       await go('settled'); await frames();
       await page.screenshot({ path: `${name}-strays.png` }); shot = 2;
-      const rings = await page.evaluate(() => [...document.querySelectorAll('.stray')].filter((r) => getComputedStyle(r).visibility === 'visible').map((r) => { const b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }));
-      assert.ok(rings.length, 'nothing to throw back');
-      for (const at of rings) { assert.ok(at[0] > 0 && at[0] < w && at[1] < h, 'something fell out of the picture'); await tap(at); threw++; }
-      await page.waitForFunction(() => !window.packline.pack.loose.length);
+      fell = (await state()).strays; assert.ok(fell > 0, 'nothing fell out');
     }
     if ((await state()).phase !== 'done') await go('ready');
     if (jumps === 8) { await frames(); await page.screenshot({ path: `${name}-late.png` }); }
@@ -1755,12 +1752,12 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pack') && (!p
   await page.locator('.last-run').waitFor({ timeout: 30000 });
   const said = await page.locator('.last-run').innerText();
   assert.match(said, /4 of 4 boxes/);
-  assert.equal(verdict, 'How?!?');
+  assert.equal(verdict, 'Mostly in');
   assert.ok(green.length === 4 && green.every((g, i) => !i || g < green[i - 1] - 1), `the green part does not shrink: ${green}`);
   assert.ok(drift[0] === 0 && drift.every((d, i) => !i || d > drift[i - 1] + 2), `the green part does not drift: ${drift}`);
   assert.deepEqual(page.errors, []);
   await page.screenshot({ path: `${name}-sheet.png` });
-  console.log(`ok  pack ${w}x${h}: ${verdict} ${said} ${jumps} jumps, ${threw} thrown back, green ${green.map(Math.round).join(', ')} pixels, drifting ${drift.map(Math.round).join(', ')}`);
+  console.log(`ok  pack ${w}x${h}: ${verdict} ${said} ${jumps} jumps, ${fell} on the floor, green ${green.map(Math.round).join(', ')} pixels, drifting ${drift.map(Math.round).join(', ')}`);
   await page.context().close();
 }
 
