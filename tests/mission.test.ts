@@ -252,7 +252,7 @@ describe('mission levels', () => {
 describe('the calls of one mission', () => {
   /** Plays it to the end, and says what they asked for. `trouble` is how often something goes wrong: a poor job, a wrong pick, or a page that starts over, also in the middle of a mini-game. */
   const play = (seed: number, level: number, owned: string[], trouble: number, loan?: string, fresh = owned.slice(0, 2)) => {
-    const r = new Rng(seed + 1), kit = kitOf(loan ? [...owned, loan] : owned), squad = muster(FOUR, [loan ?? ''], kit), calls: string[] = [];
+    const r = new Rng(seed + 1), kit = kitOf(owned, level, loan), squad = muster(FOUR, [loan ?? ''], kit), calls: string[] = [];
     let g = new Game('standard', seed, { ...orders, squad, level, kit, loan, fresh });
     const beat = () => { for (let i = 0; i < 4; i++) g.advance(0.25); }, over = () => { g = Game.resume(JSON.parse(JSON.stringify(g.keep())), r.int(1e6)); };
     for (let i = 0; i < 80 && !g.homeward; i++) {

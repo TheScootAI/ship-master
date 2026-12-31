@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GEAR, LIGHT, TOP_LEVEL } from '../game/config';
 import { Game } from '../game/game';
-import { SHELVES, SHOP, STARTERS, WITH_EAGLE, bringsRearm, offer } from '../game/shop';
+import { FREE_FROM, SHELVES, SHOP, STARTERS, WITH_EAGLE, bringsRearm, offer } from '../game/shop';
 import { byId, colorOf } from '../game/stratagems';
 import { outcome } from './Codes';
 import { iconFor } from './icons';
@@ -46,9 +46,9 @@ export function Shop({ slips, owned, open, game, played, canPlay, back, onBuy, o
     return (
       <li key={q}>
         <button type="button" data-item={q} className={`${how}${bought === q ? ' bought' : ''}`} aria-pressed={q === id} onClick={() => choose(q)}
-          aria-label={`${s.name}, ${how === 'owned' ? 'yours' : q === WITH_EAGLE ? 'comes with your first Eagle' : `${count(SHOP[q][1])} slips`}${how === 'locked' && q !== WITH_EAGLE ? `, opens with level ${SHOP[q][0]}` : ''}`}>
+          aria-label={`${s.name}, ${how === 'owned' ? 'yours' : q === WITH_EAGLE ? 'comes with your first Eagle' : q in FREE_FROM ? `free from level ${FREE_FROM[q]}` : `${count(SHOP[q][1])} slips`}${how === 'locked' && q in SHOP ? `, opens with level ${SHOP[q][0]}` : ''}`}>
           <img src={iconFor(s)} alt="" />
-          <b>{how === 'owned' ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12.5 5.5 5.5L20 6.5" /></svg>Yours</> : q === WITH_EAGLE ? 'Free' : count(SHOP[q][1])}</b>
+          <b>{how === 'owned' ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12.5 5.5 5.5L20 6.5" /></svg>Yours</> : !(q in SHOP) ? 'Free' : count(SHOP[q][1])}</b>
         </button>
       </li>
     );
@@ -58,7 +58,7 @@ export function Shop({ slips, owned, open, game, played, canPlay, back, onBuy, o
     <div className="card book shop">
       <div className="title"><h2>Stratagems</h2><Purse total={slips} /></div>
       <div className="shelf" ref={list} onScroll={(e) => { before.scrolled = e.currentTarget.scrollTop; }}>
-        <section><h3>On every ship</h3><ul>{[...STARTERS, WITH_EAGLE].map(tile)}</ul></section>
+        <section><h3>On every ship</h3><ul>{[...STARTERS, WITH_EAGLE, ...Object.keys(FREE_FROM)].map(tile)}</ul></section>
         {SHELVES.filter((s) => s.ids.length).map((s) => (
           <section key={s.level} className={s.level > open ? 'shut' : ''}>
             <h3>Level {s.level}{s.level > open && <span>Finish level {s.level - 1} to open</span>}</h3>
@@ -76,7 +76,7 @@ export function Shop({ slips, owned, open, game, played, canPlay, back, onBuy, o
         <div className="deal">
           {canPlay && <button type="button" className="try" onClick={() => onTry(id)}>Try it</button>}
           {state === 'yours-to-buy' ? <button type="button" className="buy" onClick={() => { onBuy(id); setBought(id); }}>Get it <SlipMark />{count(price)}</button>
-            : <p role="status" className={bought === id ? 'in-hand' : state}>{state === 'owned' ? (bought === id ? <><b>On your rack</b>{bringsRearm(id, owned) ? 'Eagle Rearm comes with it' : 'They ask for it first'}</> : 'You have this one') : id === WITH_EAGLE ? 'Comes free with your first Eagle' : state === 'locked' ? `Finish level ${level - 1} first` : open === 1 && !owned.length ? `Missions pay slips. ${count(price - slips)} to go.` : `${count(price - slips)} more slips needed`}</p>}
+            : <p role="status" className={bought === id ? 'in-hand' : state}>{state === 'owned' ? (bought === id ? <><b>On your rack</b>{bringsRearm(id, owned) ? 'Eagle Rearm comes with it' : 'They ask for it first'}</> : 'You have this one') : id === WITH_EAGLE ? 'Comes free with your first Eagle' : id in FREE_FROM ? `Free from level ${FREE_FROM[id]} on` : state === 'locked' ? `Finish level ${level - 1} first` : open === 1 && !owned.length ? `Missions pay slips. ${count(price - slips)} to go.` : `${count(price - slips)} more slips needed`}</p>}
         </div>
       </div>
       <button type="button" className="go" onClick={onBack}>{back}</button>

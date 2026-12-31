@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { GEAR, LIGHT, MISSION_LEVELS, MISSION_PAY, PAY, TOP_LEVEL } from '../src/game/config';
 import { Game } from '../src/game/game';
-import { LOANS, SHELVES, SHOP, loanFor, loansUpTo, STARTERS, WITH_EAGLE, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
+import { BONUS, FREE_FROM, LOANS, bonusFor, lentFor, refund, SHELVES, SHOP, loanFor, loansUpTo, STARTERS, WITH_EAGLE, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
 import { STRATAGEMS } from '../src/game/stratagems';
 import { PITCH } from '../src/ui/shop';
 
 const squad = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68'], ids = STRATAGEMS.map((s) => s.id);
-const orders = (owned: string[], level = 1, fresh: string[] = []) => ({ goal: 'flag' as const, squad, level, kit: kitOf(owned), fresh });
+const orders = (owned: string[], level = 1, fresh: string[] = []) => ({ goal: 'flag' as const, squad, level, kit: kitOf(owned, level), fresh });
 
 describe('the shop', () => {
   it('sells everything that a ship does not have from the start, once, with something to say about it', () => {
-    expect([...STARTERS, WITH_EAGLE, ...Object.keys(SHOP)].sort()).toEqual([...ids].sort());
+    expect([...STARTERS, WITH_EAGLE, ...Object.keys(FREE_FROM), ...Object.keys(SHOP)].sort()).toEqual([...ids].sort());
     expect(SHELVES.flatMap((s) => s.ids).sort()).toEqual(Object.keys(SHOP).sort());
     for (const id of ids) expect(PITCH[id]?.length, id).toBeGreaterThan(20);
   });
@@ -36,7 +36,7 @@ describe('the shop', () => {
     expect(missions[0]).toBeGreaterThan(1); expect(missions[0]).toBeLessThan(2);
     const mean = (a: number[]) => a.reduce((x, y) => x + y) / a.length;
     expect(mean(missions.slice(1, 4))).toBeGreaterThan(missions[0]); expect(mean(missions.slice(4, 7))).toBeGreaterThan(mean(missions.slice(1, 4))); expect(mean(missions.slice(7))).toBeGreaterThan(mean(missions.slice(4, 7)));
-    expect(Math.max(...missions)).toBeLessThan(8);
+    expect(Math.max(...missions)).toBeLessThan(8.5); // the last level sells one thing, the biggest tank, at the price it always had
   });
   it('believes only what makes sense out of a browser', () => {
     expect(asOwned(['laser', 'laser', 'machinegun', 'x', 3])).toEqual(['laser']);
@@ -78,6 +78,23 @@ describe('a ship with only some of them', () => {
     expect([3, 4, 5, 6].map((n) => loanFor(n, [], loansUpTo(n - 2)))).toEqual(['frv', 'incinerator', 'laser', undefined]); // the page started over during the first one
     for (const id of Object.values(LOANS)) expect(SHOP[id][0], id).toBeGreaterThan(4); // nobody can have it by then
   });
+  it('has the Hellbomb for nothing on every mission from level 2 on, and pays back whoever bought it', () => {
+    expect([1, 2, 3, 10].map((level) => kitOf([], level).includes('hellbomb'))).toEqual([false, true, true, true]);
+    expect([1, 2].map((open) => offer('hellbomb', [], open, 1e6))).toEqual(['locked', 'owned']); expect(SHOP.hellbomb).toBeUndefined();
+    let calls = 0; for (let seed = 0; seed < 40; seed++) { expect(asked(new Game('recruit', seed, orders(['eat', 'gas'], 1)), 20)).not.toContain('hellbomb'); calls += +asked(new Game('recruit', seed, orders(['eat', 'gas'], 2)), 20).includes('hellbomb'); }
+    expect(calls).toBeGreaterThan(10);
+    expect([refund(['eat', 'hellbomb']), refund(asOwned(['eat', 'hellbomb'])), refund(undefined)]).toEqual([78000, 0, 0]);
+  });
+  it('gets something that it has not bought on half of the missions from level 3 on', () => {
+    const owned = ['laser', 'eat', 'gas'], lucks = Array.from({ length: 2000 }, (_, i) => (i + 0.5) / 2000), got = lucks.map((luck) => bonusFor(BONUS.level, owned, luck));
+    expect(got.filter(Boolean)).toHaveLength(1000); expect(new Set(got.filter(Boolean))).toEqual(new Set(Object.keys(SHOP).filter((id) => !owned.includes(id))));
+    for (const luck of lucks) expect(bonusFor(2, owned, luck)).toBeUndefined();
+    const gift = bonusFor(5, owned, 0.2)!, other = Object.keys(SHOP).find((id) => id !== gift && !owned.includes(id))!;
+    expect(bonusFor(9, [...owned, other], 0.2)).toBe(gift); expect([undefined, gift]).not.toContain(bonusFor(5, [...owned, gift], 0.2)); // it stays, unless you buy that very one
+    expect(bonusFor(5, Object.keys(SHOP), 0.2)).toBeUndefined();
+    const s = { mission: 3, done: 2, owned, tried: ['frv'], luck: 0.2 }; expect(lentFor(s)).toBe('incinerator'); expect(lentFor({ ...s, done: 9, tried: ['frv', 'incinerator'] })).toBe(gift); // never two at once
+    expect(kitOf([], 3, 'gas')).toContain('gas'); expect(kitOf([], 3, 'gas')).not.toContain(WITH_EAGLE); // one thing, not two
+  });
   it('hears of what is lent once in a mission, early, and also when the page starts over', () => {
     for (let seed = 0; seed < 40; seed++) for (const owned of [[], ['eat'], ['eat', 'gatling', 'strafing', 'gas']]) for (const again of [false, true]) {
       let g = new Game('recruit', seed, { ...orders([...owned, 'frv'], 2, owned), loan: 'frv' }); const calls: string[] = []; g.miniGames = false;
@@ -91,6 +108,6 @@ describe('a ship with only some of them', () => {
   });
   it('keeps its kit when the page starts over', () => {
     const g = new Game('standard', 4, orders(['laser'], 5)), back = Game.resume(JSON.parse(JSON.stringify(g.keep())), 9);
-    expect(back.mission.kit).toEqual(kitOf(['laser'])); expect(back.difficulty).toBe('standard');
+    expect(back.mission.kit).toEqual(kitOf(['laser'], 5)); expect(back.difficulty).toBe('standard');
   });
 });

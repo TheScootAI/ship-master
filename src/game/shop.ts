@@ -1,8 +1,14 @@
 import { EAGLES, TOP_LEVEL, type DifficultyId } from './config';
+import { Rng } from './rng';
 import { STRATAGEMS } from './stratagems';
 
 /** What every ship has: these cost nothing in Helldivers 2 either. */
 export const STARTERS: readonly string[] = ['reinforce', 'resupply', 'machinegun', 'precision'];
+
+/** Never for sale: every ship has it on missions of this level and up (Scott, December 31, 2026). */
+export const FREE_FROM: Readonly<Record<string, number>> = { hellbomb: 2 };
+/** It was for sale until then, for this much. Whoever bought it gets that back, once: `asOwned` does not know it any more. */
+export const refund = (list: unknown): number => (Array.isArray(list) && list.includes('hellbomb') ? 78000 : 0);
 
 /** Not for sale: it comes with the first Eagle, whichever that is. */
 export const WITH_EAGLE = 'rearm';
@@ -10,7 +16,7 @@ const isEagle = (id: string) => id in EAGLES || id === 'flyby';
 const flies = (owned: readonly string[]) => owned.some(isEagle);
 /** Whether this is the Eagle that brought it. */
 export const bringsRearm = (id: string, owned: readonly string[]): boolean => isEagle(id) && !flies(owned.filter((q) => q !== id));
-const has = (id: string, owned: readonly string[]) => STARTERS.includes(id) || owned.includes(id) || (id === WITH_EAGLE && flies(owned));
+const has = (id: string, owned: readonly string[], level: number) => STARTERS.includes(id) || level >= (FREE_FROM[id] ?? Infinity) || owned.includes(id) || (id === WITH_EAGLE && flies(owned));
 
 /** What a price of Helldivers 2, divided by 2.5, is multiplied by here: more on every level, because the pay goes up as well. */
 export const dearer = (level: number): number => 1.5 + level / 2;
@@ -32,7 +38,7 @@ const WARES: Record<string, readonly [level: number, price: number]> = {
   portablehellbomb: [7, 4400], emsmortar: [7, 3200], gasmortar: [7, 3200], napalm: [7, 4000], railcannon: [7, 4000], gasmines: [7, 4800],
   mech: [8, 8000], emancipator: [8, 8000], lumberer: [8, 8000], breakthrough: [8, 8000], frv: [8, 10000], supplyfrv: [8, 10000],
   incinerator: [9, 10000], bastion: [9, 14000],
-  hellbomb: [10, 12000], maelstrom: [10, 14000],
+  maelstrom: [10, 14000],
 };
 
 /** What a stratagem costs in slips, and from which mission level on. One mission pays for one at the start, and later it takes a few (a test checks it). */
@@ -47,15 +53,23 @@ export const SHELVES: readonly { level: number; ids: readonly string[] }[] = Arr
 /** Where something stands for somebody with this much. */
 export type Offer = 'owned' | 'locked' | 'dear' | 'yours-to-buy';
 export const offer = (id: string, owned: readonly string[], open: number, slips: number): Offer =>
-  has(id, owned) ? 'owned' : id === WITH_EAGLE || SHOP[id][0] > open ? 'locked' : SHOP[id][1] > slips ? 'dear' : 'yours-to-buy';
+  has(id, owned, open) ? 'owned' : id === WITH_EAGLE || id in FREE_FROM || SHOP[id][0] > open ? 'locked' : SHOP[id][1] > slips ? 'dear' : 'yours-to-buy';
 
-/** What the divers can ask for, in the order of the rack. */
-export const kitOf = (owned: readonly string[]): string[] => STRATAGEMS.map((s) => s.id).filter((id) => has(id, owned));
+/** What the divers can ask for on a mission of this level, in the order of the rack. A lent Eagle does not bring Eagle Rearm: only one thing is lent. */
+export const kitOf = (owned: readonly string[], level = 1, loan?: string): string[] => STRATAGEMS.map((s) => s.id).filter((id) => id === loan || has(id, owned, level));
 /** Lent for one mission, for nothing, so that you see what is to come: on which of your missions, counted from 1. */
 export const LOANS: Readonly<Record<number, string>> = { 2: 'frv', 3: 'incinerator', 4: 'laser' };
 /** `tried` is what they have had already. A try that never got to the end, because the page started over, comes again on the next mission, and the others move up. */
-export const loanFor = (mission: number, owned: readonly string[], tried: readonly string[] = []): string | undefined => loansUpTo(mission).find((id) => !has(id, owned) && !tried.includes(id));
+export const loanFor = (mission: number, owned: readonly string[], tried: readonly string[] = []): string | undefined => loansUpTo(mission).find((id) => !owned.includes(id) && !tried.includes(id));
 export const loansUpTo = (mission: number): string[] => Object.keys(LOANS).filter((n) => +n <= mission).map((n) => LOANS[+n]);
+/** From this level on every mission has this chance of something that you have not bought yet, lent for that mission (Scott, December 31, 2026). */
+export const BONUS = { level: 3, chance: 0.5 };
+/** What that is. `luck`, 0 to 1, is drawn once for each mission, so looking again, or buying something else, does not change it. */
+export const bonusFor = (level: number, owned: readonly string[], luck: number): string | undefined =>
+  level >= BONUS.level && luck < BONUS.chance ? new Rng(Math.floor(luck * 2 ** 32)).shuffle(Object.keys(SHOP)).find((id) => !owned.includes(id)) : undefined;
+/** What the ship lends for the next mission, one thing at most: what everybody gets to see comes first. */
+export const lentFor = (s: { mission: number; done: number; owned: readonly string[]; tried: readonly string[]; luck: number }): string | undefined =>
+  loanFor(s.done + 1, s.owned, s.tried) ?? bonusFor(s.mission, s.owned, s.luck);
 /** What you could walk out with, one at a time. */
 export const forSale = (owned: readonly string[], open: number, slips: number): string[] => Object.keys(SHOP).filter((id) => offer(id, owned, open, slips) === 'yours-to-buy');
 /** Only what is really on sale, and each once: for a list that comes out of a browser. */
