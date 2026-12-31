@@ -17,12 +17,15 @@ function advice(run: SewRun): [string, boolean] {
   if (pin && pin.at - s < 0.2) return ['Tap the pin!', pin.at - s < 0.1];
   if (Math.abs(run.off) > WILD * 0.7) return [run.off > 0 ? 'Slide left!' : 'Slide right!', true];
   if (!run.pressed) return [run.stitches.length < 12 ? 'Hold to sew.' : 'Keep holding!', false];
-  return [run.seam === 0 && s < 0.9 ? 'Move the cloth side to side!' : '', false];
+  return [run.seam === 0 && s < 0.9 ? 'Slide to follow the line!' : '', false];
 }
+
+/** How far the cloth goes for a finger that slides, 1 is as far as the finger. Less is calmer: Scott found 1 too sensitive. */
+const GRIP = 0.6;
 
 interface Props { game: Game; room: SewingRoom; paused: boolean; onPause: () => void }
 
-/** The monitor in the sewing room, filling the screen. The machine runs for as long as a finger is down, and the cloth goes where that finger goes. */
+/** The monitor in the sewing room, filling the screen. The machine runs for as long as a finger is down, and the cloth goes along with that finger, a bit less far. */
 export function SewView({ game, room, paused, onPause }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -76,7 +79,7 @@ export function SewView({ game, room, paused, onPause }: Props) {
     follow(e.currentTarget, e.pointerId);
     finger.current = { id: e.pointerId, x: e.clientX }; sew.hold(true);
   };
-  const move = (e: PointerEvent) => { const f = finger.current; if (f?.id !== e.pointerId || paused) return; game.sew?.slide((e.clientX - f.x) / room.scale); f.x = e.clientX; };
+  const move = (e: PointerEvent) => { const f = finger.current; if (f?.id !== e.pointerId || paused) return; game.sew?.slide(((e.clientX - f.x) * GRIP) / room.scale); f.x = e.clientX; };
   const lift = (e: PointerEvent) => { if (finger.current?.id === e.pointerId) { finger.current = null; game.sew?.hold(false); } };
 
   const run = kept.current = game.sew ?? kept.current; // stays up while the view fades
