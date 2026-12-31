@@ -249,7 +249,7 @@ header button:hover, header button:active { color: var(--lit); }
 
 /* The pad: rubber keys with light behind the arrows, set in a worn olive plate. */
 .pad {
-  grid-area: pad; touch-action: none; display: grid; place-items: center; border-radius: 8px; padding: 8px;
+  grid-area: pad; position: relative; touch-action: none; display: grid; place-items: center; border-radius: 8px; padding: 8px;
   background:
     radial-gradient(circle at 9px 9px, #17170f 3px, #8b8569 3px 4px, #0000 4px), radial-gradient(circle at calc(100% - 9px) 9px, #17170f 3px, #8b8569 3px 4px, #0000 4px),
     radial-gradient(circle at 9px calc(100% - 9px), #17170f 3px, #8b8569 3px 4px, #0000 4px), radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #17170f 3px, #8b8569 3px 4px, #0000 4px),
@@ -265,6 +265,10 @@ header button:hover, header button:active { color: var(--lit); }
 .hub { grid-area: 2 / 2; place-self: center; width: 34%; height: 34%; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #0b0c0a, #2a2920); box-shadow: 0 1px 0 #8b8569; }
 .dimmed .key { color: #6b6229; background: linear-gradient(#24292a, #141718); }
 .dimmed .key .glyph { filter: none; }
+/* The code is in: over the keys stands what to do now. The glyph points at the rack, and touches go through to the pad. */
+.pick-now { position: absolute; inset: 6px; margin: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 6px 10px; text-align: center; text-wrap: balance; color: var(--lit); background: repeating-linear-gradient(#0000 0 2px, #0003 2px 3px), radial-gradient(90% 80% at 50% 45%, #3a340ff2, #14120af7); border: 2px solid var(--lit); border-radius: 7px; box-shadow: 0 0 22px #f4de5540, inset 0 0 26px #000a; pointer-events: none; animation: rise .16s ease-out; }
+.pick-now b { font-size: clamp(20px, 6.6vw, 28px); line-height: 1.08; }
+.pick-now .glyph { width: clamp(38px, 7vh, 60px); animation: point .5s ease-in-out infinite alternate-reverse; }
 
 .tally { grid-area: tally; margin: 6px; color: var(--lit); display: grid; align-content: space-evenly; padding: 6px 12px; }
 .tally div { display: grid; }
@@ -515,6 +519,7 @@ dd small { font-size: 14px; font-weight: 500; color: var(--mid); }
     grid-template-areas: 'head head head' 'view view view' 'reqs pad tally' 'read pad tally' 'rack rack rack';
   }
   .deck { grid-row: 3 / -1; margin-top: 14px; }
+  .pick-now .glyph { order: 1; rotate: 180deg; } /* here the rack is below the pad */
 }
 @media (min-width: 800px) and (min-height: 560px) {
   :root { --tile: 100px; }
