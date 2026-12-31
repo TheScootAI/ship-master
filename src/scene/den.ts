@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLOOR, HANGS, MISSES, SACS, SNUG, type Puff, type SacId, type StinkRun } from '../game/stink';
 import type { Point } from '../game/parts';
 import { reflections } from './contact';
+import { Canisters } from './canisters';
 import { Charger, type Stance } from './charger';
 import { Face, Person } from './crew';
 import { assemble, block, finish, kit, patches } from './gear';
@@ -94,6 +95,8 @@ export class Den {
   private shell = new T.Group();
   private cone = new T.Group();
   private arm = new T.Group();
+  private cans: Canisters;
+  private smelly?: T.Mesh; // a notice that makes room for the gun
   private level = uniform(0);
   private boil = uniform(0);
   private age = uniform(0);
@@ -152,6 +155,7 @@ export class Den {
     this.buildRoom();
     this.buildCage();
     this.buildShell();
+    this.cans = new Canisters(this.kit, SHELL, this.age); this.cans.addTo(scene);
     this.buildHood();
     this.yard.position.set(0, FLOOR, STANDS); this.yard.rotation.y = YAW; this.yard.add(this.charger.root); scene.add(this.yard);
     this.buildCrew();
@@ -226,6 +230,8 @@ export class Den {
   }
   /** And back. */
   toPage(p: Point): Point { const v = new T.Vector3(p.x, p.y, DEEP).project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
+  /** Where the canister under the hose is on the page. */
+  get canOnPage(): Point { const v = this.cans.front.project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
   /** Something nearer to you, at `z`, that covers this place among the sacs. */
   private before(p: Point, z: number): T.Vector3 { const { y, far } = this.aims[0], c = new T.Vector3(0, y + Math.sin(PITCH) * far, Math.cos(PITCH) * far + DEEP), k = (z - c.z) / (DEEP - c.z); return new T.Vector3(p.x * k, c.y + (p.y - c.y) * k, z); }
 
@@ -295,7 +301,7 @@ export class Den {
     const { wisps } = this, rnd = () => chance(this.seed++ * 1.37 + run.seed % 1000);
     for (const p of run.puffs) {
       if (t < p.blowsAt || t - dt > p.endsAt || dt === 0) continue;
-      const big = p.size > 2, rate = big ? 95 : 46 * Math.min(1.4, p.size), near = run.near(p.sac), v = this.vent(run, p.sac, t), out = { rump: [-1.1, 0.25], thigh: [-0.3, -0.7], belly: [0.1, -0.8], back: [-0.4, 0.9], ridge: [0.1, 1], neck: [0.5, 0.9], elbow: [0.3, -0.5], mouth: [1.1, -0.15] }[p.sac];
+      const big = p.size > 2, rate = big ? 95 : 46 * Math.min(1.4, p.size), near = run.pull(p.sac), v = this.vent(run, p.sac, t), out = { rump: [-1.1, 0.25], thigh: [-0.3, -0.7], belly: [0.1, -0.8], back: [-0.4, 0.9], ridge: [0.1, 1], neck: [0.5, 0.9], elbow: [0.3, -0.5], mouth: [1.1, -0.15] }[p.sac];
       let owed = (this.owed.get(p.id) ?? 0) + rate * Math.min(dt, 0.1);
       for (; owed >= 1; owed--) {
         if (wisps.length >= WISPS) break;
@@ -305,6 +311,7 @@ export class Den {
       this.owed.set(p.id, owed);
     }
     if (t > run.doneAt + 2.15 && t - dt <= run.doneAt + 2.15 && dt) { const v = this.vent(run, 'rump', t); for (let i = 0; i < 12; i++) wisps.push({ born: t + i * 0.02, life: 1 + rnd(), x: v.x, y: v.y, z: v.z, vx: -1.2 * rnd() - 0.4, vy: 0.5 * rnd(), vz: 0.4, small: 0.08, wide: 0.4 + 0.2 * rnd(), dice: rnd() * 40, caught: false, thick: 0.6 }); } // he has the last word
+    if (run.into === 'canisters' && run.fill > 0.02 && t > run.doneAt + 0.82 && t < run.doneAt + 1.1 && dt) for (let i = 0; i < 3; i++) wisps.push({ born: t, life: 0.9 + 0.5 * rnd(), x: SHELL.x, y: 2.05, z: SHELL.z, vx: 0.5 * rnd() - 0.25, vy: 2 + 1.4 * rnd(), vz: 0.3 * rnd(), small: 0.05, wide: 0.3 + 0.2 * rnd(), dice: rnd() * 40, caught: false, thick: 0.6 }); // the gun tries it out
     this.wisps = wisps.filter((w) => t < w.born + w.life);
     const at = this.before(run.hood, HOSE - 0.1), m = new T.Matrix4(), q = new T.Quaternion(), pos = new T.Vector3(), size = new T.Vector3();
     let i = 0;
@@ -357,20 +364,22 @@ export class Den {
     if (run.drawing > 0.25 && t > this.lumpAt + 0.13) { this.lumpAt = t; this.lumps.push({ from: t, big: Math.min(1, 0.35 + run.drawing * 0.4) }); }
     if (this.lumpAt > t) this.lumpAt = 0;
     this.lumps = this.lumps.filter((l) => t - l.from < 0.75);
-    const a = hood.localToWorld(new T.Vector3(0, -0.02, 0.3)), out = hood.localToWorld(new T.Vector3(0, -0.35, 0.95)).sub(a), gone = smooth(0.05, 0.5, t - run.lidAt), b = new T.Vector3(SHELL.x - 0.55 * gone, NECK + 0.1 + 0.42 * gone + (gone ? 0.12 * Math.sin(gone * Math.PI) : 0), SHELL.z + 0.5 * gone);
+    const a = hood.localToWorld(new T.Vector3(0, -0.02, 0.3)), out = hood.localToWorld(new T.Vector3(0, -0.35, 0.95)).sub(a), gone = smooth(0.05, 0.5, t - run.lidAt), small = run.into === 'canisters', b = small ? this.cans.neck(run) : new T.Vector3(SHELL.x, NECK + 0.1, SHELL.z);
+    b.x -= 0.55 * gone; b.y += 0.42 * gone + (gone ? 0.12 * Math.sin(gone * Math.PI) : 0); b.z += 0.5 * gone;
     const span = Math.max(0.35, Math.min(1.5, (a.y - b.y) * 0.55 + 0.25)); out.multiplyScalar(0.55 + 0.35 * span);
     this.hose.bend(a, out, b, new T.Vector3(0.35 * (1 - gone), 0.5 + 0.35 * span, 0.5 + 0.3 * span), this.lumps.map((l) => [(t - l.from) / 0.7, l.big]), still ? 0 : hum, t);
-    this.collar.position.copy(b); this.collar.rotation.set(-0.3 - 0.5 * gone, 0, 0.5 * gone);
+    this.collar.scale.setScalar(small ? 0.62 : 1); this.collar.position.copy(b); this.collar.rotation.set(-0.3 - 0.5 * gone, 0, 0.5 * gone);
   }
   private collar = new T.Group();
 
   private poseShell(run: StinkRun, t: number, still: boolean): void {
     const { shell, cone, arm } = this, gone = Math.max(0, run.leaving), sunk = run.leaving > 0 ? gone ** 2 * 9 : 0, down = smooth(0.12, 0.5, t - run.lidAt), near = smooth(0, 0.3, t - run.lidAt);
+    const cans = run.into === 'canisters'; arm.visible = !cans; this.cans.show(cans); if (this.smelly) this.smelly.position.x = cans ? 0.04 : 0.3; if (cans) this.cans.pose(run, sunk, still);
     this.level.value = run.fill; this.boil.value = Math.min(1, run.drawing);
-    shell.position.set(SHELL.x + (still ? 0 : 0.008 * run.drawing * Math.sin(t * 81)), -sunk, SHELL.z); shell.visible = sunk < 9;
+    shell.position.set(SHELL.x + (still ? 0 : 0.008 * run.drawing * Math.sin(t * 81)), -sunk, SHELL.z); shell.visible = !cans && sunk < 9;
     // The nose comes over on its arm, and is screwed down a little with every turn.
     const turns = run.rules.turns, since = Math.min(1, (t - run.turnedAt) / 0.12), at = run.phase === 'done' ? turns : Math.max(0, run.turned - 1 + since * +(run.turned > 0)), hang = (1 - near) * 1.05, left = t - run.doneAt;
-    cone.position.set(SHELL.x + hang, NECK + 0.42 * (1 - down) + 0.15 * (1 - at / turns) - sunk, SHELL.z - 0.35 * (1 - near)); cone.rotation.y = -at * Math.PI * 0.55; cone.visible = sunk < 9;
+    cone.position.set(SHELL.x + hang, NECK + 0.42 * (1 - down) + 0.15 * (1 - at / turns) - sunk, SHELL.z - 0.35 * (1 - near)); cone.rotation.y = -at * Math.PI * 0.55; cone.visible = !cans && sunk < 9;
     const free = smooth(0.1, 0.55, left); arm.position.set(cone.position.x + free * 1.05, NECK + 0.42 * (1 - down) + 0.15 * (1 - Math.min(at, turns) / turns) * +(left < 0) + 0.34 * free, cone.position.z - free * 0.3);
     this.blast.value = smooth(0, 0.08, gone) * Math.exp(-gone * 2.6); this.blastAge.value = gone;
     this.smoke.visible = gone > 0 && gone < 4; this.smoke.position.set(SHELL.x, 0.35 + gone, SHELL.z + 0.7); this.smoke.scale.set(1.7 + gone * 1.8, 1.2 + gone * 1.9, 1);
@@ -406,7 +415,7 @@ export class Den {
   }
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
-  showEverything(): void { this.smoke.visible = this.gas.visible = true; this.gas.count = 1; this.down.visible = this.bits.visible = true; for (const r of this.rings) r.mesh.visible = true; for (const f of this.fog) f.visible = true; for (const d of this.days) d.visible = true; }
+  showEverything(): void { this.cans.showEverything(); this.shell.visible = this.cone.visible = this.arm.visible = true; this.smoke.visible = this.gas.visible = true; this.gas.count = 1; this.down.visible = this.bits.visible = true; for (const r of this.rings) r.mesh.visible = true; for (const f of this.fog) f.visible = true; for (const d of this.days) d.visible = true; }
 
   private buildRoom(): void {
     const { scene, kit: k } = this, add = this.add.bind(this);
@@ -538,7 +547,7 @@ export class Den {
     put(this.sign(1.05, 0.26, '#e9dfc3', '#17150f', ['STINKY'], [0.21]), -1.72, FLOOR - 0.24, BARS + 0.14, 0.01);
     put(this.sign(1.0, 0.2, '#b3261c', '#fff3e2', ['DO NOT FEED'], [0.145]), 0.2, FLOOR - 0.21, BARS + 0.14, -0.012);
     for (const zero of [0, 1]) this.days.push(put(this.board(zero ? '0' : '3'), -1.4, 1.82, UNDER + 0.08));
-    put(this.sign(0.62, 0.5, '#f0c62a', '#17150f', ['IF YOU', 'SMELL IT', 'IT IS TOO LATE'], [0.12, 0.12, 0.085]), 0.3, 1.86, UNDER + 0.05, 0.03);
+    this.smelly = put(this.sign(0.62, 0.5, '#f0c62a', '#17150f', ['IF YOU', 'SMELL IT', 'IT IS TOO LATE'], [0.12, 0.12, 0.085]), 0.3, 1.86, UNDER + 0.05, 0.03);
     for (const s of [0, 1]) { const gas = this.sign(0.26, 0.11, '#0000', '#d8dccf', ['GAS'], [0.1]); gas.position.set(s ? 0.27 : -0.27, 0.9, 0.31); gas.rotation.y = s ? 0.72 : -0.72; this.shell.add(gas); }
   }
   private picture(w: number, h: number, draw: (g: CanvasRenderingContext2D, u: number) => void): T.Mesh {

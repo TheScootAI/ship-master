@@ -1,0 +1,6 @@
+crew-canfull-0
+crew-canfull-1
+ship-cansfull-0
+ship-canshalf-0
+ship-cansnone-0
+ship-sterilizer-0
