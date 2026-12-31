@@ -1101,6 +1101,22 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'feed-lid': clang(90, 0, 0.42); clang(140, 0.03, 0.2); rush(420, 50, 0, 0.4, 0.9); return tone(80, 34, 0, 0.35, 'square', 0.35);
     case 'feed-shut': [0, 0.07, 0.14].forEach((t) => rush(3000, 1600, t, 0.03, 0.3)); return clang(230, 0.22, 0.3);
     case 'feed-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    case 'stow-go': clang(170, 0, 0.14); return rush(900, 3200, 0.05, 0.3, 0.24);
+    case 'stow-lay': tone(1500 + step * 90, 1350 + step * 90, 0, 0.03, 'triangle', 0.045); return rush(5600, 2600, 0, 0.022, 0.2); // two rounds more, side by side
+    case 'stow-layer': tone(170 + step * 22, 105 + step * 16, 0, 0.07, 'square', 0.14); return clang(330 + step * 40, 0, 0.05);
+    case 'stow-twist': tone(260, 720, 0, 0.16, 'sawtooth', 0.1); tone(700, 520, 0.16, 0.24, 'sawtooth', 0.07); clang(290, 0, 0.1); return rush(3200, 700, 0, 0.2, 0.3); // everything stops with a squeal
+    case 'stow-flick': rush(700, 3000, 0, 0.09, 0.5); for (let i = 0; i < 5; i++) rush(5200, 2400, 0.07 + i * 0.024, 0.02, 0.26); return tone(300 + 60 * (6 - step), 380 + 80 * (6 - step), 0.05, 0.1, 'triangle', 0.12); // a whip, and it rattles all the way up
+    case 'stow-free': for (let i = 0; i < 9; i++) { rush(5400, 2200, i * 0.026, 0.02, 0.28); tone(1300 + i * 110, 1300 + i * 110, i * 0.026, 0.03, 'triangle', 0.04); } return [587, 784, 1047].forEach((f, i) => tone(f, f, 0.12 + i * 0.07, 0.16, 'triangle', 0.12));
+    case 'stow-tight': for (let i = 0; i < 6; i++) tone(230 - i * 14, 190 - i * 14, i * 0.05, 0.045, 'sawtooth', 0.14); return rush(1200, 300, 0, 0.35, 0.25);
+    case 'stow-full': clang(240, 0, 0.12); return [0, 0.13].forEach((t) => tone(1047, 1047, t, 0.11, 'triangle', 0.14));
+    case 'stow-cut': rush(9000, 2800, 0, 0.05, 0.5); clang(880, 0.01, 0.16); for (let i = 0; i < 6; i++) rush(5200, 2000, 0.12 + i * 0.03, 0.025, 0.28); return tone(784, 1175, 0.06, 0.2, 'triangle', 0.13);
+    case 'stow-miscut': rush(9000, 2800, 0, 0.05, 0.5); clang(700, 0.01, 0.14); for (let i = 0; i < 6; i++) rush(5200, 1600, 0.12 + i * 0.04, 0.03, 0.3); return tone(300, 170, 0.12, 0.34, 'sawtooth', 0.09);
+    case 'stow-lid': clang(120, 0, 0.36); rush(900, 60, 0, 0.26, 0.8); tone(95, 40, 0, 0.24, 'square', 0.3); return clang(420, 0.1, 0.1); // and the latch
+    case 'stow-next': rush(500, 1500, 0, 0.12, 0.25); return clang(190, 0.02, 0.16);
+    case 'stow-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'stow-late': return [0, 0.16, 0.32].forEach((t) => tone(330, 300, t, 0.13, 'sawtooth', 0.09));
+    case 'stow-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    case 'guns-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'belt-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'sneeze-coming': return rush(500, 2600, 0.1, 0.9, 0.12);
     case 'sneeze': return achoo();

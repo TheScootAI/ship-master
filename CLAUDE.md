@@ -49,6 +49,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026: "I just realized that we are not using the full length of a phone screen?" So from the Home Screen the game fills the iPhone from edge to edge, behind the clock too (README: "one status bar shorter").
 - Dec 31, 2026: "Hellbomb should be free and should start appearing from level 2 on.  After level 2 there should be a 50% chance you get one free stratagem that you have not bought yet for that mission." So the Hellbomb is never for sale, and the bonus starts on level 3 missions, one lent thing at a time (`FREE_FROM`, `BONUS` in `src/game/shop.ts`).
 - Dec 31, 2026: the drone race: "For the drone racing, it is confusing me to see the circles through the walls.  I end up running i to the walls." So nothing to fly to is ever drawn through a wall, and green arrows on the wall point to the way past it.
+- Dec 31, 2026: Machine Gun, Heavy Machine Gun and Stalwart: "There are long strips of ammo that you need to fold back and forth into a canister, then cut it at the right length and do the next. Maybe the strips get twisted up now and then and you just need to stop and flick it up and down to get it untwisted and continue folding?" So the Machine Gun no longer packs shapes into its pod.
 
 ## Commands
 

@@ -36,6 +36,8 @@ import { Flinger } from './flinger';
 import { Catcher } from './catcher';
 import { Crammer } from './crammer';
 import { Feeder } from './feeder';
+import { StowRun } from '../src/game/stow';
+import { Stower } from './stower';
 import { FlybyRun } from '../src/game/flyby';
 import { SmokeRun } from '../src/game/smoke';
 import { StrafeRun } from '../src/game/strafe';
@@ -112,6 +114,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   cram: (seed) => { const r = new CramRun('recruit', seed, 'Almo'), bot = new Crammer(r); return [r, () => bot.step()]; },
   feed: (seed) => { const r = new FeedRun('recruit', seed, 'Almo'), bot = new Feeder(r); return [r, () => bot.step()]; },
   bullets: (seed) => { const r = new FeedRun('recruit', seed, 'Almo', 'maxigun'), bot = new Feeder(r); return [r, () => bot.step()]; },
+  stow: (seed) => { const r = new StowRun('recruit', seed, 'Almo'), bot = new Stower(r); return [r, () => bot.step()]; },
   pedal: (seed) => { const r = new PedalRun('recruit', seed, 'Almo'), rider = new Rider(r); return [r, () => rider.step()]; },
   stink: (seed) => { const r = new StinkRun('recruit', seed, 'Almo'), nose = new Nose(r); return [r, () => nose.step()]; },
   machinegun: (seed) => { const r = new LoadRun('recruit', seed, 'Almo'); return [r, () => { const p = r.next; if (!p) return; const s = r.slots.find((q) => q.kind === p.kind && !q.part)!; if ((((s.turn - p.turn) % 4) + 4) % 4) r.turn(p); r.push = { x: Math.sign(Math.round((s.x - p.x) * 8)), y: Math.sign(Math.round((s.y - p.y) * 8)) }; }]; },

@@ -27,12 +27,12 @@ export const dearer = (level: number): number => 1.5 + level / 2;
  */
 const WARES: Record<string, readonly [level: number, price: number]> = {
   strafing: [1, 600], gatling: [1, 600], sentry: [1, 600], mines: [1, 600], confetti: [1, 400], flyby: [1, 400],
-  airstrike: [1, 1600], orbitalgas: [1, 1600], supplypack: [1, 1600], gas: [1, 2000],
+  stalwart: [1, 1400], airstrike: [1, 1600], orbitalgas: [1, 1600], supplypack: [1, 1600], gas: [1, 2000],
   eat: [2, 1200], cluster: [2, 1600], dogbreath: [2, 1800],
   airburst: [3, 1600], barrage120: [3, 1600], hotdog: [3, 2000], ems: [3, 2400],
   smoke: [4, 1600], orbitalsmoke: [4, 1600], incendiary: [4, 1600], k9: [4, 2400], mortar: [4, 2800], barrage380: [4, 3000],
   rocketpods: [5, 3000], guarddog: [5, 3000], rover: [5, 3000], shield: [5, 3600], hmg: [5, 4000],
-  tankmines: [6, 2800], tesla: [6, 3200], airburstlauncher: [6, 3200], laser: [6, 4000], bomb500: [6, 4000], battlement: [6, 4000], antitank: [6, 4000], warppack: [6, 4000], beltlauncher: [6, 4000], maxigun: [6, 4000],
+  heavygun: [6, 2400], tankmines: [6, 2800], tesla: [6, 3200], airburstlauncher: [6, 3200], laser: [6, 4000], bomb500: [6, 4000], battlement: [6, 4000], antitank: [6, 4000], warppack: [6, 4000], beltlauncher: [6, 4000], maxigun: [6, 4000],
   portablehellbomb: [7, 4400], emsmortar: [7, 3200], gasmortar: [7, 3200], napalm: [7, 4000], railcannon: [7, 4000], gasmines: [7, 4800],
   mech: [8, 8000], emancipator: [8, 8000], lumberer: [8, 8000], breakthrough: [8, 8000], frv: [8, 10000], supplyfrv: [8, 10000],
   incinerator: [9, 10000], bastion: [9, 14000],

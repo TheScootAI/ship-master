@@ -4,6 +4,8 @@ export const PITCH: Record<string, string> = {
   resupply: 'Four small boxes with far too much in them.',
   rearm: 'Eagle-1 comes home with empty wings. Find what she needs, and hang it on.',
   machinegun: 'Points at bots, makes noise. You load it, they do the rest.',
+  stalwart: 'Lots of small bullets, and you can run while you reload. Its belt is very long.',
+  heavygun: 'Big bullets, big noise, sore shoulder. Its belt weighs more than Almo.',
   precision: 'One big shell on one spot. The spot will not hold still.',
   strafing: 'Eagle-1 comes in low and draws a line with bullets.',
   gatling: 'A whole lot of small shells, and you keep the beat.',
