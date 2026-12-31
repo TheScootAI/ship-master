@@ -20,6 +20,8 @@ import { folded } from './fold';
 import { thrown } from './fling';
 import { bounced } from './catch';
 import { poured as crammed } from './cram';
+import { zeroed } from './zero';
+import { stitched } from './sew';
 import { dipped } from './spear';
 import { pumped } from './pump';
 import { ferried } from './ferry';
@@ -62,6 +64,8 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastFling) return thrown(g.lastFling);
   if (g.lastSheet) return bounced(g.lastSheet);
   if (g.lastCram) return crammed(g.lastCram);
+  if (g.lastZero) return zeroed(g.lastZero);
+  if (g.lastSew) return stitched(g.lastSew);
   if (g.lastSpear) return dipped(g.lastSpear);
   if (g.lastPump) return pumped(g.lastPump);
   if (g.lastFeed) return filled(g.lastFeed);

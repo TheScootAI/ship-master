@@ -625,6 +625,18 @@ export const CRAM: Record<DifficultyId, { seconds: number; flow: [number, number
   standard: { seconds: 35, flow: [8, 13], sway: 0.11, live: 3, fuse: 3.4, help: 0.6 },
   veteran: { seconds: 30, flow: [10, 16], sway: 0.145, live: 5, fuse: 2.6, help: 0.35 },
 };
+/**
+ * A new scope on the Anti-Materiel Rifle: seconds until the pod has to go (Recruit has no clock), how big the bull is and how far
+ * off the scope starts at every distance (in clicks), how much the rifle sways, whether it goes back by itself to where it lay for
+ * the last shot when a wheel is turned, and how far it slips after a shot when it does not.
+ */
+export const ZERO: Record<DifficultyId, { seconds: number; bull: number; off: [number, number]; sway: number; helped: boolean; slip: number }> = {
+  recruit: { seconds: Infinity, bull: 1.75, off: [5, 8], sway: 0.5, helped: true, slip: 0 },
+  standard: { seconds: 45, bull: 1.5, off: [5, 9], sway: 1, helped: true, slip: 0 },
+  veteran: { seconds: 38, bull: 1.3, off: [6, 10], sway: 1.3, helped: false, slip: 3 },
+};
+/** The Apex is wound up before every shot: how many turns that takes, and how many seconds more there are for it. */
+export const CRANKED: Record<DifficultyId, { turns: number; seconds: number }> = { recruit: { turns: 1.5, seconds: 0 }, standard: { turns: 2, seconds: 12 }, veteran: { turns: 2.5, seconds: 12 } };
 
 /**
  * The belt of the Belt-Fed Grenade Launcher runs past, and its holes have to be filled before the drum swallows them: seconds
@@ -641,6 +653,17 @@ export const BULLETS: typeof FEED = {
   recruit: { ...FEED.recruit, pace: 1.5 },
   standard: { ...FEED.standard, seconds: 30 },
   veteran: { ...FEED.veteran, seconds: 25 },
+};
+
+/**
+ * Sewing the One True Flag: seconds for all four pieces, how fast the machine runs at most (meters of seam a second), how far the cloth
+ * slips outward in a bend (meters for each radian), how much it creeps about, how many pins are in it, how much it finds back to the line by
+ * itself, and whether the machine stops in front of a pin instead of running into it.
+ */
+export const SEW: Record<DifficultyId, { seconds: number; speed: number; slip: number; creep: number; pins: number; help: number; waits: boolean }> = {
+  recruit: { seconds: Infinity, speed: 0.25, slip: 0.03, creep: 0.02, pins: 4, help: 0.8, waits: true },
+  standard: { seconds: 42, speed: 0.31, slip: 0.05, creep: 0.05, pins: 6, help: 0.3, waits: false },
+  veteran: { seconds: 33, speed: 0.39, slip: 0.065, creep: 0.07, pins: 9, help: 0, waits: false },
 };
 
 /**
@@ -678,7 +701,7 @@ export const MISSION = { calls: 5, push: 0.25, least: 0.3, poor: 0.2, unseen: 0.
 export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   hellbomb: [1.4, 10], barrage380: [1.3, 9], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
-  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], cremator: [1.1, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8], speargun: [1.05, 7], stalwart: [1, 4], heavygun: [1.05, 8],
+  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], antimateriel: [1.05, 7], apex: [1.1, 9], cremator: [1.1, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8], trueflag: [0.95, 8], speargun: [1.05, 7], stalwart: [1, 4], heavygun: [1.05, 8],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
   resupply: [0.9, 10], reinforce: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], portablehellbomb: [1.1, 9], confetti: [0.8, 3], flyby: [0.8, 3],
 };

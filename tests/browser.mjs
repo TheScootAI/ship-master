@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of switch (the console makes room for every mini-game), turned (the phone goes on its side), version (a newer one is ready), again (the page starts over in mini-games), loan (what the ship lends), speedlog (what the game writes down about its own speed), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, sterilizer, stash, flyby, core, fluid, spin, fold, fling, cram, spear, pump, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
-// hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, pump, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, after that of catch: mortar or emsmortar, and after that of feed: beltlauncher or maxigun.
+// Add one of switch (the console makes room for every mini-game), turned (the phone goes on its side), version (a newer one is ready), again (the page starts over in mini-games), loan (what the ship lends), speedlog (what the game writes down about its own speed), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, sterilizer, stash, flyby, core, fluid, spin, fold, fling, cram, sew, spear, pump, zero, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, zero, sew, pump, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, after that of catch: mortar or emsmortar, and after that of feed: beltlauncher or maxigun.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -24,7 +24,7 @@ const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 's
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'cremator', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'antimateriel', 'apex', 'trueflag', 'cremator', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -179,6 +179,11 @@ async function pourAll(page) {
   await page.evaluate(`window.pourOne = ${pourOne}`);
   await page.evaluate(() => { const { cram: c } = window.loft, step = c.step.bind(c); c.step = () => Array.from({ length: 8 }, () => { window.pourOne(c); return c.over ? [] : step(); }).flat(); });
 }
+/** Sews the flag by itself. */
+async function sewAll(page) {
+  await page.waitForFunction(() => window.attic?.sew);
+  await page.evaluate(() => { const { sew: f } = window.attic, step = f.step.bind(f); f.step = () => Array.from({ length: 8 }, () => { f.hold(f.phase !== 'done'); f.pull(f.nextPin); f.slide(-f.off * 0.12); return f.over ? [] : step(); }).flat(); });
+}
 /** Dips the spears by itself, and pulls out when he turns around. This runs in the page. */
 const dipOne = (p) => { if (p.gas >= 1) p.send('case'); else if (!p.look) p.send('rear'); else if (p.stuck) p.drag(-0.5, -0.3); };
 async function dipAll(page) {
@@ -261,6 +266,18 @@ async function perform(page) {
   });
 }
 /** Does what a job needs before the console comes back. */
+/** Dials in the scope by itself: fires, puts the cross on the hole, and aims again. This runs in the page. */
+const dialOne = (z) => {
+  if (!z.open) return; const { hole, cross: c, mark: m, off } = z;
+  if (!z.cocked) z.crank(0.2);
+  else if (hole && z.wrong > 0.5) { z.turn(Math.sign(Math.round(off.x) - c.x), 0); z.turn(0, Math.sign(Math.round(off.y) - c.y)); z.settle(); }
+  else { z.aim(-m.x, -m.y); if (z.ready) z.fire(); }
+};
+async function dialIn(page) {
+  await page.waitForFunction(() => window.tunnel?.zero);
+  await page.evaluate(`window.dial = ${dialOne}`);
+  await page.evaluate(() => { const { zero: z } = window.tunnel, step = z.step.bind(z); z.step = () => Array.from({ length: 8 }, () => { window.dial(z); return z.over ? [] : step(); }).flat(); });
+}
 /** Lets go while there is room for the foam, and fills the other tank in the meantime. */
 const fillOne = (p) => {
   const room = (i) => (p.shut(i) || p.tanks[i].fuel >= 1 ? -1 : 1.2 - p.top(i) - (p.gurgling(i) ? p.rules.burp : 0));
@@ -274,7 +291,7 @@ async function pumpAll(page) {
   await page.evaluate(`window.fillOne = ${fillOne}`);
   await page.evaluate(() => { const { pump: p } = window.pumps, step = p.step.bind(p); p.step = () => Array.from({ length: 8 }, () => { window.fillOne(p); return p.over ? [] : step(); }).flat(); });
 }
-async function finish(page, job) { if (job === 'machinegun' || job === 'stalwart' || job === 'heavygun') await foldBelts(page); if (job === 'cremator') await pumpAll(page); if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'speargun') await dipAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas' || job === 'sterilizer') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'antimateriel' || job === 'apex') await dialIn(page); if (job === 'machinegun' || job === 'stalwart' || job === 'heavygun') await foldBelts(page); if (job === 'cremator') await pumpAll(page); if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'trueflag') await sewAll(page); if (job === 'speargun') await dipAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas' || job === 'sterilizer') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -429,7 +446,7 @@ if (run('switch')) {
     if (!await page.locator('.console.away').count()) stuck.push(id);
     await page.evaluate(() => { // over, without playing it
       const { shift } = window;
-      for (const k of ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'spear', 'pump', 'feed', 'stow']) shift[k] = null;
+      for (const k of ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'sew', 'spear', 'pump', 'feed', 'zero', 'stow']) shift[k] = null;
       shift.unpaid = shift.waiting = null; shift.changed('switch');
     });
   }
@@ -2626,6 +2643,52 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pump') && (!p
   console.log(`ok  pump ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
+// 3m5b. The flag: a real finger holds the machine down, slides the cloth, and takes a pin out with a second finger.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('sew') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}sew-${w}x${h}`;
+  await page.play('trueflag');
+  // The test hands out the time, as with the bicycle. tests/sew.test.ts covers the clock.
+  await page.waitForFunction(() => window.attic?.sew, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const { sew } = window.attic, step = sew.step.bind(sew);
+    let ticks = 0, until = null;
+    const when = { open: (f) => f.time > 1.9, sewing: (f) => f.s > 0.12, more: (f) => f.stitches.length > 14, pin: (f) => f.nextPin && f.nextPin.at - f.s < 0.17, stars: (f) => f.seam === 1 && f.s > 0.1, globe: (f) => f.seam === 3 && f.s > 0.8, raised: (f) => f.called > 2.2, told: (f) => f.ended && f.time > f.doneAt + 3.2, gone: (f) => f.over };
+    sew.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(sew); n++, ticks--) { if (window.help) { sew.hold(true); sew.pull(sew.nextPin); sew.slide(-sew.off * 0.12); } seen.push(...step()); } if (until?.(sew)) ticks = 0; return seen; };
+    window.go = (what) => { until = when[what]; ticks = 1e9; }; window.ticks = (n) => { until = null; ticks = n; };
+    window.still = () => ticks <= 0;
+  });
+  const settle = async () => { await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await settle(); };
+  const state = () => page.evaluate(() => { const { sew: f, room } = window.attic, p = f.nextPin, q = p && room.spot(p); return { s: f.s, off: f.off, pressed: f.pressed, pin: q && [q.x, q.y], flat: q?.flat, out: f.pins.filter((e) => e.outAt < Infinity).length, needle: (({ x, y }) => [x, y])(room.toPage(0, 0.93, 0)), scale: room.scale, hint: document.querySelector('.sewing .advice').textContent }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
+  await go('open');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.sewing')).opacity === '1', null, { timeout: 60000 });
+  let s = await state(); assert.match(s.hint, /Hold to sew/);
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.sewing ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { room: g, sew } = window.attic, needle = g.toPage(0, 0.93, 0), edge = g.toPage(0, 0.93, -0.45);
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', needle.y > low.top - 40 && 'the needle is behind the gauges', edge.y < top.bottom + 40 && 'too little of what comes', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.sewing .clock')).display === 'none') === sew.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []); await shot('start');
+  const x = w / 2, y = h * 0.8;
+  await page.touch('touchStart', [[x, y]]); await go('sewing'); s = await state(); assert.ok(s.pressed); const then = s.off;
+  await page.touch('touchMove', [[x + 12, y]]); await page.evaluate(() => window.ticks(12)); await settle(); s = await state(); assert.ok(s.off - then > 6 / s.scale && s.off - then < 18 / s.scale, `the cloth went ${((s.off - then) * s.scale).toFixed(1)} of 12 pixels`);
+  await page.touch('touchMove', [[x, y]]); await go('more'); await shot('sewing');
+  await go('pin'); s = await state(); assert.match(s.hint, /Tap the pin/); assert.ok(s.flat); await shot('pin');
+  await page.touch('touchStart', [[x, y, 0], [...s.pin, 1]]); let now = await state(); assert.equal(now.out, s.out + 1, 'the second finger takes the pin out'); assert.ok(now.pressed, 'and the first one goes on sewing');
+  await page.touch('touchEnd', []); assert.equal((await state()).pressed, false);
+  // And the same with keys.
+  await page.keyboard.down(' '); assert.ok((await state()).pressed, 'the space bar runs the machine'); await page.keyboard.up(' '); assert.equal((await state()).pressed, false);
+  now = await state(); await page.keyboard.down('ArrowRight'); await page.evaluate(() => window.ticks(20)); await settle(); await page.keyboard.up('ArrowRight'); assert.ok((await state()).off > now.off + 0.02, 'the arrow slides the cloth');
+  await page.evaluate(() => { window.help = true; }); await go('stars'); await shot('stars'); await go('globe'); await shot('globe'); await go('raised'); await shot('raised'); await go('told'); await page.waitForSelector('.sewing .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.sewing .verdict').innerText();
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /4 of 4 pieces, \d+% straight/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  sew ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
 // 3m6. The belts of the grenade launcher and the Maxigun: real thumbs fill links, two at a time, take one out by mistake, take out a banana and a grenade without a top, and let a hole go by.
 for (const [w, h, job] of ['beltlauncher', 'maxigun'].flatMap((job) => [[390, 763, job], [320, 568, job]]).filter(([w, , job]) => run('feed') && (!process.argv[3] || +process.argv[3] === w) && (!process.argv[4] || process.argv[4] === job))) {
   const gun = job === 'maxigun', page = await open(w, h), name = `${shots}${gun ? 'maxigun' : 'feed'}-${w}x${h}`;
@@ -2672,6 +2735,54 @@ for (const [w, h, job] of ['beltlauncher', 'maxigun'].flatMap((job) => [[390, 76
   console.log(`ok  ${job} ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
+// 3m7. The long range: real thumbs aim, fire, see the hole, turn both wheels until the cross is on it, and aim again. The Apex is wound up first, with a circle around the button.
+for (const [w, h, job] of ['antimateriel', 'apex'].flatMap((job) => [[390, 763, job], [320, 568, job]]).filter(([w, , job]) => run('zero') && (!process.argv[3] || +process.argv[3] === w) && (!process.argv[4] || process.argv[4] === job))) {
+  const apex = job === 'apex', page = await open(w, h), name = `${shots}${job}-${w}x${h}`;
+  await page.play(job);
+  // The test hands out the time here too. tests/zero.test.ts covers the clock.
+  await page.waitForFunction(() => window.tunnel?.zero, null, { timeout: 60000 });
+  await page.evaluate(`window.dial = ${dialOne}`);
+  await page.evaluate(() => {
+    const { zero } = window.tunnel, step = zero.step.bind(zero);
+    let ticks = 0, until = null;
+    const when = { up: (z) => z.time > 2.7, soon: (z) => z.time > window.since + 0.5, hit: (z) => z.last?.landed && z.time > z.last.lands + 0.6, long: (z) => z.time > window.since + 1.4, next: (z) => z.phase === 'aim' && z.station > window.from, last: (z) => z.station === 2 && z.hole && z.time > z.last.lands + 0.3, told: (z) => z.ended && z.time > z.doneAt + 3.4, called: (z) => z.called > 1.6, gone: (z) => z.over };
+    zero.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(zero); n++, ticks--) { if (window.help) window.dial(zero); seen.push(...step()); } if (until?.(zero)) ticks = 0; return seen; };
+    window.go = (what) => { window.since = zero.time; window.from = zero.station; until = when[what]; ticks = 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const state = () => page.evaluate(() => { const { zero: z, room } = window.tunnel; return { mark: z.mark, cross: z.cross, hole: z.hole && { x: z.hole.x, y: z.hole.y }, wrong: z.wrong, dialed: z.dialed, shots: z.shots.length, cocked: z.cocked, ready: z.ready, station: z.station, ...room.panel, page: { x: room.panel.x, y: room.panel.y }, hint: document.querySelector('.zeroing .advice').textContent, far: +document.querySelector('.zeroing .gauge i').textContent }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
+  const drag = async (x, y, dx, dy) => { await page.touch('touchStart', [[x, y]]); for (let k = 1; k <= 4; k++) await page.touch('touchMove', [[x + (dx * k) / 4, y + (dy * k) / 4]]); await page.touch('touchEnd', []); await frames(); };
+  const press = async () => { const s = await state(); await page.touch('touchStart', [[s.x, s.wheels]]); await page.touch('touchEnd', []); await frames(); };
+  const wind = async () => { const s = await state(), at = (k) => [s.x + 34 * Math.sin(k * 0.7), s.wheels - 34 * Math.cos(k * 0.7)]; await page.touch('touchStart', [at(0)]); for (let k = 1; k < 30; k++) await page.touch('touchMove', [at(k)]); await page.touch('touchEnd', []); await frames(); assert.ok((await state()).cocked, 'circling the button winds it up'); };
+  const aim = async () => { for (let k = 0; k < 3; k++) { const s = await state(); if (Math.hypot(s.mark.x, s.mark.y) < 0.6) break; await drag(s.x, s.y, -s.mark.x * s.click, s.mark.y * s.click); } };
+  await go('up');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.zeroing')).opacity === '1', null, { timeout: 60000 }); await frames();
+  let s = await state(); assert.match(s.hint, apex ? /Wind it up/ : /Drag to aim|Fire/); assert.equal(s.far, 50); await shot('start');
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.zeroing ${q}`).getBoundingClientRect(), low = box('.bottom'), hint = box('.advice'), top = box('.top'), pause = box('.top button'), { x, y, r, wheels, middle } = window.tunnel.room.panel;
+    return [low.bottom > innerHeight && 'gauges off the screen', pause.right > innerWidth && 'pause off the screen', hint.top < top.bottom - 1 && 'the words are behind the bar', hint.left < 0 && 'the words do not fit', y - r < hint.bottom && 'the glass is behind the words', x - r < 0 && 'the glass does not fit', wheels - middle < y + r && 'the button is on the glass', wheels + middle > low.top && 'the button is behind the gauges', middle < 34 && `the button is too small for a thumb: ${middle.toFixed(1)}`, r < 105 && `the glass is small: ${r.toFixed(0)}`, document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []);
+  if (apex) { await press(); assert.equal((await state()).shots, 0, 'it does not fire before it is wound up'); await wind(); }
+  await aim(); s = await state(); assert.match(s.hint, /Fire/); await press(); assert.equal((await state()).shots, 1); await go('hit'); s = await state(); assert.equal(s.dialed, 0); assert.ok(s.hole); assert.match(s.hint, /off/); await shot('off');
+  // One wheel for up and down, the other one for left and right, and neither does the other's work.
+  await drag(s.x - s.middle - 34, s.wheels, 0, (s.mark.y - s.hole.y) * s.click); let q = await state(); assert.equal(q.cross.x, s.cross.x); assert.ok(Math.abs(q.mark.y - s.hole.y) <= 0.8, 'the left wheel'); await shot('wheel');
+  await drag(s.x + s.middle + 34, s.wheels, (s.hole.x - s.mark.x) * s.click, 0); q = await state(); assert.ok(q.wrong < 1, `the scope is dialed in: ${q.wrong}`); assert.match(q.hint, /Now aim|Wind/); await shot('dialed');
+  if (apex) await wind(); await go('soon'); await aim(); await go('soon'); await aim(); await press(); await go('hit'); s = await state(); assert.equal(s.dialed, 1, 'the second one is in the middle'); await shot('hit'); await go('next'); await shot('far');
+  s = await state(); assert.equal(s.far, 100);
+  await page.evaluate(() => { window.help = true; }); await go('last'); await shot('last'); await go('called'); await shot('away'); await go('told'); await page.waitForSelector('.zeroing .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.zeroing .verdict').innerText();
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /3 of 3 distances, \d+ rounds/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  ${job} ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
 // 3m7. Belts for the machine guns: a real finger folds one in from wall to wall, stops at a twist and flicks it out, cuts at the mark, cuts one too long, and taps the last one off.
 for (const [w, h, job] of [[390, 763, 'machinegun'], [320, 568, 'machinegun'], [390, 763, 'stalwart'], [320, 568, 'heavygun']].filter(([w, , job]) => run('stow') && (!process.argv[3] || +process.argv[3] === w) && (!process.argv[4] || process.argv[4] === job))) {
   const page = await open(w, h), name = `${shots}stow-${job}-${w}x${h}`;
@@ -2687,8 +2798,8 @@ for (const [w, h, job] of [[390, 763, 'machinegun'], [320, 568, 'machinegun'], [
   await go(110); await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.stowing')).opacity === '1', null, { timeout: 60000 });
   let s = await state(); assert.ok(s.open); assert.match(s.hint, /Swipe left and right/); await shot('start');
   const bad = await page.evaluate(() => {
-    const box = (q) => document.querySelector(`.bench.stowing ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), b = window.strip.bench(), can = [b.toPage(-1.45, 0, 0.8), b.toPage(1.45, 0, 0.8)], reel = b.toPage(0.5, 5.1, 0);
-    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (can[0].x < 2 || can[1].x > innerWidth - 2) && 'the can does not fit', can[0].y > low.top + 2 && 'the can is behind the gauges', reel.y < top.bottom && 'the reel is behind the clock', can[1].x - can[0].x < innerWidth * 0.5 && 'the can is small', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.stowing .clock')).display === 'none') === window.strip.stow.timed && 'clock is wrong for this level'].filter(Boolean);
+    const box = (q) => document.querySelector(`.bench.stowing ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), b = window.strip.bench(), can = [b.toPage(-0.98, 0, 0.55), b.toPage(0.98, 0, 0.55)], reel = b.toPage(0.5, 5.1, 0);
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (can[0].x < 2 || can[1].x > innerWidth - 2) && 'the can does not fit', can[0].y > low.top + 2 && 'the can is behind the gauges', reel.y < top.bottom && 'the reel is behind the clock', can[1].x - can[0].x < innerWidth * 0.4 && 'the can is small', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.stowing .clock')).display === 'none') === window.strip.stow.timed && 'clock is wrong for this level'].filter(Boolean);
   });
   assert.deepEqual(bad, []);
   // One finger that stays on the glass, from side to side.

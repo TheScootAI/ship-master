@@ -19,7 +19,7 @@ export const GUNS: Record<StowGun, { rounds: number; layers: number; per: number
 export const CANS = 3;
 export const OPENS = 1.7;
 /** So many links beside the mark is still as good as on it. */
-export const CLEAN = 1;
+export const CLEAN = 2;
 /** Up and down this far is one flick, in half cans. */
 export const FLICK = 0.36;
 /** From the cut to the lid, and to the next can. */

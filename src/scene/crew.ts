@@ -93,6 +93,8 @@ soot(on: boolean): void {
   private hands(left: number, right = left, turn = 0, turnRight = turn): void {
     this.arms.forEach((a, i) => { const s = i ? 1 : -1, c = i ? right : left; a.f1.rotation.set(0, 0, -s * c); a.f2.rotation.set(0, 0, -s * c * 1.1); a.thumb.rotation.set(0, s * c * 1.05, 0); a.wrist.rotation.set(0, s * 1.3 * (i ? turnRight : turn), 0); });
   }
+  /** Easy hands on something flat, after a pose. */
+  easy(): void { this.hands(0.5, 0.5, 0.9); }
   /** The soles as good as flat on the ground, `k` 1 all the way. */
   private feet(k: number): void { for (const l of this.legs) l.foot.rotation.set(Math.max(-0.75, Math.min(0.7, -(l.top.rotation.x + l.low.rotation.x) * k)), 0, -l.top.rotation.z * k); }
   private rest(): void { this.hands(0.32); this.feet(1); }
@@ -224,6 +226,16 @@ soot(on: boolean): void {
     this.hands(1.5);
   }
 
+  /** A job well done: elbows bent, both fists beside the head, and they go up and down. For somebody who is seen from the front and close by. */
+  rejoice(t: number): void {
+    const up = Math.abs(Math.sin(t * 6));
+    this.squat(0.03 + 0.07 * (1 - up), 0.12);
+    this.chest.rotation.set(0.04, Math.sin(t * 3) * 0.1, 0);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.7 + 0.5 * up, 0, s * (0.32 + 0.08 * up)); a.low.rotation.set(2.25 - 0.35 * up, 0, s * 0.12); });
+    this.head.rotation.set(0.1, 0, Math.sin(t * 6) * 0.06);
+    this.hands(1.5, 1.5, 0);
+  }
+
   /** Eyes on the sky, and easy. `point` 0 to 1 brings the right arm up at it, and `wave` both of them, so that somebody up there sees it. */
   watch(t: number, point: number, wave: number): void {
     const up = Math.abs(Math.sin(t * 5)) * wave, sway = Math.sin(t * 1.3);
@@ -313,6 +325,8 @@ soot(on: boolean): void {
   }
   /** Where a hand is in the world, 0 the left one. The body has to be in its place. */
   hand(i: number, out = new T.Vector3()): T.Vector3 { const { low } = this.arms[i]; low.updateWorldMatrix(true, false); return low.localToWorld(out.set(0, -0.3, -0.01)); }
+
+  shoulder(i: number, out = new T.Vector3()): T.Vector3 { return this.arms[i].top.getWorldPosition(out); }
 
   /** Puts a hand on a spot in the world, elbow out and down, after a pose and with the body in its place. 0 is the left one. */
   touch(i: number, to: T.Vector3, out = 1): void {
