@@ -47,6 +47,7 @@ npm test                                 # game rules and every code
 npm run build                            # dist/index.html, with the voices beside it
 npm run test:browser                     # plays the build in Chrome with real touches
 node tests/frame.mjs                     # what one frame of each mini-game costs (needs npm run dev -- --port 4602)
+node tests/flicker.mjs film <id>         # does anything flash for one frame (needs the same server)
 node tests/memory.mjs                    # how much memory a visit takes: run it after adding a place
 node tests/look.mjs                      # pictures of chosen moments (options at the top of the file)
 python3 tools/draft-voices.py --list     # which lines are still drafts
