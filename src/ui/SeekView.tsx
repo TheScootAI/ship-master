@@ -116,7 +116,7 @@ export function SeekView({ game, room, paused, onPause }: Props) {
           <circle r="100" className="back" /><circle r="100" /><circle r="93" className="thin" />
           {[0, 90, 180, 270].map((a) => <path key={a} d="M0 -110 L0 -84" transform={`rotate(${a})`} />)}
         </g>
-        {Array.from({ length: MARKS }, (_, i) => <g key={i} className="mark off" ref={(e) => { marks.current[i] = e; }}><path d={TRI} className="under" /><path d={TRI} className="go" pathLength="1" /><text y="-38" /></g>)}
+        {Array.from({ length: MARKS }, (_, i) => <g key={i} className="mark off" ref={(e) => { marks.current[i] = e; }}><path d={TRI} className="under" /><path d={TRI} className="tri" pathLength="1" /><text y="-38" /></g>)}
         <g ref={show} className="tap-here" style={{ opacity: 0 }}><circle r="26" /><circle r="9" className="dot" /></g>
         <g ref={arrow} className="off-side" style={{ opacity: 0 }}><path d="M-14 -20 L12 0 L-14 20 Z" /></g>
       </svg>
