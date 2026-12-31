@@ -2511,6 +2511,9 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('sew') && (!pr
   await go('pin'); s = await state(); assert.match(s.hint, /Tap the pin/); assert.ok(s.flat); await shot('pin');
   await page.touch('touchStart', [[x, y, 0], [...s.pin, 1]]); let now = await state(); assert.equal(now.out, s.out + 1, 'the second finger takes the pin out'); assert.ok(now.pressed, 'and the first one goes on sewing');
   await page.touch('touchEnd', []); assert.equal((await state()).pressed, false);
+  // And the same with keys.
+  await page.keyboard.down(' '); assert.ok((await state()).pressed, 'the space bar runs the machine'); await page.keyboard.up(' '); assert.equal((await state()).pressed, false);
+  now = await state(); await page.keyboard.down('ArrowRight'); await page.evaluate(() => window.ticks(20)); await settle(); await page.keyboard.up('ArrowRight'); assert.ok((await state()).off > now.off + 0.02, 'the arrow slides the cloth');
   await page.evaluate(() => { window.help = true; }); await go('stars'); await shot('stars'); await go('globe'); await shot('globe'); await go('raised'); await shot('raised'); await go('told'); await page.waitForSelector('.sewing .verdict', { timeout: 60000 }); await shot('end');
   const verdict = await page.locator('.sewing .verdict').innerText();
   await page.evaluate(() => window.go('gone'));
