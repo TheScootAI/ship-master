@@ -16,9 +16,8 @@ export function advice(run: ZeroRun): [string, boolean] {
   if (run.reloading) return ['New magazine…', false];
   const fresh = hole && t - hole.lands < 1.1;
   if (hole?.struck === 'gone') return run.wrong < 0.5 || on ? ['Aim, and fire again.', false] : ['It hit nothing! Aim at the middle first.', true];
-  if (hole && fresh && hole.struck === 'fluke') return ['Lucky! But the scope is still off.', true];
   if (hole) { // no hole stays, and nobody says whether they saw it right
-    if (run.cross.x === hole.set.x && run.cross.y === hole.set.y) return fresh ? ['It is off!', true] : run.rules.slip && !on ? ['It slipped! Aim at the red dot again', true] : ['Turn the wheels to where it hit', false];
+    if (run.cross.x === hole.set.x && run.cross.y === hole.set.y) return hole.struck === 'fluke' ? [fresh || run.rules.slip ? 'Lucky! But the scope is still off.' : 'Turn the wheels: cross on the red dot', true] : fresh ? ['It is off!', true] : run.rules.slip && !on ? ['It slipped! Aim at the red dot again', true] : ['Turn the wheels to where it hit', false];
     return on ? (run.cocked ? ['Fire!', false] : ['Wind it up: circle the button', false]) : ['When it fits, aim at the red dot', false];
   }
   if (!run.cocked) return ['Wind it up: circle the button', false];
