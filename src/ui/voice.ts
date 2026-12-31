@@ -157,6 +157,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
         if (game.landed.belt?.belt === 'maxigun') { const { gaps, junk, duds } = game.landed.belt; return say(by(pick.diver), gaps + duds > 12 ? 'short' : gaps + duds + junk.length ? 'thanks' : 'gungood'); }
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
+        if (game.landed.scope) { const { dialed, distances } = game.landed.scope; return say(by(pick.diver), dialed === distances ? 'scoped' : dialed < 2 ? 'crooked' : 'thanks'); }
         if (game.landed.spears) return say(by(pick.diver), game.landed.spears.spears < CASE - 3 ? 'short' : 'speargood');
         if (game.landed.stow && game.landed.stow.cans < CANS) return say(by(pick.diver), 'short');
         if (game.landed.gas) return say(by(pick.diver), game.landed.gas.fill > 0.4 ? 'smelly' : 'airy');
@@ -245,6 +246,18 @@ export function comment(e: GameEvent, game: Game): void {
     case 'fumes-burn': return say('brasch', 'tanks', Rank.Alert);
     case 'fuel-away': return game.pump!.burnt === 'nothing' ? say('crew', 'pumpphew', Rank.Talk) : undefined;
     case 'cram-told': return say('ship', game.cram!.full === MISSILES ? 'cramfull' : 'cramhalf', Rank.Alert);
+    case 'amr-plate': case 'amr-wall': return game.zero!.shots.filter((s) => s.station === game.zero!.station).length === 1 ? say('crew', 'amroff', Rank.Chatter, game.zero!.station) : undefined;
+    case 'amr-bull': return game.zero!.dialed < 3 ? say('crew', 'amrhit', Rank.Talk, game.zero!.dialed - 1) : undefined;
+    case 'amr-fluke': return say('crew', 'amrlucky', Rank.Chatter);
+    case 'amr-gone': return say('crew', 'amrgone', Rank.Chatter);
+    case 'amr-shield': return say('crew', 'amrshield', Rank.Alert);
+    case 'amr-bulb': return say('crew', 'amrbulb', Rank.Alert);
+    case 'amr-mug': return say('crew', 'amrmug', Rank.Alert);
+    case 'amr-bell': return say('crew', 'amrbell', Rank.Alert);
+    case 'amr-extinguisher': return say('crew', 'amrextinguisher', Rank.Alert);
+    case 'amr-pipe': return say('crew', 'amrpipe', Rank.Alert);
+    case 'amr-duck': return say('crew', 'amrduck', Rank.Alert);
+    case 'zero-told': return say('ship', game.zero!.dialed === 3 ? 'zerogood' : 'zerobad', Rank.Alert);
     case 'sew-snap': return say('crew', 'sewsnap', Rank.Alert);
     case 'seam-clean': return game.sew!.each.length === 2 ? say('crew', 'sewgood', Rank.Chatter) : undefined;
     case 'sew-told': return say('ship', game.sew!.each.length < game.sew!.result.total ? 'flagtaped' : 'flagup', Rank.Alert);
@@ -493,6 +506,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.fling) return; // the call only comes in once they have had their fun
   if (game.fold) return; // whoever the wall throws across the room talks first
   if (game.spin) return say('ship', 'hmg', rank);
+  if (game.zero) { say('ship', game.zero.rifle, rank); return say('crew', game.zero.rifle === 'apex' ? 'apexstart' : 'amrstart'); }
   if (game.feed?.belt === 'maxigun') { say('ship', 'maxigun', rank); return say('crew', 'gunstart'); }
   if (game.feed) { say('ship', 'beltlauncher', rank); return say('crew', 'beltstart'); }
   if (game.stow) { say('ship', game.stow.gun, rank); return say('crew', 'stowstart'); }
