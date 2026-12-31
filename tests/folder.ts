@@ -1,13 +1,13 @@
 import { type FoldRun, type Way } from '../src/game/fold';
 
-/** Somebody with one thumb: a swipe takes a while, and so does the time in between. `slow` is how long until they notice that a wing shakes. */
+/** Somebody with one thumb: a swipe takes a while, and so does the time in between. `slow` is how long until they notice that a wing shakes, `far` how much of the screen a swipe goes over. */
 export class Folder {
   private act: { what: Way | 'haul'; until: number } | null = null;
   private free = 0;
-  constructor(private run: FoldRun, private slow = 0.35, private rate = 1) {}
+  constructor(private run: FoldRun, private slow = 0.35, private rate = 1, private far = 0.4) {}
   /** Call it before every tick. */
   step(): void {
-    const { run } = this, t = run.time, swipe = 0.17 / this.rate, rest = 0.14 / this.rate, far = 0.4;
+    const { run } = this, t = run.time, swipe = 0.17 / this.rate, rest = 0.14 / this.rate, { far } = this;
     if (!run.open) return;
     if (this.act) {
       const by = (far / swipe) / 60; if (this.act.what === 'haul') run.haul(by); else run.fold(this.act.what, by);
