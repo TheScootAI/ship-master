@@ -8,6 +8,7 @@ export class Nose {
   step(): void {
     const { run } = this, t = run.time;
     if (run.lidOn) { if (t > this.turnAt) { run.twist(); this.turnAt = t + 0.22; } return; }
+    if (run.brim && t > run.brimAt! + this.late + 0.25) run.swap();
     if (!run.free) return;
     const { ram } = run, angry = ram && ram.hit === null && t > ram.warnsAt + this.late + 0.1;
     const p = run.live.find((q) => t > q.swellsAt + this.late), to = angry ? { x: run.hood.x, y: FLOOR - 0.5 } : p ? run.place(p.sac) : null;
