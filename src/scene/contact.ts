@@ -75,11 +75,11 @@ export const polish = uniform(1);
 /**
  * What a polished floor shows of the room above it: the lamps, the walls, and whoever stands there. Followed in the finished picture itself, ray by
  * ray, and only for the dots that lie on the floor, `level` meters up. What is not in the picture is not in the floor either, so it fades out toward
- * the edges. At half the size, and a little rough: the further away a thing is, the softer it lies in the floor. `lay` puts it in a picture.
+ * the edges. At half the size, and a little soft. It has to hold still while the camera moves: see the README. `lay` puts it in a picture.
  */
 export function mirrored(picture: T.TextureNode, depth: T.TextureNode, camera: T.PerspectiveCamera, level = 0) {
-  const STEPS = 14, LONG = 9, v = () => new T.Vector3(), turned = (x: number, y: number, z: number) => { const o = v(); return uniform(o).onRenderUpdate(() => o.set(x, y, z).transformDirection(camera.matrixWorldInverse)); };
-  const lens = uniform(camera.projectionMatrix), back = uniform(camera.projectionMatrixInverse), home = uniform(camera.matrixWorld), up = turned(0, 1, 0), side = turned(1, 0, 0), along = turned(0, 0, 1);
+  const STEPS = 18, FINER = 6, LONG = 9, v = () => new T.Vector3(), turned = (x: number, y: number, z: number) => { const o = v(); return uniform(o).onRenderUpdate(() => o.set(x, y, z).transformDirection(camera.matrixWorldInverse)); };
+  const lens = uniform(camera.projectionMatrix), back = uniform(camera.projectionMatrixInverse), home = uniform(camera.matrixWorld), up = turned(0, 1, 0);
   const eye = v(), high = uniform(0).onRenderUpdate(() => eye.setFromMatrixPosition(camera.matrixWorld).y - level);
   const size = vec2(depth.size(0 as never) as never);
   const spot = (seen: T.Node<'vec2'>): T.Node<'vec3'> => { const mid = seen.mul(size).floor().add(0.5).div(size); return getViewPosition(mid, (depth.sample(mid) as unknown as Flat).level(0).r as never, back) as unknown as T.Node<'vec3'>; };
@@ -88,33 +88,46 @@ export function mirrored(picture: T.TextureNode, depth: T.TextureNode, camera: T
   const work = Fn(() => {
     const at = screenCoordinate.xy.floor().mul(2).add(0.5).div(size).toVar(), p = spot(at).toVar(), floor = lies(p).toVar(), seen = vec4(0, 0, 0, floor).toVar();
     If(floor.greaterThan(0.01).and(polish.greaterThan(0)), () => {
-      const cell = screenCoordinate.xy.floor().mod(4), nth = cell.x.mul(4).add(cell.y.mul(5)).mod(16), turn = nth.mul(6.2832 / 16), wild = nth.mul(7).add(3).mod(16).add(0.5).div(16);
-      const way = p.normalize().reflect(up).add(side.mul(turn.cos()).add(along.mul(turn.sin())).mul(wild.mul(0.05))).normalize().toVar();
-      const before = float(0).toVar(), hit = float(-1).toVar();
-      const page = (t: Float) => { const q = p.add(way.mul(t)), c = lens.mul(vec4(q, 1)); return { q, on: vec2(c.x.div(c.w).mul(0.5).add(0.5), c.y.div(c.w).mul(-0.5).add(0.5)) }; };
+      const way = p.normalize().reflect(up).toVar();
+      // Where the look ends: after LONG meters, or just before it comes back to the camera. `far` is how much of that is on the screen.
+      const long = way.z.greaterThan(0.001).select(p.z.negate().sub(0.1).div(way.z.max(0.001)), LONG).min(LONG).toVar();
+      const page = (q: T.Node<'vec3'>) => { const c = lens.mul(vec4(q, 1)); return vec2(c.x.div(c.w).mul(0.5).add(0.5), c.y.div(c.w).mul(-0.5).add(0.5)); };
+      const from = page(p).toVar(), path = page(p.add(way.mul(long))).sub(from).toVar();
+      const room = (a: Float, d: Float): Float => d.greaterThan(1e-5).select(a.oneMinus().div(d.max(1e-5)), d.lessThan(-1e-5).select(a.div(d.negate().max(1e-5)), 1)) as never;
+      const far = room(from.x as never, path.x as never).min(room(from.y as never, path.y as never)).min(1).toVar();
+      /** How deep the look is behind what is in the picture, `k` of the way: in even steps over the screen, so nothing is skipped far away. */
+      const meters = (k: Float) => { const near = p.z.negate(), end = p.z.add(way.z.mul(long)).negate(); return k.mul(near).div(k.oneMinus().mul(end).add(k.mul(near))).mul(long); };
+      const deep = (k: Float) => { const t = meters(k); return spot(from.add(path.mul(k))).z.sub(p.z.add(way.z.mul(t))); };
+      /** Just behind what the picture shows there. Far behind it means only that something nearer stands in the way. */
+      const behind = (k: Float, most: Float) => { const d = deep(k); return d.greaterThan(0).and(d.lessThan(most)); };
+      const before = float(0).toVar(), open = float(1).toVar(), was = float(0).toVar(), hit = float(-1).toVar();
       Loop({ start: 0, end: STEPS, type: 'int', condition: '<' } as never, ({ i }: { i: T.Node<'int'> }) => {
-        const k = float(i).add(wild).add(0.35).div(STEPS), t = k.mul(k).mul(LONG).toVar(), { q, on } = page(t);
-        If(on.x.lessThan(0).or(on.x.greaterThan(1)).or(on.y.lessThan(0)).or(q.z.greaterThan(-0.05)), () => { Break(); });
-        const deep = spot(on).z.sub(q.z).toVar();
-        If(deep.greaterThan(0.01).and(deep.lessThan(t.mul(0.3).add(0.25))), () => { hit.assign(t); Break(); });
-        before.assign(t);
+        const k = float(i).add(1).div(STEPS).mul(far).toVar(), d = deep(k as never).toVar(), near = meters(k as never).sub(meters(before as never)).mul(way.z.abs().add(0.35)).max(0.5).toVar();
+        // Out in the open, the first thing it goes behind counts. Coming out from behind something nearer, only what is close to it.
+        const now = d.greaterThan(0).and(d.lessThan(near)).toVar(), most = open.greaterThan(0.5).select(1e4, near).toVar();
+        If(d.greaterThan(0).and(open.greaterThan(0.5).or(now.and(was.lessThan(0.5)))), () => {
+          // It went in during this step. Find the place, always the same one, however the steps fall: else the reflection swims when the camera moves.
+          const a = before.toVar(), b = k.toVar();
+          for (let n = 0; n < FINER; n++) { const mid = a.add(b).mul(0.5).toVar(), in_ = behind(mid as never, most as never).toVar(); b.assign(in_.select(mid, b)); a.assign(in_.select(a, mid)); }
+          If(deep(b as never).lessThan(meters(b as never).mul(0.02).add(0.08)), () => { hit.assign(b); Break(); });
+        });
+        was.assign(now.select(1, 0)); open.assign(d.greaterThan(0).select(0, 1)); before.assign(k);
       });
       If(hit.greaterThan(0), () => {
-        for (let i = 0; i < 4; i++) { const mid = before.add(hit).mul(0.5).toVar(), { q, on } = page(mid), in_ = spot(on).z.greaterThan(q.z.add(0.005)); hit.assign(in_.select(mid, hit)); before.assign(in_.select(before, mid)); }
-        const { on } = page(hit), edge = smoothstep(0, 0.09, on.x).mul(smoothstep(1, 0.91, on.x)).mul(smoothstep(0, 0.12, on.y)).mul(smoothstep(LONG, LONG * 0.45, hit));
+        const on = from.add(path.mul(hit)), edge = smoothstep(0, 0.09, on.x).mul(smoothstep(1, 0.91, on.x)).mul(smoothstep(0, 0.12, on.y)).mul(smoothstep(LONG, LONG * 0.45, meters(hit as never)));
         seen.assign(vec4((picture.sample(on) as unknown as Flat).level(0).rgb.min(vec3(5)).mul(edge).mul(floor), floor));
       });
     });
     return seen;
   })();
   const half = (what: T.Node) => rtt(what as never, null as never, null as never, { type: T.HalfFloatType, depthBuffer: false, resolutionScale: 0.5 } as never) as unknown as T.TextureNode;
-  // Four by four dots look in sixteen directions. The first round of blur makes one of all sixteen, and the second, in `lay`, takes the last of the grain.
-  const around = (map: T.TextureNode, at: T.Node<'vec2'>) => { const dot = vec2(1).div(vec2(map.size(0 as never) as never)), look = (x: number, y: number) => map.sample(at.add(dot.mul(vec2(x, y)))); return look(-1, -1).add(look(1, -1)).add(look(-1, 1)).add(look(1, 1)); };
-  const raw = half(work as never), map = half(Fn(() => around(raw, screenCoordinate.xy.floor().add(1).div(vec2(raw.size(0 as never) as never))).mul(0.25))() as never);
+  // Every ray goes straight, and the softness comes from two rounds of blur. Rays thrown about by chance crawl when the camera moves.
+  const around = (map: T.TextureNode, at: T.Node<'vec2'>, wide: number) => { const dot = vec2(1).div(vec2(map.size(0 as never) as never)), look = (x: number, y: number) => map.sample(at.add(dot.mul(vec2(x * wide, y * wide)))); return look(-1.5, -0.5).add(look(-1.5, 1.5)).add(look(-0.5, -1.5)).add(look(-0.5, 0.5)).add(look(0.5, -0.5)).add(look(0.5, 1.5)).add(look(1.5, -1.5)).add(look(1.5, 0.5)); };
+  const raw = half(work as never), map = half(Fn(() => around(raw, screenCoordinate.xy.floor().add(0.5).div(vec2(raw.size(0 as never) as never)), 1).mul(0.125))() as never);
   const lay = (to: T.Node<'vec3'>, gloss: number): T.Node<'vec3'> => {
-    const all = around(map, uv().sub(vec2(0.5).div(vec2(map.size(0 as never) as never))));
+    const all = around(map, uv(), 2);
     const p = spot(uv()), flat = p.normalize().dot(up).abs(), sheen = flat.oneMinus().pow(4).mul(0.6).add(0.16);
-    const w = home.mul(vec4(p, 1)).xz, worn = patches(w.mul(0.23)).mul(0.32).add(patches(w.mul(0.9).add(0.37)).mul(0.14)).add(0.5);
+    const w = home.mul(vec4(p, 1)).xz, worn = patches(w.mul(0.23)).mul(0.12).add(0.66);
     return to.add(all.rgb.div(all.a.max(0.2)).mul(lies(p)).mul(sheen).mul(worn).mul(gloss).mul(polish));
   };
   return { maps: [raw, map], lay };

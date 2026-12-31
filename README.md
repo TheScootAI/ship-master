@@ -136,7 +136,7 @@ Two things made the screen flash for one frame (found on 2026-12-30), and both a
 
 ## Polished floors
 
-The floors in the ship reflect what stands on them (`mirrored` in `src/scene/contact.ts`). It is not ray tracing: every dot of the floor looks for what is already in the picture, at half the size, blurred twice. So it only works on the flat floor at height 0, and what is off the screen does not show in it. How polished a floor is stands in `ROOMS` in `src/scene/stage.ts`, as the last number: 0 for carpet, or where the camera doesn't see the floor, and then nothing of it is made. On a phone that is too slow it is the first thing to go (`lighter`), before the contact shadows.
+The floors in the ship reflect what stands on them (`mirrored` in `src/scene/contact.ts`). It is not ray tracing: every dot of the floor looks for what is already in the picture, at half the size, blurred twice. So it only works on the flat floor at height 0, and what is off the screen does not show in it. How polished a floor is stands in `ROOMS` in `src/scene/stage.ts`, as the last number: 0 for carpet, or where the camera doesn't see the floor, and then nothing of it is made. Everything in it is made to hold still while the camera moves: every dot looks straight, finds the same place however its steps fall, and the wear on the floor dims a reflection only a little. Rays scattered by chance look the same in a still, and swim when you walk. On a phone that is too slow it is the first thing to go (`lighter`), before the contact shadows.
 
 ## Spoken lines
 
