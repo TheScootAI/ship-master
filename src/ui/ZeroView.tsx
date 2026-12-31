@@ -27,7 +27,7 @@ export function advice(run: ZeroRun): [string, boolean] {
 }
 
 interface Props { game: Game; room: LongRange; paused: boolean; onPause: () => void }
-type Grip = { on: 'glass' | 'tall' | 'wide'; x: number; y: number } | { on: 'crank'; a: number; moved: number };
+type Grip = { on: 'glass' | 'tall' | 'wide'; x: number; y: number } | { on: 'crank'; a: number; x: number; y: number; turning: boolean };
 
 /** What is in the scope, filling the screen. A finger on the glass aims, the wheels are under it, and the button between them fires. The Apex has a crank around that button. */
 export function ZeroView({ game, room, paused, onPause }: Props) {
@@ -82,22 +82,25 @@ export function ZeroView({ game, room, paused, onPause }: Props) {
     const { x, y, r, wheels, middle } = room.panel, dx = e.clientX - x, low = e.clientY > Math.min(y + r * 1.02, wheels - middle);
     if (low && Math.abs(dx) < middle) {
       if (zero.cocked) { zero.fire(); return; }
-      const a = turned(e); if (zero.open && !zero.reloading) zero.handle = (a + Math.PI * 2.5) % (Math.PI * 2);
-      grips.current.set(e.pointerId, { on: 'crank', a, moved: 0 });
+      grips.current.set(e.pointerId, { on: 'crank', a: turned(e), x: e.clientX, y: e.clientY, turning: false });
     } else grips.current.set(e.pointerId, { on: !low ? 'glass' : dx < 0 ? 'tall' : 'wide', x: e.clientX, y: e.clientY });
     follow(e.currentTarget, e.pointerId);
   };
   const move = (e: PointerEvent) => {
     const g = grips.current.get(e.pointerId), { zero } = game;
     if (!g || !zero || paused) return;
-    if (g.on === 'crank') { const a = turned(e), d = ((a - g.a + Math.PI * 5) % (Math.PI * 2)) - Math.PI; g.a = a; g.moved += Math.abs(d); zero.crank(d); return; }
+    if (g.on === 'crank') { // a thumb that only wobbles is still a tap on the trigger. Once it goes around, the handle comes to it
+      if (!g.turning && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 10) return;
+      const a = turned(e), d = ((a - g.a + Math.PI * 5) % (Math.PI * 2)) - Math.PI; if (!g.turning && zero.open && !zero.reloading && !zero.cocked) zero.handle = (g.a + Math.PI * 2.5) % (Math.PI * 2);
+      g.turning = true; g.a = a; zero.crank(d); return;
+    }
     const { click } = room.panel, dx = (e.clientX - g.x) / click, dy = -(e.clientY - g.y) / click; g.x = e.clientX; g.y = e.clientY;
     if (g.on === 'glass') zero.aim(dx, dy); else if (g.on === 'tall') zero.turn(0, dy); else zero.turn(dx, 0);
   };
   const lift = (e: PointerEvent) => {
     const g = grips.current.get(e.pointerId); if (!g) return;
     grips.current.delete(e.pointerId);
-    if (g.on === 'crank') { if (g.moved < 0.2) game.zero?.fire(); } else if (g.on !== 'glass') game.zero?.settle();
+    if (g.on === 'crank') { if (!g.turning) game.zero?.fire(); } else if (g.on !== 'glass') game.zero?.settle();
   };
 
   const run = kept.current = game.zero ?? kept.current; // stays up while the view fades
