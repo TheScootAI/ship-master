@@ -6,8 +6,6 @@ brasch-walk-0
 brasch-walk-1
 brasch-walk-2
 brasch-walk-3
-crew-canfull-0
-crew-canfull-1
 crew-pumpburp-0
 crew-pumpclose-0
 crew-pumpclose-1
@@ -17,8 +15,4 @@ crew-pumpfull-0
 crew-pumpphew-0
 crew-pumpphew-1
 crew-pumpsalute-0
-ship-cansfull-0
-ship-canshalf-0
-ship-cansnone-0
 ship-cremator-0
-ship-sterilizer-0
