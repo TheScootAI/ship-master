@@ -93,6 +93,8 @@ soot(on: boolean): void {
   private hands(left: number, right = left, turn = 0, turnRight = turn): void {
     this.arms.forEach((a, i) => { const s = i ? 1 : -1, c = i ? right : left; a.f1.rotation.set(0, 0, -s * c); a.f2.rotation.set(0, 0, -s * c * 1.1); a.thumb.rotation.set(0, s * c * 1.05, 0); a.wrist.rotation.set(0, s * 1.3 * (i ? turnRight : turn), 0); });
   }
+  /** Easy hands on something flat, after a pose. */
+  easy(): void { this.hands(0.5, 0.5, 0.9); }
   /** The soles as good as flat on the ground, `k` 1 all the way. */
   private feet(k: number): void { for (const l of this.legs) l.foot.rotation.set(Math.max(-0.75, Math.min(0.7, -(l.top.rotation.x + l.low.rotation.x) * k)), 0, -l.top.rotation.z * k); }
   private rest(): void { this.hands(0.32); this.feet(1); }

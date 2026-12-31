@@ -19,6 +19,7 @@ const DIVERS = {
     frozen: ['They stopped! Free target practice, everybody!'], stuck: ['I can\'t move my legs! My legs!'],
     whosmoke: ['Who called in smoke? I can\'t see anything to shoot!'], notsmoke: ['That is not smoke! What is that?!'],
     biggun: ['A gun this big, all for me? Get behind it! Or don\'t!'],
+    flag: ['Ha! It\'s a flag, and it\'s a spear! I\'m planting it in a bot!'],
     gungood: ['One thousand rounds! I am not stopping until it does!'],
   },
   almo: {
@@ -38,6 +39,7 @@ const DIVERS = {
     frozen: ['Oh! They all got really quiet.'], stuck: ['Um, I think I\'m a statue. Is that normal?'],
     whosmoke: ['Hey, who called in smoke? Is anybody there?'], notsmoke: ['Um, whatever that was, it wasn\'t smoke.'],
     biggun: ['Wow, that is a lot of gun. Is there a, um, manual?'],
+    flag: ['Oh, it\'s beautiful. Um, is it okay if I cry a little?'],
     gungood: ['Oh, wow. That is really loud. Um, what did you say?'],
   },
   unclebob: {
@@ -57,6 +59,7 @@ const DIVERS = {
     frozen: ['Well now. Finally, some robots who move at my speed.'], stuck: ['There goes my back again. Oh. No, that was you.'],
     whosmoke: ['Who called in smoke? Didn\'t know we had any.'], notsmoke: ['Smoke don\'t look like that where I come from.'],
     biggun: ['Now that\'s a proper gun. And I can lean on it.'],
+    flag: ['Now that\'s a flag. Stand up straight, everybody.'],
     gungood: ['Can\'t walk while it\'s firing. Suits my knees just fine.'],
   },
   ballgame: {
@@ -76,6 +79,7 @@ const DIVERS = {
     frozen: ['They\'re frozen at the plate! Strike \'em out!'], stuck: ['I\'m stuck on base! Somebody wave me home!'],
     whosmoke: ['Who called in smoke? I lost the ball in the fog!'], notsmoke: ['Ball four! That was way outside! And that ain\'t smoke!'],
     biggun: ['Now batting, the biggest gun on the field!'],
+    flag: ['There she goes! Best fans in the galaxy, right here!'],
     gungood: ['One thousand pitches, and every one a strike!'],
   },
   firo: {
@@ -95,6 +99,7 @@ const DIVERS = {
     frozen: ['Nobody move. Good. They listened.'], stuck: ['I can\'t move. I\'m not naming names, Ship Master.'],
     whosmoke: ['Who called in smoke? Nobody ever calls in smoke.'], notsmoke: ['I was promised smoke.'],
     biggun: ['Stationary. Good. Then they can come to me.'],
+    flag: ['A flag. In a gunfight. Fine, I will carry it.'],
     gungood: ['Forty seconds of noise. Then, finally, silence.'],
   },
   fibi: {
@@ -114,6 +119,7 @@ const DIVERS = {
     frozen: ['Ooh, statues! My favorite kind of robot!'], stuck: ['I can\'t feel my legs! Or my gun! Is that my gun?'],
     whosmoke: ['Okay, who called in smoke? Was it you?'], notsmoke: ['Ooh! Not smoke! But I kind of like it!'],
     biggun: ['Oh, you beauty! Nobody move, I\'m about to redecorate!'],
+    flag: ['Everybody look at me! I mean, at the flag!'],
     gungood: ['Ooh, it spins! It spins! Nobody ask for it back!'],
   },
 };
@@ -159,7 +165,7 @@ export const LINES = {
     battlement: ['Grenadier Battlement. It opens in three seconds. Nobody has written down how it closes.'],
     battlementin: ['Battlement stored. If it knocks, do not answer.'], battlementcrushed: ['Battlement folded by the shaft. The shaft does not get tired.'],
     mortar: ['Mortar sentry. The shell lift is broken. Please use gravity.'], emsmortar: ['EMS mortar sentry. The shells will only stop your heart for a moment.'], gasmortar: ['Gas mortar sentry. The gas masks are in the lift. The lift is broken.'], sheetfull: ['Mortar loaded. The sheet needs washing.'], sheethalf: ['Mortar partly loaded. Please do not step on the rest.'],
-    airburstlauncher: ['Airburst Rocket Launcher. Twenty-five grenades per missile. Please leave the pins in.'], cramfull: ['Six missiles, one hundred and fifty grenades. All fingers accounted for.'], cramhalf: ['Missiles sent. Some of them are mostly air.'], beltlauncher: ['Belt-fed grenade launcher. For Almo. Again.'], maxigun: ['Maxigun. One thousand rounds. They last forty seconds.'],
+    airburstlauncher: ['Airburst Rocket Launcher. Twenty-five grenades per missile. Please leave the pins in.'], cramfull: ['Six missiles, one hundred and fifty grenades. All fingers accounted for.'], cramhalf: ['Missiles sent. Some of them are mostly air.'], beltlauncher: ['Belt-fed grenade launcher. For Almo. Again.'], trueflag: ['One True Flag. Some assembly required. Crooked stitches will be reported.'], flagup: ['The flag is up. Please salute your screen.'], flagtaped: ['Flag complete. Tape is not in the regulations.'], maxigun: ['Maxigun. One thousand rounds. They last forty seconds.'],
     guarddog: ['Guard Dog. It must be trained before it may have a gun. It already has the gun.'], rover: ['Rover. It is house-trained. The laser is not.'], hotdog: ['Hot Dog. Please keep it away from the curtains.'],
     k9: ['K-9. Do not pet it. You will be electrocuted.'], dogbreath: ['Dog Breath. Please hold yours.'], dogtrained: ['Training complete. It is a good dog.'], doghalf: ['Training incomplete. The diver has been told to run.'],
     fined: ['Friendly fire. That Helldiver comes out of your pay.', 'Friendly fire. Helldivers are not free, Ship Master.', 'That was one of ours. I have sent you the bill.'],
@@ -223,6 +229,7 @@ export const LINES = {
     sheetjunk: ['Did we just load that? Close the lid. Nobody saw it.'],
     sheetchief: ['Careful up there, chief. Chief?'], sheetsaved: ['Good as new, chief!'], sheetsplat: ['We were only told to catch the shells.'],
     cramgo: ['Three more! My arms are getting longer.', 'Hug the next one. Gently. It can explode.'],
+    sewstart: ['Hold to sew, slide to steer. And watch out for the pins!'], sewsnap: ['That was a pin! Now I have two halves of a needle.', 'The pins come out first! Then we sew!'], sewgood: ['Straight as a rifle. My grandmother would salute.'],
     crampin: ['Pin! That one has no pin!', 'Why is that one blinking?', 'Who keeps pulling the pins?!'],
     cramslip: ['Who put grenades on the floor?!', 'I\'m fine! I stepped on a bomb, but I\'m fine!'],
     crambonk: ['Ow! So that\'s what the helmet is for.', 'In the missile, please. Not on me.'],

@@ -154,6 +154,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.fluid) return say(by(pick.diver), game.landed.fluid.loads > 1 ? 'warped' : 'short');
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
+        if (pick.pickedId === 'trueflag') return say(by(pick.diver), 'flag');
         if (pick.pickedId === 'hellbomb') return game.landed.dud ? say(by(pick.diver), 'short') : undefined; // a good one they have already cheered on its way down
         if (pick.pickedId === 'portablehellbomb') return say(by(pick.diver), game.landed.beeping ? 'beeping' : 'hellbomb');
         if (EMPLACED.has(pick.pickedId)) return say(by(pick.diver), 'biggun', Rank.Chatter);
@@ -224,6 +225,9 @@ export function comment(e: GameEvent, game: Game): void {
     case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
     case 'cram-told': return say('ship', game.cram!.full === MISSILES ? 'cramfull' : 'cramhalf', Rank.Alert);
+    case 'sew-snap': return say('crew', 'sewsnap', Rank.Alert);
+    case 'seam-clean': return game.sew!.each.length === 2 ? say('crew', 'sewgood', Rank.Chatter) : undefined;
+    case 'sew-told': return say('ship', game.sew!.each.length < game.sew!.result.total ? 'flagtaped' : 'flagup', Rank.Alert);
     case 'link-in': return game.feed!.filled === ASKS ? say('almo', 'beltready') : undefined;
     case 'rounds-back': return game.feed!.tosses.filter((o) => o.what === 'dud').length === 1 ? say('crew', 'gunback') : undefined;
     case 'feed-faster': if (game.feed!.belt === 'maxigun') return say('crew', 'gunfaster', Rank.Alert, game.feed!.gear - 1);
@@ -459,6 +463,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.feed) { say('ship', 'beltlauncher', rank); return say('crew', 'beltstart'); }
   if (game.sheet) return say('ship', game.sheet.what, rank);
   if (game.cram) return say('ship', 'airburstlauncher', rank);
+  if (game.sew) { say('ship', 'trueflag', rank); return say('crew', 'sewstart'); }
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {
