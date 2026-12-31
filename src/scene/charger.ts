@@ -163,6 +163,8 @@ export interface Stance {
   turn: number; nod: number;
   /** How much of a breath he is in, 0 to 1. */
   breath: number;
+  /** How far his far hind leg swings out behind him, in radians. Below zero it winds up. */
+  kick?: number;
 }
 
 /** The stinky charger himself. */
@@ -291,6 +293,7 @@ export class Charger {
       const hip = l.fore ? 0 : Math.sin(-s.up) * -1.8, lift = l.fore && l.near ? s.paw * Math.max(0, Math.sin(t * 9)) : 0;
       l.g.rotation.z = -s.x / l.long + (l.fore ? 0 : hip * -0.08) - 0.42 * lift; l.g.rotation.x = -s.roll * 0.3;
       l.g.position.x = (l.fore ? 1.234 : -0.633) + s.x; l.g.position.y = l.long + (l.fore ? 0 : 0) + 0.06 * lift;
+      if (s.kick && !l.fore && !l.near) { l.g.rotation.z -= s.kick; l.g.position.y += 0.12 * Math.abs(s.kick); }
     }
   }
 }
