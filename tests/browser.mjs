@@ -2745,7 +2745,7 @@ for (const [w, h, job] of ['antimateriel', 'apex'].flatMap((job) => [[390, 763, 
   await page.evaluate(() => {
     const { zero } = window.tunnel, step = zero.step.bind(zero);
     let ticks = 0, until = null;
-    const when = { up: (z) => z.time > 2.7, soon: (z) => z.time > window.since + 0.5, hit: (z) => z.last?.landed && z.time > z.last.lands + 0.6, long: (z) => z.time > window.since + 1.4, next: (z) => z.phase === 'aim' && z.station > window.from, last: (z) => z.station === 2 && z.hole && z.time > z.last.lands + 0.3, told: (z) => z.ended && z.time > z.doneAt + 3.4, called: (z) => z.called > 1.6, gone: (z) => z.over };
+    const when = { up: (z) => z.time > 2.7, nag: (z) => z.time > z.nagged + 0.19, dark: (z) => z.time > z.nagged + 0.39, soon: (z) => z.time > window.since + 0.5, hit: (z) => z.last?.landed && z.time > z.last.lands + 0.6, long: (z) => z.time > window.since + 1.4, next: (z) => z.phase === 'aim' && z.station > window.from, last: (z) => z.station === 2 && z.hole && z.time > z.last.lands + 0.3, told: (z) => z.ended && z.time > z.doneAt + 3.4, called: (z) => z.called > 1.6, gone: (z) => z.over };
     zero.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(zero); n++, ticks--) { if (window.help) window.dial(zero); seen.push(...step()); } if (until?.(zero)) ticks = 0; return seen; };
     window.go = (what) => { window.since = zero.time; window.from = zero.station; until = when[what]; ticks = 1e9; };
     window.still = () => ticks <= 0;
@@ -2766,7 +2766,11 @@ for (const [w, h, job] of ['antimateriel', 'apex'].flatMap((job) => [[390, 763, 
     return [low.bottom > innerHeight && 'gauges off the screen', pause.right > innerWidth && 'pause off the screen', hint.top < top.bottom - 1 && 'the words are behind the bar', hint.left < 0 && 'the words do not fit', y - r < hint.bottom && 'the glass is behind the words', x - r < 0 && 'the glass does not fit', wheels - middle < y + r && 'the button is on the glass', wheels + middle > low.top && 'the button is behind the gauges', middle < 34 && `the button is too small for a thumb: ${middle.toFixed(1)}`, r < 105 && `the glass is small: ${r.toFixed(0)}`, document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
   });
   assert.deepEqual(bad, []);
-  if (apex) { await press(); assert.equal((await state()).shots, 0, 'it does not fire before it is wound up'); await wind(); }
+  if (apex) { // a tap with a wobble in it: nothing fires, and the handle flashes until somebody winds it
+    const flash = () => page.evaluate(() => window.tunnel.room.remind.value);
+    assert.equal(await flash(), 0); s = await state(); await page.touch('touchStart', [[s.x, s.wheels]]); await page.touch('touchMove', [[s.x + 5, s.wheels + 4]]); await page.touch('touchEnd', []); await frames(); assert.equal((await state()).shots, 0, 'it does not fire before it is wound up');
+    await go('nag'); assert.ok(await flash() > 1, 'the handle flashes'); await shot('flash'); await go('dark'); assert.ok(await flash() < 0.1, 'and goes dark in between'); await shot('dark'); await wind(); assert.equal(await flash(), 0, 'winding ends it');
+  }
   await aim(); s = await state(); assert.match(s.hint, /Fire/); await press(); assert.equal((await state()).shots, 1); await go('hit'); s = await state(); assert.equal(s.dialed, 0); assert.ok(s.hole); assert.match(s.hint, /off/); await shot('off');
   // One wheel for up and down, the other one for left and right, and neither does the other's work.
   await drag(s.x - s.middle - 34, s.wheels, 0, (s.mark.y - s.hole.y) * s.click); let q = await state(); assert.equal(q.cross.x, s.cross.x); assert.ok(Math.abs(q.mark.y - s.hole.y) <= 0.8, 'the left wheel'); await shot('wheel');

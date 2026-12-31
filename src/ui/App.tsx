@@ -472,7 +472,7 @@ export function App() {
       }
       if (game.zero) { // the arrows aim, or turn the wheels with Shift, and the space bar winds it up and fires
         const { zero } = game;
-        if (e.key === 'Shift') zero.wheels = true; else if (dir) { e.preventDefault(); zero.wheels = e.shiftKey; held.add(dir); steer(); } else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { if (zero.cocked) zero.fire(); else if (e.key === ' ') zero.winding = true; } } else if (e.key === 'Escape') setSheet('paused');
+        if (e.key === 'Shift') zero.wheels = true; else if (dir) { e.preventDefault(); zero.wheels = e.shiftKey; held.add(dir); steer(); } else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { if (zero.cocked || e.key === 'Enter') zero.fire(); else zero.winding = true; } } else if (e.key === 'Escape') setSheet('paused');
         return;
       }
       if (game.spear) { // the arrows carry the spear, and Enter takes it where it belongs now

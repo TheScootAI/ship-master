@@ -39,7 +39,7 @@ describe('the long range', () => {
   });
   it('winds the Apex up before every shot, and only one way', () => {
     for (const level of levels) {
-      const r = opened(level, 4, 'apex'); expect(r.fire()).toBe(false); expect(r.step()).toContain('amr-dry'); r.crank(-3); expect(r.wound).toBe(0); expect(advice(r)[0]).toMatch(/Wind it up/);
+      const r = opened(level, 4, 'apex'); expect(r.fire()).toBe(false); expect(r.step()).toContain('amr-dry'); expect(r.time - r.nagged).toBeLessThan(0.1); r.crank(0.1); expect(r.nagged).toBeLessThan(0); r.wound = 0; r.crank(-3); expect(r.wound).toBe(0); expect(advice(r)[0]).toMatch(/Wind it up/);
       let n = 0; while (!r.cocked) { r.crank(0.1); n++; } expect(n).toBe(Math.ceil((CRANKED[level].turns * Math.PI * 2) / 0.1 - 1e-6)); expect(r.fire()).toBe(true); expect(r.cocked).toBe(false);
     }
     expect(opened('standard', 1).cocked).toBe(true); expect(new ZeroRun('standard', 1, '', 'apex').seconds).toBe(ZERO.standard.seconds + CRANKED.standard.seconds);
