@@ -287,6 +287,7 @@ export class Proving {
       else { body.position.x += side * 1.3; who.sprawl(clock); body.rotation.set(-Math.PI / 2, -q.face, 0); body.position.y = y + 0.16; }
     } else if (t > g.firedAt + 0.2 && g.firedAt < Infinity || exam) { who.cheer(clock); const to = Math.PI - run.look * 0; body.rotation.y = -to; }
     else if (marked && !still) { who.panic(q.walked * 2.2 + t * 9); body.rotation.y = Math.PI; }
+    else if (box) who.robot(q.walked * 2.1 + q.phase);
     else who.stroll(q.walked * 2.1 + q.phase, false);
     if (box) { const chest = who.head.parent!; if (box.parent !== chest) chest.add(box); box.visible = true; }
   }
