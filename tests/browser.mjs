@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of turned (the phone goes on its side), version (a newer one is ready), again (the page starts over in mini-games), loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// Add one of switch (the console makes room for every mini-game), turned (the phone goes on its side), version (a newer one is ready), again (the page starts over in mini-games), loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
 // hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, after that of catch: mortar or emsmortar, and after that of feed: beltlauncher or maxigun.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
@@ -20,7 +20,7 @@ const shots = new URL('../shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 // Drawing in 3D without a graphics chip is slow, and starves the real flicks the touch part times.
 // These parts run on the plain background, which also checks the game plays without 3D. The rest draw it all.
-const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'loan', 'shop', 'colors', 'version', 'again'].includes(process.argv[2]);
+const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 'shifts', 'loan', 'shop', 'colors', 'version', 'again', 'switch'].includes(process.argv[2]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -390,19 +390,42 @@ if (run('restart')) {
   console.log('ok  restart: the animation covers building a place, and a page that starts over in a mini-game goes on with the shift');
 }
 
+// 0b. The console makes room for every mini-game at once, by itself: a loading animation redraws the page too, and hid it for days that some did not.
+if (run('switch')) {
+  const page = await open(390, 763, true, plain), stuck = [];
+  await page.begin('Standard'); await endless(page);
+  for (const id of STRIKES.filter((s) => s !== 'rearm')) { // that one is no call: she comes home by herself
+    await page.waitForFunction(() => !document.querySelector('.console.away') && !document.querySelector('.slip'));
+    const opened = await page.evaluate((i) => { const { shift } = window; shift.miniGames = true; shift.active.stratagemId = i; shift.lastPick = null; shift.lock(i); return shift.away; }, id);
+    assert(opened, `${id} has no mini-game`);
+    await wait(60);
+    if (!await page.locator('.console.away').count()) stuck.push(id);
+    await page.evaluate(() => { // over, without playing it
+      const { shift } = window;
+      for (const k of ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'feed']) shift[k] = null;
+      shift.unpaid = shift.waiting = null; shift.changed('switch');
+    });
+  }
+  assert.deepEqual(stuck, [], 'the console stays in front of these');
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+  console.log(`ok  switch: the console makes room for all ${STRIKES.length - 1} mini-games that a call can open`);
+}
+
 // 0c. The place for a call is built while the diver is still waiting for it. Whoever is not quicker than that sees no loading animation at all.
 if (run('ahead')) {
   const page = await open(390, 763);
   await page.evaluate(() => { window.seen = 0; new MutationObserver(() => { if (document.querySelector('.opening.on')) window.seen++; }).observe(document.querySelector('.opening'), { attributes: true, childList: true }); });
   await page.waitForSelector('canvas.bridge[data-next]', { state: 'attached', timeout: 120000 }); // the first call is made ready while the menu is up
   await page.begin('Standard');
-  for (const [id, next] of [['machinegun', 'load'], ['hmg', 'spin']]) {
+  for (const [id, next] of [['mortar', 'catch'], ['machinegun', 'load'], ['hmg', 'spin']]) { // the mortar as the very first call: nothing else redraws the page then
     await page.evaluate((i) => { window.shift.active.stratagemId = i; }, id);
     await page.waitForSelector(`canvas.bridge[data-next=${next}]`, { state: 'attached', timeout: 120000 });
     await page.evaluate((i) => document.querySelector(`[data-id=${i}]`).scrollIntoView({ inline: 'center', behavior: 'instant' }), id); await wait(300);
     await page.locator(`[data-id=${id}] .face`).tap();
     await page.waitForSelector('.console.away');
-    await page.waitForFunction((k) => (window.shift[k]?.time ?? 0) > 0.5, id === 'hmg' ? 'spin' : 'load', { timeout: 120000 });
+    await page.waitForFunction((k) => (window.shift[k]?.time ?? 0) > 0.5, { hmg: 'spin', mortar: 'sheet' }[id] ?? 'load', { timeout: 120000 });
+    if (id === 'mortar') assert.doesNotMatch(await page.locator('.catching .gauge').first().innerText(), /of 0/, 'the shaft does not know how many shells there are');
     assert.equal(await page.evaluate(() => window.seen), 0, `a loading animation before ${id}, which was ready`);
     if (id === 'machinegun') await page.evaluate(() => { window.shift.active.stratagemId = 'reinforce'; });
     await page.waitForFunction(() => !window.shift.away, null, { timeout: 300000 }); // until its time is up
