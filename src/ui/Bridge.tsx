@@ -59,9 +59,10 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, order: number[] = [], warmAt = Infinity, warming: { from: number; frames: number } | null = null, made: string | null = null;
+      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, moved = false, order: number[] = [], warmAt = Infinity, warming: { from: number; frames: number } | null = null, made: string | null = null;
       const cold: Place[] = [...(live.current.early ? ['drop' as const] : [])], rooms = cold.length + 1; // built before it is needed. The other places wait until you go there: all of them together are more than a phone can hold
       const layout = () => {
+        moved = false;
         const v = view.current!.getBoundingClientRect();
         s.resize(innerWidth, innerHeight, { x: v.left, y: v.top, w: v.width, h: v.height }, ratio);
         seen = '';
@@ -78,7 +79,7 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
         if (now > warmAt && !g.away && !film && !s.room.zooming && !window.ftl?.jumping) { warming = { from: performance.now(), frames: 0 }; warmAt = Infinity; s.warmUp(cold.shift()!); seen = ''; last = 0; }
         const busy = g.away || s.room.zooming || !!film; // full speed whenever you are steering or the camera flies
         const gap = now - last;
-        if (gap < (busy ? 0 : ROOM_FRAME - 4)) return;
+        if (moved && !s.waiting) layout(); else if (gap < (busy ? 0 : ROOM_FRAME - 4)) return;
         last = now;
         if (!film && dropped) { dropped = false; s.endDrop(); seen = ''; }
         if (film) {
@@ -157,12 +158,13 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
       };
       const lean = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.room.lookToward((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
       layout();
-      const ro = new ResizeObserver(layout);
+      const move = () => { moved = true; }; // a new size wipes the page, and this comes after the frame has been drawn: the next one does it, and draws right after
+      const ro = new ResizeObserver(move);
       ro.observe(view.current!);
-      addEventListener('resize', layout);
+      addEventListener('resize', move);
       addEventListener('pointermove', lean);
       raf = requestAnimationFrame(frame);
-      return () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', layout); removeEventListener('pointermove', lean); };
+      return () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', move); removeEventListener('pointermove', lean); };
     }
   }, [view, onStage, onOpening, onHeard, onBuilt, life]);
 
