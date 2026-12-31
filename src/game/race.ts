@@ -56,13 +56,16 @@ export interface RaceResult {
 export const LAMPS = [1.35, 2.05, 2.75], GO = 3.45;
 /** Half of a drone, across and up, as far as walls are concerned. */
 export const BODY = { x: 0.4, y: 0.26 };
-const PULL = 30, DRAG = 9.4, GRIP = 34; // how it follows your thumb
+const PULL = 58, DRAG = 13, GRIP = 62; // how it follows your thumb: nearly all the way across in half a second, and never past it
+const FREE = 0.4; // this share of the hoops comes to anybody who just flies straight on, so it earns nothing
 const RUSH = { most: 0.44, lasts: 2.5, clean: 0.42, perfect: 0.62, bot: 0.34 }; // the wind behind it: how much faster, for how long, and what earns it
 const WEARS = 4.2; // seconds until laundry has blown off
 const VERDICT = 2.7, LATE = 2.4; // seconds that the result is up
 const DOCKS = 1.7; // seconds from the finish to the backpack
 /** Meters around: a rotor blade. */
-export const BLADE = { thick: 0.17, long: 1.5, middle: 2.4 };
+export const BLADE = { thick: 0.17, long: 1.6, middle: 2.15 };
+/** What is in the way never takes more than this of a room, side to side or up and down. */
+const ROOMY = 0.62;
 
 /** What can be in the way on each deck. */
 const KINDS: Record<DeckId, HazardKind[]> = {
@@ -145,7 +148,7 @@ export class RaceRun {
     const total = this.hoops.length, hoops = this.hoops.filter((h) => h.took === 'clean' || h.took === 'perfect').length, shot = this.dummies.filter((d) => d.how === 'shot').length, dummies = this.dummies.length;
     const seconds = this.finishedAt === null ? null : this.finishedAt - GO, spare = seconds === null ? 0 : this.seconds === Infinity ? UNTIMED : clamp((this.seconds - seconds) / (this.seconds * 0.32), 0, 1);
     const podium = seconds === null ? 0 : [1, 0.8, 0.58, 0.34, 0.12][this.place - 1];
-    const score = clamp(0.38 * (hoops / total) + 0.27 * podium + 0.17 * Math.min(1, shot / (dummies * 0.75)) + 0.18 * spare - 0.025 * this.bumps, 0, 1);
+    const score = clamp(0.38 * Math.max(0, (hoops / total - FREE) / (1 - FREE)) + 0.27 * podium + 0.17 * Math.min(1, shot / (dummies * 0.75)) + 0.18 * spare - 0.025 * this.bumps, 0, 1);
     return { dog: this.dog, diver: this.diver, place: this.place, hoops, total, shot, dummies, bumps: this.bumps, dressed: this.dressed, seconds, late: this.late, good: !this.late && score >= 0.5, score };
   }
 
@@ -220,8 +223,8 @@ export class RaceRun {
     const ahead = h.s - this.s;
     if (Math.abs(ahead) > h.deep + 0.45) return;
     if (h.kind === 'fan') {
-      const a = this.bladeAt(h, this.time), dx = this.x, dy = this.y - BLADE.middle, off = dx * Math.sin(a) - dy * Math.cos(a);
-      if (h.hitAt !== null || Math.abs(off) > BLADE.thick + BODY.y) return;
+      const a = this.bladeAt(h, this.time), dx = this.x, dy = this.y - BLADE.middle, off = dx * Math.sin(a) - dy * Math.cos(a), out = Math.abs(dx * Math.cos(a) + dy * Math.sin(a));
+      if (h.hitAt !== null || out > BLADE.long + 0.2 || Math.abs(off) > BLADE.thick + BODY.y) return;
       const side = Math.sign(off) || 1;
       this.bump(h, side);
       this.vx = side * Math.sin(a) * 5; this.vy = -side * Math.cos(a) * 5; // swatted
@@ -321,36 +324,39 @@ export class RaceRun {
 
   /** Hoops, things in the way and cardboard bots, one after the other along a line that can be flown. */
   private furnish(rng: Rng): void {
-    const { apart, full, spare, bots } = RACE[this.level], { line } = this;
+    const { apart, full, spare, way, bots } = RACE[this.level], { line } = this;
     line.push({ s: START, x: 0, y: 1.5 });
     const bags = new Map<DeckId, HazardKind[]>();
-    let id = 0, blocked = true; // the first thing is a hoop
+    let id = 0, blocked = true, free: Box | null = null; // the first thing is a hoop; `free` is where a drone can be on its way past the last wall
     for (let s = 27; s < FINISH - 7; s += apart * (0.92 + rng.next() * 0.16)) {
-      const last = line[line.length - 1], r = room(s), deck = deckAt(s), { kind, x, y } = this.next(rng, s, last, blocked || rng.next() > full ? null : bags, deck.id);
-      line.push({ s, x, y });
+      const last = line[line.length - 1], r = room(s), deck = deckAt(s), it = this.next(rng, s, last, blocked || rng.next() > full ? null : bags, deck.id, free), { kind } = it;
+      let { x, y } = it; free = null;
       blocked = kind !== null;
-      if (kind === null) { this.hoops.push({ id: id++, s, x, y, took: null, at: 0 }); continue; }
+      if (kind === null) { line.push({ s, x, y }); this.hoops.push({ id: id++, s, x, y, took: null, at: 0 }); continue; }
       const gx = BODY.x + spare, gy = BODY.y + spare, box: Box = { x0: -deck.half, x1: deck.half, y0: deck.floor, y1: deck.ceil }, one = { id: id++, kind, deck: deck.id, s, x, y, deep: 0.16, swing: 0, pace: 0, phase: rng.next() * 6.28, hitAt: null, side: 1 };
-      if (kind === 'panel') { if (x > 0 || (x === 0 && rng.int(2))) box.x1 = x - gx; else box.x0 = x + gx; }
-      else if (kind === 'shutter') box.y0 = y + gy;
-      else if (kind === 'stack') { box.y1 = y - gy; one.deep = 0.45; }
-      else if (kind === 'laundry') { const left = x > 0; box.x0 = left ? -deck.half + 0.3 : x + gx; box.x1 = left ? x - gx : deck.half - 0.3; box.y0 = 1; box.y1 = 2.75; one.deep = 0.05; }
+      // Beside, over or under it there is `way` to steer in, and the best line goes well inside of that.
+      const q = x > 0 || (x === 0 && rng.int(2)) ? 1 : -1, wide = Math.min(way, 2 * r.x * ROOMY), tall = Math.min(way, (r.high - r.low) * ROOMY), edge = Math.min(q * x - gx, r.x - wide - BODY.x);
+      if (kind === 'panel' || kind === 'laundry' || kind === 'crate') { x = q * clamp(q * x, edge + BODY.x + wide / 2, r.x - wide / 2); free = { x0: q > 0 ? edge + BODY.x : -r.x, x1: q > 0 ? r.x : -edge - BODY.x, y0: r.low, y1: r.high }; }
+      if (kind === 'panel') { if (q > 0) box.x1 = edge; else box.x0 = -edge; }
+      else if (kind === 'shutter') { box.y0 = Math.max(y + gy, r.low + tall + BODY.y); y = clamp(y, r.low + tall / 2, box.y0 - BODY.y - tall / 2); free = { x0: -r.x, x1: r.x, y0: r.low, y1: box.y0 - BODY.y }; }
+      else if (kind === 'stack') { box.y1 = Math.min(y - gy, r.high - tall - BODY.y); one.deep = 0.45; y = clamp(y, box.y1 + BODY.y + tall / 2, r.high - tall / 2); free = { x0: -r.x, x1: r.x, y0: box.y1 + BODY.y, y1: r.high }; }
+      else if (kind === 'laundry') { box.x0 = q > 0 ? -deck.half + 0.3 : -edge; box.x1 = q > 0 ? edge : deck.half - 0.3; box.y0 = 1; box.y1 = 2.75; one.deep = 0.05; }
       else if (kind === 'crew') { const c = clamp(x + (rng.next() - 0.5), -r.x + 0.8, r.x - 0.8); Object.assign(box, { x0: c - 0.3, x1: c + 0.3, y1: deck.floor + 1.86 }); one.deep = 0.25; one.swing = Math.min(1.2, deck.half - 0.6 - Math.abs(c)); one.pace = (0.75 + rng.next() * 0.4) * (this.level === 'recruit' ? 0.7 : 1); }
-      else if (kind === 'crate') { const w = 0.62, side = x > 0 ? -1 : 1, swing = 0.35 + rng.next() * 0.3, c = x + side * (gx + w + swing); Object.assign(box, { x0: c - w, x1: c + w, y0: y - 0.55, y1: y + 0.6 }); one.deep = 0.5; one.swing = swing; one.pace = 1.3 + rng.next() * 0.5; }
+      else if (kind === 'crate') { const w = 0.62, swing = 0.35 + rng.next() * 0.3, c = q * (edge - w - swing); Object.assign(box, { x0: c - w, x1: c + w, y0: y - 0.55, y1: y + 0.6 }); one.deep = 0.5; one.swing = swing; one.pace = 1.3 + rng.next() * 0.5; }
       else { one.pace = (rng.int(2) ? 1 : -1) * { recruit: 0.7, standard: 1, veteran: 1.3 }[this.level]; one.deep = 0.12; }
-      this.hazards.push({ ...one, box });
+      line.push({ s, x, y }); this.hazards.push({ ...one, x, y, box });
     }
     line.push({ s: FINISH, x: 0, y: 1.7 });
     // Cardboard bots stand between two of those, a little off the line.
     const gaps = rng.shuffle(line.slice(2, -2).map((p, i) => ({ s: p.s + (line[i + 3].s - p.s) * 0.55 })).filter(({ s }) => { const d = deckAt(s).id; return d !== 'duct' && Math.abs(s - deckAt(s).from) > 5 && Math.abs(deckAt(s).to - s) > 4; })).slice(0, bots).sort((a, b) => a.s - b.s);
     gaps.forEach(({ s }, i) => {
       const p = this.lineAt(s), r = room(s), { floor } = deckAt(s), side = p.x > r.x * 0.35 ? -1 : p.x < -r.x * 0.35 ? 1 : rng.int(2) * 2 - 1, hangs = floor < -1;
-      this.dummies.push({ id: i, s, x: clamp(p.x + side * (1.35 + rng.next() * 0.7), -r.x, r.x), y: hangs ? p.y - 1.15 + (rng.next() - 0.5) * 0.6 : floor, hangs, kind: (['trooper', 'trooper', 'berserker', 'devastator'] as const)[rng.int(4)], flatAt: null, how: null });
+      this.dummies.push({ id: i, s, x: clamp(p.x + side * (1.05 + rng.next() * 0.55), -r.x, r.x), y: hangs ? p.y - 1.15 + (rng.next() - 0.5) * 0.6 : floor, hangs, kind: (['trooper', 'trooper', 'berserker', 'devastator'] as const)[rng.int(4)], flatAt: null, how: null });
     });
   }
 
   /** Somewhere else than the last one, but not so far that a drone could not get there. */
-  private next(rng: Rng, s: number, last: { s: number; x: number; y: number }, bags: Map<DeckId, HazardKind[]> | null, deck: DeckId): { kind: HazardKind | null; x: number; y: number } {
+  private next(rng: Rng, s: number, last: { s: number; x: number; y: number }, bags: Map<DeckId, HazardKind[]> | null, deck: DeckId, free: Box | null): { kind: HazardKind | null; x: number; y: number } {
     const r = room(s), inside = { x: r.x - 0.35, low: r.low + 0.3, high: r.high - 0.3 };
     let kind: HazardKind | null = null;
     if (bags && KINDS[deck].length && Math.abs(s - deckAt(s).from) > 3 && Math.abs(deckAt(s).to - s) > 2.5) {
@@ -359,14 +365,16 @@ export class RaceRun {
       kind = bag.splice(rng.int(Math.min(2, bag.length)), 1)[0];
       bags.set(deck, bag);
     }
-    const mid = (r.low + r.high) / 2, dx = (1.2 + rng.next() * 1.7) * (last.x > inside.x * 0.4 ? -1 : last.x < -inside.x * 0.4 ? 1 : rng.int(2) * 2 - 1), dy = (0.35 + rng.next() * 1.2) * (last.y > mid + 0.7 ? -1 : last.y < mid - 0.7 ? 1 : rng.int(2) * 2 - 1);
+    const mid = (r.low + r.high) / 2, dx = (1.1 + rng.next() * 1.4) * (last.x > inside.x * 0.4 ? -1 : last.x < -inside.x * 0.4 ? 1 : rng.int(2) * 2 - 1), dy = (0.35 + rng.next() * 1) * (last.y > mid + 0.7 ? -1 : last.y < mid - 0.7 ? 1 : rng.int(2) * 2 - 1);
     let x = clamp(last.x + dx, -inside.x, inside.x), y = clamp(last.y + dy, inside.low, inside.high);
     if (kind === 'crew') y = Math.max(y, 2.55);
     if (kind === 'shutter') y = Math.min(y, mid - 0.1);
     if (kind === 'stack') y = Math.max(y, mid + 0.1);
     if (kind === 'panel' || kind === 'laundry') { const side = Math.sign(x) || 1; x = side * Math.max(Math.abs(x), Math.min(inside.x, 0.55)); }
     if (kind === 'fan') { x = 0; y = BLADE.middle; }
-    if (kind === null) { const f = fit(s, RACE[this.level].hoop + 0.36); x = clamp(x, -f.x, f.x); y = clamp(y, f.low, f.high); } // the whole ring, and not half of it in a wall
+    // A wall hides the hoop behind it, so that one is right behind the way past the wall, on the far side of it, in plain sight and a short slide away.
+    if (kind === null && free) { const side = free.x0 + free.x1, over = free.y0 + free.y1 - r.low - r.high, out = (d: number, w: number) => (Math.abs(w) < 0.05 ? d : Math.sign(w) * Math.abs(d)) * 0.5; x = clamp(last.x + out(dx, side), free.x0, free.x1); y = clamp(last.y + out(dy, over), free.y0, free.y1); }
+    if (kind === null) { const f = fit(s, RACE[this.level].hoop + 0.36); x = clamp(clamp(x, -f.x, f.x), -inside.x, inside.x); y = clamp(clamp(y, f.low, f.high), inside.low, inside.high); } // where a drone can get to, and the whole ring, and not half of it in a wall
     return { kind, x, y };
   }
 }

@@ -390,6 +390,9 @@ soot(on: boolean): void {
     this.hands(0.7 * (1 - joy), 0.7 * (1 - joy), 1 - joy);
   }
 
+  /** After another pose: the upper body bent this much further, back or ahead, and to the side. */
+  bow(ahead: number, side: number): void { this.chest.rotation.x += ahead; this.chest.rotation.z += side; }
+
   // The packer, who jumps on things for a living. `sink` is how far the hips are down, in meters, with the feet where they are.
   private squat(sink: number, apart = 0.1): void {
     if (this.coated) { sink = Math.min(0.02, sink * 0.3); apart = Math.min(0.1, apart); } // or the knees come through it
