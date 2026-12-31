@@ -26,6 +26,7 @@ import { FluidRun } from '../game/fluid';
 import { FlingRun } from '../game/fling';
 import { CatchRun } from '../game/catch';
 import { CramRun } from '../game/cram';
+import { PumpRun } from '../game/pump';
 import { FeedRun } from '../game/feed';
 import { SeekRun } from '../game/seek';
 import { LiftRun } from '../game/lift';
@@ -56,6 +57,7 @@ import { Lab } from './lab';
 import { Gallery } from './gallery';
 import { Homecoming } from './homecoming';
 import { RocketRoom } from './rocketroom';
+import { PumpRoom } from './pumproom';
 import { Well } from './well';
 import { Depot } from './depot';
 import { Proving } from './proving';
@@ -68,17 +70,18 @@ import { Drop, SHOTS } from './drop';
 import { DOCK, Docking } from './docking';
 
 /** Whichever mini-game is being played. */
-type Job = Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | StinkRun | RaceRun | StashRun | LiftRun | FrankRun | ConfettiRun | FlybyRun | CoreRun | FluidRun | SpinRun | FoldRun | FlingRun | CatchRun | CramRun | FeedRun | SeekRun | null;
-export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'den' | 'race' | 'office' | 'stash' | 'airshow' | 'armory' | 'lab' | 'gallery' | 'yard' | 'rotunda' | 'well' | 'magazine' | 'depot' | 'gunbench' | 'proving' | 'lift' | 'frank' | 'space' | 'drop';
+type Job = Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | StinkRun | RaceRun | StashRun | LiftRun | FrankRun | ConfettiRun | FlybyRun | CoreRun | FluidRun | SpinRun | FoldRun | FlingRun | CatchRun | CramRun | PumpRun | FeedRun | SeekRun | null;
+export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'den' | 'race' | 'office' | 'stash' | 'airshow' | 'armory' | 'lab' | 'gallery' | 'yard' | 'rotunda' | 'well' | 'magazine' | 'pumproom' | 'depot' | 'gunbench' | 'proving' | 'lift' | 'frank' | 'space' | 'drop';
 
 /** Where the mini-game of a stratagem is played, by the name it has in the list. The strikes that are not in here are seen by the heat camera. */
 const WHERE: Record<string, Place[]> = {
   ...Object.fromEntries(['eagle', 'heavy', 'cluster', 'smoke', 'gas', 'rockets', 'strafe', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom'].map((kind) => [kind, ['daylight']])),
   load: ['bay'], cart: ['hall', 'bay'], haul: ['hall', 'bay', 'space'], drill: ['range'], rearm: ['hangar'], wire: ['workshop'], mines: ['silo'], clone: ['vat'], pack: ['packing'], pedal: ['gym'], stink: ['den'], race: ['race'], confetti: ['office'], stash: ['stash'],
-  flyby: ['airshow'], core: ['armory'], fluid: ['lab'], fling: ['gallery'], fold: ['yard'], spin: ['rotunda'], catch: ['well'], cram: ['magazine'], feed: ['depot'], bullets: ['gunbench'], seek: ['proving'], frank: ['frank'],
+  flyby: ['airshow'], core: ['armory'], fluid: ['lab'], fling: ['gallery'], fold: ['yard'], spin: ['rotunda'], catch: ['well'], cram: ['magazine'], pump: ['pumproom'], feed: ['depot'], bullets: ['gunbench'], seek: ['proving'], frank: ['frank'],
 };
 /** The strikes and the Eagles share one ground. */
-const spotOf = (place: Exclude<Place, 'drop'>) => (place === 'heat' || place === 'daylight' ? 'field' : place);
+/** How long one piece of the way home takes before the page gets to draw a frame, in ms. */
+const PIECE = 60;
 export const placesFor = (minigame: string): Place[] => WHERE[minigame] ?? ['heat'];
 
 /** The places besides the bridge and the ground: how each is built, how much its lamps glow, and how polished its floor is: 0 where you don't see one, or where nothing would show in it. Nothing is built before somebody goes there. */
@@ -102,6 +105,7 @@ const ROOMS = {
   gallery: [() => new Gallery(), 0.34, 1],
   well: [() => new Well(), 0.34, 1],
   magazine: [() => new RocketRoom(), 0.34, 1],
+  pumproom: [() => new PumpRoom(), 0.34, 1],
   depot: [() => new Depot(), 0.34, 0],
   gunbench: [() => new GunBench(), 0.3, 0],
   proving: [() => new Proving(), 0.3, 0],
@@ -146,6 +150,7 @@ export class Stage {
   get gallery(): Gallery { return this.at('gallery'); }
   get well(): Well { return this.at('well'); }
   get magazine(): RocketRoom { return this.at('magazine'); }
+  get pumproom(): PumpRoom { return this.at('pumproom'); }
   get depot(): Depot { return this.at('depot'); }
   get gunbench(): GunBench { return this.at('gunbench'); }
   get proving(): Proving { return this.at('proving'); }
@@ -180,7 +185,7 @@ export class Stage {
   /** The next place to build before this mini-game can be shown, or null when it can. */
   missing(run: NonNullable<Job>): Place | null {
     const needs: Place[] = run instanceof HaulRun ? WHERE.haul : run instanceof CartRun ? WHERE.cart : run instanceof LoadRun ? ['bay'] : run instanceof DrillRun ? ['range'] : run instanceof RearmRun ? ['hangar'] : run instanceof WireRun ? ['workshop'] : run instanceof MinesRun ? ['silo']
-      : run instanceof CloneRun ? ['vat'] : run instanceof PackRun ? ['packing'] : run instanceof PedalRun ? ['gym'] : run instanceof StinkRun ? ['den'] : run instanceof RaceRun ? ['race'] : run instanceof ConfettiRun ? ['office'] : run instanceof StashRun ? ['stash'] : run instanceof FlybyRun ? ['airshow'] : run instanceof CoreRun ? ['armory'] : run instanceof FluidRun ? ['lab'] : run instanceof FlingRun ? ['gallery'] : run instanceof FoldRun ? ['yard'] : run instanceof SpinRun ? ['rotunda'] : run instanceof CatchRun ? ['well'] : run instanceof CramRun ? ['magazine'] : run instanceof FeedRun ? [run.belt === 'maxigun' ? 'gunbench' : 'depot'] : run instanceof SeekRun ? ['proving'] : run instanceof LiftRun ? ['lift'] : run instanceof FrankRun ? ['frank'] : [run instanceof EagleRun || run instanceof PelicanRun ? 'daylight' : 'heat'];
+      : run instanceof CloneRun ? ['vat'] : run instanceof PackRun ? ['packing'] : run instanceof PedalRun ? ['gym'] : run instanceof StinkRun ? ['den'] : run instanceof RaceRun ? ['race'] : run instanceof ConfettiRun ? ['office'] : run instanceof StashRun ? ['stash'] : run instanceof FlybyRun ? ['airshow'] : run instanceof CoreRun ? ['armory'] : run instanceof FluidRun ? ['lab'] : run instanceof FlingRun ? ['gallery'] : run instanceof FoldRun ? ['yard'] : run instanceof SpinRun ? ['rotunda'] : run instanceof CatchRun ? ['well'] : run instanceof CramRun ? ['magazine'] : run instanceof PumpRun ? ['pumproom'] : run instanceof FeedRun ? [run.belt === 'maxigun' ? 'gunbench' : 'depot'] : run instanceof SeekRun ? ['proving'] : run instanceof LiftRun ? ['lift'] : run instanceof FrankRun ? ['frank'] : [run instanceof EagleRun || run instanceof PelicanRun ? 'daylight' : 'heat'];
     if (run instanceof RaceRun && this.rehearsed !== run) return 'race'; // every race has a course of its own
     return needs.find((p) => !this.built.has(p)) ?? null;
   }
@@ -199,8 +204,7 @@ export class Stage {
     if (this.waiting) return false;
     if (run instanceof RaceRun && this.rehearsed !== run) { this.tour(run); return false; }
     const next = this.missing(run);
-    if (next) { if (this.early?.place === next && this.early.filled) this.finish(next); else this.warmUp(next); this.early = null; this.wait(); return false; }
-    this.early = null;
+    if (next) { this.warmUp(next); this.wait(); return false; }
     if (run instanceof RearmRun && this.rehearsed !== run) { // a trip through two places, and nothing on it may be new
       this.rehearsed = run;
       this.whole(() => this.rehearse(run, [0.45, 0.7, 0.95], true));
@@ -208,35 +212,6 @@ export class Stage {
       return false;
     }
     return true;
-  }
-
-  /** The place that is being built before anybody asks for it, and whether everything is in it yet. */
-  private early: { place: Exclude<Place, 'drop' | 'lift'>; filled: boolean; steps: Iterator<void> } | null = null;
-  /**
-   * Builds the first of these places that is not there yet, a little on every call. Only while Frank is on the phone: each step can stop the picture
-   * of a phone for a second or more, so never where something moves or somebody has to tap.
-   * It may have drawn over the page, so draw the bridge again right after. Says yes when it did something.
-   */
-  ahead(places: Place[]): boolean {
-    const place = places.find((p) => !this.built.has(p));
-    if (this.waiting || !place || place === 'drop' || place === 'lift') return false;
-    if (this.early?.place !== place) this.early = { place, filled: false, steps: this.bit(place) };
-    speed.doing(`ahead ${place}`);
-    if (this.early.steps.next().done) this.early = null;
-    this.wait();
-    return true;
-  }
-  private *bit(place: Exclude<Place, 'drop' | 'lift'>): Generator<void> {
-    if (place !== 'heat' && place !== 'daylight') { this.at(place); yield; } // the shapes first
-    if (place === 'race') yield* this.race.pieces;
-    this.fill(place);
-    this.early!.filled = true;
-    yield;
-    const { field } = this, frank = place === 'frank' ? this.frank : null, sights: [T.Scene, T.Camera, T.RenderTarget][] = frank ? [[frank.skies.scene, frank.skies.camera, frank.picture], [frank.cabin.scene, frank.cabin.camera, frank.picture], [frank.caller.scene, frank.caller.camera, frank.picture]]
-      : ((at) => [[at.scene, at.camera, this.passes.get(at.scene)!.renderTarget]] as [T.Scene, T.Camera, T.RenderTarget][])(place === 'heat' || place === 'daylight' ? field : this[place] as Bay);
-    for (const sight of sights) yield* this.pieces(...sight, 6);
-    yield;
-    this.finish(place);
   }
 
   private looked = 0; private touring: RaceRun | null = null;
@@ -388,7 +363,7 @@ export class Stage {
     let one = this.standing.get(name);
     if (one) { if (this.latest !== name) { this.standing.delete(name); this.standing.set(name, one); } } // to the end of the line
     else {
-      for (const old of [...this.standing.keys()]) if (this.standing.size >= STANDING && old !== this.place && old !== this.early?.place) this.pullDown(old);
+      for (const old of [...this.standing.keys()]) if (this.standing.size >= STANDING && old !== this.place) this.pullDown(old);
       const from = performance.now(), [build, glow, gloss] = ROOMS[name], room = build();
       speed.doing(`made ${name} ${Math.round(performance.now() - from)}`);
       if (this.margins.has(name)) (room as { clear: unknown }).clear = this.margins.get(name);
@@ -467,7 +442,7 @@ export class Stage {
     if (place === 'lift') {
       const turn = new LiftRun('recruit', 1, { squad: ['Axeboy', 'Almo', 'UncleBob', 'Firo-Argent'], deeds: [] });
       this.place = 'lift';
-      for (const home = this.homeFor(turn, 1e4); this.more(home, false);) { /* all of it at once */ }
+      while (this.more(turn)) { /* all of it at once */ }
       this.whole(() => this.rehearse(turn, [0.8], true));
       return;
     }
@@ -578,16 +553,16 @@ export class Stage {
       this.gallery.resize(this.size.w, this.size.h);
       this.gallery.update(turn, 0, true);
       this.gallery.showEverything();
-    } else if (place === 'proving') {
-      const turn = new SeekRun('veteran', 1, '', 'wasp');
-      this.proving.resize(this.size.w, this.size.h);
-      this.proving.update(turn, 0, true);
-      this.proving.showEverything();
     } else if (place === 'magazine') {
       const turn = new CramRun('veteran', 1, '');
       this.magazine.resize(this.size.w, this.size.h);
       this.magazine.update(turn, 0, true);
       this.magazine.showEverything();
+    } else if (place === 'pumproom') {
+      const turn = new PumpRun('veteran', 1, '');
+      this.pumproom.resize(this.size.w, this.size.h);
+      this.pumproom.update(turn, 0, true);
+      this.pumproom.showEverything();
     } else if (place === 'well') {
       const turn = new CatchRun('veteran', 1, '');
       this.well.resize(this.size.w, this.size.h);
@@ -602,6 +577,11 @@ export class Stage {
       this.space.resize(this.size.w, this.size.h);
       this.space.update(3, true);
       this.space.showEverything();
+    } else if (place === 'proving') {
+      const turn = new SeekRun('veteran', 1, '', 'wasp');
+      this.proving.resize(this.size.w, this.size.h);
+      this.proving.update(turn, 0, true);
+      this.proving.showEverything();
     } else if (place === 'gunbench') {
       const turn = new FeedRun('veteran', 1, '', 'maxigun');
       this.gunbench.resize(this.size.w, this.size.h);
@@ -645,8 +625,7 @@ export class Stage {
     room.zoom(!!run, dt, still, this.feedMap, run instanceof RearmRun || run instanceof LiftRun);
     if (run) {
       const outside = run instanceof HaulRun && run.outside, pod = outside ? null : run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
-      this.place = outside ? 'space' : pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof StinkRun ? 'den' : run instanceof RaceRun ? 'race' : run instanceof ConfettiRun ? 'office' : run instanceof StashRun ? 'stash' : run instanceof FlybyRun ? 'airshow' : run instanceof CoreRun ? 'armory' : run instanceof FluidRun ? 'lab' : run instanceof FlingRun ? 'gallery' : run instanceof FoldRun ? 'yard' : run instanceof SpinRun ? 'rotunda' : run instanceof CatchRun ? 'well' : run instanceof CramRun ? 'magazine' : run instanceof FeedRun ? (run.belt === 'maxigun' ? 'gunbench' : 'depot') : run instanceof SeekRun ? 'proving' : run instanceof LiftRun ? 'lift' : run instanceof FrankRun ? 'frank' : 'field';
-      if (!this.opening && this.early && spotOf(this.early.place) === this.place) this.early = null; // this is the same place for something else
+      this.place = outside ? 'space' : pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof StinkRun ? 'den' : run instanceof RaceRun ? 'race' : run instanceof ConfettiRun ? 'office' : run instanceof StashRun ? 'stash' : run instanceof FlybyRun ? 'airshow' : run instanceof CoreRun ? 'armory' : run instanceof FluidRun ? 'lab' : run instanceof FlingRun ? 'gallery' : run instanceof FoldRun ? 'yard' : run instanceof SpinRun ? 'rotunda' : run instanceof CatchRun ? 'well' : run instanceof CramRun ? 'magazine' : run instanceof PumpRun ? 'pumproom' : run instanceof FeedRun ? (run.belt === 'maxigun' ? 'gunbench' : 'depot') : run instanceof SeekRun ? 'proving' : run instanceof LiftRun ? 'lift' : run instanceof FrankRun ? 'frank' : 'field';
       if (outside) { this.space.resize(this.size.w, this.size.h); this.space.update((run as HaulRun).time - (run as HaulRun).doneAt, still); }
       else if (pod) { this.bay.resize(this.size.w, this.size.h, pod); this.bay.update(pod, dt, still); }
       else if (run instanceof CartRun) { this.hall.resize(this.size.w, this.size.h); this.hall.update(run, dt, still); }
@@ -665,6 +644,7 @@ export class Stage {
       else if (run instanceof CoreRun) { this.armory.resize(this.size.w, this.size.h); this.armory.update(run, dt, still); }
       else if (run instanceof FluidRun) { this.lab.resize(this.size.w, this.size.h); this.lab.update(run, dt, still); }
       else if (run instanceof LiftRun) { this.lift.resize(this.size.w, this.size.h); this.lift.update(run, dt, still); }
+      else if (run instanceof PumpRun) { this.pumproom.resize(this.size.w, this.size.h); this.pumproom.update(run, dt, still); }
       else if (run instanceof CramRun) { this.magazine.resize(this.size.w, this.size.h); this.magazine.update(run, dt, still); }
       else if (run instanceof CatchRun) { this.well.resize(this.size.w, this.size.h); this.well.update(run, dt, still); }
       else if (run instanceof FeedRun) { const bench = run.belt === 'maxigun' ? this.gunbench : this.depot; bench.resize(this.size.w, this.size.h); bench.update(run, dt, still); }
@@ -746,8 +726,8 @@ export class Stage {
   aboard(run: LiftRun): boolean { return this.trip?.run === run && this.trip.state === 'over'; }
 
   /**
-   * One frame of the squad coming home, seen from outside: Frank docks, and meanwhile the hangar gets built, a little every frame.
-   * The page has to be dark in the state `new`, before the first frame, and in the state `last`, after it.
+   * One frame of the squad coming home, seen from outside: Frank docks, and then you turn around to the hangar.
+   * The page has to be dark in the state `new`, before the first frame, when everything on the way is built, and in the state `last`, after it.
    */
   bringHome(run: LiftRun, dt: number, still: boolean, dark: boolean, heard?: (what: 'dock-in' | 'dock-stands' | 'dock-shut') => void): 'new' | 'dock' | 'last' | 'over' {
     if (this.trip?.run !== run) { this.trip = { run, time: 0, state: 'new' }; this.skip = false; }
@@ -755,8 +735,7 @@ export class Stage {
     if (this.waiting) return trip.state;
     if (trip.state === 'new') {
       if (!dark) return 'new';
-      const home = this.homeFor(run); // whoever called Frank in a hurry waits here a little longer, instead of seeing him dock in jerks
-      if (this.more(home, false)) return 'new';
+      if (this.more(run)) return 'new';
       const { docking, view } = this.openBerth();
       this.room.zoom(false, 9, false, this.feedMap);
       docking.biome = this.room.biome; docking.resize(this.size.w, this.size.h); docking.showEverything();
@@ -766,12 +745,11 @@ export class Stage {
     }
     if (trip.state === 'dock') {
       const { docking, view } = this.berth!, was = trip.time, passed = (t: number) => (was < t || (!t && !was)) && trip.time >= t;
-      const busy = trip.time > 0.2 ? this.more(this.homeFor(run), false) : true; // nothing is left of it when there was time for it before
-      trip.time += Math.min(dt, 0.05); // when it has to wait for the work, it only gets slower
+      trip.time += Math.min(dt, 0.05);
       if (heard) { if (!was) heard('dock-in'); if (passed(DOCK.stands)) heard('dock-stands'); if (passed(DOCK.shut)) heard('dock-shut'); }
       docking.resize(this.size.w, this.size.h); docking.update(trip.time, still);
       this.renderer.setRenderTarget(null); this.show(view);
-      if (!busy && (this.skip || trip.time >= DOCK.end)) trip.state = 'last';
+      if (this.skip || trip.time >= DOCK.end) trip.state = 'last';
       return trip.state;
     }
     if (trip.state === 'last' && dark) {
@@ -781,55 +759,32 @@ export class Stage {
     return trip.state;
   }
 
-  /** What has been built so far for a squad to come home: `any` while the next piece can be made at any time, `behind` when it needs the bridge turned around. */
-  private home: { who: string; steps: Iterator<'behind' | void>; next: 'any' | 'behind' | 'done'; /** The hangar and the squad stand, and only shaders are left: small steps. */ shaped: boolean } | null = null;
-  private homeFor(run: LiftRun, ms = 6): NonNullable<Stage['home']> {
+  /** What has been built so far for a squad to come home. */
+  private home: { who: string; steps: Iterator<void>; done: boolean } | null = null;
+  /** Makes one more piece of the way home, in the dark. Says no when nothing is left to do. */
+  private more(run: LiftRun): boolean {
     const who = `${run.squad}/${run.fresh}`; // somebody else on board has to be made first
-    return this.home?.who === who ? this.home : (this.home = { who, steps: this.assemble(run, ms), next: 'any', shaped: false });
-  }
-  /** Makes one more piece of it. Says no when there is nothing left to do, or nothing that can be done with the bridge on the page. */
-  private more(home: NonNullable<Stage['home']>, seated: boolean): boolean {
-    if (home.next === 'done' || (home.next === 'behind' && seated)) return false;
+    if (this.home?.who !== who) this.home = { who, steps: this.assemble(run), done: false };
+    if (this.home.done) return false;
     speed.doing('way home');
-    const { done, value } = home.next === 'behind' ? this.room.aside(() => home.steps.next()) : home.steps.next();
-    home.next = done ? 'done' : value || home.next;
+    this.home.done = !!this.home.steps.next().done;
     return true;
   }
-  /**
-   * Gets the way home ready for this squad, a little on every call, so that nothing has to be built while Frank docks:
-   * from your seat while you call him, and the rest while they get on board. Says yes when it did something. It leaves the page alone.
-   */
-  homeAhead(run: LiftRun): boolean {
-    const home = this.homeFor(run);
-    if (this.waiting || (this.room.zoomedIn && !home.shaped) || !this.more(home, !this.room.zoomedIn)) return false; // making the hangar itself stops the picture for a moment, so not while they get on board
-    this.wait();
-    return true;
-  }
-  /** Whether nothing is left to build for them. */
-  homeReady(run: LiftRun): boolean { return this.homeFor(run).next === 'done'; }
 
-  /** Builds the ship from outside, and the hangar with this squad in it, piece by piece, about `ms` at a time. Draws nothing on the page. */
-  private *assemble(run: LiftRun, ms: number): Generator<'behind' | void> {
-    const { room } = this;
-    if (!this.berth) {
-      const { docking } = this.openBerth();
-      yield;
-      docking.biome = room.biome; docking.resize(this.size.w, this.size.h); docking.update(0, true); docking.showEverything();
-      for (const _ of this.pieces(docking.scene, docking.camera, this.passes.get(docking.scene)!.renderTarget, ms)) { yield; if (this.trip) break; } // it is on the page by now, all of it
-      yield;
-    }
-    const { lift } = this;
+  /** Builds the hangar with this squad in it, piece by piece, so that the loading sign keeps turning. Draws nothing on the page. */
+  private *assemble(run: LiftRun): Generator<void> {
+    const { room, lift } = this;
     yield;
     this.built.add('lift');
     lift.resize(this.size.w, this.size.h);
-    for (let i = 0; i < run.squad.length; i++) { lift.enlist(run, i); yield; }
-    this.home!.shaped = true;
+    run.squad.forEach((_, i) => lift.enlist(run, i));
+    yield;
     lift.update(run, 0, true); lift.showEverything();
-    yield* this.pieces(lift.scene, lift.camera, this.passes.get(lift.scene)!.renderTarget, ms);
+    yield* this.pieces(lift.scene, lift.camera, this.passes.get(lift.scene)!.renderTarget, PIECE);
     lift.update(run, 0, true);
-    // The bridge from behind, with its door open, and what you see through that. Nobody may be looking at the bridge for this.
-    yield 'behind';
-    yield* this.pieces(room.scene, room.camera, this.passes.get(room.scene)!.renderTarget, ms);
+    // The bridge from behind, with its door open, and what you see through that.
+    const behind = this.pieces(room.scene, room.camera, this.passes.get(room.scene)!.renderTarget, PIECE);
+    while (!room.aside(() => behind.next()).done) yield;
   }
 
   /** Draws this scene once into a tiny picture, but only a few things of it each time, so that no frame has to wait for more than one new shader or two. */

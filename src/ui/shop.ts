@@ -42,6 +42,8 @@ export const PITCH: Record<string, string> = {
   airburstlauncher: 'Rockets full of grenades, twenty-five in each. Somebody has to put them in.',
   spear: 'Fire and forget. It climbs, looks for something big, and comes down on it. You only have to say what is big.',
   wasp: 'Seven small missiles that leave in seven directions and all end up at the same bot.',
+  cremator: 'Two tanks of fuel on your back, and fire out of the front. What could go wrong?',
+  sterilizer: 'Sprays a mist that burns bots and makes them forget who they were after. Stinky fills the canisters himself.',
   maxigun: 'One thousand rounds in forty seconds. You cannot walk while it fires, and nobody has ever wanted to.',
   beltlauncher: 'A backpack full of grenades and nothing to slow it down. Almo sleeps next to it.',
   warppack: 'Jump through walls with dark fluid on your back. Do not shake.',

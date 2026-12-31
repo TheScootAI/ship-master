@@ -8,7 +8,8 @@ import { showClock } from './clock';
 import { PLACES, rosette } from './race';
 import { whine } from './sound';
 
-const GAIN = 2.3; // the drone goes further than the thumb, so you never run out of screen
+const THUMB = 0.03; // meters at the drone for one pixel of the thumb: from one side of a room to the other takes a short slide. The same on every phone, because thumbs are
+const MOUSE = 2.3; // a mouse points at where the drone should be, and a little further
 
 interface Props { game: Game; raceway: Raceway; paused: boolean; onPause: () => void }
 
@@ -40,8 +41,8 @@ export function RaceView({ game, raceway, paused, onPause }: Props) {
   const live = useRef({ game, paused });
   live.current = { game, paused };
   const kept = useRef<RaceRun | null>(null);
-  const finger = useRef<{ id: number; x: number; y: number; hand: { x: number; y: number } } | null>(null);
-  Object.assign(window, { derby: { race: game.race, raceway } }); // for tests/browser.mjs
+  const finger = useRef<{ id: number; x: number; y: number } | null>(null);
+  Object.assign(window, { derby: { race: game.race, raceway, thumb: THUMB } }); // for tests/browser.mjs
 
   useEffect(() => {
     const el = root.current!, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -63,7 +64,7 @@ export function RaceView({ game, raceway, paused, onPause }: Props) {
       if (hoops.current!.textContent !== taken) hoops.current!.textContent = taken;
       const [text, mood] = shout(run), w = word.current!;
       if (w.textContent !== text) { w.textContent = text; w.className = `shout ${mood}`; if (text && !still) w.animate([{ scale: 0.6, opacity: 0 }, { scale: 1.08, opacity: 1, offset: 0.6 }, { scale: 1 }], { duration: 180 }); }
-      const tip = run.phase === 'done' ? '' : run.time < GO + 4 ? 'Slide anywhere to steer. Hoops make it faster.' : run.time < GO + 9 ? 'Line up with a target and it shoots by itself.' : '';
+      const tip = run.phase === 'done' ? '' : run.time < GO + 3 ? 'Slide anywhere to steer. Hoops make it faster.' : run.time < GO + 6.5 ? 'Green arrows show the way past a wall.' : run.time < GO + 11 ? 'Line up with a target and it shoots by itself.' : '';
       const where = run.time < GO + 2 ? `Train the ${DOGS[run.dog].name}` : deckAt(run.s).name;
       if (room.current!.textContent !== where) room.current!.textContent = where;
       if (hint.current!.textContent !== tip) hint.current!.textContent = tip;
@@ -82,19 +83,16 @@ export function RaceView({ game, raceway, paused, onPause }: Props) {
     const run = game.race;
     if (!run || paused || e.button !== 0 || finger.current || (e.target as Element).closest('button')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, hand: { ...run.hand } };
+    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   const move = (e: PointerEvent) => {
     const run = game.race, f = finger.current;
     if (!run || paused) return;
-    const k = raceway.metersPerPixel * GAIN;
-    if (e.pointerType === 'mouse') { run.steer((e.clientX - innerWidth / 2) * k, 1.9 - (e.clientY - innerHeight * 0.55) * k); return; }
+    if (e.pointerType === 'mouse') { const k = raceway.metersPerPixel * MOUSE; run.steer((e.clientX - innerWidth / 2) * k, 1.9 - (e.clientY - innerHeight * 0.55) * k); return; }
     if (f?.id !== e.pointerId) return;
-    const x = f.hand.x + (e.clientX - f.x) * k, y = f.hand.y - (e.clientY - f.y) * k;
-    run.steer(x, y);
-    // Past a wall, turning back works at once.
-    if (run.hand.x !== x) { f.hand.x = run.hand.x; f.x = e.clientX; }
-    if (run.hand.y !== y) { f.hand.y = run.hand.y; f.y = e.clientY; }
+    // From where it is headed now, so turning back works at once, also when a wall has moved it.
+    run.steer(run.hand.x + (e.clientX - f.x) * THUMB, run.hand.y - (e.clientY - f.y) * THUMB);
+    f.x = e.clientX; f.y = e.clientY;
   };
   const end = (e: PointerEvent) => { if (finger.current?.id === e.pointerId) finger.current = null; };
 

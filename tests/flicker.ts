@@ -10,7 +10,7 @@ const chip = async () => { const { device } = S().renderer.backend; await device
 const page = () => new Promise(requestAnimationFrame);
 w.begin = async () => { stage = await Stage.open(canvas, () => console.warn('graphics lost')); stage.resize(390, 763, { x: 0, y: 60, w: 390, h: 300 }, +(ask.get('ratio') ?? 1)); w.stage = stage; for (let i = 0; i < 2; i++) { await page(); stage.draw(0.03, false, false, null); } await chip(); };
 w.list = () => STRATAGEMS.filter((s) => Game.playable(s)).map((s) => s.id);
-const jobOf = (g: Game) => g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.cram ?? g.feed ?? g.seek ?? g.frank;
+const jobOf = (g: Game) => g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.cram ?? g.pump ?? g.feed ?? g.seek ?? g.frank;
 const half = (h: number) => { const e = (h >> 10) & 31, f = h & 1023, s = h & 0x8000 ? -1 : 1; return e === 31 ? (f ? NaN : s * Infinity) : e ? s * 2 ** (e - 15) * (1 + f / 1024) : s * 2 ** -14 * (f / 1024); };
 /** Every dot of the picture as it is before the glow. */
 const look = async () => {
@@ -62,16 +62,15 @@ w.visit = async (ids: string[]) => {
     if (!next) break;
     after.practice(next); 
     const places = (w.placesOf as (r: unknown) => string[])(jobOf(after)!);
-    let steps = 0;
-    for (; steps < 400; steps++) {
-      now = `${id}, while ${places} is built (${[...S().standing.keys()]})`;
-      const did = stage.ahead(places as never), p = await draw(), [most, mean] = far(was, p);
-      if (mean > calm * 2 + 0.6) found.push(`${now} step ${steps}: ${mean} on average, ${most} at most, usually ${calm}`);
+    now = `${id}, after ${places} was built (${[...S().standing.keys()]})`;
+    stage.warmUp(places[0] as never); await chip(); await draw(); // the first picture afterwards goes over what that drew
+    for (let i = 0; i < 4; i++) {
+      const p = await draw(), [most, mean] = far(was, p);
+      if (mean > calm * 2 + 0.6) found.push(`${now}: ${mean} on average, ${most} at most, usually ${calm}`);
       worst = Math.max(worst, mean); was = p; await chip();
-      if (!did) break;
     }
     light += was.reduce((a, b, i) => a + (i % 4 < 3 ? b : 0), 0);
-    console.info(`${id}: ${steps} steps for ${places}, usually ${calm}, worst ${worst}, brightness ${(was.reduce((a, b) => a + b, 0) / was.length).toFixed(1)}`);
+    console.info(`${id}: then ${places}, usually ${calm}, worst ${worst}, brightness ${(was.reduce((a, b) => a + b, 0) / was.length).toFixed(1)}`);
   }
   if (!light) found.push('every picture was black, so this says nothing');
   return found;
