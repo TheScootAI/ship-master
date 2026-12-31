@@ -7,8 +7,6 @@ export const STARTERS: readonly string[] = ['reinforce', 'resupply', 'machinegun
 
 /** Never for sale: every ship has it on missions of this level and up (Scott, December 31, 2026). */
 export const FREE_FROM: Readonly<Record<string, number>> = { hellbomb: 2 };
-/** It was for sale until then, for this much. Whoever bought it gets that back, once: `asOwned` does not know it any more. */
-export const refund = (list: unknown): number => (Array.isArray(list) && list.includes('hellbomb') ? 78000 : 0);
 
 /** Not for sale: it comes with the first Eagle, whichever that is. */
 export const WITH_EAGLE = 'rearm';

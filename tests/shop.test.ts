@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GEAR, LIGHT, MISSION_LEVELS, MISSION_PAY, PAY, TOP_LEVEL } from '../src/game/config';
 import { Game } from '../src/game/game';
-import { BONUS, FREE_FROM, LOANS, bonusFor, lentFor, refund, SHELVES, SHOP, loanFor, loansUpTo, STARTERS, WITH_EAGLE, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
+import { BONUS, FREE_FROM, LOANS, bonusFor, lentFor, SHELVES, SHOP, loanFor, loansUpTo, STARTERS, WITH_EAGLE, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
 import { STRATAGEMS } from '../src/game/stratagems';
 import { PITCH } from '../src/ui/shop';
 
@@ -78,12 +78,12 @@ describe('a ship with only some of them', () => {
     expect([3, 4, 5, 6].map((n) => loanFor(n, [], loansUpTo(n - 2)))).toEqual(['frv', 'incinerator', 'laser', undefined]); // the page started over during the first one
     for (const id of Object.values(LOANS)) expect(SHOP[id][0], id).toBeGreaterThan(4); // nobody can have it by then
   });
-  it('has the Hellbomb for nothing on every mission from level 2 on, and pays back whoever bought it', () => {
+  it('has the Hellbomb for nothing on every mission from level 2 on, also for whoever bought it once', () => {
     expect([1, 2, 3, 10].map((level) => kitOf([], level).includes('hellbomb'))).toEqual([false, true, true, true]);
     expect([1, 2].map((open) => offer('hellbomb', [], open, 1e6))).toEqual(['locked', 'owned']); expect(SHOP.hellbomb).toBeUndefined();
     let calls = 0; for (let seed = 0; seed < 40; seed++) { expect(asked(new Game('recruit', seed, orders(['eat', 'gas'], 1)), 20)).not.toContain('hellbomb'); calls += +asked(new Game('recruit', seed, orders(['eat', 'gas'], 2)), 20).includes('hellbomb'); }
     expect(calls).toBeGreaterThan(10);
-    expect([refund(['eat', 'hellbomb']), refund(asOwned(['eat', 'hellbomb'])), refund(undefined)]).toEqual([78000, 0, 0]);
+    expect(asOwned(['eat', 'hellbomb'])).toEqual(['eat']);
   });
   it('gets something that it has not bought on half of the missions from level 3 on', () => {
     const owned = ['laser', 'eat', 'gas'], lucks = Array.from({ length: 2000 }, (_, i) => (i + 0.5) / 2000), got = lucks.map((luck) => bonusFor(BONUS.level, owned, luck));
