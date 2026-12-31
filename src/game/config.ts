@@ -462,6 +462,11 @@ export const STINK: Record<DifficultyId, { seconds: number; swells: number; blow
   veteran: { seconds: 28, swells: 0.64, blows: 0.95, rests: 0, takes: 14.2, pairs: 0.45, rams: [4.5, 11, 16], warns: 1.1, big: 4, bigBlows: 2.6, swing: 1, turns: 5, leaks: 0.08 },
 };
 
+/** The same for the Sterilizer's four canisters. They take a little less in all, because swapping them takes a hand and some gas. */
+export const CANISTERS: typeof STINK = {
+  recruit: { ...STINK.recruit, takes: 10 }, standard: { ...STINK.standard, takes: 14 }, veteran: { ...STINK.veteran, takes: 12.8 },
+};
+
 /**
  * Looking for the smoke: seconds until something has to go down there (Recruit has no clock), how many shells are on
  * the shelves, which one of those you look at is the smoke, and how many of the labels up to it have lost their paint.
@@ -565,7 +570,7 @@ export const SPIN: Record<DifficultyId, { seconds: number; speed: [number, numbe
 export const FOLD: Record<DifficultyId, { seconds: number; quiet: [number, number]; warns: number; loses: number; calmer: number; nudge: number; both: boolean }> = {
   recruit: { seconds: Infinity, quiet: [4.5, 6.5], warns: 2.2, loses: 1, calmer: 2, nudge: 0.5, both: false },
   standard: { seconds: 34, quiet: [2.8, 4.4], warns: 1.35, loses: 2, calmer: 1.9, nudge: 0.9, both: false },
-  veteran: { seconds: 29, quiet: [2, 3.3], warns: 1.05, loses: 3, calmer: 1.8, nudge: 0.9, both: true },
+  veteran: { seconds: 29, quiet: [2, 3.3], warns: 1.05, loses: 2, calmer: 1.8, nudge: 0.9, both: true },
 };
 
 /**
@@ -592,6 +597,17 @@ export const CATCH: Record<DifficultyId, { seconds: number; total: number; g: nu
   recruit: { seconds: Infinity, total: 8, g: 5, gap: [3.2, 2.5], wind: 0.9, perfect: 0.16, junk: 1, most: 2, speed: 5.5 },
   standard: { seconds: 40, total: 12, g: 8, gap: [2.1, 1.3], wind: 0.6, perfect: 0.12, junk: 2, most: 3, speed: 6.5 },
   veteran: { seconds: 36, total: 16, g: 10.5, gap: [1.7, 1], wind: 0.45, perfect: 0.09, junk: 3, most: 4, speed: 7.5 },
+};
+
+/**
+ * Two tanks of fuel, before General Brasch gets here: seconds until he does (Recruit has no clock), how much of a tank
+ * comes out of the hose every second, how much foam comes with it at first and after three seconds in one go, how fast
+ * foam settles, how often a tank burps and how much foam that is, and how much of a puddle is mopped up every second.
+ */
+export const PUMP: Record<DifficultyId, { seconds: number; rate: number; foam: [number, number]; settle: number; burps: number; burp: number; mop: number }> = {
+  recruit: { seconds: Infinity, rate: 0.2, foam: [0.45, 1.1], settle: 0.9, burps: 1, burp: 0.16, mop: 0.25 },
+  standard: { seconds: 27, rate: 0.19, foam: [0.6, 1.25], settle: 0.75, burps: 2, burp: 0.2, mop: 0.12 },
+  veteran: { seconds: 23, rate: 0.2, foam: [0.65, 1.4], settle: 0.75, burps: 3, burp: 0.24, mop: 0.09 },
 };
 
 /**
@@ -649,7 +665,7 @@ export const MISSION = { calls: 5, push: 0.25, least: 0.3, poor: 0.2, unseen: 0.
 export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   hellbomb: [1.4, 10], barrage380: [1.3, 9], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
-  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], antimateriel: [1.05, 7], apex: [1.1, 9], beltlauncher: [1.1, 9], maxigun: [1.05, 8],
+  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], antimateriel: [1.05, 7], apex: [1.1, 9], cremator: [1.1, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
   resupply: [0.9, 10], reinforce: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], portablehellbomb: [1.1, 9], confetti: [0.8, 3], flyby: [0.8, 3],
 };

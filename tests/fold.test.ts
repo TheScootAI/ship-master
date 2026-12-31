@@ -22,6 +22,9 @@ describe('folding the wall', () => {
     const r = opened('standard'); r.fold(0, 0.35); expect(r.wings[0].clicks).toBe(1); expect(r.wings[0].push).toBeGreaterThan(0); expect(r.wings[1].clicks).toBe(0);
     wait(r, () => r.time > OPENS + 1); expect(r.wings[0]).toMatchObject({ clicks: 1, push: 0 });
   });
+  it.each(levels)('%s: short and unhurried swipes get both wings in too', (level) => { // the spring once took a panel back faster than they pushed it
+    for (let s = 1; s <= 12; s++) { const r = new FoldRun(level, s, 'Almo'), b = new Folder(r, 0.6, 0.5, 0.3); while (r.phase === 'fold' && r.time < 30) { b.step(); r.step(); } expect(r.beltAt - OPENS).toBeLessThan(18); }
+  });
   it('shakes, and then springs open and takes the grenade belt’s speed with it', () => {
     const r = opened('standard'); shut(r, 0); shut(r, 1); expect(r.phase).toBe('belt'); for (let i = 0; i < 5; i++) { r.haul(0.1); r.step(); } expect(r.speed).toBeGreaterThan(3);
     const seen = wait(r, () => r.boings > 0); expect(seen).toContain('wing-shakes'); expect(r.folded).toBe(8 - FOLD.standard.loses); expect(r.speed).toBe(0);

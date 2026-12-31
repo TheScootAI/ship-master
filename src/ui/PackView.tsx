@@ -1,6 +1,6 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import type { Game } from '../game/game';
-import { BOXES, SPOTS, type PackRun } from '../game/pack';
+import { BOXES, type PackRun } from '../game/pack';
 import type { Packing } from '../scene/packing';
 import { contents, tallyOf } from './pack';
 import { strain } from './sound';
@@ -23,7 +23,6 @@ export function PackView({ game, packing, paused, onPause }: Props) {
   const good = useRef<HTMLElement>(null);
   const bonk = useRef<HTMLSpanElement>(null);
   const hooks = useRef<(HTMLElement | null)[]>([]);
-  const rings = useRef<(HTMLElement | null)[]>([]);
   const live = useRef({ game, paused });
   live.current = { game, paused };
   const kept = useRef<PackRun | null>(null);
@@ -60,8 +59,7 @@ export function PackView({ game, packing, paused, onPause }: Props) {
       const { hop } = pack, b = bonk.current!;
       if (hop?.over && pack.time > (hop.at + hop.lands) / 2 && hit !== hop.at) { hit = hop.at; at(b, packing.headPage()); b.firstElementChild!.getAnimations().forEach((a) => { a.cancel(); a.play(); }); b.style.visibility = 'visible'; }
       if (hit < pack.time - 1.6 || hit > pack.time) b.style.visibility = 'hidden';
-      hooks.current.forEach((h, i) => { if (!h) return; const on = pack.phase === 'latch' && pack.latches[i] === null; h.style.visibility = on ? 'visible' : 'hidden'; h.classList.toggle('wait', pack.loose.length > 0); if (on) at(h, packing.latchPage(i as 0 | 1)); });
-      rings.current.forEach((r, i) => { if (!r) return; const s = pack.strays.find((q) => q.spot === i && q.backAt === null && pack.time > q.outAt + 0.4); r.style.visibility = s ? 'visible' : 'hidden'; if (s) at(r, packing.strayPage(s)); });
+      hooks.current.forEach((h, i) => { if (!h) return; const on = pack.phase === 'latch' && pack.latches[i] === null; h.style.visibility = on ? 'visible' : 'hidden'; if (on) at(h, packing.latchPage(i as 0 | 1)); });
     };
     raf = requestAnimationFrame(frame);
     const measure = () => { packing.clear = { top: top.current!.getBoundingClientRect().bottom + 4, bottom: innerHeight - bottom.current!.getBoundingClientRect().top + 4 }; };
@@ -77,12 +75,11 @@ export function PackView({ game, packing, paused, onPause }: Props) {
   const down = (e: PointerEvent) => {
     const { pack } = game;
     if (!pack || paused || e.button !== 0 || (e.target as Element).closest('button')) return;
-    const off = (p: { x: number; y: number }) => Math.hypot(p.x - e.clientX, p.y - e.clientY);
-    const circles = pack.loose.map((s) => ({ off: off(packing.strayPage(s)), tap: () => pack.toss(s) }));
-    if (pack.phase === 'latch') for (const i of [0, 1] as const) if (pack.latches[i] === null) circles.push({ off: off(packing.latchPage(i)), tap: () => pack.latch(i) });
-    const near = circles.sort((a, b) => a.off - b.off)[0];
-    if (near && near.off < NEAR) { near.tap(); return; }
-    if (pack.phase === 'latch') return; // only the circles count: a tap next to them shuts nothing
+    if (pack.phase === 'latch') { // only the circles count: a tap next to them shuts nothing
+      const near = ([0, 1] as const).filter((i) => pack.latches[i] === null).map((i) => { const p = packing.latchPage(i); return { i, off: Math.hypot(p.x - e.clientX, p.y - e.clientY) }; }).sort((a, b) => a.off - b.off)[0];
+      if (near && near.off < NEAR) pack.latch(near.i);
+      return;
+    }
     if (finger.current !== null) return;
     finger.current = e.pointerId;
     follow(root.current!, e.pointerId);
@@ -93,12 +90,11 @@ export function PackView({ game, packing, paused, onPause }: Props) {
   const run = kept.current = game.pack ?? kept.current; // stays up while the view fades
   const said = run?.ended ? tallyOf(run.result) : null, pod = run?.phase === 'pod' || run?.phase === 'done';
   const hint = !run || run.phase === 'done' ? '' : run.phase === 'pod' ? 'The pod will not shut either. You know what to do.'
-    : run.loose.length ? 'Tap what fell out to throw it back.' : run.phase === 'latch' ? 'Tap both latches, before it opens!'
+    : run.phase === 'latch' ? 'Tap both latches, before it opens!'
     : run.box === 0 && run.phase === 'jump' ? 'Hold to crouch. Let go in the green to jump.' : contents(run.box);
   return (
     <div className="bench packing" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Pack the resupply" onPointerDown={down} onPointerUp={up} onPointerCancel={up}>
       <div className="glass" aria-hidden="true" />
-      {Array.from({ length: SPOTS }, (_, i) => <i key={i} className="stray" ref={(e) => { rings.current[i] = e; }} aria-hidden="true"><i /></i>)}
       {[0, 1].map((i) => <i key={i} className="hook" ref={(e) => { hooks.current[i] = e; }} aria-hidden="true"><i /></i>)}
       <div className="squat" ref={meter} aria-hidden="true"><i ref={good} /><b ref={needle} /></div>
       <span className="bonk" ref={bonk} aria-hidden="true"><b>Bonk!</b></span>
@@ -110,7 +106,7 @@ export function PackView({ game, packing, paused, onPause }: Props) {
       </div>
       <div className="bottom" ref={bottom}>
         <strong style={pod ? { visibility: 'hidden' } : undefined}><span ref={full}>100%</span><small> full</small></strong>
-        <span className={run?.loose.length || run?.phase === 'latch' ? 'oops' : ''}>{hint}</span>
+        <span className={run?.phase === 'latch' ? 'oops' : ''}>{hint}</span>
       </div>
       {said && <div className={`verdict${run!.done < BOXES || run!.stowaway ? ' bad' : ''}`} role="status"><h2>{said.title}</h2><p>{said.line}</p></div>}
     </div>

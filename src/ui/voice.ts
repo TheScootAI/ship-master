@@ -151,6 +151,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.belt?.belt === 'maxigun') { const { gaps, junk, duds } = game.landed.belt; return say(by(pick.diver), gaps + duds > 12 ? 'short' : gaps + duds + junk.length ? 'thanks' : 'gungood'); }
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
         if (game.landed.scope) { const { dialed, distances } = game.landed.scope; return say(by(pick.diver), dialed === distances ? 'scoped' : dialed < 2 ? 'crooked' : 'thanks'); }
+        if (game.landed.gas) return say(by(pick.diver), game.landed.gas.fill > 0.4 ? 'smelly' : 'airy');
         if (game.landed.dog) return say(by(pick.diver), game.landed.dog.good ? 'gooddog' : 'baddog');
         if (game.landed.fluid) return say(by(pick.diver), game.landed.fluid.loads > 1 ? 'warped' : 'short');
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
@@ -224,6 +225,16 @@ export function comment(e: GameEvent, game: Game): void {
     case 'floor-bang': return say('crew', 'crambang', Rank.Alert);
     case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
+    case 'foam-over': return say('crew', 'pumpfoam', Rank.Alert);
+    case 'tank-gurgle': return say('crew', 'pumpburp', Rank.Chatter);
+    case 'tank-capped': return game.pump!.doneAt === Infinity && game.pump!.full === 1 ? say('crew', 'pumpfull', Rank.Chatter) : undefined;
+    case 'pump-last': return say('crew', 'pumpclose', Rank.Alert);
+    case 'brasch-talks': return say('brasch', 'walk', Rank.Talk);
+    case 'brasch-comes': return say('crew', 'pumpsalute', Rank.Alert);
+    case 'ash-safe': return say('brasch', 'clean', Rank.Alert);
+    case 'floor-burns': return say('brasch', 'floor', Rank.Alert);
+    case 'fumes-burn': return say('brasch', 'tanks', Rank.Alert);
+    case 'fuel-away': return game.pump!.burnt === 'nothing' ? say('crew', 'pumpphew', Rank.Talk) : undefined;
     case 'cram-told': return say('ship', game.cram!.full === MISSILES ? 'cramfull' : 'cramhalf', Rank.Alert);
     case 'amr-plate': case 'amr-wall': return game.zero!.shots.filter((s) => s.station === game.zero!.station).length === 1 ? say('crew', 'amroff', Rank.Chatter, game.zero!.station) : undefined;
     case 'amr-bull': return game.zero!.dialed < 3 ? say('crew', 'amrhit', Rank.Talk, game.zero!.dialed - 1) : undefined;
@@ -267,6 +278,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'drop-pop': { const { to } = game.fluid!.pops.at(-1)!; return to ? soonest(game, game.fluid!, 0.75, () => say('crew', 'fluidpop', Rank.Alert, to - 1)) : undefined; } // once he is there
     case 'pack-full': return game.fluid!.full ? say('crew', 'fluidgood', Rank.Alert) : undefined;
     case 'gas-caught': return game.stink!.puffs.length < 3 ? say('crew', 'stinkfirst', Rank.Chatter) : undefined;
+    case 'can-full': return game.stink!.can < 2 ? say('crew', 'canfull', Rank.Alert, game.stink!.can) : undefined;
     case 'gas-missed': return say('crew', 'stinkleak', Rank.Chatter);
     case 'ram-coming': return say('crew', 'stinkram', Rank.Alert);
     case 'hood-hit': return say('crew', 'stinkhit', Rank.Alert);
@@ -275,7 +287,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'big-over': return say('crew', 'stinkdone', Rank.Chatter);
     case 'cap-on': return say('crew', 'stinklid', Rank.Alert);
     case 'cap-shut': return game.stink!.fill > 0.75 ? say('crew', 'stinkgood') : undefined;
-    case 'gas-away': { const { fill } = game.stink!; return say('ship', fill < 0.1 ? 'stinknone' : fill < 0.75 ? 'stinkhalf' : 'stinkfull', Rank.Alert); }
+    case 'gas-away': { const { fill, into } = game.stink!; if (into === 'canisters') return say('ship', fill < 0.1 ? 'cansnone' : fill < 0.75 ? 'canshalf' : 'cansfull', Rank.Alert); return say('ship', fill < 0.1 ? 'stinknone' : fill < 0.75 ? 'stinkhalf' : 'stinkfull', Rank.Alert); }
     case 'core-touch': return game.core!.touches.length < game.core!.rules.nerves - 1 ? say('crew', 'corehit', Rank.Alert) : undefined;
     case 'core-last': return say('crew', 'corelast', Rank.Alert);
     case 'core-seated': return say('crew', 'corein', Rank.Alert);
@@ -345,7 +357,7 @@ export function comment(e: GameEvent, game: Game): void {
     }
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': stopHorn();
-      if (pick && game.lastStink?.requestId === pick.requestId) return say(by(pick.diver), game.lastStink.fill > 0.4 ? 'smelly' : 'airy'); // it lands on the one who asked for it
+      if (pick && game.lastStink?.requestId === pick.requestId && game.lastStink.into === 'shell') return say(by(pick.diver), game.lastStink.fill > 0.4 ? 'smelly' : 'airy'); // it lands on the one who asked for it
       if (game.homeward) return; // nobody needs anything any more
       return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'junk-hit': return say('eagle', `rockets${(run as RocketRun).junk.reduce((a, b) => ((b.brokenAt ?? -1) > (a.brokenAt ?? -1) ? b : a)).what}`, Rank.Alert);
@@ -461,6 +473,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.pedal) return say('ship', 'relay', rank);
   if (game.confetti) return say('ship', 'confetti', rank);
   if (game.flyby) return say('ship', 'flyby', rank);
+  if (game.stink?.into === 'canisters') return say('ship', 'sterilizer', rank);
   if (game.stink) return say('ship', 'orbitalgas', rank);
   if (game.core) return say('ship', 'hellbomb', rank);
   if (game.fluid) return say('ship', 'warppack', rank);
@@ -473,6 +486,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.feed) { say('ship', 'beltlauncher', rank); return say('crew', 'beltstart'); }
   if (game.sheet) return say('ship', game.sheet.what, rank);
   if (game.cram) return say('ship', 'airburstlauncher', rank);
+  if (game.pump) return say('ship', 'cremator', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {

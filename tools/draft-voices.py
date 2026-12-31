@@ -20,7 +20,7 @@ CAST = {
     'axeboy': ('am_fenrir', 1.1, .94, 150), 'almo': ('am_michael', 1.0, 1, 150), 'unclebob': ('am_onyx', .85, .92, 150),
     'ballgame': ('am_puck', 1.15, 1, 150), 'firo': ('am_echo', .95, .9, 150), 'fibi': ('bf_emma', 1.1, 1.05, 230),
     'eagle': ('af_bella', 1.1, 1, 230), 'frank': ('am_eric', 1.0, .95, 150), 'crew': ('am_liam', 1.1, 1, 150),
-    'gary': ('am_santa', 1.0, 1, 150), 'ship': ('af_kore', .95, 1, 230),
+    'gary': ('am_santa', 1.0, 1, 150), 'brasch': ('bm_george', .95, .86, 110), 'ship': ('af_kore', .95, 1, 230),
 }
 
 SAY = {'Fibi': 'Feebee'}  # names it reads wrong

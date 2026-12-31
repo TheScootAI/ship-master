@@ -793,8 +793,6 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'thud': rush(1300, 140, 0, 0.16, 0.45); return tone(120, 52, 0, 0.16, 'square', 0.18);
     case 'big-thud': rush(1900, 70, 0, 0.34, 0.85); tone(96, 30, 0, 0.32, 'square', 0.32); [0.05, 0.09, 0.14, 0.2].forEach((t) => { rush(5200, 1400, t, 0.05, 0.26); tone(620 + 700 * Math.random(), 420, t, 0.04, 'square', 0.06); }); return tone(150, 330, 0.08, 0.2, 'sine', 0.1); // and the springs under it
     case 'pop-out': [0, 0.07, 0.13].forEach((t, i) => tone(520 + i * 170, 1250 + i * 200, t, 0.09, 'sine', 0.13)); return [0.42, 0.52, 0.66].forEach((t) => rush(5200, 1600, t, 0.04, 0.26));
-    case 'toss': return tone(420, 980, 0, 0.2, 'sine', 0.12);
-    case 'toss-in': rush(3400, 600, 0, 0.08, 0.4); return tone(300, 190, 0, 0.08, 'square', 0.12);
     case 'lid-shut': rush(2200, 60, 0, 0.4, 0.8); tone(110, 34, 0, 0.3, 'square', 0.3); return [0.16, 0.4, 0.62, 0.8].forEach((t) => tone(150, 176, t, 0.16, 'sawtooth', 0.06)); // it does not like this
     case 'latch': rush(6000, 1500, 0, 0.05, 0.6); tone(1400, 760, 0, 0.05, 'square', 0.14); return tone(240, 120, 0.02, 0.07, 'square', 0.18);
     case 'lid-pop': tone(180, 920, 0, 0.3, 'sawtooth', 0.14); return rush(1200, 4200, 0, 0.24, 0.4);
@@ -1101,6 +1099,25 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'zero-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'zero-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'rifle-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'pump-on': rush(300, 2400, 0, 0.3, 0.4); clang(260, 0, 0.1); return tone(70, 118, 0, 0.35, 'sawtooth', 0.09);
+    case 'pump-off': clang(210, 0, 0.12); return rush(1800, 260, 0, 0.16, 0.28);
+    case 'pump-glug': { const f = 150 + step * 24; rush(900 + step * 130, 600 + step * 90, 0, 0.17, 0.2); return tone(f, f * 1.55, 0, 0.09, 'sine', 0.2); } // the fuller, the higher, like any bottle
+    case 'foam-over': rush(700, 4200, 0, 0.9, 0.7); tone(180, 520, 0, 0.25, 'triangle', 0.16); clang(200, 0.02, 0.14); return [0.3, 0.44, 0.61, 0.8].forEach((t) => rush(900, 300, t, 0.07, 0.5)); // up, and then onto the floor
+    case 'tank-gurgle': return [0, 0.16, 0.3, 0.44, 0.56, 0.68, 0.79, 0.9, 1].forEach((t, i) => tone(84 + i * 9 + 14 * (i % 2), 132 + i * 10, t, 0.11, 'triangle', 0.13 + i * 0.012));
+    case 'tank-burp': tone(150, 72, 0, 0.42, 'sawtooth', 0.22); tone(101, 60, 0.02, 0.4, 'square', 0.1); return rush(600, 200, 0, 0.4, 0.4);
+    case 'tank-full': return [0, 0.08].forEach((t, i) => tone(784 + i * 262, 784 + i * 262, t, 0.18, 'triangle', 0.13));
+    case 'tank-capped': clang(170, 0, 0.26); rush(2600, 700, 0.02, 0.12, 0.35); return [0.1, 0.17, 0.24].forEach((t) => clang(640, t, 0.05));
+    case 'floor-dry': return [0, 0.12].forEach((t, i) => tone(900 + i * 300, 1500 + i * 300, t, 0.09, 'sine', 0.06)); // squeaky clean
+    case 'brasch-step': { const near = 1 / (1 + step * 0.32); rush(420, 90, 0, 0.09, 0.75 * near); tone(96, 52, 0, 0.09, 'square', 0.16 * near); return clang(330, 0.015, 0.09 * near); } // on a grating, and closer every time
+    case 'pump-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'pump-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'brasch-in': clang(120, 0, 0.18); return [196, 262, 330, 392].forEach((f, i) => tone(f, f, 0.05 + i * 0.11, i === 3 ? 0.4 : 0.1, 'sawtooth', 0.05)); // a fanfare, a small one
+    case 'ash-falls': return tone(1900, 620, 0, 0.42, 'sine', 0.07);
+    case 'ash-safe': rush(5200, 2400, 0, 0.2, 0.2); return tone(620, 880, 0.35, 0.2, 'triangle', 0.09);
+    case 'floor-burns': rush(200, 1500, 0, 0.5, 0.9); rush(1200, 300, 0.4, 0.9, 0.45); return tone(80, 44, 0, 0.5, 'sawtooth', 0.2);
+    case 'fumes-burn': rush(160, 2200, 0, 0.18, 1); rush(1700, 50, 0.16, 1.2, 1); tone(110, 24, 0.05, 0.9, 'square', 0.4); return tone(2800, 2760, 0.4, 1, 'sine', 0.018);
+    case 'pump-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    case 'fuel-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'cram-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
     case 'cram-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'cram-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
@@ -1137,6 +1154,8 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'gas-caught': return [392, 587].forEach((f, i) => tone(f, f * 1.03, i * 0.06, 0.12, 'triangle', 0.13)); // glup
     case 'gas-missed': return tone(230, 120, 0, 0.25, 'triangle', 0.12);
     case 'shell-full': return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.24, 'triangle', 0.15));
+    case 'can-full': [660, 880].forEach((f, i) => tone(f, f, i * 0.09, 0.13, 'square', 0.07)); return rush(5200, 2600, 0, 0.35, 0.22); // a bell, and the valve lets go
+    case 'can-next': rush(900, 2600, 0, 0.22, 0.25); clang(300, 0.02, 0.12); clang(190, 0.3, 0.2); return tone(330 * 2 ** (step / 6), 440 * 2 ** (step / 6), 0.3, 0.12, 'triangle', 0.14); // the table turns, and clicks
     case 'ram-coming': tone(74, 118, 0, 0.9, 'sawtooth', 0.26); rush(500, 900, 0, 0.9, 0.35); return [0, 0.26, 0.52, 0.78].forEach((t) => { tone(620, 470, t, 0.13, 'square', 0.08); rush(900, 90, t + 0.1, 0.1, 0.4); }); // a growl, the alarm, and a foot on the floor
     case 'ram-bars': rush(2600, 50, 0, 0.6, 1); tone(82, 26, 0, 0.5, 'square', 0.4); [1, 1.63, 2.41, 3.7].forEach((k) => tone(196 * k, 190 * k, 0, 1.1 / k, 'sine', 0.16 / k)); return clang(240, 0.02, 0.14); // all the bars at once
     case 'hood-hit': clang(520, 0.05, 0.14); rush(5200, 700, 0.05, 0.3, 0.5); return [0.3, 0.55, 0.74].forEach((t, i) => clang(410 - i * 40, t, 0.08 - i * 0.02)); // and it bounces off things
