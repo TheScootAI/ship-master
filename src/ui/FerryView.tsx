@@ -19,7 +19,7 @@ function job(run: FerryRun, flown: boolean): [string, boolean] {
   if (t < run.hitAt + 1.2) return [run.inside && leg < STOPS ? 'Hit! One fell out!' : 'Hit!', true];
   if (run.arriving) return leg < STOPS ? ['Get ready to hold still', false] : ['There they are', false];
   if (!flown) return ['Drag to fly. Dodge the rocks and shells!', false];
-  return [q < 2.4 ? (leg === 0 ? '' : leg < STOPS ? 'Off to the second drop' : 'Now for the divers') : '', false];
+  return [run.diving ? 'Going down!' : q < run.dives && leg ? 'Back up, over the clouds' : '', false];
 }
 const TITLES = ['First drop', 'Second drop', 'Pick up the divers'];
 
@@ -55,7 +55,7 @@ export function FerryView({ game, room, paused, onPause }: Props) {
       const [words, bad] = job(run, flown.current > 0.5); put(hint.current!, words); hint.current!.classList.toggle('oops', bad);
       put(seats.current!, run.phase === 'board' || run.phase === 'shut' ? `${run.inside} of ${TROOPERS}` : String(run.inside));
       // How far along the way it is: two drops, and then the squad.
-      const on = run.phase === 'fly' ? run.leg + Math.min(1, run.q / (run.rules.leg - ARRIVES / 2)) : run.phase === 'hover' ? run.leg + 1 : run.phase === 'land' ? 3 : 0;
+      const on = run.phase === 'fly' ? run.leg + Math.min(1, run.q / (run.long - ARRIVES / 2)) : run.phase === 'hover' ? run.leg + 1 : run.phase === 'land' ? 3 : 0;
       ship.current!.style.left = `${(on / 3) * 100}%`; [...stops.current!.children].forEach((s, i) => { s.classList.toggle('done', on > i + 1 || (run.phase === 'land' && i === 2)); s.classList.toggle('now', Math.min(2, Math.floor(on - (run.phase === 'hover' ? 0.5 : 0))) === i); });
       // A finger over the first one, until somebody has got the idea. And whoever is asleep.
       const next = [8, 9, 10, 11].find((i) => run.troopers[i].sentAt === Infinity && !run.troopers[i].asleep), show = run.phase === 'board' && run.time > LISTENS && run.sent < 2 && next !== undefined;

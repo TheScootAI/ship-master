@@ -3109,7 +3109,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ferry') && (!
   // The test hands out the time, and flies the parts between. tests/ferry.test.ts covers the rules.
   await page.evaluate(() => {
     const { ferry: f } = window.ferries, step = f.step.bind(f); let ticks = 0, until = null;
-    const when = { open: () => f.open, next: () => f.time > window.from + 0.5, shut: () => f.phase === 'shut' && f.q > 1.5, fly: () => f.phase === 'fly' && f.q > 0.9, danger: () => f.danger, hover: () => f.phase === 'hover' && f.q > 0.6, half: () => f.dropped >= 3, second: () => f.leg === 1 && f.phase === 'fly' && f.q > 3, home: () => f.leg === 2 && f.phase === 'fly' && f.q > 5, land: () => f.phase === 'land' && f.q > 3.6, told: () => f.phase === 'land' && f.q > 7.4, gone: () => f.over };
+    const when = { open: () => f.open, next: () => f.time > window.from + 0.5, shut: () => f.phase === 'shut' && f.q > 1.5, fly: () => f.phase === 'fly' && f.q > 0.9, danger: () => f.danger, hover: () => f.phase === 'hover' && f.q > 0.6, half: () => f.dropped >= 3, sky: () => f.leg === 1 && f.phase === 'fly' && f.height() > 189, second: () => f.leg === 1 && f.phase === 'fly' && f.q > f.low + 1.5, home: () => f.leg === 2 && f.phase === 'fly' && f.q > f.low + 1.5, land: () => f.phase === 'land' && f.q > 3.6, told: () => f.phase === 'land' && f.q > 7.4, gone: () => f.over };
     const bad = (x, y) => f.rocks.some((r) => r.at > f.time && r.at < f.time + 1.7 && (r.kind === 'spire' ? Math.abs(r.x - x) < r.half + 5.7 : y + 2.7 > r.low && y - 2.7 < r.high)) || f.flak.some((b) => b.at > f.time && Math.hypot((b.x - x) * 0.8, b.y - y) < f.rules.blast + 1);
     const steer = () => { // the same hand as tests/copilot.ts
       if (!window.help) return;
@@ -3147,7 +3147,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ferry') && (!
   await page.touch('touchMove', [[w / 2 + 40, h * 0.7 + 40]]); await frames(); const low = await state(); assert.ok(low.hand.y < right.hand.y - 2, 'a drag down flies lower'); await page.touch('touchEnd', []);
   await shot('fly'); await go('danger'); await shot('danger');
   await page.evaluate(() => { window.help = true; }); await go('hover'); await shot('hover'); assert.match((await state()).hint, /circle/); await go('half'); await shot('drop');
-  await go('second'); await shot('second'); await go('home'); await shot('home'); await go('land'); await shot('land'); await go('told'); await page.waitForSelector('.ferrying .verdict'); await shot('end');
+  await go('sky'); await shot('sky'); assert.match((await state()).hint, /over the clouds/); await go('second'); await shot('second'); await go('home'); await shot('home'); await go('land'); await shot('land'); await go('told'); await page.waitForSelector('.ferrying .verdict'); await shot('end');
   const verdict = await page.locator('.ferrying .verdict').innerText(); assert.match(verdict, /super samples secured/); assert.match(verdict, /Also on board: 4 Helldivers/);
   await page.evaluate(() => window.go('gone')); await page.locator('.last-run').waitFor({ timeout: 60000 }); const said = await page.locator('.last-run').innerText(); assert.match(said, /of 12 troopers/);
   assert.deepEqual(page.errors, []); console.log(`ok  ferry ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`); await page.context().close();
