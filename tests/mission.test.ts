@@ -279,11 +279,11 @@ describe('the calls of one mission', () => {
   });
   it('at the top, what is too light is asked for less than its share of the rack', () => {
     let early = 0; const kit = kitOf(Object.keys(SHOP)), light = (id: string) => match(id, 9) <= 0.5;
-    for (let seed = 0; seed < 300; seed++) {
+    for (let seed = 0; seed < 1500; seed++) {
       const g = new Game('standard', seed, { ...orders, level: 9, kit });
       for (let i = 0; i < 6; i++) { if (light(g.active.stratagemId)) early++; answer(g, 1); g.mission.progress = Math.min(g.mission.progress, 0.3); g.drops = []; }
     }
-    const usual = kit.filter(light).length / kit.length, share = early / 1800; expect(share).toBeGreaterThan(0.02); expect(share, `${share} of the calls, ${usual} of the rack`).toBeLessThan(usual * 0.7);
+    const usual = kit.filter(light).length / kit.length, share = early / 9000; expect(share).toBeGreaterThan(0.02); expect(share, `${share} of the calls, ${usual} of the rack`).toBeLessThan(usual * 0.7);
   });
   it('Eagle Rearm comes along on every mission that would repeat something without it', () => {
     let came = 0, out = 0;

@@ -87,7 +87,7 @@ const LAPS = Math.max(...FLEETS.map((f) => f.length));
 /** Plays until the wanted stratagem is the active request. */
 function gameAsking(id: string): Game {
   const g = endless('standard', 7);
-  for (let i = 0; i < 240 && g.active.stratagemId !== id; i++) finish(g);
+  for (let i = 0; i < ROUND * LAPS && g.active.stratagemId !== id; i++) finish(g);
   expect(g.active.stratagemId).toBe(id);
   return g;
 }
