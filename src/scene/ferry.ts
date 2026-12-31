@@ -382,7 +382,7 @@ export class Ferry {
       const w = run.troopers[i], [x, z] = waits(i), since = t - w.sentAt; p.body.rotation.set(0, 0, 0); p.body.position.set(x, 0, z); p.body.visible = since < BOARDS;
       if (since < 0) {
         p.stand(); const woke = t - w.wokenAt;
-        if (w.asleep) { p.bow(0.34 + 0.05 * Math.sin(s * 1.3 + i), 0.1 * Math.sin(s * 0.7 + i)); p.head.rotation.set(-0.75, 0, 0.12); } else if (woke < 0.5) { p.leap(Math.sin((woke / 0.5) * Math.PI)); p.body.position.y = 0.2 * Math.sin((woke / 0.5) * Math.PI); }
+        if (w.asleep) { p.bow(0.34 + 0.05 * Math.sin(s * 1.3 + i), 0.1 * Math.sin(s * 0.7 + i)); p.head.rotation.set(-0.75, 0, 0.12); } else if (woke < 0.5) { p.hail(smooth(0, 0.16, woke)); p.body.position.y = 0.2 * Math.sin((woke / 0.5) * Math.PI); }
         else if (t < 1.4 && i % 2 === 0) p.hail(smooth(0.1, 0.4, t) * (1 - smooth(1.1, 1.4, t))); else p.head.rotation.y = 0.14 * Math.sin(s * 0.6 + i * 2.1);
         return;
       }
@@ -527,7 +527,7 @@ export class Ferry {
         const put = d - 2; go(near, foot(0.3), Math.min(1, put / 0.35), d); if (put > 0.35) p.touch(1, new T.Vector3(0.2, 1.2, HINGE[2] + 3.6), 1); else { b.updateMatrixWorld(true); this.lifts(p); } return;
       }
       const at = i === 0 ? foot(0.3) : near, home = AGAIN + 0.35 + i * 0.22;
-      if (d < home) { b.position.copy(at); b.rotation.set(0, Math.atan2(at.x, at.z - 5), 0); const slam = d - SLAM - 0.2; if (slam > 0 && slam < 1.2) { if (i % 2) p.panic(t * 9); else p.leap(Math.sin(Math.min(1, slam * 2.4) * Math.PI) * 0.8 + 0.2); } else if (i === 1 && d < SLAM) p.hail(1); else p.stand(); return; }
+      if (d < home) { b.position.copy(at); b.rotation.set(0, Math.atan2(at.x, at.z - 5), 0); const slam = d - SLAM - 0.2; if (slam > 0 && slam < 1.2) { p.panic(t * 9 + i * 1.7); } else if (i === 1 && d < SLAM) p.hail(1); else p.stand(); return; }
       const k = Math.min(1, (d - home) / 0.75), f = foot(i % 2 ? -0.3 : 0.3); if (k < 0.45) go(at, f, k / 0.45, d); else go(f, door, (k - 0.45) / 0.55, d); b.visible = k < 1;
     });
     if (crate.visible) { const one = this.divers[0].body, put = d - 2.35, hand = this.divers[0].hand(1).add(this.divers[0].hand(0)).multiplyScalar(0.5); if (put < 0) crate.position.copy(hand); else crate.position.copy(new T.Vector3(0.1, 0.6, HINGE[2] + 3.6)).lerp(new T.Vector3(0, FEET + HINGE[1] + 0.1, DOOR), Math.min(1, put / (SAMPLES + 0.5 - 2.35))); crate.rotation.y = one.rotation.y; crate.visible = d < SAMPLES + 0.45; }
