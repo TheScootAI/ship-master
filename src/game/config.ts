@@ -462,6 +462,11 @@ export const STINK: Record<DifficultyId, { seconds: number; swells: number; blow
   veteran: { seconds: 28, swells: 0.64, blows: 0.95, rests: 0, takes: 14.2, pairs: 0.45, rams: [4.5, 11, 16], warns: 1.1, big: 4, bigBlows: 2.6, swing: 1, turns: 5, leaks: 0.08 },
 };
 
+/** The same for the Sterilizer's four canisters. They take a little less in all, because swapping them takes a hand and some gas. */
+export const CANISTERS: typeof STINK = {
+  recruit: { ...STINK.recruit, takes: 10 }, standard: { ...STINK.standard, takes: 14 }, veteran: { ...STINK.veteran, takes: 12.8 },
+};
+
 /**
  * Looking for the smoke: seconds until something has to go down there (Recruit has no clock), how many shells are on
  * the shelves, which one of those you look at is the smoke, and how many of the labels up to it have lost their paint.
@@ -648,7 +653,7 @@ export const MISSION = { calls: 5, push: 0.25, least: 0.3, poor: 0.2, unseen: 0.
 export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   hellbomb: [1.4, 10], barrage380: [1.3, 9], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
-  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], beltlauncher: [1.1, 9], maxigun: [1.05, 8], speargun: [1.05, 7],
+  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8], speargun: [1.05, 7],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
   resupply: [0.9, 10], reinforce: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], portablehellbomb: [1.1, 9], confetti: [0.8, 3], flyby: [0.8, 3],
 };

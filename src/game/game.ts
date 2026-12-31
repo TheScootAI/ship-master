@@ -30,7 +30,7 @@ import type { PartKind } from './parts';
 import { PedalRun, type PedalEvent, type PedalResult } from './pedal';
 import { SpinRun, type SpinEvent, type SpinResult } from './spin';
 import { FoldRun, type FoldEvent, type FoldResult } from './fold';
-import { StinkRun, type StinkEvent, type StinkResult } from './stink';
+import { StinkRun, type StinkEvent, type StinkInto, type StinkResult } from './stink';
 import { RaceRun, type RaceEvent, type RaceResult } from './race';
 import { payFor, type Answer, type Pay } from './pay';
 import { BastionRun, BreakthroughRun, EmancipatorRun, FrvRun, IncineratorRun, LumbererRun, MaelstromRun, MechRun, SupplyFrvRun, MAKES, type Make, type PelicanRun } from './pelican';
@@ -94,6 +94,8 @@ export interface Drop {
   fresh: { name: string; mind: Mind } | null;
   /** A resupply: how its packing went. */
   packing: PackResult | null;
+  /** A Sterilizer: how its canisters were filled. */
+  gas?: StinkResult;
   /** A shield: how it was charged. */
   shield: PedalResult | null;
   /** A Hellbomb that left without its heart. */
@@ -146,6 +148,7 @@ export class Game {
     pack: (g, diver, requestId) => g.startPack(diver, requestId),
     pedal: (g, diver, requestId) => g.startPedal(diver, requestId),
     stink: (g, diver, requestId) => g.startStink(diver, requestId),
+    canisters: (g, diver, requestId) => g.startStink(diver, requestId, 'canisters'),
     stash: (g, diver, requestId) => g.startStash(diver, requestId),
     flyby: (g, diver, requestId) => g.startFlyby(diver, requestId),
     core: (g, diver, requestId) => g.startCore(diver, requestId),
@@ -666,17 +669,19 @@ export class Game {
     this.settle(this.lastPedal.score);
   }
 
-  private startStink(diver: string, requestId: number): void {
+  private startStink(diver: string, requestId: number, into: StinkInto = 'shell'): void {
     this.lastStink = null;
     this.runFor = requestId;
-    this.stink = new StinkRun(this.difficulty, this.rng.int(2 ** 31), diver);
+    this.stink = new StinkRun(this.difficulty, this.rng.int(2 ** 31), diver, into);
   }
 
   private stepStink(stink: StinkRun): void {
     for (const e of stink.step()) this.changed(e);
     if (!stink.over) return;
     this.lastStink = { ...stink.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.gas = this.lastStink;
     this.stink = null;
+    this.launch();
     this.changed('run-done');
     this.settle(this.lastStink.score);
   }

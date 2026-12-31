@@ -2,7 +2,7 @@ import { GREEN, PACK, SHARED, type DifficultyId } from './config';
 import { packed } from './load';
 import { Rng } from './rng';
 
-export type PackEvent = 'pour' | 'lid-on' | 'crouch' | 'hop' | 'bonk' | 'thud' | 'big-thud' | 'pop-out' | 'toss' | 'toss-in' | 'lid-shut' | 'latch' | 'lid-pop' | 'box-shut' | 'to-pod' | 'rammed' | 'last-seconds' | 'supplies-away';
+export type PackEvent = 'pour' | 'lid-on' | 'crouch' | 'hop' | 'bonk' | 'thud' | 'big-thud' | 'pop-out' | 'lid-shut' | 'latch' | 'lid-pop' | 'box-shut' | 'to-pod' | 'rammed' | 'last-seconds' | 'supplies-away';
 
 /** Four boxes to a pod, as in the real one. */
 export const BOXES = 4;
@@ -17,9 +17,9 @@ export const ORDERS: { full: number; stuff: Partial<Record<Stuff, number>> }[] =
 const inBox = (i: number) => Object.values(ORDERS[i].stuff).reduce((a, b) => a + b, 0);
 export const THINGS = ORDERS.reduce((n, _, i) => n + inBox(i), 0);
 
-/** Something that jumped out of the box and lies on the deck. */
-export interface Stray { id: number; kind: Stuff; /** Which of the places on the deck it landed in. */ spot: number; outAt: number; /** When it was thrown back. */ backAt: number | null }
-export const SPOTS = 6;
+/** Something that jumped out of a box. It lies on the deck for the rest of the run. */
+export interface Stray { id: number; kind: Stuff; /** The box it came out of. */ box: number; /** Which of the places on the deck it landed in. */ spot: number; outAt: number }
+export const SPOTS = 15; // once these are taken, everything falls back in
 export interface Hop { at: number; lands: number; /** Meters. */ high: number; power: number; over: boolean }
 /** Hanging from the bar, standing on the lid, crouched on it, in the air, on the way to the pod, or gone with it. */
 export type Pose = 'hang' | 'stand' | 'crouch' | 'air' | 'leap' | 'gone';
@@ -42,7 +42,7 @@ export interface PackResult {
 export const OPENS = 1.1; // the camera has arrived, and the first box is full
 const POUR = 0.95, SWAP = 0.7, LEAP = 0.95; // seconds to fill a box, to get it out of the way, and to get onto the pod
 const FALL = 15; // how fast a packer comes down, in meters a second, every second
-const TOSS = 0.38, CROWD = 0.12, POPS = 0.45; // seconds for something to fly back in, how much of a jump it costs, and how far a lid nobody latched comes up
+const POPS = 0.45; // how far a lid nobody latched comes up
 const LEAVES = 2.3, WAITS = 0.75; // seconds until it is over, and what the camera needs to look at a pod that would not wait
 const QUICK = 0.68, FEW = 0.55; // the share of the time a quick packer needs, and the most of a jump that a small hop is worth
 /** Seconds from the last landing until the pod lets go. */
@@ -51,7 +51,8 @@ export const RAMMED = 0.12;
 /**
  * Superior Packing Methodology. Far too much goes into each of four small
  * boxes, and a crew member jumps on the lid until it shuts. Hold to crouch,
- * let go to jump: too little does little, and too much throws things out.
+ * let go to jump: too little does little, and too much throws things out,
+ * which stay on the deck.
  * Then the latches, before it changes its mind. The pod gets the same
  * treatment. Same seed and same input, same run.
  */
@@ -117,8 +118,6 @@ export class PackRun {
   get heap(): number { return Math.max(0, this.above / this.rules.jumps[this.box]); }
   /** How full the box is, in percent. A hundred is legal. */
   get full(): number { return 100 + (ORDERS[this.box].full - 100) * this.heap; }
-  /** Things that are out of the box and have not been thrown back. */
-  get loose(): Stray[] { return this.strays.filter((s) => s.backAt === null); }
   private swing(): [number, number][] { return [GREEN.slow, GREEN.quick].map(([a, b]) => [a + (b - a) * this.sway.next(), this.sway.next()]); }
   /** The good part of the crouch: smaller with every box, and from the second one on the move. For the pod it is as in the last box. It holds still for a jump, so that you can see where you let go. */
   get zone(): [number, number] {
@@ -168,13 +167,6 @@ export class PackRun {
     this.events.push('latch');
   }
 
-  /** Throws something back in. The lid goes up for it, and a shut one is held shut a little longer. */
-  toss(s: Stray): void {
-    if (s.backAt !== null || !this.open || (this.phase !== 'jump' && this.phase !== 'latch') || this.time < s.outAt + 0.25) return;
-    s.backAt = this.time;
-    this.events.push('toss');
-  }
-
   /** One fixed tick. Returns what happened in it. */
   step(): PackEvent[] {
     const dt = SHARED.tickSeconds, was = this.time;
@@ -186,7 +178,7 @@ export class PackRun {
     if (this.timed) {
       if (passed(OPENS + this.seconds - 3) && this.shutAt === Infinity) this.events.push('last-seconds');
       // Someone in the air over the pod comes down on it first. Someone who only stands on it goes along: nobody jumped, so nobody got off.
-      if (this.shutAt === Infinity && t >= OPENS + this.seconds && !(this.phase === 'pod' && (this.pose === 'leap' || this.pose === 'air'))) { this.late = true; this.stowaway = this.phase === 'pod'; this.shutAt = t + (this.stowaway ? 0.3 : WAITS); this.phase = 'done'; this.strays = []; if (this.pose === 'crouch') this.pose = 'stand'; }
+      if (this.shutAt === Infinity && t >= OPENS + this.seconds && !(this.phase === 'pod' && (this.pose === 'leap' || this.pose === 'air'))) { this.late = true; this.stowaway = this.phase === 'pod'; this.shutAt = t + (this.stowaway ? 0.3 : WAITS); this.phase = 'done'; if (this.pose === 'crouch') this.pose = 'stand'; }
     }
     if (this.late && this.hop && t >= this.hop.lands) { this.hop = null; this.pose = 'stand'; }
     if (passed(this.shutAt)) { if (this.stowaway) this.pose = 'gone'; this.events.push('supplies-away'); }
@@ -208,16 +200,11 @@ export class PackRun {
     if (this.pose === 'crouch') this.charge = Math.min(1, this.charge + dt / rules.crouch);
     if (this.hop?.over && passed(this.hop.at + (this.hop.lands - this.hop.at) / 2)) { this.bonks++; this.events.push('bonk'); }
     if (this.pose === 'air' && t >= this.hop!.lands) this.land(this.hop!);
-    for (const s of this.strays) if (s.backAt !== null && passed(s.backAt + TOSS)) {
-      this.strays = this.strays.filter((q) => q !== s);
-      if (this.phase === 'latch') this.phaseAt = Math.max(this.phaseAt, t - 0.4); else if (this.phase === 'jump') this.above = Math.min(rules.jumps[this.box], this.above + CROWD);
-      this.events.push('toss-in');
-    }
     if (this.phase === 'latch') {
       if (this.latches.every((l) => l !== null)) {
-        this.things += inBox(this.box) - this.loose.length;
+        this.things += inBox(this.box) - this.strays.filter((s) => s.box === this.box).length;
         this.done++;
-        this.phase = 'swap'; this.phaseAt = t; this.pose = 'hang'; this.strays = [];
+        this.phase = 'swap'; this.phaseAt = t; this.pose = 'hang';
         this.events.push('box-shut');
       } else if (t > this.phaseAt + rules.holds) {
         this.pop();
@@ -257,7 +244,7 @@ export class PackRun {
 
   private spill(n: number): void {
     const kinds = Object.keys(ORDERS[this.box].stuff) as Stuff[], taken = new Set(this.strays.map((s) => s.spot)), free = this.rng.shuffle(Array.from({ length: SPOTS }, (_, i) => i).filter((i) => !taken.has(i)));
-    for (const spot of free.slice(0, n)) this.strays.push({ id: this.nextId++, kind: kinds[this.rng.int(Math.min(4, kinds.length))], spot, outAt: this.time, backAt: null });
+    for (const spot of free.slice(0, n)) this.strays.push({ id: this.nextId++, kind: kinds[this.rng.int(Math.min(4, kinds.length))], box: this.box, spot, outAt: this.time });
     this.burst = this.time;
     this.events.push('pop-out');
   }

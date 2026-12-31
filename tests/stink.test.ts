@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { STINK } from '../src/game/config';
+import { CANISTERS, STINK } from '../src/game/config';
 import { Game } from '../src/game/game';
-import { FLOOR, HANGS, LASTS, OPENS, SACS, StinkRun, type SacId } from '../src/game/stink';
+import { CANS, FLOOR, HANGS, LASTS, OPENS, SACS, SPRAYS, StinkRun, type SacId } from '../src/game/stink';
 import { smelling, tallyOf } from '../src/ui/stink';
 import { Nose } from './nose';
 
@@ -149,5 +149,40 @@ describe('the stinky charger', () => {
       expect(g.lastPay?.score ?? 0).toBeCloseTo(g.lastStink!.score);
       expect(smelling(g.lastStink!)).toMatch(lazy ? /nothing but air/ : /s of gas/);
     }
+  });
+});
+
+describe('the canisters of the Sterilizer', () => {
+  const cans = (level: (typeof LEVELS)[number], seed: number) => new StinkRun(level, seed, 'Fibi', 'canisters');
+  it.each(LEVELS)('%s: steady hands fill nearly all of them, slow ones fewer', (level) => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const good = cans(level, seed), seen = play(good), slow = cans(level, seed); play(slow, new Nose(slow, 0.65, 2.2, 0.5));
+      expect(good.fill).toBeGreaterThan(0.82); expect(good.result.packed).toBeGreaterThanOrEqual(CANS - 1);
+      expect(count(seen, 'can-next')).toBe(CANS - 1); expect(count(seen, 'can-full')).toBe(CANS - 1); expect(count(seen, 'cap-shut')).toBe(1);
+      expect(slow.result.score).toBeLessThan(good.result.score); expect(slow.fill).toBeGreaterThan(0.4);
+    }
+  });
+
+  it('a full one takes no more until the next one is there, and only a full one goes', () => {
+    const run = cans('standard', 2), bot = new Nose(run);
+    until(run, () => run.open); run.swap(); expect(run.can).toBe(0);
+    until(run, () => { if (!run.brim) bot.step(); return run.brim; });
+    const { haze } = run; // nobody swaps it
+    until(run, () => { const [p] = run.live; if (p) run.moveTo(run.place(p.sac)); return run.haze > haze + 0.1; });
+    expect(run.cans).toEqual([1, 0, 0, 0]);
+    run.swap(); run.swap(); expect(run.can).toBe(1); expect(run.step()).toContain('can-next');
+    until(run, () => run.cans[1] > 0.1, bot); expect(run.cans[0]).toBe(1);
+  });
+
+  it('nothing in them if nobody does anything, and Recruit waits', () => {
+    const lazy = cans('standard', 3); play(lazy, null); expect(lazy.over).toBe(true); expect(lazy.result).toMatchObject({ lasts: 0, packed: 0, full: CANS * SPRAYS }); expect(tallyOf(lazy.result).title).toBe('Fresh air');
+    const slow = cans('recruit', 3); play(slow, null, 120); expect(slow.phase).toBe('catch'); expect(CANISTERS.recruit.seconds).toBe(Infinity);
+  });
+
+  it('a call for it opens the room, and the pod goes when they are full', () => {
+    const g = new Game('standard', 7), heard: string[] = []; g.onEvent = (e) => heard.push(e);
+    g.practice('sterilizer'); expect(g.stink!.into).toBe('canisters');
+    const bot = new Nose(g.stink!); while (g.stink) { bot.step(); g.advance(1 / 60); }
+    expect(g.lastStink!.packed).toBeGreaterThanOrEqual(3); expect(smelling(g.lastStink!)).toMatch(/of 4 canisters full/); expect(heard).toContain('can-next');
   });
 });

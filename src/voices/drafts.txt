@@ -1,6 +1,8 @@
 almo-speargood-0
 axeboy-speargood-0
 ballgame-speargood-0
+crew-canfull-0
+crew-canfull-1
 crew-speardone-0
 crew-speardry-0
 crew-spearfelt-0
@@ -12,7 +14,11 @@ crew-spearlooks-0
 crew-spearlooks-1
 fibi-speargood-0
 firo-speargood-0
+ship-cansfull-0
+ship-canshalf-0
+ship-cansnone-0
 ship-speargun-0
 ship-spearsfull-0
 ship-spearshalf-0
+ship-sterilizer-0
 unclebob-speargood-0

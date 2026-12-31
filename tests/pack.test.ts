@@ -101,8 +101,8 @@ describe('packing a resupply', () => {
     expect(good.heap).toBeLessThan(small.heap);
     expect(small.heap).toBeLessThan(1);
     expect(seen).toEqual(expect.arrayContaining(['bonk', 'pop-out']));
-    expect(much.loose).toHaveLength(PACK.standard.spills);
-    expect(good.loose).toHaveLength(0);
+    expect(much.strays).toHaveLength(PACK.standard.spills);
+    expect(good.strays).toHaveLength(0);
   });
 
   it.each(LEVELS)('%s: the good part of the crouch gets a little smaller with every box', (level) => {
@@ -162,19 +162,15 @@ describe('packing a resupply', () => {
     }
   });
 
-  it('what fell out can be thrown back; what stays on the floor does not count', () => {
-    const run = new PackRun('standard', 5, 'Almo');
-    jump(run, 0.95);
-    const [a] = run.loose, up = run.above;
-    until(run, () => run.time > a.outAt + 0.3);
-    run.toss(a); run.toss(a);
-    until(run, () => run.strays.length === PACK.standard.spills - 1, 1);
-    expect(run.above).toBeGreaterThan(up); // it needs room again
-    const left = run.loose.length;
-    const bot = new Packer(run, 0.14, () => middle(run), false);
-    while (run.done < 1) { bot.step(); run.step(); }
-    expect(run.things).toBe(Object.values(ORDERS[0].stuff).reduce((x, y) => x + y, 0) - left);
-    expect(run.strays).toHaveLength(0);
+  it('what fell out stays on the deck until the end, and only the box it came from is short of it', () => {
+    const run = new PackRun('standard', 5, 'Almo'), bot = new Packer(run, 0.14, (i) => (i === 0 ? 0.95 : middle(run))), all = (box: number) => Object.values(ORDERS[box].stuff).reduce((x, y) => x + y, 0);
+    until(run, () => { bot.step(); return run.done === 1; }, 60);
+    expect(run.things).toBe(all(0) - PACK.standard.spills);
+    until(run, () => { bot.step(); return run.done === 2; }, 60);
+    expect(run.things).toBe(all(0) + all(1) - PACK.standard.spills);
+    until(run, () => { bot.step(); return run.over; }, 60);
+    expect(run.strays).toHaveLength(PACK.standard.spills);
+    expect(tallyOf(run.result)).toEqual({ title: 'Mostly in', line: `${THINGS - 2} things in four boxes. 2 things left on the floor.` });
   });
 
   it.each(LEVELS)('%s: a lid nobody latches comes up again', (level) => {
