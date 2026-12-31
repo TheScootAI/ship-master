@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { normalLocal, Fn, float, mix, positionLocal, positionWorld, smoothstep, texture, uniform, userData, uv, vec2, vec3 } from 'three/tsl';
 import { mottle } from './daylight';
-import { BLACK, FACE, FOOT, FORE, Form, PELVIS, RIG, SHIN, SHOULDER, STEEL, TAU, THIGH, TORSO, UPPER, ball, box, cowl, mirrored, pill, pin, place, scarf, type V3 } from './forms';
+import { BLACK, FACE, FOOT, FORE, Form, PELVIS, RIG, SHIN, SHOULDER, STEEL, TAU, THIGH, TORSO, UPPER, ball, box, cowl, mirrored, pill, pin, place, scarf, shoe, type V3 } from './forms';
 import { cloth, weave } from './outdoors';
 import { Batch, coating, type Coat } from './paint';
 import { SUITS } from './wardrobe';
@@ -9,54 +9,29 @@ import { SUITS } from './wardrobe';
 // A diver from the front and from close by: armor, helmet, rifle and all. In meters, feet at zero, facing +z.
 // Every part of the body is a form, a tube that changes from height to height, and the armor is laid onto those.
 
-export type HelmetKind = 'classic' | 'brim' | 'ace';
-export interface Outfit { plate: number; second: number; trim: number; suit: number; helmet: HelmetKind; visor: [number, number, number]; /** What they carry on the chest. */ rig: 'pouches' | 'shells' | 'plain' | 'none'; /** Round ones, stacked ones, or a big one on the left. */ pads: 'round' | 'stacked' | 'guard'; /** Plates on the legs, or just trousers with pockets. */ legs: 'plates' | 'cloth'; coat?: boolean; crest?: boolean; size?: number }
+export interface Outfit { plate: number; second: number; trim: number; suit: number; visor: [number, number, number]; /** What they carry on the chest. */ rig: 'pouches' | 'plain' | 'none'; /** Round ones, stacked ones, or a big one on the left. */ pads: 'round' | 'stacked' | 'guard'; /** Plates on the legs, or just trousers with pockets. */ legs: 'plates' | 'cloth'; coat?: boolean; crest?: boolean; size?: number }
 /** What everybody wears who has no outfit of their own (`SUITS` in wardrobe.ts). The cape has the color of their place in the squad. */
 export const OUTFITS: Record<string, Outfit> = {
-  UncleBob: { plate: 0x5f6644, second: 0x44472f, trim: 0xc7a44a, suit: 0x24231c, helmet: 'brim', visor: [1.2, 0.5, 0.1], rig: 'shells', pads: 'round', legs: 'cloth', coat: true, size: 1.02 },
-  'Firo-Argent': { plate: 0x9aa1a5, second: 0x2f3338, trim: 0xd19a26, suit: 0x1a1a1f, helmet: 'ace', visor: [1.1, 0.8, 0.4], rig: 'plain', pads: 'stacked', legs: 'plates', coat: true, crest: true },
-  Fibi: { plate: 0xbab6ab, second: 0x33373b, trim: 0xe2632a, suit: 0x1b1d20, helmet: 'ace', visor: [0.5, 1, 1.2], rig: 'pouches', pads: 'guard', legs: 'cloth', size: 0.95 },
+  'Firo-Argent': { plate: 0x9aa1a5, second: 0x2f3338, trim: 0xd19a26, suit: 0x1a1a1f, visor: [1.1, 0.8, 0.4], rig: 'plain', pads: 'stacked', legs: 'plates', coat: true, crest: true },
+  Fibi: { plate: 0xbab6ab, second: 0x33373b, trim: 0xe2632a, suit: 0x1b1d20, visor: [0.5, 1, 1.2], rig: 'pouches', pads: 'guard', legs: 'cloth', size: 0.95 },
 };
 /** For somebody whose armor is all their own. */
-const PLAIN: Outfit = { plate: 0x9a9d9e, second: 0x666c6f, trim: 0xd2bd35, suit: 0x1b1d20, helmet: 'ace', visor: [1, 1, 1], rig: 'none', pads: 'round', legs: 'plates' };
+const PLAIN: Outfit = { plate: 0x9a9d9e, second: 0x666c6f, trim: 0xd2bd35, suit: 0x1b1d20, visor: [1, 1, 1], rig: 'none', pads: 'round', legs: 'plates' };
 
-const BRIM = new Form([[0.15, 0.142, 0.176, 0.165, 2.1], [0.172, 0.126, 0.146, 0.148, 2.2], [0.2, 0.119, 0.133, 0.14, 2.3], [0.245, 0.099, 0.108, 0.119, 2.2], [0.282, 0.06, 0.065, 0.074, 2], [0.3, 0.001, 0.001, 0.001, 2]]);
-
-function helmetParts(kind: HelmetKind, o: Outfit, b: Batch, glass: Batch): void {
+function helmetParts(o: Outfit, b: Batch, glass: Batch): void {
   const own: Coat = { hex: o.plate, rough: 0.36, metal: 0.35, scale: 0.35 }, second: Coat = { hex: o.second, rough: 0.42, metal: 0.45, scale: 0.35 }, trim: Coat = { hex: o.trim, rough: 0.45, metal: 0.2, scale: 0.35 }, shine: Coat = { hex: 0xffffff };
   const both = (f: (s: number) => T.BufferGeometry[]) => [...f(1), ...f(-1)], span = (s: number, a: number, c: number): [number, number] => (s > 0 ? [a, c] : [-c, -a]);
   const ear = (s: number, r: number) => [place(pin(r, 0.022, r * 0.92, 28), s * 0.112, 0.128, -0.004, 0, 0, -s * Math.PI / 2)];
   b.add(BLACK, FACE.tube(0.0, 0.05, 4, 32, -0.003)); // the neck goes in here
-  if (kind === 'classic') {
-    b.add(own, FACE.tube(0.03, 0.284, 22, 44));
-    b.add(BLACK, FACE.plate(0.104, 0.179, -1.32, 1.32, 0.0025, { n: 4, m: 20, soft: 0.002 })); // what the visor sits in
-    glass.add(shine, FACE.plate((k) => 0.112 + 0.01 * Math.abs(k * 2 - 1) ** 2, 0.171, -1.22, 1.22, 0.007, { n: 6, m: 26, soft: 0.003 }));
-    b.add(second, FACE.plate(0.17, (k) => 0.194 - 0.006 * Math.abs(k * 2 - 1), -1.38, 1.38, 0.018, { n: 3, m: 22, soft: 0.004 })); // a brow
-    b.add(own, FACE.plate((k) => 0.012 + 0.028 * Math.abs(k * 2 - 1), (k) => 0.1 + 0.014 * Math.abs(k * 2 - 1), -0.92, 0.92, 0.019, { n: 6, m: 14 })); // the jaw
-    b.add(second, FACE.plate(0.03, 0.086, -0.34, 0.34, 0.03, { n: 4, m: 6 }));
-    b.add(BLACK, ...[0, 1, 2].map((i) => FACE.plate(0.04 + i * 0.0145, 0.047 + i * 0.0145, -0.24, 0.24, 0.0315, { n: 1, m: 5, soft: 0.001 })));
-    b.add(trim, ...both((s) => [FACE.plate(0.2, 0.268, ...span(s, 0.42, 0.72), 0.0025, { n: 6, m: 3, soft: 0.001 }), FACE.plate(0.2, 0.268, ...span(s, Math.PI - 0.72, Math.PI - 0.42), 0.0025, { n: 6, m: 3, soft: 0.001 })]), ...both((s) => [FACE.plate(0.05, 0.08, ...span(s, 0.5, 0.62), 0.0225, { n: 2, m: 2, soft: 0.001 })]));
-    b.add(second, FACE.plate(0.196, 0.277, -0.3, 0.3, 0.011, { n: 7, m: 6 }), FACE.plate(0.1, 0.277, Math.PI - 0.32, Math.PI + 0.32, 0.013, { n: 8, m: 6 }), ...both((s) => ear(s, 0.042)));
-    b.add(trim, ...both((s) => [place(pin(0.019, 0.03, 0.019, 20), s * 0.112, 0.128, -0.004, 0, 0, -s * Math.PI / 2)])); b.add(BLACK, place(pin(0.0028, 0.12, 0.002, 8), 0.119, 0.2, -0.035)); b.add(STEEL, place(ball(0.0055), 0.119, 0.262, -0.035));
-  } else if (kind === 'brim') { // a steel hat over a mask
-    b.add(second, FACE.tube(0.02, 0.2, 14, 40));
-    b.add(own, BRIM.tube(0.152, 0.299, 16, 44), BRIM.ring(0.147, 0.158, 0.003, 44, 0.003));
-    b.add(BLACK, FACE.plate(0.096, 0.156, -1.2, 1.2, 0.004, { n: 3, m: 20, soft: 0.002 }));
-    glass.add(shine, FACE.plate((k) => 0.106 + 0.008 * Math.abs(k * 2 - 1), 0.149, -1.06, 1.06, 0.008, { n: 5, m: 24, soft: 0.003 }));
-    b.add(own, FACE.plate((k) => 0.008 + 0.034 * Math.abs(k * 2 - 1), (k) => 0.094 + 0.012 * Math.abs(k * 2 - 1), -0.86, 0.86, 0.022, { n: 6, m: 14 }), ...both((s) => [FACE.plate(0.04, 0.15, ...span(s, 1.12, 1.95), 0.012, { n: 6, m: 6 })]));
-    b.add(second, FACE.plate(0.034, 0.088, -0.15, 0.15, 0.034, { n: 4, m: 4 }));
-    b.add(BLACK, ...both((s) => [0, 1, 2].map((i) => FACE.plate(0.043 + i * 0.013, 0.05 + i * 0.013, ...span(s, 0.24, 0.52), 0.0235, { n: 1, m: 3, soft: 0.001 }))), BRIM.ring(0.176, 0.184, 0.0018, 44, 0.001));
-    b.add(trim, BRIM.plate(0.19, 0.272, -0.13, 0.13, 0.004, { n: 7, m: 3, soft: 0.002 }), ...both((s) => [place(pin(0.013, 0.012, 0.013, 16), s * 0.122, 0.166, 0.05, 0, 0, -s * Math.PI / 2)]));
-  } else { // all visor
-    b.add(own, FACE.tube(0.03, 0.284, 22, 44));
-    const low = (k: number) => 0.052 + 0.034 * Math.abs(k * 2 - 1) ** 1.6, high = (k: number) => 0.216 - 0.018 * Math.abs(k * 2 - 1) ** 2;
-    b.add(trim, FACE.plate((k) => low(k) - 0.009, (k) => high(k) + 0.009, -1.17, 1.17, 0.006, { n: 9, m: 24, soft: 0.003 }));
-    glass.add(shine, FACE.plate(low, high, -1.08, 1.08, 0.0105, { n: 12, m: 28, soft: 0.004, puff: 0.004 }));
-    b.add(second, FACE.plate((k) => 0.006 + 0.03 * Math.abs(k * 2 - 1), (k) => 0.04 + 0.034 * Math.abs(k * 2 - 1) ** 1.6, -0.9, 0.9, 0.017, { n: 4, m: 14 }));
-    b.add(BLACK, ...both((s) => [FACE.plate(0.022, 0.034, ...span(s, 0.12, 0.4), 0.0185, { n: 1, m: 3, soft: 0.001 })]));
-    b.add(second, FACE.plate(0.225, 0.28, -0.42, 0.42, 0.007, { n: 6, m: 7 }), FACE.plate(0.08, 0.28, Math.PI - 0.5, Math.PI + 0.5, 0.01, { n: 8, m: 7 }), ...both((s) => ear(s, 0.046)));
-    b.add(trim, ...both((s) => [place(box(0.012, 0.075, 0.03, 0.004), s * 0.121, 0.15, -0.012, -0.35), place(pin(0.014, 0.028, 0.014, 18), s * 0.112, 0.122, 0.004, 0, 0, -s * Math.PI / 2)]));
-  }
+  // All visor.
+  b.add(own, FACE.tube(0.03, 0.284, 22, 44));
+  const low = (k: number) => 0.052 + 0.034 * Math.abs(k * 2 - 1) ** 1.6, high = (k: number) => 0.216 - 0.018 * Math.abs(k * 2 - 1) ** 2;
+  b.add(trim, FACE.plate((k) => low(k) - 0.009, (k) => high(k) + 0.009, -1.17, 1.17, 0.006, { n: 9, m: 24, soft: 0.003 }));
+  glass.add(shine, FACE.plate(low, high, -1.08, 1.08, 0.0105, { n: 12, m: 28, soft: 0.004, puff: 0.004 }));
+  b.add(second, FACE.plate((k) => 0.006 + 0.03 * Math.abs(k * 2 - 1), (k) => 0.04 + 0.034 * Math.abs(k * 2 - 1) ** 1.6, -0.9, 0.9, 0.017, { n: 4, m: 14 }));
+  b.add(BLACK, ...both((s) => [FACE.plate(0.022, 0.034, ...span(s, 0.12, 0.4), 0.0185, { n: 1, m: 3, soft: 0.001 })]));
+  b.add(second, FACE.plate(0.225, 0.28, -0.42, 0.42, 0.007, { n: 6, m: 7 }), FACE.plate(0.08, 0.28, Math.PI - 0.5, Math.PI + 0.5, 0.01, { n: 8, m: 7 }), ...both((s) => ear(s, 0.046)));
+  b.add(trim, ...both((s) => [place(box(0.012, 0.075, 0.03, 0.004), s * 0.121, 0.15, -0.012, -0.35), place(pin(0.014, 0.028, 0.014, 18), s * 0.112, 0.122, 0.004, 0, 0, -s * Math.PI / 2)]));
 }
 
 /** The carbine everyone goes down with. Along y, muzzle down, and its top faces +z. */
@@ -171,17 +146,12 @@ export class Trooper {
     // Straps over the shoulders, and the clasps that hold the cape.
     chest.add(strap, ...both((s) => [TORSO.plate(0.36, 0.436, ...span(s, 0.62, 0.86), 0.05, { n: 5, m: 2, soft: 0.002 })])); chest.add(STEEL, ...both((s) => { const [x, y, z] = TORSO.point(0.375, 0.74, 0.056); return [place(pin(0.022, 0.016, 0.02, 22), s * x, y, z, Math.PI / 2 - 0.35, s * 0.6)]; }));
     chest.add(trim, ...both((s) => { const [x, y, z] = TORSO.point(0.375, 0.74, 0.066); return [place(pin(0.009, 0.012, 0.009, 14), s * x, y, z, Math.PI / 2 - 0.35, s * 0.6)]; }));
-    const sling = o.rig === 'shells' ? -1 : 1; // the strap of the rifle, across the chest to the other shoulder
-    chest.add(strap, TORSO.plate(-0.02, 0.425, (k) => sling * (0.5 - 1.22 * k) - 0.085, (k) => sling * (0.5 - 1.22 * k) + 0.085, 0.049, { n: 18, m: 2, soft: 0.002, under: 0.03 }));
-    { const [x, , z] = TORSO.point(0.15, sling * 0.03, 0.053); chest.add(STEEL, place(box(0.05, 0.03, 0.008, 0.003), x, 0.15, z, 0, 0, -sling * 0.55)); }
+    // The strap of the rifle, across the chest to the other shoulder.
+    chest.add(strap, TORSO.plate(-0.02, 0.425, (k) => 0.5 - 1.22 * k - 0.085, (k) => 0.5 - 1.22 * k + 0.085, 0.049, { n: 18, m: 2, soft: 0.002, under: 0.03 }));
+    { const [x, , z] = TORSO.point(0.15, 0.03, 0.053); chest.add(STEEL, place(box(0.05, 0.03, 0.008, 0.003), x, 0.15, z, 0, 0, -0.55)); }
     chest.add(second, place(box(0.27, 0.27, 0.085, 0.022), 0, 0.27, -0.195)); chest.add(BLACK, ...both((s) => [place(pin(0.036, 0.2, 0.036, 20), s * 0.085, 0.27, -0.252)]));
     }
     if (o.rig === 'pouches') { for (const a of [-0.62, 0, 0.62]) { const [x, , z] = TORSO.point(0.125, a, 0.032); chest.add(pocket, place(box(0.082, 0.088, 0.044, 0.012), x, 0.112, z, 0, a)); chest.add(strap, place(box(0.086, 0.03, 0.048, 0.008), x, 0.146, z, 0, a)); chest.add(STEEL, place(box(0.016, 0.02, 0.05, 0.003), x + 0.004 * Math.sin(a), 0.13, z + 0.003, 0, a)); } }
-    if (o.rig === 'shells') for (let i = 0; i < 13; i++) { // a belt of them, from one shoulder to the other hip
-      const k = i / 12, y = 0.375 - 0.31 * k, a = 0.66 - 1.3 * k, [x, , z] = TORSO.point(y, a, 0.05 - 0.012 * k);
-      chest.add({ hex: 0x6e1f16, rough: 0.55 }, place(pin(0.0105, 0.05, 0.0105, 12), x, y, z, 0, a, -0.72)); chest.add({ hex: 0x9a7430, rough: 0.35, metal: 0.9 }, place(pin(0.0112, 0.016, 0.0112, 12).translate(0, -0.027, 0), x, y, z, 0, a, -0.72));
-      if (i) chest.add(strap, place(box(0.036, 0.05, 0.016, 0.004), x, y, z - 0.01, 0, a, -0.72));
-    }
     if (o.rig === 'plain') { const [x, , z] = TORSO.point(0.3, 0.62, 0.044); chest.add(BLACK, place(box(0.05, 0.075, 0.022, 0.006), x, 0.285, z + 0.006, -0.12, 0.6)); chest.add({ hex: 0x7fe0a8, glow: 1.1 }, place(box(0.034, 0.02, 0.004, 0.001), x + 0.0075, 0.3, z + 0.018, -0.12, 0.6)); chest.add(STEEL, ...[0, 1, 2].map((i) => place(ball(0.008), -x - 0.012 + i * 0.02, 0.33, z + 0.006 + 0.004 * i))); }
     this.chest.position.y = RIG.chest; put(this.chest, chest);
 
@@ -226,14 +196,14 @@ export class Trooper {
       f.add(own, knee.plate((k) => -0.07 + 0.035 * Math.abs(k * 2 - 1), (k) => 0.082 - 0.03 * Math.abs(k * 2 - 1), -1.25, 1.25, 0.014, { n: 8, m: 10 }).translate(0, 0, 0.006)); f.add(trim, knee.plate(-0.03, -0.019, -0.6, 0.6, 0.0155, { n: 1, m: 6, soft: 0.001 }).translate(0, 0, 0.006));
       // A boot: the form lies down, so what was up is ahead.
       const lay = (g: T.BufferGeometry) => g.rotateX(Math.PI / 2).scale(1, 1, 1);
-      h.add({ hex: 0x1d1f1f, rough: 0.6, metal: 0.15, scale: 0.3 }, lay(FOOT.tube(-0.099, 0.184, 14, 24)).translate(0, -0.018, 0)); h.add(own, lay(FOOT.plate(0.085, 0.178, Math.PI - 1.7, Math.PI + 1.7, 0.006, { n: 6, m: 10 })).translate(0, -0.018, 0)); h.add(BLACK, place(box(0.112, 0.024, 0.3, 0.01), 0, -0.058, 0.04)); h.add(second, SHIN.ring(-0.43, -0.4, 0.016, 28).translate(0, RIG.leg[1], 0));
+      h.add({ hex: 0x1d1f1f, rough: 0.6, metal: 0.15, scale: 0.3 }, ...shoe().map((g) => lay(g).translate(0, -0.018, 0))); h.add(own, lay(FOOT.plate(0.085, 0.178, Math.PI - 1.7, Math.PI + 1.7, 0.006, { n: 6, m: 10 })).translate(0, -0.018, 0)); h.add(BLACK, place(box(0.112, 0.024, 0.3, 0.01), 0, -0.058, 0.04)); h.add(second, SHIN.ring(-0.43, -0.4, 0.016, 28).translate(0, RIG.leg[1], 0));
       }
       foot.position.y = -RIG.leg[1]; low.position.y = -RIG.leg[0]; top.position.set(s * RIG.hip[0], RIG.hip[1], RIG.hip[2]);
       put(top, a); put(low, f); put(foot, h); low.add(foot); top.add(low); this.hips.add(top); this.legs.push({ top, low, foot, side: s });
     }
 
     const helm = new Batch(), glassy = new Batch();
-    if (kit) { helm.add(BLACK, FACE.tube(0.0, 0.05, 4, 32, -0.003)); kit.helmet(helm, glassy); } else helmetParts(o.helmet, o, helm, glassy);
+    if (kit) { helm.add(BLACK, FACE.tube(0.0, 0.05, 4, 32, -0.003)); kit.helmet(helm, glassy); } else helmetParts(o, helm, glassy);
     if (o.crest) for (const s of [1, -1]) for (let i = 0; i < 9; i++) { // two wings of steel feathers behind the head, each over the next, open at the top
       const a = s * (0.13 + i * 0.215), long = 0.16 - 0.0062 * i - 0.02 * (i === 0 ? 1 : 0), back = -0.05 - 0.0035 * i, set = (g: T.BufferGeometry) => g.rotateY(s * 0.16).rotateZ(-a).translate(0, 0.128, back);
       helm.add(i % 2 ? second : { ...second, hex: 0x6f767c }, set(box(0.05, long, 0.009, 0.004).translate(s * 0.004, 0.092 + long / 2, 0))); helm.add(trim, set(box(0.004, long * 0.8, 0.012, 0.001).translate(s * 0.02, 0.092 + long * 0.5, 0)));

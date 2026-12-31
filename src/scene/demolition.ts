@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { BLACK, FACE, FOOT, FORE, Form, PELVIS, RIG, SHELL, SHIN, SHOULDER, STEEL, TAU, THIGH, TORSO, UPPER, ball, box, button, flank, pair, pill, pin, place, type Edge, type Suit } from './forms';
+import { BLACK, FACE, FOOT, FORE, Form, PELVIS, RIG, SHELL, SHIN, SHOULDER, STEEL, TAU, THIGH, TORSO, UPPER, ball, box, button, flank, pair, pill, pin, place, shoe, type Edge, type Suit } from './forms';
 import { SLAB } from './kodiak';
 import type { Batch, Coat } from './paint';
 
@@ -90,7 +90,7 @@ function leg(s: number, top: Batch, low: Batch, foot: Batch): void {
   low.add(steel, GREAVE.plate(-0.385, -0.03, (k) => -0.6 - 0.62 * k, (k) => 0.6 + 0.62 * k, 0.008, { n: 12, m: 16, soft: 0.006 }), GREAVE.plate((k) => -0.062 + 0.035 * Math.abs(k * 2 - 1) ** 1.5, (k) => 0.055 + 0.028 * Math.abs(k * 2 - 1), -1.35, 1.35, 0.019, { n: 8, m: 18, soft: 0.006 }));
   low.add(deep, GREAVE.plate(-0.37, -0.075, (k) => -0.2 - 0.2 * k, (k) => 0.2 + 0.2 * k, 0.0105, { n: 9, m: 7, soft: 0.003 }), GREAVE.plate((k) => 0.012 - 0.02 * Math.abs(k * 2 - 1), (k) => 0.018 - 0.02 * Math.abs(k * 2 - 1), -1.05, 1.05, 0.0202, { ...BAR, m: 14 })); low.add(BLACK, ...pair((q) => [button(GREAVE, -0.365, q * 0.45, 0.009, 0.0035, 0.003), button(GREAVE, -0.1, q * 0.92, 0.009, 0.0035, 0.003)]));
   const lay = (g: T.BufferGeometry) => g.rotateX(Math.PI / 2).translate(0, -0.018, 0);
-  foot.add(leather, place(ball(0.053, 1, 0.74, 0.95), 0, -0.026, 0.142), lay(FOOT.tube(-0.099, 0.184, 14, 24, 0.002)), SHIN.tube(-0.44, -0.385, 4, 28, 0.008).translate(0, RIG.leg[1], 0), SHIN.ring(-0.398, -0.384, 0.013, 28, 0.005).translate(0, RIG.leg[1], 0), lay(FOOT.plate(0.1, 0.17, Math.PI - 1.7, Math.PI + 1.7, 0.006, { n: 5, m: 12, soft: 0.004 }))); foot.add(BLACK, place(box(0.116, 0.024, 0.302, 0.01), 0, -0.058, 0.042), ...[-1, 1].flatMap((q) => [-0.08, -0.05, 0.03, 0.06, 0.09, 0.12].map((z) => place(box(0.012, 0.012, 0.016, 0.002), q * 0.055, -0.064, z))));
+  foot.add(leather, place(ball(0.053, 1, 0.74, 0.95), 0, -0.026, 0.142), ...shoe(0.002).map(lay), SHIN.tube(-0.44, -0.385, 4, 28, 0.008).translate(0, RIG.leg[1], 0), SHIN.ring(-0.398, -0.384, 0.013, 28, 0.005).translate(0, RIG.leg[1], 0), lay(FOOT.plate(0.1, 0.17, Math.PI - 1.7, Math.PI + 1.7, 0.006, { n: 5, m: 12, soft: 0.004 }))); foot.add(BLACK, place(box(0.116, 0.024, 0.302, 0.01), 0, -0.058, 0.042), ...[-1, 1].flatMap((q) => [-0.08, -0.05, 0.03, 0.06, 0.09, 0.12].map((z) => place(box(0.012, 0.012, 0.016, 0.002), q * 0.055, -0.064, z))));
 }
 
 export const demolition: Suit = {
