@@ -75,7 +75,7 @@ export const polish = uniform(1);
 /**
  * What a polished floor shows of the room above it: the lamps, the walls, and whoever stands there. Followed in the finished picture itself, ray by
  * ray, and only for the dots that lie on the floor, `level` meters up. What is not in the picture is not in the floor either, so it fades out toward
- * the edges. At half the size, and a little rough: the further away a thing is, the softer it lies in the floor. `lay` puts it in a picture.
+ * the edges. At half the size, and a little soft. It has to hold still while the camera moves: see the README. `lay` puts it in a picture.
  */
 export function mirrored(picture: T.TextureNode, depth: T.TextureNode, camera: T.PerspectiveCamera, level = 0) {
   const STEPS = 18, FINER = 6, LONG = 9, v = () => new T.Vector3(), turned = (x: number, y: number, z: number) => { const o = v(); return uniform(o).onRenderUpdate(() => o.set(x, y, z).transformDirection(camera.matrixWorldInverse)); };
