@@ -257,6 +257,8 @@ export class Game {
   activeId = 0;
   seconds = 0;
   lastPick: Pick | null = null;
+  /** The one stratagem that is played here, when it comes from the Codes screen. */
+  practised: string | null = null;
   /** What the last call earned. It is settled once its mini-game is over. */
   lastPay: Pay | null = null;
   stats = { calls: 0, correct: 0, streak: 0, totalSeconds: 0, typos: 0, earned: 0 };
@@ -450,6 +452,7 @@ export class Game {
 
   /** Play the mini-game of one stratagem on its own, outside a call. What it readies goes nowhere. */
   practice(stratagemId: string): void {
+    this.practised = stratagemId;
     ground(this.mission.squad);
     Game.MINIGAMES[byId.get(stratagemId)!.minigame](this, FAVORITES[stratagemId] ?? this.active.diver, 0, stratagemId);
     this.changed('switch');

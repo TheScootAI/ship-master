@@ -42,6 +42,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026: "If the phone goes to landscape just pause and tell the user to rotate to portrait". So a phone never shows the game in landscape.
 - Dec 31, 2026: "It has been getting very choppy at the end of a few mini games (eagle airstike as an example) before it returns to the console. Would rather have a loading screen than that if we have to". So no room is built while a mini-game is on the page, its result included.
 - Dec 31, 2026: "For the end of the supply backpack the asking to confirm is weird. Just adjust the time a bit so getting to the end is enough and then show the pod launching". So nothing is asked at the end of the Supply Pack's cart run. The Portable Hellbomb still has its own boxes: Scott has not been asked about those.
+- Dec 31, 2026: "Having a lot of slow down issues", and then: "It was when putting in codes". So nothing is built while there is a code to put in, the extraction code included: the loading animation after the right pick waits for it instead.
 
 ## Commands
 
@@ -56,6 +57,7 @@ node tests/flicker.mjs film <id>         # does anything flash for one frame (ne
 node tests/memory.mjs                    # how much memory a visit takes: run it after adding a place
 node tests/late.mjs <id>                 # what gets its shaders too late (needs the same server)
 node tests/ending.mjs <id>               # how smooth the end of a mini-game is, in the built page
+node tests/codes.mjs                     # how smooth it is to put in a code, in the built page
 node tests/look.mjs                      # pictures of chosen moments (options at the top of the file)
 python3 tools/draft-voices.py --list     # which lines are still drafts
 ```

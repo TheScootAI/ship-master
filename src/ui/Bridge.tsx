@@ -3,6 +3,7 @@ import type { Game } from '../game/game';
 import { byId } from '../game/stratagems';
 import { LiftRun } from '../game/lift';
 import { launchOrder, squadPods } from '../game/squad';
+import { speed } from '../speed';
 import { Stage, placesFor, type Place } from '../scene/stage';
 
 const ROOM_FRAME = 1000 / 30; // the bridge moves slowly, so it saves battery at 30 frames a second
@@ -48,7 +49,7 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
 
   useEffect(() => {
     let closed = false, stop = () => {};
-    Stage.open(canvas.current!, () => { if (!closed) setLife((n) => n + 1); }).then((s) => {
+    Stage.open(canvas.current!, () => { if (!closed) { speed.note('the graphics chip dropped us'); setLife((n) => n + 1); } }).then((s) => {
       if (closed) { s.close(); return; }
       stage.current = s;
       if (window.ftl) s.room.visit(window.ftl.planet.biome);
@@ -59,7 +60,7 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, moved = false, order: number[] = [], warmAt = Infinity, warming: { from: number; frames: number } | null = null, made: string | null = null;
+      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, moved = false, order: number[] = [], warmAt = Infinity, warming: { from: number; frames: number } | null = null, made: string | null = null, asked: string | null = null, askedAt = 0;
       const cold: Place[] = [...(live.current.early ? ['drop' as const] : [])], rooms = cold.length + 1; // built before it is needed. The other places wait until you go there: all of them together are more than a phone can hold
       const layout = () => {
         moved = false;
@@ -67,8 +68,27 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
         s.resize(innerWidth, innerHeight, { x: v.left, y: v.top, w: v.width, h: v.height }, ratio);
         seen = '';
       };
+      /** What the speed log calls this moment. */
+      const moment = (): string => {
+        const { game: g, paused: p, early: up, soon: first, clip: film } = live.current;
+        if (window.ftl && !window.ftl.ready) return 'loading screen';
+        if (film) return 'drop';
+        if (s.opening) return g.lift ? 'docking' : 'loading animation';
+        if (g.away) return `${g.frank ? 'frank' : g.lift ? 'hangar lift' : g.practised ?? g.lastPick?.pickedId ?? 'game'}${p ? ' paused' : ''}`;
+        if (s.room.zooming) return 'way back';
+        if (up || first || p) return 'menu';
+        return g.pickup ? (g.pickup.phase === 'code' ? 'extraction code' : 'calling Frank') : g.homeward ? 'mission done' : g.active.decodedId ? 'finding the tile' : 'code';
+      };
       const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
+        if (speed.frame(now, moment())) speed.visit.state = s.holds;
+        const from = performance.now();
+        turn(now);
+        const took = performance.now() - from;
+        speed.worked(took);
+        if (took > 0.8 && speed.curious(now)) s.askChip(); // only after something was drawn
+      };
+      const turn = (now: number) => {
         const { game: g, paused: p, early: up, soon: first, silent: quiet, leaving: four, clip: film } = live.current;
         if (warming && ++warming.frames > 2) { // by now the wait for the graphics chip is over too
           onBuilt(1 - cold.length / rooms);
@@ -119,14 +139,18 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
           return;
         }
         if (s.opening) { s.opening = false; told = false; onOpening(false); }
-        // Get the place for the next call ready while you look at the arrows, and only once you sit at the console again: making a room stops the picture for
-        // a moment, and in a mini-game that shows, its last seconds included. Scott would rather wait than see that.
+        // Get the next place ready while nobody has anything to do: in the menu, while a squad drops, and while Frank is on the phone. Making a room stops the
+        // picture for a moment, and so does every new shader. In a mini-game that shows, its last seconds included, and with a code to put in you feel it in
+        // every arrow (Scott, December 31, 2026). So whoever has a code in front of them is left alone, and what is missing then waits for the loading animation.
+        const coding = g.pickup ? g.pickup.phase === 'code' : !g.homeward || g.drops.length > 0;
         const homebound = g.homeward && !g.mission.flown ? new LiftRun(g.difficulty, 1, g.mission) : null; // the way home comes right after the flight, so that gets ready too
-        const wanted = first ?? (p || four || up ? null : g.upNext);
+        const wanted = first ?? (p || four || up || coding ? null : g.upNext);
+        if (first !== asked) { asked = first; askedAt = now; } // whoever taps through the levels is not held up by a room for each
         if (!first) made = null; // whoever tries all the levels in the menu gets one place built, not ten
-        const building = !run && !!wanted && s.room.seated && !window.ftl?.jumping && (!made || made === wanted) && (s.ahead(placesFor(wanted)) || (!!homebound && s.homeAhead(homebound)));
+        const building = !run && !!wanted && (!first || now - askedAt > 500) && s.room.seated && !window.ftl?.jumping && (!made || made === wanted) && (s.ahead(placesFor(wanted)) || (!!homebound && s.homeAhead(homebound)));
         if (building && first && s.stands(placesFor(first))) made = first;
-        if (!run && wanted && s.stands(placesFor(wanted)) && canvas.current!.dataset.next !== wanted) canvas.current!.dataset.next = wanted; // for the tests
+        const coming = first ?? (up ? null : g.upNext);
+        if (!run && coming && s.stands(placesFor(coming)) && canvas.current!.dataset.next !== coming) canvas.current!.dataset.next = coming; // for the tests
         if (building) { seen = ''; slow = 0; canvas.current!.dataset.early = wanted!; }
         const state = `${g.seed}.${g.version}.${g.activeId}.${up}.${quiet}`;
         const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p) && !four;
