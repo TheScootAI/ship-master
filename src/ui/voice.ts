@@ -10,6 +10,7 @@ import { GasRun } from '../game/gas';
 import { HeavyRun } from '../game/heavy';
 import { HORNS, SAD_HORN, hornSeconds } from '../game/horns';
 import { BOXES } from '../game/pack';
+import { CANS } from '../game/stow';
 import { MISSILES } from '../game/cram';
 import { LASTS } from '../game/pedal';
 import { PelicanRun } from '../game/pelican';
@@ -55,6 +56,9 @@ function say(who: Cast, what: string, rank = Rank.Talk, only?: number, shown = f
   queue.push(line);
   if (!current) next();
 }
+
+/** Whether anybody is saying something. */
+export const talking = (): boolean => !!current;
 
 function cut(): void {
   if (!current) return;
@@ -137,7 +141,9 @@ export function comment(e: GameEvent, game: Game): void {
     case 'locked-wrong': say('ship', 'wrong', Rank.Alert); return say(by(pick!.diver), 'wrong');
     case 'locked-right':
       if (game.away) return begin(game);
+      if (game.rest !== null) return; // first whoever gets this
       return say(by(game.active.diver), 'call', Rank.Chatter);
+    case 'next-call': return say(by(game.active.diver), 'call');
     case 'extract-call': return read(line(by(game.pickup!.diver), 'home', 0));
     case 'extract-ready': return read(line(by(game.pickup!.diver), 'beacon', 0));
     case 'pickup-yes': return read(line('frank', 'fetch', game.seed));
@@ -150,6 +156,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
         if (game.landed.belt?.belt === 'maxigun') { const { gaps, junk, duds } = game.landed.belt; return say(by(pick.diver), gaps + duds > 12 ? 'short' : gaps + duds + junk.length ? 'thanks' : 'gungood'); }
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
+        if (game.landed.stow && game.landed.stow.cans < CANS) return say(by(pick.diver), 'short');
         if (game.landed.gas) return say(by(pick.diver), game.landed.gas.fill > 0.4 ? 'smelly' : 'airy');
         if (game.landed.dog) return say(by(pick.diver), game.landed.dog.good ? 'gooddog' : 'baddog');
         if (game.landed.fluid) return say(by(pick.diver), game.landed.fluid.loads > 1 ? 'warped' : 'short');
@@ -157,10 +164,10 @@ export function comment(e: GameEvent, game: Game): void {
         if ((game.landed.missing.length || game.landed.gaps > 12)) return say(by(pick.diver), 'short');
         if (pick.pickedId === 'hellbomb') return game.landed.dud ? say(by(pick.diver), 'short') : undefined; // a good one they have already cheered on its way down
         if (pick.pickedId === 'portablehellbomb') return say(by(pick.diver), game.landed.beeping ? 'beeping' : 'hellbomb');
-        if (EMPLACED.has(pick.pickedId)) return say(by(pick.diver), 'biggun', Rank.Chatter);
+        if (EMPLACED.has(pick.pickedId)) return say(by(pick.diver), 'biggun');
         if (pick.pickedId === 'tesla') return say(by(pick.diver), game.landed.weak ? 'weak' : 'tower');
       }
-      if (pick?.correct) say(by(pick.diver), game.landed && game.landed.stratagemId in MINE_PODS ? game.landed.stratagemId : 'thanks', Rank.Chatter);
+      if (pick?.correct) say(by(pick.diver), game.landed && game.landed.stratagemId in MINE_PODS ? game.landed.stratagemId : 'thanks');
       return;
     }
     case 'solo': return say('ship', 'solo', Rank.Alert);
@@ -242,6 +249,11 @@ export function comment(e: GameEvent, game: Game): void {
     case 'feed-gap': return say('crew', 'beltgap', Rank.Chatter);
     case 'link-dud': return game.feed!.tosses.filter((o) => o.what === 'dud').length === 1 ? say('crew', 'belttops') : undefined;
     case 'link-junk': return game.feed!.belt === 'maxigun' ? undefined : say('crew', 'beltlunch', Rank.Chatter); // Scott wants no lunch line at the Maxigun
+    case 'stow-twist': return say('crew', 'stowtwist', Rank.Alert);
+    case 'stow-tight': return say('crew', 'stowtight', Rank.Alert);
+    case 'stow-full': return game.stow!.can ? undefined : say('crew', 'stowfull', Rank.Alert);
+    case 'stow-miscut': return say('crew', 'stowmiscut', Rank.Alert);
+    case 'stow-told': { const { cans, short, long } = game.stow!.result; return cans < CANS ? say('ship', 'uncanned', Rank.Alert) : short || long ? undefined : say('ship', 'canned', Rank.Alert); }
     case 'shell-throw': return game.sheet!.things.length === 1 ? say('crew', 'sheetgo') : undefined;
     case 'shell-clonk': return say('crew', 'sheetclonk', Rank.Chatter);
     case 'shell-bang': return say('crew', 'sheetbang', Rank.Alert);
@@ -345,7 +357,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'computer-back': return say('ship', 'back', Rank.Chatter);
     case 'run-done': stopHorn();
       if (pick && game.lastStink?.requestId === pick.requestId && game.lastStink.into === 'shell') return say(by(pick.diver), game.lastStink.fill > 0.4 ? 'smelly' : 'airy'); // it lands on the one who asked for it
-      if (game.homeward) return; // nobody needs anything any more
+      if (game.homeward || game.rest !== null) return; // nobody needs anything any more, or not yet
       return say(by(game.active.diver), 'call', Rank.Chatter);
     case 'junk-hit': return say('eagle', `rockets${(run as RocketRun).junk.reduce((a, b) => ((b.brokenAt ?? -1) > (a.brokenAt ?? -1) ? b : a)).what}`, Rank.Alert);
     case 'lock-junk': return (run as RocketRun).lock?.what === 'mech' ? say('eagle', 'mind', Rank.Alert, 1) : undefined;
@@ -470,6 +482,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.spin) return say('ship', 'hmg', rank);
   if (game.feed?.belt === 'maxigun') { say('ship', 'maxigun', rank); return say('crew', 'gunstart'); }
   if (game.feed) { say('ship', 'beltlauncher', rank); return say('crew', 'beltstart'); }
+  if (game.stow) { say('ship', game.stow.gun, rank); return say('crew', 'stowstart'); }
   if (game.sheet) return say('ship', game.sheet.what, rank);
   if (game.cram) return say('ship', 'airburstlauncher', rank);
   if (game.pump) return say('ship', 'cremator', rank);

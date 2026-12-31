@@ -5,6 +5,7 @@ import { FeedRun, type BeltKind, type FeedEvent, type FeedResult } from './feed'
 import { CartRun, type CartEvent } from './cart';
 import { HaulRun } from './haul';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
+import { StowRun, type StowEvent, type StowGun, type StowResult } from './stow';
 import { PumpRun, type PumpEvent, type PumpResult } from './pump';
 import { CramRun, type CramEvent, type CramResult } from './cram';
 import { CoreRun, type CoreEvent, type CoreResult } from './core';
@@ -109,6 +110,8 @@ export interface Drop {
   wall: FoldResult | null;
   /** A Belt-Fed Grenade Launcher or a Maxigun: how its belt was filled. */
   belt: FeedResult | null;
+  /** A machine gun: how its cans were filled. */
+  stow: StowResult | null;
   /** A Portable Hellbomb that was already counting when it left. */
   beeping?: boolean;
 }
@@ -123,7 +126,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | PumpEvent | FeedEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | PumpEvent | FeedEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -159,6 +162,7 @@ export class Game {
     pump: (g, diver, requestId) => g.startPump(diver, requestId),
     feed: (g, diver, requestId) => g.startFeed('beltlauncher', diver, requestId),
     bullets: (g, diver, requestId) => g.startFeed('maxigun', diver, requestId),
+    stow: (g, diver, requestId, id) => g.startStow(id as StowGun, diver, requestId),
     rearm: (g, _diver, requestId) => g.startRearm(requestId),
     race: (g, diver, requestId, id) => g.startRace(id as DogId, diver, requestId),
     confetti: (g, diver, requestId) => g.startConfetti(diver, requestId),
@@ -228,6 +232,9 @@ export class Game {
   /** The belt of a grenade launcher or a Maxigun running past, if any. */
   feed: FeedRun | null = null;
   lastFeed: (FeedResult & { requestId: number }) | null = null;
+  /** The belts of a machine gun being folded into cans, if any. */
+  stow: StowRun | null = null;
+  lastStow: (StowResult & { requestId: number }) | null = null;
   /** The voting cards being cut up, if any. */
   confetti: ConfettiRun | null = null;
   lastConfetti: (ConfettiResult & { requestId: number }) | null = null;
@@ -262,6 +269,12 @@ export class Game {
   /** Seconds until the computer works again after a wrong pick. */
   errorLeft = 0;
   activeId = 0;
+  /** Seconds that nobody has called for since the last delivery, or null while somebody is waiting for an answer. It only counts once the pod is down. */
+  rest: number | null = null;
+  /** Whether there are such breathers. The page switches them on. */
+  breathers = false;
+  /** Asked while nobody calls: `away` is not in your seat yet, so it does not count, and `busy` is not ready for the next call. */
+  seat: (rest: number) => 'away' | 'busy' | 'ready' = () => 'ready';
   seconds = 0;
   lastPick: Pick | null = null;
   /** The one stratagem that is played here, when it comes from the Codes screen. */
@@ -321,7 +334,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.pump ?? this.feed ?? this.frank ?? this.lift; }
+  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.pump ?? this.feed ?? this.stow ?? this.frank ?? this.lift; }
   get away(): boolean { return !!this.job; }
 
   /** They want to go home: their code, and then the call to Frank. */
@@ -367,11 +380,13 @@ export class Game {
       else if (this.cram) this.stepCram(this.cram);
       else if (this.pump) this.stepPump(this.pump);
       else if (this.feed) this.stepFeed(this.feed);
+      else if (this.stow) this.stepStow(this.stow);
       else if (this.frank) this.stepFrank(this.frank);
       else if (this.lift) this.stepLift(this.lift);
       else if (this.mission.flown && !this.mission.home) this.raise(); // also when the page started over in between
       else if (this.pickup) this.stepPickup(this.pickup);
       else if (this.timeToGo) this.askForPickup(false);
+      else if (this.rest !== null) this.breathe(this.rest);
       else {
         this.active.workSeconds += SHARED.tickSeconds;
         if (this.errorLeft > 0 && (this.errorLeft -= SHARED.tickSeconds) <= 0) { this.errorLeft = 0; this.changed('computer-back'); }
@@ -385,10 +400,21 @@ export class Game {
     }
   }
 
+  /** One tick of the breather after a delivery. */
+  private breathe(rest: number): void {
+    if (this.drops.length) return;
+    const at = this.seat(rest);
+    if (at === 'away') return;
+    this.rest = rest + SHARED.tickSeconds;
+    if (this.rest < SHARED.breatherSeconds || at === 'busy') return;
+    this.rest = null;
+    this.changed('next-call');
+  }
+
   arrow(dir: Arrow): void {
     if (this.pickup) { const e = this.pickup.press(dir); return e ? this.changed(e) : undefined; }
     const r = this.active;
-    if (r.decodedId || this.away || this.homeward) return;
+    if (r.decodedId || this.away || this.homeward || this.rest !== null) return;
     if (this.errorLeft) return this.changed('dead-key');
     const code = byId.get(r.stratagemId)!.code;
     if (code[r.entered.length] !== dir) {
@@ -411,7 +437,7 @@ export class Game {
 
   /** Lock in a rack tile, with or without entering the code. A wrong one sends nothing. */
   lock(stratagemId: string): void {
-    if (this.away || this.homeward || this.pickup) return;
+    if (this.away || this.homeward || this.pickup || this.rest !== null) return;
     const r = this.active;
     const last = this.lastPick;
     if (last?.pickedId === stratagemId && this.seconds - last.at < SHARED.doubleTapSeconds) return;
@@ -432,7 +458,7 @@ export class Game {
     this.stats.correct++;
     this.stats.streak++;
     const sent = byId.get(stratagemId)!;
-    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: sent.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null, belt: null };
+    if (sent.pod) this.waiting = { requestId: r.id, stratagemId, beam: sent.beam, x: r.x, missing: [], grudges: [], weak: false, gaps: 0, fresh: null, packing: null, shield: null, dud: false, dog: null, fluid: null, gun: null, wall: null, belt: null, stow: null };
     const bomb = EAGLES[stratagemId];
     if (this.miniGames && bomb) this.spent = [...this.spent.filter((b) => b !== bomb), bomb];
     this.mission.asked.push(stratagemId);
@@ -441,6 +467,7 @@ export class Game {
     else this.launch();
     this.requests = [...this.requests.filter((q) => q !== r), this.spawn()];
     this.activeId = this.requests[0].id;
+    if (this.breathers) this.rest = 0;
     this.changed('locked-right');
     this.unpaid = { requestId: r.id, seconds: r.workSeconds, streak: this.stats.streak };
     if (!this.away) this.settle(null);
@@ -565,7 +592,7 @@ export class Game {
     this.mission = new Mission(orders, this.rng.int(2 ** 31));
     this.goalAt = -Infinity;
     this.dealt = false;
-    this.pickup = null;
+    this.pickup = this.rest = null;
     this.lastPick = this.lastPay = null;
     this.bag = orders.kit ? [...orders.fresh ?? []] : [...this.requests.map((r) => r.stratagemId), ...this.bag]; // they never got to ask for it
     this.requests = [];
@@ -833,6 +860,23 @@ export class Game {
     this.settle(this.lastFeed.score);
   }
 
+  private startStow(gun: StowGun, diver: string, requestId: number): void {
+    this.lastStow = null;
+    this.runFor = requestId;
+    this.stow = new StowRun(this.difficulty, this.rng.int(2 ** 31), diver, gun);
+  }
+
+  private stepStow(stow: StowRun): void {
+    for (const e of stow.step()) this.changed(e);
+    if (!stow.over) return;
+    this.lastStow = { ...stow.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.stow = this.lastStow;
+    this.stow = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastStow.score);
+  }
+
   private startConfetti(diver: string, requestId: number): void {
     this.lastConfetti = null;
     this.runFor = requestId;
@@ -956,7 +1000,7 @@ export class Game {
     if (call) {
       const { diver, pickedId } = call;
       mission.report({ diver, sent: pickedId, score }, burned);
-      if (mission.reached) this.goalAt = this.seconds;
+      if (mission.reached) { this.goalAt = this.seconds; this.rest = null; }
       else this.missing();
     }
     this.changed(pay.killed ? 'fined' : pay.total ? 'paid' : 'unpaid');
@@ -979,7 +1023,7 @@ export class Game {
   /** A shuffled round of what they can ask for: one of each fleet, and less of what is too light for these bots. */
   private deal(all: readonly string[]): string[] {
     const { level } = this.mission, waiting = new Set(this.requests.map((r) => r.stratagemId)), some = all.filter((id) => id !== 'rearm' || this.rearms);
-    const right = some.filter((id, i) => match(id, level) > 0.5 || i % 3 === this.round % 3), has = right.length > some.length / 3 ? right : some; // they know what is too light, and ask for it less, if they have a choice
+    let light = 0; const right = some.filter((id) => match(id, level) > 0.5 || light++ % 3 === this.round % 3), has = right.length > some.length / 3 ? right : some; // they know what is too light, and ask for a third of it, if they have a choice
     const fleets = FLEETS.map((f) => f.filter((id) => has.includes(id)));
     const ids = this.rng.shuffle(has.filter((id) => fleets.every((f) => !f.includes(id) || f[this.round % f.length] === id)));
     this.round++;

@@ -8,10 +8,11 @@ import { kodiak } from './kodiak';
 import { Batch, coating } from './paint';
 import type { Palette } from './people';
 import { scout } from './scout';
+import { shadow } from './shadow';
 
 // Who has an outfit of their own, and how it gets to the places where they have another body than on the lift.
 
-export const SUITS: Readonly<Record<string, Suit>> = { Axeboy: kodiak, Ballgame68: demolition, Almo: scout };
+export const SUITS: Readonly<Record<string, Suit>> = { Axeboy: kodiak, Ballgame68: demolition, Almo: scout, UncleBob: shadow };
 const kept = new Map<string, T.BufferGeometry>(), once = (key: string, make: () => T.BufferGeometry) => { let g = kept.get(key); if (!g) kept.set(key, (g = make())); return g; };
 const part = (g: T.BufferGeometry, m: T.Material) => { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 /** Somebody's helmet by itself. The neck is at zero, it is 0.3 high, and it faces +z. */

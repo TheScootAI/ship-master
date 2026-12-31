@@ -27,7 +27,7 @@ await page.addInitScript((owned) => {
   for (const name of ['createRenderPipeline', 'createRenderPipelineAsync']) { const was = d[name]; d[name] = function (...a) { n.pipelines++; return was.apply(this, a); }; }
   for (const [o, name] of [...['submit', 'writeBuffer', 'writeTexture', 'copyExternalImageToTexture'].map((k) => [GPUQueue.prototype, k]), ...['createCommandEncoder', 'createBuffer'].map((k) => [d, k]), [GPUCanvasContext.prototype, 'getCurrentTexture']]) { const was = o[name]; o[name] = function (...a) { const from = performance.now(); try { return was.apply(this, a); } finally { n.chip += performance.now() - from; } }; }
   for (const p of [GPURenderPassEncoder.prototype, GPURenderBundleEncoder.prototype]) for (const name of ['draw', 'drawIndexed']) p[name] = () => {}; // nothing is really drawn
-  const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'pump', 'feed', 'frank', 'lift'];
+  const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'pump', 'feed', 'stow', 'frank', 'lift'];
   window.jobOf = (g) => { for (const k of jobs) if (g?.[k]) return g[k]; return null; };
   window.rows = [];
   let last = 0;
@@ -50,6 +50,6 @@ for (const [i, id] of ids.entries()) {
   await page.evaluate((k) => { window.shift.lock(k); }, id);
   await page.waitForFunction(() => window.jobOf(window.shift)?.time > 0.4, null, { polling: 30 });
   console.log(`${id.padEnd(14)} frames ${String(rows.length).padStart(4)}  js ${js.slice(0, 5).join('/').padEnd(20)} over 25 ms: ${String(js.filter((x) => x > 25).length).padStart(3)}  gaps ${gaps.slice(0, 5).join('/').padEnd(26)} pipelines ${String(made).padStart(3)}  wait ${Date.now() - from}`);
-  if (i < ids.length - 1) { await page.waitForFunction((k) => { if (!window.shift.away) return true; const j = window.jobOf(window.shift); if (j) window.shift.active.stratagemId = k; return false; }, ids[i + 1], { polling: 16 }); }
+  if (i < ids.length - 1) { await page.waitForFunction((k) => { if (!window.shift.away) return window.shift.rest === null; const j = window.jobOf(window.shift); if (j) window.shift.active.stratagemId = k; return false; }, ids[i + 1], { polling: 16 }); }
 }
 await browser.close(); host.close();
