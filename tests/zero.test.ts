@@ -47,6 +47,20 @@ describe('the long range', () => {
   it('does not count a hit from aiming beside it', () => {
     const r = opened('standard', 2), m = r.mark; r.aim(-m.x - r.off.x, -m.y - r.off.y); expect(r.fire()).toBe(true); const seen = until(r, () => r.last!.landed); expect(seen).toContain('amr-fluke'); expect(r.dialed).toBe(0); expect(advice(r)).toEqual(['Lucky! But the scope is still off.', true]);
   });
+  it('counts every hit with the cross on the red, even when the wheels are a click or two out', () => {
+    for (const level of levels) for (const seed of seeds) for (let a = 0; a < 6.2; a += 0.4) {
+      const r = opened(level, seed), { bull } = r.rules; shoot(r); if (r.phase !== 'aim') continue;
+      r.turn(Math.round(r.off.x + Math.cos(a) * bull * 1.6) - r.wheel.x, Math.round(r.off.y + Math.sin(a) * bull * 1.6) - r.wheel.y); until(r, () => r.ready && r.time > r.last!.lands + 1);
+      const m = r.mark, d = { x: r.off.x - r.cross.x, y: r.off.y - r.cross.y }; r.aim(-m.x - d.x / 2, -m.y - d.y / 2); expect(r.fire()).toBe(true); expect(until(r, () => r.last!.landed)).toContain('amr-bull');
+    }
+  });
+  it('calls it luck when they aim beside the red, also after turning the wheels a little', () => {
+    for (const level of levels) for (const seed of seeds) {
+      const r = opened(level, seed); shoot(r); const k = (r.rules.bull + 1) / r.wrong; r.turn(Math.round(r.off.x * (1 - k)) - r.wheel.x, Math.round(r.off.y * (1 - k)) - r.wheel.y); until(r, () => r.ready && r.time > r.last!.lands + 1);
+      const m = r.mark, d = { x: r.off.x - r.cross.x, y: r.off.y - r.cross.y }; if (Math.hypot(d.x, d.y) <= r.rules.bull + 0.5) continue;
+      r.aim(-m.x - d.x, -m.y - d.y); expect(r.fire()).toBe(true); expect(until(r, () => r.last!.landed)).toContain('amr-fluke'); expect(r.dialed).toBe(0);
+    }
+  });
   it('winds the Apex up before every shot, and only one way', () => {
     for (const level of levels) {
       const r = opened(level, 4, 'apex'); expect(r.fire()).toBe(false); expect(r.step()).toContain('amr-dry'); expect(r.time - r.nagged).toBeLessThan(0.1); r.crank(0.1); expect(r.nagged).toBeLessThan(0); r.wound = 0; r.crank(-3); expect(r.wound).toBe(0); expect(advice(r)[0]).toMatch(/Wind it up/);
