@@ -52,6 +52,12 @@ describe('teaching a launcher what to lock onto', () => {
     const s = new SeekRun('standard', 1, 'Almo', 'spear'), seen = until(s, () => s.over); expect(seen).toContain('seek-late'); expect(seen).toContain('exam-ask'); expect(seen).not.toContain('sim-hit'); expect(s.doneAt).toBeLessThan(OPENS + s.seconds + 5); expect(s.result).toMatchObject({ taught: 0, score: 0 });
   });
   it('can be played with the keys', () => { const r = new SeekRun('recruit', 4, 'Almo', 'wasp'); until(r, () => r.open); r.push = { x: Math.sign(r.around(r.here!).az - r.ring.az), y: 1 }; until(r, () => !!r.nearest); r.push = { x: 0, y: 0 }; r.tagNearest(); expect(r.here!.targets.filter((q) => q.taggedAt !== null)).toHaveLength(1); });
+  it('sends small bots dressed up as divers, a hulk dressed up as our mech, and that mech in the same group', () => {
+    const all = (kind: 'wasp' | 'spear') => { const run = new SeekRun('recruit', 5, 'Almo', kind), bot = new Seeker(run, 0.3, 0); for (let i = 0; i < 9000 && !run.over; i++) { bot.step(); run.step(); } return run.groups; };
+    const small = all('wasp').flatMap((g) => g.targets).filter((q) => q.suit), big = all('spear').filter((g) => g.targets.some((q) => q.suit));
+    expect(small.length).toBe(2); expect(small.every((q) => q.fake && !q.friend && q.kind !== 'hulk')).toBe(true);
+    expect(big.length).toBe(1); expect(big[0].targets.map((q) => [q.kind, q.suit])).toContainEqual(['hulk', true]); expect(big[0].targets.some((q) => q.kind === 'mech' && !q.fake)).toBe(true);
+  });
   it('knows its friends', () => { expect(['diver', 'mech', 'frv'].every((k) => isFriend(k as 'diver'))).toBe(true); expect(isFriend('hulk')).toBe(false); });
   it.each(KINDS)('%s: launches its pod when it is done, and can be played from the list', (kind) => {
     let g!: Game; for (let seed = 0; ; seed++) { g = new Game('standard', seed); if (g.active.stratagemId === kind) break; }

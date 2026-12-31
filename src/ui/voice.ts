@@ -269,6 +269,8 @@ export function comment(e: GameEvent, game: Game): void {
     case 'spears-told': return say('ship', game.spear!.laid.length === CASE ? 'spearsfull' : 'spearshalf');
     case 'tag-friend': { const { oops } = game.seek!; if (!oops) return; return oops.fake && oops.diver ? say('crew', 'seekbox', Rank.Alert) : oops.diver ? say(by(oops.who), 'notabot', Rank.Alert) : say('crew', 'seekours', Rank.Alert); }
     case 'tag-spy': return say('crew', 'seekspy', Rank.Chatter);
+    case 'tag-suit': return say('crew', 'seeksuit', Rank.Chatter);
+    case 'tag-mech': return say('crew', 'seekmech', Rank.Chatter);
     case 'friend-hit': return say('crew', 'seekhit', Rank.Alert);
     case 'exam-on': return say('crew', 'seekexam', Rank.Alert);
     case 'exam-ask': return say('crew', 'seekask', Rank.Chatter);
