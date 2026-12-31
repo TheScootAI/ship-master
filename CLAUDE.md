@@ -50,6 +50,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026: "Hellbomb should be free and should start appearing from level 2 on.  After level 2 there should be a 50% chance you get one free stratagem that you have not bought yet for that mission." So the Hellbomb is never for sale, and the bonus starts on level 3 missions, one lent thing at a time (`FREE_FROM`, `BONUS` in `src/game/shop.ts`).
 - Dec 31, 2026: Sterilizer: "How about reusing stinky to fill up canisters for the sterilizer? I love that sticky mini game." So it is Stinky's room again, with four canisters.
 - Dec 31, 2026: the drone race: "For the drone racing, it is confusing me to see the circles through the walls.  I end up running i to the walls." So nothing to fly to is ever drawn through a wall, and green arrows on the wall point to the way past it.
+- Dec 31, 2026: the drone race again: "For drone race the controls need to be more sensitive.  I have to move my thumb to much to get it to move quickly." So a short slide of the thumb goes from one side of a room to the other, and the drone follows at once.
 - Dec 31, 2026: Resupply: "When doing the resupply and things fall on the floor, why would i touch them?" Then: "Drop the tapping". So what falls out stays on the floor as the joke, and nobody is asked to touch it.
 
 ## Commands
