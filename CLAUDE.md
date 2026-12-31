@@ -12,6 +12,7 @@ A phone game in the browser. You run the bridge console of a destroyer in orbit 
 - **A check without a graphics chip says nothing about speed on a phone.** Don't guess in either direction. List what you couldn't check.
 - **A phone starts the game over when the page takes too much memory.** Nothing may pile up over a visit: see `at` and `pullDown` in `src/scene/stage.ts`, and the README.
 - **Merging to `main` publishes the game.** The workflow runs `npm test` and the build, but not the browser test, so run that yourself first.
+- **Nothing may stop the picture in a mini-game.** Never build there, and never show or hide a light: set its strength to zero. `node tests/late.mjs <id>` checks it.
 - **A new place must stay light.** Parts that never move become one mesh (`fuse`, `assemble`), nothing is marked `DynamicDrawUsage`, and it is built only when needed. Count with `node tests/frame.mjs <id>`: fewer than 200 draws. The README says why under "What keeps it quick".
 
 ## Scott's decisions
@@ -36,6 +37,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 30, 2026: "Then do a full code review to increase performance and make sure all docs and skills are up to date." And: "feel free to improve the graphics quality anywhere you see fit." Better graphics may not bring back restarts or long loading.
 - Dec 30, 2026: "The orbital ems strike is to hard. Shorten how long you need to match the waves for." So a wave settles once it fits, and there is one less of them on every level.
 - Dec 30, 2026: "Axeboy wants to be wearing his favorite helmet, the kodiak." So Axeboy has the CW-22 Kodiak wherever a diver has a name. Then, about the rest of the armor: "Sure match it to the whole Kodiak outfit". So Axeboy wears the whole set; the capes keep the squad's colors.
+- Dec 31, 2026: "It has been getting very choppy at the end of a few mini games (eagle airstike as an example) before it returns to the console. Would rather have a loading screen than that if we have to". So no room is built while a mini-game is on the page, its result included.
 
 ## Commands
 
@@ -48,6 +50,8 @@ npm run test:browser                     # plays the build in Chrome with real t
 node tests/frame.mjs                     # what one frame of each mini-game costs (needs npm run dev -- --port 4602)
 node tests/flicker.mjs film <id>         # does anything flash for one frame (needs the same server)
 node tests/memory.mjs                    # how much memory a visit takes: run it after adding a place
+node tests/late.mjs <id>                 # what gets its shaders too late (needs the same server)
+node tests/ending.mjs <id>               # how smooth the end of a mini-game is, in the built page
 node tests/look.mjs                      # pictures of chosen moments (options at the top of the file)
 python3 tools/draft-voices.py --list     # which lines are still drafts
 ```

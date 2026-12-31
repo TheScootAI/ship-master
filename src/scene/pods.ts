@@ -51,7 +51,23 @@ export class Pods {
   private pods = new Map<number, Pod>();
   private landings: Landing[] = [];
 
-  constructor(private glow: T.Texture) {}
+  /** Those that are down stay for the next ones. A pod made anew needs its shaders made anew, and that stops the picture just when it leaves. */
+  private spare: Pod[] = [];
+  private spent: Landing[] = [];
+  /** So the first ones are drawn too small to see while the bridge comes up. */
+  private first = 3;
+
+  constructor(private glow: T.Texture) {
+    const mark: PodMark = { id: NaN, color: 'blue', x: 0.5, fall: 0.5 }, p = this.make(mark, new T.Vector3(0, 0, -40));
+    for (const c of Object.keys(PAINT) as PodColor[]) shape(c);
+    this.pose(p);
+    this.spare.push(p);
+    this.land(p);
+    this.spent.push(this.landings.pop()!);
+    for (const o of [...this.partsOf(p), ...this.traces(this.spent[0])]) { o.scale.setScalar(1e-4); o.position.set(0, 2, -10); o.frustumCulled = false; }
+  }
+  private partsOf(p: Pod): T.Object3D[] { return [p.puffs, p.body, p.flame, p.heat]; }
+  private traces(l: Landing): T.Object3D[] { return [l.ring, ...l.dust, l.flash]; }
 
   /** Returns true when a new pod has just left the ship. */
   set(marks: PodMark[], footOf: (x: number) => T.Vector3): boolean {
@@ -59,8 +75,8 @@ export class Pods {
     for (const [id, p] of this.pods) if (!marks.some((m) => m.id === id)) {
       // Gone near the end of its fall means it landed. Gone earlier means a new game.
       if (p.mark.fall > 0.9) this.land(p);
-      this.discard(p.heat, p.flame); this.group.remove(p.body, p.puffs); (p.body.material as T.Material).dispose(); p.puffs.dispose();
-      this.pods.delete(id);
+      for (const o of this.partsOf(p)) o.visible = false;
+      this.spare.push(p); this.pods.delete(id);
     }
     for (const m of marks) {
       let p = this.pods.get(m.id);
@@ -72,10 +88,11 @@ export class Pods {
   }
 
   update(dt: number): void {
+    if (this.first && !--this.first) for (const o of [...this.spare.flatMap((p) => this.partsOf(p)), ...this.spent.flatMap((l) => this.traces(l))]) o.visible = false;
     this.landings = this.landings.filter((l) => {
       l.age += dt;
       const t = l.age / LANDING_SECONDS;
-      if (t >= 1) { this.discard(l.flash, l.ring, ...l.dust); return false; }
+      if (t >= 1) { for (const o of this.traces(l)) o.visible = false; this.spent.push(l); return false; }
       const fade = (1 - t) ** 2;
       l.flash.material.opacity = Math.exp(-l.age * 3.5);
       l.flash.scale.setScalar(9 + 8 * t);
@@ -131,43 +148,42 @@ export class Pods {
   private card = new T.PlaneGeometry(1, 1);
 
   private make(mark: PodMark, foot: T.Vector3): Pod {
-    const hot = uniform(0), body = new T.Mesh(shape(mark.color), steel(hot)), puffs = new T.InstancedMesh(this.card, this.smoke, PUFFS); this.smoke.map = HALO; puffs.frustumCulled = false;
-    const p: Pod = {
-      mark, body, hot, foot, far: EYE.z - foot.z - 0.5,
-      heat: this.light(0xff9040, HALO), flame: this.light(0xffd9a0, HALO),
-      puffs,
-      to: foot.clone().sub(EYE).multiplyScalar(GLASS / (EYE.z - foot.z)).add(EYE), from: new T.Vector3(),
-    };
+    const p = this.spare.pop() ?? this.build(mark.color);
+    p.mark = mark; p.foot = foot; p.far = EYE.z - foot.z - 0.5; p.body.geometry = shape(mark.color);
+    for (const o of this.partsOf(p)) o.visible = true;
+    p.puffs.scale.setScalar(1); p.puffs.position.set(0, 0, 0);
+    p.to.copy(foot).sub(EYE).multiplyScalar(GLASS / (EYE.z - foot.z)).add(EYE);
     // Leaves on the same side of the big slanted strut as the beam it is heading for.
     const left = p.to.x < -0.45;
     p.from.set(left ? Math.min(-1.7, p.to.x * 0.4 - 1.2) : Math.max(2.9, p.to.x * 0.4 + 2), 5.7, 0);
     if (mark.straight) p.from.x = p.to.x * 1.12; // a line that goes away from you leans in a little
     p.from.z = p.to.z = -GLASS;
+    return p;
+  }
+
+  private build(color: PodColor): Pod {
+    const hot = uniform(0), body = new T.Mesh(shape(color), steel(hot)), puffs = new T.InstancedMesh(this.card, this.smoke, PUFFS); this.smoke.map = HALO; puffs.frustumCulled = false;
     body.renderOrder = 1;
-    this.group.add(p.puffs, body, p.flame, p.heat);
+    const p = { mark: null!, body, hot, foot: null!, far: 0, heat: this.light(0xff9040, HALO), flame: this.light(0xffd9a0, HALO), puffs, to: new T.Vector3(), from: new T.Vector3() } as Pod;
+    this.group.add(...this.partsOf(p));
     return p;
   }
 
   private land(p: Pod): void {
-    const flash = this.light(0xffe2b0);
-    const ring = new T.Mesh(new T.RingGeometry(0.82, 1, 40), new T.MeshBasicMaterial({ color: PAINT[p.mark.color], transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
-    const dust = Array.from({ length: 8 }, () => this.light(0xd9b98a));
-    for (const o of [flash, ring, ...dust]) { o.position.copy(p.foot); o.position.z += 0.3; }
-    this.group.add(ring, ...dust, flash);
-    this.landings.push({ age: 0, flash, ring, dust, dirs: dust.map((_, i) => 0.25 + (i / 7) * (Math.PI - 0.5)) });
+    const l = this.spent.pop() ?? this.burst();
+    l.age = 0; l.ring.material.color.setHex(PAINT[p.mark.color]);
+    for (const o of this.traces(l)) { o.visible = true; o.position.copy(p.foot); o.position.z += 0.3; }
+    this.landings.push(l);
+  }
+  private burst(): Landing {
+    const flash = this.light(0xffe2b0), dust = Array.from({ length: 8 }, () => this.light(0xd9b98a));
+    const ring = new T.Mesh(new T.RingGeometry(0.82, 1, 40), new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+    const l = { age: 0, flash, ring, dust, dirs: dust.map((_, i) => 0.25 + (i / 7) * (Math.PI - 0.5)) };
+    this.group.add(...this.traces(l));
+    return l;
   }
 
   private light(color: number, map = this.glow): T.Sprite {
     return new T.Sprite(new T.SpriteMaterial({ map, color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
-  }
-
-  private discard(...things: T.Object3D[]): void {
-    for (const thing of things) {
-      this.group.remove(thing);
-      thing.traverse((o) => {
-        if (o instanceof T.Sprite) o.material.dispose(); // sprites share one geometry
-        else if (o instanceof T.Mesh) { o.geometry.dispose(); (o.material as T.Material).dispose(); }
-      });
-    }
   }
 }

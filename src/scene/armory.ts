@@ -143,12 +143,20 @@ export class Armory {
   /** And back. */
   toPage(p: Point, z = 0): Point { const v = new T.Vector3(p.x, p.y, z).project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
 
+  private hidden = false;
+  /** Leaves the room out of the picture, but not its lights: with fewer lights every shader is made anew, and that stopped the picture just when the ship blows up. */
+  private hide(out: boolean): void {
+    if (this.hidden === out) return;
+    this.hidden = out;
+    this.room.traverse((o) => { if (!(o instanceof T.Light)) o.layers.mask = out ? 0 : 1; else if (out) o.intensity = 0; });
+  }
+
   update(run: CoreRun, dt: number, still: boolean): void {
     if (run !== this.run) { this.run = run; this.jolt = 0; this.seen = 0; this.last = run.time; }
     const t = run.time, step = Math.min(0.1, Math.max(0, t - this.last)), over = run.end ? t - run.doneAt : -1, boom = run.end === 'boom', out = boom && over > CUT;
     this.last = t;
     // The end of the ship is a picture of its own.
-    this.room.visible = !out; this.end.group.visible = out;
+    this.hide(out); this.end.group.visible = out;
     const blast = boom ? smooth(0.55, 0.78, over) * (1 - smooth(CUT, CUT + 0.28, over)) : 0;
     this.veil.value = blast; this.white.visible = blast > 0;
     for (const c of [this.camera, this.monitorCamera]) { const far = out ? 4000 : 190; if (c.far !== far) { c.far = far; c.updateProjectionMatrix(); } }
@@ -161,7 +169,7 @@ export class Armory {
     const leaves = run.end && !boom, shut = leaves ? smooth(0.75, 1.35, over) : 0, folded = leaves ? smooth(1.35, 2.35, over) : 0, fall = leaves ? Math.max(0, over - 2.95) : 0;
     const back = leaves ? smooth(0.55, 1.75, over) : still ? 0 : 1 - smooth(0.25, OPENS - 0.15, t);
     this.bomb.pose(shut, folded); this.bomb.lit.value = run.end === 'armed' ? smooth(0.1, 0.9, over) * (still ? 1 : 0.92 + 0.08 * Math.sin(t * 7)) : 0;
-    this.whole.position.y = -30 * fall * fall; this.whole.visible = fall < 1.1; this.whole.rotation.y = 0;
+    this.whole.position.y = -30 * fall * fall; this.whole.rotation.y = 0; // far below by then, and it stays there: its lights belong to the room
     this.lids.forEach((l, i) => { l.position.x = (i ? 1 : -1) * 6.8 * (leaves ? smooth(2.3, 2.85, over) * (1 - smooth(3.8, 4.4, over)) : 0); });
     this.reactor.update(run, dt, still);
 
@@ -200,7 +208,7 @@ export class Armory {
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(run: CoreRun): void {
     this.reactor.showEverything(run);
-    this.end.group.visible = this.white.visible = this.room.visible = true;
+    this.hide(false); this.end.group.visible = this.white.visible = true;
     this.end.update(3, this.camera, true); this.end.group.traverse((o) => { o.visible = true; o.frustumCulled = false; });
     this.white.position.set(0, 0, 5);
   }

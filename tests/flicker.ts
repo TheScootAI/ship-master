@@ -65,7 +65,7 @@ w.visit = async (ids: string[]) => {
     let steps = 0;
     for (; steps < 400; steps++) {
       now = `${id}, while ${places} is built (${[...S().standing.keys()]})`;
-      const did = stage.ahead(places as never, false), p = await draw(), [most, mean] = far(was, p);
+      const did = stage.ahead(places as never), p = await draw(), [most, mean] = far(was, p);
       if (mean > calm * 2 + 0.6) found.push(`${now} step ${steps}: ${mean} on average, ${most} at most, usually ${calm}`);
       worst = Math.max(worst, mean); was = p; await chip();
       if (!did) break;

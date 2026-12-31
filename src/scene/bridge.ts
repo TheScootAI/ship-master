@@ -82,6 +82,8 @@ export class BridgeScene {
 
   get zoomedIn(): boolean { return this.near === 1; }
   get zooming(): boolean { return this.near > 0 && this.near < 1; }
+  /** At the console, and not on the way to or from anything. */
+  get seated(): boolean { return this.near === 0; }
 
   /** The planet outside, by its biome. */
   biome: string | null = null;

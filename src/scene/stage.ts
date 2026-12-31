@@ -205,29 +205,25 @@ export class Stage {
     return true;
   }
 
-  /** The place that is being built before anybody asks for it, whether everything is in it yet, and whether what is left needs the page. */
-  private early: { place: Exclude<Place, 'drop' | 'lift'>; filled: boolean; last: boolean; steps: Iterator<'page' | void> } | null = null;
+  /** The place that is being built before anybody asks for it, and whether everything is in it yet. */
+  private early: { place: Exclude<Place, 'drop' | 'lift'>; filled: boolean; steps: Iterator<void> } | null = null;
   /**
    * Builds the first of these places that is not there yet, a little on every call: the game knows what comes next, so its place can be
    * ready by the time somebody asks for it. Only for the next place you go to, never for all of them: a phone cannot hold that.
-   * With `seated` the bridge is on the page, and it may have drawn over that, so draw the bridge again right after. Without it a mini-game
-   * is, which has been decided, and then all is done that leaves the page and that mini-game alone. Says yes when it did something.
+   * Only from your seat: the first step makes the whole room at once, which takes a tenth of a second or more, and no mini-game may stop for that.
+   * It may have drawn over the page, so draw the bridge again right after. Says yes when it did something.
    */
-  ahead(places: Place[], seated = true): boolean {
-    const place = places.find((p) => !this.built.has(p)), was = this.place;
+  ahead(places: Place[]): boolean {
+    const place = places.find((p) => !this.built.has(p));
     if (this.waiting || !place || place === 'drop' || place === 'lift') return false;
-    if (!seated && spotOf(place) === was) return false; // it is the same ground, and they are still on it
-    if (this.early?.place !== place) this.early = { place, filled: false, last: false, steps: this.bit(place) };
-    if (!seated && this.early.last) return false;
-    const { done, value } = this.early.steps.next();
-    if (done) this.early = null; else if (value) this.early.last = true;
-    if (!seated) this.place = was;
+    if (this.early?.place !== place) this.early = { place, filled: false, steps: this.bit(place) };
+    if (this.early.steps.next().done) this.early = null;
     this.wait();
     return true;
   }
   /** Whether all of these places have been built. */
   stands(places: Place[]): boolean { return places.every((p) => this.built.has(p)); }
-  private *bit(place: Exclude<Place, 'drop' | 'lift'>): Generator<'page' | void> {
+  private *bit(place: Exclude<Place, 'drop' | 'lift'>): Generator<void> {
     if (place !== 'heat' && place !== 'daylight') { this.at(place); yield; } // the shapes first
     if (place === 'race') yield* this.race.pieces;
     this.fill(place);
@@ -236,7 +232,7 @@ export class Stage {
     const { field } = this, frank = place === 'frank' ? this.frank : null, sights: [T.Scene, T.Camera, T.RenderTarget][] = frank ? [[frank.skies.scene, frank.skies.camera, frank.picture], [frank.cabin.scene, frank.cabin.camera, frank.picture], [frank.caller.scene, frank.caller.camera, frank.picture]]
       : ((at) => [[at.scene, at.camera, this.passes.get(at.scene)!.renderTarget]] as [T.Scene, T.Camera, T.RenderTarget][])(place === 'heat' || place === 'daylight' ? field : this[place] as Bay);
     for (const sight of sights) yield* this.pieces(...sight, 6);
-    yield 'page';
+    yield;
     this.finish(place);
   }
 
@@ -276,9 +272,9 @@ export class Stage {
   }
 
   /** Draws with nothing left out, so that what is out of sight gets built too. */
-  private whole(draw: () => void): void {
+  private whole(draw: () => void, scenes: T.Scene[] = this.place === 'race' ? [this.race.scene] : [this.room.scene, this.rear.scene]): void {
     const all: T.Object3D[] = [];
-    for (const scene of this.place === 'race' ? [this.race.scene] : [this.room.scene, this.rear.scene]) scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; all.push(o); } });
+    for (const scene of scenes) scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; all.push(o); } });
     draw();
     for (const o of all) o.frustumCulled = true;
   }
@@ -474,8 +470,8 @@ export class Stage {
       return;
     }
     if (place === 'frank') { this.turnTo(this.viewOf('frank')); this.frank.resize(this.size.w, this.size.h, this.size.ratio); this.frank.draw(this.renderer); }
-    this.drawFeed();
-    this.show(this.view);
+    const draw = () => { this.drawFeed(); this.show(this.view); };
+    if (place === 'frank') draw(); else this.whole(draw, [this[this.place as Exclude<Room, 'frank'>].scene]); // what lies further on, like the end of the hall, needs its shaders just as much
     if (place === 'range' || place === 'workshop') this[place].hide();
   }
 
@@ -734,6 +730,8 @@ export class Stage {
     if (this.waiting) return trip.state;
     if (trip.state === 'new') {
       if (!dark) return 'new';
+      const home = this.homeFor(run); // whoever called Frank in a hurry waits here a little longer, instead of seeing him dock in jerks
+      if (!home.shaped && this.more(home, false)) return 'new';
       const { docking, view } = this.openBerth();
       this.room.zoom(false, 9, false, this.feedMap);
       docking.biome = this.room.biome; docking.resize(this.size.w, this.size.h); docking.showEverything();
@@ -759,10 +757,10 @@ export class Stage {
   }
 
   /** What has been built so far for a squad to come home: `any` while the next piece can be made at any time, `behind` when it needs the bridge turned around. */
-  private home: { who: string; steps: Iterator<'behind' | void>; next: 'any' | 'behind' | 'done' } | null = null;
+  private home: { who: string; steps: Iterator<'behind' | void>; next: 'any' | 'behind' | 'done'; /** The hangar and the squad stand, and only shaders are left: small steps. */ shaped: boolean } | null = null;
   private homeFor(run: LiftRun, ms = 6): NonNullable<Stage['home']> {
     const who = `${run.squad}/${run.fresh}`; // somebody else on board has to be made first
-    return this.home?.who === who ? this.home : (this.home = { who, steps: this.assemble(run, ms), next: 'any' });
+    return this.home?.who === who ? this.home : (this.home = { who, steps: this.assemble(run, ms), next: 'any', shaped: false });
   }
   /** Makes one more piece of it. Says no when there is nothing left to do, or nothing that can be done with the bridge on the page. */
   private more(home: NonNullable<Stage['home']>, seated: boolean): boolean {
@@ -776,7 +774,8 @@ export class Stage {
    * from your seat while you call him, and the rest while they get on board. Says yes when it did something. It leaves the page alone.
    */
   homeAhead(run: LiftRun): boolean {
-    if (this.waiting || !this.more(this.homeFor(run), !this.room.zoomedIn)) return false;
+    const home = this.homeFor(run);
+    if (this.waiting || (this.room.zoomedIn && !home.shaped) || !this.more(home, !this.room.zoomedIn)) return false; // making the hangar itself stops the picture for a moment, so not while they get on board
     this.wait();
     return true;
   }
@@ -798,6 +797,7 @@ export class Stage {
     this.built.add('lift');
     lift.resize(this.size.w, this.size.h);
     for (let i = 0; i < run.squad.length; i++) { lift.enlist(run, i); yield; }
+    this.home!.shaped = true;
     lift.update(run, 0, true); lift.showEverything();
     yield* this.pieces(lift.scene, lift.camera, this.passes.get(lift.scene)!.renderTarget, ms);
     lift.update(run, 0, true);

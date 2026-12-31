@@ -226,7 +226,7 @@ export class Bay {
     // Swings back a little on the way, so the nose clears the tray.
     this.pod.position.set(away.x, away.y - tip * 0.2 + 2.6 * tip * (1 - tip), AXIS - tip * 1.1 - deep);
     const lit = smoothly(0.3, 0.4, gone) * smoothly(1.4, 1.2, leaving); // out of sight before the pit shuts
-    this.flame.visible = this.fire.visible = lit > 0;
+    this.flame.visible = lit > 0; // but never the light: with one more or one less, every shader in the room is made anew, and the picture stops for that
     this.blown.value = Math.max(0, gone - 0.32);
     this.smoke.visible = this.blown.value > 0;
     const turned = this.pod.rotation.x, nozzle = LONG + 1.4; // it burns in the mouth of the engine, also while the pod is still tipping
@@ -271,7 +271,7 @@ export class Bay {
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
-    this.flame.visible = this.fire.visible = this.smoke.visible = true;
+    this.flame.visible = this.smoke.visible = true;
     this.flame.scale.setScalar(1);
     for (const s of this.sparks) s.mesh.visible = true;
     for (const list of this.spares.values()) for (const g of list) if (!g.parent) this.scene.add(g); // the next run takes them off again
