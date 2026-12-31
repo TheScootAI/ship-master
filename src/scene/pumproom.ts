@@ -312,12 +312,13 @@ export class PumpRoom {
 
   private poseMopper(run: PumpRun, t: number, step: number, still: boolean): void {
     const { body, person: p, face } = this.mopper, s = still ? 1 : t, wants = run.puddle > 0.001 && run.here < 0 ? 1 : 0; this.mopping += (wants - this.mopping) * Math.min(1, step * 6);
-    const k = this.mopping, swing = Math.sin(s * 7.5); body.position.set(0.92 - 0.1 * k, 0, 0.1 + 0.42 * k); body.rotation.set(0, Math.PI + 0.35 + 0.75 * k, 0);
-    const m = this.mop; m.position.set(0.72 - (0.2 + 0.2 * swing) * k, 0, 0.4 + (0.4 + 0.06 * Math.cos(s * 7.5)) * k); const lean = 0.5 * k; m.rotation.set(-0.1 * k, 0, -lean + 0.12 * swing * k); const drops = run.burnt === 'floor' ? smooth(0, 0.45, run.here - ASH - FALLS - 0.1) ** 2 : 0; m.rotation.x += 1.5 * drops; m.position.y += 0.03 * drops; m.updateMatrixWorld(true);
-    if (this.sooty) { this.stunned(this.mopper, s, 1); return; }
-    if (run.doneAt < Infinity && t > run.doneAt + 0.35 && k < 0.3) { this.wince(this.mopper, run, s, 1); body.updateMatrixWorld(true); if (!drops) p.touch(0, m.localToWorld(new T.Vector3(0, 1.0, 0)), 1); return; }
-    p.attend(s, 0, 0.15 * k); if (k > 0.4) p.bow(-0.22, 0.2 * swing); p.head.rotation.set(k > 0.4 ? -0.1 : 0.04, k > 0.4 ? 0 : 0.5 * smooth(-0.2, 0.6, Math.sin(s * 0.9)), 0); body.updateMatrixWorld(true);
-    p.touch(1, m.localToWorld(new T.Vector3(0, 1.28, 0)), 1); p.touch(0, m.localToWorld(new T.Vector3(0, 0.98, 0)), 1);
+    const k = this.mopping, swing = Math.sin(s * 7.5); body.position.set(0.92 - 0.06 * k, 0, 0.1 + 0.34 * k); body.rotation.set(0, Math.PI - 0.25 + 0.1 * k, 0);
+    const m = this.mop; m.position.set(0.825 - (0.325 + 0.17 * swing) * k, 0, 0.375 + (0.505 + 0.06 * Math.cos(s * 7.5)) * k); const hands = 0.71 - 0.02 * swing; m.rotation.set(-0.07 * k, 0, -Math.atan((hands - m.position.x) / 1.12) * k); const drops = run.burnt === 'floor' ? smooth(0, 0.45, run.here - ASH - FALLS - 0.1) ** 2 : 0; m.rotation.x += 1.5 * drops; m.position.y += 0.03 * drops; m.updateMatrixWorld(true);
+    // The broom turns about his hands, so that it never swings into him.
+    const holds = (i: number, y: number) => { body.updateMatrixWorld(true); p.clasp(i, m.localToWorld(new T.Vector3(0, y, 0)), new T.Vector3(0, 1, 0).transformDirection(m.matrixWorld), i ? 1.2 : 0.6); };
+    if (this.sooty) { this.stunned(this.mopper, s, 1); holds(1, 1.24); holds(0, 1.06); return; }
+    if (run.doneAt < Infinity && t > run.doneAt + 0.35 && k < 0.3) { this.wince(this.mopper, run, s, 1); if (!drops) holds(0, 1.06); return; }
+    p.attend(s, 0, 0.15 * k); if (k > 0.4) p.bow(-0.22, 0.2 * swing); p.head.rotation.set(k > 0.4 ? -0.1 : 0.04, k > 0.4 ? 0 : 0.5 * smooth(-0.2, 0.6, Math.sin(s * 0.9)), 0); holds(1, 1.24); holds(0, 1.02);
     face.set(0.1 + 0.25 * k, k > 0.4 ? 0.7 : 0.1); face.look(k > 0.4 ? 0.2 : 0, k > 0.4 ? -0.5 : 0);
   }
 
@@ -327,7 +328,7 @@ export class PumpRoom {
     if (hop) { p.panic(s * 13 + i); face.set(0.9, 1); return; }
     if (fear > 0.15) { p.flinch(0.45 * (1 - fear), s); face.set(0.15, 1, 1); return; }
     if (tap > FALLS) { p.attend(s, 0, 0); p.bow(-0.1, 0); face.set(0.5, 0.4); face.look(0, 0); return; }
-    p.salute(); face.set(0.03, 0.55); face.look(i ? -0.5 : 0.5, 0.1);
+    p.salute(); if (i) p.head.rotation.y = -0.4; face.set(0.03, 0.55); face.look(i ? -0.5 : 0.5, 0.1);
   }
   private stunned(o: One, s: number, i: number): void { const { person: p, face } = o; p.stand(); p.head.rotation.set(0.02, 0.15 * Math.sin(s * 0.7 + i), 0); face.set(0.25, 1, 0); face.look(0, 0); }
 

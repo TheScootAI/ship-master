@@ -66,7 +66,7 @@ export function FrankView({ game, cutaway, paused, onPause }: Props) {
       if (on !== run && on) helped = false;
       if (on) run = on; else finger.current = null;
       const rush = on?.phase === 'rush', down = on?.phase === 'land' ? on.time - on.since : 0;
-      pelican(!!on && !p, on ? (rush ? 2.2 : on.flying ? 0.5 + Math.abs(on.vx) / 14 : 0.05) : 0, down > 1.4 ? down - 0.8 : 0);
+      if (!g.ferry) pelican(!!on && !p, on ? (rush ? 2.2 : on.flying ? 0.5 + Math.abs(on.vx) / 14 : 0.05) : 0, down > 1.4 ? down - 0.8 : 0);
       shown = Math.max(0, Math.min(1, shown + dt * (on && (still || on.time > 0.7) ? 4 : -6)));
       el.style.opacity = String(shown);
       el.style.visibility = shown > 0 ? 'visible' : 'hidden';

@@ -728,8 +728,8 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   await page.waitForSelector('.sheet.codes');
   await page.screenshot({ path: `${shots}codes-${w}x${h}.png` });
   const rows = await page.evaluate(() => [...document.querySelectorAll('[data-play]')].map((b) => b.dataset.play));
-  assert.deepEqual(rows, [...data.map((s) => s.id).filter((id) => STRIKES.includes(id)), 'frank', 'lift']);
-  assert.equal(await page.locator('.shelf li').count(), data.length + 2);
+  assert.deepEqual(rows, [...data.map((s) => s.id).filter((id) => STRIKES.includes(id)), 'frank', 'ferry', 'lift']);
+  assert.equal(await page.locator('.shelf li').count(), data.length + 3);
   const bad = await page.evaluate(() => { const go = document.querySelector('.go').getBoundingClientRect(), list = document.querySelector('.shelf'); return [go.bottom > innerHeight && 'the way out is off the screen', list.scrollWidth > list.clientWidth && 'the list is too wide', list.clientHeight < innerHeight * 0.4 && 'the list is too short', [...document.querySelectorAll('.shelf li > *')].some((r) => r.getBoundingClientRect().height < 44) && 'a row is too small for a thumb'].filter(Boolean); });
   assert.deepEqual(bad, []);
   for (let i = 0, was = -1; i < 20 && (await top()) !== was; i++) { was = await top(); await flick(-h * 0.35); }
@@ -3097,6 +3097,58 @@ for (const [w, h, slips] of [[390, 763, 1240], [320, 568, 300]].filter(([w]) => 
   assert.deepEqual(page.errors, []);
   console.log(`ok  fine ${w}x${h}: ${pay.killed} hit, ${pay.total} on the slip, ${await kept()} left of ${slips}`);
   await page.context().close();
+}
+
+// 3j2. The new extraction: real fingers send the troopers aboard, a drag flies, a hold over the circle drops them, and the squad gets in.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ferry') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}ferry-${w}x${h}`;
+  await page.play('ferry'); if (w > 350) { await page.waitForSelector('.console:not(.away)'); await page.fetch(); } else await page.evaluate(() => window.shift.pickup && (window.shift.pickup = null, window.shift.practiceFerry()));
+  await page.waitForFunction(() => window.ferries?.ferry, null, { timeout: 60000 });
+  // The test hands out the time, and flies the parts between. tests/ferry.test.ts covers the rules.
+  await page.evaluate(() => {
+    const { ferry: f } = window.ferries, step = f.step.bind(f); let ticks = 0, until = null;
+    const when = { open: () => f.open, next: () => f.time > window.from + 0.5, shut: () => f.phase === 'shut' && f.q > 1.5, fly: () => f.phase === 'fly' && f.q > 0.9, danger: () => f.danger, hover: () => f.phase === 'hover' && f.q > 0.6, half: () => f.dropped >= 3, second: () => f.leg === 1 && f.phase === 'fly' && f.q > 3, home: () => f.leg === 2 && f.phase === 'fly' && f.q > 5, land: () => f.phase === 'land' && f.q > 3.6, told: () => f.phase === 'land' && f.q > 7.4, gone: () => f.over };
+    const bad = (x, y) => f.rocks.some((r) => r.at > f.time && r.at < f.time + 1.7 && (r.kind === 'spire' ? Math.abs(r.x - x) < r.half + 5.7 : y + 2.7 > r.low && y - 2.7 < r.high)) || f.flak.some((b) => b.at > f.time && Math.hypot((b.x - x) * 0.8, b.y - y) < f.rules.blast + 1);
+    const steer = () => { // the same hand as tests/copilot.ts
+      if (!window.help) return;
+      if (f.phase === 'hover') return f.steer(-f.vx * 0.1, f.y);
+      if (f.phase !== 'fly' || f.arriving || !bad(f.hand.x, f.hand.y)) return;
+      let best = Infinity, to = f.hand; for (let x = -17; x <= 17; x++) for (let y = 6; y <= 24; y += 1.5) { const far = Math.abs(x - f.x) + 1.3 * Math.abs(y - f.y); if (far < best && !bad(x, y)) { best = far; to = { x, y }; } }
+      f.steer(to.x, to.y);
+    };
+    f.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 40 && !until?.(); n++, ticks--) { steer(); seen.push(...step()); } if (until?.()) ticks = 0; return seen; };
+    window.go = (what) => { window.from = f.time; until = when[what]; ticks = 1e9; }; window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const state = () => page.evaluate(() => { const { ferry: f } = window.ferries; return { phase: f.phase, sent: f.sent, inside: f.inside, dropped: f.dropped, hand: { ...f.hand }, hint: document.querySelector('.ferrying .advice').textContent }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
+  await go('open'); await go('next'); await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.ferrying')).opacity === '1', null, { timeout: 60000 });
+  let s = await state(); assert.match(s.hint, /Tap the troopers/);
+  const seen = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.ferrying ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), { room, ferry } = window.ferries, heads = ferry.troopers.map((_, i) => room.toHead(i)), sos = box('.stops .us');
+    return { heads, bad: [low.bottom > innerHeight && 'the way is off the screen', low.height > 130 && 'too tall below', box('.top button').right > innerWidth && 'pause off the screen', sos.right > box('.aboard').left && 'the way runs into the seats', box('.advice').width > innerWidth && 'words too wide', document.documentElement.scrollWidth > innerWidth && 'the page scrolls sideways',
+      ...heads.map((p, i) => (p.x < 14 || p.x > innerWidth - 14 || p.y < top.bottom || p.y > low.top) && `trooper ${i} is off the screen`)].filter(Boolean) };
+  });
+  assert.deepEqual(seen.bad, []); await shot('start');
+  const up2 = await page.evaluate(() => [8, 11, 9].filter((i) => !window.ferries.ferry.troopers[i].asleep).slice(0, 2)); // whoever sleeps needs a tap to wake up first
+  for (const i of up2) { const { x, y } = seen.heads[i]; await page.touch('touchStart', [[x, y + 14]]); await page.touch('touchEnd', []); await frames(); }
+  s = await state(); assert.equal(s.sent, 2, 'a tap on a trooper sends that trooper'); await go('next'); await shot('board');
+  await page.keyboard.press('Enter'); await frames(); assert.equal((await state()).sent, 3);
+  for (let n = 0; n < 30 && (await state()).sent < 12; n++) { // over all of them with one finger, and again for whoever slept
+    const now = await page.evaluate(() => { const { room, ferry } = window.ferries; return ferry.troopers.map((p, i) => p.sentAt === Infinity && room.toHead(i)).filter(Boolean); });
+    if (now.length) { await page.touch('touchStart', [[now[0].x, now[0].y + 12]]); for (const p of now.slice(1)) await page.touch('touchMove', [[p.x, p.y + 12]]); await page.touch('touchEnd', []); } await go('next');
+  }
+  assert.equal((await state()).sent, 12); await go('shut'); await shot('shut');
+  await go('fly'); s = await state(); assert.match(s.hint, /Drag to fly/); assert.equal(s.inside, 12);
+  await page.touch('touchStart', [[w / 2, h * 0.7]]); await page.touch('touchMove', [[w / 2 + 40, h * 0.7]]); await frames(); const right = await state(); assert.ok(right.hand.x > s.hand.x + 3, 'a drag to the right flies right');
+  await page.touch('touchMove', [[w / 2 + 40, h * 0.7 + 40]]); await frames(); const low = await state(); assert.ok(low.hand.y < right.hand.y - 2, 'a drag down flies lower'); await page.touch('touchEnd', []);
+  await shot('fly'); await go('danger'); await shot('danger');
+  await page.evaluate(() => { window.help = true; }); await go('hover'); await shot('hover'); assert.match((await state()).hint, /circle/); await go('half'); await shot('drop');
+  await go('second'); await shot('second'); await go('home'); await shot('home'); await go('land'); await shot('land'); await go('told'); await page.waitForSelector('.ferrying .verdict'); await shot('end');
+  const verdict = await page.locator('.ferrying .verdict').innerText(); assert.match(verdict, /super samples secured/); assert.match(verdict, /Also on board: 4 Helldivers/);
+  await page.evaluate(() => window.go('gone')); await page.locator('.last-run').waitFor({ timeout: 60000 }); const said = await page.locator('.last-run').innerText(); assert.match(said, /of 12 troopers/);
+  assert.deepEqual(page.errors, []); console.log(`ok  ferry ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`); await page.context().close();
 }
 
 // 3j. Frank's flight: a thumb down makes him fly, a drag steers around the mountain, and lifted he goes back to his list.

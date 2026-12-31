@@ -12,8 +12,8 @@ await Promise.all([0, 1, 2, 3].map(async (w) => { for (let k = w; k < ids.length
   await page.goto('http://localhost:4602/tests/frame.html?ratio=1'); await page.waitForFunction(() => window.ready); await page.evaluate(() => window.begin());
   const out = await page.evaluate(async (id) => {
     const { Game } = await import('/src/game/game.ts'), s = window.stage, r = s.renderer, chip = async () => { do await new Promise((z) => setTimeout(z, 1)); while (s.waiting); };
-    const g = new Game('standard', 7); if (id === 'frank') g.practiceFrank(); else g.practice(id);
-    const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'sew', 'spear', 'pump', 'feed', 'zero', 'stow', 'frank', 'lift'], job = () => { for (const k of jobs) if (g[k]) return g[k]; return null; };
+    const g = new Game('standard', 7); if (id === 'frank') g.practiceFrank(); else if (id === 'ferry') g.practiceFerry(); else g.practice(id);
+    const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'sew', 'spear', 'pump', 'feed', 'zero', 'stow', 'frank', 'ferry', 'lift'], job = () => { for (const k of jobs) if (g[k]) return g[k]; return null; };
     for (let i = 0; i < 400 && !s.prepare(job()); i++) await chip();
     for (let i = 0; i < 40; i++) s.draw(0.1, false, false, job()); await chip();
     const lines = []; let now = []; const was = GPUDevice.prototype.createRenderPipeline; GPUDevice.prototype.createRenderPipeline = function (o) { now.push(o.label); return was.call(this, o); };
@@ -21,7 +21,7 @@ await Promise.all([0, 1, 2, 3].map(async (w) => { for (let k = w; k < ids.length
     let after = 0, decidedAt = null; const t0 = performance.now();
     for (let t = 0; t < 200 && after < 45; t += 1 / 15) {
       for (let k = 0; k < 4; k++) g.advance(1 / 60);
-      const j = job(); if (!j) after++; const dec = j && (j.ended || j.told); if (dec && decidedAt === null) decidedAt = t;
+      const j = job(); if (j?.ready && j.salute) j.salute(); if (!j) after++; const dec = j && (j.ended || j.told); if (dec && decidedAt === null) decidedAt = t;
       const a = performance.now(); s.draw(1 / 15, false, false, j); const js = performance.now() - a;
       { let n = 0; const sc = [...s.standing.values()].filter((x) => x.room.scene).map((x) => { let n = 0; x.room.scene.traverseVisible((o) => { if (o.isLight) n++; }); return n; }).join('/') + '+' + (() => { let n = 0; s.field.scene.traverseVisible((o) => { if (o.isLight) n++; }); return n; })(); if (sc !== window.was_) { if (window.was_) lines.push(`   ${t.toFixed(1)} s lights ${window.was_} -> ${sc}`); window.was_ = sc; } }
       if (now.length && decidedAt === null) { lines.push(`   ${t.toFixed(1)} s playing: ${now.length} made, js ${js.toFixed(0)}`); now = []; } else if (now.length) { const m = seen(); lines.push(`   ${t.toFixed(1)} s ${!j ? 'WAY BACK' : dec ? 'RESULT' : 'playing'} js ${js.toFixed(0)}: ${now.map((l) => { const i = +l.split('_').pop(), o = m.get(i), chain = []; for (let q = o; q; q = q.parent) chain.push(q.name || q.type); return `${l.replace('renderPipeline_', '')}<${chain.slice(0, 4).join('<')}${o?.geometry ? ' ' + o.geometry.type + ':' + (o.geometry.attributes.position?.count ?? 0) : ''}`; }).join('; ')}`); now = []; }

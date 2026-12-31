@@ -37,6 +37,7 @@ await page.locator('[data-codes]').tap();
 for (const id of ids) {
   await page.locator(`[data-play="${id}"]`).evaluate((e) => e.click());
   await page.waitForTimeout(1500);
+  if (id === 'ferry') await page.evaluate(() => { window.shift.pickup = null; window.shift.practiceFerry(); }); // past the code and the call
   await page.waitForFunction(() => !document.querySelector('.opening.on'), null, { polling: 300 });
   await page.waitForTimeout(1500);
   await page.evaluate(() => dispatchEvent(new Event('blur'))); // pause, and out
