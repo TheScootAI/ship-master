@@ -1289,7 +1289,7 @@ for (const trouble of ['thumb', 'thumb-near', 'lost', 'gone', 'away'].filter((t)
     await deaf(); await page.touch('touchStart', [other.at]); await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await page.waitForSelector('.sheet.paused');
     await page.touch('touchEnd', []); await wait(200); await page.evaluate(() => { window.deaf = false; });
-    if (await page.locator('.sheet.paused').count()) await page.locator('.sheet.paused .go').click();
+    assert.equal(await page.locator('.sheet.paused').count(), 1, 'letting go pressed something on the pause'); await page.locator('.sheet.paused .go').click();
     await page.waitForSelector('.sheet.paused', { state: 'detached' }); await wait(400);
   }
   await tap(rest);

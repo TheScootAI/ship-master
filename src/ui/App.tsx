@@ -189,6 +189,9 @@ export function App() {
   /** The first of two taps to leave a mission that has got somewhere. */
   const [sure, setSure] = useState(false);
   useEffect(() => setSure(false), [sheet]);
+  /** A finger came down on this sheet. One that was down in a mini-game when it opened presses nothing by letting go. */
+  const touched = useRef(false);
+  useEffect(() => { touched.current = false; }, [sheet]);
   /** The slip on its way to the others. The total on the screen waits for it. */
   const [slip, setSlip] = useState<Pay | null>(null);
   /** What it changed the total by: a fine takes no more than there is. */
@@ -770,7 +773,8 @@ export function App() {
       <Captions />
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
-        <div className={`sheet ${sheet}${ftl && sheet === 'start' && !opened.current ? ' landing' : ''}`} role="dialog" aria-modal="true" aria-label={held ? 'New version ready' : sheet === 'codes' ? 'Codes' : sheet === 'shop' ? 'Stratagems' : sheet === 'debrief' ? 'Mission done' : 'Ship Master'}>
+        <div className={`sheet ${sheet}${ftl && sheet === 'start' && !opened.current ? ' landing' : ''}`} role="dialog" aria-modal="true" aria-label={held ? 'New version ready' : sheet === 'codes' ? 'Codes' : sheet === 'shop' ? 'Stratagems' : sheet === 'debrief' ? 'Mission done' : 'Ship Master'}
+          onPointerDownCapture={() => { touched.current = true; }} onClickCapture={(e) => { if (e.detail && !touched.current) { e.preventDefault(); e.stopPropagation(); } }}>
           {held ? (
             <div className="card update">
               <div className="title"><h2>New version ready</h2></div>
