@@ -6,7 +6,7 @@ export type FerryEvent = 'ferry-open' | 'ferry-send' | 'ferry-wake' | 'ferry-abo
 /** How far the Pelican can go from the middle, how low and how high, and half of it, in meters. */
 export const VALLEY = { side: 17, low: 6, high: 24 }, HALF = { w: 4.7, h: 1.9 };
 /** Meters a second, on the way. */
-export const FAST = 64;
+export const FAST = 54;
 export const TROOPERS = 12, STOPS = 2;
 /** The hangar: when they listen, and when the clock starts. */
 export const LISTENS = 0.7, CLOCK = 1.8;
@@ -17,11 +17,11 @@ export const ARRIVES = 2.2;
 /** How high it hangs while they jump, and how long one of them is in the air. */
 export const HOVERS = 7.2, FALL = 1.05;
 /** Between two stops it goes back up over the clouds: how high in meters, and the seconds it takes to climb, stay there, and come down. */
-export const SKY = 190, CLIMB = 3, DIVE = 2.8;
+export const SKY = 190, CLIMB = 3.4, DIVE = 3.2;
 const STAYS = [1.9, 1.3], FROM = 0.5; // in the sky before the first dive and before the others, and hanging there before a climb
 const LIFTS = 1.1; // back up, before the thumb counts again
 const SEEN = 3.6; // seconds a rock is in sight before it is there
-const SPEED = { x: 30, y: 19 }, QUICK = 13;
+const SPEED = { x: 25, y: 16 }, QUICK = 9;
 const SHAKEN = 1.1; // after a hit nothing else counts for a moment
 /** At the end, in seconds after it has touched down: the ramp, the samples, the ramp again, and then the squad. */
 export const RAMP = 0.7, SAMPLES = 2.5, SLAM = 3.1, AGAIN = 4.4, HOME = 6, TOLD = 6.4, OVER = 9.4;
@@ -211,7 +211,7 @@ export class FerryRun {
 
   private glide(dt: number, k: number): void {
     for (const a of ['x', 'y'] as const) {
-      const v = a === 'x' ? 'vx' : 'vy', most = SPEED[a], want = clamp((this.hand[a] - this[a]) * 8, -most, most);
+      const v = a === 'x' ? 'vx' : 'vy', most = SPEED[a], want = clamp((this.hand[a] - this[a]) * 6, -most, most);
       this[v] += (want - this[v]) * Math.min(1, dt * k);
       this[a] = a === 'x' ? clamp(this.x + this.vx * dt, -VALLEY.side, VALLEY.side) : clamp(this.y + this.vy * dt, 3, VALLEY.high);
     }
