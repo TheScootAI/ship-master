@@ -26,7 +26,7 @@ export const OPENS = 1.2; // the camera has arrived, and the spear is yours
 export const REAR: Point = { x: 0.2, y: 2 };
 export const READY: Point = { x: -0.4, y: 1.62 };
 /** Where the tip can go. */
-export const REACH = { left: -0.75, right: 1.7, low: -0.6, high: 3.2 };
+export const REACH = { left: -0.75, right: 1.35, low: -0.6, high: 2.7 };
 /** Under this the case takes it out of your hands. */
 export const RIM = 0.62;
 /** How close the tip has to come to go in, and how far the hand has to pull until it comes out. */
@@ -35,7 +35,7 @@ export const CATCHES = 0.36, LETS_GO = 0.52;
 export const ENOUGH = 0.5;
 export const LAYS = 0.26; // seconds from the hand to the foam
 export const NEXT = 0.42; // seconds until the next spear is in the hand
-export const DAZED = 1.35; // seconds after a kick
+export const DAZED = 1.5; // seconds after a kick: up, over, down, and on his feet again
 const GREEDY = 0.9; // how long a full spear can stay in before he feels it
 export const LID = 0.5, SHUTS = 1.0, BLOWS = 1.75;
 const TOLD = 2.3, LEAVES = 2.5, OVER = 5; // seconds after the last one

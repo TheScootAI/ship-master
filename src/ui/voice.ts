@@ -261,11 +261,9 @@ export function comment(e: GameEvent, game: Game): void {
     case 'sew-snap': return say('crew', 'sewsnap', Rank.Alert);
     case 'seam-clean': return game.sew!.each.length === 2 ? say('crew', 'sewgood', Rank.Chatter) : undefined;
     case 'sew-told': return say('ship', game.sew!.each.length < game.sew!.result.total ? 'flagtaped' : 'flagup', Rank.Alert);
-    case 'spear-stuck': return !game.spear!.along && !game.spear!.kicks ? say('crew', 'spearfirst') : undefined;
     case 'stinky-feels': return game.spear!.looks.length === 1 ? say('crew', 'spearfelt', Rank.Alert) : undefined; // after that they know
     case 'stinky-looks': return game.spear!.stuck ? undefined : say('crew', 'spearlooks', Rank.Chatter);
     case 'stinky-kicks': return say('crew', 'spearkick', Rank.Alert);
-    case 'spear-dry': return say('crew', 'speardry', Rank.Chatter);
     case 'stinky-blows': return say('crew', 'speardone', Rank.Alert);
     case 'spears-told': return say('ship', game.spear!.laid.length === CASE ? 'spearsfull' : 'spearshalf');
     case 'tag-friend': { const { oops } = game.seek!; if (!oops) return; return oops.fake && oops.diver ? say('crew', 'seekbox', Rank.Alert) : oops.diver ? say(by(oops.who), 'notabot', Rank.Alert) : say('crew', 'seekours', Rank.Alert); }

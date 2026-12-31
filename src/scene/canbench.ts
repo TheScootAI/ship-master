@@ -15,13 +15,17 @@ import { Bits } from './range';
 // The bench where belts for the machine guns are folded into cans, seen from the front. y is up, x to the right, and the can under the belt stands in the
 // middle. The belt comes down from a reel upstairs. A round lies with its base to whoever looks, so a layer in the can is a row of brass discs.
 
-/** The can: half its inside, where its floor and its rim are, and how deep it is. */
-const CAN = { half: 1.3, floor: 0.5, rim: 1.98, deep: 1.42 };
+/** The can as it is modelled: half its inside, where its floor and its rim are, and how deep it is. */
+const MODEL = { half: 1.3, floor: 0.5, rim: 1.98, deep: 1.42 };
+/** How big it stands on the bench, with all that goes into it: a can for somebody of the crew, not a trunk. */
+const SCALE = 0.66;
+const CAN = { half: MODEL.half * SCALE, floor: MODEL.floor * SCALE, rim: MODEL.rim * SCALE, deep: MODEL.deep * SCALE };
 /** How high a layer is, how thick and how long a round is against the one that is modelled. */
 const SIZES: Record<StowGun, { high: number; thick: number; long: number }> = { machinegun: { high: 0.186, thick: 1, long: 1 }, stalwart: { high: 0.158, thick: 0.77, long: 0.84 }, heavygun: { high: 0.262, thick: 1.4, long: 1.14 } };
+const sized = (gun: StowGun): { high: number; thick: number; long: number } => { const { high, thick, long } = SIZES[gun]; return { high: high * SCALE, thick: thick * SCALE, long: long * SCALE }; };
 const REEL = { x: 0.5, y: 5.12, z: -0.12 };
-const BENDS = 0.3; // how wide the belt turns up to the hand
-const CREW = { size: 3.5, z: -1.55, y: -2.02 };
+const BENDS = 0.3 * SCALE; // how wide the belt turns up to the hand
+const CREW = { size: 4, z: -1.55, y: -2.72 };
 const PITCH = 0.34; // how far down the camera looks
 const AWAY = 5.4; // out of the picture
 const BRASS: Coat = { hex: 0xe0a63c, rough: 0.24, metal: 0.8 }, COPPER: Coat = { hex: 0xc4622c, rough: 0.26, metal: 0.75 }, STEEL: Coat = { hex: 0xaab2b4, rough: 0.28, metal: 0.9 };
@@ -102,7 +106,7 @@ export class CanBench {
 
   /** A can with a window in its front, open at the top, and its lid beside it on a hinge. */
   private makeCan(): { body: T.Group; lid: T.Group } {
-    const body = new T.Group(), lid = new T.Group(), b = new Batch(), l = new Batch(), { half: w, floor, rim, deep } = CAN, h = rim - 0.02, z = deep / 2, side: Coat = { ...OLIVE, hex: 0x4c5236 };
+    const body = new T.Group(), lid = new T.Group(), b = new Batch(), l = new Batch(), { half: w, floor, rim, deep } = MODEL, h = rim - 0.02, z = deep / 2, side: Coat = { ...OLIVE, hex: 0x4c5236 };
     b.add({ hex: 0x14170f, rough: 0.85, metal: 0.15 }, block(0, floor - 0.06, 0, w * 2, 0.06, deep, 0.005), block(0, (h + floor) / 2, -z + 0.01, w * 2, h - floor, 0.03, 0.004));
     b.add(OLIVE, block(0, h / 2 + 0.02, -z - 0.05, w * 2 + 0.2, h - 0.04, 0.08, 0.02), ...[-1, 1].map((s) => block(s * (w + 0.07), h / 2 + 0.02, 0, 0.12, h - 0.04, deep + 0.1, 0.03)));
     b.add(OLIVE, block(0, floor / 2 - 0.01, z + 0.02, w * 2 + 0.26, floor - 0.06, 0.12, 0.025), ...[-1, 1].map((s) => block(s * (w + 0.09), h / 2 + 0.06, z + 0.02, 0.17, h - 0.1, 0.12, 0.025))); b.add(side, block(0, rim - 0.05, z + 0.02, w * 2 + 0.3, 0.1, 0.14, 0.025), ...[-1, 1].map((s) => block(s * (w + 0.08), rim - 0.05, 0, 0.18, 0.1, deep + 0.1, 0.025)), block(0, rim - 0.05, -z - 0.04, w * 2 + 0.3, 0.1, 0.12, 0.025));
@@ -110,7 +114,7 @@ export class CanBench {
     b.add(STEEL, ...[-1, 1].flatMap((s) => [0.4, 1.76].map((y) => bare(new T.CylinderGeometry(0.035, 0.035, 0.03, 8).rotateX(Math.PI / 2)).translate(s * (w + 0.1), y, z + 0.09))), block(w + 0.17, rim - 0.2, 0, 0.05, 0.26, 0.3, 0.015), rod([-w - 0.17, rim + 0.02, -0.55], [-w - 0.17, rim + 0.02, 0.55], 0.04));
     // The lid is drawn shut, and turns around its hinge on the left.
     const o = w + 0.17; l.add(side, block(o, 0.08, 0, w * 2 + 0.3, 0.1, deep + 0.22, 0.035)); l.add(OLIVE, block(o, 0.14, 0, w * 2 - 0.3, 0.06, deep - 0.3, 0.025)); l.add(BLACK, bend([[o - 0.5, 0.16, 0], [o - 0.44, 0.34, 0], [o + 0.44, 0.34, 0], [o + 0.5, 0.16, 0]], 0.05, 8, 30)); l.add(STEEL, block(2 * o + 0.05, -0.02, 0, 0.04, 0.24, 0.26, 0.012)); l.add({ hex: 0x15170f, rough: 0.9 }, block(o, 0.02, 0, w * 2 - 0.1, 0.03, deep - 0.1, 0.005));
-    this.add(b, body); this.add(l, lid); lid.position.set(-w - 0.17, rim, 0); body.add(lid); this.scene.add(body);
+    this.add(b, body); this.add(l, lid); lid.position.set(-w - 0.17, rim, 0); body.add(lid); body.scale.setScalar(SCALE); this.scene.add(body);
     return { body, lid };
   }
 
@@ -129,7 +133,7 @@ export class CanBench {
     this.lettered = true;
     const names = {} as Record<StowGun, T.Group>;
     for (const [gun, [left, right]] of Object.entries({ machinegun: ['MG-43', '175'], stalwart: ['M-105', '250'], heavygun: ['MG-206', '100'] }) as [StowGun, [string, string]][]) {
-      names[gun] = new T.Group(); const a = stencil(left, 0.86, 0.26, '#d8dccf'), n = stencil(right, 0.56, 0.26, '#d8dccf'); a.position.x = -0.42; n.position.x = 0.5; names[gun].add(a, n); names[gun].position.set(0, 0.24, CAN.deep / 2 + 0.082); this.scene.add(names[gun]);
+      names[gun] = new T.Group(); const a = stencil(left, 0.86, 0.26, '#d8dccf'), n = stencil(right, 0.56, 0.26, '#d8dccf'); a.position.x = -0.42; n.position.x = 0.5; names[gun].add(a, n); names[gun].scale.setScalar(SCALE); names[gun].position.set(0, 0.24 * SCALE, (MODEL.deep / 2 + 0.082) * SCALE); this.scene.add(names[gun]);
     }
     this.names = names;
     // Somebody has had to write this down.
@@ -159,8 +163,8 @@ export class CanBench {
   private look(dx: number, dy: number): void { for (const { c, at } of this.spots) { c.position.set(at.x + dx, at.y + dy, at.z); c.updateMatrixWorld(); } }
   /** Where a place is on the page. */
   toPage(x: number, y: number, z: number): Point { const v = new T.Vector3(x, y, z).project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
-  /** Half a can, in page pixels: what a finger is measured with. */
-  get half(): number { return this.toPage(CAN.half, 1.2, 0).x - this.toPage(0, 1.2, 0).x; }
+  /** What a finger is measured with, in page pixels: a bit more than half a can, or a small swipe would run past the wall. */
+  get half(): number { return (this.toPage(CAN.half, 1.2, 0).x - this.toPage(0, 1.2, 0).x) / SCALE; }
   /** Where the belt hangs on the page, so many links over the hand. */
   spot(up: number): Point | null { const i = this.line.findIndex((s) => s.up >= up); if (i < 0) return null; const s = this.line[i]; return this.toPage(s.x, s.y, s.z); }
   /** Where a finger that went from one place to another crossed the belt, in links over the hand, or -1. A tap has to be close to it. */
@@ -212,7 +216,7 @@ export class CanBench {
   /** Where the hand with the belt is. */
   hand = new T.Vector3();
   private poseBelt(run: StowRun, t: number, step: number, shut: number, still: boolean): void {
-    const { rounds: o, line } = this, { belt, now } = run, { high, thick, long } = SIZES[run.gun], pitch = (CAN.half * 2) / belt.per, slide = this.cans[0].body.position.x, fresh = run.phase === 'shut' || run.called > 0;
+    const { rounds: o, line } = this, { belt, now } = run, { high, thick, long } = sized(run.gun), pitch = (CAN.half * 2) / belt.per, slide = this.cans[0].body.position.x, fresh = run.phase === 'shut' || run.called > 0;
     o.count = 0; line.length = 0;
     const layerY = (n: number) => CAN.floor + high * (n + 0.5) + 0.01, across = (n: number, way: 1 | -1) => { const layer = Math.floor(n / belt.per), k = (n - layer * belt.per + 0.5) / belt.per; return { layer, x: way * (layer % 2 ? -1 : 1) * (2 * k - 1) * (CAN.half - pitch * 0.02) }; };
     // What is in the can. While it slides away it takes that along.
@@ -225,8 +229,8 @@ export class CanBench {
     const topY = layerY(Math.min(belt.layers, run.layer)), wayX = run.x * (CAN.half - pitch * 0.5), room = Math.max(0.05, Math.min(BENDS, CAN.half + 0.02 - run.way * wayX)), cutting = run.phase === 'cut' || fresh;
     let x = cutting ? now.way * (belt.layers % 2 ? 1 : -1) * (CAN.half - 0.16) : wayX + run.way * room, y = topY + BENDS + (run.phase === 'twist' ? run.y * 0.62 : 0);
     // After the cut the rest of it comes down to the next can.
-    let from = 0; if (run.phase === 'shut') { const next = smooth(LID + 0.1, NEXT, shut); from = (now.cut?.up ?? 0) + 1.2 * Math.sin(Math.min(1, shut * 5) * Math.PI) * Math.exp(-shut * 3); if (run.can === CANS - 1) from += 34 * next * next; else { from *= 1 - next; y += (layerY(0) + BENDS - y) * next; } } else if (run.called > 0) from = 60;
-    if (run.time < OPENS) { const k = smooth(0.55, 0.95, run.time / OPENS); from = 14 * (1 - k); x = -CAN.half + pitch * 0.5 + 0.05; y = layerY(0) + BENDS; }
+    let from = 0; if (run.phase === 'shut') { const next = smooth(LID + 0.1, NEXT, shut); from = (now.cut?.up ?? 0) + 1.2 * Math.sin(Math.min(1, shut * 5) * Math.PI) * Math.exp(-shut * 3); if (run.can === CANS - 1) from += (34 / SCALE) * next * next; else { from *= 1 - next; y += (layerY(0) + BENDS - y) * next; } } else if (run.called > 0) from = 80;
+    if (run.time < OPENS) { const k = smooth(0.55, 0.95, run.time / OPENS); from = (14 / SCALE) * (1 - k); x = -CAN.half + pitch * 0.5 + 0.05; y = layerY(0) + BENDS; }
     this.hand.set(x, y, 0);
     const since = t - run.flickAt, whip = still ? 0 : 0.34 * Math.exp(-since * 3.2), sway = still ? 0 : 0.025 * Math.sin(t * 2.3);
     this.leans += ((run.phase === 'fold' ? run.x : 0) - this.leans) * Math.min(1, step * 7);
@@ -241,7 +245,7 @@ export class CanBench {
     this.knot += (goal - this.knot) * Math.min(1, step * 14); if (run.phase === 'twist' && t - run.since < step + 0.001) this.knot = 1;
     const knots = run.phase === 'shut' || run.called > 0 ? (run.cans[run.can + 1]?.twists ?? []).map((k) => ({ at: k * belt.per + from, turns: 1, loose: 1 })) : now.twists.map((k, i) => ({ at: (k - run.layer - run.front) * belt.per, turns: i || run.phase !== 'twist' ? 1 : this.knot, loose: i || run.phase !== 'twist' ? 1 : 1 + 0.7 * (1 - Math.min(1, run.turns / run.knot)) }));
     if (run.phase === 'fold' && this.knot > 0.02) knots.unshift({ at: 0, turns: this.knot, loose: 1.6 });
-    const wide = 0.95 / pitch, lift = 0.75 / pitch, pulse = 0.6 + 0.4 * Math.sin(t * 11);
+    const wide = (0.95 * SCALE) / pitch, lift = (0.75 * SCALE) / pitch, pulse = 0.6 + 0.4 * Math.sin(t * 11);
     const arc = cutting || run.time < OPENS ? 0 : (Math.PI / 2) * room / pitch, part = run.laid - Math.floor(run.laid + 1e-6);
     // Along the way in steps, so that the links keep their distance whatever shape it has.
     let u = 0, gone = 0, at = place(0); const end = 1 + 0.75 / tall;
@@ -287,8 +291,8 @@ export class CanBench {
 
   private poseCrew(run: StowRun, t: number, step: number, shut: number, still: boolean): void {
     const { person: p, face, body } = this.crew, { hand } = this, over = run.called, r = run.result, fine = run.cans.every((c) => c.cut);
-    const to = over > 0 ? -0.55 : hand.x * 0.42 - 0.42; body.position.x += (to - body.position.x) * Math.min(1, step * 9); body.position.y = CREW.y;
-    if (over > 0.3) { if (fine && !r.long) { p.cheer(t, 2.7); face.set(0.8, -0.2); } else { p.watch(t, 0, 0); p.head.rotation.y = 0.35 * Math.sin(t * 7); face.set(0.1, 0.8); } return; }
+    const to = over > 0 ? (fine && !r.long ? 0 : -0.55) : hand.x * 0.42 - 0.42; body.position.x += (to - body.position.x) * Math.min(1, step * 9); body.position.y = CREW.y;
+    if (over > 0.3) { if (fine && !r.long) { p.rejoice(still ? 0.26 : t); face.set(0.6, 0.3); } else { p.watch(t, 0, 0); p.head.rotation.y = 0.35 * Math.sin(t * 7); face.set(0.1, 0.8); } return; }
     p.attend(t, 0, 0);
     if (run.time < OPENS) { p.head.rotation.set(-0.05, 0.25 * Math.sin(t * 2), 0); face.set(0.1, -0.2); if (run.time < OPENS * 0.7) return; }
     if (run.phase === 'twist') { const since = t - run.flickAt, k = still ? 0 : Math.exp(-since * 6); body.position.y += 0.1 * k * Math.sin(since * 30); p.head.rotation.set(0.32 + 0.15 * k * Math.sin(since * 32), 0.1 * Math.sin(t * 3), 0.2 * k * Math.sin(since * 26)); face.set(0.25 + 0.6 * k, 0.9, 0.7 * k); }
