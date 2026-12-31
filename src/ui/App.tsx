@@ -263,7 +263,7 @@ export function App() {
 
   useEffect(() => {
     game.onEvent = (e) => {
-      play(e, game.pickup ? (e === 'arrow' ? game.pickup.entered.length : game.pickup.arrived - 1) : e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.cart instanceof HaulRun ? Math.max(0, Math.round(10 - game.cart.count)) : game.core ? (game.core.phase === 'carry' ? game.core.zone : game.core.notches) : game.stink ? (e === 'cap-turn' ? game.stink.turned : game.stink.puffs.length) : game.fluid ? game.fluid.loads.length : game.spin ? (e === 'spin-looser' ? Math.floor(game.spin.loose * 4) : game.spin.down) : game.fold ? (e === 'wing-boing' ? Math.max(...game.fold.wings.map((w) => w.boingAt === game.fold!.time ? w.lost : 0)) : e === 'belt-tick' ? game.fold.grenades : e === 'fold-told' ? +!game.fold.crushed : game.fold.folded) : game.fling ? (e === 'fling' ? game.fling.flights.length : game.fling.down) : game.feed ? (e === 'link-in' || e === 'rounds-in' ? game.feed.streak : e === 'feed-told' ? +(game.feed.loaded < game.feed.total) : game.feed.gear) : game.stow ? (e === 'stow-told' ? +(game.stow.filled < CANS) : e === 'stow-flick' ? game.stow.turns : game.stow.layer) : game.sheet ? (e === 'shell-in' ? game.sheet.shells : e === 'sheet-told' ? +(game.sheet.shells < game.sheet.total) : game.sheet.things.length) : game.cram ? (e === 'grenade-in' ? game.cram.inside(Math.max(0, game.cram.under)) : e === 'cone-clean' ? game.cram.full : e === 'cram-told' ? +(game.cram.full < 6) : 0) : game.flyby ? (e === 'show-told' && game.flyby.morale < 0.5 ? -1 : game.flyby.last?.links ?? 0) : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
+      play(e, game.pickup ? (e === 'arrow' ? game.pickup.entered.length : game.pickup.arrived - 1) : e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.cart instanceof HaulRun ? Math.max(0, Math.round(10 - game.cart.count)) : game.core ? (game.core.phase === 'carry' ? game.core.zone : game.core.notches) : game.stink ? (e === 'cap-turn' ? game.stink.turned : e === 'can-next' ? game.stink.can : game.stink.puffs.length) : game.fluid ? game.fluid.loads.length : game.spin ? (e === 'spin-looser' ? Math.floor(game.spin.loose * 4) : game.spin.down) : game.fold ? (e === 'wing-boing' ? Math.max(...game.fold.wings.map((w) => w.boingAt === game.fold!.time ? w.lost : 0)) : e === 'belt-tick' ? game.fold.grenades : e === 'fold-told' ? +!game.fold.crushed : game.fold.folded) : game.fling ? (e === 'fling' ? game.fling.flights.length : game.fling.down) : game.feed ? (e === 'link-in' || e === 'rounds-in' ? game.feed.streak : e === 'feed-told' ? +(game.feed.loaded < game.feed.total) : game.feed.gear) : game.stow ? (e === 'stow-told' ? +(game.stow.filled < CANS) : e === 'stow-flick' ? game.stow.turns : game.stow.layer) : game.sheet ? (e === 'shell-in' ? game.sheet.shells : e === 'sheet-told' ? +(game.sheet.shells < game.sheet.total) : game.sheet.things.length) : game.cram ? (e === 'grenade-in' ? game.cram.inside(Math.max(0, game.cram.under)) : e === 'cone-clean' ? game.cram.full : e === 'cram-told' ? +(game.cram.full < 6) : 0) : game.flyby ? (e === 'show-told' && game.flyby.morale < 0.5 ? -1 : game.flyby.last?.links ?? 0) : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
       comment(e, game);
       if (!practice.current && (!game.away || e === 'locked-right') && underway(game)) keepShift(game); // a page that dies in a mini-game does not have them ask for the same thing again
       if (e !== 'locked-right' && (e === 'bomb-beep' || e === 'bomb-pat' || e === 'bomb-calm' || e === 'bomb-flee' || e === 'bomb-hit' || e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust' || e === 'hmg-fire' || e === 'cutout-up' || e === 'cutout-paint' || e === 'dizzy' || e === 'spin-looser' || e === 'wing-click' || e === 'wing-in' || e === 'wing-shakes' || e === 'wing-held' || e === 'wing-caught' || e === 'wing-boing' || e === 'belt-tick' || e === 'belt-jams' || e === 'tank-up' || e === 'spring-back' || e === 'fling' || e === 'fling-miss' || e === 'volunteer-on' || e === 'fling-last' || (game.sheet && e !== 'sheet-told' && e !== 'mortar-away') || (game.cram && e !== 'cram-told' && e !== 'missiles-away') || (game.feed && e !== 'feed-told' && e !== 'belt-away') || (game.stow && e !== 'stow-told' && e !== 'guns-away') || QUIET.has(e))) return; // nothing on the screen waits for it. A right pick is never one of these: the mini-game is there by then, and the console has to make room for it
@@ -402,10 +402,9 @@ export function App() {
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
-      if (game.pack) { // hold Enter to crouch, left and right for the latches, down to throw something back
+      if (game.pack) { // hold Enter to crouch, left and right for the latches
         const { pack } = game;
         if (dir === 'left' || dir === 'right') { e.preventDefault(); if (!e.repeat) pack.latch(dir === 'left' ? 0 : 1); }
-        else if (dir === 'down') { e.preventDefault(); if (!e.repeat && pack.loose[0]) pack.toss(pack.loose[0]); }
         else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) pack.press(); }
         else if (e.key === 'Escape') setSheet('paused');
         return;
@@ -456,10 +455,10 @@ export function App() {
         if (dir) { e.preventDefault(); held.add(dir); steer(); } else if (e.key === 'Escape') setSheet('paused');
         return;
       }
-      if (game.stink) { // the arrows pull the hood along, and Enter screws the lid on
+      if (game.stink) { // the arrows pull the hood along, and Enter brings the next canister and screws the lid on
         const { stink } = game;
         if (dir) { e.preventDefault(); held.add(dir); steer(); }
-        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) stink.twist(); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) { stink.twist(); stink.swap(); } }
         else if (e.key === 'Escape') setSheet('paused');
         return;
       }
@@ -741,7 +740,9 @@ export function App() {
         {opening === true && game.away && <OpeningCard id={practice.current ? played.current! : game.frank ? 'frank' : pick!.pickedId} why={game.rearm && usedUp(game.rearm.spent)} />}
       </div>
       {game.lift && (opening === 'dock' || opening === 'night') && <DockView onSkip={() => { if (stage) stage.skip = true; }} />}
-      <div className={`blackout${game.lift && (opening === 'dark' || opening === 'night') ? ' on' : ''}`} aria-hidden="true" />
+      <div className={`blackout${game.lift && (opening === 'dark' || opening === 'night') ? ' on' : ''}`} aria-hidden="true">
+        {game.lift && (opening === 'night' || opening === 'dock') && <Dial art={artOf('frank')} />}
+      </div>
       <Captions />
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
@@ -799,15 +800,20 @@ function DockView({ onSkip }: { onSkip: () => void }) {
   );
 }
 
-/** Shown while the room of a mini-game is being built. Its parts only turn and fade, which phones keep doing while the page itself is busy. */
+/** The loading sign. Its parts only turn and fade, which phones keep doing while the page itself is busy. */
+const Dial = ({ art }: { art?: string }) => (
+  <div className="dial" aria-hidden="true">
+    <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" pathLength="60" /></svg>
+    <svg viewBox="0 0 120 120"><path d="M60 14a46 46 0 0 1 46 46" /><path d="M60 106a46 46 0 0 1-46-46" /></svg>
+    <img src={art} alt="" />
+  </div>
+);
+
+/** Shown while the room of a mini-game is being built. */
 function OpeningCard({ id, why }: { id: string; why?: string | null }) {
   return (
     <>
-      <div className="dial" aria-hidden="true">
-        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" pathLength="60" /></svg>
-        <svg viewBox="0 0 120 120"><path d="M60 14a46 46 0 0 1 46 46" /><path d="M60 106a46 46 0 0 1-46-46" /></svg>
-        <img src={artOf(id)} alt="" />
-      </div>
+      <Dial art={artOf(id)} />
       <b>{nameOf(id)}</b>
       <span>{why || 'Warming up the monitor'}</span>
     </>

@@ -1,3 +1,5 @@
+crew-canfull-0
+crew-canfull-1
 crew-stowfull-0
 crew-stowmiscut-0
 crew-stowstart-0
@@ -5,6 +7,10 @@ crew-stowtight-0
 crew-stowtwist-0
 crew-stowtwist-1
 ship-canned-0
+ship-cansfull-0
+ship-canshalf-0
+ship-cansnone-0
 ship-heavygun-0
 ship-stalwart-0
+ship-sterilizer-0
 ship-uncanned-0

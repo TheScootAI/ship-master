@@ -32,38 +32,17 @@ w.open = async (place: Place) => {
   (stage as unknown as { wait(): void }).wait(); await settle();
   return { place, js: Math.round(js), chip: Math.round(performance.now() - from - js), modules: count.modules - was.modules, pipelines: count.pipelines - was.pipelines, kb: Math.round((count.chars - was.chars) / 1000) };
 };
-/** The same, but bit by bit from the bridge, as during a call. */
-w.ahead = async (place: Place) => {
-  const was = { ...count }, js: number[] = [], chip: number[] = [], from = performance.now();
+/** The squad comes home: how long the page stays dark first, and how long each frame of the docking takes until the chip is done with it. Seen enough after `most` frames. */
+w.home = async (most: number) => {
+  const squad = { squad: ['Axeboy', 'Almo', 'UncleBob', 'Firo-Argent'], deeds: [] }, run = new LiftRun('standard', 2, squad), frames: number[] = [], steps: number[] = [], was = { ...count }, made: number[] = [], from = performance.now(); let dark = 0, before = 0;
   for (;;) {
-    const a = performance.now();
-    if (!stage.ahead([place])) break;
-    const b = performance.now(); await settle(); js.push(b - a); chip.push(performance.now() - b);
-    await new Promise((r) => requestAnimationFrame(r));
-  }
-  const most = (l: number[]) => l.map(Math.round).sort((x, y) => y - x).slice(0, 4).join('/');
-  return { place, steps: js.length, js: most(js), chip: most(chip), all: Math.round(performance.now() - from), pipelines: count.pipelines - was.pipelines };
-};
-/** Frank docks: how long each frame of that takes until the chip is done with it. `ready` builds everything before, as during the call and while they get on board. */
-w.home = async (ready: boolean) => {
-  const squad = { squad: ['Axeboy', 'Almo', 'UncleBob', 'Firo-Argent'], deeds: [] }, run = new LiftRun('standard', 2, squad), before: number[] = [], frames: number[] = [], was = { ...count }, made: number[] = [];
-  if (ready) {
-    const seat = new LiftRun('standard', 1, squad), spot = stage.room as unknown as { near: number };
-    for (const near of [0, 1]) { // in your seat, and with the monitor filling the view
-      spot.near = near;
-      for (;;) { const a = performance.now(); if (!stage.homeAhead(seat)) break; await settle(); before.push(performance.now() - a); }
-    }
-    spot.near = 0;
-  }
-  const early = count.pipelines - was.pipelines, from = performance.now(); let dark = 0;
-  for (;;) {
-    const a = performance.now(), n = count.pipelines, at = stage.bringHome(run, 0.05, false, true);
+    const a = performance.now(), n = count.pipelines, at = stage.bringHome(run, 0.05, false, true), js = performance.now() - a;
     if (at === 'over') break;
-    if (at === 'dock') { if (!dark) dark = a - from; await stageDone(); frames.push(performance.now() - a); made.push(count.pipelines - n); } else await settle();
+    if (at === 'dock') { if (!dark) { dark = a - from; before = n - was.pipelines; } await stageDone(); frames.push(performance.now() - a); made.push(count.pipelines - n); stage.skip = frames.length >= most; } else { if (!dark) steps.push(js); await settle(); }
     await new Promise((r) => requestAnimationFrame(r));
   }
-  const sorted = [...frames].sort((x, y) => y - x).map(Math.round);
-  return { ready, stepsBefore: before.length, longestBefore: Math.round(Math.max(0, ...before)), pipelinesBefore: early, darkBefore: Math.round(dark), frames: frames.length, middle: sorted[sorted.length >> 1], worst: sorted.slice(0, 8).join('/'), over100: sorted.filter((f) => f > sorted[sorted.length >> 1] + 100).length, pipelinesDocking: made.reduce((x, y) => x + y, 0), all: Math.round(performance.now() - from) };
+  const top = (l: number[]) => [...l].sort((x, y) => y - x).map(Math.round), sorted = top(frames);
+  return { dark: Math.round(dark), steps: steps.length, longest: top(steps).slice(0, 4).join('/'), pipelinesBefore: before, frames: frames.length, middle: sorted[sorted.length >> 1], worst: sorted.slice(0, 8).join('/'), over100: sorted.filter((f) => f > sorted[sorted.length >> 1] + 100).length, pipelinesDocking: made.reduce((x, y) => x + y, 0), all: Math.round(performance.now() - from) };
 };
 const stageDone = async () => { const { device } = (stage as unknown as { renderer: { backend: { device?: GPUDevice } } }).renderer.backend; await device?.queue.onSubmittedWorkDone(); await settle(); };
 /** What one finished frame costs the chip, for the bridge, Frank's flight, a few rooms with and without a polished floor, and the ship from outside. */
