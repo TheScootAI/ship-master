@@ -135,26 +135,32 @@ const DIVERS = {
     scoped: ['Ooh, I got one in the next valley! Did you see that?'], crooked: ['I aimed at one bot and hit another. I\'m counting it!'], speargood: ['Ooh, it goes thunk, and then it goes pfff!'],
   },
 };
-/** The way home: `home` asks for the ride, and `beacon` says that the code is good. Up in the hangar nobody says a word. */
+/** The way home: `home` asks for the ride, and `beacon` says that the code is good. On the radio with Frank, who has troopers to drop off first: `loot`, `bribe`, `noises` and `faith`. Up in the hangar nobody says a word. */
 const HOME = {
   axeboy: {
+    loot: ['Frank! We found super samples! Loads of them!', 'We are up to our necks in super samples, Frank!'], bribe: ['Get here fast, and one of them is yours!', 'Skip the scenic route, and I\'ll buy you a drink!'], noises: ['Who is yelling \'For Super Earth\' back there?'], faith: ['They sent a whole ship for us! They love us!'],
     home: ['We are done here! Get us out!'], beacon: ['Code is good! We are at the beacon!'],
   },
   almo: {
+    loot: ['Hi Frank! Um, we picked up some super samples!', 'Frank? The super samples are getting kind of heavy.'], bribe: ['If you hurry, I could, um, lose one in your seat.', 'I don\'t want to say bribe. But I have a sample.'], noises: ['Um, Frank? Do I hear marching?'], faith: ['They came all this way, just for us. I might cry.'],
     beltready: ['Hey, it\'s Almo. Is my grenade launcher ready yet?', 'Almo here. I don\'t want to rush you. Is it ready?'], beltnow: ['How about now?', 'Now? Is it ready now?'],
     beltgood: ['It\'s so beautiful! I\'m never letting go of the trigger!', 'All of them? For me? Everybody stand behind me!'], beltholes: ['Boom, boom, click. Boom, click. Who packed this?'], beltduds: ['Some of these don\'t have a top! They just go pfft!'], beltjunk: ['Did I just shoot a banana?', 'Why is there ketchup on that bot?', 'I think I just hit a bot with a cup of tea.'],
     home: ['All finished down here. Could we get a ride, please?'], beacon: ['The code worked! I think. We are at the beacon.'],
   },
   unclebob: {
+    loot: ['Frank, I got a bucket of super samples down here!', 'These super samples ain\'t gonna carry themselves, Frank!'], bribe: ['Step on it, and there\'s a shiny one in it for you!', 'I\'ll throw in half a sandwich. Mostly half.'], noises: ['Sounds like you got a whole choir back there!'], faith: ['Super Earth never forgets her boys. Brings a tear to my eye.'],
     home: ['Job\'s done, and my knees want to go home.'], beacon: ['Code\'s good. I\'m sittin\' down till y\'all get here.'],
   },
   ballgame: {
+    loot: ['Frank! Super samples! A wicked big pile of \'em!', 'Hey Frank, guess who\'s got super samples!'], bribe: ['Get here quick, and one falls off the truck. You follow me?', 'Two samples, cash, no questions. Just drive!'], noises: ['Frank, you got company up there or what?'], faith: ['A whole Pelican, just for us four. That\'s class.'],
     home: ['That\'s the ball game! Bring us home!'], beacon: ['Code\'s good! We\'re standing on home plate!'],
   },
   firo: {
+    loot: ['We hold super samples. Hurry.', 'Super samples secured. We are ready to leave.'], bribe: ['One is yours. Nobody would ever know.', 'I can be generous. I can also be impatient.'], noises: ['Pelican One. I hear boots.'], faith: ['So they did not leave us. I was wrong about them.'],
     home: ['Objective complete. Sending our code.'], beacon: ['Code accepted. We are at the beacon.'],
   },
   fibi: {
+    loot: ['Frank! We\'ve got super samples, and they\'re gorgeous!', 'G\'day Frank! Pockets full of super samples here!'], bribe: ['Be here in a minute, and I\'ll slip you one!', 'Quick as you can, mate, and the shiny one\'s yours!'], noises: ['Frank, are you having a party without us?'], faith: ['Aw, they really do care about us!'],
     home: ['Done and dusted! Come and get us!'], beacon: ['Code\'s good! We\'re the ones waving!'],
   },
 } satisfies Record<keyof typeof DIVERS, Record<string, string[]>>;
@@ -215,6 +221,16 @@ export const LINES = {
     drophonk: ['Six trumpets! I took out the airbags to fit them.', 'That one\'s an antique! Like me!', 'I borrowed that off a train. The train was fine with it.', 'Every honk, a salute. I cried installing it.', 'Can you hear it now? Super Earth can!', 'The first one was the old horn. Hear the difference?'], // one for each of HORNS
     drophornok: ['Good news! The horn still works!'],
     dropflat: ['Did I just land that on somebody?'],
+    // The same trip with troopers on board. He never quite lies about it.
+    howmany: ['Super samples? How many? Asking for a friend.', 'Samples, you say? What color? Never mind. How many?', 'Super samples? You have my full attention.'],
+    bribed: ['I can\'t take a bribe. Hold on to it until I land.', 'I\'m flying as fast as I can. That was always true.', 'Bribing a pilot is a crime. Make it two.'],
+    itsradio: ['That\'s the radio.', 'That\'s the engine. It\'s very patriotic.', 'Nobody back here. Quiet, nobody!'],
+    soon: ['Coming straight to you! Straight-ish.', 'Almost there! It\'s a big almost.', 'Traffic is terrible. One more red light.'],
+    dearly: ['Yes. For you. How are the samples?', 'Super Earth cares deeply about what you\'re carrying.', 'Sure. If you drop something, drop yourself.'],
+    twostops: ['Twelve troopers, two stops. Nobody tell the divers.', 'I had one job. Now I have three.', 'The divers think they\'re first. That\'s sweet.'],
+    scratch: ['That mountain was not on the map!', 'That was load-bearing!', 'Everybody still in? Count again!'],
+    samplesfirst: ['Samples first! Gently!', 'Mind the samples! Watch their heads!', 'Welcome aboard! I\'m talking to the samples.'],
+    ohright: ['Oh. Right. You can come too.', 'Fine, there\'s room for the divers as well.', 'Wait, they do want you back. For the poster.'],
     // The trip to the squad: on the radio (off, ok), and what he says when the radio is off.
     off: ['Pelican One, inbound. As fast as I can.', 'Pelican One, on my way. Not a second to lose.'],
     ok: ['Two minutes out. Heavy traffic.', 'Flying as fast as democracy allows.', 'Strong headwind up here. Very strong.', 'Almost there. Nearly. Practically.'],
@@ -319,6 +335,11 @@ export const LINES = {
     clean: ['Full to the brim. Just how I like my Liber-tea.', 'No smoking? This is not smoking, this is cigaring.'],
     floor: ['Somebody warmed up the floor for me. Thoughtful.'],
     tanks: ['Now that is a proper light. Carry on!'],
+    hangar: ['No Pelican leaves my hangar bay without democracy in it!', 'An empty Pelican? Not in my hangar bay! Load it with democracy!', 'Frank! That Pelican has room for twelve more patriots!'],
+    loaded: ['Now it has democracy in it!', 'Twelve patriots! That is a balanced breakfast!'], halfloaded: ['That will have to do! Go, go, go!'], asleep: ['Is that man asleep? Wake him with freedom!'],
+  },
+  seaf: { // the troopers of the Super Earth Armed Forces, who get one bus ride each
+    jump: ['For Super Earth!', 'Geronimo!', 'Is this the right stop?', 'I can see my enemy from here!'], early: ['This is not my stop!', 'Too soon!'], ride: ['Are we there yet?'],
   },
   eagle: {
     order: ['Eagle One here. Point me at something ugly.', 'Copy, Ship Master. Engines are already hot!', 'Eagle One! Freedom has wings, and they\'re mine!', 'Democracy called. I\'m on my way!', 'Eagle One, loaded with liberty!'],
@@ -374,4 +395,4 @@ export const LINES = {
 export type Cast = keyof typeof LINES;
 /** Which recordings belong to which diver. */
 export const CAST: Record<string, keyof typeof DIVERS> = { Axeboy: 'axeboy', Almo: 'almo', UncleBob: 'unclebob', Ballgame68: 'ballgame', 'Firo-Argent': 'firo', Fibi: 'fibi' };
-export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Argent', fibi: 'Fibi', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1', frank: 'Pelican-1', gary: 'Gary', brasch: 'General Brasch' };
+export const NAMES: Record<Cast, string> = { axeboy: 'Axeboy', almo: 'Almo', unclebob: 'UncleBob', ballgame: 'Ballgame68', firo: 'Firo-Argent', fibi: 'Fibi', ship: 'Ship', crew: 'Crew', eagle: 'Eagle-1', frank: 'Pelican-1', gary: 'Gary', brasch: 'General Brasch', seaf: 'SEAF trooper' };

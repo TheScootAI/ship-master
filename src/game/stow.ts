@@ -26,7 +26,7 @@ export const FLICK = 0.36;
 export const LID = 0.62, NEXT = 1.35;
 const TIRED = 0.45, TUG = 1.2; // a finger may still be on its way sideways this long after a twist turns up, and pulling this far makes it worse
 const LEAVES = 2.3, TOLD = 3, OVER = 5.6; // seconds after the last can
-const SWIFT = 0.5; // whoever has this much of the time left is as quick as it gets
+const SWIFT = 0.25; // whoever has this much of the time left is as quick as it gets
 
 /** A cut: when, how many links over the can, and how many links too long (or, below 0, too short) that was. */
 export interface Cut { at: number; up: number; off: number }
@@ -114,6 +114,8 @@ export class StowRun {
   private wayOf(layer: number): number { return this.now.way * (layer % 2 ? -1 : 1); }
   /** Links in the can under the belt. */
   get laid(): number { return (this.layer + this.front) * this.belt.per + this.crept; }
+  /** How many twists have come by so far. */
+  knots = 0;
   /** How many links over the hand the mark is. */
   get mark(): number { return this.belt.layers * this.belt.per + this.now.mark - this.laid; }
   /** How many links over the hand the next twist is, or Infinity. */
@@ -221,7 +223,7 @@ export class StowRun {
     const lays = Math.floor(this.laid / 2); if (lays > this.lays) { this.lays = lays; this.events.push('stow-lay'); }
     if (this.x * way >= knot - 1e-6) {
       this.turns = this.knot = this.rules.turns + belt.turns; this.going = this.high = this.low = this.tug = this.y = 0; this.owed = 0;
-      this.enter('twist'); this.events.push('stow-twist'); return;
+      this.enter('twist'); this.knots++; this.events.push('stow-twist'); return;
     }
     if (this.front < 0.985) return;
     this.x = way; this.front = 0; this.layer++; this.owed = Math.max(0, this.owed - 1);

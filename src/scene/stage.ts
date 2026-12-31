@@ -30,6 +30,7 @@ import { ZeroRun } from '../game/zero';
 import { SewRun } from '../game/sew';
 import { SpearRun } from '../game/spear';
 import { PumpRun } from '../game/pump';
+import { FerryRun } from '../game/ferry';
 import { FeedRun } from '../game/feed';
 import { SeekRun } from '../game/seek';
 import { StowRun } from '../game/stow';
@@ -64,6 +65,7 @@ import { RocketRoom } from './rocketroom';
 import { LongRange } from './longrange';
 import { SewingRoom } from './sewingroom';
 import { PumpRoom } from './pumproom';
+import { Ferry } from './ferry';
 import { Well } from './well';
 import { Depot } from './depot';
 import { Proving } from './proving';
@@ -78,14 +80,14 @@ import { Drop, SHOTS } from './drop';
 import { DOCK, Docking } from './docking';
 
 /** Whichever mini-game is being played. */
-type Job = Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | StinkRun | RaceRun | StashRun | LiftRun | FrankRun | ConfettiRun | FlybyRun | CoreRun | FluidRun | SpinRun | FoldRun | FlingRun | CatchRun | CramRun | ZeroRun | SewRun | SpearRun | PumpRun | FeedRun | SeekRun | StowRun | null;
-export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'den' | 'race' | 'office' | 'stash' | 'airshow' | 'armory' | 'lab' | 'gallery' | 'yard' | 'rotunda' | 'well' | 'magazine' | 'tunnel' | 'sewing' | 'pen' | 'pumproom' | 'depot' | 'gunbench' | 'proving' | 'canbench' | 'lift' | 'frank' | 'space' | 'drop';
+type Job = Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | StinkRun | RaceRun | StashRun | LiftRun | FrankRun | FerryRun | ConfettiRun | FlybyRun | CoreRun | FluidRun | SpinRun | FoldRun | FlingRun | CatchRun | CramRun | ZeroRun | SewRun | SpearRun | PumpRun | FeedRun | SeekRun | StowRun | null;
+export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'den' | 'race' | 'office' | 'stash' | 'airshow' | 'armory' | 'lab' | 'gallery' | 'yard' | 'rotunda' | 'well' | 'magazine' | 'tunnel' | 'sewing' | 'pen' | 'pumproom' | 'depot' | 'gunbench' | 'proving' | 'canbench' | 'lift' | 'frank' | 'ferry' | 'space' | 'drop';
 
 /** Where the mini-game of a stratagem is played, by the name it has in the list. The strikes that are not in here are seen by the heat camera. */
 const WHERE: Record<string, Place[]> = {
   ...Object.fromEntries(['eagle', 'heavy', 'cluster', 'smoke', 'gas', 'rockets', 'strafe', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom'].map((kind) => [kind, ['daylight']])),
   load: ['bay'], cart: ['hall', 'bay'], haul: ['hall', 'bay', 'space'], drill: ['range'], rearm: ['hangar'], wire: ['workshop'], mines: ['silo'], clone: ['vat'], pack: ['packing'], pedal: ['gym'], stink: ['den'], race: ['race'], confetti: ['office'], stash: ['stash'],
-  flyby: ['airshow'], core: ['armory'], fluid: ['lab'], fling: ['gallery'], fold: ['yard'], spin: ['rotunda'], catch: ['well'], cram: ['magazine'], zero: ['tunnel'], crank: ['tunnel'], sew: ['sewing'], spear: ['pen'], pump: ['pumproom'], feed: ['depot'], bullets: ['gunbench'], seek: ['proving'], stow: ['canbench'], frank: ['frank'],
+  flyby: ['airshow'], core: ['armory'], fluid: ['lab'], fling: ['gallery'], fold: ['yard'], spin: ['rotunda'], catch: ['well'], cram: ['magazine'], zero: ['tunnel'], crank: ['tunnel'], sew: ['sewing'], spear: ['pen'], pump: ['pumproom'], feed: ['depot'], bullets: ['gunbench'], seek: ['proving'], stow: ['canbench'], frank: ['frank'], ferry: ['ferry'],
 };
 /** The strikes and the Eagles share one ground. */
 /** How long one piece of the way home takes before the page gets to draw a frame, in ms. */
@@ -126,6 +128,7 @@ const ROOMS = {
   space: [() => new Farewell(), 0.36, 0],
   rotunda: [() => new Rotunda(), 0.34, 1],
   frank: [() => new Cutaway(), 0, 0],
+  ferry: [() => new Ferry(), 0.36, 0],
 } satisfies Record<string, [() => unknown, number, number]>;
 type Rooms = typeof ROOMS;
 type Room = keyof Rooms;
@@ -175,6 +178,7 @@ export class Stage {
   get space(): Farewell { return this.at('space'); }
   get rotunda(): Rotunda { return this.at('rotunda'); }
   get frank(): Cutaway { return this.at('frank'); }
+  get ferry(): Ferry { return this.at('ferry'); }
   private roomView: T.RenderPipeline;
   private fieldView: T.RenderPipeline;
   /** The squad's way down, there only until it has been seen. */
@@ -203,7 +207,7 @@ export class Stage {
   /** The next place to build before this mini-game can be shown, or null when it can. */
   missing(run: NonNullable<Job>): Place | null {
     const needs: Place[] = run instanceof HaulRun ? WHERE.haul : run instanceof CartRun ? WHERE.cart : run instanceof LoadRun ? ['bay'] : run instanceof DrillRun ? ['range'] : run instanceof RearmRun ? ['hangar'] : run instanceof WireRun ? ['workshop'] : run instanceof MinesRun ? ['silo']
-      : run instanceof CloneRun ? ['vat'] : run instanceof PackRun ? ['packing'] : run instanceof PedalRun ? ['gym'] : run instanceof StinkRun ? ['den'] : run instanceof RaceRun ? ['race'] : run instanceof ConfettiRun ? ['office'] : run instanceof StashRun ? ['stash'] : run instanceof FlybyRun ? ['airshow'] : run instanceof CoreRun ? ['armory'] : run instanceof FluidRun ? ['lab'] : run instanceof FlingRun ? ['gallery'] : run instanceof FoldRun ? ['yard'] : run instanceof SpinRun ? ['rotunda'] : run instanceof CatchRun ? ['well'] : run instanceof CramRun ? ['magazine'] : run instanceof ZeroRun ? ['tunnel'] : run instanceof SewRun ? ['sewing'] : run instanceof SpearRun ? ['pen'] : run instanceof PumpRun ? ['pumproom'] : run instanceof FeedRun ? [run.belt === 'maxigun' ? 'gunbench' : 'depot'] : run instanceof SeekRun ? ['proving'] : run instanceof StowRun ? ['canbench'] : run instanceof LiftRun ? ['lift'] : run instanceof FrankRun ? ['frank'] : [run instanceof EagleRun || run instanceof PelicanRun ? 'daylight' : 'heat'];
+      : run instanceof CloneRun ? ['vat'] : run instanceof PackRun ? ['packing'] : run instanceof PedalRun ? ['gym'] : run instanceof StinkRun ? ['den'] : run instanceof RaceRun ? ['race'] : run instanceof ConfettiRun ? ['office'] : run instanceof StashRun ? ['stash'] : run instanceof FlybyRun ? ['airshow'] : run instanceof CoreRun ? ['armory'] : run instanceof FluidRun ? ['lab'] : run instanceof FlingRun ? ['gallery'] : run instanceof FoldRun ? ['yard'] : run instanceof SpinRun ? ['rotunda'] : run instanceof CatchRun ? ['well'] : run instanceof CramRun ? ['magazine'] : run instanceof ZeroRun ? ['tunnel'] : run instanceof SewRun ? ['sewing'] : run instanceof SpearRun ? ['pen'] : run instanceof PumpRun ? ['pumproom'] : run instanceof FeedRun ? [run.belt === 'maxigun' ? 'gunbench' : 'depot'] : run instanceof SeekRun ? ['proving'] : run instanceof StowRun ? ['canbench'] : run instanceof LiftRun ? ['lift'] : run instanceof FrankRun ? ['frank'] : run instanceof FerryRun ? ['ferry'] : [run instanceof EagleRun || run instanceof PelicanRun ? 'daylight' : 'heat'];
     if (run instanceof RaceRun && this.rehearsed !== run) return 'race'; // every race has a course of its own
     return needs.find((p) => !this.built.has(p)) ?? null;
   }
@@ -586,6 +590,11 @@ export class Stage {
       this.sewing.resize(this.size.w, this.size.h);
       this.sewing.update(turn, 0, true);
       this.sewing.showEverything();
+    } else if (place === 'ferry') {
+      const trip = new FerryRun('veteran', 1, '');
+      this.ferry.resize(this.size.w, this.size.h);
+      this.ferry.update(trip, 0, true);
+      this.ferry.showEverything();
     } else if (place === 'pen') {
       const turn = new SpearRun('veteran', 1, '');
       this.pen.resize(this.size.w, this.size.h);
@@ -668,7 +677,7 @@ export class Stage {
     room.zoom(!!run, dt, still, this.feedMap, run instanceof RearmRun || run instanceof LiftRun);
     if (run) {
       const outside = run instanceof HaulRun && run.outside, pod = outside ? null : run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
-      this.place = outside ? 'space' : pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof StinkRun ? 'den' : run instanceof RaceRun ? 'race' : run instanceof ConfettiRun ? 'office' : run instanceof StashRun ? 'stash' : run instanceof FlybyRun ? 'airshow' : run instanceof CoreRun ? 'armory' : run instanceof FluidRun ? 'lab' : run instanceof FlingRun ? 'gallery' : run instanceof FoldRun ? 'yard' : run instanceof SpinRun ? 'rotunda' : run instanceof CatchRun ? 'well' : run instanceof CramRun ? 'magazine' : run instanceof ZeroRun ? 'tunnel' : run instanceof SewRun ? 'sewing' : run instanceof SpearRun ? 'pen' : run instanceof PumpRun ? 'pumproom' : run instanceof FeedRun ? (run.belt === 'maxigun' ? 'gunbench' : 'depot') : run instanceof SeekRun ? 'proving' : run instanceof StowRun ? 'canbench' : run instanceof LiftRun ? 'lift' : run instanceof FrankRun ? 'frank' : 'field';
+      this.place = outside ? 'space' : pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof StinkRun ? 'den' : run instanceof RaceRun ? 'race' : run instanceof ConfettiRun ? 'office' : run instanceof StashRun ? 'stash' : run instanceof FlybyRun ? 'airshow' : run instanceof CoreRun ? 'armory' : run instanceof FluidRun ? 'lab' : run instanceof FlingRun ? 'gallery' : run instanceof FoldRun ? 'yard' : run instanceof SpinRun ? 'rotunda' : run instanceof CatchRun ? 'well' : run instanceof CramRun ? 'magazine' : run instanceof ZeroRun ? 'tunnel' : run instanceof SewRun ? 'sewing' : run instanceof SpearRun ? 'pen' : run instanceof PumpRun ? 'pumproom' : run instanceof FeedRun ? (run.belt === 'maxigun' ? 'gunbench' : 'depot') : run instanceof SeekRun ? 'proving' : run instanceof StowRun ? 'canbench' : run instanceof LiftRun ? 'lift' : run instanceof FrankRun ? 'frank' : run instanceof FerryRun ? 'ferry' : 'field';
       if (outside) { this.space.resize(this.size.w, this.size.h); this.space.update((run as HaulRun).time - (run as HaulRun).doneAt, still); }
       else if (pod) { this.bay.resize(this.size.w, this.size.h, pod); this.bay.update(pod, dt, still); }
       else if (run instanceof CartRun) { this.hall.resize(this.size.w, this.size.h); this.hall.update(run, dt, still); }
@@ -690,6 +699,7 @@ export class Stage {
       else if (run instanceof ZeroRun) { this.tunnel.resize(this.size.w, this.size.h); this.tunnel.update(run, dt, still); }
       else if (run instanceof SewRun) { this.sewing.resize(this.size.w, this.size.h); this.sewing.update(run, dt, still); }
       else if (run instanceof SpearRun) { this.pen.resize(this.size.w, this.size.h); this.pen.update(run, dt, still); }
+      else if (run instanceof FerryRun) { this.ferry.resize(this.size.w, this.size.h); this.ferry.update(run, dt, still); }
       else if (run instanceof PumpRun) { this.pumproom.resize(this.size.w, this.size.h); this.pumproom.update(run, dt, still); }
       else if (run instanceof CramRun) { this.magazine.resize(this.size.w, this.size.h); this.magazine.update(run, dt, still); }
       else if (run instanceof CatchRun) { this.well.resize(this.size.w, this.size.h); this.well.update(run, dt, still); }

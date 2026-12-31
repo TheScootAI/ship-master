@@ -24,6 +24,7 @@ import { zeroed } from './zero';
 import { stitched } from './sew';
 import { dipped } from './spear';
 import { pumped } from './pump';
+import { ferried } from './ferry';
 import { filled } from './feed';
 import { learned } from './seek';
 import { canned } from './stow';
@@ -35,6 +36,7 @@ import { report } from './strikes';
 /** Games that no code calls for. They have their own group at the end of the list. */
 export const BONUS: { id: string; name: string; icon: string; start: (g: Game) => void }[] = [
   { id: 'frank', name: 'Extraction, with Frank', icon: 'extraction.svg', start: (g) => g.practicePickup() },
+  { id: 'ferry', name: 'New extraction, with SEAF troopers', icon: 'extraction.svg', start: (g) => g.practicePickup(true) },
   { id: 'lift', name: 'The squad comes home', icon: 'extraction.svg', start: (g) => g.practiceLift() },
 ];
 
@@ -77,6 +79,7 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastCore) return survived(g.lastCore);
   if (g.lastFlyby) return applauded(g.lastFlyby);
   if (g.lastRearm) return [`${g.lastRearm.loaded} of ${g.lastRearm.total} loads`, `, ${stocked(g.lastRearm)}`];
+  if (g.lastFerry) return ferried(g.lastFerry);
   if (g.lastFlight) return [landing(g.lastFlight).title.replace(/\.$/, ''), ''];
   return null;
 }

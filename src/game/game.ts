@@ -20,6 +20,7 @@ import { EmsRun } from './ems';
 import { FlingRun, type FlingEvent, type FlingResult } from './fling';
 import { FluidRun, type FluidEvent, type FluidResult } from './fluid';
 import { FlybyRun, type FlybyEvent, type FlybyResult } from './flyby';
+import { FerryRun, type FerryEvent, type FerryResult } from './ferry';
 import { FrankRun, type FlightResult, type FrankEvent } from './frank';
 import { GasRun } from './gas';
 import { GatlingRun } from './gatling';
@@ -136,7 +137,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SewEvent | SpearEvent | PumpEvent | FeedEvent | SeekEvent | ZeroEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | FerryEvent | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SewEvent | SpearEvent | PumpEvent | FeedEvent | SeekEvent | ZeroEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -277,6 +278,9 @@ export class Game {
   /** The Pelican on its way to pick the squad up, if any. */
   frank: FrankRun | null = null;
   lastFlight: FlightResult | null = null;
+  /** The way down with twelve troopers on board. Missions don't have it yet: Scott tries it first. */
+  ferry: FerryRun | null = null;
+  lastFerry: FerryResult | null = null;
   /** The squad on its way back up to the hangar, if they are. */
   lift: LiftRun | null = null;
   /** What all of this is for. */
@@ -360,7 +364,7 @@ export class Game {
   }
 
   /** Busy on a monitor, so the console waits. */
-  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.feed ?? this.seek ?? this.zero ?? this.stow ?? this.frank ?? this.lift; }
+  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.feed ?? this.seek ?? this.zero ?? this.stow ?? this.frank ?? this.ferry ?? this.lift; }
   get away(): boolean { return !!this.job; }
 
   /** They want to go home: their code, and then the call to Frank. */
@@ -412,6 +416,7 @@ export class Game {
       else if (this.zero) this.stepZero(this.zero);
       else if (this.stow) this.stepStow(this.stow);
       else if (this.frank) this.stepFrank(this.frank);
+      else if (this.ferry) this.stepFerry(this.ferry);
       else if (this.lift) this.stepLift(this.lift);
       else if (this.mission.flown && !this.mission.home) this.raise(); // also when the page started over in between
       else if (this.pickup) this.stepPickup(this.pickup);
@@ -547,12 +552,12 @@ export class Game {
   }
 
   /** The squad wants to go home. */
-  private askForPickup(practice: boolean): void {
-    this.pickup = new Pickup(this.difficulty, this.rng, this.rng.shuffle([...this.mission.squad])[0], practice);
+  private askForPickup(practice: boolean, ferry = false): void {
+    this.pickup = new Pickup(this.difficulty, this.rng, this.rng.shuffle([...this.mission.squad])[0], practice, ferry);
   }
 
   /** From the Codes screen: the code, the call and the flight. */
-  practicePickup(): void { this.askForPickup(true); this.changed('switch'); }
+  practicePickup(ferry = false): void { this.askForPickup(true, ferry); this.changed('switch'); }
 
   /** The code is in, and you pick up the phone. */
   callFrank(): void { const e = this.pickup?.call(); if (e) this.changed(e); }
@@ -561,7 +566,7 @@ export class Game {
     for (const e of pickup.step(SHARED.tickSeconds)) this.changed(e);
     if (!pickup.over) return;
     this.pickup = null;
-    if (this.miniGames) return this.sendFrank(pickup.practice, pickup.diver);
+    if (this.miniGames) return pickup.ferry ? this.loadUp(pickup.practice, pickup.diver) : this.sendFrank(pickup.practice, pickup.diver);
     this.mission.flown = true; // nothing to see here, so they are just back
     this.home();
     this.changed('lift-home');
@@ -579,6 +584,27 @@ export class Game {
     ground(this.mission.squad);
     this.frank = new FrankRun(this.difficulty, this.rng.int(2 ** 31), diver, this.wide);
     this.changed('switch');
+  }
+
+  /** No Pelican leaves the general's hangar empty. */
+  private loadUp(practice: boolean, diver: string): void {
+    this.lastFerry = null;
+    this.breakPractice = practice;
+    ground(this.mission.squad);
+    this.ferry = new FerryRun(this.difficulty, this.rng.int(2 ** 31), diver);
+    this.changed('switch');
+  }
+  /** The same without the code and the call. */
+  practiceFerry(): void { this.loadUp(true, this.active.diver); }
+
+  private stepFerry(ferry: FerryRun): void {
+    for (const e of ferry.step()) this.changed(e);
+    if (!ferry.over) return;
+    this.lastFerry = ferry.result;
+    this.ferry = null;
+    if (!this.breakPractice) this.mission.flown = true;
+    this.changed('run-done');
+    this.settle(this.lastFerry.score, this.breakPractice);
   }
 
   private stepFrank(frank: FrankRun): void {

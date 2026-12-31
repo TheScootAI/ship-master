@@ -41,7 +41,7 @@ const STEADY = 0.35; // until the rifle lies still again
 const BEST = 2; // rounds that each distance takes: one to see how far off it is, and one to show that it no longer is
 const QUICK = 0.4;
 
-export interface Shot { at: number; /** When it gets there. */ lands: number; landed: boolean; station: number; x: number; y: number; struck: Struck; /** Where the cross was. */ cross: Point }
+export interface Shot { at: number; /** When it gets there. */ lands: number; landed: boolean; station: number; x: number; y: number; struck: Struck; /** Where the cross was. */ cross: Point; /** And how the wheels stood. */ set: Point }
 export interface ZeroResult { rifle: RifleKind; diver: string; dialed: number; distances: number; shots: number; /** Lamps, mugs and so on. */ broken: number; score: number }
 
 const inside = (p: Point, b: { x: number; y: number; w: number; h: number }) => Math.abs(p.x - b.x) <= b.w && Math.abs(p.y - b.y) <= b.h;
@@ -68,6 +68,8 @@ export class ZeroRun {
   left: number;
   /** How far the crank has gone since the last shot, in turns, and where its handle is, in radians, clockwise from the top. */
   wound = 0; handle = 0; winding = false;
+  /** When somebody last pulled the trigger of one that is not wound up: its handle flashes. Winding it ends that. */
+  nagged = -9;
   broken: { station: number; kind: PropKind; at: number }[] = [];
   /** When each distance was done, when the last magazine ran out, and when it was over. */
   clearedAt: number[] = [];
@@ -91,8 +93,8 @@ export class ZeroRun {
   private stray(): Point {
     const [least, most] = this.rules.off, { cross } = this, r = this.rng;
     // Every other time, the first shot at the bull ends up in something that somebody will miss.
-    const prop = r.next() < 0.55 && this.place.props[r.int(this.place.props.length)], there = prop && { x: Math.round(cross.x + (prop.w > 5 ? 5 * (r.next() * 2 - 1) : prop.x)), y: Math.round(cross.y + prop.y) };
-    if (there && Math.hypot(there.x, there.y) <= REACH - 1.6) return there;
+    const side = r.next() * 2 - 1, spots = this.place.props.map((p) => ({ x: Math.round(cross.x + (p.w > 5 ? 5 * side : p.x)), y: Math.round(cross.y + p.y) })).filter((p) => Math.hypot(p.x, p.y) <= REACH - 1);
+    if (r.next() < 0.6 && spots.length) return spots[r.int(spots.length)];
     for (let i = 0; i < 200; i++) {
       const a = r.next() * Math.PI * 2, far = least + r.next() * (most - least), x = Math.round(cross.x + Math.cos(a) * far), y = Math.round(cross.y + Math.sin(a) * far), d = Math.hypot(x - cross.x, y - cross.y);
       if (Math.abs(x - cross.x) >= 2 && Math.abs(y - cross.y) >= 2 && d >= least - 0.5 && d <= most + 0.5 && Math.hypot(x, y) <= REACH - 2) return { x, y };
@@ -119,6 +121,8 @@ export class ZeroRun {
   get last(): Shot | undefined { return this.shots.at(-1); }
   /** The hole that says what to do: the last one, once it is there, as long as it is on this target. */
   get hole(): Shot | null { const s = this.last; return s && s.landed && s.station === this.station && this.phase === 'aim' ? s : null; }
+  /** Whether anybody can still see where that one went. On the harder levels a hole does not stay, and they have to remember it. */
+  shows(s: Shot): boolean { return s.struck === 'bull' || this.time < s.lands + this.rules.shows; }
   /** How many turns it takes, and whether that has been done. */
   get turns(): number { return this.rifle === 'apex' ? CRANKED[this.level].turns : 0; }
   get cocked(): boolean { return this.wound >= this.turns; }
@@ -161,16 +165,17 @@ export class ZeroRun {
   crank(by: number): void {
     if (!this.open || this.reloading || !this.left || this.cocked || by <= 0 || this.time < (this.last?.at ?? -9) + STEADY) return;
     const was = Math.floor(this.wound * 8); this.wound = Math.min(this.turns, this.wound + by / (Math.PI * 2)); this.handle += by;
+    this.nagged = -9;
     if (this.cocked) this.events.push('crank-set'); else if (Math.floor(this.wound * 8) > was) this.events.push('crank-tick');
   }
 
   /** Says whether it went off. */
   fire(): boolean {
-    if (!this.ready) { if (this.open && (this.reloading || !this.cocked)) this.events.push('amr-dry'); return false; }
+    if (!this.ready) { if (this.open && (this.reloading || !this.cocked)) this.events.push('amr-dry'); if (this.open && !this.reloading && this.left && !this.cocked) this.nagged = this.time; return false; }
     const { time: t, station, eye, off } = this, spot = { x: eye.x + off.x, y: eye.y + off.y }, cross = this.mark;
     this.look = eye; this.free = 0; this.slid = 0; this.home = false;
     this.rest = { ...eye };
-    this.shots.push({ at: t, lands: t + 0.07 + STATIONS[station].far / 1000, landed: false, station, ...spot, struck: this.strikes(spot, cross), cross });
+    this.shots.push({ at: t, lands: t + 0.07 + STATIONS[station].far / 1000, landed: false, station, ...spot, struck: this.strikes(spot, cross), cross, set: this.cross });
     this.left--; this.wound = 0; this.events.push('amr-fire');
     return true;
   }

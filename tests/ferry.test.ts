@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import type { DifficultyId } from '../src/game/config';
+import { FerryRun, TROOPERS, type FerryEvent } from '../src/game/ferry';
+import { Copilot } from './copilot';
+
+const fly = (level: DifficultyId, seed: number, slow = 0.3, taps = 4, rough = 0) => { const run = new FerryRun(level, seed, 'Almo'), pilot = new Copilot(run, slow, taps, rough), seen: FerryEvent[] = []; while (!run.over && run.time < 200) { pilot.step(); seen.push(...run.step()); }; return { run, seen, r: run.result }; };
+const LEVELS: DifficultyId[] = ['recruit', 'standard', 'veteran'], SEEDS = Array.from({ length: 30 }, (_, i) => i + 1), mean = (l: number[]) => l.reduce((a, b) => a + b) / l.length;
+
+describe('the pick-up with troopers on board', () => {
+  it('a good pilot drops nearly everybody, on every pace', () => {
+    for (const level of LEVELS) { const all = SEEDS.map((s) => fly(level, s).r); expect(mean(all.map((r) => r.score)), level).toBeGreaterThan(0.85); }
+  });
+  it('a slow one does worse, and is still home in time', () => {
+    for (const level of LEVELS) { const all = SEEDS.map((s) => fly(level, s, 0.8, 1.1, 5).r), good = SEEDS.map((s) => fly(level, s).r); expect(mean(all.map((r) => r.score)), level).toBeLessThan(mean(good.map((r) => r.score)) - (level === 'recruit' ? 0 : 0.08)); }
+  });
+  it('nobody is lost count of, and doing nothing still ends', () => {
+    for (const level of LEVELS) for (const seed of SEEDS.slice(0, 8)) {
+      const run = new FerryRun(level, seed, 'Almo'); // nobody touches anything, except to load on Recruit, where nobody is in a hurry
+      while (!run.over && run.time < 200) { if (level === 'recruit' && run.open) run.troopers.forEach((_, i) => run.send(i)); run.step(); }
+      const r = run.result;
+      expect(run.over).toBe(true); expect(r.dropped + r.lost + r.kept).toBe(r.boarded); expect(r.boarded).toBeGreaterThanOrEqual(4); expect(r.dents, `${level} ${seed}`).toBeGreaterThan(1);
+    }
+  });
+  it('wakes a sleeper with the first tap and sends him with the second', () => {
+    const run = new FerryRun('standard', 3, 'Almo'), i = run.troopers.findIndex((p) => p.asleep); while (!run.open) run.step();
+    run.send(i); expect(run.sent).toBe(0); expect(run.send(i)).toBe(false); for (let k = 0; k < 20; k++) run.step(); run.send(i); expect(run.sent).toBe(1);
+  });
+  it('lets them jump only over the spot', () => {
+    const run = new FerryRun('standard', 5, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'hover') { pilot.step(); run.step(); }
+    const n = run.jumps.length; for (let k = 0; k < 200 && run.phase === 'hover'; k++) { run.x = 9; run.hand.x = 9; run.step(); } expect(run.jumps.length).toBe(n);
+  });
+  it('is the same with the same seed, and another way down with another one', () => {
+    expect(fly('standard', 7).r).toEqual(fly('standard', 7).r);
+    expect(new Set(SEEDS.map((s) => new FerryRun('standard', s, 'Almo').flavors.join())).size).toBeGreaterThan(4);
+    expect(fly('standard', 2).seen.filter((e) => e === 'ferry-aboard')).toHaveLength(TROOPERS);
+  });
+});

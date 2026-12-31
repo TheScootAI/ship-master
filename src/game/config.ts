@@ -646,12 +646,12 @@ export const SEEK: Record<'spear' | 'wasp', Record<DifficultyId, { seconds: numb
 /**
  * The new scope on the Anti-Materiel Rifle: seconds until the pod has to go (Recruit has no clock), how big the bull is and how far
  * off the scope starts at every distance (in clicks), how much the rifle sways, whether it goes back by itself to where it lay for
- * the last shot when a wheel is turned, and how far it slips after a shot when it does not.
+ * the last shot when a wheel is turned, how far it slips after a shot when it does not, and for how many seconds a bullet hole stays.
  */
-export const ZERO: Record<DifficultyId, { seconds: number; bull: number; off: [number, number]; sway: number; helped: boolean; slip: number }> = {
-  recruit: { seconds: Infinity, bull: 1.75, off: [5, 8], sway: 0.5, helped: true, slip: 0 },
-  standard: { seconds: 45, bull: 1.5, off: [5, 9], sway: 1, helped: true, slip: 0 },
-  veteran: { seconds: 38, bull: 1.3, off: [6, 10], sway: 1.3, helped: false, slip: 3 },
+export const ZERO: Record<DifficultyId, { seconds: number; bull: number; off: [number, number]; sway: number; helped: boolean; slip: number; shows: number }> = {
+  recruit: { seconds: Infinity, bull: 1.75, off: [5, 8], sway: 0.5, helped: true, slip: 0, shows: Infinity },
+  standard: { seconds: 45, bull: 1.5, off: [5, 9], sway: 1, helped: true, slip: 0, shows: 2 },
+  veteran: { seconds: 38, bull: 1.3, off: [6, 10], sway: 1.3, helped: false, slip: 3, shows: 1 },
 };
 /** The Apex is wound up before every shot: how many turns that takes, and how many seconds more there are for it. */
 export const CRANKED: Record<DifficultyId, { turns: number; seconds: number }> = { recruit: { turns: 1.5, seconds: 0 }, standard: { turns: 2, seconds: 12 }, veteran: { turns: 2.5, seconds: 12 } };
@@ -701,8 +701,8 @@ export const SPEAR: Record<DifficultyId, { seconds: number; spears: number; fill
  */
 export const STOW: Record<DifficultyId, { seconds: number; twists: [number, number, number]; turns: number; tightens: boolean; creep: number }> = {
   recruit: { seconds: Infinity, twists: [1, 1, 2], turns: 3, tightens: false, creep: 0 },
-  standard: { seconds: 40, twists: [1, 2, 2], turns: 3, tightens: true, creep: 0.8 },
-  veteran: { seconds: 33, twists: [2, 2, 3], turns: 4, tightens: true, creep: 2 },
+  standard: { seconds: 24, twists: [1, 2, 2], turns: 3, tightens: true, creep: 0.8 },
+  veteran: { seconds: 20, twists: [2, 2, 3], turns: 4, tightens: true, creep: 2 },
 };
 
 /**
@@ -751,4 +751,15 @@ export const FLIGHT: Record<DifficultyId, { seconds: number; chores: number; eac
   recruit: { seconds: Infinity, chores: 3, each: 4.6, ahead: 4.2, ring: 2.4, peace: [2.3, 3.1], wide: 1.7 },
   standard: { seconds: 38, chores: 4, each: 3.8, ahead: 3, ring: 1.25, peace: [1.8, 2.6], wide: 2 },
   veteran: { seconds: 34, chores: 5, each: 2.8, ahead: 2.5, ring: 0.9, peace: [1.5, 2.4], wide: 2.3 },
+};
+
+/**
+ * The new way to a squad, with troopers to drop off first. Seconds for the hangar and for each spot (Recruit has no clock), how many troopers have
+ * dozed off, seconds of a leg, between two rocks and between two shells, how long a gun aims, how wide a rock is, how often two stand side by side,
+ * how far a shell reaches, how far from the middle of a spot still counts, how hard the wind blows there, seconds between two jumps, and blasts that knock it aside.
+ */
+export const FERRY: Record<DifficultyId, { board: number; asleep: number; leg: number; gap: number; flak: number; aim: number; wide: number; pairs: number; blast: number; spot: number; wind: number; jump: number; kicks: number; hover: number }> = {
+  recruit: { board: Infinity, asleep: 0, leg: 9.5, gap: 2.3, flak: 2.6, aim: 1.6, wide: 3.6, pairs: 0, blast: 4.2, spot: 4.6, wind: 2.6, jump: 0.42, kicks: 0, hover: Infinity },
+  standard: { board: 10, asleep: 1, leg: 9.8, gap: 1.6, flak: 1.7, aim: 1.15, wide: 4.2, pairs: 0.3, blast: 4.8, spot: 3.8, wind: 4.4, jump: 0.42, kicks: 1, hover: 9 },
+  veteran: { board: 7.5, asleep: 2, leg: 10.2, gap: 1.25, flak: 1.25, aim: 0.95, wide: 4.8, pairs: 0.5, blast: 5.2, spot: 3.2, wind: 6.4, jump: 0.4, kicks: 2, hover: 7 },
 };

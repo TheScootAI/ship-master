@@ -53,7 +53,7 @@ export class LongRange {
   private holes: T.InstancedMesh; private rims: T.InstancedMesh; private ember: T.Mesh; private tracer: T.Mesh;
   private sparks: Bits; private shards: Bits; private puffs = new Puffs(70);
   private key: T.DirectionalLight; private lamp = new T.PointLight(0xffd9a0, 0, 5, 1.5); private flash = new T.PointLight(0xffb060, 0, 9, 1.4); private near = new T.PointLight(0xffe0b8, 0, 9, 1.3); private rim = new T.PointLight(0x6fb8ff, 0, 9, 1.3);
-  private lit = uniform(1); private pressed = uniform(0); private iris = uniform(1); private veil = uniform(0); private hot = uniform(0);
+  private lit = uniform(1); private pressed = uniform(0); private remind = uniform(0); private iris = uniform(1); private veil = uniform(0); private hot = uniform(0);
   private run: ZeroRun | null = null; private last = 0; private seen = 0; private landed = -1; private kick = 0; private steam = 0; private lettered = false;
 
   constructor() {
@@ -200,7 +200,8 @@ export class LongRange {
     const m = new T.MeshStandardNodeMaterial({ roughness: 0.32, metalness: 0.05 }); m.colorNode = mix(vec3(0.09, 0.02, 0.016), vec3(0.72, 0.03, 0.014), this.lit); m.emissiveNode = vec3(1, 0.05, 0.02).mul(this.lit.mul(0.35).sub(this.pressed.mul(0.2)).max(0));
     const button = new T.Mesh(drum([[0.255, 0], [0.255, 0.05], [0.235, 0.085], [0.12, 0.108], [0, 0.112]], 48).rotateX(Math.PI / 2), m); button.position.set(-0.02, 0, -0.16); deck.add(button);
     const k = new Batch(); k.add(STEEL, plate([[-0.085, 0.24], [0.085, 0.24], [0.065, 0.42], [-0.065, 0.42]].map(([x, y]) => ({ x, y })), 0.03, 0.03, 0.008)); k.add({ hex: 0x596064, rough: 0.3, metal: 0.85 }, drum([[0.262, 0.02], [0.262, 0.05], [0.31, 0.05], [0.31, 0.02]].reverse() as [number, number][], 56).rotateX(Math.PI / 2)); k.add(BLACK, drum([[0.095, 0.03], [0.108, 0.06], [0.108, 0.2], [0.092, 0.23], [0, 0.235]], 28).rotateX(Math.PI / 2).translate(0, 0.38, 0)); k.add(BRASS, drum([[0.06, 0.232], [0.05, 0.248], [0, 0.25]], 22).rotateX(Math.PI / 2).translate(0, 0.38, 0));
-    this.add(k, this.crank, false); this.crank.position.set(-0.02, 0, -0.13); deck.add(this.crank); rig.add(deck);
+    const lamp = coating(false, false, this.relief as unknown as T.Node<'float'>), glow = vec3(1, 0.62, 0.08).mul(this.remind); lamp.emissiveNode = lamp.emissiveNode ? (lamp.emissiveNode as ReturnType<typeof vec3>).add(glow) : glow; // it flashes when somebody forgets to wind
+    this.add(k, this.crank, false).material = lamp; this.crank.position.set(-0.02, 0, -0.13); deck.add(this.crank); rig.add(deck);
 
     // The cross, as in the real one: thin and full of marks in the middle, thick farther out. It lies behind the rim, so it ends there.
     const lines: T.BufferGeometry[] = [], under: T.BufferGeometry[] = [], bar = (x: number, y: number, w2: number, h2: number) => { lines.push(new T.PlaneGeometry(w2, h2).translate(x, y, 0)); under.push(new T.PlaneGeometry(w2 + 0.012, h2 + 0.012).translate(x, y, -0.004)); };
@@ -273,12 +274,12 @@ export class LongRange {
     // Only holes on what is still there.
     const o = new T.Object3D(); let c = 0;
     for (const q of run.shots.slice(-48)) {
-      if (!q.landed || q.station !== run.station || q.struck === 'gone' || !['bull', 'fluke', 'plate', 'wall', 'shield', 'pipe'].includes(q.struck)) continue;
+      if (!q.landed || q.station !== run.station || !run.shows(q) || !['bull', 'fluke', 'plate', 'wall', 'shield', 'pipe'].includes(q.struck)) continue;
       const [x, y, z] = this.spot(q.station, q.x, q.y, this.depth(q)); o.position.set(x, y, z); o.rotation.z = q.at * 9; o.scale.setScalar(STATIONS[q.station].unit / 0.075); o.updateMatrix(); this.rims.setMatrixAt(c, o.matrix); this.holes.setMatrixAt(c, o.matrix); c++;
     }
     if (c !== this.holes.count || c) { this.holes.count = this.rims.count = this.gone(run, t) ? 0 : c; this.holes.instanceMatrix.needsUpdate = this.rims.instanceMatrix.needsUpdate = true; }
-    const h = run.hole; this.ember.visible = !!h && h.struck !== 'gone';
-    if (h) { const [x, y] = this.spot(h.station, h.x, h.y, 0), since = t - h.lands; this.ember.position.set(x, y, -STATIONS[h.station].far + 0.5); this.ember.scale.setScalar(STATIONS[h.station].unit * (2.1 + 5 * Math.exp(-since * 7))); this.hot.value = 0.5 + 0.5 * Math.sin(since * 5); }
+    const h = run.hole; this.ember.visible = !!h && h.struck !== 'gone' && run.shows(h);
+    if (h) { const [x, y] = this.spot(h.station, h.x, h.y, 0), since = t - h.lands; this.ember.position.set(x, y, -STATIONS[h.station].far + 0.5); this.ember.scale.setScalar(STATIONS[h.station].unit * (2.1 + 5 * Math.exp(-since * 7)) * Math.min(1, Math.max(0.01, (run.rules.shows - since) / 0.25))); this.hot.value = 0.5 + 0.5 * Math.sin(since * 5); }
   }
   private depth(q: Shot): number { return q.struck === 'wall' ? -0.32 : q.struck === 'shield' ? 0.3 : q.struck === 'pipe' ? 0.52 : 0.19; }
   /** The target of this distance has gone down already. */
@@ -309,11 +310,11 @@ export class LongRange {
         const f = Math.max(0, h); loose.visible = f < 2.6 || !broken; if (broken) { loose.position.set(0.35 * Math.sin(f * 5) * f, 1.5 * f * f - 0.15 * f, 0.1); loose.rotation.z = -f * 7; }
         if (broken && f < 2.2 && t - this.steam > 0.035) { this.steam = t; const w = o.position; this.puffs.add(w.x + loose.position.x, w.y + loose.position.y, -at.far + 0.55, (Math.random() - 0.5) * 1.2, -0.9, 0.4, 1.3, [0.88, 0.92, 0.95, 0.7]); }
       }
-      if (kind === 'pipe' && broken && !still && t - this.steam > 0.05) { this.steam = t; for (const q of run.shots.filter((v) => v.struck === 'pipe' && v.landed).slice(-2)) { const [x, y] = this.spot(k, q.x, q.y, 0); this.puffs.add(x, y, -at.far + 0.6, (Math.random() - 0.5) * 0.7, -1.9, 0.38, 0.9, [0.8, 0.86, 0.9, 0.42]); } }
+      if (kind === 'pipe' && broken && !still && t - this.steam > 0.05) { this.steam = t; for (const q of run.shots.filter((v) => v.struck === 'pipe' && v.landed && run.shows(v)).slice(-2)) { const [x, y] = this.spot(k, q.x, q.y, 0); this.puffs.add(x, y, -at.far + 0.6, (Math.random() - 0.5) * 0.7, -1.9, 0.38, 0.9, [0.8, 0.86, 0.9, 0.42]); } }
     }
     // Whoever looks at the holes comes up when it is safe, says how it was, and goes down again.
     const { person: p, face, body } = s.crew, shot = last(run.shots, (q) => q.station === k), after = shot?.landed ? t - shot.lands : -1, up = after < 0 ? 0 : cleared < 1e9 ? smooth(0.05, 0.3, after) : smooth(0.35, 0.6, after) * (1 - smooth(1.9, 2.2, after)), tall = BULLS[k].y + at.shield.y * at.unit + at.shield.h * at.unit;
-    if (cleared < 1e9) { p.cheer(t, 2.6); face.set(0.8, -0.8); } else if (up > 0.05) { p.watch(t, 0, 0); const side = shot!.x > at.shield.x ? 1 : -1; p.head.rotation.y = side * (0.75 + 0.3 * Math.sin(after * 11) * smooth(1, 1.15, after)); face.set(0.25, 0.7); } else { p.attend(t, 1, 1); face.set(0.1, 0.9, 0.8); }
+    if (cleared < 1e9) { p.rejoice(t); face.set(0.8, -0.8); } else if (up > 0.05) { p.watch(t, 0, 0); const side = shot!.x > at.shield.x ? 1 : -1; p.head.rotation.y = side * (0.75 + 0.3 * Math.sin(after * 11) * smooth(1, 1.15, after)); face.set(0.25, 0.7); } else { p.attend(t, 1, 1); face.set(0.1, 0.9, 0.8); }
     body.position.y = -Math.max(0, 1.62 - tall) * (1 - up) * 0.92 - 3.6 * sinks + (shot && shot.struck === 'shield' ? 0.05 * Math.exp(-after * 8) * Math.sin(after * 60) : 0);
   }
   private wobble(run: ZeroRun, k: number, t: number): number { const s = last(run.shots, (q) => q.station === k && q.landed && (q.struck === 'plate' || q.struck === 'fluke')); return s ? -0.07 * Math.exp(-(t - s.lands) * 5) * Math.sin((t - s.lands) * 38) : 0; }
@@ -338,6 +339,7 @@ export class LongRange {
     const dim = scale ** 1.3; this.near.position.set(-1.1 * scale, 0.3 * scale, -RIG + 2.7 * scale); this.near.intensity = 13 * dim; this.rim.position.set(2 * scale, -2.4 * scale, -RIG + 1.6 * scale); this.rim.intensity = 7 * dim;
     const c = run.cross, w = run.wheel; this.cross.position.x += (c.x / GLASS - this.cross.position.x) * Math.min(1, step * 40 + (step ? 0 : 1)); this.cross.position.y += (c.y / GLASS - this.cross.position.y) * Math.min(1, step * 40 + (step ? 0 : 1));
     this.wide.rotation.y = (w.x / 26) * Math.PI * 2 * 1.5; this.tall.rotation.x = (-w.y / 26) * Math.PI * 2 * 1.5;
+    const nag = run.time - run.nagged; this.remind.value = nag < 0 || nag > 1.2 ? 0 : still ? 0.8 : 1.3 * Math.sin((nag / 0.4) * Math.PI) ** 2; // three times
     this.crank.rotation.z = -run.handle; this.lit.value += ((run.ready ? 1 : 0.12) - this.lit.value) * Math.min(1, step * 14); this.pressed.value = since < 0.14 ? 1 : 0; this.button.position.z = -0.16 - (since < 0.14 ? 0.05 : 0);
   }
 
@@ -353,7 +355,7 @@ export class LongRange {
 
   private poseTester(run: ZeroRun, t: number, still: boolean, seen: boolean): void {
     const { person: p, face, body } = this.tester; body.visible = seen; if (!seen) return;
-    if (run.called > 0) { if (run.dialed === STATIONS.length) { p.cheer(still ? 0.2 : t, 2.6); face.set(0.9, -0.9); } else { p.stand(); p.head.rotation.x = -0.35; p.head.rotation.y = 0.3 * Math.sin(t * 5); face.set(0.05, 0.8); } return; }
+    if (run.called > 0) { if (run.dialed === STATIONS.length) { p.rejoice(still ? 0.26 : t); face.set(0.9, -0.9); } else { p.stand(); p.head.rotation.x = -0.35; p.head.rotation.y = 0.3 * Math.sin(t * 5); face.set(0.05, 0.8); } return; }
     p.attend(t, smooth(0.7, 1.2, t), 0.1); p.head.rotation.y = 0.35; face.set(0.1, 0.4, smooth(1, 1.3, t));
   }
 
