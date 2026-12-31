@@ -114,6 +114,8 @@ export class StowRun {
   private wayOf(layer: number): number { return this.now.way * (layer % 2 ? -1 : 1); }
   /** Links in the can under the belt. */
   get laid(): number { return (this.layer + this.front) * this.belt.per + this.crept; }
+  /** How many twists have come by so far. */
+  knots = 0;
   /** How many links over the hand the mark is. */
   get mark(): number { return this.belt.layers * this.belt.per + this.now.mark - this.laid; }
   /** How many links over the hand the next twist is, or Infinity. */
@@ -221,7 +223,7 @@ export class StowRun {
     const lays = Math.floor(this.laid / 2); if (lays > this.lays) { this.lays = lays; this.events.push('stow-lay'); }
     if (this.x * way >= knot - 1e-6) {
       this.turns = this.knot = this.rules.turns + belt.turns; this.going = this.high = this.low = this.tug = this.y = 0; this.owed = 0;
-      this.enter('twist'); this.events.push('stow-twist'); return;
+      this.enter('twist'); this.knots++; this.events.push('stow-twist'); return;
     }
     if (this.front < 0.985) return;
     this.x = way; this.front = 0; this.layer++; this.owed = Math.max(0, this.owed - 1);
