@@ -280,7 +280,7 @@ export class CanBench {
     const put = (x: number, y: number, z: number, turn: number, k: number, color: [number, number, number], size = 1) => { o.setMatrixAt(o.count, this.m.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e.set(0, 0, turn)), this.s.setScalar(size))); o.setColorAt(o.count++, this.tint.setRGB(color[0] * k, color[1] * k, color[2] * k)); };
     if (!run.open) return void (o.instanceMatrix.needsUpdate = true);
     if (run.phase === 'twist') { const side = hand.x > 0 ? -1 : 1; for (let i = 0; i < 3; i++) for (const s of [1, -1]) put(hand.x + side * 1.02, 2.5 + s * (0.3 + i * 0.27), 0.7, s > 0 ? 0 : Math.PI, 0.25 + 0.75 * Math.max(0, Math.sin(t * 8 - i * 0.9)), [2.6, 1.5, 0.2], 1.15); }
-    else if (run.phase === 'cut') { const s = this.line.find((q) => q.up >= run.mark - 0.5), far = 0.78 + 0.06 * Math.sin(t * 9); if (s) for (const side of [-1, 1]) put(s.x + side * far, s.y, s.z + 0.2, side * Math.PI / 2, 1, [2.6, 2, 0.2], 1.1); }
+    else if (run.phase === 'cut') { const s = this.line.find((q) => q.up >= run.mark - 0.5), far = 0.78 + 0.06 * Math.sin(t * 9); if (s) for (const side of [-1, 1]) put(Math.max(-1.6, Math.min(1.6, s.x + side * far)), s.y, s.z + 0.2, side * Math.PI / 2, 1, [2.6, 2, 0.2], 1.1); }
     else if (run.can === 0 && run.layer < 3) for (let i = 0; i < 3; i++) put(run.way * (i - 1) * 0.36, CAN.rim + 0.42, 0.75, -run.way * Math.PI / 2, 0.2 + 0.8 * Math.max(0, Math.sin(t * 8 - i * 0.9)), [0.2, 1.6, 2.1], 1.1);
     o.instanceMatrix.needsUpdate = true; o.instanceColor!.needsUpdate = true;
   }
