@@ -15,9 +15,9 @@ function advice(run: SewRun): [string, boolean] {
   if (run.phase === 'done' || t < OPENS - 0.6) return ['', false];
   if (run.broken) return ['You sewed over a pin!', true];
   if (pin && pin.at - s < 0.2) return ['Tap the pin!', pin.at - s < 0.1];
-  if (Math.abs(run.off) > WILD * 0.55) return [run.off > 0 ? 'Slide left!' : 'Slide right!', true];
+  if (Math.abs(run.off) > WILD * 0.7) return [run.off > 0 ? 'Slide left!' : 'Slide right!', true];
   if (!run.pressed) return [run.stitches.length < 12 ? 'Hold to sew.' : 'Keep holding!', false];
-  return [run.seam === 0 && s < 0.62 ? 'Slide to stay on the red line.' : '', false];
+  return [run.seam === 0 && s < 0.9 ? 'Move the cloth side to side!' : '', false];
 }
 
 interface Props { game: Game; room: SewingRoom; paused: boolean; onPause: () => void }
@@ -82,7 +82,7 @@ export function SewView({ game, room, paused, onPause }: Props) {
   const run = kept.current = game.sew ?? kept.current; // stays up while the view fades
   const said = run?.ended ? tallyOf(run.result) : null;
   return (
-    <div className="bench sewing" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Four pieces are sewn onto a flag. Hold the space bar to run the machine, slide the cloth with the left and right arrow keys so that the needle stays on the line, and press Enter to pull out the next pin." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}>
+    <div className="bench sewing" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Four pieces are sewn onto a flag. Hold the space bar to run the machine, slide the cloth with the left and right arrow keys so that the needle stays on the line, press Enter to pull out the next pin, and press it again to salute the flag." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}>
       <div className="glass" aria-hidden="true" />
       <div className="top" ref={top}>
         <strong>{said ? 'Flag away' : 'Sew the flag'}</strong>
@@ -95,6 +95,7 @@ export function SewView({ game, room, paused, onPause }: Props) {
         <span className="gauge"><small>Pieces</small><span ref={boxes}>{PIECES.map((p) => <i key={p} />)}</span></span>
         <span className="gauge"><small>Straight</small><b ref={straight}>–</b></span>
       </div>
+      {run?.ready && <div className="foot"><button type="button" className="salute" onClick={() => run.salute()}>Salute the flag</button></div>}
       {said && <div className={`verdict${said.bad ? ' bad' : ''}`} role="status"><h2>{said.title}</h2><p>{said.line}</p></div>}
     </div>
   );
