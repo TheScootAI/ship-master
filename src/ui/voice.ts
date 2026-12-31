@@ -11,6 +11,7 @@ import { HeavyRun } from '../game/heavy';
 import { HORNS, SAD_HORN, hornSeconds } from '../game/horns';
 import { BOXES } from '../game/pack';
 import { MISSILES } from '../game/cram';
+import { CASE } from '../game/spear';
 import { LASTS } from '../game/pedal';
 import { PelicanRun } from '../game/pelican';
 import { RocketRun } from '../game/rockets';
@@ -150,6 +151,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.packing) return say(by(pick.diver), game.landed.packing.stowaway ? 'packer' : game.landed.packing.boxes < BOXES ? 'short' : 'supply');
         if (game.landed.belt?.belt === 'maxigun') { const { gaps, junk, duds } = game.landed.belt; return say(by(pick.diver), gaps + duds > 12 ? 'short' : gaps + duds + junk.length ? 'thanks' : 'gungood'); }
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
+        if (game.landed.spears) return say(by(pick.diver), game.landed.spears.spears < CASE - 3 ? 'short' : 'speargood');
         if (game.landed.dog) return say(by(pick.diver), game.landed.dog.good ? 'gooddog' : 'baddog');
         if (game.landed.fluid) return say(by(pick.diver), game.landed.fluid.loads > 1 ? 'warped' : 'short');
         if (game.landed.shield) return say(by(pick.diver), game.landed.shield.charge > LASTS * 0.6 ? 'bubble' : 'flicker');
@@ -224,6 +226,13 @@ export function comment(e: GameEvent, game: Game): void {
     case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
     case 'cram-told': return say('ship', game.cram!.full === MISSILES ? 'cramfull' : 'cramhalf', Rank.Alert);
+    case 'spear-stuck': return !game.spear!.along && !game.spear!.kicks ? say('crew', 'spearfirst') : undefined;
+    case 'stinky-feels': return game.spear!.looks.length === 1 ? say('crew', 'spearfelt', Rank.Alert) : undefined; // after that they know
+    case 'stinky-looks': return game.spear!.stuck ? undefined : say('crew', 'spearlooks', Rank.Chatter);
+    case 'stinky-kicks': return say('crew', 'spearkick', Rank.Alert);
+    case 'spear-dry': return say('crew', 'speardry', Rank.Chatter);
+    case 'stinky-blows': return say('crew', 'speardone', Rank.Alert);
+    case 'spears-told': return say('ship', game.spear!.laid.length === CASE ? 'spearsfull' : 'spearshalf');
     case 'link-in': return game.feed!.filled === ASKS ? say('almo', 'beltready') : undefined;
     case 'rounds-back': return game.feed!.tosses.filter((o) => o.what === 'dud').length === 1 ? say('crew', 'gunback') : undefined;
     case 'feed-faster': if (game.feed!.belt === 'maxigun') return say('crew', 'gunfaster', Rank.Alert, game.feed!.gear - 1);
@@ -459,6 +468,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.feed) { say('ship', 'beltlauncher', rank); return say('crew', 'beltstart'); }
   if (game.sheet) return say('ship', game.sheet.what, rank);
   if (game.cram) return say('ship', 'airburstlauncher', rank);
+  if (game.spear) { say('ship', 'speargun', rank); return say('crew', 'speargo'); }
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {

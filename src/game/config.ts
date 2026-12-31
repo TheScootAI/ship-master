@@ -624,6 +624,17 @@ export const BULLETS: typeof FEED = {
 };
 
 /**
+ * The spears of the Speargun get their gas from Stinky: how many of the twelve are yours, how many seconds one has to stay in
+ * him, how long he is about to turn around and how long he looks then, how many seconds he is calm in between, how far his
+ * backside moves in meters (with the first spear and with the last one), and how fast.
+ */
+export const SPEAR: Record<DifficultyId, { seconds: number; spears: number; fills: number; warns: number; stares: number; calm: [number, number]; wags: [number, number]; pace: number }> = {
+  recruit: { seconds: Infinity, spears: 6, fills: 0.9, warns: 1.1, stares: 1.3, calm: [5, 8], wags: [0, 0.1], pace: 1.3 },
+  standard: { seconds: 45, spears: 8, fills: 0.9, warns: 0.8, stares: 1.4, calm: [3.2, 5.5], wags: [0.06, 0.26], pace: 1.6 },
+  veteran: { seconds: 42, spears: 9, fills: 0.95, warns: 0.6, stares: 1.4, calm: [3, 4.8], wags: [0.12, 0.34], pace: 1.9 },
+};
+
+/**
  * A mission takes about 5 calls on every level (Scott, 2026-12-28), for decent work with gear that is a match, a Reinforce included.
  * One perfect call takes the squad `push` of the way, and a right one that went badly still `least` of that.
  * Below a score of `poor` the bar says that it was not enough. `unseen` is the score of a call that had nothing to play. `beat` is how long the bridge looks at what they have done
@@ -637,7 +648,7 @@ export const MISSION = { calls: 5, push: 0.25, least: 0.3, poor: 0.2, unseen: 0.
 export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   hellbomb: [1.4, 10], barrage380: [1.3, 9], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
-  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], beltlauncher: [1.1, 9], maxigun: [1.05, 8],
+  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], beltlauncher: [1.1, 9], maxigun: [1.05, 8], speargun: [1.05, 7],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
   resupply: [0.9, 10], reinforce: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], portablehellbomb: [1.1, 9], confetti: [0.8, 3], flyby: [0.8, 3],
 };
