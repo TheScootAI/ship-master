@@ -321,7 +321,7 @@ export class Shipway {
     this.ribs(d, from + 2, to - 1, 3, { hex: 0x565b5d, rough: 0.4, metal: 0.7, worn: 0.8 }, null, 0.1);
     for (let i = 0, s = from + 3.5; s < to - 1; s += 6, i++) { const q = i % 2 ? 1 : -1; // grilles with the deck next door shining through
       this.put(s, BLACK, block(q * (h - 0.04), 2.4, 0, 0.08, 0.9, 1.5, 0.02)); this.put(s, glow(0xff6a2c, 2.6), ...[0, 1, 2, 3, 4].map((k) => block(q * (h - 0.085), 2.08 + k * 0.16, 0, 0.012, 0.07, 1.3, 0))); this.lamp(s, q * (h - 0.35), 2.4, 0xff8a3a, 2.2, 1.9); this.halo(s, q * (h - 0.12), 2.4, 1.2, 1.8, 0xff7a24, 0.3); this.lamp(s + 3, 0, c - 0.3, 0x9cc4e8, 0.9, 1.7); this.put(s + 3, glow(0xbfe0ff, 5), block(0, c - 0.03, 0, 0.5, 0.05, 0.16, 0.005)); }
-    this.pipe({ hex: 0x2a2c2e, rough: 0.6, metal: 0.3 }, -h + 0.4, f + 0.12, 0.05, from, to); this.pipe({ hex: 0xa8431c, rough: 0.5, metal: 0.2 }, -h + 0.52, f + 0.1, 0.03, from, to); this.hang(from - 1.2, 2.6, 2.3, 1.05, 1.4, 'duct', 0.9, 1);
+    this.pipe({ hex: 0x2a2c2e, rough: 0.6, metal: 0.3 }, -h + 0.4, f + 0.12, 0.05, from, to); this.pipe({ hex: 0xa8431c, rough: 0.5, metal: 0.2 }, -h + 0.52, f + 0.1, 0.03, from, to); this.hang(from - 1.2, 3.1, 2.3, 1.05, 1.4, 'duct', 0.9, 1);
   }
 
   private hangar(d: Deck): void {

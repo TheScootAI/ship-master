@@ -462,9 +462,9 @@ export const STINK: Record<DifficultyId, { seconds: number; swells: number; blow
   veteran: { seconds: 28, swells: 0.64, blows: 0.95, rests: 0, takes: 14.2, pairs: 0.45, rams: [4.5, 11, 16], warns: 1.1, big: 4, bigBlows: 2.6, swing: 1, turns: 5, leaks: 0.08 },
 };
 
-/** The same for the Sterilizer's four canisters. They take a little less in all, because swapping them takes a hand and some gas. */
+/** The same for the Sterilizer's four canisters. They are smaller, so they fill quicker (Scott, Dec 31, 2026). */
 export const CANISTERS: typeof STINK = {
-  recruit: { ...STINK.recruit, takes: 10 }, standard: { ...STINK.standard, takes: 14 }, veteran: { ...STINK.veteran, takes: 12.8 },
+  recruit: { ...STINK.recruit, takes: 8 }, standard: { ...STINK.standard, takes: 11.2 }, veteran: { ...STINK.veteran, takes: 10.2 },
 };
 
 /**
@@ -479,13 +479,14 @@ export const STASH: Record<DifficultyId, { seconds: number; shells: number; smok
 
 /**
  * Racing the drones through the ship: seconds until the pods leave (Recruit has no clock), how fast they fly with no
- * wind behind them (meters a second), how wide the hoops are, how much room there is beside things in the way, how far
+ * wind behind them (meters a second), how wide the hoops are, how much room there is beside things in the way (`spare` around
+ * the best line, `way` for the middle of the drone from side to side, less only in a small room), how far
  * apart everything comes, how much of it is in the way, and how fast each of the four others is next to that speed.
  */
-export const RACE: Record<DifficultyId, { seconds: number; speed: number; hoop: number; spare: number; apart: number; full: number; rivals: [number, number, number, number]; bots: number }> = {
-  recruit: { seconds: Infinity, speed: 10.4, hoop: 1.3, spare: 0.5, apart: 14, full: 0.6, rivals: [0.94, 1.01, 1.08, 1.15], bots: 7 },
-  standard: { seconds: 38, speed: 11.8, hoop: 1.15, spare: 0.36, apart: 13, full: 0.85, rivals: [1.04, 1.11, 1.17, 1.23], bots: 8 },
-  veteran: { seconds: 34, speed: 13.2, hoop: 1, spare: 0.26, apart: 12.5, full: 1, rivals: [1.1, 1.17, 1.23, 1.29], bots: 9 },
+export const RACE: Record<DifficultyId, { seconds: number; speed: number; hoop: number; spare: number; way: number; apart: number; full: number; rivals: [number, number, number, number]; bots: number }> = {
+  recruit: { seconds: Infinity, speed: 10.4, hoop: 1.3, spare: 0.5, way: 2.6, apart: 14, full: 0.6, rivals: [0.94, 1.01, 1.08, 1.15], bots: 7 },
+  standard: { seconds: 38, speed: 11.8, hoop: 1.15, spare: 0.36, way: 2.3, apart: 13, full: 0.85, rivals: [1.04, 1.11, 1.17, 1.23], bots: 8 },
+  veteran: { seconds: 34, speed: 13.2, hoop: 1, spare: 0.26, way: 2, apart: 12.5, full: 1, rivals: [1.1, 1.17, 1.23, 1.29], bots: 9 },
 };
 export type DogId = 'guarddog' | 'rover' | 'hotdog' | 'k9' | 'dogbreath';
 /**
