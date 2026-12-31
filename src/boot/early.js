@@ -8,6 +8,11 @@
   const planets = __PLANETS__;
   const planet = planets.find((p) => p.name === wanted) || planets[Math.floor(Math.random() * planets.length)];
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // A phone on its side. An iPhone gives a page no way to stay upright, so the game waits under #turn-back. Not a tablet, not a computer,
+  // and not half of a split screen, which is about as wide as it is high.
+  const tilted = window.tilted = matchMedia('(pointer: coarse) and (max-height: 500px) and (min-aspect-ratio: 13/10)');
+  const tilt = () => document.documentElement.classList.toggle('tilted', tilted.matches);
+  tilt(); tilted.addEventListener('change', tilt);
   const JUMP = still ? 0.35 : 2.75; // seconds from the tap to the flash
 
   let target = 0, shown = 0, jumpedAt = 0, ready = false, over = false;
