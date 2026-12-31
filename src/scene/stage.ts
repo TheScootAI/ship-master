@@ -19,7 +19,6 @@ import { StinkRun } from '../game/stink';
 import { RaceRun } from '../game/race';
 import { StashRun } from '../game/stash';
 import { FrankRun } from '../game/frank';
-import { OilRun } from '../game/oil';
 import { ConfettiRun } from '../game/confetti';
 import { FlybyRun } from '../game/flyby';
 import { CoreRun } from '../game/core';
@@ -613,7 +612,7 @@ export class Stage {
       this.rotunda.update(turn, 0, true);
       this.rotunda.showEverything();
     } else if (place === 'frank') {
-      const flight = new OilRun('veteran', 1, '');
+      const flight = new FrankRun('veteran', 1, '');
       this.frank.resize(this.size.w, this.size.h, this.size.ratio);
       this.frank.update(flight, true);
       this.frank.showEverything();

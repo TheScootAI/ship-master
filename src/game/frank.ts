@@ -2,8 +2,7 @@ import { EXTRACT_CLOCK, FLIGHT, SHARED, UNTIMED, type DifficultyId } from './con
 import { onGround } from './squad';
 import { Rng } from './rng';
 
-export type FrankEvent = 'frank-off' | 'frank-list' | 'frank-grab' | 'frank-back' | 'chore' | 'chore-done' | 'ring' | 'call-on' | 'call-ok' | 'call-caught' | 'peak-near' | 'peak-past' | 'peak-hit' | 'list-done' | 'time-up' | 'touchdown' | 'ramp' | 'frank-verdict'
-  | 'oil-far' | 'oil-call' | 'oil-answer' | 'tank-empty' | 'oil-ask' | 'oil-count' | 'oil-rescue' | 'oil-knew' | 'oil-hurry' | 'hose-red' | 'hose-burst' | 'hose-back';
+export type FrankEvent = 'frank-off' | 'frank-list' | 'frank-grab' | 'frank-back' | 'chore' | 'chore-done' | 'ring' | 'call-on' | 'call-ok' | 'call-caught' | 'peak-near' | 'peak-past' | 'peak-hit' | 'list-done' | 'time-up' | 'touchdown' | 'ramp' | 'frank-verdict';
 export type Chore = 'tea' | 'view' | 'fish' | 'song' | 'nap';
 
 /** The room to fly in, from the middle to each side, and half of the Pelican, in meters. */
@@ -13,12 +12,10 @@ export const CRUISE = 46;
 
 export interface Peak { at: number; x: number; half: number; seenAt: number; hit: boolean; /** Which of the shapes it has. */ shape: number }
 export interface Call { ringAt: number; onAt: number; offAt: number; diver: string; caught: Chore | null; answered: boolean }
-export interface FlightResult { diver: string; level: DifficultyId; done: Chore[]; list: Chore[]; dents: number; caught: Chore[]; /** What the clock said when he landed. Infinity where nobody was counting down. */ left: number; /** How long the squad stood there, in the same seconds as the clock. */ waited: number; /** 0 to 1, where 1 is about as good as it gets. */ score: number; /** Only of the oil run: how much of it he got, 0 to 1, how often the hose burst, and what the squad had with it. */ oil?: { got: number; bursts: number; samples: number } }
+export interface FlightResult { diver: string; level: DifficultyId; done: Chore[]; list: Chore[]; dents: number; caught: Chore[]; /** What the clock said when he landed. Infinity where nobody was counting down. */ left: number; /** How long the squad stood there, in the same seconds as the clock. */ waited: number; /** 0 to 1, where 1 is about as good as it gets. */ score: number }
 
 /** The three minutes go by a good deal faster than real ones. */
 const FAST = EXTRACT_CLOCK / FLIGHT.standard.seconds;
-/** What he is doing with his hands when they are not on the stick. */
-export type Doing = Chore | 'oil';
 /** What a skilled player has left on the clock. */
 const PAR: Record<DifficultyId, number> = { recruit: 1, standard: 80, veteran: 65 };
 const LEAVES = 4.2; // he looks like he means it for this long, which is one call on the radio
@@ -59,15 +56,13 @@ export class FrankRun {
   left = 0;
   /** Keyboard, -1 to 1. */
   push = { x: 0, y: 0 };
-  protected held = false;
-  protected doneBy = 0;
-  protected rng: Rng;
+  private held = false;
+  private doneBy = 0;
+  private rng: Rng;
   private divers: string[] = [];
-  /** When the flying starts. */
-  protected leaves = LEAVES;
   private next = LEAVES + 2.4; // when the next interruption begins
   private kinds: ('peak' | 'call')[] = [];
-  protected events: FrankEvent[] = [];
+  private events: FrankEvent[] = [];
   private readonly rules;
 
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly wide = false) {
@@ -80,22 +75,19 @@ export class FrankRun {
   }
 
   get seconds(): number { return this.rules.seconds; }
-  get timed(): boolean { return this.seconds !== Infinity; }
+  get timed(): boolean { return this.rules.seconds !== Infinity; }
   /** How long the squad has been standing there. */
-  get waited(): number { return Math.max(0, (this.phase === 'fly' || this.phase === 'leave' ? this.time : this.doneBy) - this.leaves) * this.fast; }
-  protected get fast(): number { return FAST; }
+  get waited(): number { return Math.max(0, (this.phase === 'fly' || this.phase === 'leave' ? this.time : this.doneBy) - LEAVES) * FAST; }
   /** What the clock says: three minutes, going by quicker than they should. */
   get clock(): number {
     if (!this.timed) return Infinity;
     if (this.phase === 'leave') return EXTRACT_CLOCK;
-    if (this.phase === 'fly') return Math.max(0, EXTRACT_CLOCK * (1 - (this.time - this.leaves) / this.seconds));
+    if (this.phase === 'fly') return Math.max(0, EXTRACT_CLOCK * (1 - (this.time - LEAVES) / this.rules.seconds));
     return this.left;
   }
   /** Which one he is at, or the length of the list once he is through. */
   get at(): number { const i = this.progress.findIndex((p) => p < 1); return i < 0 ? this.list.length : i; }
   get chore(): Chore | null { return this.list[this.at] ?? null; }
-  /** What he has in his hands instead of the stick. */
-  get doing(): Doing | null { return this.phase === 'fly' && !this.flying ? this.chore : null; }
   get flying(): boolean { return this.phase !== 'fly' || this.held; }
   /** Both hands are on the stick by now. */
   get onStick(): boolean { return this.flying && this.time >= this.turnedAt + GRAB; }
@@ -140,7 +132,7 @@ export class FrankRun {
     this.time += dt;
     const passed = (t: number) => was < t && this.time >= t;
     if (passed(0.7)) this.events.push('frank-off');
-    if (this.phase === 'leave' && this.time >= this.leaves) { this.enter('fly'); this.turnedAt = this.time; this.hand = this.x; this.events.push('frank-list', 'chore'); }
+    if (this.phase === 'leave' && this.time >= LEAVES) { this.enter('fly'); this.turnedAt = this.time; this.hand = this.x; this.events.push('frank-list', 'chore'); }
     if (this.phase === 'fly') this.fly(dt, passed);
     else if (this.phase === 'rush' && this.time >= this.since + RUSH) { this.enter('land'); this.events.push('touchdown'); }
     else if (this.phase === 'land') {
@@ -149,10 +141,10 @@ export class FrankRun {
     }
     // The stick moves the ship, not faster than it can go, and it leans into it.
     if (this.held && this.push.x) this.steer(this.hand + this.push.x * SWERVE * dt);
-    const want = this.phase === 'fly' ? this.heading : this.phase === 'rush' ? this.dodge(dt, was) : 0, most = SWERVE * (this.phase === 'rush' ? 1.7 : 1), to = Math.max(-most, Math.min(most, (want - this.x) * 7));
+    const want = this.phase === 'fly' ? (this.onStick ? this.hand : this.x) : this.phase === 'rush' ? this.dodge(dt, was) : 0, most = SWERVE * (this.phase === 'rush' ? 1.7 : 1), to = Math.max(-most, Math.min(most, (want - this.x) * 7));
     this.vx += (to - this.vx) * Math.min(1, dt * 11);
     this.x = Math.max(-SKY_LANE, Math.min(SKY_LANE, this.x + this.vx * dt));
-    const pace = this.phase === 'rush' ? CRUISE * 7 : this.phase === 'land' ? 0 : this.cruise;
+    const pace = this.phase === 'rush' ? CRUISE * 7 : this.phase === 'land' ? 0 : CRUISE;
     this.speed += (pace - this.speed) * Math.min(1, dt * (this.phase === 'land' ? 9 : 2.6));
     this.far += this.speed * dt;
     const out = this.events;
@@ -160,13 +152,9 @@ export class FrankRun {
     return out;
   }
 
-  /** Where the ship goes by itself, or with a hand on the stick. */
-  protected get heading(): number { return this.onStick ? this.hand : this.x; }
-  protected get cruise(): number { return CRUISE; }
-
   private enter(phase: FrankRun['phase']): void { this.phase = phase; this.since = this.time; }
 
-  protected fly(dt: number, passed: (t: number) => boolean): void {
+  private fly(dt: number, passed: (t: number) => boolean): void {
     this.interrupt();
     if (this.busy) {
       const i = this.at;
@@ -200,11 +188,11 @@ export class FrankRun {
       if (this.chore) this.progress[this.at] = 0;
       this.events.push('peak-hit');
     }
-    if (this.time >= this.leaves + this.seconds) { this.left = 0; this.finish('time-up'); }
+    if (this.time >= LEAVES + this.rules.seconds) { this.left = 0; this.finish('time-up'); }
   }
 
   /** He is through his list, or out of time. Either way it is suddenly possible to go fast. */
-  protected finish(why: 'list-done' | 'time-up'): void {
+  private finish(why: 'list-done' | 'time-up'): void {
     this.calls = this.calls.filter((c) => c.answered);
     for (const c of this.calls) c.offAt = Math.min(c.offAt, this.time);
     this.doneBy = this.time;
