@@ -1,5 +1,5 @@
 // Looks for the dots that make the screen flash: node tests/flicker.mjs [id,id] [frames]. Needs npm run dev -- --port 4602.
-// film [id,id|all] [from] [frames]: flashes that last one frame. visit [id,id]: whether building the next room shows. Without either:
+// film [id,id|all] [from] [frames]: flashes that last one frame. visit [id,id]: whether anything looks different after the next room was built. Without either:
 // nan: how many values were no number at all, which must be 0. most: the brightest one. Nothing is played, only watched.
 import { chromium } from 'playwright-core';
 const [which, frames = 40] = process.argv.slice(2);
