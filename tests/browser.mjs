@@ -429,14 +429,16 @@ if (run('ahead')) {
     assert.equal(await page.evaluate(() => window.seen), 0, `a loading animation before ${id}, which was ready`);
     if (id === 'machinegun') await page.evaluate(() => { window.shift.active.stratagemId = 'reinforce'; });
     await page.waitForFunction(() => !window.shift.away, null, { timeout: 300000 }); // until its time is up
-    if (id === 'machinegun') { // the clones are next, and that was known before the call came in
-      assert.equal(await page.evaluate(() => document.querySelector('canvas.bridge').dataset.early), 'clone', 'the next place was not started on while the pod left');
+    if (id === 'machinegun') { // the clones are next, but nothing is built for them while the pod still leaves: that stopped the picture
+      assert.notEqual(await page.evaluate(() => document.querySelector('canvas.bridge').dataset.early), 'clone', 'the next place was started on with the mini-game on the page');
+      await page.waitForSelector('canvas.bridge[data-early=clone]', { state: 'attached', timeout: 120000 }); // and it is as soon as you sit at the console
+      assert.ok(await page.evaluate(() => !document.querySelector('.console.away')), 'the next place was started on before you were back');
     }
     await page.waitForSelector('.console:not(.away)');
   }
   assert.deepEqual(page.errors, []);
   await page.context().close();
-  console.log('ok  ahead: the place for a call is started on before it comes in and ready before its code is, and no loading animation comes up');
+  console.log('ok  ahead: the place for a call is started on once you are back at the console, never before, and no loading animation comes up when it is ready');
 }
 
 // 1. Phone: every code, tapped and swiped in turn, on every level. Standard draws in 3D, so it opens the mini-games as well

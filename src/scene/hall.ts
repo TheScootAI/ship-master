@@ -122,6 +122,7 @@ export class Hall {
   private stretches: T.Group[] = [];
   private strips: T.PointLight[] = [];
   private key = new T.DirectionalLight(LIGHT, 1.7);
+  private lantern = new T.PointLight(0xbfe8ff, 16, 14, 1.4);
   private fill = new T.HemisphereLight(0xc3cbd0, 0x3a332b, 0.81);
   private cart = new T.Group();
   private pile = new T.Group();
@@ -333,7 +334,7 @@ export class Hall {
       while (run.blocks.some((b) => Math.abs(b.y - g.at) < 1.4)) g.at += 1.5;
       g.person.body.position.set(g.side * 2.12, 0, -g.at); g.person.body.visible = g.at < run.length - 3;
     });
-    this.end.position.z = -run.length - DOOR;
+    this.end.position.z = -run.length - DOOR; this.lantern.position.set(0, 3.1, this.end.position.z - 1.9);
   }
 
   /** The pile: the backpack stands on the cart, and the rest sits on top of it. */
@@ -565,7 +566,7 @@ export class Hall {
       add(zBlock(s * 1.12 - 0.13, s * 1.12 + 0.13, 0, 3.4, -4, -3.7, 0.03), k.dark); add(zBlock(s * 0.92 - 0.16, s * 0.92 + 0.16, 0.7, 0.98, -3.75, -3.1, 0.03), k.yellow); add(zBlock(s * 0.92 - 0.16, s * 0.92 + 0.16, 1.8, 2.08, -3.75, -3.1, 0.03), k.yellow);
       add(zBlock(s * 1.32 - 0.03, s * 1.32 + 0.03, 0.3, 3, -3.9, -3.85, 0), bars);
     }
-    const light = new T.PointLight(0xbfe8ff, 16, 14, 1.4); light.position.set(0, 3.1, -1.9); end.add(light);
+    this.scene.add(this.lantern); // not in the end itself, which is only there when it is near: a light that comes or goes has every shader in the hall made anew
     fuse(end);
     const spill = new T.Mesh(new T.PlaneGeometry(4.4, 7).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: picture(paintGlow()), color: 0x5fa8c8, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false })); spill.position.set(0, 0.02, 1.2); end.add(spill);
     this.scene.add(end);

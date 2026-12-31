@@ -119,14 +119,15 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
           return;
         }
         if (s.opening) { s.opening = false; told = false; onOpening(false); }
-        // The game knows what comes next before you do: get its place ready until then, and while you look at the arrows.
+        // Get the place for the next call ready while you look at the arrows, and only once you sit at the console again: making a room stops the picture for
+        // a moment, and in a mini-game that shows, its last seconds included. Scott would rather wait than see that.
         const homebound = g.homeward && !g.mission.flown ? new LiftRun(g.difficulty, 1, g.mission) : null; // the way home comes right after the flight, so that gets ready too
         const wanted = first ?? (p || four || up ? null : g.upNext);
         if (!first) made = null; // whoever tries all the levels in the menu gets one place built, not ten
-        const building = !run && !!wanted && !s.room.zooming && !window.ftl?.jumping && (!made || made === wanted) && (s.ahead(placesFor(wanted)) || (!!homebound && s.homeAhead(homebound)));
+        const building = !run && !!wanted && s.room.seated && !window.ftl?.jumping && (!made || made === wanted) && (s.ahead(placesFor(wanted)) || (!!homebound && s.homeAhead(homebound)));
         if (building && first && s.stands(placesFor(first))) made = first;
         if (!run && wanted && s.stands(placesFor(wanted)) && canvas.current!.dataset.next !== wanted) canvas.current!.dataset.next = wanted; // for the tests
-        if (building) { seen = ''; slow = 0; }
+        if (building) { seen = ''; slow = 0; canvas.current!.dataset.early = wanted!; }
         const state = `${g.seed}.${g.version}.${g.activeId}.${up}.${quiet}`;
         const resting = (p || still) && !s.room.zooming && !(g.away && !p) && !(g.drops.length > 0 && !p) && !four;
         if (resting && seen === state) return;
@@ -147,10 +148,6 @@ export function Bridge({ game, paused, early, soon, silent, leaving, clip, view,
         if (slow > 14 && s.rich) { s.lighter(); slow = 0; } // the soft shadows go first
         else if (slow > 14 && ratio > 0.7 && !(s.room.turned && s.room.zooming)) { ratio = Math.max(0.7, ratio * 0.75); slow = 0; layout(); }
         s.draw(Math.min(0.1, gap / 1000), still, p, run);
-        if (run && !p && s.room.zoomedIn) { // once a mini-game has been decided, nobody has to aim any more
-          const next = g.upNext;
-          if (next && s.ahead(placesFor(next), false)) { slow = 0; canvas.current!.dataset.early = next; }
-        }
         if (homebound && g.frank?.phase === 'land' && s.room.zoomedIn && !p) { // the rest of it while they get on board, when nobody has to steer
           if (s.homeAhead(homebound)) slow = 0;
           if (s.homeReady(homebound)) canvas.current!.dataset.next = 'home'; // for the tests
