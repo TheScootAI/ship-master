@@ -270,30 +270,6 @@ export function winch(on: boolean): void {
   reeling.level.gain.setTargetAtTime(on && !muted ? 0.07 : 0, ctx.currentTime, 0.04);
 }
 
-let sucking: { ctx: AudioContext; level: GainNode; beat: OscillatorNode; motor: OscillatorNode; wet: GainNode; filter: BiquadFilterNode; depth: GainNode } | null = null;
-/** Frank's pump: it chugs faster the more pressure is on it, oil runs up the hose, and the last of a tank slurps like a straw. */
-export function pumping(on: boolean, pressure: number, flow: number, last: boolean): void {
-  if (!ctx || (!on && !sucking)) return;
-  if (!sucking || sucking.ctx !== ctx) {
-    const level = ctx.createGain(), beat = ctx.createOscillator(), depth = ctx.createGain(), motor = ctx.createOscillator(), low = ctx.createBiquadFilter(), body = ctx.createGain(), src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), wet = ctx.createGain(), chop = ctx.createGain();
-    const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    src.buffer = buffer; src.loop = true;
-    level.gain.value = 0; beat.type = 'square'; beat.frequency.value = 5; depth.gain.value = 0.4; body.gain.value = 0.5; motor.type = 'sawtooth'; motor.frequency.value = 62;
-    low.type = 'lowpass'; low.frequency.value = 420; filter.type = 'bandpass'; filter.Q.value = 4; filter.frequency.value = 500; wet.gain.value = 0; chop.gain.value = 0.6;
-    beat.connect(depth); depth.connect(body.gain); depth.connect(chop.gain); depth.connect(filter.detune);
-    motor.connect(low).connect(body).connect(level); src.connect(filter).connect(chop).connect(wet).connect(level); level.connect(out);
-    beat.start(); motor.start(); src.start();
-    sucking = { ctx, level, beat, motor, wet, filter, depth };
-  }
-  const t = ctx.currentTime, s = sucking;
-  s.level.gain.setTargetAtTime(on && !muted && pressure > 0.02 ? 0.07 + pressure * 0.08 : 0, t, 0.06);
-  s.beat.frequency.setTargetAtTime(last ? 13 : 3.5 + pressure * 7, t, 0.08);
-  s.motor.frequency.setTargetAtTime(52 + pressure * 58, t, 0.08);
-  s.wet.gain.setTargetAtTime(flow > 0 ? (last ? 2.6 : 0.5 + flow * 0.5) : 0, t, 0.05);
-  s.filter.frequency.setTargetAtTime(last ? 1150 : 380 + pressure * 260, t, 0.05);
-}
-
 let tuning: { ctx: AudioContext; level: GainNode; parts: { osc: OscillatorNode; gain: GainNode }[] } | null = null;
 
 /**
@@ -1015,12 +991,6 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'lift-top': tone(95, 30, 0, 0.5, 'square', 0.36); rush(2200, 90, 0, 0.6, 0.7); return rush(6500, 2600, 0.15, 1, 0.16);
     case 'lift-ready': return [659, 880].forEach((f, i) => tone(f, f, i * 0.12, 0.22, 'triangle', 0.14));
     case 'lift-salute': [0, 0.05, 0.1].forEach((t) => rush(500, 2600, t, 0.16, 0.22)); [0.17, 0.22, 0.26].forEach((t) => { tone(150, 70, t, 0.09, 'square', 0.14); rush(1800, 500, t, 0.05, 0.34); }); return applause(1.1, 1.8, 0.18); // sleeves go up, and four fists stop beside four helmets
-    case 'oil-call': case 'oil-ask': return [0, 0.11].forEach((t, i) => tone(i ? 1047 : 784, i ? 1047 : 784, t, 0.09, 'triangle', 0.14)); // somebody is on the radio
-    case 'tank-empty': tone(300, 1500, 0, 0.16, 'sine', 0.24); tone(130, 60, 0.14, 0.3, 'triangle', 0.3); return [659, 880].forEach((f, i) => tone(f, f, 0.22 + i * 0.09, 0.18, 'triangle', 0.15)); // the last of it goes up, and an empty tank rings
-    case 'oil-rescue': return [523, 659, 784].forEach((f, i) => tone(f, f, i * 0.08, 0.18, 'triangle', 0.15));
-    case 'hose-red': return [0, 0.14, 0.28].forEach((t) => tone(988, 988, t, 0.09, 'square', 0.1));
-    case 'hose-burst': rush(5200, 180, 0, 0.9, 0.9); tone(150, 38, 0, 0.5, 'square', 0.32); return [0.3, 0.55, 0.85, 1.05].forEach((t) => rush(900, 200, t, 0.14, 0.3)); // and then it rains
-    case 'hose-back': tone(190, 90, 0, 0.12, 'square', 0.24); return rush(2400, 500, 0, 0.1, 0.4);
     case 'touchdown': rush(1400, 60, 0.9, 0.9, 0.6); return tone(88, 30, 0.95, 0.4, 'square', 0.3);
     case 'ramp': tone(90, 140, 0, 0.8, 'sawtooth', 0.07); rush(700, 300, 0, 0.8, 0.2); return tone(80, 40, 0.85, 0.2, 'square', 0.24);
     case 'landed': rush(900, 90, 0, 0.8, 0.4); return tone(150, 45, 0, 0.4, 'triangle', 0.32);

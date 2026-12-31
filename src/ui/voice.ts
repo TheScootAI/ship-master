@@ -1,5 +1,4 @@
 import type { FluidRun } from '../game/fluid';
-import { OilRun } from '../game/oil';
 import { MINE_PODS } from '../game/config';
 import { LANDING } from '../game/squad';
 import type { Game, GameEvent } from '../game/game';
@@ -51,7 +50,7 @@ function say(who: Cast, what: string, rank = Rank.Talk, only?: number, shown = f
   if (rank === Rank.Chatter && (current || queue.length || clock() - quietSince < HUSH)) return;
   const last = said.get(key) ?? -1, pick = only ?? (lines.length < 2 ? 0 : last < 0 ? Math.floor(Math.random() * lines.length) : (last + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length);
   said.set(key, pick);
-  const line: Line = { caption: { who, name: who === 'frank' && what.startsWith('oil') ? 'Frank' : NAMES[who], text: lines[pick], n: ++count }, shown, what, file: `${key}-${pick}`, rank, asked: clock() };
+  const line: Line = { caption: { who, name: NAMES[who], text: lines[pick], n: ++count }, shown, what, file: `${key}-${pick}`, rank, asked: clock() };
   if (rank === Rank.Alert) { queue = []; cut(); }
   queue.push(line);
   if (!current) next();
@@ -376,15 +375,6 @@ export function comment(e: GameEvent, game: Game): void {
     }
     case 'ring': return say(by(game.frank!.call!.diver), 'wait', Rank.Alert);
     case 'call-ok': return say('frank', 'ok');
-    case 'oil-call': return say('ship', 'oillift', Rank.Alert);
-    case 'oil-answer': return say('frank', 'oilanswer', Rank.Alert);
-    case 'oil-ask': return say('ship', 'oilask', Rank.Alert);
-    case 'oil-count': return say(by(game.frank!.diver), 'samples', Rank.Alert);
-    case 'oil-rescue': return say('ship', 'oilrescue', Rank.Alert);
-    case 'oil-knew': return say(by((game.frank as OilRun).knower), 'knew', Rank.Alert);
-    case 'oil-hurry': return say('frank', 'oilhurry', Rank.Alert);
-    case 'hose-burst': return say('frank', 'oilburst', Rank.Alert);
-    case 'frank-verdict': return game.frank instanceof OilRun && game.frank.got > 0.5 ? say('ship', 'oilhome') : undefined;
     case 'call-caught': say(by(game.frank!.call!.diver), 'caught', Rank.Alert); return say('frank', `seen${game.frank!.caught.at(-1)!}`);
     case 'peak-hit': return say('frank', 'hit', Rank.Alert);
     case 'list-done': return say('frank', 'done', Rank.Alert);

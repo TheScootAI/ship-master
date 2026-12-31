@@ -3,8 +3,7 @@ import { Favorites, ON_SOLDIER } from './wardrobe';
 import * as T from 'three/webgpu';
 import { Fn, cameraPosition, color, float, mix, normalView, positionGeometry, positionLocal, positionViewDirection, positionWorld, smoothstep, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Doing, FrankRun } from '../game/frank';
-import { OilRun } from '../game/oil';
+import type { Chore, FrankRun } from '../game/frank';
 import { SKY_LANE } from '../game/frank';
 import { Rng } from '../game/rng';
 import { reflections } from './contact';
@@ -25,7 +24,6 @@ const EYE = new T.Vector3(0, 0.7, 1.47), AIM = new T.Vector3(0, 0.545, 0);
 const ASIDE = new T.Vector3(-0.31, 0.665, 1.24), PAST = new T.Vector3(0.23, 0.57, 0);
 /** How much wider the window shows the outside than it is, how far down that looks, and how the edge leans. */
 const WIDER = 3, LOWER = -0.55, BANK = 0.16;
-const LEVER: V3 = [0.3, 0.16, 0.3];
 const YOKE: V3 = [0, 0.27, 0.42];
 
 const v3 = (a: V3) => new T.Vector3(...a);
@@ -89,7 +87,6 @@ export class Cabin {
   private daylight = uniform(0);
   private ramp = new T.Group();
   private wobbler = new T.Group();
-  private trophy!: T.Group;
   private dice: T.Group[] = [];
   private washing: T.Group[] = [];
   private divers: Person[] = [];
@@ -105,11 +102,7 @@ export class Cabin {
   private now: Pose;
   private run: FrankRun | null = null;
   private last = 0;
-  private doing: Doing | null = null;
-  /** The handle of the pump, how far it is down, and what the oil goes into. */
-  private pump = new T.Group();
-  private pulled = 0;
-  private barrels: T.Mesh[] = [];
+  private doing: Chore | null = null;
   private since = -9;
   private space = uniform(0); // whether it is out in space
   private drift = uniform(0);
@@ -128,7 +121,7 @@ export class Cabin {
     this.hold.position.set(-0.3, 1.25, -2.2); this.outside.position.set(-0.2, 0.7, -4.2); this.fill.position.set(-0.22, 0.42, 1.05); this.alarm.position.set(0.42, 1.12, 0.35);
     this.props = { mug: this.buildMug(), saucer: this.buildSaucer(), bowl: this.buildBowl(), flakes: this.buildFlakes(), uke: this.buildUke() };
     for (const g of Object.values(this.props)) { g.visible = false; scene.add(g); this.loose.set(g, { group: g, v: new T.Vector3(), spin: new T.Vector3(), held: false, by: 'right' }); }
-    this.buildShell(); this.buildWindow(); this.buildDash(); this.buildHold(); this.buildLegs(); this.buildAir(); this.buildPump();
+    this.buildShell(); this.buildWindow(); this.buildDash(); this.buildHold(); this.buildLegs(); this.buildAir();
     this.now = this.flight(null, 0).pose;
   }
 
@@ -284,7 +277,7 @@ export class Cabin {
     mesh([new T.SphereGeometry(0.0265, 24, 18).scale(1, 0.98, 1.05), new T.CylinderGeometry(0.0265, 0.0245, 0.015, 24).translate(0, -0.013, 0)], armor, fig);
     mesh([new T.BoxGeometry(0.031, 0.0075, 0.008).translate(0, 0.001, 0.0245), new T.BoxGeometry(0.006, 0.02, 0.05).translate(0, 0.0205, 0)], gold, fig);
     mesh(new T.CapsuleGeometry(0.0055, 0.022, 4, 8).rotateZ(0.85).translate(-0.031, -0.006, 0.012), armor, fig);
-    fig.position.y = 0.099; base.add(fig); base.position.set(0.2, 0.305, 0.7); base.scale.setScalar(0.8); base.rotation.y = -0.25; scene.add(base); this.trophy = base;
+    fig.position.y = 0.099; base.add(fig); base.position.set(0.2, 0.305, 0.7); base.scale.setScalar(0.8); base.rotation.y = -0.25; scene.add(base);
     // Fuzzy dice.
     const [c, g] = canvas(128, 128); g.fillStyle = '#c62f4a'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#f8ecec'; for (const [x, y] of [[32, 32], [96, 32], [64, 64], [32, 96], [96, 96]]) { g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); }
     const fuzz = plain(0xffffff, 1); fuzz.map = picture(c);
@@ -323,29 +316,6 @@ export class Cabin {
     this.ramp.position.set(0, FLOOR, REAR); scene.add(this.ramp);
     for (const c of DIVERS) { const d = soldier(c); d.body.rotation.y = Math.PI; d.body.visible = false; this.divers.push(d); scene.add(d.body); }
     this.favorites = new Favorites(this.divers, ...ON_SOLDIER);
-  }
-
-  /** On the oil run: a handle beside him with a red grip, and a barrel for every seat in the hold. */
-  private buildPump(): void {
-    const k = kit(), { pump, scene } = this, box = new T.Group();
-    pump.add(assemble(k, { steel: [tube([[0, 0, 0], [0, 0.09, 0.012], [0, 0.2, 0]], 0.0115, 16)], rubber: [turned([[-0.052, 0], [-0.052, 0.019], [-0.02, 0.021], [0.03, 0.02], [0.052, 0.018], [0.052, 0]], 0, 0, 18).rotateY(Math.PI / 2).translate(0, 0.2, 0)] }));
-    mesh([new T.CylinderGeometry(0.0225, 0.0225, 0.022, 20).rotateZ(Math.PI / 2).translate(-0.05, 0.2, 0), new T.CylinderGeometry(0.0225, 0.0225, 0.022, 20).rotateZ(Math.PI / 2).translate(0.05, 0.2, 0)], plain(0xc22a1a, 0.4), pump);
-    box.add(assemble(k, { dark: [block(0, -0.09, 0, 0.13, 0.2, 0.12, 0.015)], steel: [turned([[-0.075, 0], [-0.075, 0.03], [0.075, 0.03], [0.075, 0]], 0, 0, 20).rotateY(Math.PI / 2)], yellow: [block(0, -0.03, 0.061, 0.1, 0.012, 0.003, 0.001)] }));
-    box.position.set(...LEVER); pump.position.set(...LEVER); this.pumpBox = box; pump.visible = box.visible = false; scene.add(pump, box);
-    const [c, g] = canvas(512, 256); g.fillStyle = '#23292c'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#d8a51e'; g.fillRect(0, 60, 512, 130); g.fillStyle = '#17130a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 92px ${FONT}`; for (const x of [128, 384]) g.fillText('E-710', x, 128, 230);
-    const label = plain(0xffffff, 0.45, 0.2); label.map = picture(c);
-    const drum = new T.CylinderGeometry(0.165, 0.165, 0.5, 28), belt = new T.TorusGeometry(0.169, 0.009, 6, 28).rotateX(Math.PI / 2), black = plain(0x15181a, 0.6);
-    for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1, z = -1.4 - Math.floor(i / 2) * 0.62, b = mesh(drum, label, scene), hoop = mesh([belt.clone().translate(0, 0.1, 0), belt.clone().translate(0, -0.1, 0)], black, b); b.position.set(s * 0.84, 0.2, z); b.rotation.y = -s * 1.1 + i; b.visible = b.castShadow = hoop.castShadow = false; this.barrels.push(b); } // the seat belts are on
-  }
-  private pumpBox!: T.Group;
-  private idle = 0;
-  /** Where the grip is by now. */
-  private gripAt(): V3 { const a = this.pump.rotation.x; return [LEVER[0], LEVER[1] + 0.2 * Math.cos(a), LEVER[2] + 0.2 * Math.sin(a)]; }
-  private work(run: FrankRun, dt: number): void {
-    const oil = run instanceof OilRun ? run : null, on = !!oil && oil.pumping && !oil.loose; this.pump.visible = this.pumpBox.visible = !!oil; this.trophy.position.x = oil ? -0.2 : 0.2; // not in front of the handle
-    if (!oil) { for (const b of this.barrels) b.visible = false; return; }
-    this.idle = on || run.phase !== 'fly' ? 0 : this.idle + dt; this.pulled += ((on ? 1 : 0) - this.pulled) * (1 - Math.exp(-dt * 13)); this.pump.rotation.x = 0.15 + this.pulled * 0.85 + (on ? Math.sin(run.time * 15) * 0.03 : 0);
-    this.barrels.forEach((b, i) => { const full = oil.got * this.barrels.length - i - 0.5; b.visible = full > 0; b.scale.setScalar(Math.min(1, 0.7 + full * 2)); }); // one more for every tenth of it
   }
 
   /** Feet on the dashboard, for when he is off his feet. */
@@ -392,13 +362,10 @@ export class Cabin {
     return { pose: p, props: [] };
   }
 
-  private act(chore: Doing, t: number, k: number, shock: boolean): Act {
+  private act(chore: Chore, t: number, k: number, shock: boolean): Act {
     const { mug, saucer, bowl, flakes, uke } = this.props;
     let out: Act;
-    if (chore === 'oil') { // one hand works the pump, and the other one has better things to do
-      const pull = ease(this.pulled), sip = ease((this.idle - 0.35) / 0.4), at: V3 = [-0.105 + sip * 0.092, 0.4 + sip * 0.178, 0.25 - sip * 0.058], grip = this.gripAt(), work = pull * Math.sin(t * 15) * 0.004;
-      out = { pose: pose(around(at, [0.3, 0.15, 1], [1, 0.12, -0.25], 0.045), around([grip[0], grip[1] + work, grip[2]], [-0.55, 0.12, 0.8], [0.1, -1, 0.1], 0.03), 1, 1, { turn: 0.07 + pull * 0.07, roll: -0.03 - pull * 0.05, lean: 0.02 + pull * 0.05, look: 0.12 * (1 - sip), nod: 0.04 + pull * 0.04 - sip * 0.24, lids: 0.3 + sip * 0.5, brows: 0.25 + sip * 0.4, smile: 0.75 - sip * 0.5, jaw: 0.04 + sip * 0.08, eyes: [0.3 * (1 - sip), -0.1], lift: work }), props: [{ group: mug, at, turn: [-sip * 0.62, 0, 0], by: 'right' }] };
-    } else if (chore === 'tea') {
+    if (chore === 'tea') {
       const c = (t % 2.5) / 2.5, sip = ease((c - 0.3) / 0.16) * ease((0.86 - c) / 0.14), at: V3 = [-0.085 + sip * 0.072, 0.43 + sip * 0.148, 0.235 - sip * 0.043], dish: V3 = [0.075, 0.31, 0.27];
       out = { pose: pose(around(at, [0.3, 0.15, 1], [1, 0.12, -0.25], 0.045), around(dish, [-0.75, 0.05, 0.6], [0, 1, 0], 0.012), 1, 0, { nod: 0.1 - sip * 0.24, look: 0.04, lids: 0.32 + sip * 0.55, brows: 0.35 + sip * 0.5, smile: 0.8 - sip * 0.6, jaw: sip * 0.1, eyes: [-0.12, -0.2], lean: -0.05 }), props: [{ group: mug, at, turn: [-sip * 0.62, 0, 0.0], by: 'right' }, { group: saucer, at: dish, by: 'left' }] };
     } else if (chore === 'fish') {
@@ -427,21 +394,20 @@ export class Cabin {
     for (const g of Object.values(this.props)) { g.visible = true; g.position.set(0, 0.4, 0.3); }
     for (const s of [...this.steam, ...this.zeds, ...this.notes]) s.visible = true;
     for (const d of this.divers) { d.body.visible = true; d.body.position.set(0, FLOOR, -2.5); }
-    this.legs.visible = this.pump.visible = true; for (const b of this.barrels) b.visible = true; this.run = null;
+    this.legs.visible = true; this.run = null;
   }
 
   update(run: FrankRun, still: boolean): void {
     const fresh = run !== this.run; if (fresh) { this.run = run; this.favorites.wear(onGround(run.diver)); this.last = run.time; this.doing = null; this.since = -9; this.sway = { x: 0, v: 0, y: 0, w: 0, dive: 0 }; for (const l of this.loose.values()) { l.held = false; l.group.visible = false; } }
     const t = run.time, dt = Math.min(0.1, Math.max(0, t - this.last)); this.last = t;
     // What is in his hands. He drops everything for the stick, and fishes it out from under the panel again.
-    const want = run.doing;
+    const want = run.phase === 'fly' && !run.flying ? run.chore : null;
     // Over his shoulder with it, except for the Admiral, who is set down.
     if (want !== this.doing) { for (const l of this.loose.values()) if (l.held) { l.held = false; const out = l.by === 'right' ? -1 : 1; if (l.group === this.props.bowl) { l.v.set(0.1, -1.7, 0); l.spin.set(0, 0, 0); } else { l.v.set(out * 1.9, 0.9, -0.1); l.spin.set(4, 1, out * -11); } } this.doing = want; this.since = t; }
     const bend = Math.max(-1, Math.min(1, (run.onStick && run.phase === 'fly' ? (run.hand - run.x) * 0.3 : 0) + run.vx / 14)), rush = run.phase === 'rush' ? 1 : 0;
     const roll = (this.yoke.userData.roll as number ?? 0); this.yoke.userData.roll = roll + (-bend * 0.75 - roll) * (1 - Math.exp(-dt * 13));
     (this.yoke.userData.wheel as T.Group).rotation.z = this.yoke.userData.roll; const down = this.yoke.userData.down as number ?? 0; this.yoke.userData.down = down + ((want ? 1 : 0) - down) * (1 - Math.exp(-dt * (want ? 9 : 26))); // it folds away while he has better things to do
     this.yoke.position.set(YOKE[0], YOKE[1] - this.yoke.userData.down * 0.13, YOKE[2] + rush * 0.05 + this.yoke.userData.down * 0.05); this.yoke.rotation.x = this.yoke.userData.down * 0.5;
-    this.work(run, dt);
     const shock = run.phase === 'fly' && run.shaken, act = want ? this.act(want, t, run.progress[run.at] ?? 0, shock) : this.flight(run, t), age = t - this.since;
     const to = act.pose;
     const goal = { right: [...to.right], left: [...to.left] }; // where the hands will be with it
@@ -473,8 +439,8 @@ export class Cabin {
     this.fish.position.set(x, up, z); this.fish.rotation.set(0, Math.atan2(Math.sin(a) * 0.028, Math.cos(a) * 0.04), 0.12 + eat * 0.3); (this.fish.userData.tail as T.Group).rotation.y = Math.sin(t * 17) * 0.55;
     const can = this.props.flakes; this.food.forEach((f, i) => { const k = (t * 1.5 + i / 9) % 1; f.visible = can.visible && this.loose.get(can)!.held && t % 1.9 < 1.3; f.position.set(can.position.x + 0.03 + k * 0.075 + Math.sin(i * 7) * 0.012, can.position.y - 0.03 - k * k * 0.1, can.position.z + Math.sin(i * 4) * 0.014); f.rotation.set(t * 5 + i, i, t * 3); });
   }
-  private breathe(t: number, want: Doing | null, shock: boolean): void {
-    const mug = this.props.mug.position, on = (want === 'tea' || want === 'oil') && this.loose.get(this.props.mug)!.held;
+  private breathe(t: number, want: Chore | null, shock: boolean): void {
+    const mug = this.props.mug.position, on = want === 'tea' && this.loose.get(this.props.mug)!.held;
     this.steam.forEach((s, i) => { const k = (t * 0.55 + i / 7) % 1; s.visible = on; s.position.set(mug.x + Math.sin(k * 5 + i * 2) * 0.014, mug.y + 0.045 + k * 0.17, mug.z + 0.004); s.scale.setScalar(0.03 + k * 0.075); (s.material as T.SpriteMaterial).opacity = 0.24 * Math.sin(k * Math.PI); });
     this.zeds.forEach((s, i) => { const k = (t * 0.4 + i / 4) % 1; s.visible = want === 'nap' && !shock && t - this.since > 0.6; s.position.set(0.1 + k * 0.13 + Math.sin(k * 7) * 0.018, 0.68 + k * 0.3, 0.2); s.scale.setScalar(0.03 + k * 0.055); (s.material as T.SpriteMaterial).opacity = Math.min(1, k * 6, (1 - k) * 4); });
     this.notes.forEach((s, i) => { const k = (t * 0.6 + i * 0.27) % 1; s.visible = want === 'song' && !shock && t - this.since > 0.5; s.position.set((i % 2 ? 1 : -1) * (0.13 + k * 0.1) + Math.sin(k * 8 + i) * 0.02, 0.62 + k * 0.32, 0.16); s.scale.setScalar(0.055 + k * 0.03); (s.material as T.SpriteMaterial).opacity = Math.min(1, k * 6, (1 - k) * 4); });

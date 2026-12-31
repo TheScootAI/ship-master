@@ -596,31 +596,6 @@ ol.mind .now { border-color: var(--lit); box-shadow: 0 0 8px var(--lit); } ol.mi
 @media (max-width: 350px) { .frank .list { gap: 4px; } .frank .list span { font-size: 13px; } .frank .news { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .frank .news, .frank .video, .frank .peak svg, .frank .list li { animation: none !important; } }
 
-/* The oil run: the same two views, and at the bottom the pressure gauge and one big button. */
-.oil .time > span { background: #e79a1d; } .oil .time { background-image: linear-gradient(90deg, #0000 calc(33.3% - 1px), #000 0 calc(33.3% + 1px), #0000 0 calc(66.6% - 1px), #000 0 calc(66.6% + 1px), #0000 0); }
-.oil .clock b:empty { display: none; }
-.pump { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); max-width: 520px; margin-inline: auto; display: grid; gap: 12px; pointer-events: none; transition: opacity .3s; }
-.pump.off, .oil.telling .pump { opacity: 0; }
-.pump .gauge { --at: 0%; position: relative; height: 38px; border: 3px solid #17130a; border-radius: 6px; box-shadow: 0 0 0 2px #d8a51e, 0 4px 12px #000a; background: linear-gradient(90deg, #3a4146 var(--green), #58b04a 0 var(--red), #cf3a26 0); }
-.pump .gauge span { position: absolute; inset-block: 0; left: 0; width: var(--green); display: grid; place-items: center; font-size: 16px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; transition: opacity .4s; }
-.pump .gauge span:nth-child(2) { left: var(--green); width: calc(var(--red) - var(--green)); } .pump .gauge span:nth-child(3) { left: var(--red); width: calc(100% - var(--red)); } .pump:not(.new) .gauge span { opacity: 0; }
-.pump .gauge i { position: absolute; left: var(--at); top: -8px; bottom: -8px; width: 8px; margin-left: -4px; border-radius: 4px; background: #fffbe6; border: 2px solid #17130a; box-shadow: 0 0 10px #000; }
-.pump[data-zone=red] .gauge, .pump[data-zone=burst] .gauge { animation: buzz .12s linear infinite; } .pump[data-zone=red] .gauge { box-shadow: 0 0 0 3px #ff5a3c, 0 0 22px #ff5a3c; } .pump[data-zone=burst] .gauge { filter: grayscale(.8) brightness(.7); }
-.press { min-height: 76px; display: grid; place-items: center; font-size: 28px; font-weight: 700; line-height: 1; color: #17130a; text-shadow: none; background: linear-gradient(#ffe766, #e2b52a); border: 3px solid #17130a; border-radius: 14px; box-shadow: 0 6px 0 #6e5410, 0 9px 16px #000a; }
-.press[data-press=hold] { animation: beckon .7s ease-in-out infinite alternate; } @keyframes beckon { to { scale: 1.025; box-shadow: 0 6px 0 #6e5410, 0 0 0 5px #ffe76655, 0 9px 16px #000a; } }
-.press[data-press=on], .press[data-press=near] { translate: 0 5px; box-shadow: 0 1px 0 #6e5410, 0 3px 8px #000a; } .press[data-press=on], .press[data-press=rest] { background: linear-gradient(#8be07b, #4fa843); }
-.press[data-press=near] { color: #fff; font-size: 34px; background: linear-gradient(#ff5a3c, #b52413); } .press[data-press=burst] { color: #e8d6cf; background: linear-gradient(#5a4038, #3a2822); box-shadow: 0 6px 0 #1c110d; }
-.pump .job { margin: 0; padding: 7px 10px 9px; text-align: center; text-wrap: balance; font-size: 17px; line-height: 1.25; background: #0a0d0de0; border-radius: 6px; } .pump .job b { display: block; font-size: 22px; color: var(--lit); } .pump:not(.new) .job { display: none; }
-.far-card { position: absolute; inset: auto 16px calc(max(12px, env(safe-area-inset-bottom)) + 70px); max-width: 480px; margin-inline: auto; padding: 14px 18px 16px; text-align: center; text-wrap: balance; background: #0a0d0de6; border-block: 3px solid var(--lit); visibility: hidden; } .far-card h2 { margin: 0 0 4px; font-size: 28px; color: var(--lit); } .far-card p { margin: 0; font-size: 19px; line-height: 1.3; } .far .far-card { visibility: visible; animation: rise .3s ease-out; }
-.go-on { position: absolute; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 17px; font-weight: 700; color: #f3f1e6cc; visibility: hidden; } .telling .go-on { visibility: visible; }
-.oil .samples { position: absolute; right: 14px; top: calc(max(10px, env(safe-area-inset-top)) + 62px); padding: 4px 10px; font-size: 16px; color: #17130a; text-shadow: none; background: #7fe0d0; border-radius: 5px; box-shadow: 0 3px 8px #0008; visibility: hidden; } .oil .samples.on { visibility: visible; animation: rise .25s ease-out; }
-.bench.oil .verdict { inset: auto 0 calc(max(12px, env(safe-area-inset-bottom)) + 14px); }
-.franking.oiling.console > .caption { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 144px); }
-.franking.oiling.console:has(.oil .verdict) > .caption { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 122px); }
-.franking.oiling.console:has(.oil.telling) > .caption { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 36px); width: auto; left: 12px; right: 12px; max-width: 520px; padding: 10px 14px 12px; font-size: 21px; line-height: 1.25; background: #0a0d0df0; border-left-width: 5px; } .franking.oiling.console:has(.oil.telling) > .caption b { display: block; font-size: 18px; }
-@media (max-height: 620px) { .pump { gap: 9px; } .pump .gauge { height: 30px; } .press { min-height: 60px; font-size: 25px; } .pump .job { font-size: 15px; padding-block: 4px 6px; } .pump .job b { font-size: 19px; } .franking.oiling.console > .caption { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 116px); } .franking.oiling.console:has(.oil.telling) > .caption { font-size: 19px; } }
-@media (prefers-reduced-motion: reduce) { .pump .gauge, .oil .samples.on, .press, .far-card { animation: none !important; } }
-
 /* The shield relay: two pedals under your thumbs, and a dial between them that says how fast. */
 .console > .cycling, .cycling:active { cursor: pointer; }
 .bench.cycling .bottom { left: 14px; right: 14px; display: grid; grid-template-columns: minmax(0, 1fr) 148px minmax(0, 1fr); gap: 6px 10px; align-items: end; justify-content: center; max-width: 520px; margin-inline: auto; user-select: none; -webkit-user-select: none; }
