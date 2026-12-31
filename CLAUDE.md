@@ -37,6 +37,8 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 30, 2026: "The orbital ems strike is to hard. Shorten how long you need to match the waves for." So a wave settles once it fits, and there is one less of them on every level.
 - Dec 30, 2026: "Axeboy wants to be wearing his favorite helmet, the kodiak." So Axeboy has the CW-22 Kodiak wherever a diver has a name. Then, about the rest of the armor: "Sure match it to the whole Kodiak outfit". So Axeboy wears the whole set; the capes keep the squad's colors.
 - Dec 30, 2026: "Ballgame wears this armor and helmet" (the CE-07 Demolition Specialist), and "Almo wears this" (the SR-24 Street Scout). The same way as Axeboy's: the whole set, everywhere. Outfits are in `SUITS` (`src/scene/wardrobe.ts`).
+- Dec 30, 2026: the polished floors: "The light reflections look great on the floor but they are wavy when you are moving." So the reflections stay, and they must hold still while the camera moves: check them frame by frame, not in a still.
+- Dec 31, 2026: "If the phone goes to landscape just pause and tell the user to rotate to portrait". So a phone never shows the game in landscape.
 
 ## Commands
 

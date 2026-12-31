@@ -1,5 +1,5 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
-// Add one of version (a newer one is ready), again (the page starts over in mini-games), loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
+// Add one of turned (the phone goes on its side), version (a newer one is ready), again (the page starts over in mini-games), loan (what the ship lends), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
 // hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, after that of catch: mortar or emsmortar, and after that of feed: beltlauncher or maxigun.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
@@ -50,7 +50,7 @@ async function open(w, h, touch = true, chrome = browser, level = null, saved = 
     await page.waitForSelector('#ftl.ready', { timeout: 60000 });
     await page.locator('#ftl-go')[touch ? 'tap' : 'click']();
     await page.locator('.launch button')[touch ? 'tap' : 'click']();
-    if (run3d) await page.locator('.plunge')[touch ? 'tap' : 'click']({ timeout: 300000 }); // nobody waits for the whole drop here: the loading part does
+    if (run3d && chrome !== plain) await page.locator('.plunge')[touch ? 'tap' : 'click']({ timeout: 300000 }); // nobody waits for the whole drop here: the loading part does
     await page.waitForSelector('.card', { timeout: 60000 });
   };
   await page.jump();
@@ -757,7 +757,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('reset') && (!
 }
 
 // 3. The laser: steer it, pause it, burn things, come back.
-const laser = [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filter(() => run('laser'));
+const laser = [[390, 763, 1], [1440, 900, 0]].filter(() => run('laser'));
 for (const [w, h, touch] of laser) {
   const page = await open(w, h, !!touch);
   await page.play('laser');
@@ -799,7 +799,7 @@ for (const [w, h, touch] of laser) {
 }
 
 // 3b. The tapped strikes: shells land where they are tapped, one at a time, and the railcannon takes one shot.
-for (const [w, h, touch] of [[390, 763, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('strikes') && (!process.argv[3] || +process.argv[3] === w))) {
+for (const [w, h, touch] of [[390, 763, 1], [1440, 900, 0]].filter(([w]) => run('strikes') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch);
   const tap = async (x, y) => { if (touch) { await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []); } else await page.mouse.click(x, y); };
   const shown = () => page.waitForFunction(() => getComputedStyle(document.querySelector('.strike')).opacity === '1', null, { timeout: 20000 });
@@ -920,7 +920,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ems') && (!pr
 }
 
 // 3c. The Airburst: arrows tapped as they reach their pads burst shells, and the pads stay clear of the readouts.
-for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('airburst') && (!process.argv[3] || +process.argv[3] === w))) {
+for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [1440, 900, 0]].filter(([w]) => run('airburst') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch);
   // Software drawing is far too slow for a hand on the other side of a socket, so the drummer sits in the page.
   await page.evaluate(() => {
@@ -953,7 +953,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
 }
 
 // 3d. The Gatling: one tap anywhere as each round reaches the chamber.
-for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('gatling') && (!process.argv[3] || +process.argv[3] === w))) {
+for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [1440, 900, 0]].filter(([w]) => run('gatling') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch);
   await page.evaluate(() => {
     const done = new WeakSet();
@@ -1022,7 +1022,7 @@ for (const [pace, ...say] of [['quick', 'Clean getaway'], ['slow', 'A bit crispy
 }
 
 // 3e. Eagle-1: a thumb steers toward the arrow, then toward the light, and the other one drops.
-for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('eagle') && (!process.argv[3] || +process.argv[3] === w))) {
+for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [1440, 900, 0]].filter(([w]) => run('eagle') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch);
   await page.evaluate(() => {
     const send = (el, type, x) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, button: 0, pointerType: 'touch', clientX: x, clientY: innerHeight / 2 }));
@@ -1133,7 +1133,7 @@ for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]
 }
 
 // 3f. Loading each blue pod: parts are tapped to turn and dragged into the pod with real touches.
-for (const [w, h, touch, cargo] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('load') && (!process.argv[3] || +process.argv[3] === w)).flatMap((size) => ['machinegun', 'eat'].filter((c) => !process.argv[4] || process.argv[4] === c).map((c) => [...size, c]))) {
+for (const [w, h, touch, cargo] of [[390, 763, 1], [320, 568, 1], [1440, 900, 0]].filter(([w]) => run('load') && (!process.argv[3] || +process.argv[3] === w)).flatMap((size) => ['machinegun', 'eat'].filter((c) => !process.argv[4] || process.argv[4] === c).map((c) => [...size, c]))) {
   const page = await open(w, h, !!touch);
   await page.play(cargo);
   await page.waitForFunction(() => window.pod?.load?.open && getComputedStyle(document.querySelector('.bench')).opacity === '1', null, { timeout: 60000 });
@@ -1288,7 +1288,7 @@ if (run('hands') && (!process.argv[3] || process.argv[3] === 'after')) { // a fe
 }
 
 // 3g. The backpack: steer the cart through the hall with real touches, then answer the boxes.
-for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440, 900, 0]].filter(([w]) => run('cart') && (!process.argv[3] || +process.argv[3] === w))) {
+for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [1440, 900, 0]].filter(([w]) => run('cart') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}cart-${w}x${h}`;
   await page.play('supplypack');
   await page.waitForFunction(() => window.cart?.rolling && getComputedStyle(document.querySelector('.cart')).opacity === '1', null, { timeout: 60000 });
@@ -1326,7 +1326,7 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [844, 390, 1], [1440,
   await page.context().close();
 }
 // 3g2. The same trip with a Portable Hellbomb: once carefully, until somebody pats it, and once into everything, with nobody at the boxes.
-for (const [w, h, touch, badly] of [[390, 763, 1, false], [320, 568, 1, true], [844, 390, 1, true]].filter(([w]) => run('haul') && (!process.argv[3] || +process.argv[3] === w))) {
+for (const [w, h, touch, badly] of [[390, 763, 1, false], [320, 568, 1, true]].filter(([w]) => run('haul') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}haul-${w}x${h}`;
   await page.play('portablehellbomb');
   await page.waitForFunction(() => window.cart?.rolling && getComputedStyle(document.querySelector('.cart')).opacity === '1', null, { timeout: 60000 });
@@ -1466,7 +1466,7 @@ if (run('rearmcall')) {
 }
 
 // 3h. Teaching the sentry on the firing range: every bot is tapped, on the picture, and on the small phone one diver too.
-for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 1], [1440, 900, 0, 0]].filter(([w]) => run('drill') && (!process.argv[3] || +process.argv[3] === w))) {
+for (const [w, h, touch, oops] of [[390, 763, 1, 0], [320, 568, 1, 1], [1440, 900, 0, 0]].filter(([w]) => run('drill') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}drill-${w}x${h}`;
   await page.play('sentry');
   await page.waitForFunction(() => window.gallery?.drill?.up.length && getComputedStyle(document.querySelector('.bench.drill')).opacity === '1', null, { timeout: 60000 });
@@ -1568,7 +1568,7 @@ for (const [w, h, oops] of [[390, 763, 0], [320, 568, 1]].filter(([w]) => run('w
 }
 
 // 3j. Filling the mine pod: every empty hole is tapped where it is on the picture, and on the small phone the steel once too.
-const minefields = [['mines', 48, 390, 763, 1, 0], ['mines', 48, 320, 568, 1, 1], ['mines', 48, 844, 390, 1, 1], ['mines', 48, 1440, 900, 0, 0], ['incendiary', 48, 390, 763, 1, 1], ['gasmines', 48, 390, 763, 1, 1], ['tankmines', 18, 390, 763, 1, 1], ['tankmines', 18, 320, 568, 1, 0]];
+const minefields = [['mines', 48, 390, 763, 1, 0], ['mines', 48, 320, 568, 1, 1], ['mines', 48, 1440, 900, 0, 0], ['incendiary', 48, 390, 763, 1, 1], ['gasmines', 48, 390, 763, 1, 1], ['tankmines', 18, 390, 763, 1, 1], ['tankmines', 18, 320, 568, 1, 0]];
 for (const [kind, all, w, h, touch, oops] of minefields.filter(([k, , w]) => run('mines') && (!process.argv[3] || +process.argv[3] === w) && (!process.argv[4] || process.argv[4] === k))) {
   const page = await open(w, h, !!touch), name = `${shots}${kind}-${w}x${h}`;
   await page.play(kind);
@@ -2581,7 +2581,7 @@ for (const [w, h, dog] of [[390, 763, 'guarddog'], [320, 568, 'k9']].filter(([w]
 }
 
 // 3l. Waking a clone: the plug and every ring are turned with a real finger, and bad memories go with the button. On the small phone they all go in.
-for (const [w, h, touch, all] of [[390, 763, 1, 0], [320, 568, 1, 1], [844, 390, 1, 0], [1440, 900, 0, 0]].filter(([w]) => run('clone') && (!process.argv[3] || +process.argv[3] === w))) {
+for (const [w, h, touch, all] of [[390, 763, 1, 0], [320, 568, 1, 1], [1440, 900, 0, 0]].filter(([w]) => run('clone') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}clone-${w}x${h}`;
   await page.play('reinforce');
   await page.waitForFunction(() => window.cloneroom?.clone?.twisting && getComputedStyle(document.querySelector('.bench.clone')).opacity === '1', null, { timeout: 60000 });
@@ -3088,8 +3088,52 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('version') && 
   console.log(`ok  version ${w}x${h}: says which one it is, offers a newer one, the mission goes on in it, and before the next mission it comes first`);
 }
 
+// 4a. A phone on its side: everything waits under one screen that asks for it back, and upright again it goes on where it was.
+if (run('turned')) {
+  const [w, h] = [390, 763], up = { width: w, height: h }, side = { width: h, height: w };
+  const asks = (page) => page.evaluate(() => { const q = document.querySelector('#turn-back'), b = q.getBoundingClientRect(); return b.width > 0 && b.width === innerWidth && b.height === innerHeight && [0.1, 0.5, 0.9].every((k) => q.contains(document.elementFromPoint(innerWidth * k, innerHeight * k))) && q.scrollHeight <= innerHeight; });
+  const flat = async () => {
+    const page = await open(w, h, true, plain);
+    assert.equal(await asks(page), false, 'it asks an upright phone');
+    await page.begin('Veteran'); await page.waitForSelector('.readout .arrows'); await wait(300);
+    const key = await page.box('.key.up');
+    await page.setViewportSize(side); await wait(300);
+    assert.ok(await asks(page), 'nobody asks for the phone to be turned');
+    await page.screenshot({ path: `${shots}turned.png` });
+    const at = await page.evaluate(() => window.shift.seconds); await wait(700);
+    assert.equal(await page.evaluate(() => window.shift.seconds), at, 'the mission goes on');
+    await page.setViewportSize(up); await wait(300);
+    assert.equal(await asks(page), false, 'it still asks');
+    await page.waitForSelector('.sheet.paused'); assert.deepEqual(await page.box('.key.up'), key, 'the desk is not where it was');
+    await page.locator('.sheet.paused .go').tap(); await page.waitForSelector('.sheet', { state: 'detached' }); await wait(400);
+    assert.ok(await page.evaluate(() => window.shift.seconds) > at, 'the mission does not go on again');
+    assert.deepEqual(page.errors, []); await page.context().close();
+    // The smallest phone, with the browser's bars on; opened on its side, before there is a game; and bigger things, which may lie as they like.
+    for (const [w, h, touch, want] of [[568, 250, true, true], [844, 390, true, true], [1180, 820, true, false], [412, 400, true, false], [844, 390, false, false]]) {
+      const ctx = await plain.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }), p = await ctx.newPage();
+      await p.goto(page_url); assert.equal(await asks(p), want, `${w}x${h}`); await ctx.close();
+    }
+    console.log('ok  turned: the mission waits, and goes on where it was. Only phones are asked');
+  };
+  const deep = async () => { // in a mini-game, with its picture
+    const page = await open(w, h, true, browser, 'recruit');
+    await page.play('mortar'); await page.waitForFunction(() => window.shaft?.sheet?.time > 1, null, { timeout: 120000 });
+    const size = () => page.evaluate(() => { const c = document.querySelector('canvas.bridge'); return [c.width, c.height]; }), before = await size();
+    await page.setViewportSize(side); await wait(500);
+    assert.ok(await asks(page));
+    const at = await page.evaluate(() => { window.mine = window.shaft.sheet; return window.mine.time; }); await wait(1000);
+    assert.equal(await page.evaluate(() => window.mine.time), at, 'the mini-game goes on');
+    assert.deepEqual(await size(), before, 'it draws in landscape');
+    await page.setViewportSize(up); await page.waitForSelector('.sheet.paused'); await page.locator('.sheet.paused .go').tap();
+    await page.waitForFunction((at) => window.shaft.sheet === window.mine && window.mine.time > at + 0.5, at);
+    assert.deepEqual(await size(), before); assert.deepEqual(page.errors, []); await page.context().close();
+    console.log('ok  turned: a mini-game waits too, and its picture keeps its size');
+  };
+  await Promise.all([flat(), ...(run3d ? [deep()] : [])]);
+}
+
 // 4. Every layout: nothing cut off, nothing overlapping, thumbs-sized keys.
-for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 553, 1], [360, 560, 1], [320, 568, 1], [844, 390, 1], [667, 375, 1], [820, 1180, 1], [1024, 640, 0], [1440, 900, 0], [1920, 1080, 0]].filter(() => run('sizes'))) {
+for (const [w, h, touch] of [[390, 763, 1], [390, 844, 1], [430, 932, 1], [375, 553, 1], [360, 560, 1], [320, 568, 1], [820, 1180, 1], [1024, 640, 0], [1440, 900, 0], [1920, 1080, 0]].filter(([w]) => run('sizes') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch);
   await page.begin('Veteran');
   await wait(250);
