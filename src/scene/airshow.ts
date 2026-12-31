@@ -7,7 +7,7 @@ import { reflections } from './contact';
 import type { Person } from './crew';
 import { mottle } from './daylight';
 import { NOZZLE, WING, eagle1Shape, metalwork } from './eagle1';
-import { Favorite, ON_CAPED } from './trooper';
+import { Favorites, ON_CAPED } from './wardrobe';
 import { Crowd, caped, farWoods, grassField, ground, hill, ridge, turf, type Post } from './outdoors';
 import { smooth } from './planet';
 
@@ -126,7 +126,7 @@ export class Airshow {
   private tilt = 0.25;
   private scale = 78; // meters of the sheet in one radian
   private wind = uniform(0); private gust = uniform(1);
-  private favorite: Favorite;
+  private favorites: Favorites;
   private squad: { who: Person; x: number; z: number; turn: number; id: number }[] = [];
   private bots = new Crowd(AUDIENCE, (dir) => haze(dir).mul(0.5), vec3(1.75, 1.55, 1.25), vec3(0.1, 0.11, 0.06), vec3(0.15, 0.21, 0.32), uniform(0));
   private jet = new T.Group(); private flames: T.Mesh; private thrust = uniform(0.5);
@@ -149,7 +149,7 @@ export class Airshow {
     (dome.material as T.MeshBasicNodeMaterial).fragmentNode = Fn(() => vec4(sky(positionLocal.normalize()), 1))(); dome.renderOrder = -10; dome.frustumCulled = false;
     scene.add(sun, sun.target, soft, dome, this.bots.group);
     this.buildLand();
-    SQUAD.forEach(([x, z, turn], id) => { const who = caped(id, this.wind, this.gust); who.body.position.set(x, hill(x, z), z); scene.add(who.body); this.squad.push({ who, x, z, turn, id }); }); this.favorite = new Favorite(this.squad.map((s) => s.who), ...ON_CAPED);
+    SQUAD.forEach(([x, z, turn], id) => { const who = caped(id, this.wind, this.gust); who.body.position.set(x, hill(x, z), z); scene.add(who.body); this.squad.push({ who, x, z, turn, id }); }); this.favorites = new Favorites(this.squad.map((s) => s.who), ...ON_CAPED);
 
     // Eagle-1, with the fire behind her.
     const hull = new T.Mesh(eagle1Shape({ pods: false }), metalwork()), fire = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }), f = uv(), off = f.x.sub(0.5).abs().mul(2), core = f.y;
@@ -234,7 +234,7 @@ export class Airshow {
   }
 
   update(run: FlybyRun, dt: number, still: boolean): void {
-    if (run !== this.run) { this.run = run; this.favorite.wear(run.squad); this.seen = run.time; this.flown = []; this.puffs = []; this.flareFrom = []; this.up.set(0, 1, 0); this.leans.set(0, 1, 0); this.boomFrom.set(0, 0, 0); }
+    if (run !== this.run) { this.run = run; this.favorites.wear(run.squad); this.seen = run.time; this.flown = []; this.puffs = []; this.flareFrom = []; this.up.set(0, 1, 0); this.leans.set(0, 1, 0); this.boomFrom.set(0, 0, 0); }
     this.scale = run.top / Math.max(0.3, this.elevation - LIFT - 0.05);
     sunward.value.copy(SUN);
     const t = run.time, since = Math.max(0, t - this.seen), { jet, camera, up } = this, { plane: p } = run; this.seen = t; this.flicker += dt;

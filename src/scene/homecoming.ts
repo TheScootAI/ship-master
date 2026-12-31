@@ -1,3 +1,4 @@
+import { SQUAD } from '../game/config';
 import * as T from 'three/webgpu';
 import { Fn, attribute, cameraPosition, instanceColor, mix, normalWorld, positionLocal, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { LIFT, type LiftRun } from '../game/lift';
@@ -8,7 +9,7 @@ import { block } from './gear';
 import { Batch, coating, type Coat } from './paint';
 import { smooth } from './planet';
 import { DIVERS } from './skies';
-import { FIST, HIPS, SALUTE, STAND, OUTFITS, Trooper, between, gauntlet, type Stance } from './trooper';
+import { FIST, HIPS, SALUTE, STAND, Trooper, between, gauntlet, type Stance } from './trooper';
 
 // The hangar, with the lift that brings a squad back up. You stand in front of it. In meters, looking toward -z,
 // with the plate of the lift around zero. After the picture that Scott sent.
@@ -233,7 +234,7 @@ export class Homecoming {
   /** Each of them is made when they come home, unless they did last time. */
   private trooper(name: string, i: number): Trooper {
     let made = this.all.get(name);
-    if (!made) { made = new Trooper(name, this.wind, this.gust, Object.keys(OUTFITS).indexOf(name)); this.all.set(name, made); this.lift.add(made.body); }
+    if (!made) { made = new Trooper(name, this.wind, this.gust, SQUAD.indexOf(name)); this.all.set(name, made); this.lift.add(made.body); }
     made.dress(DIVERS[i]);
     return made;
   }
