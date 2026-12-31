@@ -34,6 +34,17 @@ describe('the long range', () => {
     const r = opened('standard', 3); shoot(r); const was = { ...r.eye }; r.aim(4, 3); until(r, () => r.time > r.last!.at + 1); r.aim(4, 3); expect(r.rests).toBe(false); r.turn(1, 0); const t = r.time; until(r, () => r.time > t + 1); expect(r.rests).toBe(true); expect(r.eye.x).toBeCloseTo(was.x, 1);
     const v = opened('veteran', 3); shoot(v); expect(v.rests).toBe(false); expect(advice(v)[0]).toMatch(/It slipped|off/); until(v, () => v.time > v.last!.lands + 1.2); expect(advice(v)[0]).toMatch(/slipped/); const m = v.mark; v.aim(-m.x, -m.y); expect(advice(v)[0]).toMatch(/turn the wheels/i); v.aim(4, 0); v.turn(1, 0); const at = v.time; until(v, () => v.time > at + 1); expect(v.rests).toBe(false);
   });
+  it('lets the hole go after a moment on the harder levels, and does not say whether they remember it right', () => {
+    for (const level of levels) {
+      const r = opened(level, 6), stays = ZERO[level].shows; shoot(r); const s = r.last!; expect(r.shows(s)).toBe(true); until(r, () => r.time > s.lands + Math.min(stays, 10) + 0.1); expect(r.shows(s)).toBe(stays === Infinity); if (stays === Infinity) continue;
+      const m = r.mark; r.aim(-m.x, -m.y); expect(advice(r)[0]).toBe('Turn the wheels to where it hit');
+      const fits = (dx: number) => { r.turn(dx, 0); r.settle(); return advice(r); }; const wrong = fits(r.off.x > r.cross.x ? -2 : 2), right = fits(Math.round(r.off.x) - r.cross.x); r.turn(0, Math.round(r.off.y) - r.cross.y); expect(r.wrong).toBeLessThan(1); expect(advice(r)).toEqual(wrong); expect(right).toEqual(wrong);
+    }
+    expect(ZERO.veteran.shows).toBeLessThan(ZERO.standard.shows);
+  });
+  it('sends many a first round into something that somebody will miss', () => {
+    let games = 0; for (let seed = 0; seed < 100; seed++) { const r = new ZeroRun('standard', seed, 'Almo'), bot = new Zeroer(r); until(r, () => r.over, () => bot.step()); if (STATIONS.some((p, k) => p.props.some((q) => q.kind === r.shots.find((s) => s.station === k)?.struck))) games++; } expect(games).toBeGreaterThan(75);
+  });
   it('does not count a hit from aiming beside it', () => {
     const r = opened('standard', 2), m = r.mark; r.aim(-m.x - r.off.x, -m.y - r.off.y); expect(r.fire()).toBe(true); const seen = until(r, () => r.last!.landed); expect(seen).toContain('amr-fluke'); expect(r.dialed).toBe(0); expect(advice(r)).toEqual(['Lucky! But the scope is still off.', true]);
   });

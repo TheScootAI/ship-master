@@ -2760,7 +2760,7 @@ for (const [w, h, job] of ['antimateriel', 'apex'].flatMap((job) => [[390, 763, 
   const aim = async () => { for (let k = 0; k < 3; k++) { const s = await state(); if (Math.hypot(s.mark.x, s.mark.y) < 0.6) break; await drag(s.x, s.y, -s.mark.x * s.click, s.mark.y * s.click); } };
   await go('up');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.zeroing')).opacity === '1', null, { timeout: 60000 }); await frames();
-  let s = await state(); assert.match(s.hint, apex ? /Wind it up/ : /Drag to aim|Fire/); assert.equal(s.far, 50); await shot('start');
+  let q0, s = await state(); assert.match(s.hint, apex ? /Wind it up/ : /Drag to aim|Fire/); assert.equal(s.far, 50); await shot('start');
   const bad = await page.evaluate(() => {
     const box = (q) => document.querySelector(`.bench.zeroing ${q}`).getBoundingClientRect(), low = box('.bottom'), hint = box('.advice'), top = box('.top'), pause = box('.top button'), { x, y, r, wheels, middle } = window.tunnel.room.panel;
     return [low.bottom > innerHeight && 'gauges off the screen', pause.right > innerWidth && 'pause off the screen', hint.top < top.bottom - 1 && 'the words are behind the bar', hint.left < 0 && 'the words do not fit', y - r < hint.bottom && 'the glass is behind the words', x - r < 0 && 'the glass does not fit', wheels - middle < y + r && 'the button is on the glass', wheels + middle > low.top && 'the button is behind the gauges', middle < 34 && `the button is too small for a thumb: ${middle.toFixed(1)}`, r < 105 && `the glass is small: ${r.toFixed(0)}`, document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
@@ -2772,9 +2772,10 @@ for (const [w, h, job] of ['antimateriel', 'apex'].flatMap((job) => [[390, 763, 
     await go('nag'); assert.ok(await flash() > 1, 'the handle flashes'); await shot('flash'); await go('dark'); assert.ok(await flash() < 0.1, 'and goes dark in between'); await shot('dark'); await wind(); assert.equal(await flash(), 0, 'winding ends it');
   }
   await aim(); s = await state(); assert.match(s.hint, /Fire/); await press(); assert.equal((await state()).shots, 1); await go('hit'); s = await state(); assert.equal(s.dialed, 0); assert.ok(s.hole); assert.match(s.hint, /off/); await shot('off');
+  if (!apex) { await go('long'); q0 = await state(); assert.match(q0.hint, /where it hit/); assert.deepEqual(await page.evaluate(() => [window.tunnel.room.ember.visible, window.tunnel.room.holes.count]), [false, 0], 'the hole does not stay'); await shot('vanished'); } // the rest is from memory
   // One wheel for up and down, the other one for left and right, and neither does the other's work.
   await drag(s.x - s.middle - 34, s.wheels, 0, (s.mark.y - s.hole.y) * s.click); let q = await state(); assert.equal(q.cross.x, s.cross.x); assert.ok(Math.abs(q.mark.y - s.hole.y) <= 0.8, 'the left wheel'); await shot('wheel');
-  await drag(s.x + s.middle + 34, s.wheels, (s.hole.x - s.mark.x) * s.click, 0); q = await state(); assert.ok(q.wrong < 1, `the scope is dialed in: ${q.wrong}`); assert.match(q.hint, /Now aim|Wind/); await shot('dialed');
+  await drag(s.x + s.middle + 34, s.wheels, (s.hole.x - s.mark.x) * s.click, 0); q = await state(); assert.ok(q.wrong < 1, `the scope is dialed in: ${q.wrong}`); assert.match(q.hint, /Now aim|Wind|When it fits/); await shot('dialed');
   if (apex) await wind(); await go('soon'); await aim(); await go('soon'); await aim(); await press(); await go('hit'); s = await state(); assert.equal(s.dialed, 1, 'the second one is in the middle'); await shot('hit'); await go('next'); await shot('far');
   s = await state(); assert.equal(s.far, 100);
   await page.evaluate(() => { window.help = true; }); await go('last'); await shot('last'); await go('called'); await shot('away'); await go('told'); await page.waitForSelector('.zeroing .verdict', { timeout: 60000 }); await shot('end');
