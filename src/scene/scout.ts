@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { BLACK, FACE, FOOT, FORE, Form, PELVIS, RIG, SHELL, SHIN, SHOULDER, STEEL, TAU, THIGH, TORSO, UPPER, ball, box, button, flank, pair, pill, pin, place, type Edge, type Suit } from './forms';
+import { BLACK, FACE, FOOT, FORE, Form, PELVIS, RIG, SHELL, SHIN, SHOULDER, STEEL, TAU, THIGH, TORSO, UPPER, ball, box, button, flank, pair, pill, pin, place, shoe, type Edge, type Suit } from './forms';
 import type { Batch, Coat } from './paint';
 
 // The SR-24 Street Scout, which Almo wears. After the pictures on the Helldivers Wiki: gray and lilac camouflage under a
@@ -80,7 +80,7 @@ function leg(s: number, top: Batch, low: Batch, foot: Batch): void {
   low.add(deep, GREAVE.plate(-0.395, (k) => -0.088 + 0.018 * Math.abs(k * 2 - 1), -1.75, 1.75, 0.009, { n: 12, m: 24, soft: 0.006 }), GREAVE.plate(-0.37, -0.1, Math.PI - 1.25, Math.PI + 1.25, 0.006, { n: 8, m: 14, soft: 0.005 })); low.add(leather, GREAVE.plate(-0.375, -0.115, (k) => -0.5 - 0.35 * k, (k) => 0.5 + 0.35 * k, 0.013, { n: 9, m: 10, soft: 0.004 }));
   low.add(BLACK, ...[-0.15, -0.166, -0.315, -0.331].map((y) => GREAVE.plate(y, y + 0.005, ...flank(s, 0.1, 0.45), 0.0138, { n: 1, m: 3, soft: 0.0005 })));
   const lay = (g: T.BufferGeometry) => g.rotateX(Math.PI / 2).translate(0, -0.018, 0);
-  foot.add(leather, place(ball(0.053, 1, 0.74, 0.95), 0, -0.026, 0.142), lay(FOOT.tube(-0.099, 0.184, 14, 24, 0.002)), SHIN.tube(-0.44, -0.37, 4, 28, 0.007).translate(0, RIG.leg[1], 0), lay(FOOT.plate(0.115, 0.172, Math.PI - 1.7, Math.PI + 1.7, 0.006, { n: 5, m: 12, soft: 0.004 }))); foot.add(BLACK, place(box(0.116, 0.024, 0.302, 0.01), 0, -0.058, 0.042), ...[0.03, 0.055, 0.08].map((z) => lay(FOOT.plate(z, z + 0.006, Math.PI - 0.6, Math.PI + 0.6, 0.0055, { n: 1, m: 4, soft: 0.001 }))), ...[-1, 1].flatMap((q) => [-0.08, -0.05, 0.03, 0.06, 0.09, 0.12].map((z) => place(box(0.012, 0.012, 0.016, 0.002), q * 0.055, -0.064, z))));
+  foot.add(leather, place(ball(0.053, 1, 0.74, 0.95), 0, -0.026, 0.142), ...shoe(0.002).map(lay), SHIN.tube(-0.44, -0.37, 4, 28, 0.007).translate(0, RIG.leg[1], 0), lay(FOOT.plate(0.115, 0.172, Math.PI - 1.7, Math.PI + 1.7, 0.006, { n: 5, m: 12, soft: 0.004 }))); foot.add(BLACK, place(box(0.116, 0.024, 0.302, 0.01), 0, -0.058, 0.042), ...[0.03, 0.055, 0.08].map((z) => lay(FOOT.plate(z, z + 0.006, Math.PI - 0.6, Math.PI + 0.6, 0.0055, { n: 1, m: 4, soft: 0.001 }))), ...[-1, 1].flatMap((q) => [-0.08, -0.05, 0.03, 0.06, 0.09, 0.12].map((z) => place(box(0.012, 0.012, 0.016, 0.002), q * 0.055, -0.064, z))));
 }
 
 export const scout: Suit = {

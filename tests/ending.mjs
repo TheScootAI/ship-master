@@ -33,7 +33,7 @@ for (const id of ids) {
     for (const [o, name] of [...['submit', 'writeBuffer', 'writeTexture', 'copyExternalImageToTexture'].map((k) => [GPUQueue.prototype, k]), ...['createCommandEncoder', 'createBuffer'].map((k) => [d, k]), [GPUCanvasContext.prototype, 'getCurrentTexture']]) { const was = o[name]; o[name] = function (...a) { const from = performance.now(); try { return was.apply(this, a); } finally { n.chip += performance.now() - from; } }; } // waiting for the chip, which is slow here and not on a phone
     wrap(d, 'createTexture', (o) => { const s = o.size, w = s.width ?? s[0], h = s.height ?? s[1] ?? 1; n.mb += (w * h * (s.depthOrArrayLayers ?? s[2] ?? 1) * (o.sampleCount ?? 1) * (/16float/.test(o.format) ? 8 : 4)) / 1e6; });
     for (const p of [GPURenderPassEncoder.prototype, GPURenderBundleEncoder.prototype]) for (const name of ['draw', 'drawIndexed']) p[name] = () => {};
-    const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'pump', 'feed', 'zero', 'frank', 'lift'];
+    const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'pump', 'feed', 'zero', 'stow', 'frank', 'lift'];
     window.jobOf = (g) => { for (const k of jobs) if (g?.[k]) return g[k]; return null; };
     window.rows = [];
     let back = 0, last = 0;
@@ -43,7 +43,7 @@ for (const id of ids) {
       f(now);
       const js = performance.now() - a - (n.chip - was.chip), decided = job && !!(job.ended || job.told);
       if (job) back = 0; else if (!back) back = now;
-      const part = !job ? (now - back < 1100 ? '3 way back' : '4 console') : decided ? '2 result' : '1 playing';
+      const part = !job || !window.shift ? (now - back < 1100 ? '3 way back' : window.shift?.rest != null ? '4 breather' : '5 console') : decided ? '2 result' : '1 playing';
       if (window.rows.at(-1)?.now === now) { const r = window.rows.at(-1); r.js += js; r.pipelines += n.pipelines - was.pipelines; r.mb += n.mb - was.mb; r.made.push(...made.splice(0)); } // two loops in the same frame
       else { window.rows.push({ now, gap: now - last, part, js, pipelines: n.pipelines - was.pipelines, mb: n.mb - was.mb, made: made.splice(0) }); last = now; }
     });
@@ -58,7 +58,7 @@ for (const id of ids) {
   await page.waitForFunction(() => window.jobOf(window.shift)?.time > 0.5);
   await page.evaluate((i) => { window.rows.length = 0; window.shift.active.stratagemId = i; }, NEXT);
   let cdp; if (process.env.PROFILE) { cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
-  await page.waitForFunction(() => window.rows.at(-1)?.part.startsWith('4') && window.rows.filter((r) => r.part.startsWith('4')).length > 150);
+  await page.waitForFunction(() => window.rows.at(-1)?.part.startsWith('5') && window.rows.filter((r) => r.part.startsWith('5')).length > 150);
   if (cdp) writeFileSync(process.env.PROFILE, JSON.stringify((await cdp.send('Profiler.stop')).profile));
   const rows = await page.evaluate(() => window.rows);
   console.log(`\n${id}, then ${NEXT}`);

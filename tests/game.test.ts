@@ -40,6 +40,8 @@ const PLAN: [string, string, string, number][] = [
   ['Reinforce', 'blue', '↑↓→←↑', 0],
   ['EAT-17 Expendable Anti-Tank', 'blue', '↓↓←↑→', 70],
   ['MG-43 Machine Gun', 'blue', '↓←↓↑→', 480],
+  ['M-105 Stalwart', 'blue', '↓←↓↑↑←', 480], // not in the plan: from the Helldivers Wiki, like the next one
+  ['MG-206 Heavy Machine Gun', 'blue', '↓←↑↓↓', 480],
   ['B-1 Supply Pack', 'blue', '↓←↓↑↑↓', 480],
   ['B-100 Portable Hellbomb', 'blue', '↓→↑↑↑', 300],
   ['AX/AR-23 Guard Dog', 'blue', '↓↑←↑→↓', 480], // not in the plan: from the Helldivers Wiki, like the next four
@@ -87,9 +89,8 @@ const LAPS = Math.max(...FLEETS.map((f) => f.length));
 /** Plays until the wanted stratagem is the active request. */
 function gameAsking(id: string): Game {
   const g = endless('standard', 7);
-  for (let i = 0; i < 600 && g.active.stratagemId !== id; i++) finish(g);
+  for (let i = 0; i < ROUND * (LAPS + 1) && g.active.stratagemId !== id; i++) finish(g);
   expect(g.active.stratagemId).toBe(id);
-  // 600: with 63 on the rack, one that is drawn by chance can take more than 240 calls to turn up
   return g;
 }
 function finish(g: Game, pick = g.active.stratagemId) {
@@ -110,7 +111,7 @@ describe('stratagem data', () => {
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply', 'hellbomb', 'rearm',
     'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
-    'machinegun', 'antimateriel', 'eat', 'apex', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'cremator', 'maxigun', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
+    'machinegun', 'stalwart', 'heavygun', 'antimateriel', 'eat', 'apex', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'cremator', 'maxigun', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
     'hmg', 'shield', 'sentry', 'mortar', 'emsmortar', 'gasmortar', 'tesla', 'battlement', 'mines', 'incendiary', 'gasmines', 'tankmines', 'antitank',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {

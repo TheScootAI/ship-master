@@ -40,6 +40,8 @@ import { Flinger } from './flinger';
 import { Catcher } from './catcher';
 import { Crammer } from './crammer';
 import { Feeder } from './feeder';
+import { StowRun } from '../src/game/stow';
+import { Stower } from './stower';
 import { FlybyRun } from '../src/game/flyby';
 import { SmokeRun } from '../src/game/smoke';
 import { StrafeRun } from '../src/game/strafe';
@@ -119,6 +121,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   zero: (seed) => { const r = new ZeroRun('recruit', seed, 'Almo'), bot = new Zeroer(r); return [r, () => bot.step()]; },
   crank: (seed) => { const r = new ZeroRun('recruit', seed, 'Almo', 'apex'), bot = new Zeroer(r); return [r, () => bot.step()]; },
   bullets: (seed) => { const r = new FeedRun('recruit', seed, 'Almo', 'maxigun'), bot = new Feeder(r); return [r, () => bot.step()]; },
+  stow: (seed) => { const r = new StowRun('recruit', seed, 'Almo'), bot = new Stower(r); return [r, () => bot.step()]; },
   pedal: (seed) => { const r = new PedalRun('recruit', seed, 'Almo'), rider = new Rider(r); return [r, () => rider.step()]; },
   stink: (seed) => { const r = new StinkRun('recruit', seed, 'Almo'), nose = new Nose(r); return [r, () => nose.step()]; },
   canisters: (seed) => { const r = new StinkRun('recruit', seed, 'Almo', 'canisters'), nose = new Nose(r); return [r, () => nose.step()]; },

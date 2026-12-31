@@ -116,20 +116,20 @@ describe('loading a pod', () => {
 });
 
 describe('a pod that is loaded by hand', () => {
-  const asking = () => { for (let seed = 0; ; seed++) { const g = new Game('standard', seed); if (g.active.stratagemId === 'machinegun') return g; } };
+  const asking = () => { for (let seed = 0; ; seed++) { const g = new Game('standard', seed); if (g.active.stratagemId === 'eat') return g; } };
   it('launches its pod once it is loaded, with a note of what is missing', () => {
     const g = asking(), { id } = g.active, events: string[] = [];
     g.onEvent = (e) => events.push(e);
-    send(g, 'machinegun');
+    send(g, 'eat');
     expect(g.load).not.toBeNull();
     expect(g.drops).toEqual([]);
-    g.lock('eat'); // the console is not listening
+    g.lock('precision'); // the console is not listening
     expect(g.stats.calls).toBe(1);
     while (g.load) g.advance(0.1);
     expect(g.lastLoad).toMatchObject({ requestId: id, seconds: null });
     expect(g.drops).toHaveLength(1);
-    expect(g.drops[0]).toMatchObject({ requestId: id, stratagemId: 'machinegun' });
-    expect(g.drops[0].missing).toEqual(['gun', 'box', 'box', 'box']);
+    expect(g.drops[0]).toMatchObject({ requestId: id, stratagemId: 'eat' });
+    expect(g.drops[0].missing).toEqual(['tube', 'tube']);
     for (let i = 0; i < 45; i++) g.advance(0.1);
     expect(g.landed?.requestId).toBe(id);
     expect(events).toEqual(expect.arrayContaining(['hatch', 'pod-away', 'run-done', 'landed']));
@@ -137,13 +137,13 @@ describe('a pod that is loaded by hand', () => {
   it('launches at once where there is nothing to show the loading on', () => {
     const g = asking();
     g.miniGames = false;
-    send(g, 'machinegun');
+    send(g, 'eat');
     expect(g.load).toBeNull();
     expect(g.drops).toHaveLength(1);
   });
   it('is every blue one that does not fly', () => {
-    expect(STRATAGEMS.filter((s) => s.pod === 'blue' && s.minigame !== 'race' && s.minigame !== 'fluid' && s.minigame !== 'cram' && s.minigame !== 'pump' && s.minigame !== 'feed' && s.minigame !== 'bullets' && s.minigame !== 'canisters' && s.minigame !== 'zero' && s.minigame !== 'crank').map((s) => s.id).sort()).toEqual([...CARGOES].sort()); // the drones fly to theirs: tests/race.test.ts, the Warp Pack warps: tests/fluid.test.ts, and the missiles are poured full: tests/cram.test.ts, and Stinky fills the canisters: tests/stink.test.ts
-    expect(STRATAGEMS.filter((s) => s.minigame === 'load').map((s) => s.id).sort()).toEqual(['eat', 'machinegun']);
+    expect(STRATAGEMS.filter((s) => s.pod === 'blue' && s.minigame !== 'race' && s.minigame !== 'fluid' && s.minigame !== 'cram' && s.minigame !== 'pump' && s.minigame !== 'feed' && s.minigame !== 'bullets' && s.minigame !== 'stow' && s.minigame !== 'canisters' && s.minigame !== 'zero' && s.minigame !== 'crank').map((s) => s.id).sort()).toEqual(CARGOES.filter((c) => c !== 'machinegun').sort()); // the drones fly to theirs: tests/race.test.ts, the Warp Pack warps: tests/fluid.test.ts, and the missiles are poured full: tests/cram.test.ts, and the machine guns' belts are folded: tests/stow.test.ts, and Stinky fills the canisters: tests/stink.test.ts
+    expect(STRATAGEMS.filter((s) => s.minigame === 'load').map((s) => s.id).sort()).toEqual(['eat']);
     expect(STRATAGEMS.filter((s) => s.minigame === 'cart').map((s) => s.id)).toEqual(['supplypack']); expect(STRATAGEMS.filter((s) => s.minigame === 'haul').map((s) => s.id)).toEqual(['portablehellbomb']); // both wheeled over from storage: tests/cart.test.ts and tests/haul.test.ts
   });
   it('the EAT-17 goes with its two launchers and nothing else, and has less time', () => {
@@ -151,7 +151,7 @@ describe('a pod that is loaded by hand', () => {
     for (const level of ['standard', 'veteran'] as const) expect(new LoadRun(level, 2, 'Almo', false, 'eat').seconds).toBeLessThan(new LoadRun(level, 2, 'Almo').seconds);
   });
   it.each(LEVELS)('the Machine Gun goes with three ammo crates and nothing else, on %s', (level) => { expect(new LoadRun(level, 2, 'Almo').slots.map((s) => s.kind)).toEqual(['gun', 'box', 'box', 'box']); });
-  it.each(CARGOES)('%s: opens its own pod', (cargo) => {
+  it.each(CARGOES.filter((c) => c !== 'machinegun'))('%s: opens its own pod', (cargo) => {
     const g = new Game('veteran', 3);
     send(g, cargo);
     const load = g.load ?? g.cart!.pod;

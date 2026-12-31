@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DIFFICULTIES, DOGS, SHARED, TOP_LEVEL, type DifficultyId } from '../game/config';
 import { Game, type GameEvent, type KeptShift } from '../game/game';
+import { CANS } from '../game/stow';
 import { EagleRun } from '../game/eagle';
 import { LaserRun } from '../game/laser';
 import { PelicanRun } from '../game/pelican';
@@ -53,7 +54,9 @@ import { caught } from './catch';
 import { FeedView } from './FeedView';
 import { ZeroView } from './ZeroView';
 import { sighted } from './zero';
+import { StowView } from './StowView';
 import { belted } from './feed';
+import { gunSent } from "./stow";
 import { lasting } from './pedal';
 import { RaceView } from './RaceView';
 import { StashView } from './StashView';
@@ -90,7 +93,7 @@ import { listenForTaps, play, playBought, playJump, playLaunch, playMarch, ready
 import { fetchClips } from './clips';
 import { loadNewest, newerNow, useNewer, versionName } from './version';
 import { CAST } from './lines';
-import { announce, begin as speak, comment, hush, teach } from './voice';
+import { announce, begin as speak, comment, hush, talking, teach } from './voice';
 
 const FALLING = 4.4; // seconds for the pods of a later mission to go past the windows and land
 const KEYBOARD: Record<string, Arrow> = {
@@ -135,6 +138,8 @@ function startOver({ mute, level }: Saved): void {
   location.reload();
 }
 
+/** The next call waits for a line that is still being said, but no longer than this many seconds after the delivery. */
+const SPEECH = 3.5;
 /** A shift that has begun, so it is worth coming back to. */
 const underway = (g: Game) => g.stats.calls > 0 || g.active.workSeconds > 0;
 /** The next thing to do down there: never the same as the last time. */
@@ -264,10 +269,10 @@ export function App() {
 
   useEffect(() => {
     game.onEvent = (e) => {
-      play(e, game.pickup ? (e === 'arrow' ? game.pickup.entered.length : game.pickup.arrived - 1) : e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.cart instanceof HaulRun ? Math.max(0, Math.round(10 - game.cart.count)) : game.core ? (game.core.phase === 'carry' ? game.core.zone : game.core.notches) : game.stink ? (e === 'cap-turn' ? game.stink.turned : e === 'can-next' ? game.stink.can : game.stink.puffs.length) : game.fluid ? game.fluid.loads.length : game.spin ? (e === 'spin-looser' ? Math.floor(game.spin.loose * 4) : game.spin.down) : game.fold ? (e === 'wing-boing' ? Math.max(...game.fold.wings.map((w) => w.boingAt === game.fold!.time ? w.lost : 0)) : e === 'belt-tick' ? game.fold.grenades : e === 'fold-told' ? +!game.fold.crushed : game.fold.folded) : game.fling ? (e === 'fling' ? game.fling.flights.length : game.fling.down) : game.feed ? (e === 'link-in' || e === 'rounds-in' ? game.feed.streak : e === 'feed-told' ? +(game.feed.loaded < game.feed.total) : game.feed.gear) : game.sheet ? (e === 'shell-in' ? game.sheet.shells : e === 'sheet-told' ? +(game.sheet.shells < game.sheet.total) : game.sheet.things.length) : game.zero ? (e === 'amr-fire' ? +(game.zero.rifle === 'apex') : e === 'zero-told' ? +(game.zero.dialed < 3) : game.zero.dialed) : game.pump ? (e === 'pump-glug' ? Math.round(game.pump.top(game.pump.side) * 14) : e === 'brasch-step' ? game.pump.away : e === 'pump-told' ? +game.pump.late : game.pump.full) : game.cram ? (e === 'grenade-in' ? game.cram.inside(Math.max(0, game.cram.under)) : e === 'cone-clean' ? game.cram.full : e === 'cram-told' ? +(game.cram.full < 6) : 0) : game.flyby ? (e === 'show-told' && game.flyby.morale < 0.5 ? -1 : game.flyby.last?.links ?? 0) : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
+      play(e, game.pickup ? (e === 'arrow' ? game.pickup.entered.length : game.pickup.arrived - 1) : e === 'mine-in' ? game.mines!.fresh : game.run instanceof BeatRun ? (e === 'beat' ? game.run.beat : game.run.lane) : game.wire ? game.wire.wired : game.pedal ? game.pedal.gear : game.confetti ? game.confetti.pieces.length % 6 : game.cart instanceof HaulRun ? Math.max(0, Math.round(10 - game.cart.count)) : game.core ? (game.core.phase === 'carry' ? game.core.zone : game.core.notches) : game.stink ? (e === 'cap-turn' ? game.stink.turned : e === 'can-next' ? game.stink.can : game.stink.puffs.length) : game.fluid ? game.fluid.loads.length : game.spin ? (e === 'spin-looser' ? Math.floor(game.spin.loose * 4) : game.spin.down) : game.fold ? (e === 'wing-boing' ? Math.max(...game.fold.wings.map((w) => w.boingAt === game.fold!.time ? w.lost : 0)) : e === 'belt-tick' ? game.fold.grenades : e === 'fold-told' ? +!game.fold.crushed : game.fold.folded) : game.fling ? (e === 'fling' ? game.fling.flights.length : game.fling.down) : game.feed ? (e === 'link-in' || e === 'rounds-in' ? game.feed.streak : e === 'feed-told' ? +(game.feed.loaded < game.feed.total) : game.feed.gear) : game.stow ? (e === 'stow-told' ? +(game.stow.filled < CANS) : e === 'stow-flick' ? game.stow.turns : game.stow.layer) : game.sheet ? (e === 'shell-in' ? game.sheet.shells : e === 'sheet-told' ? +(game.sheet.shells < game.sheet.total) : game.sheet.things.length) : game.zero ? (e === 'amr-fire' ? +(game.zero.rifle === 'apex') : e === 'zero-told' ? +(game.zero.dialed < 3) : game.zero.dialed) : game.pump ? (e === 'pump-glug' ? Math.round(game.pump.top(game.pump.side) * 14) : e === 'brasch-step' ? game.pump.away : e === 'pump-told' ? +game.pump.late : game.pump.full) : game.cram ? (e === 'grenade-in' ? game.cram.inside(Math.max(0, game.cram.under)) : e === 'cone-clean' ? game.cram.full : e === 'cram-told' ? +(game.cram.full < 6) : 0) : game.flyby ? (e === 'show-told' && game.flyby.morale < 0.5 ? -1 : game.flyby.last?.links ?? 0) : game.stash ? FILLINGS.indexOf((e === 'shell-shake' ? game.stash.shook : game.stash.loaded?.filling) ?? 'smoke') : game.race ? (e === 'dog-fire' ? Object.keys(DOGS).indexOf(game.race.dog) : game.race.streak - 1) : game.clone ? (game.clone.memory?.in.filter(Boolean).length ?? 0) : game.active.entered.length);
       comment(e, game);
       if (!practice.current && (!game.away || e === 'locked-right') && underway(game)) keepShift(game); // a page that dies in a mini-game does not have them ask for the same thing again
-      if (e !== 'locked-right' && (e === 'bomb-beep' || e === 'bomb-pat' || e === 'bomb-calm' || e === 'bomb-flee' || e === 'bomb-hit' || e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust' || e === 'hmg-fire' || e === 'cutout-up' || e === 'cutout-paint' || e === 'dizzy' || e === 'spin-looser' || e === 'wing-click' || e === 'wing-in' || e === 'wing-shakes' || e === 'wing-held' || e === 'wing-caught' || e === 'wing-boing' || e === 'belt-tick' || e === 'belt-jams' || e === 'tank-up' || e === 'spring-back' || e === 'fling' || e === 'fling-miss' || e === 'volunteer-on' || e === 'fling-last' || (game.sheet && e !== 'sheet-told' && e !== 'mortar-away') || (game.zero && e !== 'zero-told' && e !== 'rifle-away') || (game.cram && e !== 'cram-told' && e !== 'missiles-away') || (game.pump && e !== 'pump-told' && e !== 'fuel-away') || (game.feed && e !== 'feed-told' && e !== 'belt-away') || QUIET.has(e))) return; // nothing on the screen waits for it. A right pick is never one of these: the mini-game is there by then, and the console has to make room for it
+      if (e !== 'locked-right' && (e === 'bomb-beep' || e === 'bomb-pat' || e === 'bomb-calm' || e === 'bomb-flee' || e === 'bomb-hit' || e === 'beat' || e === 'ring-tick' || e === 'pedal' || e === 'foot-slip' || e === 'hoop' || e === 'hoop-perfect' || e === 'dog-fire' || e === 'bot-flat' || e === 'snip' || e === 'into-shell' || e === 'match-scrape' || e === 'fuse-green' || e === 'web-rub' || e === 'dust' || e === 'hmg-fire' || e === 'cutout-up' || e === 'cutout-paint' || e === 'dizzy' || e === 'spin-looser' || e === 'wing-click' || e === 'wing-in' || e === 'wing-shakes' || e === 'wing-held' || e === 'wing-caught' || e === 'wing-boing' || e === 'belt-tick' || e === 'belt-jams' || e === 'tank-up' || e === 'spring-back' || e === 'fling' || e === 'fling-miss' || e === 'volunteer-on' || e === 'fling-last' || (game.sheet && e !== 'sheet-told' && e !== 'mortar-away') || (game.zero && e !== 'zero-told' && e !== 'rifle-away') || (game.cram && e !== 'cram-told' && e !== 'missiles-away') || (game.pump && e !== 'pump-told' && e !== 'fuel-away') || (game.feed && e !== 'feed-told' && e !== 'belt-away') || (game.stow && e !== 'stow-told' && e !== 'guns-away') || QUIET.has(e))) return; // nothing on the screen waits for it. A right pick is never one of these: the mini-game is there by then, and the console has to make room for it
       if (e === 'paid' || e === 'unpaid' || e === 'fined') { // its own slip, so the console does not blink for it
         const pay = game.lastPay!;
         change.current = Math.max(-bank.current, pay.total);
@@ -278,7 +283,7 @@ export function App() {
       }
       if (e === 'locked-right' || e === 'locked-wrong') setSlip(null);
       if (e === 'locked-right') { if (byId.get(game.lastPick!.pickedId)!.pod && !game.away) playLaunch(); }
-      if (e === 'pod-away' || e === 'supplies-away' || e === 'relay-away' || e === 'dog-packed' || e === 'party-away' || e === 'gas-away' || e === 'bomb-away' || e === 'pack-away' || e === 'gun-away' || e === 'fold-away' || e === 'mortar-away' || e === 'missiles-away' || e === 'fuel-away' || e === 'belt-away' || e === 'rifle-away') playLaunch();
+      if (e === 'pod-away' || e === 'supplies-away' || e === 'relay-away' || e === 'dog-packed' || e === 'party-away' || e === 'gas-away' || e === 'bomb-away' || e === 'pack-away' || e === 'gun-away' || e === 'fold-away' || e === 'mortar-away' || e === 'missiles-away' || e === 'fuel-away' || e === 'belt-away' || e === 'rifle-away' || e === 'guns-away') playLaunch();
       if (e === 'decoded') read.current = game.activeId;
       if (e === 'locked-right' && !practice.current) { const entered = read.current === game.lastPick!.requestId; setSaved((s) => ({ ...s, taught: learned(s.taught, entered) })); }
       if (e === 'ship-new') setSaved((s) => ({ ...s, ships: game.ships }));
@@ -303,6 +308,11 @@ export function App() {
   useEffect(() => { if (running && !greeted.current.has(game)) { greeted.current.add(game); speak(game); } }, [game, running]);
 
   useEffect(() => { game.miniGames = !!stage; }, [game, stage]);
+  // After a delivery nobody calls for a moment (Scott, December 31, 2026): whoever got it can say so first, and the next place gets built.
+  useEffect(() => {
+    game.breathers = true;
+    game.seat = (rest) => (stage && !stage.room.seated ? 'away' : stage?.preparing || (talking() && rest < SPEECH) ? 'busy' : 'ready');
+  }, [game, stage]);
   useEffect(() => { game.ships = saved.ships ?? 1; }, [game]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { game.copies = { ...game.copies, ...saved.copies }; }, [game, saved.copies]); // a shift that waited too: nobody gets the same number twice
 
@@ -428,6 +438,12 @@ export function App() {
       }
       if (game.feed) { // one key for whatever needs a hand first
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat && game.feed.next >= 0) game.feed.tap(game.feed.next); } else if (e.key === 'Escape') setSheet('paused');
+        return;
+      }
+      if (game.stow) { // left and right fold it to that wall, up and down flick a twist out, Enter cuts at the mark
+        const { stow } = game;
+        if (dir) { e.preventDefault(); if (e.repeat) return; if (dir === 'up' || dir === 'down') stow.press(dir === 'up'); else stow.drag(dir === 'left' ? -2 : 2, 0); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) stow.snip(stow.mark); } else if (e.key === 'Escape') setSheet('paused');
         return;
       }
       if (game.sheet) { // left and right carry the sheet
@@ -607,7 +623,7 @@ export function App() {
   }, [running, lesson, game, game.activeId]);
 
   return (
-    <main className={`console${running ? '' : ' covered'}${lesson ? ` learning learn-${lesson}` : ''}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.cram ? ' cramming-on' : ''}${game.zero ? ' zeroing-on' : ''}${game.pump ? ' pumping-on' : ''}${game.feed ? ' feeding-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
+    <main className={`console${running ? '' : ' covered'}${lesson ? ` learning learn-${lesson}` : ''}${trip !== 'dropping' && trip !== 'done' ? ' boarding' : ''}${(game.homeward || game.pickup) && trip === 'done' ? ' homeward' : ''}${game.pickup?.phase === 'code' ? ' coded' : ''}${game.rest !== null ? ' breather' : ''}${game.lift ? ' lifting' : ''}${trip === 'dropping' ? ' away' : ''}${game.away ? ' away' : ''}${game.drill || game.rearm ? ' drilling' : ''}${game.wire ? ' wiring' : ''}${game.mines ? ' mining' : ''}${game.clone ? ' waking' : ''}${game.pack ? ' packing-up' : ''}${game.pedal ? ' cycling-on' : ''}${game.stink ? ' stinking-on' : ''}${game.core ? ' coring-on' : ''}${game.fluid ? ' warping-on' : ''}${game.spin ? ' spinning-on' : ''}${game.fold ? ' folding-on' : ''}${game.fling ? ' flinging-on' : ''}${game.sheet ? ' catching-on' : ''}${game.cram ? ' cramming-on' : ''}${game.zero ? ' zeroing-on' : ''}${game.pump ? ' pumping-on' : ''}${game.feed ? ' feeding-on' : ''}${game.stow ? ' stowing-on' : ''}${game.race ? ' racing-on' : ''}${game.confetti ? ' snipping' : ''}${game.stash ? ' smoking-on' : ''}${game.flyby ? ' showing-off' : ''}${game.frank ? ' franking' : ''}${game.run?.kind === 'ems' ? ' tuning' : ''}${game.errorLeft ? ' crashed' : ''}`}>
       <Bridge game={game} paused={!running && trip !== 'ready' && trip !== 'falling' && trip !== 'home'} leaving={trip === 'falling'} silent={game.homeward || !!game.pickup || trip === 'ready' || trip === 'falling'} early={trip !== 'done' && !lost} clip={clip.current} view={view} pulse={pulse} onStage={setStage} onOpening={setOpening} onHeard={play} onBuilt={built} />
       <div className="deck" aria-hidden="true" />
       <header>
@@ -651,15 +667,17 @@ export function App() {
               ? <><b>{byId.get(pick.pickedId)!.name}</b> went off on board. This is ship no. {game.ships}, and {pick.diver} is still waiting</>
               : game.lastRun?.requestId === pick.requestId
               ? <><b>{report(game.lastRun)[0]}</b>{report(game.lastRun)[1]}</>
-              : <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastCore?.requestId === pick.requestId ? sentWith(game.lastCore) : game.lastStink?.requestId === pick.requestId ? smelling(game.lastStink) : game.lastZero?.requestId === pick.requestId ? sighted(game.lastZero) : game.lastFluid?.requestId === pick.requestId ? warping(game.lastFluid) : game.lastSpin?.requestId === pick.requestId ? turning(game.lastSpin) : game.lastFold?.requestId === pick.requestId ? stowed(game.lastFold) : game.lastFling?.requestId === pick.requestId ? sprung(game.lastFling) : game.lastSheet?.requestId === pick.requestId ? caught(game.lastSheet) : game.lastCram?.requestId === pick.requestId ? crammed(game.lastCram) : game.lastPump?.requestId === pick.requestId ? fueled(game.lastPump) : game.lastFeed?.requestId === pick.requestId ? belted(game.lastFeed) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : game.lastRearm?.requestId === pick.requestId ? restocked(game.lastRearm) : game.lastFlyby?.requestId === pick.requestId ? cheered(game.lastFlyby) : `${pick.seconds.toFixed(1)} s`}</>}
+              : <><b>{byId.get(pick.pickedId)!.name}</b>{byId.get(pick.pickedId)!.pod ? ' pod away to ' : ' for '}{pick.diver}, {game.lastLoad?.requestId === pick.requestId ? packing(game.lastLoad) : game.lastDrill?.requestId === pick.requestId ? schooling(game.lastDrill) : game.lastWire?.requestId === pick.requestId ? charged(game.lastWire) : game.lastMines?.requestId === pick.requestId ? mining(game.lastMines) : game.lastClone?.requestId === pick.requestId ? wokenAs(game.lastClone) : game.lastPack?.requestId === pick.requestId ? packedUp(game.lastPack) : game.lastPedal?.requestId === pick.requestId ? lasting(game.lastPedal) : game.lastConfetti?.requestId === pick.requestId ? partied(game.lastConfetti) : game.lastCore?.requestId === pick.requestId ? sentWith(game.lastCore) : game.lastStink?.requestId === pick.requestId ? smelling(game.lastStink) : game.lastZero?.requestId === pick.requestId ? sighted(game.lastZero) : game.lastFluid?.requestId === pick.requestId ? warping(game.lastFluid) : game.lastSpin?.requestId === pick.requestId ? turning(game.lastSpin) : game.lastFold?.requestId === pick.requestId ? stowed(game.lastFold) : game.lastFling?.requestId === pick.requestId ? sprung(game.lastFling) : game.lastSheet?.requestId === pick.requestId ? caught(game.lastSheet) : game.lastCram?.requestId === pick.requestId ? crammed(game.lastCram) : game.lastPump?.requestId === pick.requestId ? fueled(game.lastPump) : game.lastFeed?.requestId === pick.requestId ? belted(game.lastFeed) : game.lastStow?.requestId === pick.requestId ? gunSent(game.lastStow) : game.lastRace?.requestId === pick.requestId ? trainedAs(game.lastRace) : game.lastStash?.requestId === pick.requestId ? sentAs(game.lastStash) : game.lastRearm?.requestId === pick.requestId ? restocked(game.lastRearm) : game.lastFlyby?.requestId === pick.requestId ? cheered(game.lastFlyby) : `${pick.seconds.toFixed(1)} s`}</>}
           </p>
         )}
         {lesson && <Lesson lesson={lesson} game={game} />}
       </div>
 
-      <section key={game.pickup ? 'pickup' : `r${active.id}`} className={`readout ${game.pickup ? 'pickup' : colorOf(byId.get(active.stratagemId)!)}`} aria-label="Computer">
+      <section key={game.pickup ? 'pickup' : game.rest !== null ? 'rest' : `r${active.id}`} className={`readout ${game.pickup ? 'pickup' : colorOf(byId.get(active.stratagemId)!)}`} aria-label="Computer">
         {game.pickup ? <PickupCode pickup={game.pickup} slip={flash.kind === 'wrong-arrow' ? flash.n : 0} /> : game.homeward ? (
           <div className="decoded"><div><strong>Mission done</strong><span>{game.mission.flown ? 'Everybody is on board.' : 'Waiting for their extraction code.'}</span></div></div>
+        ) : game.rest !== null ? (
+          <div className="standby"><i aria-hidden="true" /><div><strong>Stand by</strong><span>{game.drops.length ? 'Pod on its way down.' : 'Next call coming in.'}</span></div></div>
         ) : game.errorLeft ? (
           <div className="error" role="alert">
             <strong>Computer error</strong>
@@ -688,7 +706,7 @@ export function App() {
 
       <Rack ref={rack} bring={lesson === 'find'} kit={game.mission.kit} news={saved.unused} loan={game.mission.loan} litId={help === 'light-tile' && !game.homeward && !game.pickup ? active.decodedId : null} stamp={stamp} onLock={(id) => game.lock(id)} />
 
-      <Pad onArrow={arrow} pick={decoded && !game.errorLeft && !game.homeward && !game.pickup ? (help === 'light-tile' ? 'Now tap the lit stratagem' : 'Now tap the stratagem in the rack') : null} next={lesson === 'enter' ? byId.get(active.stratagemId)!.code[active.entered.length] : undefined} dimmed={game.pickup ? game.pickup.phase !== 'code' : !!decoded || game.errorLeft > 0 || game.homeward} />
+      <Pad onArrow={arrow} pick={decoded && !game.errorLeft && !game.homeward && !game.pickup ? (help === 'light-tile' ? 'Now tap the lit stratagem' : 'Now tap the stratagem in the rack') : null} next={lesson === 'enter' ? byId.get(active.stratagemId)!.code[active.entered.length] : undefined} dimmed={game.pickup ? game.pickup.phase !== 'code' : game.rest !== null || !!decoded || game.errorLeft > 0 || game.homeward} />
       {game.pickup && trip === 'done' && <Hotline pickup={game.pickup} onCall={() => game.callFrank()} />}
 
       <dl className="tally">
@@ -722,6 +740,7 @@ export function App() {
       {stage && <CramView game={game} room={stage.places.magazine} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <ZeroView game={game} room={stage.places.tunnel} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <FeedView game={game} benches={stage.places} paused={!running} onPause={() => setSheet('paused')} />}
+      {stage && <StowView game={game} benches={stage.places} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <CatchView game={game} well={stage.places.well} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <FlingView game={game} gallery={stage.places.gallery} paused={!running} onPause={() => setSheet('paused')} />}
       {stage && <StinkView game={game} den={stage.places.den} paused={!running} onPause={() => setSheet('paused')} />}
