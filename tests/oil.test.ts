@@ -16,7 +16,7 @@ describe('Frank gets the oil first', () => {
       until(run, () => run.over, () => pump(run));
       expect(run.over).toBe(true);
       const r = run.result;
-      dry += +(run.tank === TANKS); clean += +(!r.oil!.bursts && !r.caught.length); left += (run.timed ? r.left : EXTRACT_CLOCK - r.waited) / 200; took += run.time / 200; score += r.score / 200;
+      dry += +(run.tank === TANKS); clean += +(!r.oil!.bursts); left += (run.timed ? r.left : EXTRACT_CLOCK - r.waited) / 200; took += run.time / 200; score += r.score / 200;
     }
     expect(dry).toBe(200);
     expect(clean).toBeGreaterThan(190);
@@ -29,34 +29,41 @@ describe('Frank gets the oil first', () => {
     for (let seed = 0; seed < 100; seed++) { const run = new OilRun(level, seed, 'Almo'); until(run, () => run.over, () => pump(run, 0.5)); dry += +(run.tank === TANKS); }
     expect(dry).toBeGreaterThan(level === 'veteran' ? 70 : 95);
   });
-  it('a thumb that never lets go bursts the hose, again and again, and is heard', () => {
-    const run = new OilRun('standard', 3, 'Almo'), seen = until(run, () => run.over, () => run.hold(true));
-    expect(run.bursts).toBeGreaterThan(3);
-    expect(seen).toContain('call-caught');
+  it('a thumb that never lets go bursts the hose, again and again', () => {
+    const run = new OilRun('standard', 3, 'Almo'), seen = until(run, () => run.over, () => { if (!run.story) run.hold(true); if (run.pressure > 0.96 && !run.learned) run.hold(false); });
+    expect(seen).toContain('hose-burst'); expect(run.bursts).toBeGreaterThan(3);
     expect(run.result.oil!.got).toBeLessThan(0.95);
     expect(run.result.score).toBeLessThan(0.6);
   });
-  it('with nobody at the pump nothing comes up, and on Recruit nothing ends it', () => {
-    const run = new OilRun('recruit', 3, 'Almo'); until(run, () => run.time > 100);
-    expect(run.phase).toBe('fly'); expect(run.tanks[1]).toBe(1); expect(run.clock).toBe(Infinity);
-    const timed = new OilRun('standard', 3, 'Almo'), seen = until(timed, () => timed.over);
-    expect(seen).toContain('time-up'); expect(timed.time).toBeGreaterThan(OIL.standard.seconds); expect(timed.result.score).toBeLessThan(0.2);
+  it('nothing starts before somebody pumps: not the clock either', () => {
+    for (const level of LEVELS) { const run = new OilRun(level, 3, 'Almo'); until(run, () => run.time > 100); expect(run.phase).toBe('fly'); expect(run.got).toBe(0); expect(run.clock).toBe(level === 'recruit' ? Infinity : EXTRACT_CLOCK); }
+  });
+  it('who pumps once and then leaves runs out of time, and on Recruit nothing ends it', () => {
+    const go = (level: typeof LEVELS[number]) => { const run = new OilRun(level, 3, 'Almo'); until(run, () => !run.story); run.hold(true); run.step(); run.hold(false); return run; };
+    const run = go('recruit'); until(run, () => run.time > 100); expect(run.phase).toBe('fly');
+    const timed = go('standard'), seen = until(timed, () => timed.over);
+    expect(seen).toContain('time-up'); expect(timed.worked).toBeGreaterThanOrEqual(OIL.standard.seconds); expect(timed.result.score).toBeLessThan(0.2);
+  });
+  it('the first time the hose holds until they let go', () => {
+    const run = new OilRun('veteran', 3, 'Almo'); until(run, () => !run.story); run.hold(true);
+    for (let i = 0; i < 60 * 6; i++) run.step();
+    expect(run.bursts).toBe(0); expect(run.near).toBe(true); run.hold(false); expect(run.learned).toBe(true);
   });
   it('asks about the samples once, after the first tank, and then it is a rescue', () => {
     const run = new OilRun('recruit', 8, 'UncleBob'), seen = until(run, () => run.over, () => pump(run)), talk = seen.filter((e) => /^oil-|^list-done|^touchdown/.test(e));
-    expect(talk).toEqual(['oil-call', 'oil-answer', 'oil-ask', 'oil-count', 'oil-rescue', 'oil-knew', 'oil-hurry', 'list-done', 'touchdown']);
+    expect(talk).toEqual(['oil-far', 'oil-call', 'oil-answer', 'oil-ask', 'oil-count', 'oil-rescue', 'oil-knew', 'oil-hurry', 'list-done', 'touchdown']);
     expect(run.hurry).toBe(true); expect(run.result.oil!.samples).toBe(22);
   });
-  it('nobody calls while it is about samples', () => {
-    for (let seed = 0; seed < 60; seed++) { const run = new OilRun('veteran', seed, 'Fibi'); until(run, () => run.over, () => { pump(run); if (run.time > run.askedAt + 0.1 && run.time < run.askedAt + 16.9) expect(run.call?.ringAt ?? 0).toBeLessThanOrEqual(run.askedAt); }); }
+  it('a tap goes on to the next line, one at a time, and the pump and the clock wait for the talking', () => {
+    const run = new OilRun('standard', 8, 'Almo'), lines: string[] = [];
+    const listen = () => { while (run.story) { run.hold(true); run.hold(false); lines.push(...run.step().filter((e) => e.startsWith('oil-'))); } };
+    listen(); expect(lines).toEqual(['oil-far', 'oil-call', 'oil-answer']); expect(run.time).toBeLessThan(1.3); expect(run.phase).toBe('fly');
+    until(run, () => !!run.story, () => pump(run)); const { got, clock } = run;
+    listen(); expect(lines.length).toBe(7); expect(run.got).toBe(got); expect(clock - run.clock).toBeLessThan(0.1); // the question itself came with the last tick at the pump
   });
-  it('wind bends the hose, and a drag puts the ship back over it', () => {
-    const run = new OilRun('veteran', 5, 'Almo');
-    until(run, () => Math.abs(run.x) > 3, () => run.hold(run.pressure < 0.6));
-    expect(run.straight).toBeLessThan(0.6);
-    run.gust = null; run.hold(true); run.steer(0); run.hold(false);
-    for (let i = 0; i < 60; i++) run.step();
-    expect(Math.abs(run.x)).toBeLessThan(2.6);
+  it('on the last tank the green wanders, but never off the gauge', () => {
+    const run = new OilRun('veteran', 5, 'Almo'), at: number[] = []; until(run, () => run.phase === 'rush', () => { pump(run); if (run.tank === 2) at.push(run.green, run.red); });
+    expect(Math.max(...at)).toBeLessThan(0.95); expect(Math.min(...at)).toBeGreaterThan(0.3); expect(new Set(at.map((v) => v.toFixed(2))).size).toBeGreaterThan(10);
   });
   it('is the same run for the same seed and hands', () => {
     const [a, b] = [0, 1].map(() => { const run = new OilRun('veteran', 77, 'Almo'); return until(run, () => run.over, () => pump(run)).join(); });

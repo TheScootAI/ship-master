@@ -56,7 +56,6 @@ export class OilField {
   private drops: T.InstancedMesh;
   private flights: { v: T.Vector3; size: number; late: number }[] = [];
   private dust: { mesh: T.Mesh; a: number; far: number; size: number; at: number }[] = [];
-  private blown = 0;
 
   constructor(land: Land) {
     const { group } = this, add = (g: T.BufferGeometry, m: T.Material, order = 0) => { const q = new T.Mesh(g, m); q.renderOrder = order; group.add(q); return q; };
@@ -151,16 +150,16 @@ export class OilField {
 
   /** Puts everything where it is, the ship and the camera too. `leaving` is how long ago he was done, or below zero. */
   update(run: OilRun, dt: number, ship: Pelican, camera: T.PerspectiveCamera, leaving: number, still: boolean): void {
-    const t = run.time, { group } = this, x = run.x, up = Math.max(0, leaving), away = up * up * 15, calm = still ? 0 : 1, since = t - run.burstAt, gust = run.gust && t < run.gust.until ? run.gust.way * smooth(0, 0.35, t - run.gust.at) * (1 - smooth(-0.5, 0, t - run.gust.until)) : 0;
+    const t = run.time, { group } = this, x = run.x, up = Math.max(0, leaving), away = up * up * 15, calm = still ? 0 : 1, since = t - run.burstAt;
     this.clock.value = t; this.full.value.fromArray(run.tanks);
     this.flow.value += (run.flow - this.flow.value) * Math.min(1, dt * 9 + +(dt === 0));
     this.strain.value = run.phase === 'fly' ? smooth(run.red - 0.06, 1, run.pressure) * 0.9 : 0;
-    this.blown += (gust - this.blown) * Math.min(1, dt * 5); this.wind.value = this.blown || 0.001;
+    this.wind.value = 0.7 + 0.25 * Math.sin(t * 0.7) * calm;
 
-    // The ship: it rocks a little, and leans into the wind.
+    // The ship: it rocks a little.
     const hurt = since > 0 ? Math.exp(-since * 2.4) : 0, at = new T.Vector3(x, HOVER + (Math.sin(t * 1.4) * 0.16 + hurt * Math.sin(t * 24) * 0.25) * calm + away, Math.sin(t * 0.9) * 0.2 * calm);
     at.x -= away * 0.5 + AFT; ship.group.position.copy(at.clone().applyAxisAngle(new T.Vector3(0, 1, 0), TURN).add(SITE));
-    ship.group.rotation.set(Math.sin(t * 1.1) * 0.02 * calm + run.vx * 0.012 + up * 0.35, TURN + NOSE, this.blown * 0.05 + hurt * 0.09 * Math.sin(t * 19) * calm);
+    ship.group.rotation.set(Math.sin(t * 1.1) * 0.02 * calm + run.vx * 0.012 + up * 0.35, TURN + NOSE, hurt * 0.09 * Math.sin(t * 19) * calm);
     ship.pose(1 - up * 0.7, 0, 1.1 + 0.15 * Math.sin(t * 9) + up * 1.4); ship.lamps.value = t % 1.1 < 0.12 ? 1 : 0.12;
 
     // The hose: on, off and whipping, on its way back, or being pulled in.
@@ -176,15 +175,15 @@ export class OilField {
       this.drops.instanceMatrix.needsUpdate = true;
     } else if (this.raining) this.still();
 
-    // Dust under the engines, and all of it to one side in a gust.
+    // Dust under the engines.
     camera.position.set(0.9 + x * 0.12, 4.8, 31).applyAxisAngle(new T.Vector3(0, 1, 0), TURN).add(SITE);
     camera.up.set(0, 1, 0); camera.lookAt(new T.Vector3(0.2 + x * 0.16, 10.1 + away * 0.25, 0).applyAxisAngle(new T.Vector3(0, 1, 0), TURN).add(SITE));
     camera.updateMatrixWorld();
     const turn = camera.quaternion.clone().premultiply(group.quaternion.clone().invert());
     for (const d of this.dust) {
       const age = (d.at + t * 0.32) % 1, off = d.far * (0.5 + age * 1.1), mesh = d.mesh;
-      mesh.position.set(Math.cos(d.a) * off + x * 0.5 + this.blown * age * 15, 0.7 + age * 2.4, Math.sin(d.a) * off * 0.6 - 1); mesh.scale.setScalar(d.size * (0.6 + age * 0.9)); mesh.quaternion.copy(turn);
-      const m = mesh.geometry.attributes.mark as T.BufferAttribute; (m.array as Float32Array).fill(Math.sin(age * Math.PI) * (0.17 + Math.abs(this.blown) * 0.34)); m.needsUpdate = true;
+      mesh.position.set(Math.cos(d.a) * off + x * 0.5, 0.7 + age * 2.4, Math.sin(d.a) * off * 0.6 - 1); mesh.scale.setScalar(d.size * (0.6 + age * 0.9)); mesh.quaternion.copy(turn);
+      const m = mesh.geometry.attributes.mark as T.BufferAttribute; (m.array as Float32Array).fill(Math.sin(age * Math.PI) * 0.2); m.needsUpdate = true;
     }
   }
 }

@@ -1018,7 +1018,6 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'oil-call': case 'oil-ask': return [0, 0.11].forEach((t, i) => tone(i ? 1047 : 784, i ? 1047 : 784, t, 0.09, 'triangle', 0.14)); // somebody is on the radio
     case 'tank-empty': tone(300, 1500, 0, 0.16, 'sine', 0.24); tone(130, 60, 0.14, 0.3, 'triangle', 0.3); return [659, 880].forEach((f, i) => tone(f, f, 0.22 + i * 0.09, 0.18, 'triangle', 0.15)); // the last of it goes up, and an empty tank rings
     case 'oil-rescue': return [523, 659, 784].forEach((f, i) => tone(f, f, i * 0.08, 0.18, 'triangle', 0.15));
-    case 'gust': rush(260, 1500, 0, 1.1, 0.34); return rush(1500, 300, 1, 1, 0.26);
     case 'hose-red': return [0, 0.14, 0.28].forEach((t) => tone(988, 988, t, 0.09, 'square', 0.1));
     case 'hose-burst': rush(5200, 180, 0, 0.9, 0.9); tone(150, 38, 0, 0.5, 'square', 0.32); return [0.3, 0.55, 0.85, 1.05].forEach((t) => rush(900, 200, t, 0.14, 0.3)); // and then it rains
     case 'hose-back': tone(190, 90, 0, 0.12, 'square', 0.24); return rush(2400, 500, 0, 0.1, 0.4);
