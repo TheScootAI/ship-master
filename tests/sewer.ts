@@ -9,7 +9,7 @@ export class Sewer {
     const { run } = this, pin = run.nextPin;
     run.hold(run.phase !== 'done');
     if (pin && pin.at - run.s < this.sees) run.pull(pin);
-    if (run.phase === 'sew') run.slide(-this.skill * (run.way(run.s + run.v / 60) - run.way(run.s)));
+    if (run.phase === 'sew') run.slide(this.skill * (run.way(run.s + run.v / 60) - run.way(run.s)));
     if (run.ready) run.salute();
     this.seen.push(run.phase === 'sew' ? run.off : 0); if (this.seen.length <= this.slow * 60) return;
     const off = this.seen.shift()! - this.shaky * Math.sin(run.time * 2.3 + run.seed);

@@ -241,7 +241,7 @@ async function shoot(s: Shot): Promise<string[]> {
   const pusher = run instanceof SpinRun && s.steer !== 'none' ? new Pusher(run, s.steer === 'rough' ? 0.1 : 0.35, s.steer !== 'rough') : null;
   const folder = run instanceof FoldRun && s.steer !== 'none' ? (s.steer === 'rough' ? new Folder(run, 1.45, 0.7) : new Folder(run, 0.7, 0.75)) : null;
   const catcher = run instanceof CatchRun && s.steer !== 'none' ? new Catcher(run, ...(s.steer === 'rough' ? [0.75, 0.6] as const : [0.25, 0.25] as const)) : null;
-  const sewer = run instanceof SewRun && s.steer !== 'none' ? new Sewer(run, ...(s.steer === 'rough' ? [0.34, 0.03, 0.1] as const : [] as const)) : null;
+  const sewer = run instanceof SewRun && s.steer !== 'none' ? new Sewer(run, ...(s.steer === 'rough' ? [0.35, 0.04, 0.1, 0.3] as const : [] as const)) : null;
   const dipper = run instanceof SpearRun && s.steer !== 'none' ? (s.steer === 'rough' ? new Dipper(run, 0.6, false, 4) : new Dipper(run)) : null;
   const copilot = run instanceof FerryRun && s.steer !== 'none' ? new Copilot(run, ...(s.steer === 'rough' ? [0.8, 1.6, 5] as const : [] as const)) : null;
   const pumper = run instanceof PumpRun && (s.steer as string) === 'wait' ? { step: () => { run.aim(+(run.time > 9)); run.hold(run.time < 19); } } : run instanceof PumpRun && s.steer !== 'none' ? new Pumper(run, ...(s.steer === 'rough' ? [0.0, 0.35] as const : [] as const)) : null;

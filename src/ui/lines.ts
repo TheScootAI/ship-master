@@ -257,7 +257,7 @@ export const LINES = {
     sheetjunk: ['Did we just load that? Close the lid. Nobody saw it.'],
     sheetchief: ['Careful up there, chief. Chief?'], sheetsaved: ['Good as new, chief!'], sheetsplat: ['We were only told to catch the shells.'],
     amrstart: ['Fire one! Then we\'ll see how crooked it is.'], apexstart: ['Wind it up, then shoot. And mind your shoulder!'],
-    amroff: ['It\'s off! Put the cross on the hole!', 'Not even close! Turn the wheels!', 'It\'s off again! Everything is, back here!'], amrhit: ['Dead center! Send me the next one!', 'There it is! Now the far one!'],
+    amroff: ['It\'s off!', 'Not even close! Turn the wheels!', 'It\'s off again! Everything is, back here!'], amrhit: ['Dead center! Send me the next one!', 'There it is! Now the far one!'],
     amrlucky: ['That was luck. Luck is not a setting!'], amrgone: ['Where did that one go? Is there a hole in the ship?'], amrshield: ['Hey! I\'m standing here!', 'That\'s my shield! I\'m behind it!'],
     amrbulb: ['Who turned out the light?'], amrmug: ['My coffee!'], amrbell: ['Dinner! Oh. No. That was you.'], amrextinguisher: ['There goes the safety equipment!'], amrpipe: ['That was the hot water!'], amrduck: ['You shot the duck! The duck is fine.'],
     pumpfoam: ['Whoa! Too much head on that one!', 'It\'s on my boots! It\'s in my boots!'],

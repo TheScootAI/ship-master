@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { Fn, abs, attribute, cross, float, fwidth, instanceColor, mix, normalLocal, positionGeometry, positionLocal, positionViewDirection, normalView, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
-import { FLAG, SEAMS, type Stitch } from '../game/sew';
+import { FLAG, PIECES, lengthOf, spotOn, type SewRun, type Stitch } from '../game/sew';
 import emblemUrl from '../textures/flag-emblem.webp';
 import { embossed } from './contact';
 import { patches } from './gear';
@@ -35,7 +35,7 @@ export class FlagCloth {
   /** How far its upper corner hangs down, and for each piece whether it lies there and how crooked. Stars, laurels, globe. */
   private sag = uniform(0); private on = uniform(new T.Vector3()); private tilt = uniform(new T.Vector3()); private lift = uniform(new T.Vector3());
   private now = uniform(0); private gone = uniform(0);
-  private thread: T.InstancedMesh; private tape: T.InstancedMesh; private sewn = 0; private lastOf: Stitch | null = null;
+  private line: T.Mesh; private thread: T.InstancedMesh; private tape: T.InstancedMesh; private sewn = 0; private lastOf: Stitch | null = null;
   private map = picture(emblemUrl, MEAN);
   private pose = { x: 0, y: 0, c: 1, s: 0 };
 
@@ -43,7 +43,7 @@ export class FlagCloth {
     this.map.wrapS = this.map.wrapT = T.ClampToEdgeWrapping; this.map.anisotropy = 4;
     const add = <M extends T.Mesh>(m: M): M => { m.frustumCulled = false; m.receiveShadow = true; this.group.add(m); return m; };
     add(new T.Mesh(new T.PlaneGeometry(FLAG.long, FLAG.high, 150, 90).translate(FLAG.long / 2, 0, 0), this.cloth()));
-    add(new T.Mesh(this.ribbon(), this.chalk())).renderOrder = 2;
+    this.line = add(new T.Mesh(ribbon(), this.chalk())); this.line.renderOrder = 2;
     this.thread = add(new T.InstancedMesh(new T.CapsuleGeometry(0.5, 1, 3, 8).rotateZ(Math.PI / 2), this.yarn(), 340)); this.thread.count = 0; this.thread.setColorAt(0, new T.Color(1, 1, 1));
     this.tape = add(new T.InstancedMesh(new T.PlaneGeometry(1, 1, 10, 1), this.sticky(), 13)); this.tape.count = 0; this.tape.renderOrder = 3;
   }
@@ -81,7 +81,7 @@ export class FlagCloth {
     const stars = inside('b', tilt.x as never, lift.x as never, [0.95, -0.62]).toVar(), leaves = inside('g', tilt.y as never, lift.y as never, [0.78, 0.05]).toVar(), globe = inside('r', tilt.z as never, lift.z as never, [1.0, 0.37]).toVar();
     const cut = (d: F, there: F) => { const w = fwidth(d).max(0.0006); return smoothstep(w.negate(), w, d).mul(there); }, a = cut(stars, on.x as never), b = cut(leaves, on.y as never), c = cut(globe, on.z as never);
     const under = (d: F, there: F, l: F) => smoothstep(-0.014, 0.002, d).mul(there).mul(l.mul(0.4).add(0.34)); // the shade a piece throws on the cloth around it
-    const sleeve = smoothstep(0.104, 0.101, q.x), trim = smoothstep(0.0055, 0.004, abs(q.x.sub(0.107))), hem = smoothstep(0.018, 0.014, abs(q.y).negate().add(FLAG.high / 2).min(q.x.negate().add(FLAG.long)));
+    const sleeve = smoothstep(0.172, 0.169, q.x), trim = smoothstep(0.0055, 0.004, abs(q.x.sub(0.175))), hem = smoothstep(0.018, 0.014, abs(q.y).negate().add(FLAG.high / 2).min(q.x.negate().add(FLAG.long)));
     m.colorNode = Fn(() => {
       const worn = patches(q.mul(0.9)).mul(0.2).add(patches(q.mul(3.7).add(0.3)).mul(0.1)).add(0.84), dye = vec3(NAVY.r, NAVY.g, NAVY.b), bone = vec3(BONE.r, BONE.g, BONE.b), gold = vec3(GOLD.r, GOLD.g, GOLD.b);
       const base = mix(mix(dye.mul(hem.mul(0.22).oneMinus()), dye.mul(0.5), sleeve), gold.mul(0.62), trim).mul(under(stars, on.x as never, lift.x as never).max(under(leaves, on.y as never, lift.y as never)).max(under(globe, on.z as never, lift.z as never)).oneMinus());
@@ -90,21 +90,18 @@ export class FlagCloth {
     })();
     m.roughnessNode = float(0.9).sub(b.mul(0.22)).sub(c.max(a).mul(0.08));
     const edge = (d: F, there: F) => smoothstep(0, 0.007, d).mul(there);
-    m.normalNode = embossed(thread.mul(0.12).add(edge(stars, on.x as never).max(edge(leaves, on.y as never)).max(edge(globe, on.z as never))).add(smoothstep(0.112, 0.1, q.x).mul(0.8)).add(hem.mul(0.4)) as never, 0.006);
+    m.normalNode = embossed(thread.mul(0.12).add(edge(stars, on.x as never).max(edge(leaves, on.y as never)).max(edge(globe, on.z as never))).add(smoothstep(0.18, 0.168, q.x).mul(0.8)).add(hem.mul(0.4)) as never, 0.006);
     return m;
   }
 
-  /** All four chalk lines in one shape. Only the one that is being sewn shows. */
-  private ribbon(): T.BufferGeometry {
-    const at: number[] = [], mark: number[] = [], index: number[] = [], W = 0.0075;
-    SEAMS.forEach((line, seam) => {
-      for (let i = 0; i < line.length; i += 2) {
-        const p = line[i], n = at.length / 3;
-        for (const s of [-1, 1]) { at.push(p.x - Math.sin(p.a) * W * s, p.y + Math.cos(p.a) * W * s, 0.0032); mark.push(i * 0.005, s, seam); }
-        if (i) index.push(n - 2, n, n - 1, n - 1, n, n + 1);
-      }
-    });
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(at.map((_, i) => +(i % 3 === 2)), 3)); g.setAttribute('mark', new T.Float32BufferAttribute(mark, 3)); g.setIndex(index); return g;
+  /** Draws the chalk lines of this run: they wind differently every time. */
+  mark(run: SewRun): void {
+    const g = this.line.geometry, at = g.attributes.position as T.BufferAttribute;
+    PIECES.forEach((_, seam) => { for (let i = 0; i < DOTS; i++) {
+      const s = (lengthOf(seam) * i) / (DOTS - 1), slope = (run.way(s + 0.004, seam) - run.way(s - 0.004, seam)) / 0.008, w = HALF / Math.hypot(1, slope);
+      for (const side of [-1, 1]) { const p = spotOn(seam, s - slope * w * side, run.way(s, seam) + w * side); at.setXYZ((seam * DOTS + i) * 2 + +(side > 0), p.x, p.y, 0.0032); }
+    } });
+    at.needsUpdate = true;
   }
   private chalk(): T.Material {
     const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide }), mark = attribute<'vec3'>('mark', 'vec3'), along = mark.x, across = abs(mark.y);
@@ -156,6 +153,13 @@ export class FlagCloth {
     if (this.tape.count !== strips.length) { this.tape.count = strips.length; this.tape.instanceMatrix.needsUpdate = true; }
   }
   showEverything(): void { this.thread.count = 1; this.tape.count = 1; }
+}
+const DOTS = 140, HALF = 0.0075; // of a chalk line: how many spots, and half of its width in meters
+/** All four chalk lines in one shape, without their places. Only the one that is being sewn shows. */
+function ribbon(): T.BufferGeometry {
+  const mark: number[] = [], index: number[] = [];
+  PIECES.forEach((_, seam) => { for (let i = 0; i < DOTS; i++) { const n = mark.length / 3; for (const s of [-1, 1]) mark.push((lengthOf(seam) * i) / (DOTS - 1), s, seam); if (i) index.push(n - 2, n, n - 1, n - 1, n, n + 1); } });
+  const g = new T.BufferGeometry(), n = mark.length; g.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(n), 3)); g.setAttribute('normal', new T.Float32BufferAttribute(mark.map((_, i) => +(i % 3 === 2)), 3)); g.setAttribute('mark', new T.Float32BufferAttribute(mark, 3)); g.setIndex(index); return g;
 }
 const THREADS = [0xf0b428, 0xf4f1e6, 0xf4f1e6, 0x24508f].map((c) => new T.Color(c));
 const MEAN: [number, number, number] = [51, 14, 3];
