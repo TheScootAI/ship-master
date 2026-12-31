@@ -729,7 +729,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   await page.screenshot({ path: `${shots}codes-${w}x${h}.png` });
   const rows = await page.evaluate(() => [...document.querySelectorAll('[data-play]')].map((b) => b.dataset.play));
   assert.deepEqual(rows, [...data.map((s) => s.id).filter((id) => STRIKES.includes(id)), 'frank', 'ferry', 'lift']);
-  assert.equal(await page.locator('.shelf li').count(), data.length + 2);
+  assert.equal(await page.locator('.shelf li').count(), data.length + 3);
   const bad = await page.evaluate(() => { const go = document.querySelector('.go').getBoundingClientRect(), list = document.querySelector('.shelf'); return [go.bottom > innerHeight && 'the way out is off the screen', list.scrollWidth > list.clientWidth && 'the list is too wide', list.clientHeight < innerHeight * 0.4 && 'the list is too short', [...document.querySelectorAll('.shelf li > *')].some((r) => r.getBoundingClientRect().height < 44) && 'a row is too small for a thumb'].filter(Boolean); });
   assert.deepEqual(bad, []);
   for (let i = 0, was = -1; i < 20 && (await top()) !== was; i++) { was = await top(); await flick(-h * 0.35); }
@@ -3124,7 +3124,8 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ferry') && (!
       ...heads.map((p, i) => (p.x < 14 || p.x > innerWidth - 14 || p.y < top.bottom || p.y > low.top) && `trooper ${i} is off the screen`)].filter(Boolean) };
   });
   assert.deepEqual(seen.bad, []); await shot('start');
-  for (const i of [8, 11]) { const { x, y } = seen.heads[i]; await page.touch('touchStart', [[x, y + 14]]); await page.touch('touchEnd', []); await frames(); }
+  const up2 = await page.evaluate(() => [8, 11, 9].filter((i) => !window.ferries.ferry.troopers[i].asleep).slice(0, 2)); // whoever sleeps needs a tap to wake up first
+  for (const i of up2) { const { x, y } = seen.heads[i]; await page.touch('touchStart', [[x, y + 14]]); await page.touch('touchEnd', []); await frames(); }
   s = await state(); assert.equal(s.sent, 2, 'a tap on a trooper sends that trooper'); await go('next'); await shot('board');
   await page.keyboard.press('Enter'); await frames(); assert.equal((await state()).sent, 3);
   for (let n = 0; n < 30 && (await state()).sent < 12; n++) { // over all of them with one finger, and again for whoever slept

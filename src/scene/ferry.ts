@@ -37,14 +37,21 @@ const DARK: Coat = { hex: 0x23272a, rough: 0.5, metal: 0.45, worn: 0.3 }, STEEL:
 const OLIVE: Coat = { hex: 0x868c6e, rough: 0.55, metal: 0.15, worn: 0.45, scale: 0.35 }, GEAR: Coat = { hex: 0x5a5e48, rough: 0.75, metal: 0.05, worn: 0.2, scale: 0.3 };
 /** Three planets, more or less: rock dark and pale, what lies on the floor, snow, and what the light is like. */
 const LANDS = [
-  { dark: [0.05, 0.05, 0.06], pale: [0.33, 0.28, 0.24], soil: [0.8, 0.82, 0.86], grass: [0.62, 0.78, 0.55], snow: 1, green: 1, tint: [1, 1, 1], sun: [-0.74, 0.5, -0.22] },
+  { dark: [0.05, 0.05, 0.06], pale: [0.33, 0.28, 0.24], soil: [0.7, 0.74, 0.8], grass: [0.5, 0.56, 0.42], snow: 1, green: 1, tint: [1, 1, 1], sun: [-0.7, 0.55, 0.3] },
   { dark: [0.12, 0.042, 0.024], pale: [0.52, 0.24, 0.115], soil: [1.05, 0.72, 0.54], grass: [1.1, 0.72, 0.42], snow: 0, green: 0, tint: [1.12, 0.95, 0.82], sun: [0.78, 0.44, 0.1] },
-  { dark: [0.055, 0.065, 0.065], pale: [0.17, 0.18, 0.155], soil: [0.55, 0.6, 0.55], grass: [0.34, 0.62, 0.36], snow: 0, green: 1, tint: [0.74, 0.88, 1.04], sun: [-0.62, 0.6, 0.28] },
+  { dark: [0.055, 0.065, 0.065], pale: [0.17, 0.18, 0.155], soil: [0.55, 0.6, 0.55], grass: [0.4, 0.54, 0.36], snow: 0, green: 1, tint: [0.74, 0.88, 1.04], sun: [-0.62, 0.6, 0.28] },
 ] as const;
 const ROWS = 132, STEP = 6, TREES = 150, LAP = 620;
 
 /** Where a trooper waits: two blocks with a way through the middle. */
 export const waits = (i: number): [number, number] => { const row = Math.floor(i / 4), k = i % 4; return [[-1.95, -0.98, 0.98, 1.95][k], 0.4 + row * 1.75]; };
+
+/** A tube whose first and last column lie on each other: the light must not see where. */
+function sewn(g: T.BufferGeometry, around: number): T.BufferGeometry {
+  const n = g.attributes.normal, a = new T.Vector3(), b = new T.Vector3();
+  for (let i = 0; i < n.count; i += around + 1) { a.fromBufferAttribute(n, i).add(b.fromBufferAttribute(n, i + around)).normalize(); n.setXYZ(i, a.x, a.y, a.z); n.setXYZ(i + around, a.x, a.y, a.z); }
+  return g;
+}
 
 /** A pillar of rock, 1 wide from the middle to its side at the height where it matters, and 1 tall: ribs, ledges, and a skirt of rubble. */
 function pillar(seed: number, around = 56, up = 34): T.BufferGeometry {
@@ -61,8 +68,7 @@ function pillar(seed: number, around = 56, up = 34): T.BufferGeometry {
     p.setXYZ(i, Math.cos(a) * out + lean[0] * (y - 0.35), y + (sum - 0.45) * 0.34 * smooth(tip - 0.25, 1, y), Math.sin(a) * out + lean[1] * (y - 0.35));
   }
   g.setAttribute('fold', new T.BufferAttribute(fold, 1)); g.computeVertexNormals();
-  const n = g.attributes.normal; for (let j = 0; j <= up; j++) { const a = j * (around + 1), b = a + around, x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1; for (const k of [a, b]) n.setXYZ(k, x / l, y / l, z / l); }
-  return g;
+  return sewn(g, around);
 }
 
 /** A bridge of rock from wall to wall. Its underside is at 0 and its top at 1; it swells toward the walls. */
@@ -70,12 +76,12 @@ function span(seed: number): T.BufferGeometry {
   const r = new Rng(seed), long = 60, round = 22, g = new T.CylinderGeometry(1, 1, 1, round, long, true).rotateZ(Math.PI / 2), p = g.attributes.position, fold = new Float32Array(p.count), s = [r.next() * 9, r.next() * 9, r.next() * 9];
   const wave = (a: number, b: number, c: number) => Math.sin(a * 1.7 + s[0] + Math.sin(b * 1.3 + c)) * 0.5 + Math.sin(b * 2.9 + a * 0.7 + s[1]) * 0.3 + Math.sin(c * 5.1 + a * 3.3 + s[2]) * 0.2;
   for (let i = 0; i < p.count; i++) {
-    const u = p.getX(i) * 2, a = Math.atan2(p.getY(i), p.getZ(i)), side = Math.max(0, Math.abs(u) - 0.52) / 0.48, x = u * 42, n = wave(x * 0.28, a * 2, x * 0.11), fat = 0.5 + n * 0.09;
+    const u = p.getX(i) * 2, a = Math.atan2(p.getY(i), p.getZ(i)), side = Math.max(0, Math.abs(u) - 0.52) / 0.48, x = u * 42, n = wave(x * 0.28 + Math.cos(a) * 1.4, Math.sin(a) * 2.2, x * 0.11 + Math.cos(a) * 0.9), fat = 0.5 + n * 0.09;
     const cy = Math.sin(a), cz = Math.cos(a), low = cy < 0 ? 1 + side ** 1.5 * 9 : 1 + side * 2.5;
     fold[i] = 0.5 - n * 0.6;
     p.setXYZ(i, x, 0.5 + Math.sign(cy) * Math.abs(cy) ** 0.7 * fat * low, Math.sign(cz) * Math.abs(cz) ** 0.8 * (3.1 + n * 0.9) * (1 + side * 1.6));
   }
-  g.setAttribute('fold', new T.BufferAttribute(fold, 1)); g.computeVertexNormals(); return g;
+  g.setAttribute('fold', new T.BufferAttribute(fold, 1)); g.computeVertexNormals(); return sewn(g, round);
 }
 
 /** A trooper of the SEAF: camouflage, a plate, a big pack, and a helmet with goggles and a lamp on it. */
@@ -229,7 +235,7 @@ export class Ferry {
     const { dark, pale, snow } = this.look, side = p.x.add(p.z), n = normalWorld, wide = noise(vec2(side, p.y), 47), near = bright(texture(rockPhoto, vec2(side, p.y.mul(1.4)).div(13)).rgb), broad = bright(texture(rockPhoto, vec2(p.y.mul(1.2), p.x.sub(p.z)).div(37)).rgb), cut = near.mul(0.62).add(broad.mul(0.38));
     const bed = p.y.add(wide.r.mul(6)).add(p.x.mul(0.12)), beds = noise(vec2(bed.mul(0.9), 3.7), 17).g.mul(0.6).add(noise(vec2(bed, 9.1), 4.1).r.mul(0.4)), face = mix(vec3(dark), vec3(pale), smoothstep(0.33, 0.67, beds)).mul(cut.mul(0.85).add(0.2)).mul(fold.mul(0.5).oneMinus());
     const hold = smoothstep(0.5, 0.62, n.y.add(cut.sub(1).mul(0.16)).add(wide.g.sub(0.5).mul(0.35)).add(fold.mul(0.2))).mul(snow);
-    return mix(face, mix(vec3(0.6, 0.65, 0.75), vec3(0.8, 0.82, 0.86), near.mul(0.5)), hold).mul(light(fold.mul(0.4).oneMinus(), 0.2).add(0.05));
+    return mix(face, mix(vec3(0.4, 0.44, 0.52), vec3(0.54, 0.57, 0.62), near.mul(0.5)), hold).mul(light(fold.mul(0.4).oneMinus(), 0.2).add(0.05));
   }
   private rock(big: boolean): T.MeshBasicNodeMaterial {
     const m = new T.MeshBasicNodeMaterial();
@@ -254,7 +260,7 @@ export class Ferry {
       const floor = mix(soil.mul(look.soil), blades.mul(look.grass), smoothstep(0.46, 0.54, wide.r.mul(0.5).add(mid.g.mul(0.5)).add(bright(blades).sub(grit).mul(0.03))).mul(look.green)), white = smoothstep(0.56, 0.68, mid.r.mul(0.55).add(fine.g.mul(0.25)).add(wide.b.mul(0.2))).mul(look.snow);
       const side = w.x.add(w.z.mul(0.8)), near = bright(texture(rockPhoto, vec2(side, w.y.mul(1.3)).div(19)).rgb), broad = bright(texture(rockPhoto, vec2(w.y.mul(1.1), w.z.sub(w.x)).div(61)).rgb), cut = near.mul(0.6).add(broad.mul(0.4)), bed = w.y.add(wide.r.mul(24)).add(mid.r.mul(4)).add(w.z.mul(0.05)), beds = noise(vec2(bed.mul(0.9), 3.7), 29).g.mul(0.6).add(noise(vec2(bed, 9.1), 7.3).r.mul(0.4));
       const stone = mix(vec3(look.dark), vec3(look.pale), smoothstep(0.33, 0.67, beds)).mul(cut.mul(0.85).add(0.22)), hold = smoothstep(0.62, 0.78, n.y.add(cut.sub(1).mul(0.12)).add(fine.r.sub(0.5).mul(0.2))).mul(look.snow);
-      const steep = smoothstep(0.93, 0.8, n.y.add(grit.sub(1).mul(0.03))), color = mix(mix(floor, vec3(0.62, 0.66, 0.74), white.mul(0.85)), mix(stone, vec3(0.62, 0.67, 0.76), hold), steep);
+      const steep = smoothstep(0.93, 0.8, n.y.add(grit.sub(1).mul(0.03))), color = mix(mix(floor, vec3(0.4, 0.44, 0.52), white.mul(0.85)), mix(stone, vec3(0.42, 0.46, 0.54), hold), steep);
       return vec4(this.washed(color.mul(light(cut.mul(0.2).add(0.8), 0.05, n))), 1);
     })();
     const land = new T.Mesh(g, m); land.frustumCulled = false; outside.add(land);
@@ -284,7 +290,7 @@ export class Ferry {
     b.add(DARK, drum([[0, 0], [2.4, 0], [2, 2], [1.1, 4], [0.9, 13], [1.8, 14], [1.8, 14.6], [0, 14.6]], 12)); b.add(skin, block(0, 15.8, 0, 3, 2.2, 3.4, 0.3), block(0, 17.2, -0.3, 1.6, 0.8, 1.8, 0.2), ...[-1, 1].map((s) => block(s * 1.9, 15.8, 0.4, 0.7, 1.4, 2.2, 0.15))); b.add(STEEL, ...[-1, 1].map((s) => rod([s * 1.9, 16, 1.4], [s * 1.9, 17.6, 6], 0.24, 10))); b.add({ hex: 0xff2a12, glow: 5 }, block(0, 16, 1.75, 1.7, 0.3, 0.1, 0.03), block(0, 17.7, -0.3, 0.3, 0.3, 0.3, 0.05));
     const g = b.build(); for (let i = 0; i < 4; i++) { const m = new T.Mesh(g, this.coat); m.rotation.y = i % 2 ? -0.5 : 0.5; this.outside.add(m); this.masts.push(m); }
   }
-  private masts: T.Mesh[] = [];
+  private masts: T.Mesh[] = []; private nextDirt = 0;
   /** Where they get out: a ring on the ground, a light you see from far off, and some of their friends' sandbags. */
   private buildSpots(): void {
     const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), { ink, size, full } = this.ring, wide = 30; // over the ground, not added to it: on orange sand green would turn yellow
@@ -296,7 +302,7 @@ export class Ferry {
     for (let k = 0; k < 2; k++) {
       const c = new Batch(), g = new T.Group();
       for (const s of [-1, 1]) for (let row = 0; row < 4; row++) for (let i = 0; i < 9 - row; i++) { const a = 0.25 + ((i + row * 0.5) / 9) * 1.35 - 0.7, R = 11.5; c.add(bag, sack(s * Math.cos(a) * R, 0.13 + row * 0.24, Math.sin(a) * R - 1, -s * a + Math.PI / 2 + (chance(i * 7 + row) - 0.5) * 0.2)); }
-      const x = k ? 13.6 : -13.6; c.add({ hex: 0x4d5340, rough: 0.7, metal: 0.2, tile: 'ribs', scale: 0.8 }, block(x, 1.2, -8, 4, 2.4, 3.2, 0.1), block(-x, 0.5, -6, 1.6, 1, 1.2, 0.06), block(-x + 0.3, 1.35, -6, 1, 0.7, 0.9, 0.05)); c.add(DARK, block(x - Math.sign(x) * 2.02, 1, -8, 0.04, 1.9, 1.2, 0.01), rod([x, 2.4, -8], [x, 8, -8], 0.06, 8), block(x, 2.5, -8, 4.3, 0.2, 3.5, 0.04)); c.add({ hex: 0x1d4f8c, rough: 0.8, metal: 0 }, block(x + 1, 7.4, -8, 1.9, 1.1, 0.04, 0.01)); c.add({ hex: 0xe6b81e, rough: 0.8, metal: 0 }, block(x + 1, 7.4, -7.97, 0.5, 0.5, 0.04, 0.01)); c.add({ hex: 0x7dff6a, glow: 3 }, ...[-1, 1].map((s) => block(s * 7, 0.2, 4, 0.3, 0.12, 0.3, 0.02)));
+      const x = k ? 8.6 : -8.6; c.add({ hex: 0x4d5340, rough: 0.7, metal: 0.2, tile: 'ribs', scale: 0.8 }, block(x, 1.2, -17, 4, 2.4, 3.2, 0.1), block(-x, 0.5, -15, 1.6, 1, 1.2, 0.06), block(-x + 0.3, 1.35, -15, 1, 0.7, 0.9, 0.05)); c.add(DARK, block(x - Math.sign(x) * 2.02, 1, -17, 0.04, 1.9, 1.2, 0.01), rod([x, 2.4, -17], [x, 5, -17], 0.06, 8), block(x, 2.5, -17, 4.3, 0.2, 3.5, 0.04)); c.add({ hex: 0x1d4f8c, rough: 0.8, metal: 0 }, block(x + 1, 4.4, -17, 1.9, 1.1, 0.04, 0.01)); c.add({ hex: 0xe6b81e, rough: 0.8, metal: 0 }, block(x + 1, 4.4, -16.97, 0.5, 0.5, 0.04, 0.01));
       this.add(c, g, false); this.camps.push(g); this.spot.add(g);
     }
     this.outside.add(this.spot);
@@ -307,8 +313,8 @@ export class Ferry {
   /** Where a shell will go off, and a line from the ramp to the ground. */
   private buildMarks(): void {
     for (let i = 0; i < 5; i++) {
-      const k = uniform(0), much = uniform(0), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending }), p = uv().sub(0.5).mul(2), r = p.length(), a = p.y.atan(p.x), band = (at: Float, w: number) => smoothstep(w, w * 0.4, r.sub(at).abs()), closes = k.oneMinus().mul(0.42).add(0.5);
-      m.colorNode = vec3(5, 0.55, 0.12).mul(band(float(0.5), 0.022).add(band(closes, 0.03).mul(a.mul(4 / 6.2832).add(k.mul(0.5)).fract().sub(0.5).abs().mul(2).smoothstep(0.3, 0.36))).add(smoothstep(0.5, 0, r).mul(k.mul(0.13).add(0.03)))).mul(much);
+      const k = uniform(0), much = uniform(0), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false }), p = uv().sub(0.5).mul(2), r = p.length(), a = p.y.atan(p.x), band = (at: Float, w: number) => smoothstep(w, w * 0.4, r.sub(at).abs()), closes = k.oneMinus().mul(0.42).add(0.5);
+      m.colorNode = vec3(3.2, 0.13, 0.05); m.opacityNode = band(float(0.5), 0.022).add(band(closes, 0.03).mul(a.mul(4 / 6.2832).add(k.mul(0.5)).fract().sub(0.5).abs().mul(2).smoothstep(0.3, 0.36))).add(smoothstep(0.51, 0.5, r).mul(k.mul(0.12).add(0.04))).min(1).mul(much);
       const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), m); mesh.renderOrder = 20; mesh.visible = false; this.outside.add(mesh); this.aims.push({ mesh, k, much });
     }
     const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }); m.colorNode = vec3(this.plumbInk).mul(float(1).sub(uv().x.sub(0.5).abs().mul(2)).pow(2)).mul(uv().y.mul(0.6).add(0.4)); this.plumb = new T.Mesh(new T.PlaneGeometry(0.5, 1).translate(0, 0.5, 0), m); this.plumb.renderOrder = 7; this.outside.add(this.plumb);
@@ -341,7 +347,7 @@ export class Ferry {
 
   private begin(run: FerryRun): void {
     this.run = run; this.last = run.time; this.far = 0; this.stopAt = []; this.seen.clear(); this.eye = null; this.shake = this.roll = this.pitch = 0; this.dents = 0; this.kicked = -9; this.nextShot = this.nextBoom = 0; this.downAt = this.slammed = false; this.rng = new Rng(run.seed + 7);
-    for (const s of [...this.spires, ...this.arches]) { s.of = null; s.mesh.visible = false; } this.clouds.clear(); this.bits.clear(); this.tracers.clear(); this.drops.clear(); this.favorites.wear(onGround(run.diver));
+    for (const s of [...this.spires, ...this.arches]) { s.of = null; s.mesh.visible = false; } this.nextDirt = 0; this.clouds.clear(); this.bits.clear(); this.tracers.clear(); this.drops.clear(); this.favorites.wear(onGround(run.diver));
     const land = LANDS[run.seed % LANDS.length], { look } = this; for (const k of ['dark', 'pale', 'soil', 'grass', 'tint'] as const) look[k].value.fromArray(land[k]); look.snow.value = land.snow; look.green.value = land.green; this.sun.fromArray(land.sun).normalize(); this.trees.visible = !!land.green;
   }
   private sun = new T.Vector3(0, 1, 0);
@@ -389,7 +395,9 @@ export class Ferry {
     // The general, who counts them.
     const { person: p, face, body } = g, talks = (t > LISTENS - 0.2 && t < LISTENS + 3) || (shut && q < 1.5), k = 0.5 + 0.5 * Math.sin(s * 1.5), last = Math.max(-9, ...run.troopers.map((w) => (w.sentAt <= t ? w.sentAt : -9))), sends = t - last < 0.7 || run.late;
     body.position.set(2.05, 0.48, -4.2); body.rotation.set(0, Math.PI + 0.32, 0); p.stand(); body.updateMatrixWorld(true); g.smokes(talks ? 0.8 : 0.1, s); g.ember.value = 0.4 + 0.3 * Math.sin(s * 1.9); face.set(talks ? 0.12 + 0.25 * Math.abs(Math.sin(s * 9)) : 0.02, -0.6); face.look(0, 0); p.head.rotation.set(0.04, 0.3 * Math.sin(s * 0.8), 0);
-    if (shut && q > 0.9) p.hail(1); else if (sends || talks) p.touch(1, body.localToWorld(sends ? new T.Vector3(0.52, 1.42 + 0.1 * Math.sin(s * 11), -0.3) : new T.Vector3(0.26 + 0.1 * k, 1.3 + 0.16 * k, -0.42)), 1);
+    // The slabs on his shoulders are in the way of an ordinary salute, so his hands go where they can be seen: to his brow, to the ramp, or a fist for democracy.
+    const at = (x: number, y: number, z: number, out: number) => p.touch(1, body.localToWorld(new T.Vector3(x, y, z)), out);
+    if (shut && q > 0.9) at(0.17, 1.71, -0.2, 1); else if (sends) at(0.62, 1.34 + 0.05 * Math.sin(s * 11), -0.3, 0.3); else if (talks) at(0.2, 1.24 + 0.14 * k, -0.47, 0.35);
     const wide = this.size.w / this.size.h > 0.8;
     this.roll = 0; this.shake = Math.max(this.shake, up * 0.03 + go * 0.12);
     this.aimAt({ x: 0, y: (wide ? 5.2 : 6.3) - up * 0.9, z: (wide ? 14 : 15.6) - up * 1.2, tx: 0, ty: (wide ? 1.4 : 1.35) + up * 1.9 + go * 0.6, tz: -4, fov: wide ? 42 : 24 }, step, 3, still, t);
@@ -422,9 +430,14 @@ export class Ferry {
     if (land && q > 1 && !this.downAt) { this.downAt = true; this.shake = 0.6; for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28; this.clouds.add(Math.cos(a) * 3, 0.5, Math.sin(a) * 4, [Math.cos(a) * 14, 1, Math.sin(a) * 14], 3, 1.5, [...this.dusty(), 0.5] as [number, number, number, number]); } }
     if (land && q > SLAM + 0.3 && !this.slammed) { this.slammed = true; this.shake = 0.25; }
 
+    // What the wind and the guns throw up on the way: it goes by as fast as the land does.
+    if (fly && Math.floor(t * 16) !== Math.floor((t - step) * 16)) { const n = Math.floor(t * 16), side = (chance(n) - 0.5) * 2; this.clouds.add(side * 24, 0.6 + chance(n + 9) * 2, -70, [0, 0.6, 0], 2.4 + 2 * chance(n + 5), 1.5, [...this.dusty(), 0.34] as [number, number, number, number], 1, 1); }
+    if (fly && t > this.nextDirt) { this.nextDirt = t + 0.55 + this.rng.next() * 0.9; const side = (this.rng.next() < 0.5 ? -1 : 1) * (13 + this.rng.next() * 16), z = -95 - this.rng.next() * 50; this.clouds.add(side, 3, z, [0, 0, 0], 8, 0.2, [8, 4.6, 1.8, 1], 1, 1); for (let i = 0; i < 6; i++) this.clouds.add(side + (this.rng.next() - 0.5) * 3, 1.5 + i * 1.3, z, [(this.rng.next() - 0.5) * 7, 5 + i * 2.6, 0], 3 + i * 0.35, 1.9, i < 2 ? [0.05, 0.045, 0.045, 0.9] : [...this.dusty().map((c) => c * 0.55), 0.85] as [number, number, number, number], 1, 1); }
+
     // The camera: behind it in flight, close under the tail while they jump, and beside the ramp at the end.
     const near = fly ? (run.arriving ? smooth(0.25, 1, (q - run.rules.leg + ARRIVES) / ARRIVES) : run.leg ? 1 - smooth(0.1, 1.3, q) : 0) : 1, rise = fly && !run.leg ? 1 - smooth(0.3, 2.4, q) : 0, tallView = camera.aspect < 0.8, last = run.leg === STOPS;
-    const chase: Eye = { x: x * 0.7, y: y * 0.8 + 6.4 + rise * 7, z: 27, tx: x * 0.86, ty: y * 0.86 + 1.2 + rise * 8, tz: -34, fov: 42 }, over: Eye = { x: x * 0.45 + 2.6, y: 12.5, z: 29.5, tx: x * 0.45, ty: tallView ? 1.5 : 4.2, tz: 3, fov: tallView ? 36 : 34 }, end: Eye = { x: 7.6, y: 4.4, z: 22.5, tx: 0.45, ty: tallView ? 1.55 : 2.3, tz: 5, fov: tallView ? 22 : 30 };
+    const arch = fly ? run.rocks.filter((k) => k.kind === 'arch' && k.at > t - 0.55 && k.at < t + 1.6 && y < k.low).reduce((m, k) => Math.max(m, smooth(1.6, 0.5, k.at - t) * (1 - smooth(0.42, 0.55, t - k.at))), 0) : 0; // under it with him, not over it
+    const chase: Eye = { x: x * 0.7, y: y * 0.8 + 6.4 + rise * 7 - arch * (y * 0.1 + 4.6), z: 25, tx: x * 0.86, ty: y * 0.86 + 1.2 + rise * 8, tz: -34, fov: 46 }, over: Eye = { x: x * 0.45 + 2.6, y: 17, z: 26.5, tx: x * 0.45, ty: tallView ? 0.6 : 3.4, tz: 3, fov: tallView ? 36 : 34 }, end: Eye = { x: 7.6, y: 4.4, z: 22.5, tx: 0, ty: (tallView ? 1.55 : 2.3) + off2 * off2 * 2.7, tz: 5 - off2 ** 3 * 1.6, fov: tallView ? 23 : 30 };
     const goal = last ? end : over, want = {} as Eye; for (const a of Object.keys(chase) as (keyof Eye)[]) want[a] = chase[a] + (goal[a] - chase[a]) * (last && fly ? near * 0.4 : near);
     this.shake = Math.max(this.shake, fly ? 0.05 * Math.min(1, run.speed / FAST) : 0); this.aimAt(want, step, fly && !run.arriving ? 11 : 3.4, still, t);
   }
@@ -498,6 +511,9 @@ export class Ferry {
     });
   }
 
+  /** Over the head with it, where Frank can see it. */
+  private lifts(p: Person): void { for (const i of [0, 1]) p.touch(i, p.body.localToWorld(new T.Vector3((i ? 1 : -1) * 0.2, 2.02, -0.1)), 1); }
+
   /** Four heroes, and a box that somebody up there really wants. */
   private squad(run: FerryRun, q: number, t: number, s: number): void {
     const { pelican: ship, crate } = this, land = run.phase === 'land', off = run.toSpot, here = land || (run.leg === STOPS && off < 260); crate.visible = here && q < SAMPLES + (land ? 0 : 99); ship.group.updateWorldMatrix(true, false);
@@ -505,16 +521,16 @@ export class Ferry {
     this.divers.forEach((p, i) => {
       const b = p.body, wait = new T.Vector3([3.6, 5, 4.4, 5.9][i], 0.05, [11.2, 12.4, 14, 10.4][i]), near = new T.Vector3([0.7, -0.75, 1.7, 2.5][i], 0.05, [8.9, 9.5, 10.2, 9.2][i]); b.visible = here; if (!here) return;
       const go = (a: T.Vector3, c: T.Vector3, k: number, phase: number) => { b.position.copy(a).lerp(c, k); b.rotation.set(0, Math.atan2(a.x - c.x, a.z - c.z), 0); if (k > 0 && k < 1) p.sprint(phase * 14 + i); else p.stand(); };
-      if (d < 0.9) { b.position.copy(wait).setZ(wait.z + z0); b.rotation.set(0, 0.6, 0); if (i === 0) p.stand(); else p.watch(s + i, 0, i === 2 ? 1 : 0); return; }
-      const come = smooth(0.9 + i * 0.12, 1.9 + i * 0.12, d); if (d < 2) { go(wait, near, come, d); return; }
+      if (d < 0.9) { b.position.copy(wait).setZ(wait.z + z0); b.rotation.set(0, 0.6, 0); if (i === 0) { p.stand(); b.updateMatrixWorld(true); this.lifts(p); } else p.watch(s + i, 0, i === 2 ? 1 : 0); return; }
+      const come = smooth(0.9 + i * 0.12, 1.9 + i * 0.12, d); if (d < 2) { go(wait, near, come, d); if (i === 0) { b.updateMatrixWorld(true); this.lifts(p); } return; }
       if (i === 0 && d < SLAM) { // the box goes in first
-        const put = d - 2; go(near, foot(0.3), Math.min(1, put / 0.35), d); if (put > 0.35) p.touch(1, new T.Vector3(0.2, 1.2, HINGE[2] + 3.6), 1); return;
+        const put = d - 2; go(near, foot(0.3), Math.min(1, put / 0.35), d); if (put > 0.35) p.touch(1, new T.Vector3(0.2, 1.2, HINGE[2] + 3.6), 1); else { b.updateMatrixWorld(true); this.lifts(p); } return;
       }
       const at = i === 0 ? foot(0.3) : near, home = AGAIN + 0.35 + i * 0.22;
       if (d < home) { b.position.copy(at); b.rotation.set(0, Math.atan2(at.x, at.z - 5), 0); const slam = d - SLAM - 0.2; if (slam > 0 && slam < 1.2) { if (i % 2) p.panic(t * 9); else p.leap(Math.sin(Math.min(1, slam * 2.4) * Math.PI) * 0.8 + 0.2); } else if (i === 1 && d < SLAM) p.hail(1); else p.stand(); return; }
       const k = Math.min(1, (d - home) / 0.75), f = foot(i % 2 ? -0.3 : 0.3); if (k < 0.45) go(at, f, k / 0.45, d); else go(f, door, (k - 0.45) / 0.55, d); b.visible = k < 1;
     });
-    if (crate.visible) { const one = this.divers[0].body, put = d - 2.35, hand = this.divers[0].hand(1).add(new T.Vector3(0, -0.42, 0)); if (put < 0) crate.position.copy(hand); else crate.position.copy(new T.Vector3(0.1, 0.6, HINGE[2] + 3.6)).lerp(new T.Vector3(0, FEET + HINGE[1] + 0.1, DOOR), Math.min(1, put / (SAMPLES + 0.5 - 2.35))); crate.rotation.y = one.rotation.y; crate.visible = d < SAMPLES + 0.45; }
+    if (crate.visible) { const one = this.divers[0].body, put = d - 2.35, hand = this.divers[0].hand(1).add(this.divers[0].hand(0)).multiplyScalar(0.5); if (put < 0) crate.position.copy(hand); else crate.position.copy(new T.Vector3(0.1, 0.6, HINGE[2] + 3.6)).lerp(new T.Vector3(0, FEET + HINGE[1] + 0.1, DOOR), Math.min(1, put / (SAMPLES + 0.5 - 2.35))); crate.rotation.y = one.rotation.y; crate.visible = d < SAMPLES + 0.45; }
   }
 }
 const run2 = (r: Rng) => r.next() - 0.5;
