@@ -34,6 +34,7 @@ import { CramRun } from '../src/game/cram';
 import { SewRun } from '../src/game/sew';
 import { SpearRun } from '../src/game/spear';
 import { FeedRun } from '../src/game/feed';
+import { SeekRun } from '../src/game/seek';
 import { ZeroRun } from '../src/game/zero';
 import { Zeroer } from './zeroer';
 import { Pusher } from './pusher';
@@ -44,6 +45,7 @@ import { Crammer } from './crammer';
 import { Sewer } from './sewer';
 import { Dipper } from './dipper';
 import { Feeder } from './feeder';
+import { Seeker } from './seeker';
 import { StowRun } from '../src/game/stow';
 import { Stower } from './stower';
 import { FlybyRun } from '../src/game/flyby';
@@ -66,7 +68,7 @@ import { tuneIn } from './tuner';
 import { Hand } from './wire';
 
 const LEVELS = ['recruit', 'standard', 'veteran'] as const;
-const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, HAUL, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, SEW, SPEAR, PUMP, FEED } = config;
+const { FLIGHT, PACK, PEDAL, EMS, LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, HAUL, REARM, WIRE, MINES, TANK_MINES, RAIL_SECONDS, CLONE, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, SEW, SPEAR, PUMP, FEED, SEEK } = config;
 
 interface Playable { time: number; step(): string[]; readonly over: boolean; readonly result: { score: number } }
 const run = (r: Playable, seconds: number, hand: () => void = () => {}) => { const seen: string[] = []; for (let i = 0; i < seconds * 60 && !r.over; i++) { hand(); seen.push(...r.step()); } return seen; };
@@ -80,7 +82,7 @@ describe('the three levels', () => {
     g.miniGames = false;
     for (let i = 0; i < 30; i++) { expect(g.requests).toHaveLength(1); g.lock(g.active.stratagemId); g.advance(0.25); g.advance(0.25); }
   });
-  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, HAUL, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, SEW, SPEAR, PUMP, FEED }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
+  it.each(Object.entries({ LASER, SALVO, SALVO120, NAPALM, EAGLE, CLUSTER, SMOKE, GAS, ROCKETS, STRAFE, HEAVY, PELICAN, PRECISION, LOAD, LAUNCHERS, CART, HAUL, REARM, WIRE, MINES, TANK_MINES, FLIGHT, PACK, CLONE, PEDAL, EMS, RACE, CONFETTI, STINK, STASH, FLYBY, CORE, FLUID, SPIN, FOLD, FLING, CATCH, CRAM, SEW, SPEAR, PUMP, FEED, LOCK_ON: SEEK.spear, WASP: SEEK.wasp }))('%s: no limit on Recruit, and less time on Veteran than on Standard', (_, rules) => {
     expect(rules.recruit.seconds).toBe(Infinity);
     expect(rules.standard.seconds).toBeLessThan(60);
     expect(rules.veteran.seconds).toBeLessThan(rules.standard.seconds);
@@ -124,6 +126,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   pump: (seed) => { const r = new PumpRun('recruit', seed, 'Almo'), bot = new Pumper(r); return [r, () => bot.step()]; },
   cram: (seed) => { const r = new CramRun('recruit', seed, 'Almo'), bot = new Crammer(r); return [r, () => bot.step()]; },
   feed: (seed) => { const r = new FeedRun('recruit', seed, 'Almo'), bot = new Feeder(r); return [r, () => bot.step()]; },
+  ...Object.fromEntries((['spear', 'wasp'] as const).map((kind) => [kind, (seed: number): [Playable, () => void] => { const r = new SeekRun('recruit', seed, 'Almo', kind), bot = new Seeker(r); return [r, () => bot.step()]; }])),
   zero: (seed) => { const r = new ZeroRun('recruit', seed, 'Almo'), bot = new Zeroer(r); return [r, () => bot.step()]; },
   crank: (seed) => { const r = new ZeroRun('recruit', seed, 'Almo', 'apex'), bot = new Zeroer(r); return [r, () => bot.step()]; },
   bullets: (seed) => { const r = new FeedRun('recruit', seed, 'Almo', 'maxigun'), bot = new Feeder(r); return [r, () => bot.step()]; },

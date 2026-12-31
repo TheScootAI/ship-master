@@ -20,11 +20,12 @@ const chance = (n: number) => { const v = Math.sin(n * 127.1 + 3.7) * 43758.5453
 /** How high the ground is. */
 export const hill = (x: number, z: number) => 0.55 * Math.sin(x * 0.13 + 1.2) * Math.sin(z * 0.11) + 0.16 * Math.sin(x * 0.51 + z * 0.33) + Math.max(0, -z - 46) * 0.035;
 
-
+/** How high the ground is somewhere. */
+export type Land = (x: number, z: number) => number;
 /** The land around you, and up to where the mountains start. */
-export function ground(): T.BufferGeometry {
+export function ground(high: Land = hill): T.BufferGeometry {
   const g = new T.PlaneGeometry(260, 200, 90, 90).rotateX(-Math.PI / 2).translate(0, 0, -90), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, hill(p.getX(i), p.getZ(i)));
+  for (let i = 0; i < p.count; i++) p.setY(i, high(p.getX(i), p.getZ(i)));
   g.computeVertexNormals();
   return g;
 }
@@ -41,7 +42,7 @@ export const turf = (green: T.Node<'vec3'>, dry: T.Node<'vec3'>): T.Node<'vec3'>
  * Grass that stands up, with flowers in it: clumps of bent blades that move in the wind. Thick by your feet and thinner further out,
  * where the picture on the ground takes over. `glow` is the light that comes through the blades from behind them.
  */
-export function grassField(wind: Wind, gust: Wind, green: T.Node<'vec3'>, dry: T.Node<'vec3'>, glow: T.Node<'vec3'>): T.Object3D[] {
+export function grassField(wind: Wind, gust: Wind, green: T.Node<'vec3'>, dry: T.Node<'vec3'>, glow: T.Node<'vec3'>, land: Land = hill): T.Object3D[] {
   const MANY = 1900, spots: number[] = [], up: number[] = [], index: number[] = [], o = new T.Object3D(), c = new T.Color();
   for (let i = 0; i < 15; i++) {
     const a = chance(i) * 6.283, q = 0.15 * Math.sqrt(chance(i + 0.31)), x = Math.cos(a) * q, z = Math.sin(a) * q, h = 0.13 + 0.2 * chance(i + 0.62) ** 1.4, w = 0.0055 + 0.003 * chance(i + 0.17), face = chance(i + 0.8) * 3.14, wx = Math.cos(face) * w, wz = Math.sin(face) * w, bend = 0.03 + 0.12 * chance(i + 0.44), bx = Math.cos(a + chance(i * 1.9) - 0.5) * bend, bz = Math.sin(a + chance(i * 1.9) - 0.5) * bend, n = spots.length / 3;
@@ -60,7 +61,7 @@ export function grassField(wind: Wind, gust: Wind, green: T.Node<'vec3'>, dry: T
     const z = -1.55 - 30 * chance(i + 0.13) ** 1.9, x = (chance(i + 0.57) - 0.5) * (3.4 - z * 1.25), bare = bareAt(x, z);
     if (chance(i + 0.77) < bare * 1.15) continue;
     const q = (0.62 + 0.75 * chance(i + 0.29)) * (1 - 0.4 * bare) * (1 - z * 0.014);
-    o.position.set(x, hill(x, z) - 0.015, z); o.rotation.y = chance(i + 0.91) * 6.283; o.scale.set(q * (1 - z * 0.03), q, q * (1 - z * 0.03)); o.updateMatrix();
+    o.position.set(x, land(x, z) - 0.015, z); o.rotation.y = chance(i + 0.91) * 6.283; o.scale.set(q * (1 - z * 0.03), q, q * (1 - z * 0.03)); o.updateMatrix();
     field.setMatrixAt(n, o.matrix); field.setColorAt(n++, c.setRGB(chance(i + 0.37), 0.75 + 0.5 * chance(i + 0.49), 0));
   }
   field.frustumCulled = false; field.receiveShadow = true;
@@ -76,7 +77,7 @@ export function grassField(wind: Wind, gust: Wind, green: T.Node<'vec3'>, dry: T
   const flowers = new T.InstancedMesh(f, bloom, 240); n = 0;
   for (let i = 0; n < 240; i++) {
     const row = i % 9, cx = (chance(row + 0.21) - 0.5) * 9, cz = -2.4 - 12 * chance(row + 0.63), a = chance(i + 0.33) * 6.283, d = 0.2 + 1.9 * chance(i + 0.71) ** 0.7, x = cx + Math.cos(a) * d, z = Math.min(-1.7, cz + Math.sin(a) * d);
-    o.position.set(x, hill(x, z) - 0.01, z); o.rotation.set((chance(i + 0.5) - 0.3) * 0.5, a, 0); o.scale.setScalar(0.85 + 0.7 * chance(i + 0.19)); o.updateMatrix(); flowers.setMatrixAt(n, o.matrix);
+    o.position.set(x, land(x, z) - 0.01, z); o.rotation.set((chance(i + 0.5) - 0.3) * 0.5, a, 0); o.scale.setScalar(0.85 + 0.7 * chance(i + 0.19)); o.updateMatrix(); flowers.setMatrixAt(n, o.matrix);
     flowers.setColorAt(n++, row % 3 === 0 ? c.setRGB(0.42, 0.14, 0.55) : row % 3 === 1 ? c.setRGB(0.9, 0.88, 0.82) : c.setRGB(0.9, 0.62, 0.04));
   }
   flowers.frustumCulled = false;
@@ -86,18 +87,18 @@ export function grassField(wind: Wind, gust: Wind, green: T.Node<'vec3'>, dry: T
   lump.computeVertexNormals();
   const grey = new T.MeshStandardNodeMaterial({ roughness: 0.95 }); grey.colorNode = Fn(() => vec3(0.3, 0.285, 0.26).mul(bright(texture(rockPhoto, positionWorld.xy.add(positionWorld.z).div(1.7)).rgb).mul(0.5).add(0.5)).mul(bright(texture(soilPhoto, positionWorld.zy.add(positionWorld.x).div(0.9)).rgb).mul(0.5).add(0.5)))();
   const stones = new T.InstancedMesh(lump, grey, 26);
-  for (let i = 0; i < 26; i++) { const z = -3 - 26 * chance(i + 0.41) ** 1.4, x = (i % 2 ? 1 : -1) * (1.2 - z * 0.12 + chance(i + 0.83) * -z * 0.5), q = 0.06 + 0.24 * chance(i + 0.27) ** 3; o.position.set(x, hill(x, z) + q * 0.1, z); o.rotation.set(0.2, chance(i) * 6, 0.1); o.scale.set(q * 1.4, q, q); o.updateMatrix(); stones.setMatrixAt(i, o.matrix); }
+  for (let i = 0; i < 26; i++) { const z = -3 - 26 * chance(i + 0.41) ** 1.4, x = (i % 2 ? 1 : -1) * (1.2 - z * 0.12 + chance(i + 0.83) * -z * 0.5), q = 0.06 + 0.24 * chance(i + 0.27) ** 3; o.position.set(x, land(x, z) + q * 0.1, z); o.rotation.set(0.2, chance(i) * 6, 0.1); o.scale.set(q * 1.4, q, q); o.updateMatrix(); stones.setMatrixAt(i, o.matrix); }
   stones.frustumCulled = false; stones.castShadow = stones.receiveShadow = true;
   return [field, flowers, stones];
 }
 /** Woods at the foot of the mountains, far enough off to be outlines with air in front of them. */
-export function farWoods(air: (dir: T.Node<'vec3'>) => T.Node<'vec3'>, sunlight: T.Node<'vec3'>, shade: T.Node<'vec3'>, faded: number): T.InstancedMesh {
+export function farWoods(air: (dir: T.Node<'vec3'>) => T.Node<'vec3'>, sunlight: T.Node<'vec3'>, shade: T.Node<'vec3'>, faded: number, high: Land = hill, /** So much further away. */ back = 0): T.InstancedMesh {
   const m = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, fog: false }), lit = attribute<'float'>('temp', 'float').clamp(0, 1);
-  m.fragmentNode = Fn(() => vec4(mix(vec3(0.045, 0.07, 0.03).mul(instanceColor.r).mul(lit.mul(1.3).add(0.2)).mul(sunlight.mul(normalWorldGeometry.dot(sunward).mul(0.6).add(0.4).max(0)).add(shade)), air(positionWorld.normalize()), float(faded).add(smoothstep(2.4, -0.5, positionWorld.y.sub(2)).mul(0.12)).add(smoothstep(60, 96, positionWorld.z.negate()).mul(0.2))), 1))();
+  m.fragmentNode = Fn(() => vec4(mix(vec3(0.045, 0.07, 0.03).mul(instanceColor.r).mul(lit.mul(1.3).add(0.2)).mul(sunlight.mul(normalWorldGeometry.dot(sunward).mul(0.6).add(0.4).max(0)).add(shade)), air(positionWorld.normalize()), float(faded).add(smoothstep(2.4, -0.5, positionWorld.y.sub(2)).mul(0.12)).add(smoothstep(60, 96, positionWorld.z.negate().sub(back)).mul(0.2))), 1))();
   const mesh = new T.InstancedMesh(distant(new Rng(5)), m, 330), o = new T.Object3D(), c = new T.Color();
   for (let i = 0; i < 330; i++) {
-    const grove = Math.floor(i / 14), gx = (chance(grove + 0.4) - 0.5) * 190, gz = -62 - 30 * chance(grove + 0.8), x = gx + (chance(i + 0.12) + chance(i + 0.52) - 1) * 17, z = Math.min(-58, gz + (chance(i + 0.32) - 0.5) * 9), q = 0.36 + 0.3 * chance(i + 0.72);
-    o.position.set(x, hill(x, z) - 0.2, z); o.rotation.y = chance(i) * 6; o.scale.set(q, q * (0.9 + 0.5 * chance(i + 0.9)), q); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, c.setScalar(0.7 + 0.6 * chance(i + 0.65)));
+    const grove = Math.floor(i / 14), gx = (chance(grove + 0.4) - 0.5) * 190, gz = -62 - back - 30 * chance(grove + 0.8), x = gx + (chance(i + 0.12) + chance(i + 0.52) - 1) * 17, z = Math.min(-58 - back, gz + (chance(i + 0.32) - 0.5) * 9), q = 0.36 + 0.3 * chance(i + 0.72);
+    o.position.set(x, high(x, z) - 0.2, z); o.rotation.y = chance(i) * 6; o.scale.set(q, q * (0.9 + 0.5 * chance(i + 0.9)), q); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, c.setScalar(0.7 + 0.6 * chance(i + 0.65)));
   }
   mesh.frustumCulled = false;
   return mesh;

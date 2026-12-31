@@ -626,7 +626,25 @@ export const CRAM: Record<DifficultyId, { seconds: number; flow: [number, number
   veteran: { seconds: 30, flow: [10, 16], sway: 0.145, live: 5, fuse: 2.6, help: 0.35 },
 };
 /**
- * A new scope on the Anti-Materiel Rifle: seconds until the pod has to go (Recruit has no clock), how big the bull is and how far
+ * A Spear and the W.A.S.P. learn in a simulator what to lock onto: seconds for all of it (Recruit has no clock), how long
+ * somebody has to stay in the circle for a lock, how long a triangle outlives leaving it, how far a group walks to each side
+ * in meters and how fast, and how far each of them strays from their place in it.
+ */
+export const SEEK: Record<'spear' | 'wasp', Record<DifficultyId, { seconds: number; lock: number; keeps: number; roam: number; pace: number; mill: number }>> = {
+  wasp: {
+    recruit: { seconds: Infinity, lock: 0.5, keeps: 3, roam: 2, pace: 0.8, mill: 0.35 },
+    standard: { seconds: 40, lock: 0.75, keeps: 1.6, roam: 5, pace: 1.7, mill: 0.5 },
+    veteran: { seconds: 30, lock: 0.95, keeps: 1, roam: 8, pace: 2.6, mill: 0.65 },
+  },
+  spear: {
+    recruit: { seconds: Infinity, lock: 0.7, keeps: 3, roam: 3, pace: 1, mill: 0.5 },
+    standard: { seconds: 40, lock: 1, keeps: 1.6, roam: 8, pace: 2.4, mill: 0.7 },
+    veteran: { seconds: 30, lock: 1.25, keeps: 1, roam: 13, pace: 3.8, mill: 0.9 },
+  },
+};
+
+/**
+ * The new scope on the Anti-Materiel Rifle: seconds until the pod has to go (Recruit has no clock), how big the bull is and how far
  * off the scope starts at every distance (in clicks), how much the rifle sways, whether it goes back by itself to where it lay for
  * the last shot when a wheel is turned and how far it slips after a shot when it does not.
  */
@@ -701,7 +719,7 @@ export const MISSION = { calls: 5, push: 0.25, least: 0.3, poor: 0.2, unseen: 0.
 export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   hellbomb: [1.4, 10], barrage380: [1.3, 9], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
-  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], antimateriel: [1.05, 7], apex: [1.1, 9], cremator: [1.1, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8], trueflag: [0.95, 8], speargun: [1.05, 7], stalwart: [1, 4], heavygun: [1.05, 8],
+  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], antimateriel: [1.05, 7], apex: [1.1, 9], cremator: [1.1, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8], spear: [1.15, 9], wasp: [1.1, 9], trueflag: [0.95, 8], speargun: [1.05, 7], stalwart: [1, 4], heavygun: [1.05, 8],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
   resupply: [0.9, 10], reinforce: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], portablehellbomb: [1.1, 9], confetti: [0.8, 3], flyby: [0.8, 3],
 };

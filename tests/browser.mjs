@@ -24,7 +24,7 @@ const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 's
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'antimateriel', 'apex', 'trueflag', 'cremator', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['spear', 'wasp', 'rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'antimateriel', 'apex', 'trueflag', 'cremator', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -191,6 +191,17 @@ async function dipAll(page) {
   await page.evaluate(`window.dipOne = ${dipOne}`);
   await page.evaluate(() => { const { spear: p } = window.pen, step = p.step.bind(p); p.step = () => Array.from({ length: 8 }, () => { window.dipOne(p); return p.over ? [] : step(); }).flat(); });
 }
+/** Teaches a launcher everything by itself: circle over them, and a tap on every bot. */
+const teachOne = (r) => {
+  const g = r.here; if (!g || !r.open) return;
+  const m = r.around(g); r.drag((m.az - r.ring.az) * 0.2, (m.el - r.ring.el) * 0.2);
+  const q = g.targets.find((o) => !o.friend && o.taggedAt === null && r.inside(o)); if (q) { const s = r.spot(q); r.tap(s.az, s.el, 0.005); }
+};
+async function teachAll(page) {
+  await page.waitForFunction(() => window.sim?.seek);
+  await page.evaluate(`window.teachOne = ${teachOne}`);
+  await page.evaluate(() => { const { seek: r } = window.sim, step = r.step.bind(r); r.step = () => Array.from({ length: 8 }, () => { window.teachOne(r); return r.over ? [] : step(); }).flat(); });
+}
 /** Fills the belt by itself, and takes out what is not a grenade. */
 async function fillBelt(page) {
   await page.waitForFunction(() => window.belt?.feed);
@@ -291,7 +302,7 @@ async function pumpAll(page) {
   await page.evaluate(`window.fillOne = ${fillOne}`);
   await page.evaluate(() => { const { pump: p } = window.pumps, step = p.step.bind(p); p.step = () => Array.from({ length: 8 }, () => { window.fillOne(p); return p.over ? [] : step(); }).flat(); });
 }
-async function finish(page, job) { if (job === 'antimateriel' || job === 'apex') await dialIn(page); if (job === 'machinegun' || job === 'stalwart' || job === 'heavygun') await foldBelts(page); if (job === 'cremator') await pumpAll(page); if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'trueflag') await sewAll(page); if (job === 'speargun') await dipAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas' || job === 'sterilizer') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'spear' || job === 'wasp') await teachAll(page); if (job === 'antimateriel' || job === 'apex') await dialIn(page); if (job === 'machinegun' || job === 'stalwart' || job === 'heavygun') await foldBelts(page); if (job === 'cremator') await pumpAll(page); if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'trueflag') await sewAll(page); if (job === 'speargun') await dipAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas' || job === 'sterilizer') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -446,7 +457,7 @@ if (run('switch')) {
     if (!await page.locator('.console.away').count()) stuck.push(id);
     await page.evaluate(() => { // over, without playing it
       const { shift } = window;
-      for (const k of ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'sew', 'spear', 'pump', 'feed', 'zero', 'stow']) shift[k] = null;
+      for (const k of ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'sew', 'spear', 'pump', 'feed', 'zero', 'stow', 'seek']) shift[k] = null;
       shift.unpaid = shift.waiting = null; shift.changed('switch');
     });
   }
@@ -2690,6 +2701,52 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('sew') && (!pr
   assert.match(said, /4 of 4 pieces, \d+% straight/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  sew ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
+// 3m7. Teaching the Spear and the W.A.S.P. what to lock onto: a real thumb drags the circle, taps outside it, marks a friend, takes that back, and marks the bots.
+for (const [w, h, job] of ['wasp', 'spear'].flatMap((job) => [[390, 763, job], [320, 568, job]]).filter(([w, , job]) => run('seek') && (!process.argv[3] || +process.argv[3] === w) && (!process.argv[4] || process.argv[4] === job))) {
+  const page = await open(w, h), name = `${shots}seek-${job}-${w}x${h}`;
+  await page.play(job);
+  // The test hands out the time, as with the bicycle. tests/seek.test.ts covers the clock.
+  await page.waitForFunction(() => window.sim?.seek, null, { timeout: 60000 });
+  await page.evaluate(`window.teachOne = ${teachOne}`);
+  await page.evaluate(() => {
+    const { seek } = window.sim, step = seek.step.bind(seek);
+    let ticks = 0, until = null;
+    const first = seek.groups[0], when = { open: (f) => f.time > 1.7, held: (f) => first.targets.some((q) => q.lockedAt !== null), third: (f) => f.lessons === 3, exam: (f) => f.exam && f.time > f.examAt + 2.4, told: (f) => f.ended && f.time > f.doneAt + 1.6, gone: (f) => f.over };
+    seek.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(seek); n++, ticks--) { if (window.help) window.teachOne(seek); seen.push(...step()); } if (until?.(seek)) ticks = 0; return seen; };
+    window.go = (what) => { until = typeof what === 'number' ? null : when[what]; ticks = typeof what === 'number' ? what : 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const state = () => page.evaluate(() => { const { seek: f, room } = window.sim, g = f.groups[0], at = (s) => { const p = room.toPage(s.az, s.el); return [p.x, p.y]; }; return { ring: at(f.ring), mid: at(f.around(g)), all: g.targets.map((q) => ({ at: at(f.spot(q)), friend: q.friend, tagged: q.taggedAt !== null, held: q.lockedAt !== null })), hint: document.querySelector('.seeking .advice').textContent, marks: [...document.querySelectorAll('.seeking .mark:not(.off)')].map((e) => e.getAttribute('class')), names: [...document.querySelectorAll('.seeking .mark.friend text')].map((e) => e.textContent) }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` }), tap = async ([x, y]) => { await page.touch('touchStart', [[x, y]]); await page.touch('touchEnd', []); };
+  await go('open');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.seeking')).opacity === '1', null, { timeout: 60000 });
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.seeking ${q}`).getBoundingClientRect(), low = box('.bottom'), pause = box('.top button'), ring = box('.ring'), { seek } = window.sim;
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 130 && 'too tall below', pause.right > innerWidth && 'pause off the screen', ring.width > innerWidth * 0.96 && 'the circle is too wide', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.seeking .clock')).display === 'none') === seek.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []); await shot('start');
+  // The circle goes where the thumb goes, wherever that is on the screen.
+  let s = await state(); const dx = Math.max(-40, Math.min(40, s.mid[0] - s.ring[0])), dy = s.mid[1] - s.ring[1]; await page.drag(w / 2, h * 0.72, dx, dy, 12); await go(1);
+  let n = await state(); assert.ok(Math.hypot(n.ring[0] - s.ring[0] - dx, n.ring[1] - s.ring[1] - dy) < 14, `dragged ${dx}, ${dy}, and it went from ${s.ring} to ${n.ring}`); assert.ok(n.all.every((q) => !q.tagged), 'dragging put a triangle on somebody');
+  // The rest of the way with a tap, which only calls the circle when it lands outside of it.
+  await page.evaluate(() => { const { seek: f } = window.sim; for (let i = 0; i < 30; i++) { const m = f.around(f.groups[0]); f.drag((m.az - f.ring.az) * 0.3, (m.el - f.ring.el) * 0.3); } }); await go(1); s = await state();
+  assert.match(s.hint, /Tap only the bots/);
+  await tap(s.all.find((q) => q.friend).at); await go(1); s = await state(); assert.deepEqual(s.all.map((q) => q.tagged), s.all.map((q) => q.friend), 'the triangle belongs on the friend'); assert.match(s.hint, /That is .+! Tap again to undo/); assert.equal(s.names.length, 1); assert.ok(s.names[0].length > 2); await shot('friend');
+  await tap(s.all.find((q) => q.friend).at); await go(1); s = await state(); assert.ok(s.all.every((q) => !q.tagged)); assert.deepEqual(s.marks, []);
+  for (const i of s.all.keys()) if (!s.all[i].friend) { await tap((await state()).all[i].at); await go(1); }
+  s = await state(); assert.deepEqual(s.all.map((q) => q.tagged), s.all.map((q) => !q.friend), 'a tap on each bot marks it'); await go('held'); s = await state(); assert.ok(s.marks.some((c) => /held/.test(c))); await shot('locked');
+  await page.evaluate(() => { window.help = true; }); await go('third'); await shot('third'); await go('exam'); await shot('exam'); await go('told'); await page.waitForSelector('.seeking .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.seeking .verdict').innerText(); assert.match(verdict, /Fully trained/);
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText();
+  assert.match(said, /(\d+) of \1 bots, no friends/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  seek ${job} ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3m6. The belts of the grenade launcher and the Maxigun: real thumbs fill links, two at a time, take one out by mistake, take out a banana and a grenade without a top, and let a hole go by.

@@ -131,6 +131,12 @@ soot(on: boolean): void {
     });
     if (carrying) this.hands(1.1, 1.1, -0.6);
   }
+  /** The walk of somebody inside a cardboard robot: elbows out past the box, and the hands go up and down in turn. */
+  robot(phase: number): void {
+    this.walk(phase, 0, 0);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.1, 0, s * 0.8); a.low.rotation.set(1.45 + 0.4 * Math.sin(phase + i * Math.PI), 0, -s * 0.55); });
+    this.hands(0.12, 0.12, 0.2);
+  }
   /** It comes, `k` 0 to 1: the head goes back and a hand comes up. And it is out, `out` 1 at first and then less. */
   sneeze(k: number, out: number, t: number): void {
     this.squat(0.02 + 0.12 * out, 0.12);

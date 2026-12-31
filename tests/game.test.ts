@@ -52,6 +52,8 @@ const PLAN: [string, string, string, number][] = [
   ['GL-28 Belt-Fed Grenade Launcher', 'blue', '↓←↑←↑↑', 480], // the same
   ['B/FLAM-80 Cremator', 'blue', '↓↓→↓↑↑', 480],
   ['M-1000 Maxigun', 'blue', '↓←→↓↑↑', 480], // the same
+  ['FAF-14 Spear', 'blue', '↓↓↑↓↓', 480], // the same
+  ['StA-X3 W.A.S.P. Launcher', 'blue', '↓↓↑↓→', 480], // the same
   ['CQC-1 One True Flag', 'blue', '↓←→→↑', 480], // the same
   ['LIFT-182 Warp Pack', 'blue', '↓←→↓←→', 480], // the same
   ['EXO-45 Patriot Exosuit', 'blue', '←↓→↑←↓↓', 420], // these two are not in the plan: from the Helldivers Wiki
@@ -113,7 +115,7 @@ describe('stratagem data', () => {
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply', 'hellbomb', 'rearm',
     'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
-    'machinegun', 'stalwart', 'heavygun', 'antimateriel', 'eat', 'apex', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'cremator', 'maxigun', 'trueflag', 'speargun', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
+    'machinegun', 'stalwart', 'heavygun', 'antimateriel', 'eat', 'apex', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'cremator', 'maxigun', 'trueflag', 'speargun', 'spear', 'wasp', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
     'hmg', 'shield', 'sentry', 'mortar', 'emsmortar', 'gasmortar', 'tesla', 'battlement', 'mines', 'incendiary', 'gasmines', 'tankmines', 'antitank',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {
