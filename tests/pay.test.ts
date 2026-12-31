@@ -80,7 +80,7 @@ describe('getting paid', () => {
     g.onEvent = (e) => events.push(e);
     g.lock(id);
     expect(events).not.toContain('paid');
-    for (let i = 0; g.away && i < 1000; i++) { g.cart?.answer(true); g.advance(0.1); }
+    for (let i = 0; g.away && i < 1000; i++) g.advance(0.1);
     expect(events.filter((e) => e === 'paid')).toHaveLength(1);
     expect(events.indexOf('paid')).toBe(events.indexOf('run-done') + 1);
     expect(g.lastPay).toMatchObject({ requestId: asked, practice: false });

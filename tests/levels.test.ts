@@ -146,11 +146,9 @@ describe('no time limits on Recruit', () => {
     expect(score).toBeGreaterThan(0.7);
     expect(longest).toBeLessThan(120);
   });
-  it('the cart rolls by itself, but its boxes wait for an answer', () => {
+  it('the cart rolls by itself, and its pod leaves by itself', () => {
     const r = new CartRun('recruit', 8, 'Almo');
     run(r, 100, () => { if (r.phase === 'roll') drive(r); });
-    expect(r.phase).toBe('ask');
-    run(r, 30, () => r.answer(true));
     expect(r.over).toBe(true);
     expect(r.result).toMatchObject({ missing: [], late: false, score: 0.7 + 0.3 * config.UNTIMED });
   });

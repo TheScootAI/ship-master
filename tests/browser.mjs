@@ -110,7 +110,7 @@ async function open(w, h, touch = true, chrome = browser, level = null, saved = 
   page.entered = () => page.locator('.readout .in').count();
   return page;
 }
-/** Lets the cart roll to the pod by itself, and says yes to every box. */
+/** Lets the bomb roll to the pod by itself, and says yes to every box. */
 async function confirm(page) {
   await page.waitForSelector('.ask', { timeout: 150000 });
   while (await page.evaluate(() => window.cart.phase === 'ask')) { await page.evaluate(() => document.querySelector('.ask [data-yes]')?.click()); await wait(100); }
@@ -247,7 +247,7 @@ async function perform(page) {
   });
 }
 /** Does what a job needs before the console comes back. */
-async function finish(page, job) { if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack' || job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -1312,7 +1312,7 @@ if (run('hands') && (!process.argv[3] || process.argv[3] === 'after')) { // a fe
   await page.context().close();
 }
 
-// 3g. The backpack: steer the cart through the hall with real touches, then answer the boxes.
+// 3g. The backpack: steer the cart through the hall with real touches, and the pod leaves.
 for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [1440, 900, 0]].filter(([w]) => run('cart') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h, !!touch), name = `${shots}cart-${w}x${h}`;
   await page.play('supplypack');
@@ -1326,22 +1326,14 @@ for (const [w, h, touch] of [[390, 763, 1], [320, 568, 1], [1440, 900, 0]].filte
   });
   assert.deepEqual(await wide(), []);
   await wheel(page, name, w, h, touch);
-  // The first box is turned down once, which starts them over.
-  await page.waitForSelector('.ask', { timeout: 60000 });
-  await wait(400);
-  await page.screenshot({ path: `${name}-ask.png` });
+  // Nothing asks: the pod shuts and leaves by itself.
+  await page.evaluate(() => { window.asks = 0; window.phases = []; const { cart } = window, look = () => { window.asks += document.querySelectorAll('.ask').length; if (window.phases.at(-1) !== cart.phase) window.phases.push(cart.phase); if (!cart.over) requestAnimationFrame(look); }; look(); });
+  await page.waitForFunction(() => window.cart.atPod, null, { timeout: 60000 });
+  await page.waitForFunction(() => /In it goes|Pod away/.test(document.querySelector('.cart .top strong').textContent));
+  await page.screenshot({ path: `${name}-pod.png` });
   assert.deepEqual(await wide(), []);
-  await page.evaluate(() => { window.cart.seconds += 40; }); // each picture takes a while here
-  const press = (sel) => (touch ? page.locator(sel).tap() : page.locator(sel).click());
-  await press('.ask button:not([data-yes])');
-  await page.waitForFunction(() => document.querySelector('.ask .bar span')?.textContent.startsWith('1 of'));
-  for (let n = 1; ; n++) {
-    await page.waitForFunction((i) => window.cart.phase === 'pod' || document.querySelector('.ask .bar span')?.textContent.startsWith(`${i} of`), n);
-    if (await page.evaluate(() => window.cart.phase === 'pod')) break;
-    assert.deepEqual(await wide(), []);
-    await press('.ask [data-yes]');
-  }
   await page.waitForSelector('.cart .verdict', { timeout: 60000 });
+  assert.equal(await page.evaluate(() => window.asks), 0); assert.ok(await page.evaluate(() => window.phases.includes('pod')), 'the pod is seen leaving');
   await page.screenshot({ path: `${name}-end.png` });
   await page.locator('.last-run').waitFor({ timeout: 30000 });
   const said = await page.locator('.last-run').innerText();

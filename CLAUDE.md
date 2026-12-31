@@ -41,6 +41,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 30, 2026: the polished floors: "The light reflections look great on the floor but they are wavy when you are moving." So the reflections stay, and they must hold still while the camera moves: check them frame by frame, not in a still.
 - Dec 31, 2026: "If the phone goes to landscape just pause and tell the user to rotate to portrait". So a phone never shows the game in landscape.
 - Dec 31, 2026: "It has been getting very choppy at the end of a few mini games (eagle airstike as an example) before it returns to the console. Would rather have a loading screen than that if we have to". So no room is built while a mini-game is on the page, its result included.
+- Dec 31, 2026: "For the end of the supply backpack the asking to confirm is weird. Just adjust the time a bit so getting to the end is enough and then show the pod launching". So nothing is asked at the end of the Supply Pack's cart run. The Portable Hellbomb still has its own boxes: Scott has not been asked about those.
 
 ## Commands
 

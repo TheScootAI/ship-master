@@ -312,15 +312,17 @@ export const DRILL: Record<DifficultyId, { show: [number, number]; waits: boolea
 };
 
 /**
- * Wheeling a backpack to its pod: seconds for all of it, how long the hall is and how fast the
- * cart rolls (meters), how much the pile sways, the room to spare in each gap, how far apart they come, and how many
- * boxes the computer wants answered. With `trick`, the last one is worded the other way around.
+ * Wheeling a backpack to its pod: seconds to get to the end of the hall, how long that is and how fast the
+ * cart rolls (meters), how much the pile sways, the room to spare in each gap, and how far apart they come.
+ * Without a bump it takes 16 seconds, and with one into everything about 20: whoever gets there is in time.
  */
-export interface CartRules { seconds: number; length: number; speed: number; sway: number; room: number; apart: number; boxes: number; trick: boolean }
+export interface CartRules { seconds: number; length: number; speed: number; sway: number; room: number; apart: number }
+/** How many boxes the computer wants answered. With `trick`, the last one is worded the other way around. */
+export interface AskRules { boxes: number; trick: boolean }
 export const CART: Record<DifficultyId, CartRules> = {
-  recruit: { seconds: Infinity, length: 80, speed: 5, sway: 0.5, room: 0.95, apart: 8.5, boxes: 2, trick: false },
-  standard: { seconds: 25, length: 90, speed: 5.8, sway: 0.58, room: 0.75, apart: 8, boxes: 3, trick: false },
-  veteran: { seconds: 22, length: 104, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4, boxes: 4, trick: true },
+  recruit: { seconds: Infinity, length: 80, speed: 5, sway: 0.5, room: 0.95, apart: 8.5 },
+  standard: { seconds: 21, length: 90, speed: 5.8, sway: 0.58, room: 0.75, apart: 8 },
+  veteran: { seconds: 20.5, length: 104, speed: 6.6, sway: 0.6, room: 0.62, apart: 8.4 },
 };
 
 /**
@@ -329,7 +331,7 @@ export const CART: Record<DifficultyId, CartRules> = {
  * limit only another knock makes it count. `sprint` is how fast the cart goes from then on, and `touchy` how hard it
  * takes every knock.
  */
-export const HAUL: Record<DifficultyId, CartRules & { fuse: number; sprint: number; touchy: number }> = {
+export const HAUL: Record<DifficultyId, CartRules & AskRules & { fuse: number; sprint: number; touchy: number }> = {
   recruit: { seconds: Infinity, length: 80, speed: 5, sway: 0.2, room: 0.95, apart: 8.5, boxes: 2, trick: false, fuse: 10, sprint: 7.5, touchy: 0.55 },
   standard: { seconds: 28, length: 90, speed: 6, sway: 0.2, room: 0.7, apart: 8, boxes: 3, trick: false, fuse: 10, sprint: 10, touchy: 0.8 },
   veteran: { seconds: 27, length: 104, speed: 6.8, sway: 0.2, room: 0.6, apart: 8.4, boxes: 3, trick: true, fuse: 9, sprint: 11.5, touchy: 1 },

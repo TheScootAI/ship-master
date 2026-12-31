@@ -784,7 +784,7 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'rail-hit': rush(9000, 90, 0, 1.1, 0.8); tone(2400, 60, 0, 0.35, 'sawtooth', 0.2); return tone(70, 24, 0, 0.9, 'square', 0.3);
     case 'part-up': tone(320, 520, 0, 0.09, 'triangle', 0.14); return rush(3000, 900, 0, 0.06, 0.1);
     case 'part-turn': tone(180, 240, 0, 0.08, 'sawtooth', 0.06); tone(900, 700, 0.07, 0.03, 'square', 0.07); return rush(4200, 1500, 0.06, 0.05, 0.16); // a servo, then its stop
-    case 'part-in': rush(2400, 140, 0, 0.22, 0.6); tone(128, 46, 0, 0.24, 'square', 0.28); [0.1, 0.15].forEach((t) => { tone(1500, 900, t, 0.03, 'square', 0.08); rush(6000, 2500, t, 0.04, 0.2); }); return tone(1046, 1046, 0.13, 0.22, 'triangle', 0.12); // the thud, two clips, and a chime
+    case 'cart-packed': case 'part-in': rush(2400, 140, 0, 0.22, 0.6); tone(128, 46, 0, 0.24, 'square', 0.28); [0.1, 0.15].forEach((t) => { tone(1500, 900, t, 0.03, 'square', 0.08); rush(6000, 2500, t, 0.04, 0.2); }); return tone(1046, 1046, 0.13, 0.22, 'triangle', 0.12); // the thud, two clips, and a chime
     case 'part-no': rush(1200, 200, 0, 0.12, 0.35); return tone(150, 110, 0, 0.14, 'square', 0.12);
     case 'pour': for (let i = 0; i < 24; i++) { const at = 0.12 + i * 0.03 + Math.random() * 0.03; rush(5200 - i * 90, 900, at, 0.05, 0.22); tone(500 + Math.random() * 1500, 420, at, 0.035, i % 3 ? 'triangle' : 'square', 0.06); } return rush(1400, 300, 0.05, 0.85, 0.22); // a cupboard, falling down the stairs
     case 'lid-on': rush(1500, 160, 0, 0.18, 0.5); return tone(170, 70, 0, 0.16, 'square', 0.18);
