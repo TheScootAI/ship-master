@@ -4,8 +4,6 @@ brasch-floor-0
 brasch-tanks-0
 brasch-walk-0
 brasch-walk-1
-brasch-walk-2
-brasch-walk-3
 crew-pumpburp-0
 crew-pumpclose-0
 crew-pumpclose-1
