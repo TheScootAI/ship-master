@@ -1098,6 +1098,26 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'cram-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
     case 'cram-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'cram-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    // Spears into Stinky, and out again.
+    case 'spear-stuck': rush(1400, 160, 0, 0.09, 0.7); tone(210, 70, 0, 0.12, 'triangle', 0.4); parp(0.4, 0.05, 0.12, 1.9); return gurgle(0.14, 0.8, 0.2); // squelch
+    case 'spear-half': return tone(392, 400, 0, 0.07, 'triangle', 0.08);
+    case 'spear-full': return [659, 988].forEach((f, i) => tone(f, f, i * 0.07, 0.2, 'triangle', 0.17)); // ding
+    case 'spear-out': tone(160, 760, 0, 0.09, 'sine', 0.42); rush(900, 3200, 0.02, 0.12, 0.35); return parp(0.6, 0.07, 0.2 + Math.random() * 0.2, 1.3 + 0.5 * Math.random()); // pop
+    case 'spear-dry': return [0, 0.12].forEach((t) => tone(180, 165, t, 0.09, 'square', 0.11));
+    case 'spear-in': { const f = 330 * 2 ** ([0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19][Math.min(11, Math.max(0, step - 1))] / 12); rush(1300, 300, 0, 0.1, 0.35); clang(420, 0.05, 0.1); tone(130, 70, 0.05, 0.09, 'square', 0.16); return tone(f, f, 0.08, 0.2, 'triangle', 0.13); } // one note higher for each
+    case 'spear-next': clang(900, 0, 0.05); return clang(1240, 0.05, 0.03);
+    case 'stinky-feels': tone(74, 128, 0, 0.55, 'sawtooth', 0.2); return [0, 0.22, 0.44].forEach((t) => tone(740, 620, t, 0.12, 'square', 0.07)); // hm?
+    case 'stinky-looks': tone(120, 62, 0, 0.7, 'sawtooth', 0.22); return rush(500, 160, 0, 0.6, 0.4);
+    case 'stinky-calm': return rush(300, 900, 0, 0.6, 0.2); // he breathes out
+    case 'stinky-kicks': rush(1500, 60, 0, 0.35, 1); tone(130, 38, 0, 0.3, 'square', 0.4); parp(1, 0.06, 0.5, 0.85); tone(420, 1100, 0.1, 0.4, 'triangle', 0.12); return clang(300, 0.55, 0.12);
+    case 'crew-back': return clang(640, 0, 0.09);
+    case 'spear-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'spear-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'case-lid': return rush(260, 120, 0, 0.5, 0.4);
+    case 'case-shut': clang(110, 0, 0.4); clang(230, 0.05, 0.2); rush(600, 60, 0, 0.3, 0.8); return gurgle(0.15, 0.6, 0.28);
+    case 'stinky-blows': parp(4, 0, 1.6); parp(3, 0.05, 1.5, 1.5); rush(2600, 200, 0, 1.7, 0.5); parp(0.5, 2.3, 0.16, 1.7); return tone(46, 27, 0, 1.4, 'square', 0.2);
+    case 'spears-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    case 'spears-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'missiles-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'feed-go': clang(170, 0, 0.16); rush(300, 900, 0.05, 0.5, 0.3); return tone(60, 95, 0.05, 0.6, 'sawtooth', 0.1); // and the belt begins to move
     case 'feed-faster': [0, 0.13, 0.26].forEach((t, i) => tone(330 + i * 110 + step * 80, 420 + i * 130 + step * 90, t, 0.12, 'square', 0.07)); return rush(300, 1500 + step * 500, 0.1, 0.7, 0.35);
