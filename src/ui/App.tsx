@@ -731,7 +731,9 @@ export function App() {
         {opening === true && game.away && <OpeningCard id={practice.current ? played.current! : game.frank ? 'frank' : pick!.pickedId} why={game.rearm && usedUp(game.rearm.spent)} />}
       </div>
       {game.lift && (opening === 'dock' || opening === 'night') && <DockView onSkip={() => { if (stage) stage.skip = true; }} />}
-      <div className={`blackout${game.lift && (opening === 'dark' || opening === 'night') ? ' on' : ''}`} aria-hidden="true" />
+      <div className={`blackout${game.lift && (opening === 'dark' || opening === 'night') ? ' on' : ''}`} aria-hidden="true">
+        {game.lift && (opening === 'night' || opening === 'dock') && <Dial art={artOf('frank')} />}
+      </div>
       <Captions />
       {slip?.practice && paper}
       {sheet && trip === 'done' && (
@@ -789,15 +791,20 @@ function DockView({ onSkip }: { onSkip: () => void }) {
   );
 }
 
-/** Shown while the room of a mini-game is being built. Its parts only turn and fade, which phones keep doing while the page itself is busy. */
+/** The loading sign. Its parts only turn and fade, which phones keep doing while the page itself is busy. */
+const Dial = ({ art }: { art?: string }) => (
+  <div className="dial" aria-hidden="true">
+    <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" pathLength="60" /></svg>
+    <svg viewBox="0 0 120 120"><path d="M60 14a46 46 0 0 1 46 46" /><path d="M60 106a46 46 0 0 1-46-46" /></svg>
+    <img src={art} alt="" />
+  </div>
+);
+
+/** Shown while the room of a mini-game is being built. */
 function OpeningCard({ id, why }: { id: string; why?: string | null }) {
   return (
     <>
-      <div className="dial" aria-hidden="true">
-        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" pathLength="60" /></svg>
-        <svg viewBox="0 0 120 120"><path d="M60 14a46 46 0 0 1 46 46" /><path d="M60 106a46 46 0 0 1-46-46" /></svg>
-        <img src={artOf(id)} alt="" />
-      </div>
+      <Dial art={artOf(id)} />
       <b>{nameOf(id)}</b>
       <span>{why || 'Warming up the monitor'}</span>
     </>
