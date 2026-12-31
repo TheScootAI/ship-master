@@ -209,9 +209,8 @@ export class Stage {
   /** The place that is being built before anybody asks for it, and whether everything is in it yet. */
   private early: { place: Exclude<Place, 'drop' | 'lift'>; filled: boolean; steps: Iterator<void> } | null = null;
   /**
-   * Builds the first of these places that is not there yet, a little on every call: the game knows what comes next, so its place can be
-   * ready by the time somebody asks for it. Only for the next place you go to, never for all of them: a phone cannot hold that.
-   * Only from your seat: the first step makes the whole room at once, which takes a tenth of a second or more, and no mini-game may stop for that.
+   * Builds the first of these places that is not there yet, a little on every call. Only while Frank is on the phone: each step can stop the picture
+   * of a phone for a second or more, so never where something moves or somebody has to tap.
    * It may have drawn over the page, so draw the bridge again right after. Says yes when it did something.
    */
   ahead(places: Place[]): boolean {
@@ -223,8 +222,6 @@ export class Stage {
     this.wait();
     return true;
   }
-  /** Whether all of these places have been built. */
-  stands(places: Place[]): boolean { return places.every((p) => this.built.has(p)); }
   private *bit(place: Exclude<Place, 'drop' | 'lift'>): Generator<void> {
     if (place !== 'heat' && place !== 'daylight') { this.at(place); yield; } // the shapes first
     if (place === 'race') yield* this.race.pieces;
