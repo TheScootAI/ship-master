@@ -17,6 +17,10 @@ export function advice(run: ZeroRun): [string, boolean] {
   const fresh = hole && t - hole.lands < 1.1;
   if (hole?.struck === 'gone') return run.wrong < 0.5 || on ? ['Aim, and fire again.', false] : ['No hole! Aim at the middle first.', true];
   if (hole && fresh && hole.struck === 'fluke') return ['Lucky! But the scope is still off.', true];
+  if (hole && !run.shows(hole)) { // the hole is gone, and nobody says whether they remember it right
+    if (run.cross.x === hole.set.x && run.cross.y === hole.set.y) return run.rules.slip && !on ? ['It slipped! Aim at the red dot again', true] : ['Turn the wheels to where it hit', false];
+    return on ? (run.cocked ? ['Fire!', false] : ['Wind it up: circle the button', false]) : ['When it fits, aim at the red dot', false];
+  }
   if (hole && run.rests) { const d = Math.hypot(hole.x - mark.x, hole.y - mark.y); return d > 0.8 ? [fresh ? 'It is off!' : 'Turn the wheels: cross on the hole', !!fresh] : ['Good. Now aim at the red dot.', false]; }
   // Nobody puts a Veteran's rifle back. With the cross on the dot again it lies as it did for the shot, and only then does the hole tell the truth.
   const turned = !!hole && Math.hypot(hole.x - hole.cross.x - run.off.x + run.cross.x, hole.y - hole.cross.y - run.off.y + run.cross.y) > 0.5;
