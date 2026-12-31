@@ -70,7 +70,7 @@ import { partied } from './confetti';
 import { DropView } from './DropView';
 import { GOALS, GOAL_IDS, asLevel, type GoalId, type Orders } from '../game/mission';
 import { LANDING, draw, land, muster } from '../game/squad';
-import { SHOP, asOwned, forSale, kitOf, lentFor, loansUpTo, offer, paceOf, refund } from '../game/shop';
+import { SHOP, asOwned, forSale, kitOf, lentFor, loansUpTo, offer, paceOf } from '../game/shop';
 import { Debrief } from './Debrief';
 import { LevelPick } from './LevelPick';
 import { Loan } from './Loan';
@@ -101,7 +101,7 @@ function load(): Saved {
   try {
     const kept = JSON.parse(localStorage.getItem('ship-master') ?? '{}'), s = { ...fresh, ...kept, taught: taughtBefore(kept) };
     const open = asLevel(s.open);
-    return s.level in DIFFICULTIES && Number.isFinite(s.slips) ? { ...s, slips: s.slips + refund(s.owned), luck: Number.isFinite(s.luck) ? s.luck : LUCK, open, mission: Math.min(open, asLevel(s.mission)), owned: asOwned(s.owned), unused: asOwned(s.unused).filter((id) => asOwned(s.owned).includes(id)), seen: asOwned(s.seen), ...((done) => ({ done, tried: Array.isArray(kept.tried) ? asOwned(kept.tried) : loansUpTo(done) }))(Number.isInteger(kept.done) ? kept.done as number : open - 1) } : fresh; // before they were counted, every new level was at least one
+    return s.level in DIFFICULTIES && Number.isFinite(s.slips) ? { ...s, luck: Number.isFinite(s.luck) ? s.luck : LUCK, open, mission: Math.min(open, asLevel(s.mission)), owned: asOwned(s.owned), unused: asOwned(s.unused).filter((id) => asOwned(s.owned).includes(id)), seen: asOwned(s.seen), ...((done) => ({ done, tried: Array.isArray(kept.tried) ? asOwned(kept.tried) : loansUpTo(done) }))(Number.isInteger(kept.done) ? kept.done as number : open - 1) } : fresh; // before they were counted, every new level was at least one
   } catch { return fresh; }
 }
 
