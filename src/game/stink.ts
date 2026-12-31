@@ -1,8 +1,8 @@
-import { SHARED, STINK, UNTIMED, type DifficultyId } from './config';
+import { CANISTERS, SHARED, STINK, UNTIMED, type DifficultyId } from './config';
 import type { Point } from './parts';
 import { Rng } from './rng';
 
-export type StinkEvent = 'sac-swells' | 'sac-blows' | 'gas-caught' | 'gas-missed' | 'shell-full' | 'ram-coming' | 'ram-bars' | 'hood-hit' | 'hood-safe' | 'hood-back' | 'room-fouls' | 'fans-on' | 'fans-off' | 'big-coming' | 'big-blows' | 'big-over' | 'cap-on' | 'cap-turn' | 'cap-shut' | 'last-seconds' | 'gas-away';
+export type StinkEvent = 'sac-swells' | 'sac-blows' | 'gas-caught' | 'gas-missed' | 'shell-full' | 'ram-coming' | 'ram-bars' | 'hood-hit' | 'hood-safe' | 'hood-back' | 'room-fouls' | 'fans-on' | 'fans-off' | 'big-coming' | 'big-blows' | 'big-over' | 'cap-on' | 'cap-turn' | 'cap-shut' | 'last-seconds' | 'gas-away' | 'can-full' | 'can-next';
 
 /** Where he lets it out, seen from the front of the cage: meters, x to the right and y up from the deck. */
 export const SACS = {
@@ -22,8 +22,13 @@ export interface Puff {
 }
 export interface Ram { warnsAt: number; hitsAt: number; /** Whether he hit the hood. Null until then. */ hit: boolean | null }
 
+/** What gets filled: one big shell for the Orbital Gas Strike, or canisters for the Sterilizer, one after the other. */
+export type StinkInto = 'shell' | 'canisters';
 export interface StinkResult {
   diver: string;
+  into: StinkInto;
+  /** Canisters that are full, and how many there are. One shell counts as one. */
+  packed: number; cans: number;
   /** How full the shell is, 0 to 1, how many seconds of cloud that makes, and how many a full one does. */
   fill: number; lasts: number; full: number;
   puffs: number;
@@ -36,6 +41,10 @@ export interface StinkResult {
 export const OPENS = 1.2; // the camera has arrived, and the hose is yours
 /** How long the gas of a full shell stays on the ground, as in the real one. */
 export const LASTS = 15;
+/** How many canisters go with a Sterilizer, and how many seconds one of them sprays, as in the real one. */
+export const CANS = 4, SPRAYS = 16;
+/** What counts as a full canister at the end: a little always gets out while the lid goes on. */
+export const PACKED = 0.9;
 /** The cage floor. Below it the hood is safe from him. */
 export const FLOOR = 2.95;
 /** Where the hood can go, and where it hangs at the start. */
@@ -63,6 +72,9 @@ const smooth = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t 
  * blows, and the hood of the hose has to be there. What it gets goes into the shell, what it does not get goes into the
  * room. Now and then he has had enough and rams the bars, and then the hood has to be under the cage floor. He ends
  * with the big one, and then the lid has to go on before it all gets out again. Same seed and same input, same run.
+ *
+ * For the Sterilizer it is the same, only that the gas goes into canisters. A full one takes no more, so what he lets
+ * out then goes into the room, until a tap turns the next one under the hose.
  */
 export class StinkRun {
   readonly kind = 'stink';
@@ -71,8 +83,13 @@ export class StinkRun {
   time = 0;
   phase: 'catch' | 'big' | 'seal' | 'done' = 'catch';
   hood: Point = { ...HANGS };
-  /** 0 to 1: how full the shell is, and how bad the air in the room. */
-  fill = 0;
+  /** How full each of them is, 0 to 1, and which one is under the hose. */
+  readonly cans: number[];
+  can = 0;
+  /** When the last one came, and when this one was full. */
+  swappedAt = -9;
+  brimAt: number | null = null;
+  /** 0 to 1: how bad the air in the room is. */
   haze = 0;
   /** What goes up the hose now: 0 nothing, 1 an ordinary puff, all of it. */
   drawing = 0;
@@ -102,12 +119,23 @@ export class StinkRun {
   private rng: Rng;
   private events: StinkEvent[] = [];
 
-  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string) {
-    this.rules = STINK[level];
+  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly into: StinkInto = 'shell') {
+    this.rules = (into === 'shell' ? STINK : CANISTERS)[level];
+    this.cans = Array.from({ length: into === 'shell' ? 1 : CANS }, () => 0);
     this.seconds = this.rules.seconds;
     this.rng = new Rng(seed);
   }
 
+  /** 0 to 1: how full all of it is together. */
+  get fill(): number { return this.cans.reduce((a, b) => a + b, 0) / this.cans.length; }
+  /** Seconds of gas in all of it, if it is full. */
+  get lasts(): number { return this.into === 'shell' ? LASTS : CANS * SPRAYS; }
+  /** This canister takes no more, and there is another one. */
+  get brim(): boolean { return this.cans[this.can] >= 1 && this.can < this.cans.length - 1; }
+  /** It can be swapped now. */
+  get swappable(): boolean { return this.open && this.phase !== 'seal' && this.brim; }
+  /** How much of a sac's gas goes up the hose, 0 to 1. */
+  pull(sac: SacId): number { return this.brim ? 0 : this.near(sac); }
   get timed(): boolean { return this.seconds !== Infinity; }
   get open(): boolean { return this.time >= OPENS && this.phase !== 'done'; }
   get secondsLeft(): number { return this.timed ? Math.max(0, Math.min(this.seconds, OPENS + this.seconds - Math.min(this.time, this.doneAt))) : Infinity; }
@@ -149,7 +177,7 @@ export class StinkRun {
 
   get result(): StinkResult {
     return {
-      diver: this.diver, fill: this.fill, lasts: Math.round(this.fill * LASTS), full: LASTS, puffs: this.puffs.length, knocks: this.knocks, fouled: this.fouled,
+      diver: this.diver, into: this.into, packed: this.cans.filter((c) => c >= PACKED).length, cans: this.cans.length, fill: this.fill, lasts: Math.round(this.fill * this.lasts), full: this.lasts, puffs: this.puffs.length, knocks: this.knocks, fouled: this.fouled,
       score: this.fill * 0.7 + (Math.max(0, 1 - this.knocks / 2) * 0.1 + Math.max(0, 1 - this.fouled / 2) * 0.1 + (this.timed ? Math.max(0, 1 - (this.doneAt - this.lidAt - 1.4) / 2) : UNTIMED) * 0.1) * Math.min(1, this.fill * 2),
     };
   }
@@ -159,6 +187,11 @@ export class StinkRun {
   /** Sends the hood to a place. */
   moveTo(p: Point): void { if (this.free) this.reach(p); }
   private reach(p: Point): void { this.goal = { x: Math.max(-REACH.x, Math.min(REACH.x, p.x)), y: Math.max(REACH.low, Math.min(REACH.high, p.y)) }; }
+  /** Turns the next canister under the hose. Only a full one goes. */
+  swap(): void {
+    if (!this.swappable) return;
+    this.can++; this.swappedAt = this.time; this.brimAt = null; this.events.push('can-next');
+  }
   /** One turn of the lid. */
   twist(): void {
     if (!this.lidOn || this.time < this.turnedAt + TWIST) return;
@@ -247,24 +280,25 @@ export class StinkRun {
       if (passed(p.swellsAt) && !big) this.events.push('sac-swells');
       if (passed(p.blowsAt)) this.events.push(big ? 'big-blows' : 'sac-blows');
       if (t >= p.blowsAt && t < p.endsAt) {
-        const share = dt / (p.endsAt - p.blowsAt), got = this.near(p.sac);
+        const share = dt / (p.endsAt - p.blowsAt), got = this.pull(p.sac);
         p.caught += share * got; p.lost += share * (1 - got);
-        this.fill = Math.min(1, this.fill + (share * got * p.size) / this.rules.takes);
+        this.cans[this.can] = Math.min(1, this.cans[this.can] + (share * got * p.size * this.cans.length) / this.rules.takes);
         this.haze = Math.min(1, this.haze + (share * (1 - got) * p.size) / FOULS);
         draws += got * p.size;
       }
       if (passed(p.endsAt)) this.events.push(big ? 'big-over' : p.caught > 0.5 ? 'gas-caught' : 'gas-missed');
     }
+    if (this.brim && this.brimAt === null) { this.brimAt = t; this.events.push('can-full'); }
     this.drawing += (draws - this.drawing) * (1 - Math.exp(-dt * 12));
     if (this.fill >= 1 && this.fullAt === null) { this.fullAt = t; this.events.push('shell-full'); }
-    if (this.phase === 'big' && t >= this.puffs.at(-1)!.endsAt) { this.phase = 'seal'; this.lidAt = t; this.atLid = this.fill; }
+    if (this.phase === 'big' && t >= this.puffs.at(-1)!.endsAt) { this.phase = 'seal'; this.lidAt = t; this.atLid = this.cans[this.can]; }
   }
 
   private leak(dt: number, passed: (at: number) => boolean): void {
     if (passed(this.lidAt + LIDS)) this.events.push('cap-on');
     if (this.time < this.lidAt + LIDS) return;
     // The more it is shut, the less gets out. With no clock it stops by itself in the end.
-    this.fill = Math.max(this.atLid * (this.timed ? 0.6 : 0.9), this.fill - dt * this.rules.leaks * this.atLid * (1 - this.turned / this.rules.turns));
+    this.cans[this.can] = Math.max(this.atLid * (this.timed ? 0.6 : 0.9), this.cans[this.can] - dt * this.rules.leaks * this.atLid * (1 - this.turned / this.rules.turns));
     if (this.timed && passed(OPENS + this.seconds - 2)) this.events.push('last-seconds');
   }
   private shut(): void { if (this.phase === 'done') return; this.phase = 'done'; this.doneAt = this.time; this.turned = this.rules.turns; this.events.push('cap-shut'); }

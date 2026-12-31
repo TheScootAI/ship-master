@@ -42,6 +42,14 @@ describe('the race', () => {
     while (run.time < GO + 0.1) seen.push(...run.step());
     expect(seen.at(-1)).toBe('race-go');
   });
+  it('follows the thumb at once, and does not swing past it', () => {
+    const run = new RaceRun('standard', 3, 'almo'); while (!run.flying) run.step();
+    Object.assign(run, { hazards: [] }); run.x = run.hand.x = -1.5; run.vx = 0; run.steer(1.5, run.y);
+    let most = 0; for (let i = 0; i < 33; i++) { run.step(); most = Math.max(most, run.x); }
+    expect(run.x).toBeGreaterThan(1.1);
+    expect(most).toBeLessThan(1.6);
+  });
+
   it('nobody at the controls: it comes last or too late, and the diver gets a bad dog', () => {
     for (const level of TIMED) for (let seed = 1; seed <= 12; seed++) {
       const run = new RaceRun(level, seed, 'Almo');

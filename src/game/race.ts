@@ -56,7 +56,7 @@ export interface RaceResult {
 export const LAMPS = [1.35, 2.05, 2.75], GO = 3.45;
 /** Half of a drone, across and up, as far as walls are concerned. */
 export const BODY = { x: 0.4, y: 0.26 };
-const PULL = 30, DRAG = 9.4, GRIP = 34; // how it follows your thumb
+const PULL = 58, DRAG = 13, GRIP = 62; // how it follows your thumb: nearly all the way across in half a second, and never past it
 const RUSH = { most: 0.44, lasts: 2.5, clean: 0.42, perfect: 0.62, bot: 0.34 }; // the wind behind it: how much faster, for how long, and what earns it
 const WEARS = 4.2; // seconds until laundry has blown off
 const VERDICT = 2.7, LATE = 2.4; // seconds that the result is up

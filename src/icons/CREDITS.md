@@ -26,10 +26,14 @@ The guns of the E/MG-101, the E/GL-21 and the E/AT-12 (`src/scene/emplacement.ts
 
 `mortar-sentry.svg`, `ems-mortar-sentry.svg` and `gas-mortar-sentry.svg` are the wiki's own icons of the A/M-12, the A/M-23 and the [A/GM-17](https://helldivers.wiki.gg/wiki/A/GM-17_Gas_Mortar_Sentry), traced by Dogo314. The mortar in its pod (`src/scene/well.ts`) is our own model. Their design is by Arrowhead Game Studios. The broken lift and the sheet are our own idea.
 
+`cremator.svg` is the wiki's own icon. The backpack (`src/scene/pumproom.ts`) and General Brasch (`src/scene/brasch.ts`) are our own models, shaped after the pictures of the [B/FLAM-80 Cremator](https://helldivers.wiki.gg/wiki/B/FLAM-80_Cremator) and of his poster on the Helldivers Wiki. Their design is by Arrowhead Game Studios.
+
 `airburst-rocket-launcher.svg` is the wiki's own icon, traced by Dogo314. The missiles (`src/scene/rocketroom.ts`) are our own models, shaped after the pictures of the [RL-77 Airburst Rocket Launcher on the Helldivers Wiki](https://helldivers.wiki.gg/wiki/RL-77_Airburst_Rocket_Launcher). Their design is by Arrowhead Game Studios. How the grenades get in is our own idea.
 
 `belt-fed-grenade-launcher.svg` is the wiki's icon of the [GL-28 Belt-Fed Grenade Launcher](https://helldivers.wiki.gg/wiki/GL-28_Belt-Fed_Grenade_Launcher). Its backpack and grenades (`src/scene/depot.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios. The night shift, its lunch and the bench are our own idea.
 
 `portable-hellbomb.svg` is the wiki's own icon of the [B-100 Portable Hellbomb](https://helldivers.wiki.gg/wiki/B-100_Portable_Hellbomb), traced by Dogo314. The bomb (`src/scene/nuke.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. Its moods, and the trip through the hall, are our own idea.
+
+`sterilizer.svg` is the wiki's icon of the [TX-41 Sterilizer](https://helldivers.wiki.gg/wiki/TX-41_Sterilizer), traced by Dogo314. The gun and its canisters (`src/scene/canisters.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios.
 
 `maxigun.svg` is the wiki's icon of the [M-1000 Maxigun](https://helldivers.wiki.gg/wiki/M-1000_Maxigun), traced by Dogo314. The gun and its backpack (`src/scene/gunbench.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios. The bench, the crayons and the rest of the lunch are our own idea.
