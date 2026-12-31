@@ -976,6 +976,31 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'call-caught': [392, 370, 349, 294].forEach((f, i) => tone(f, i === 3 ? f * 0.93 : f, i * 0.2, i === 3 ? 0.7 : 0.18, 'sawtooth', 0.09)); return; // the sad trombone
     case 'peak-near': [0, 0.16, 0.32, 0.48].forEach((t) => tone(t % 0.32 ? 660 : 880, t % 0.32 ? 660 : 880, t, 0.12, 'square', 0.09)); return;
     case 'peak-past': return rush(300, 2600, 0, 0.35, 0.3);
+    // The long way to a pick-up. `step`: how many are in, or how many have jumped.
+    case 'ferry-send': [0, 0.13, 0.26].forEach((t, i) => rush(420 - i * 40, 90, t, 0.07, 0.3)); return tone(330, 400, 0, 0.06, 'square', 0.07); // boots
+    case 'ferry-wake': tone(300, 700, 0, 0.16, 'sine', 0.14); return rush(900, 240, 0.05, 0.12, 0.22);
+    case 'ferry-aboard': { const f = 330 * 2 ** (step / 12); clang(230, 0, 0.09); return tone(f, f, 0, 0.12, 'triangle', 0.13); } // a step higher for everyone
+    case 'ferry-full': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.22, 'triangle', 0.13)); return rush(200, 60, 0.35, 0.3, 0.4);
+    case 'ferry-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'ferry-shut': case 'ramp-again': rush(700, 260, 0, 0.8, 0.22); tone(74, 110, 0, 0.75, 'sawtooth', 0.09); return clang(150, 0.78, 0.2);
+    case 'ferry-off': rush(160, 3200, 0, 1.6, 0.7); return tone(44, 130, 0, 1.5, 'sawtooth', 0.16);
+    case 'ferry-leg': rush(240, 2800, 0, 1, 0.5); return tone(52, 104, 0, 0.9, 'sawtooth', 0.12);
+    case 'flak-lock': return [0, 0.11].forEach((t) => tone(1180, 1180, t, 0.055, 'square', 0.055));
+    case 'flak-burst': rush(5200, 150, 0, 0.26, 0.5); tone(120, 38, 0, 0.22, 'square', 0.24); return rush(2600, 260, 0.2, 0.3, 0.24);
+    case 'rock-past': return rush(420, 2600, 0, 0.16, 0.3), rush(2600, 180, 0.14, 0.34, 0.42); // the air between the wing and the stone
+    case 'ferry-hit': rush(2200, 50, 0, 1, 0.85); tone(95, 28, 0, 0.6, 'square', 0.32); return [0.1, 0.24, 0.42].forEach((t, i) => clang(300 - i * 60, t, 0.13));
+    case 'trooper-falls': return tone(900, 260, 0.1, 0.8, 'sine', 0.1);
+    case 'hover-on': tone(784, 784, 0, 0.1, 'square', 0.07); tone(1047, 1047, 0.12, 0.2, 'square', 0.07); return rush(500, 120, 0, 0.5, 0.35); // a green light
+    case 'hover-kick': rush(3000, 140, 0, 0.3, 0.45); return clang(180, 0.03, 0.1);
+    case 'trooper-jumps': { const f = 440 * 2 ** ((step % 6) / 12); rush(1300, 300, 0, 0.22, 0.24); return tone(f, f * 1.12, 0, 0.1, 'triangle', 0.12); }
+    case 'hover-lost': return tone(330, 180, 0, 0.24, 'sawtooth', 0.09);
+    case 'hover-empty': return [659, 880, 1319].forEach((f, i) => tone(f, f, i * 0.08, 0.2, 'triangle', 0.13));
+    case 'hover-late': return [0, 0.2].forEach((t) => tone(233, 220, t, 0.16, 'sawtooth', 0.1));
+    case 'ferry-down': rush(1400, 60, 0, 1, 0.65); return tone(88, 30, 0.04, 0.4, 'square', 0.3);
+    case 'samples-in': clang(420, 0, 0.12); return [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, f, 0.05 + i * 0.07, 0.35, 'sine', 0.12)); // what they came for
+    case 'ramp-shuts': clang(120, 0, 0.32); return rush(900, 60, 0, 0.3, 0.6);
+    case 'ferry-home': rush(160, 3200, 0.8, 1.6, 0.7); return tone(44, 130, 0.8, 1.5, 'sawtooth', 0.16);
+    case 'ferry-told': return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'peak-hit': rush(2200, 50, 0, 1.1, 0.85); tone(95, 28, 0, 0.7, 'square', 0.32); [0.12, 0.3, 0.41, 0.56].forEach((t, i) => tone(640 - i * 90, 400, t, 0.06, 'square', 0.08)); return; // rock, then crockery
 case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.07, 0.16, 'triangle', 0.16)); // the mission moves up
     case 'step-done': return [523, 659, 784, 1047].forEach((f, i) => { tone(f, f, i * 0.09, i === 3 ? 0.5 : 0.12, 'triangle', 0.2); tone(f / 2, f / 2, i * 0.09, i === 3 ? 0.4 : 0.1, 'square', 0.05); });
