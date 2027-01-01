@@ -1,12 +1,12 @@
 import { FERRY, SHARED, type DifficultyId } from './config';
 import { Rng } from './rng';
 
-export type FerryEvent = 'ferry-open' | 'ferry-send' | 'ferry-crew' | 'gun-fires' | 'foe-down' | 'ferry-wake' | 'ferry-aboard' | 'ferry-full' | 'ferry-late' | 'ferry-shut' | 'ferry-off' | 'ferry-leg' | 'ferry-ahead' | 'flak-lock' | 'flak-burst' | 'rock-past' | 'ferry-hit' | 'trooper-falls' | 'hover-on' | 'hover-kick' | 'trooper-jumps' | 'hover-lost' | 'hover-empty' | 'hover-late' | 'ferry-down' | 'ferry-ramp' | 'samples-in' | 'ramp-shuts' | 'ramp-again' | 'ferry-home' | 'ferry-told' | 'radio';
+export type FerryEvent = 'ferry-open' | 'ferry-send' | 'ferry-crew' | 'gun-fires' | 'foe-down' | 'round-bang' | 'ferry-wake' | 'ferry-aboard' | 'ferry-full' | 'ferry-late' | 'ferry-shut' | 'ferry-off' | 'ferry-leg' | 'ferry-ahead' | 'flak-lock' | 'flak-burst' | 'rock-past' | 'ferry-hit' | 'trooper-falls' | 'hover-on' | 'hover-kick' | 'trooper-jumps' | 'hover-lost' | 'hover-empty' | 'hover-late' | 'ferry-down' | 'ferry-ramp' | 'samples-in' | 'ramp-shuts' | 'ramp-again' | 'ferry-home' | 'ferry-told' | 'radio';
 
 /** How far the Pelican can go from the middle, how low and how high, and half of it, in meters. */
 export const VALLEY = { side: 21, low: 6, high: 28 }, HALF = { w: 4.7, h: 1.9 };
 /** Meters a second, on the way. */
-export const FAST = 54;
+export const FAST = 44;
 /** Seats, and the people in the hangar: as many soldiers as seats, and the rest works there. */
 export const TROOPERS = 12, CROWD = 20, STOPS = 2;
 /** The hangar: when they listen, and when the clock starts. */
@@ -19,7 +19,7 @@ export const ARRIVES = 2.2;
 export const HOVERS = 7.2, FALL = 1.05;
 /** Between two stops it goes back up over the clouds: how high in meters, and the seconds it takes to climb, stay there, and come down. */
 export const SKY = 190, CLIMB = 3.4, DIVE = 3.2;
-const STAYS = [4.2, 2.9], FROM = 0.5; // in the sky before the first dive and before the others, and hanging there before a climb
+const STAYS = [5.6, 2.9], FROM = 0.5; // in the sky before the first dive and before the others, and hanging there before a climb
 const LIFTS = 1.1; // back up, before the thumb counts again
 const SEEN = 3.6; // seconds a rock is in sight before it is there
 const SPEED = { x: 25, y: 16 }, QUICK = 9;
@@ -29,10 +29,12 @@ export const RAMP = 0.7, SAMPLES = 2.5, SLAM = 3.1, AGAIN = 4.4, HOME = 6, TOLD 
 
 /** Stone in the way, all the way up. */
 export interface Rock { at: number; x: number; half: number; shape: number; hit: boolean }
-/** A gunship of the bots. Whoever flies right at it shoots it down: the gun in the nose fires by itself. */
-export interface Foe { /** When it would go by. */ at: number; x: number; y: number; /** Over the valley, like the Pelican's. */ over: number; /** Seconds of fire it still takes. */ left: number; downAt: number; seed: number }
-/** How far off the middle of the sights a gunship may be, and from how many seconds away the gun reaches. */
-export const SIGHTS = { x: 4.6, y: 4, far: 2, near: 0.3 };
+/** A gunship of the bots. One round from the autocannon is enough. */
+export interface Foe { /** When it would go by. */ at: number; x: number; y: number; /** Over the valley, like the Pelican's. */ over: number; downAt: number; seed: number }
+/** A round of the autocannon in the nose: where it left, how high over the valley that was, and when it is gone. It keeps to the line it was fired on. */
+export interface Round { at: number; x: number; y: number; over: number; goneAt: number }
+/** The autocannon: meters a second away from the Pelican, where the muzzle is, how far it reaches, how far off a gunship may be, and the seconds to load. Slow and heavy, so aim ahead of time. */
+export const CANNON = { speed: 125, nose: 5, reach: 150, x: 5, y: 4, loads: 0.6 };
 /** A shell that goes off where the Pelican was when the gun took aim. */
 export interface Flak { from: number; at: number; x: number; y: number; hit: boolean }
 export interface Trooper { /** Works in the hangar and is no soldier at all. */ crew: boolean; /** When he was sent, and when he sits. */ sentAt: number; inAt: number; /** Has to be woken first. */ asleep: boolean; wokenAt: number }
@@ -65,8 +67,10 @@ export class FerryRun {
   readonly bends: Bends;
   /** How the three legs are, in a different order every time. */
   readonly flavors: Flavor[];
-  /** Gunships so far, and those shot down. `firing` is the one in the sights right now. */
-  met = 0; downed = 0; firing: Foe | null = null;
+  /** Gunships so far, and those shot down. */
+  met = 0; downed = 0;
+  /** The rounds in the air, when the last one left, and whether a finger is on the button. */
+  rounds: Round[] = []; firedAt = -9; trigger = false; private asked = false;
   dents = 0; hitAt = -9; kickAt = -9;
   /** Seats that are taken. */
   inside = 0; boarded = 0;
@@ -212,7 +216,7 @@ export class FerryRun {
     this.shoot(dt, passed);
     this.rocks = this.rocks.filter((r) => t < r.at + 1.2); this.flak = this.flak.filter((f) => t < f.at + 1.6);
     if (t < end) return;
-    this.rocks = []; this.flak = []; this.foes = []; this.firing = null;
+    this.rocks = []; this.flak = []; this.foes = []; this.rounds = []; this.asked = false;
     if (this.leg < STOPS && this.inside) this.enter('hover'); else if (this.leg < STOPS) this.enter('fly', this.leg + 1); else this.enter('land');
   }
 
@@ -238,18 +242,33 @@ export class FerryRun {
 
   /** Where a gunship is: they never hang quite still. */
   foeAt(f: Foe, t = this.time): { x: number; y: number } { return { x: f.x + 1.6 * Math.sin(t * 1.5 + f.seed), y: f.y + 0.9 * Math.sin(t * 2.1 + f.seed * 2) }; }
-  private foe(at: number, x: number, y: number, over: number): void { this.met++; this.foes.push({ at, x: clamp(x, 2 - VALLEY.side, VALLEY.side - 2), y: clamp(y, VALLEY.low + 2, VALLEY.high - 2), over, left: this.rules.armor, downAt: Infinity, seed: this.rng.next() * 6 }); }
+  private foe(at: number, x: number, y: number, over: number): void { this.met++; this.foes.push({ at, x: clamp(x, 2 - VALLEY.side, VALLEY.side - 2), y: clamp(y, VALLEY.low + 2, VALLEY.high - 2), over, downAt: Infinity, seed: this.rng.next() * 6 }); }
   /** Up over the clouds nobody shoots: two gunships, one after the other, before it goes down again. */
   private sky(): void {
     const { rng } = this; let side = rng.next() < 0.5 ? -1 : 1;
-    for (const before of [1.45, 0.05]) { this.foe(this.since + this.dives - before, side * (4 + rng.next() * 8), 11 + rng.next() * 11, SKY); side = -side; }
+    for (const before of this.leg ? [1.45, 0.05] : [2, 0.05]) { this.foe(this.since + this.dives - before, side * (4 + rng.next() * 8), 11 + rng.next() * 11, SKY); side = -side; }
   }
-  /** The gun in the nose. */
+  /** A finger on the fire button, or off it. A short tap counts too, and a tap while it loads is the next round. */
+  hold(on: boolean): void { this.trigger = on; if (on && this.armed) this.asked = true; }
+  get armed(): boolean { return this.phase === 'fly' && !this.arriving; }
+  /** The gunship that a round fired right now would hit. */
+  get aimed(): Foe | null {
+    const t = this.time, h = this.height();
+    return this.foes.find((f) => { const far = (f.at - t) * FAST, hit = t + (far - CANNON.nose) / (CANNON.speed + FAST); return f.downAt === Infinity && hit > t && far < CANNON.reach && this.meets(f, this.x, this.y, h, hit); }) ?? null;
+  }
+  private meets(f: Foe, x: number, y: number, over: number, t: number): boolean { const p = this.foeAt(f, t); return Math.abs(f.over - over) < 6 && Math.abs(p.x - x) < CANNON.x && Math.abs(p.y - y) < CANNON.y; }
   private shoot(dt: number, passed: (at: number) => boolean): void {
-    const t = this.time, was = this.firing, h = this.height(), sees = (f: Foe) => { const p = this.foeAt(f); return f.downAt === Infinity && f.at - t < SIGHTS.far && f.at - t > SIGHTS.near && Math.abs(f.over - h) < 3 && Math.abs(p.x - this.x) < SIGHTS.x && Math.abs(p.y - this.y) < SIGHTS.y; };
-    this.firing = this.foes.filter(sees).sort((a, b) => a.at - b.at)[0] ?? null;
-    if (this.firing && this.firing !== was) this.events.push('gun-fires');
-    if (this.firing && (this.firing.left -= dt) <= 0) { this.firing.downAt = t; this.firing = null; this.downed++; this.events.push('foe-down'); }
+    const t = this.time, h = this.height();
+    if (this.armed && (this.trigger || this.asked) && t >= this.firedAt + CANNON.loads) { this.asked = false; this.firedAt = t; this.rounds.push({ at: t, x: this.x, y: this.y, over: h, goneAt: Infinity }); this.events.push('gun-fires'); }
+    for (const r of this.rounds) {
+      if (r.goneAt < t) continue;
+      const far = CANNON.nose + CANNON.speed * (t - r.at), was = far - CANNON.speed * dt, crossed = (at: number) => { const d = (at - t) * FAST; return d <= far && d + FAST * dt > was; };
+      const foe = this.foes.find((f) => f.downAt === Infinity && crossed(f.at) && this.meets(f, r.x, r.y, r.over, t));
+      if (foe) { foe.downAt = t; r.goneAt = t; this.downed++; this.events.push('foe-down'); }
+      else if (r.over < 3 && this.rocks.some((o) => crossed(o.at) && Math.abs(o.x - r.x) < o.half)) { r.goneAt = t; this.events.push('round-bang'); }
+      else if (far > CANNON.reach) r.goneAt = t;
+    }
+    this.rounds = this.rounds.filter((r) => t < r.goneAt + 0.2);
     for (const f of this.foes) if (passed(f.at) && f.downAt === Infinity && Math.abs(f.over - h) < 3) { const p = this.foeAt(f); if (!this.shaken && Math.abs(p.x - this.x) < HALF.w + 1.5 && Math.abs(p.y - this.y) < HALF.h + 1) { f.downAt = t; this.bump(Math.sign(this.x - p.x) || 1); } }
     this.foes = this.foes.filter((f) => t < Math.min(f.at, f.downAt) + 1.5);
   }

@@ -18,6 +18,7 @@ export class Copilot {
       const across = p && rocks.some((r) => r.at < t + 1.1 && (r.x - run.x) * (r.x - p.x) < 0);
       if (p && !across && !bad(p.x, p.y)) ({ x, y } = p); else if (bad(x, y)) { let best = Infinity; for (let px = -VALLEY.side; px <= VALLEY.side; px += 1) for (let py = VALLEY.low; py <= VALLEY.high; py += 1.5) { const far = Math.abs(px - run.x) + 1.3 * Math.abs(py - run.y); if (far < best && !bad(px, py)) { best = far; x = px; y = py; } } x += this.rough * Math.sin(t * 7.3); y += this.rough * 0.6 * Math.cos(t * 5.1); }
       run.steer(x, y);
+      if (run.aimed && sees(run.aimed)) { run.hold(true); run.hold(false); }
     }
     if (run.phase === 'hover' && Math.abs(run.x) > 1.2 && Math.floor(t * 60) % Math.max(1, Math.round(this.slow * 60)) === 0) run.steer(-run.vx * 0.1 + this.rough * 1.3 * Math.sin(t * 3.1), HOVERS);
   }
