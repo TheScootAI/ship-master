@@ -1,13 +1,15 @@
 import * as T from 'three/webgpu';
 import { Fn, attribute, cameraPosition, float, mix, normalView, positionLocal, positionViewDirection, positionWorld, smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import type { Point } from '../game/parts';
-import { BACK, BESIDE, BURNS, CHARGE, COLS, facing, FAR, MID, NEXT, OPENS, ROWS, SWAP, type Burnt, type PrismRun } from '../game/prism';
+import type { PrismGun } from '../game/config';
+import { BACK, BESIDE, BURNS, CHARGE, COLS, facing, FAR, LOOKS, MID, NEXT, OPENS, RISES, ROWS, SWAP, type Burnt, type PrismRun } from '../game/prism';
 import { reflections } from './contact';
 import { Face, Person } from './crew';
 import { drum, rod } from './emplacement';
 import { ball, bend, chance, Puffs } from './fillings';
 import { block, kit, plate, stencil } from './gear';
 import { cannon } from './lasercannon';
+import { barrel, foot as footing, TALL, TURNS, yoke } from './lasersentry';
 import { Batch, coating, type Coat } from './paint';
 import { smooth } from './planet';
 import { Bits } from './range';
@@ -15,6 +17,7 @@ import { Targets } from './targets';
 
 // The bench where the light of a Laser Cannon is put straight. One meter is one unit, the top of the bench is at zero, and the cannon lies on it
 // pointing away from you (-z), in two parts with a tray of crystals between them. You look down on that, and the range shows in a viewer behind it.
+// A Laser Sentry is put straight here too. Its barrel hangs from a hook and goes after its target from column to column, and at the end the sentry gets up.
 
 const CELL = 0.125, BEAM = 0.1, TRAY = 0.058; // how far apart the crystals are, how high the light runs, and the tray under it
 const FLOOR = -0.92, EDGE = 0.425; // where the tray ends, and the parts of the cannon begin
@@ -37,7 +40,8 @@ export class LightBench {
   private size = { w: 1, h: 1 };
   private seat = { at: new T.Vector3(), to: new T.Vector3(), dx: 0, dy: 0 }; private fitted = '';
   private coat = coating(false);
-  private back: T.Mesh; private front: T.Mesh; private claw = new T.Group();
+  private guns: Record<PrismGun, { back: T.Mesh; front: T.Mesh; wall: T.Mesh }>; private claw = new T.Group();
+  private plate: T.Mesh; private post: T.Mesh; private hook: T.Mesh; private arrows: T.Mesh; private gates: T.InstancedMesh;
   private glass: T.InstancedMesh; private mounts: T.InstancedMesh; private posts: T.InstancedMesh; private lit: T.InstancedBufferAttribute;
   private cores: T.InstancedMesh; private halos: T.InstancedMesh; private pools: T.InstancedMesh; private spots: T.InstancedMesh; private fans: T.InstancedMesh; private shut: T.Mesh;
   private viewer = new T.Group(); private figures: { group: T.Group; falls: T.Group; hole: T.Mesh; sign: T.Mesh }[] = []; private far: T.Mesh; private farHalo: T.Mesh; private burn: T.Mesh;
@@ -46,7 +50,7 @@ export class LightBench {
   private puffs = new Puffs(60); private crumbs: Bits;
   private red = new T.PointLight(0xff3a18, 0, 2.4, 1.6); private near = new T.PointLight(0xffe2ba, 1.1, 5, 1.4);
   private power = uniform(0.4); private hum = uniform(0); private picked = uniform(0); private ring: T.Mesh;
-  private run: PrismRun | null = null; private last = 0; private smoke = 0; private o = new T.Object3D(); private lifts: number[] = [];
+  private what: PrismGun = 'lasercannon'; private run: PrismRun | null = null; private last = 0; private smoke = 0; private o = new T.Object3D(); private lifts: number[] = [];
 
   constructor() {
     const { scene, camera } = this;
@@ -55,7 +59,13 @@ export class LightBench {
     const key = new T.DirectionalLight(0xffe2ba, 2.5); key.position.set(-1.5, 3.4, -0.9); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.006; key.shadow.radius = 3;
     Object.assign(key.shadow.camera, { left: -1.1, right: 1.1, top: 1.1, bottom: -1.1, near: 1, far: 6 }); scene.add(key, key.target);
     this.buildRoom();
-    this.back = this.mesh(cannon('drum')); this.front = this.mesh(cannon('rest')); scene.add(this.back, this.front);
+    this.guns = { lasercannon: { back: this.mesh(cannon('drum')), front: this.mesh(cannon('rest')), wall: this.mesh(this.farWall('lasercannon')) }, lasersentry: { back: this.mesh(yoke()), front: this.mesh(barrel()), wall: this.mesh(this.farWall('lasersentry')) } };
+    for (const g of Object.values(this.guns)) scene.add(g.back, g.front, g.wall);
+    this.plate = this.mesh(footing('plate')); this.post = this.mesh(footing('post')); scene.add(this.plate, this.post); for (const o of [this.plate, this.post]) o.position.z = EDGE + TURNS;
+    const hang = new Batch(); hang.add(YELLOW, block(0, 0, 0, 0.05, 0.016, 0.16, 0.004), ...[-1, 1].map((s) => block(0, -0.02, s * 0.074, 0.05, 0.05, 0.012, 0.003)), block(0, 0.024, 0, 0.03, 0.036, 0.04, 0.004)); hang.add(STEEL, rod([0, 0.04, 0], [0, 4, 0], 0.006, 8)); this.hook = this.mesh(hang.build()); scene.add(this.hook);
+    const arrows = new Batch();arrows.add({ ...YELLOW, glow: 0.35 }, ...[0, 0.022].flatMap((z) => [-1, 1].map((s) => block(0, TRAY + 0.0015, 0, 0.03, 0.002, 0.008, 0.0005).rotateY(-s * 0.7).translate(s * 0.0105, 0, -0.388 + z)))); this.arrows = this.mesh(arrows.build(), false); scene.add(this.arrows); // this way in
+    const gate = new Batch(); gate.add({ hex: 0x343b3e, rough: 0.4, metal: 0.6, worn: 0.7 }, block(0, 0, 0, 0.093, 0.078, 0.012, 0.003)); gate.add({ ...YELLOW, tile: 'hazard', scale: 0.06 }, block(0, 0.0395, 0, 0.088, 0.002, 0.011, 0.0005)); gate.add(STEEL, ...[-1, 1].map((s) => block(s * 0.03, 0.01, 0.007, 0.006, 0.04, 0.003, 0.001)));
+    this.gates = this.many(gate.build(), this.coat, COLS); this.gates.castShadow = this.gates.receiveShadow = true;
 
     // The crystals: glass with a gold back, each on a dial of its own. All of them are one shape.
     const L = BACK * CELL, high = 0.078, up = (g: T.BufferGeometry) => g.rotateX(-Math.PI / 2); // drawn as the rules see the tray, from above
@@ -84,7 +94,7 @@ export class LightBench {
     const fan = new T.BufferGeometry(), N = 10, at: number[] = [], uvs: number[] = [], ids: number[] = []; for (let i = 0; i <= N; i++) { const a = -0.36 + (0.72 * i) / N; at.push(0, 0, 0, Math.cos(a), 0, -Math.sin(a)); uvs.push(0, i / N, 1, i / N); if (i < N) ids.push(i * 2, i * 2 + 1, i * 2 + 3); } fan.setAttribute('position', new T.Float32BufferAttribute(at, 3)); fan.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); fan.setAttribute('normal', new T.Float32BufferAttribute(at.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); fan.setIndex(ids);
     const fanMat = glow(() => hue().mul(power.mul(0.8).add(0.55))); fanMat.side = T.DoubleSide; this.fans = this.many(fan, fanMat, MOST);
     for (const [m2, order] of [[this.pools, 2], [this.fans, 3], [this.cores, 5], [this.halos, 6], [this.spots, 7]] as const) { m2.renderOrder = order; m2.castShadow = m2.receiveShadow = false; }
-    const lens = new T.MeshBasicNodeMaterial({ fog: false }); lens.colorNode = mix(vec3(0.05, 0.02, 0.02), vec3(8, 3, 1.4), this.power.sub(0.45).mul(2).clamp(0, 1)) as never; this.shut = new T.Mesh(new T.CircleGeometry(0.021, 24), lens); this.shut.position.set(0, BEAM, 0.002); this.front.add(this.shut); this.shut.position.y = 0;
+    const lens = new T.MeshBasicNodeMaterial({ fog: false }); lens.colorNode = mix(vec3(0.05, 0.02, 0.02), vec3(8, 3, 1.4), this.power.sub(0.45).mul(2).clamp(0, 1)) as never; this.shut = new T.Mesh(new T.CircleGeometry(0.021, 24), lens); this.shut.position.z = 0.005; this.guns.lasercannon.front.add(this.shut);
     const mark = glow((_, l) => vec3(1, 0.85, 0.3).mul(smoothstep(0.78, 0.86, l).mul(smoothstep(1, 0.93, l))).mul(this.picked)); this.ring = new T.Mesh(flat(), mark); this.ring.scale.setScalar(0.15); this.ring.renderOrder = 3; scene.add(this.ring);
 
     this.buildViewer(); this.far = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 8), core); this.farHalo = new T.Mesh(new T.PlaneGeometry(1, 1), glow(() => vec3(1, 0.13, 0.045).mul(float(1).sub(uv().x.sub(0.5).abs().mul(2)).max(0).pow(2.2)).mul(power.mul(1.1)))); this.burn = new T.Mesh(new T.PlaneGeometry(1, 1), glow((_, l) => vec3(1.6, 0.5, 0.12).mul(float(1).sub(l).max(0).pow(2)).mul(1.3)));
@@ -111,6 +121,13 @@ export class LightBench {
     return m;
   }
 
+  /** What the light runs into at the far end of the tray: one hole for the cannon, and five with a gate in each for the sentry. */
+  private farWall(what: PrismGun): T.BufferGeometry {
+    const b = new Batch(), grey: Coat = { hex: 0x3b4347, rough: 0.42, metal: 0.6, worn: 0.8 }, z = -(EDGE + 0.008), hazard: Coat = { ...YELLOW, tile: 'hazard', scale: 0.06 }, post = (x: number, w: number) => { b.add(grey, block(x, BEAM - 0.022, z, w + 0.009, 0.085, 0.02, 0.004)); b.add(hazard, block(x, BEAM + 0.021, z, w, 0.004, 0.017, 0.001)); };
+    if (what === 'lasercannon') for (const s of [-1, 1]) post(s * 0.217, 0.255); else { for (let i = 0; i < COLS - 1; i++) post(xOf(i + 0.5), 0.02); for (const s of [-1, 1]) post(s * 0.33, 0.029); }
+    return b.build();
+  }
+
   private buildRoom(): void {
     const b = new Batch(), W = 0.62, D = 0.86, SHIFT = -0.12;
     // The bench: oak that has seen a lot, a steel edge, and a slot along the middle for what hangs under the cannon.
@@ -121,8 +138,7 @@ export class LightBench {
     b.add({ hex: 0x2c3336, rough: 0.4, metal: 0.55, tile: 'plain', scale: 0.12 }, block(0, TRAY - 0.012, 0, TW * 2, 0.024, EDGE * 2 - 0.01, 0.004)); b.add({ hex: 0x20272a, rough: 0.55, metal: 0.4 }, block(0, 0.017, 0, TW * 2 - 0.02, 0.034, EDGE * 2 - 0.03, 0.004));
     for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) { b.add({ hex: 0x171c1e, rough: 0.5, metal: 0.5 }, drum([[0.0625, TRAY - 0.001], [0.0625, TRAY + 0.0012], [0, TRAY + 0.0012]], 30).translate(xOf(x), 0, zOf(y))); b.add({ hex: 0x4a5458, rough: 0.4, metal: 0.7 }, drum([[0.012, TRAY], [0.012, TRAY + 0.0025], [0, TRAY + 0.0025]], 14).translate(xOf(x), 0, zOf(y))); }
     b.add(YELLOW, ...[-1, 1].map((s) => block(s * (TW - 0.006), TRAY + 0.001, 0, 0.006, 0.002, EDGE * 2 - 0.03, 0.0005)));
-    for (const s of [-1, 1]) { b.add(STEEL, rod([s * 0.062, 0.012, -0.98], [s * 0.062, 0.012, 0.7], 0.009, 10)); b.add({ hex: 0x3b4347, rough: 0.42, metal: 0.6, worn: 0.8 }, ...[-1, 1].map((k) => block(k * (0.075 + 0.142), BEAM - 0.022, s * (EDGE + 0.008), 0.284 - 0.02, 0.085, 0.02, 0.004))); b.add({ ...YELLOW, tile: 'hazard', scale: 0.06 }, ...[-1, 1].map((k) => block(k * 0.217, BEAM + 0.021, s * (EDGE + 0.008), 0.255, 0.004, 0.017, 0.001))); }
-    b.add({ ...YELLOW, glow: 0.35 }, ...[0, 0.022].flatMap((z) => [-1, 1].map((s) => block(0, TRAY + 0.0015, 0, 0.03, 0.002, 0.008, 0.0005).rotateY(-s * 0.7).translate(s * 0.0105, 0, -0.388 + z)))); // this way in
+    for (const s of [-1, 1]) { b.add(STEEL, rod([s * 0.062, 0.012, -0.98], [s * 0.062, 0.012, 0.7], 0.009, 10)); if (s < 0) continue; b.add({ hex: 0x3b4347, rough: 0.42, metal: 0.6, worn: 0.8 }, ...[-1, 1].map((k) => block(k * 0.217, BEAM - 0.022, EDGE + 0.008, 0.264, 0.085, 0.02, 0.004))); b.add({ ...YELLOW, tile: 'hazard', scale: 0.06 }, ...[-1, 1].map((k) => block(k * 0.217, BEAM + 0.021, EDGE + 0.008, 0.255, 0.004, 0.017, 0.001))); }
     // What lies about.
     b.add({ hex: 0x6e2318, rough: 0.5, metal: 0.3, worn: 0.8 }, block(-0.52, 0.03, 0.6, 0.12, 0.06, 0.2, 0.01)); b.add(STEEL, block(-0.52, 0.046, 0.6, 0.123, 0.004, 0.203, 0.002), bend([[-0.52, 0.058, 0.55], [-0.52, 0.085, 0.555], [-0.52, 0.085, 0.645], [-0.52, 0.058, 0.65]], 0.004, 7, 12)); b.add(STEEL, rod([-0.3, 0.008, 0.62], [-0.16, 0.008, 0.68], 0.006, 8), rod([0.3, 0.007, 0.6], [0.42, 0.007, 0.66], 0.005, 8)); b.add(YELLOW, rod([0.27, 0.01, 0.585], [0.32, 0.01, 0.61], 0.011, 10));
     // The room around it, for whoever has a wide screen.
@@ -145,7 +161,7 @@ export class LightBench {
       for (const s of [-1, 1]) { quad({ hex: tint[Math.floor(i / 3)], glow: 7 }, [at(s * 0.62 + 0.07, 0.985, a + 0.02), at(s * 0.62 - 0.07, 0.985, a + 0.02), at(s * 0.62 - 0.07, 0.985, z - 0.03), at(s * 0.62 + 0.07, 0.985, z - 0.03)]); quad({ hex: 0xc9a11c, glow: 0.12 }, [at(s * 0.66 - 0.02, -0.985, a), at(s * 0.66 + 0.02, -0.985, a), at(s * 0.66 + 0.02, -0.985, z), at(s * 0.66 - 0.02, -0.985, z)]); quad({ hex: 0x8a7420, glow: 0.1 }, [at(s * 0.985 - 0.03, 1, a), at(s * 0.985 - 0.03, -1, a), at(s * 0.985 - 0.03, -1, a + 0.025), at(s * 0.985 - 0.03, 1, a + 0.025)].slice(0, s < 0 ? 4 : 4)); } }
     quad({ hex: 0x2a6a94, glow: 0.35 }, [at(-1, -1, 1), at(1, -1, 1), at(1, 1, 1), at(-1, 1, 1)]);
     const inside = new T.Mesh(box.build(), coating(false, true)); inside.receiveShadow = false; viewer.add(this.mesh(b.build()), inside);
-    const shell = new Batch(); shell.add(BLACK, block(0, H + 0.02, -deep / 2 - 0.02, w + 0.05, 0.016, deep, 0.004), ...[-1, 1].map((s) => block(s * (W + 0.02), 0, -deep / 2 - 0.02, 0.016, h + 0.05, deep, 0.004))); shell.add({ ...BLACK, metal: 0.3, rough: 0.6 }, rod([0, H + 0.02, -0.12], [0, 1.6, -0.9], 0.02, 12), rod([0, H + 0.02, -0.3], [0, 1.6, -0.96], 0.012, 10)); shell.add(OLIVE, block(0, -H + VIEW.stand / 2 - 0.002, -0.15, 0.17, VIEW.stand - 0.004, 0.09, 0.004)); viewer.add(this.mesh(shell.build())); // they stand on a box, or the cannon hides them
+    const shell = new Batch(); shell.add(BLACK, block(0, H + 0.02, -deep / 2 - 0.02, w + 0.05, 0.016, deep, 0.004), ...[-1, 1].map((s) => block(s * (W + 0.02), 0, -deep / 2 - 0.02, 0.016, h + 0.05, deep, 0.004))); shell.add({ ...BLACK, metal: 0.3, rough: 0.6 }, rod([0, H + 0.02, -0.12], [0, 1.6, -0.9], 0.02, 12), rod([0, H + 0.02, -0.3], [0, 1.6, -0.96], 0.012, 10)); shell.add(OLIVE, block(0, -H + VIEW.stand / 2 - 0.002, -0.15, 0.44, VIEW.stand - 0.004, 0.09, 0.004)); viewer.add(this.mesh(shell.build())); // they stand on a box, or the cannon hides them
     const targets = new Targets(kit());
     FIGURES.forEach((f, i) => {
       const group = new T.Group(), falls = new T.Group(), p = targets.make(f.figure), k = VIEW.figure * f.size; group.position.set(0, -H + VIEW.stand, -0.15); viewer.add(group); group.add(falls); p.group.scale.setScalar(k); p.holes.visible = false; falls.add(p.group); p.group.traverse((o) => { o.castShadow = o.receiveShadow = false; });
@@ -171,7 +187,7 @@ export class LightBench {
   }
   private candles: readonly (readonly [number, number])[] = [[0, 0], [0.024, 0.01], [-0.022, 0.014], [0.008, -0.025], [-0.014, -0.02]];
 
-  resize(w: number, h: number): void { this.size = { w, h }; const { top, bottom } = this.clear, key = [w, h, Math.round(top), Math.round(bottom)].join(); if (key !== this.fitted) { this.fitted = key; this.fit(); } }
+  resize(w: number, h: number, run?: PrismRun): void { this.size = { w, h }; if (run) this.what = run.what; const { top, bottom } = this.clear, key = [this.what, w, h, Math.round(top), Math.round(bottom)].join(); if (key !== this.fitted) { this.fitted = key; this.fit(); } }
   /** Finds the seat from which all that matters fits between the readouts. */
   private fit(): void {
     const { camera, size: { w, h }, clear, seat } = this, way = new T.Vector3(0, Math.sin(TILT), Math.cos(TILT)), v = new T.Vector3(), room = { w: w - 6, h: Math.max(120, h - clear.top - clear.bottom - 6) };
@@ -186,7 +202,8 @@ export class LightBench {
     }
     seat.at.copy(camera.position); seat.dx = (((box.x0 + box.x1) / 2) * w) / 2; seat.dy = -(((box.y0 + box.y1) / 2) * h) / 2 - (clear.top + (h - clear.bottom) - h) / 2;
   }
-  private poseViewer(away: number): void { const { viewer } = this; viewer.position.set(0, 0.35 + 1.6 * away, -0.64 - 0.58 * away); viewer.rotation.set(-TILT * 0.82, 0, 0); }
+  /** Closer to you over the sentry, whose barrel is too tall for it. That looks the same from your seat. */
+  private poseViewer(away: number): void { const { viewer } = this, near = this.what === 'lasersentry' ? 0.19 : 0; viewer.position.set(0, 0.35 + near * Math.sin(TILT) + 1.6 * away, -0.64 + near * Math.cos(TILT) - 0.58 * away); viewer.rotation.set(-TILT * 0.82, 0, 0); viewer.scale.set(1 - near * 0.35, 1 - near * 0.35, near ? 0.36 : 1); }
 
   /** The spot on the tray, in cells, under a spot on the page. */
   under(x: number, y: number): Point {
@@ -199,12 +216,13 @@ export class LightBench {
   update(run: PrismRun, dt: number, still: boolean): void {
     void dt; const { time: t } = run; if (run !== this.run) this.start(run);
     const step = Math.min(0.1, Math.max(0, t - this.last)); this.last = t;
-    this.poseCannon(run); this.poseCamera(run, t); this.poseCrystals(run, t, step); this.drawLight(run, t, still); this.poseRange(run, t, still); this.poseThings(run, t, still); this.poseCrew(run, t, still);
+    if (run.what === 'lasersentry') this.poseSentry(run, t, still); else this.poseCannon(run); this.poseCamera(run, t); this.poseCrystals(run, t, step); this.drawLight(run, t, still); this.poseRange(run, t, still); this.poseThings(run, t, still); this.poseCrew(run, t, still);
     this.crumbs.update(step, 4, 0.004); this.puffs.update(step);
     this.monitorCamera.position.set(-0.9, 1.15, 1.3); this.monitorCamera.lookAt(0, 0.05, -0.1);
   }
   private start(run: PrismRun): void {
-    this.run = run; this.last = run.time; this.puffs.clear(); this.crumbs.clear(); this.lifts = []; this.smoke = 0;
+    this.run = run; this.what = run.what; this.last = run.time; this.arrows.position.x = 0; this.puffs.clear(); this.crumbs.clear(); this.lifts = []; this.smoke = 0;
+    const sentry = run.what === 'lasersentry', { guns } = this; for (const k of ['lasercannon', 'lasersentry'] as const) { const here = k === run.what; guns[k].back.visible = guns[k].front.visible = guns[k].wall.visible = here; } guns[run.what].front.add(this.shut); guns.lasersentry.back.rotation.y = guns.lasersentry.front.rotation.y = 0; this.hook.visible = this.plate.visible = this.post.visible = sentry; this.claw.visible = false; this.gates.count = sentry ? COLS : 0;
     const put = (kind: Exclude<Burnt, 'crew'>) => { const { side, row } = run.spotOf(kind), o = this.things[kind]; o.base.set(side * (2 * CELL + BESIDE * CELL + 0.012), 0, zOf(row)); o.group.position.copy(o.base); o.group.scale.x = side < 0 ? 1 : -1; if (kind !== 'mug') o.group.scale.x = 1; }; put('mug'); put('cake'); put('toaster'); put('plant');
   }
   /** How far the two parts are from each other: 0 is shut, 1 is open. */
@@ -212,14 +230,32 @@ export class LightBench {
 
   private poseCannon(run: PrismRun): void {
     const k = this.gap(run), up = Math.max(0, run.leaving), high = up * up * 3.4, since = run.since, kick = since > CHARGE && since < BURNS ? 0.0022 * Math.sin(since * 170) : 0;
-    this.back.position.set(kick, BEAM + high, EDGE * k); this.front.position.set(-kick, BEAM + high, -EDGE * k + (since > CHARGE ? 0.012 * Math.exp(-(since - CHARGE) * 6) : 0));
-    this.back.visible = this.front.visible = up < 1.1; const down = smooth(1.3, 2.2, run.called); this.claw.visible = run.called > 1 && up < 1.1; this.claw.position.set(0, BEAM + 2.2 * (1 - down) + high, -0.22);
+    const { back, front } = this.guns.lasercannon; back.position.set(kick, BEAM + high, EDGE * k); front.position.set(-kick, BEAM + high, -EDGE * k + (since > CHARGE ? 0.012 * Math.exp(-(since - CHARGE) * 6) : 0));
+    back.visible = front.visible = up < 1.1; const down = smooth(1.3, 2.2, run.called); this.claw.visible = run.called > 1 && up < 1.1; this.claw.position.set(0, BEAM + 2.2 * (1 - down) + high, -0.22);
+  }
+
+  /** The barrel hangs from a hook until it is over the far wall, and then it goes from column to column. At the end the sentry gets up, looks around, and finds the engineer. */
+  private poseSentry(run: PrismRun, t: number, still: boolean): void {
+    const { back, front } = this.guns.lasersentry, { hook, plate, post } = this, { outs } = run, c = run.called, since = run.since, up = Math.max(0, run.leaving), high = up * up * 3.4, over = c > 0, shakes = since > CHARGE && since < BURNS ? 0.0016 * Math.sin(since * 170) : 0;
+    // How far it is over the tray: 0 is on the yoke, 1 behind the far wall.
+    const away = over ? 1 - smooth(0.4, 1.2, c) : smooth(0.45, 1.3, t), lift = 0.14 * Math.sin(Math.PI * away) ** 0.7, was = run.round && since >= SWAP ? outs[run.round - 1] : null, goal = xOf(outs[run.round]);
+    const x = over ? goal * (1 - smooth(0, 0.35, c)) : was !== null ? xOf(was) + (goal - xOf(was)) * smooth(SWAP, NEXT, since) : goal * smooth(1.3, 1.85, t);
+    // Up on its foot. It looks to one side, to the other, and then it has somebody.
+    const rise = TALL * smooth(RISES, RISES + 0.55, c), turn = 0.55 * smooth(2.05, 2.3, c) - 0.95 * smooth(2.45, LOOKS, c), yaw = turn + (still ? 0 : 0.006 * Math.sin(t * 31) * smooth(2, 2.1, c));
+    const y = BEAM + rise + high, z0 = EDGE + TURNS, at = (o: T.Object3D, along: number, side: number, lifted: number) => { o.position.set(side * Math.cos(yaw) + (along - TURNS) * Math.sin(yaw), y + lifted, z0 + (along - TURNS) * Math.cos(yaw) - side * Math.sin(yaw)); o.rotation.y = yaw; };
+    at(back, 0, shakes, 0); at(front, -2 * EDGE * away, x - shakes, lift); front.position.z += since > CHARGE ? 0.012 * Math.exp(-(since - CHARGE) * 6) : 0;
+    plate.position.y = high; post.position.y = 0.012 + high; post.scale.y = Math.max(0.05, rise / TALL + 0.02); back.visible = front.visible = plate.visible = post.visible = up < 1.1;
+    // The hook has the barrel while that is in the air, and comes back for all of it.
+    const drops = over ? (c < 2 ? Math.max(1 - smooth(0, 0.4, c), smooth(1.2, 1.6, c)) : 1 - smooth(3.7, 4.7, c)) : smooth(1.3, 1.8, t), whole = c >= 2; hook.visible = drops < 0.999 && up < 1.1; hook.rotation.y = yaw;
+    if (whole) { at(hook, 0.23, 0, 0.165); hook.position.y += 1.9 * drops; } else { at(hook, -2 * EDGE * away - 0.2, x, lift + 0.118 + 1.9 * drops); }
+    this.arrows.position.x = x; const { gates, o } = this; for (let i = 0; i < COLS; i++) { const open = away < 0.9 ? 0 : 1 - smooth(0.03, 0.085, Math.abs(x - xOf(i))); o.position.set(xOf(i), BEAM - 0.022 - 0.1 * open, -(EDGE + 0.008)); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); gates.setMatrixAt(i, o.matrix); } gates.instanceMatrix.needsUpdate = true;
   }
 
   private poseCamera(run: PrismRun, t: number): void {
     const { camera, seat, size: { w, h } } = this, tall = h > w, leaving = run.called > 0, k = leaving ? 1 - smooth(0.1, 1.1, run.called) : smooth(1.2, OPENS - 0.35, t), drift = leaving ? 0.12 * smooth(0, 5, run.called) : 0.05 * t * (1 - k);
     camera.clearViewOffset(); camera.aspect = w / h; camera.near = 0.2; camera.far = 14;
     const from = new T.Vector3(tall ? -1.25 : -1.2, tall ? 1.02 : 0.8, tall ? 1.75 : 1.25).multiplyScalar(1 + drift), to = new T.Vector3(tall ? -0.02 : 0.1, tall ? 0.06 : 0.08, -0.24);
+    if (leaving && run.what === 'lasersentry') { from.set(tall ? -1.05 : -1.15, tall ? 1.12 : 0.85, tall ? 2.1 : 1.75); to.set(tall ? 0.16 : 0.2, tall ? 0.22 : 0.26, -0.24); }
     camera.fov = 26 + (tall ? 25 : 14) * (1 - k); camera.position.lerpVectors(from, seat.at, k); camera.lookAt(to.lerp(seat.to, k));
     if (run.since > CHARGE && run.since < BURNS) { const j = 0.0016 * Math.exp(-(run.since - CHARGE) * 2); camera.position.x += j * Math.sin(t * 91); camera.position.y += j * Math.sin(t * 77); }
     if (k > 0) camera.setViewOffset(w, h, seat.dx * k, seat.dy * k, w, h); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -269,10 +305,11 @@ export class LightBench {
     const since = run.since, k = run.round, shot = since >= CHARGE && since < SWAP ? since - CHARGE : -1, end = run.phase === 'done' && !run.late ? since - CHARGE : shot;
     this.figures.forEach((f, i) => {
       const here = i === k; f.group.visible = f.sign.visible = here; if (!here) return;
-      const fresh = run.round > 0 && since >= SWAP ? smooth(SWAP, SWAP + 0.35, since) : 1; f.group.position.y = -VIEW.h / 2 + VIEW.stand - 0.22 * (1 - fresh);
-      f.hole.visible = end > 0.12; f.hole.scale.setScalar(Math.min(1.9, 0.5 + Math.max(0, end))); f.falls.rotation.x = end > 0 ? -1.5 * smooth(0.95, 1.35, end) + (still ? 0 : 0.02 * Math.sin(t * 80) * (end < 0.95 ? 1 : 0)) : 0;
+      const side = run.what === 'lasersentry' ? xOf(run.outs[k]) * 0.5 : 0; f.group.position.x = side; f.sign.position.x = side > 0 ? -0.165 : 0.165;
+      const fresh = run.round > 0 && since >= SWAP ? smooth(SWAP, SWAP + 0.35, since) : 1; 
+      f.hole.visible = end > 0.12; f.hole.scale.setScalar(Math.min(1.9, 0.5 + Math.max(0, end))); f.falls.rotation.x = fresh < 1 ? -1.5 * (1 - fresh) : end > 0 ? -1.5 * smooth(0.95, 1.35, end) + (still ? 0 : 0.02 * Math.sin(t * 80) * (end < 0.95 ? 1 : 0)) : 0;
     });
-    const on = shot >= 0 && shot < BURNS - CHARGE, chest = FIGURES[k].chest * FIGURES[k].size * VIEW.figure, to = new T.Vector3(0, -VIEW.h / 2 + VIEW.stand + chest, -0.095), from = new T.Vector3(0, -VIEW.h / 2 - 0.006, 0.028), way = to.clone().sub(from), long = way.length() * Math.min(1, shot / 0.1 + 0.05);
+    const on = shot >= 0 && shot < BURNS - CHARGE, chest = FIGURES[k].chest * FIGURES[k].size * VIEW.figure, off = run.what === 'lasersentry' ? xOf(run.outs[k]) : 0, to = new T.Vector3(off * 0.5, -VIEW.h / 2 + VIEW.stand + chest, -0.095), from = new T.Vector3(off * 0.86, -VIEW.h / 2 - 0.006, 0.028), way = to.clone().sub(from), long = way.length() * Math.min(1, shot / 0.1 + 0.05);
     this.far.visible = this.farHalo.visible = on; this.burn.visible = end > 0.1 && end < 2; if (on) { const mid = from.clone().addScaledVector(way.normalize(), long / 2); this.far.position.copy(mid); this.far.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), way); this.far.scale.set(0.0045, long, 0.0045); this.farHalo.position.copy(mid).add(new T.Vector3(0, 0, 0.004)); this.farHalo.quaternion.copy(this.far.quaternion); this.farHalo.scale.set(0.05, long, 1); }
     if (this.burn.visible) { this.burn.position.copy(to).add(new T.Vector3(0, 0, 0.006)); this.burn.scale.setScalar(on ? 0.11 * (1 + (still ? 0 : 0.1 * Math.sin(t * 50))) : 0.06 * Math.max(0, 1 - (end - 1.2) * 1.4)); }
   }
@@ -291,6 +328,7 @@ export class LightBench {
   private poseCrew(run: PrismRun, t: number, still: boolean): void {
     const { body, person: p, face } = this.crew, hot = t - run.burntAt('crew'), shot = run.since >= CHARGE ? run.since - CHARGE : -1, happy = run.called > 0 && !run.late; body.position.set(0.56, FLOOR, -1.24); body.rotation.y = Math.PI - 0.42;
     if (hot >= 0 && hot < 1.3) { p.flinch(still ? 0.3 : hot / 1.3, t); face.set(1, 1); if (hot < 0.1 && !still) this.puffs.add(0.5, 0.3, -0.72, 0, 0.3, 0.09, 0.9, [0.4, 0.4, 0.4, 0.6]); body.position.x += 0.06 * Math.sin(Math.min(1, hot * 3) * Math.PI); return; }
+    if (run.what === 'lasersentry' && run.called > LOOKS - 0.1 && run.leaving < 0.3) { p.cheer(still ? 0 : 0.02 * Math.sin(t * 23), 2.75); p.head.rotation.set(0.12, 0, 0); face.set(0.5, 1); return; } // it has found somebody
     if (happy || (shot > 0.3 && run.since < NEXT)) { p.rejoice(still ? 0.26 : t); face.set(0.9, -0.9); return; }
     if (run.late) { p.stand(); p.head.rotation.x = -0.35; p.head.rotation.y = 0.3 * Math.sin(t * 5); face.set(0.05, 0.8); return; }
     p.attend(still ? 0 : t, 0, 0); face.set(run.since >= 0 ? 0.6 : 0.1, 0.2);
@@ -298,8 +336,8 @@ export class LightBench {
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
-    for (const m of [this.glass, this.mounts, this.posts, this.cores, this.halos, this.pools, this.spots, this.fans, this.flames]) m.count = Math.max(1, m.count);
-    for (const o of [this.claw, this.far, this.farHalo, this.burn, this.leaves, this.stump, this.back, this.front, ...this.figures.flatMap((f) => [f.group, f.sign, f.hole])]) o.visible = true;
+    for (const m of [this.glass, this.mounts, this.posts, this.cores, this.halos, this.pools, this.spots, this.fans, this.flames, this.gates]) m.count = Math.max(1, m.count);
+    for (const o of [this.claw, this.far, this.farHalo, this.burn, this.leaves, this.stump, this.hook, this.plate, this.post, ...Object.values(this.guns).flatMap((g) => [g.back, g.front, g.wall]), ...this.figures.flatMap((f) => [f.group, f.sign, f.hole])]) o.visible = true;
     this.crumbs.add({ life: 1 }); this.puffs.add(0, 0.2, 0, 0, 0, 0.1, 1, [1, 1, 1, 1]); this.crumbs.update(0.01, 0); this.puffs.update(0.01); this.run = null;
   }
 }

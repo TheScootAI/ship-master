@@ -1,12 +1,12 @@
-import { PRISM, SHARED, UNTIMED, type DifficultyId } from './config';
+import { PRISM, SHARED, UNTIMED, type DifficultyId, type PrismGun } from './config';
 import type { Point } from './parts';
 import { Rng } from './rng';
 
 /** Things that stand beside the tray, where light ends up that leaves it at the side. */
 export type Burnt = 'mug' | 'cake' | 'toaster' | 'plant' | 'crew';
-export type PrismEvent = 'prism-turn' | 'prism-lit' | 'prism-lost' | 'prism-in' | 'prism-fire' | 'prism-hit' | 'prism-next' | `burnt-${Burnt}` | 'prism-last' | 'prism-late' | 'cannon-shut' | 'cannon-away' | 'prism-told';
+export type PrismEvent = 'prism-turn' | 'prism-lit' | 'prism-lost' | 'prism-in' | 'prism-fire' | 'prism-hit' | 'prism-next' | `burnt-${Burnt}` | 'prism-last' | 'prism-late' | 'cannon-shut' | 'cannon-away' | 'prism-told' | 'sentry-up' | 'sentry-looks';
 
-/** The tray, in cells: x from the left, y away from you. The light comes in below the middle column and has to leave above it. */
+/** The tray, in cells: x from the left, y away from you. The light comes in below the middle column and has to leave above it, or above another one where the barrel moves. */
 export const COLS = 5, ROWS = 6, MID = 2;
 /** Half the length of a crystal's gold back, and how far beside the tray things stand. */
 export const BACK = 0.44, BESIDE = 0.95;
@@ -18,14 +18,17 @@ export const CHARGE = 0.5, BURNS = 1.9, SWAP = 2.35, NEXT = 2.95;
 const HELD = 0.12; // the light has to stay in this long
 const SPEED = 9; // quarter turns in a second
 const SINGES = 0.6; // seconds until something notices
-const SHUTS = 1.3, LEAVES = 2.5, TOLD = 3.1, OVER = 5.9; // seconds after the last shot
+/** Seconds after the last shot: when it is one piece again, when it is gone, when they hear how it went, and when it is over. */
+const ENDS: Record<PrismGun, { shuts: number; leaves: number; told: number; over: number }> = { lasercannon: { shuts: 1.3, leaves: 2.5, told: 3.1, over: 5.9 }, lasersentry: { shuts: 1.3, leaves: 5.1, told: 5.6, over: 8.4 } };
+/** A sentry gets up once it is in one piece, looks around, and then at the engineer. */
+export const RISES = 1.5, LOOKS = 2.9;
 const QUICK = 0.4;
 
 export interface Crystal { x: number; y: number; /** Where it is going and where it is, in quarter turns to the left. */ turn: number; angle: number; held: boolean }
 /** What the light runs into. `back` is the gold back of a crystal, `post` something that is bolted down, `core` where it came from. */
 export type End = 'barrel' | 'rim' | 'wall' | 'back' | 'post' | 'core' | 'away' | Burnt;
 export interface Ray { points: Point[]; /** The crystals it goes through, in order. */ through: number[]; end: End; dir: Point }
-export interface Layout { crystals: Crystal[]; posts: Point[]; /** The way it was made for, and how many quarter turns that takes at least. */ way: { crystal: number; turn: number }[]; par: number }
+export interface Layout { crystals: Crystal[]; posts: Point[]; /** The way it was made for, and how many quarter turns that takes at least. */ way: { crystal: number; turn: number }[]; par: number; /** The column the barrel is behind. */ out: number }
 export interface PrismResult { diver: string; aligned: number; rounds: number; turns: number; burnt: Burnt[]; score: number }
 
 const quarters = (from: number, to: number) => { const d = (((to - from) % 4) + 4) % 4; return Math.min(d, 4 - d); };
@@ -35,7 +38,7 @@ export const facing = (angle: number): Point => { const a = (angle + 0.5) * Math
 export const bends = (from: Point, to: Point): number => { const a = Math.atan2(to.y - from.y, to.x - from.x) / (Math.PI / 2) - 0.5; return ((Math.round(a) % 4) + 4) % 4; };
 
 /** Follows the light from the core through whatever is on the tray. `beside` says what stands at the side of a row. */
-export function shine(crystals: readonly Crystal[], posts: readonly Point[], beside: (side: -1 | 1, row: number) => Burnt | null): Ray {
+export function shine(crystals: readonly Crystal[], posts: readonly Point[], beside: (side: -1 | 1, row: number) => Burnt | null, out = MID): Ray {
   let p: Point = { x: MID, y: -0.72 }, d: Point = { x: 0, y: 1 }, last = -1;
   const points = [p], through: number[] = [];
   const stop = (s: number, end: End): Ray => { points.push({ x: p.x + d.x * s, y: p.y + d.y * s }); return { points, through, end, dir: d }; };
@@ -49,8 +52,8 @@ export function shine(crystals: readonly Crystal[], posts: readonly Point[], bes
       near = s; at = i; what = 'back';
     });
     for (const q of posts) { const b = (q.x - p.x) * d.x + (q.y - p.y) * d.y, off = Math.abs((q.x - p.x) * d.y - (q.y - p.y) * d.x), r = 0.33; if (b > 0 && off < r) { const s = b - Math.sqrt(r * r - off * off); if (s > 0 && s < near) { near = s; at = -1; what = 'post'; } } }
-    // The ends of the tray are walls, with a hole for the light in the middle of each. The sides are open.
-    if (Math.abs(d.y) > 1e-6) { const s = ((d.y > 0 ? ROWS - 0.36 : -0.64) - p.y) / d.y, x = p.x + d.x * s; if (s > 1e-4 && s < near && x > -0.75 && x < COLS - 0.25) { near = s; at = -1; const hole = Math.abs(x - MID) < 0.3; what = !hole ? 'wall' : d.y < 0 ? 'core' : Math.abs(d.x) < 0.02 && Math.abs(x - MID) < 0.05 ? 'barrel' : 'rim'; } }
+    // The ends of the tray are walls, with a hole for the light in the middle of one and in front of the barrel in the other. The sides are open.
+    if (Math.abs(d.y) > 1e-6) { const s = ((d.y > 0 ? ROWS - 0.36 : -0.64) - p.y) / d.y, x = p.x + d.x * s; if (s > 1e-4 && s < near && x > -0.75 && x < COLS - 0.25) { near = s; at = -1; const way = d.y > 0 ? out : MID, hole = Math.abs(x - way) < 0.3; what = !hole ? 'wall' : d.y < 0 ? 'core' : Math.abs(d.x) < 0.02 && Math.abs(x - way) < 0.05 ? 'barrel' : 'rim'; } }
     if (at < 0 && what === 'away') {
       if (Math.abs(d.x) < 1e-6) return stop(3, 'away');
       const side = d.x > 0 ? 1 : -1, s = ((side > 0 ? COLS - 1 + BESIDE : -BESIDE) - p.x) / d.x, y = p.y + d.y * s, thing = Math.abs(y - Math.round(y)) < 0.36 ? beside(side, Math.round(y)) : null;
@@ -67,8 +70,8 @@ export function shine(crystals: readonly Crystal[], posts: readonly Point[], bes
 
 const WAYS: Point[] = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }];
 /** The fewest crystals that any way through needs. */
-export function fewest(crystals: readonly Crystal[], posts: readonly Point[]): number {
-  const see = (x: number, y: number, d: Point): number | 'out' | null => { for (;;) { x += d.x; y += d.y; const i = crystals.findIndex((c) => c.x === x && c.y === y); if (i >= 0) return i; if (posts.some((q) => q.x === x && q.y === y)) return null; if (y >= ROWS) return x === MID ? 'out' : null; if (x < 0 || y < 0 || x >= COLS) return null; } };
+export function fewest(crystals: readonly Crystal[], posts: readonly Point[], out = MID): number {
+  const see = (x: number, y: number, d: Point): number | 'out' | null => { for (;;) { x += d.x; y += d.y; const i = crystals.findIndex((c) => c.x === x && c.y === y); if (i >= 0) return i; if (posts.some((q) => q.x === x && q.y === y)) return null; if (y >= ROWS) return x === out ? 'out' : null; if (x < 0 || y < 0 || x >= COLS) return null; } };
   const seen = new Set<string>(); let edge: [number | 'out' | null, Point][] = [[see(MID, -1, WAYS[1]), WAYS[1]]];
   for (let n = 0; edge.length; n++) {
     if (edge.some(([to]) => to === 'out')) return n;
@@ -80,20 +83,20 @@ export function fewest(crystals: readonly Crystal[], posts: readonly Point[]): n
 }
 
 /** Lays out a tray with a way through that has `bent` corners, `spare` crystals that are not on it, and `bolted` things in the way. */
-export function layOut(rng: Rng, bent: number, spare: number, bolted: number): Layout {
+export function layOut(rng: Rng, bent: number, spare: number, bolted: number, out = MID): Layout {
   for (let tries = 0; tries < 20000; tries++) {
     const corners: { x: number; y: number; from: Point; to: Point }[] = [], used = new Map<string, 'corner' | 'x' | 'y'>(), key = (x: number, y: number) => `${x},${y}`;
     let x = MID, y = -1, d = WAYS[1], fine = true;
     for (let n = 0; n < bent && fine; n++) {
       const free: Point[] = [], over: Point[] = [];
       for (let k = 1; ; k++) { const q = { x: x + d.x * k, y: y + d.y * k }, was = used.get(key(q.x, q.y)); if (q.x < 0 || q.y < 0 || q.x >= COLS || q.y >= ROWS || was === 'corner' || was === (d.x ? 'x' : 'y')) break; over.push(q); if (!was) free.push(q); }
-      const here = n === bent - 1 ? free.find((q) => q.x === MID) : free[rng.int(Math.max(1, free.length))]; if (!here) { fine = false; break; }
+      const here = n === bent - 1 ? free.find((q) => q.x === out) : free[rng.int(Math.max(1, free.length))]; if (!here) { fine = false; break; }
       for (const q of over) { if (q.x === here.x && q.y === here.y) break; used.set(key(q.x, q.y), d.x ? 'x' : 'y'); }
       const to = n === bent - 1 ? WAYS[1] : d.x ? WAYS[rng.next() < 0.68 ? 1 : 3] : WAYS[rng.next() < 0.5 ? 0 : 2];
       corners.push({ ...here, from: d, to }); used.set(key(here.x, here.y), 'corner'); x = here.x; y = here.y; d = to;
     }
     if (!fine || d !== WAYS[1]) continue;
-    for (let q = y + 1; q < ROWS; q++) if (used.get(key(MID, q)) === 'corner' || used.get(key(MID, q)) === 'y') fine = false; else used.set(key(MID, q), 'y');
+    for (let q = y + 1; q < ROWS; q++) if (used.get(key(out, q)) === 'corner' || used.get(key(out, q)) === 'y') fine = false; else used.set(key(out, q), 'y');
     if (!fine) continue;
     const empty: Point[] = []; for (let i = 0; i < COLS; i++) for (let j = 0; j < ROWS; j++) if (!used.has(key(i, j))) empty.push({ x: i, y: j });
     if (empty.length < spare + bolted) continue;
@@ -102,17 +105,18 @@ export function layOut(rng: Rng, bent: number, spare: number, bolted: number): L
     const at = (q: Point, turn: number): Crystal => ({ x: q.x, y: q.y, turn, angle: turn, held: false });
     const crystals = corners.map((c, i) => at(c, rng.next() < 0.88 ? (way[i].turn + 1 + rng.int(3)) % 4 : way[i].turn)); for (let i = 0; i < spare; i++) crystals.push(at(take(), rng.int(4)));
     const posts = Array.from({ length: bolted }, take);
-    if (fewest(crystals, posts) < (bent > 4 ? bent - 2 : bent)) continue;
-    const ray = shine(crystals, posts, () => null); if (ray.end === 'barrel' || ray.through.length > 2) continue;
+    if (fewest(crystals, posts, out) < (bent > 4 ? bent - 2 : bent)) continue;
+    const ray = shine(crystals, posts, () => null, out); if (ray.end === 'barrel' || ray.through.length > 2) continue;
     const par = way.reduce((n, w) => n + quarters(crystals[w.crystal].turn, w.turn), 0); if (par < bent - 1) continue;
-    return { crystals, posts, way, par };
+    return { crystals, posts, way, par, out };
   }
   throw new Error('no way through');
 }
 
 /**
  * The light of a Laser Cannon has to go around what is bolted into it, from crystal to crystal, and into the barrel. Turn them
- * until it does. Then it fires: three trays of crystals, three targets. Same seed and same input, same run.
+ * until it does. Then it fires: three trays of crystals, three targets. A Laser Sentry goes after its target by itself, so its
+ * barrel is somewhere else for every tray. Same seed and same input, same run.
  */
 export class PrismRun {
   readonly kind = 'prism';
@@ -121,6 +125,8 @@ export class PrismRun {
   time = 0;
   phase: 'turn' | 'fire' | 'done' = 'turn';
   round = 0;
+  /** The column the barrel is behind, for every round. */
+  readonly outs: readonly number[];
   layout: Layout;
   ray: Ray;
   turns = 0;
@@ -137,18 +143,19 @@ export class PrismRun {
   private events: PrismEvent[] = [];
   private rng: Rng;
 
-  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string) {
+  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, readonly what: PrismGun = 'lasercannon') {
     this.rules = PRISM[level]; this.seconds = this.rules.seconds; this.rng = new Rng(seed);
     const two = (): [number, number] => { const a = this.rng.int(3); return [a, a + 2 + this.rng.int(3 - a)]; }, [a, b] = two(), [c, d] = two(), swap = this.rng.next() < 0.5;
     this.rows = { '-1': { [a]: swap ? 'cake' : 'mug', [b]: swap ? 'mug' : 'cake' }, '1': { [c]: 'toaster', [d]: 'plant', 5: 'crew' } };
+    const left = this.what === 'lasersentry' && this.rng.next() < 0.5; this.outs = this.what === 'lasersentry' ? [1, 4, 0].map((x) => (left ? COLS - 1 - x : x)) : [MID, MID, MID];
     this.layout = this.lay(); this.ray = this.look(); this.lit = this.ray.through.length;
   }
-  private lay(): Layout { const { bent, spare, bolted } = this.rules, i = this.round, l = layOut(this.rng, bent[i], spare[i], bolted[i]); this.pars += l.par; return l; }
+  private lay(): Layout { const { bent, spare, bolted } = this.rules, i = this.round, l = layOut(this.rng, bent[i], spare[i], bolted[i], this.outs[i]); this.pars += l.par; return l; }
   /** What stands beside a row, if anything. */
   beside = (side: -1 | 1, row: number): Burnt | null => this.rows[side < 0 ? '-1' : '1'][row] ?? null;
   /** The row something stands beside, and on which side. */
   spotOf(kind: Burnt): { side: -1 | 1; row: number } { for (const s of [-1, 1] as const) for (const [row, k] of Object.entries(this.rows[s < 0 ? '-1' : '1'])) if (k === kind) return { side: s, row: +row }; return { side: 1, row: 5 }; }
-  private look(): Ray { return shine(this.layout.crystals, this.layout.posts, this.beside); }
+  private look(): Ray { return shine(this.layout.crystals, this.layout.posts, this.beside, this.layout.out); }
 
   get crystals(): Crystal[] { return this.layout.crystals; }
   get timed(): boolean { return this.seconds !== Infinity; }
@@ -161,10 +168,10 @@ export class PrismRun {
   get since(): number { return this.phase === 'turn' ? -1 : this.time - (this.inAt.at(-1) ?? this.time); }
   get aligned(): number { return this.inAt.length; }
   get called(): number { return this.time - this.doneAt; }
-  get shut(): number { return this.called / SHUTS; }
-  get leaving(): number { return this.called - LEAVES; }
-  get ended(): boolean { return this.called >= TOLD; }
-  get over(): boolean { return this.called >= OVER; }
+  get shut(): number { return this.called / ENDS[this.what].shuts; }
+  get leaving(): number { return this.called - ENDS[this.what].leaves; }
+  get ended(): boolean { return this.called >= ENDS[this.what].told; }
+  get over(): boolean { return this.called >= ENDS[this.what].over; }
   burntAt(kind: Burnt): number { for (let i = this.burns.length - 1; i >= 0; i--) if (this.burns[i].kind === kind) return this.burns[i].at; return -1e5; }
 
   get result(): PrismResult {
@@ -210,9 +217,11 @@ export class PrismRun {
       if (this.aligned === ROUNDS) { if (t >= at + BURNS) { this.phase = 'done'; this.doneAt = at + BURNS + 0.3; } }
       else { if (passed(at + SWAP)) { this.round++; this.layout = this.lay(); this.ray = this.look(); this.lit = this.ray.through.length; this.stays = 0; this.events.push('prism-next'); } if (t >= at + NEXT) this.phase = 'turn'; }
     }
-    if (passed(this.doneAt + SHUTS)) this.events.push('cannon-shut');
-    if (passed(this.doneAt + LEAVES)) this.events.push('cannon-away');
-    if (passed(this.doneAt + TOLD)) this.events.push('prism-told');
+    const { shuts, leaves, told } = ENDS[this.what];
+    if (passed(this.doneAt + shuts)) this.events.push('cannon-shut');
+    if (this.what === 'lasersentry') { if (passed(this.doneAt + RISES)) this.events.push('sentry-up'); if (passed(this.doneAt + LOOKS)) this.events.push('sentry-looks'); }
+    if (passed(this.doneAt + leaves)) this.events.push('cannon-away');
+    if (passed(this.doneAt + told)) this.events.push('prism-told');
     const happened = this.events; this.events = [];
     return happened;
   }

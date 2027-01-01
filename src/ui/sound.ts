@@ -158,6 +158,26 @@ export function honk(horn: Horn): () => void {
   };
 }
 
+const blasts = import.meta.glob<string>('../blasts/*.mp3', { eager: true, query: '?inline', import: 'default' });
+type Blast = 'shot' | 'down' | 'big' | 'hit' | 'pop';
+let racks: { ctx: AudioContext; ready: Map<string, AudioBuffer>; turn: number } | null = null;
+
+/** Unpacks the shots and explosions of the new extraction (tools/make-blasts.py) when it begins, and lets go of them when it is over. */
+export function readyBlasts(on: boolean): void {
+  if (!on) { racks = null; return; }
+  if (!ctx || racks?.ctx === ctx) return;
+  const { ready } = racks = { ctx, ready: new Map<string, AudioBuffer>(), turn: 0 };
+  for (const [path, file] of Object.entries(blasts)) ctx.decodeAudioData(unpack(file)).then((b) => ready.set(path.slice(path.lastIndexOf('/') + 1, -4), b), () => {});
+}
+/** One of them: they take turns, and each time it is a little higher or lower, so no two in a row are the same. */
+function blast(what: Blast, level: number): void {
+  if (!ctx || muted) return;
+  readyBlasts(true);
+  const { ready, turn } = racks!, all = [...ready.keys()].filter((k) => k.startsWith(what)).sort(); racks!.turn++;
+  if (!all.length) { rush(1400, 60, 0, 0.4, level * 0.5); return; }
+  const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = ready.get(all[turn % all.length])!; src.playbackRate.value = 0.94 + Math.random() * 0.12; g.gain.value = level; src.connect(g).connect(into()); src.start();
+}
+
 // The march on the menu. It plays from the top once, and from then on goes around between two marks in the file.
 const MARCH = { from: 7.4667, to: 63.0844, level: 0.3 };
 let song: AudioBuffer | null = null, wanted = false, playing: { ctx: AudioContext; src: AudioBufferSourceNode; level: GainNode; began: number } | null = null, reached = 0;
@@ -980,11 +1000,11 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'ferry-send': [0, 0.13, 0.26].forEach((t, i) => rush(420 - i * 40, 90, t, 0.07, 0.3)); return tone(330, 400, 0, 0.06, 'square', 0.07); // boots
     case 'ferry-wake': tone(300, 700, 0, 0.16, 'sine', 0.14); return rush(900, 240, 0.05, 0.12, 0.22);
     case 'ferry-crew': return [0, 0.18].forEach((t) => tone(196, 175, t, 0.14, 'sawtooth', 0.13));
-    case 'gun-fires': rush(1500, 50, 0, 0.42, 0.75); tone(120, 32, 0, 0.3, 'square', 0.34); clang(190, 0.3, 0.1); return clang(260, 0.42, 0.08); // one heavy round, and the next one is rammed in
-    case 'round-bang': rush(1900, 70, 0, 0.35, 0.35); return tone(90, 34, 0, 0.25, 'square', 0.14);
-    case 'big-hit': rush(2600, 90, 0, 0.3, 0.5); return tone(190, 60, 0, 0.22, 'square', 0.2);
-    case 'big-down': rush(1400, 40, 0, 1.5, 0.9); rush(3000, 50, 0.35, 0.9, 0.6); return tone(80, 22, 0, 1.2, 'square', 0.3);
-    case 'foe-down': rush(3800, 60, 0, 0.7, 0.7); tone(110, 30, 0, 0.5, 'square', 0.26); return [784, 1175].forEach((f, i) => tone(f, f, 0.05 + i * 0.07, 0.14, 'triangle', 0.1));
+    case 'gun-fires': return blast('shot', 0.32); // hundreds of these in a flight: a padded thump, far below what it does to them
+    case 'round-bang': return blast('pop', 0.28);
+    case 'big-hit': return blast('hit', 0.42);
+    case 'big-down': return blast('big', 0.75);
+    case 'foe-down': blast('down', 0.5); return [784, 1175].forEach((f, i) => tone(f, f, 0.05 + i * 0.07, 0.12, 'triangle', 0.05));
     case 'ferry-aboard': { const f = 330 * 2 ** (step / 12); clang(230, 0, 0.09); return tone(f, f, 0, 0.12, 'triangle', 0.13); } // a step higher for everyone
     case 'ferry-full': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.22, 'triangle', 0.13)); return rush(200, 60, 0.35, 0.3, 0.4);
     case 'ferry-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
@@ -994,7 +1014,7 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'ferry-off': rush(160, 3200, 0, 1.6, 0.35); return tone(44, 130, 0, 1.5, 'sawtooth', 0.08);
     case 'ferry-leg': rush(240, 2800, 0, 1, 0.22); return tone(52, 104, 0, 0.9, 'sawtooth', 0.05);
     case 'flak-lock': return [0, 0.11].forEach((t) => tone(1180, 1180, t, 0.055, 'square', 0.055));
-    case 'flak-burst': rush(5200, 150, 0, 0.26, 0.5); tone(120, 38, 0, 0.22, 'square', 0.24); return rush(2600, 260, 0.2, 0.3, 0.24);
+    case 'flak-burst': return blast('pop', 0.42);
     case 'ferry-hit': rush(2200, 50, 0, 0.45, 0.35); tone(95, 28, 0, 0.35, 'square', 0.14); rush(6500, 2600, 0.03, 0.3, 0.25); tone(880, 190, 0.02, 0.35, 'sawtooth', 0.06); return tone(150, 420, 0.45, 0.9, 'sine', 0.12); // the shields crackle, and the engines pull it forward again
     case 'hover-on': tone(784, 784, 0, 0.1, 'square', 0.07); tone(1047, 1047, 0.12, 0.2, 'square', 0.07); return rush(500, 120, 0, 0.5, 0.35); // a green light
     case 'hover-kick': rush(3000, 140, 0, 0.3, 0.45); return clang(180, 0.03, 0.1);
@@ -1145,6 +1165,8 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'burnt-plant': rush(1400, 4200, 0, 0.8, 0.4); return tone(400, 160, 0, 0.5, 'triangle', 0.08);
     case 'burnt-crew': rush(6000, 3000, 0, 0.4, 0.4); return tone(500, 900, 0, 0.12, 'square', 0.07);
     case 'prism-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'sentry-up': rush(300, 1100, 0, 0.6, 0.16); return tone(150, 420, 0, 0.6, 'sawtooth', 0.07);
+    case 'sentry-looks': tone(520, 340, 0, 0.16, 'sawtooth', 0.07); return [0.22, 0.4].forEach((t) => tone(1320, 1320, t, 0.09, 'square', 0.06));
     case 'prism-late': tone(700, 60, 0, 0.9, 'sawtooth', 0.09); return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'cannon-shut': clang(260, 0, 0.3); rush(900, 160, 0, 0.18, 0.5); return clang(410, 0.16, 0.16);
     case 'cannon-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);

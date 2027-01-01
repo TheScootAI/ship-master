@@ -16,10 +16,10 @@ const along = (steps: [number, number][], y: number, n = 24, z = 0) => drum(step
 /** Meters in one step of the drawing. */
 export const SIZE = 0.0115;
 
-/** Crumpled foil: a tube that nobody has smoothed. */
-function foil(points: number[][], r: number, wild: number): T.BufferGeometry {
+/** Crumpled foil: a tube that nobody has smoothed. `fine` is how many creases it has for its size. */
+export function foil(points: number[][], r: number, wild: number, fine = 1): T.BufferGeometry {
   const g = bend(points, r, 14, 46), p = g.attributes.position, v = new T.Vector3();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = Math.sin(v.x * 1.9 + v.y * 2.3) * Math.sin(v.y * 2.9 - v.z * 1.7) + 0.6 * Math.sin(v.x * 3.7 - v.z * 3.1 + v.y); p.setXYZ(i, v.x, v.y + k * wild, v.z + k * wild * Math.sign(v.z || 1)); }
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const at = v.clone(); v.multiplyScalar(fine); const k = Math.sin(v.x * 1.9 + v.y * 2.3) * Math.sin(v.y * 2.9 - v.z * 1.7) + 0.6 * Math.sin(v.x * 3.7 - v.z * 3.1 + v.y); p.setXYZ(i, at.x, at.y + k * wild, at.z + k * wild * Math.sign(at.z || 1)); }
   g.deleteAttribute('normal'); g.computeVertexNormals(); return g;
 }
 
