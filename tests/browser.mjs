@@ -2838,6 +2838,8 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('prism') && (!
   s = await state(); const last = s.crystals.length - 1, { x, y } = s.crystals[last], at = (a) => [x + 32 * Math.cos(a), y - 32 * Math.sin(a)];
   const near = s.crystals.some((c, i) => i !== last && Math.hypot(c.x - x, c.y - y) < 60), start = near ? 16 : 18, spot = (a) => [x + start * Math.cos(a), y - start * Math.sin(a)];
   await page.touch('touchStart', [spot(0)]); for (let k = 1; k <= 12; k++) await page.touch('touchMove', [k < 3 ? spot((k / 12) * 1.8) : at((k / 12) * 1.9)]); await shot('twist'); await page.touch('touchEnd', []); await frames(); q = await state(); assert.equal(q.crystals[last].turn - s.crystals[last].turn, 1, 'a quarter to the left'); await go('still');
+  // And by keyboard: an arrow picks one, the space bar turns it, with Shift the other way.
+  const before = (await state()).turns, picked = () => page.evaluate(() => window.lightbench.prism.picked); await page.keyboard.press('ArrowUp'); assert.notEqual(await picked(), null); await page.keyboard.press(' '); assert.equal((await state()).turns, before + 1); await go('still'); await page.keyboard.press('Shift+ '); await go('still'); assert.equal((await state()).turns, before + 2); await shot('picked');
   // The way through, by touch.
   for (let round = 0; round < 3; round++) {
     s = await state(); assert.equal(s.round, round); assert.equal(s.far, [50, 100, 200][round]);
