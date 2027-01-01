@@ -4,7 +4,7 @@ import type { Game } from '../game/game';
 import type { Ferry } from '../scene/ferry';
 import { showClock } from './clock';
 import { deliveredBy } from './ferry';
-import { pelican } from './sound';
+import { pelican, readyBlasts } from './sound';
 import { follow } from './touches';
 
 /** How far the sight goes for the thumb: 1 is exactly as far on the screen. */
@@ -54,7 +54,7 @@ export function FerryView({ game, room, paused, onPause }: Props) {
       const { game: g, paused: p } = live.current, run = g.ferry;
       if (run !== was) { was = run; if (run) flown.current = 0; else finger.current = null; }
       const down = run?.phase === 'land' ? run.q : 0;
-      if (run || loud) { loud = !!run; pelican(!!run && !p && run.phase !== 'board', run ? (run.phase === 'shut' ? 0.3 + run.q * 0.4 : run.phase === 'fly' ? 0.8 + Math.hypot(run.vx, run.vy) / 22 : 0.5) : 0, 0, ENGINES); }
+      if (run || loud) { if (loud !== !!run) readyBlasts(!!run); loud = !!run; pelican(!!run && !p && run.phase !== 'board', run ? (run.phase === 'shut' ? 0.3 + run.q * 0.4 : run.phase === 'fly' ? 0.8 + Math.hypot(run.vx, run.vy) / 22 : 0.5) : 0, 0, ENGINES); }
       shown = Math.max(0, Math.min(1, shown + dt * (run && (still || run.time > 0.3) ? 4 : -6)));
       el.style.opacity = String(shown); el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;
