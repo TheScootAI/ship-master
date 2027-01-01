@@ -88,6 +88,10 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 - Dec 31, 2026: Cremator: "could we do something with having to load the fuel up in the backpack. You need to get it done before general brasch shows up smoking his cigar." So its tanks are filled by hand, and he walks in with a lit cigar at the end, every time.
 - Dec 31, 2026, after trying it: "The tanks seem pretty big. They are worn as backpacks after all." So they are as big as something on a back, on a bench (`K` in `src/scene/pumproom.ts`). General Brasch's lines are the ones Scott picked and worded that day: "this is cigaring", "carried the fuel in our pockets", "Just how I like my Liber-tea". Nothing about him quitting.
 
+## Flame Sentry
+
+- January 1, 2027: "Want to do something with lighting general brasch's cigar with the flame sentry." How it plays is Claude's choice, and waits for what Scott says.
+
 ## Breaching Hammer
 
 - Dec 31, 2026: Breaching Hammer: "testing it with something like this carnival game. Where you have to press fast to charge up and then time your swing. But you never can actually ring the bell. Then a guy brings out a barrell fullnof the charges and you put one on and the game shoots the thing right through the bell. So you pack the charges and hammer into a pod and send it down." So no swing by hand ever rings it, however good (`TOPS` in `src/game/bell.ts`). After trying it: "Pretty good.  Why is there a carnival game on the ship?  There is a joke to be had there." So officially it is the weapons lab and not a carnival: they ordered a lab and were sent this. Then: "When it goes through the ceiling how about water comes flowing down because he was sitting on the toilet up there." So it was somebody's toilet, and the seat comes down as well. The barrel line is worded by Scott: "Hey! There was a whole barrel of these in the back!", and then: "Record them". So all its lines are final.
