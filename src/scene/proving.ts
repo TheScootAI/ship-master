@@ -10,6 +10,8 @@ import { reflections } from './contact';
 import type { Person } from './crew';
 import { billow, enamel, glare, haze as thick, metal, mottle } from './daylight';
 import { caped, cloth, farWoods, grassField, ground, ridge, turf, weave } from './outdoors';
+import { conifer } from './trees';
+import { Rng } from '../game/rng';
 import { smooth } from './planet';
 import { Bits } from './range';
 import { JOINT, WHEEL, car, walker, wheel } from './vehicles';
@@ -111,10 +113,10 @@ export class Proving {
 
   private buildLand(): void {
     const m = new T.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }), far = smoothstep(40, 130, positionWorld.z.negate()), green = vec3(0.5, 0.86, 0.42), dry = vec3(0.86, 0.94, 0.58);
-    const cover = turf(green, dry).mul(texture(mottle, positionWorld.xz.div(160)).g.mul(0.9).add(0.55));
+    const cover = turf(green, dry, 1.1).mul(texture(mottle, positionWorld.xz.div(160)).g.mul(0.9).add(0.55));
     m.colorNode = Fn(() => cover.mul(far.mul(0.5).oneMinus()))(); m.emissiveNode = haze(positionWorld.normalize()).mul(far.mul(far)).mul(0.36);
     const land = new T.Mesh(ground(landAt), m); land.receiveShadow = true;
-    this.scene.add(land, ...grassField(this.wind, this.gust, green, dry, vec3(0.12, 0.12, 0.05), landAt), farWoods((d) => haze(d).mul(0.62), vec3(1.75, 1.5, 1.15), vec3(0.15, 0.21, 0.32), 0.26, landAt, 26));
+    this.scene.add(land, ...grassField(this.wind, this.gust, green, dry, vec3(0.12, 0.12, 0.05), landAt), farWoods((d) => haze(d).mul(0.62), vec3(1.75, 1.5, 1.15), vec3(0.15, 0.21, 0.32), 0.26, landAt, 26, conifer(new Rng(5), 'spruce', 1)));
     [[130, 17, 0.2, 5], [210, 36, 0.4, 9], [380, 84, 0.56, 14]].forEach(([dist, tall, pale, seed], row) => {
       const high = uniform(tall), faded = uniform(pale), r = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, fog: false }), q = positionLocal, up = q.y.div(high), tex = texture(mottle, vec2(q.x.div(high.mul(2.6)).add(up.mul(0.35)), up.mul(0.42))), slope = texture(mottle, vec2(q.x.div(high.mul(1.7)).sub(up.mul(0.3)), up.mul(0.5))).b.mul(0.7).add(texture(mottle, vec2(q.x.div(high.mul(0.6)).add(up.mul(0.5)), up.mul(1.1))).b.mul(0.3));
       const lit = slope.mul(tex.g.add(0.5)).clamp(0, 1), rock = mix(vec3(0.05, 0.075, 0.07), uniform(row ? new T.Vector3(0.5, 0.5, 0.44) : new T.Vector3(0.32, 0.36, 0.13)), lit.mul(lit).mul(1.5).min(1)), snow = smoothstep(0.42, 0.56, up.add(tex.r.sub(0.5).mul(0.4))).mul(uniform(row > 1 ? 1 : 0));

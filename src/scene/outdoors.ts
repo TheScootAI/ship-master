@@ -32,10 +32,10 @@ export function ground(high: Land = hill): T.BufferGeometry {
 /** Where the grass has given up, 0 to 1. The same in the picture on the ground and for the blades that stand on it. */
 const bareAt = (x: number, z: number) => smooth(0.42, 0.75, 0.5 + 0.3 * Math.sin(x * 0.62 + 1.1 + 0.8 * Math.sin(z * 0.37)) * Math.sin(z * 0.41 + 0.6 * Math.sin(x * 0.5)) + 0.16 * Math.sin(x * 1.7 + z * 1.3));
 /** Turf and bare soil out of photographs, seen by someone who stands on them. */
-export const turf = (green: T.Node<'vec3'>, dry: T.Node<'vec3'>): T.Node<'vec3'> => {
+export const turf = (green: T.Node<'vec3'>, dry: T.Node<'vec3'>, /** More soil in one part and less in another: seen from a hill, the spots would stand in rows. */ odd = 0): T.Node<'vec3'> => {
   const at = positionWorld.xz, wide = texture(mottle, at.div(41)), mid = texture(mottle, at.div(9.7)), pushed = at.add(mid.rg.mul(1.6)), near = texture(grassPhoto, pushed.div(4.6)).rgb, broad = texture(grassPhoto, vec2(pushed.y, pushed.x.negate()).div(19)).rgb, soil = texture(soilPhoto, at.div(3.1)).rgb;
   const x = at.x, z = at.y, worn = float(0.5).add(x.mul(0.62).add(1.1).add(z.mul(0.37).sin().mul(0.8)).sin().mul(z.mul(0.41).add(x.mul(0.5).sin().mul(0.6)).sin()).mul(0.3)).add(x.mul(1.7).add(z.mul(1.3)).sin().mul(0.16));
-  const bare = smoothstep(0.62, 0.74, worn.add(bright(soil).sub(bright(near)).mul(0.07)).add(mid.r.sub(0.5).mul(0.25)));
+  const bare = smoothstep(0.62, 0.74, worn.add(bright(soil).sub(bright(near)).mul(0.07)).add(mid.r.sub(0.5).mul(0.25)).add(odd ? texture(mottle, at.div(67)).r.sub(0.56).mul(odd) : 0));
   return mix(near.mul(mix(green, dry, smoothstep(0.36, 0.64, wide.g.mul(0.5).add(mid.g.mul(0.5))))).mul(bright(broad).mul(0.5).add(0.5)), soil.mul(0.95), bare);
 };
 /**
@@ -92,10 +92,10 @@ export function grassField(wind: Wind, gust: Wind, green: T.Node<'vec3'>, dry: T
   return [field, flowers, stones];
 }
 /** Woods at the foot of the mountains, far enough off to be outlines with air in front of them. */
-export function farWoods(air: (dir: T.Node<'vec3'>) => T.Node<'vec3'>, sunlight: T.Node<'vec3'>, shade: T.Node<'vec3'>, faded: number, high: Land = hill, /** So much further away. */ back = 0): T.InstancedMesh {
+export function farWoods(air: (dir: T.Node<'vec3'>) => T.Node<'vec3'>, sunlight: T.Node<'vec3'>, shade: T.Node<'vec3'>, faded: number, high: Land = hill, /** So much further away. */ back = 0, tree = distant(new Rng(5))): T.InstancedMesh {
   const m = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, fog: false }), lit = attribute<'float'>('temp', 'float').clamp(0, 1);
   m.fragmentNode = Fn(() => vec4(mix(vec3(0.045, 0.07, 0.03).mul(instanceColor.r).mul(lit.mul(1.3).add(0.2)).mul(sunlight.mul(normalWorldGeometry.dot(sunward).mul(0.6).add(0.4).max(0)).add(shade)), air(positionWorld.normalize()), float(faded).add(smoothstep(2.4, -0.5, positionWorld.y.sub(2)).mul(0.12)).add(smoothstep(60, 96, positionWorld.z.negate().sub(back)).mul(0.2))), 1))();
-  const mesh = new T.InstancedMesh(distant(new Rng(5)), m, 330), o = new T.Object3D(), c = new T.Color();
+  const mesh = new T.InstancedMesh(tree, m, 330), o = new T.Object3D(), c = new T.Color();
   for (let i = 0; i < 330; i++) {
     const grove = Math.floor(i / 14), gx = (chance(grove + 0.4) - 0.5) * 190, gz = -62 - back - 30 * chance(grove + 0.8), x = gx + (chance(i + 0.12) + chance(i + 0.52) - 1) * 17, z = Math.min(-58 - back, gz + (chance(i + 0.32) - 0.5) * 9), q = 0.36 + 0.3 * chance(i + 0.72);
     o.position.set(x, high(x, z) - 0.2, z); o.rotation.y = chance(i) * 6; o.scale.set(q, q * (0.9 + 0.5 * chance(i + 0.9)), q); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, c.setScalar(0.7 + 0.6 * chance(i + 0.65)));

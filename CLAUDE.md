@@ -44,6 +44,7 @@ npm run test:browser                     # plays the build in Chrome with real t
 node tests/browser.mjs <part> 390        # one part of that, on a phone's size: much faster
 node tests/frame.mjs <id,id>             # what one frame of each mini-game costs (needs npm run dev -- --port 4602)
 node tests/late.mjs <id,id>              # what gets its shaders too late (needs the same server)
+node tests/played.mjs <name,name>         # the same while somebody plays, well and badly; names as in look.mjs
 node tests/flicker.mjs film <id>         # does anything flash for one frame (needs the same server)
 node tests/memory.mjs                    # how much memory a visit takes: run it after adding a place
 node tests/ending.mjs <id>               # how smooth the end of a mini-game is, in the built page
