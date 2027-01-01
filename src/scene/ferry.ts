@@ -164,7 +164,7 @@ export class Ferry {
   /** How white the picture is, 0 to 1: the page lays that over it. */
   white = 0;
   private look = { dark: uniform(new T.Vector3()), pale: uniform(new T.Vector3()), soil: uniform(new T.Vector3()), grass: uniform(new T.Vector3()), tint: uniform(new T.Vector3(1, 1, 1)), snow: uniform(0), green: uniform(1) };
-  private spires: { mesh: T.Mesh; of: Rock | null }[] = []; private foes: { mesh: T.Mesh; of: Foe | null }[] = []; private sight!: T.Mesh; private sightInk = uniform(new T.Vector3()); private slugs: T.Mesh[] = []; private trees!: T.InstancedMesh; private stones!: T.InstancedMesh;
+  private spires: { mesh: T.Mesh; of: Rock | null }[] = []; private foes: { mesh: T.Mesh; of: Foe | null }[] = []; private sight!: T.Mesh; private sightInk = uniform(new T.Vector3()); private slugs: T.Mesh[] = []; private shield!: T.Mesh; private shieldGlow = uniform(0); private trees!: T.InstancedMesh; private stones!: T.InstancedMesh;
   private spot = new T.Group(); private camps: T.Group[] = []; private ring = { ink: uniform(new T.Vector3()), size: uniform(5), full: uniform(0) }; private beam!: T.Mesh; private beamInk = uniform(new T.Vector3());
   private aims: { mesh: T.Mesh; k: { value: number }; much: { value: number } }[] = []; private plumb!: T.Mesh; private plumbInk = uniform(new T.Vector3());
   private shadow!: T.Mesh; private clouds = new Clouds(150); private bits: Bits; private tracers: Bits; private drops: Bits;
@@ -322,6 +322,10 @@ export class Ferry {
     b.add(dark, block(0, 0, 0, 2.2, 1.7, 4.4, 0.35), block(0, 0.2, 2.5, 1.5, 1.1, 1.2, 0.25), block(0, 1, -0.8, 1.2, 0.7, 2.2, 0.2)); b.add(rust, ...[-1, 1].map((s) => block(s * 2, 0.15, -0.2, 2.2, 0.32, 1.7, 0.08)), block(0, 1.55, -2, 0.16, 1.3, 1.1, 0.05));
     for (const s of [-1, 1]) { b.add(black, drum([[0, -1.1], [0.72, -1.1], [0.95, -0.7], [0.95, 0.6], [0.78, 1], [0, 1]], 16).translate(s * 3.3, 0.1, -0.2), rod([s * 0.75, -0.95, 0.6], [s * 0.75, -0.95, 3.6], 0.15, 8), block(s * 0.75, -0.9, 0.5, 0.45, 0.45, 1.3, 0.08)); b.add(red, drum([[0, -1.16], [0.55, -1.16], [0.55, -1.1], [0, -1.1]], 14).translate(s * 3.3, 0.1, -0.2), block(s * 0.38, 0.35, 3.12, 0.42, 0.2, 0.06, 0.03), block(s * 2.9, 0.34, 0.68, 0.3, 0.14, 0.06, 0.02)); }
     const g = b.build(); for (let i = 0; i < 5; i++) { const mesh = new T.Mesh(g, this.coat); mesh.visible = false; mesh.scale.setScalar(1.7); this.outside.add(mesh); this.foes.push({ mesh, of: null }); }
+    { // six-sided cells on a shell around the Pelican
+      const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }), look = positionWorld.sub(cameraPosition).normalize(), rim = normalWorld.dot(look).abs().oneMinus().clamp(0, 1), p = vec2(positionLocal.x, positionLocal.y).mul(5.5), s = vec2(1, 1.7320508), a = p.div(s).fract().sub(0.5).mul(s), b = p.div(s).add(0.5).fract().sub(0.5).mul(s), edge = (c: typeof a) => c.abs().x.max(c.abs().dot(vec2(0.5, 0.8660254))), cell = edge(a).min(edge(b));
+      m.colorNode = vec3(0.25, 0.9, 2.6).mul(rim.pow(2).mul(1.3).add(smoothstep(0.4, 0.49, cell).mul(0.55)).add(0.06)).mul(this.shieldGlow); this.shield = new T.Mesh(new T.SphereGeometry(1, 40, 24), m); this.shield.scale.set(8, 4.6, 8.5); this.shield.renderOrder = 19; this.shield.visible = false; this.outside.add(this.shield);
+    }
     const slug = drum([[0, -1.5], [0.3, -1.5], [0.34, -0.9], [0.34, 0.5], [0.2, 1.2], [0, 1.6]], 12).rotateX(-Math.PI / 2), glow = new T.MeshBasicMaterial({ color: new T.Color(9, 4.2, 0.8) });
     for (let i = 0; i < 4; i++) { const o = new T.Mesh(slug, glow); o.visible = false; o.scale.set(2.3, 2.3, 2.8); this.outside.add(o); this.slugs.push(o); }
     const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false }), p = uv().sub(0.5).mul(2), q = p.abs(), edge = q.x.max(q.y), frame = smoothstep(0.06, 0.035, edge.sub(0.9).abs()).mul(smoothstep(0.5, 0.56, q.x.min(q.y)));
@@ -439,7 +443,7 @@ export class Ferry {
   toSpot(): (Point & { behind: boolean }) | null { return this.spot.visible ? this.page(this.spot.position.clone().setY(this.spot.position.y + 3)) : null; }
   toShip(): Point { return this.page(this.pelican.group.position.clone()); }
   showEverything(): void {
-    this.inside.visible = this.outside.visible = this.spot.visible = this.crate.visible = this.relic.visible = this.deck.visible = true; for (const g of this.camps) g.visible = true; for (const o of [...this.spires, ...this.foes, ...this.aims]) o.mesh.visible = true; for (const o of this.slugs) o.visible = true; for (const p of [...this.troopers, ...this.divers]) p.body.visible = true; this.trees.visible = this.stones.visible = this.plumb.visible = this.shadow.visible = true;
+    this.inside.visible = this.outside.visible = this.spot.visible = this.crate.visible = this.relic.visible = this.deck.visible = true; for (const g of this.camps) g.visible = true; for (const o of [...this.spires, ...this.foes, ...this.aims]) o.mesh.visible = true; for (const o of this.slugs) o.visible = true; this.shield.visible = true; for (const p of [...this.troopers, ...this.divers]) p.body.visible = true; this.trees.visible = this.stones.visible = this.plumb.visible = this.shadow.visible = true;
     this.clouds.add(0, 5, -20, [0, 0, 0], 1, 9, [1, 1, 1, 1]); this.clouds.update(0.01, 0, this.camera.quaternion);
     this.scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; this.shown.push(o); } });
   }
@@ -523,6 +527,7 @@ export class Ferry {
     this.turn += ((fly ? run.turning * Math.min(1, run.speed / FAST) : 0) - this.turn) * Math.min(1, step * 5); this.roll += (-run.vx * (fly ? 0.026 : 0.02) - this.turn * 0.42 - this.roll) * ease; this.pitch += ((fly ? run.vy * 0.016 : 0) + brake * 0.3 - (fly && run.leg && q < 1.2 ? Math.sin((q / 1.2) * Math.PI) * 0.18 : 0) - this.pitch) * ease;
     const x = land ? this.land0.x * (1 - down) : run.x, y = land ? FEET + (this.land0.y - FEET) * (1 - down) - Math.exp(-Math.max(0, q - 1) * 5) * Math.sin(Math.min(1, Math.max(0, q - 1) * 3) * Math.PI) * 0.35 : run.y + 0.12 * Math.sin(s * 2.3);
     ship.group.position.set(x, y, 0); const off2 = land ? Math.max(0, q - HOME - 1.1) : 0; ship.group.position.y += off2 * off2 * 3.2; ship.group.position.z -= off2 ** 3 * 2.2; ship.group.rotation.set(land ? 0.1 * (1 - down) - 0.1 * smooth(0.3, 1.4, off2) : this.pitch + hurt * 0.16 * Math.sin(t * 25), -run.vx * (fly ? 0.012 : 0.004), land ? 0 : this.roll + hurt * 0.3 * Math.sin(t * 21) + kick * 0.16 * Math.sin(t * 17));
+    if (fly && t > run.hitAt) { const k = t - run.hitAt; ship.group.position.z += 15 * (Math.exp(-1.9 * k) - Math.exp(-9 * k)); }
     if (fly) { const back = Math.exp(-Math.max(0, t - run.firedAt) * 8); ship.group.position.z += 0.9 * back; ship.group.rotation.x += 0.07 * back; }
     ship.group.position.applyMatrix4(this.way); ship.group.quaternion.premultiply(this.tipped.setFromRotationMatrix(this.way));
     const hang = land ? 1 : hover ? 1 : run.arriving ? smooth(0, 0.7, (q - run.long + ARRIVES) / ARRIVES) : run.leg ? 1 - smooth(0.2, 1.4, q) : 0; ship.pose(0.05 + 0.95 * hang, run.vx * 0.012, land ? 1.1 - 0.95 * smooth(1, 2.2, q) + 1.4 * smooth(-0.5, 0.4, q - HOME - 1.1) : 0.95 + brake * 0.6 + (fly && q < 1 && run.leg ? 0.9 : 0)); ship.lamps.value = t % 1.1 < 0.12 ? 1 : 0.12; this.legs.visible = land || (hover || (run.arriving && run.leg === STOPS)) && hang > 0.6;
@@ -532,7 +537,8 @@ export class Ferry {
 
     this.rocks(run, t); this.gunfire(run, t, step); this.guns(run, t, step, x, y); this.goals(run, t, q, x, y, off); this.jumpers(run, t, step, x, y); this.squad(run, q, t, s);
     // Smoke from whatever has been hit.
-    if (run.dents && fly && Math.floor(t * 16) !== Math.floor((t - step) * 16)) { const side = chance(run.dents) < 0.5 ? -1 : 1; const o = this.inWorld(x + side * 4.6, y + 1.4, 3.2); this.clouds.add(o.x, o.y, o.z, [side, 1.5, 0], 1 + 0.35 * Math.min(4, run.dents), 0.75, [0.06, 0.055, 0.055, 0.75], 0.45); }
+    // The shields: a blue shell around it for a moment, brightest where it was hit, and it drops back.
+    const since = t - run.hitAt, glow = fly && since < 1 ? Math.min(1, since * 30) * (1 - since) ** 1.6 : 0; this.shield.visible = glow > 0; this.shieldGlow.value = glow; this.shield.position.copy(ship.group.position); this.shield.quaternion.copy(ship.group.quaternion);
     if (run.dents > this.dents) { this.dents = run.dents; this.shake = 1; const o = this.inWorld(x, y, 0); this.smash(run, o.x, o.y); }
     if (run.kickAt > this.kicked) { this.kicked = run.kickAt; this.shake = 0.5; const side = -Math.sign(run.vx) || 1; this.burst(x + side * 9, y - 2, -5, 0.8); }
     // Up there it is wisps of cloud that go by, and on the way down a lot of them.
@@ -569,7 +575,7 @@ export class Ferry {
   }
   private smash(run: FerryRun, x: number, y: number): void {
     const { rng } = this, rock = run.rocks.find((r) => r.hit && run.time - r.at < 0.1), side = rock ? Math.sign(rock.x - run.x) || 1 : 0, tone = this.look.pale.value;
-    for (let i = 0; i < 26; i++) this.bits.add({ x: x + side * 4 + (rng.next() - 0.5) * 4, y: y + (rng.next() - 0.3) * 4, z: -2 + rng.next() * 3, vx: -side * rng.next() * 9 + (rng.next() - 0.5) * 18, vy: rng.next() * 18, vz: 10 + rng.next() * 26, life: 1.3, size: 0.15 + rng.next() ** 2 * 0.75, spin: 4 + rng.next() * 9 });
+    if (rock) for (let i = 0; i < 26; i++) this.bits.add({ x: x + side * 4 + (rng.next() - 0.5) * 4, y: y + (rng.next() - 0.3) * 4, z: -2 + rng.next() * 3, vx: -side * rng.next() * 9 + (rng.next() - 0.5) * 18, vy: rng.next() * 18, vz: 10 + rng.next() * 26, life: 1.3, size: 0.15 + rng.next() ** 2 * 0.75, spin: 4 + rng.next() * 9 });
     for (let i = 0; i < 9; i++) this.clouds.add(x + side * 4 + (rng.next() - 0.5) * 5, y + (rng.next() - 0.4) * 5, -1 + rng.next() * 3, [(rng.next() - 0.5) * 16, 4 + rng.next() * 8, 8], 3 + rng.next() * 3, 0.9, rock ? [tone.x * 1.7, tone.y * 1.8, tone.z * 1.9, 0.8] : [0.07, 0.065, 0.06, 0.85], 0.25);
     if (!rock) this.burst(x + (rng.next() - 0.5) * 5, y + 1, 0, 1);
     for (let i = 0; i < 16; i++) this.drops.add({ x: x + side * 4, y, z: 1, vx: (rng.next() - 0.5) * 30, vy: (rng.next() - 0.2) * 20, vz: 20 * rng.next(), life: 0.5 + rng.next() * 0.4, size: 1 });
@@ -610,14 +616,11 @@ export class Ferry {
     this.plumb.visible = hover; if (hover) { this.plumb.position.set(x, 0.3, TAIL + 0.6); this.plumb.scale.y = Math.max(0.1, y - 1.6); this.plumbInk.value.copy(ink.value).multiplyScalar(0.55); }
   }
 
-  /** Out of the door, down, and off to their friends. Those who fall do none of that. */
+  /** Out of the door, down, and off to their friends. */
   private jumpers(run: FerryRun, t: number, step: number, x: number, y: number): void {
     const out = run.jumps.slice(-TROOPERS); this.troopers.forEach((p) => (p.body.visible = false));
     out.forEach((j: Jump) => {
       const p = this.troopers[j.who], since = t - j.at, b = p.body; if (since < 0) return;
-      if (j.fell) { // back and down, with the land going by under him
-        if (since > 1.6) return; b.visible = true; const k = j.seat % 2 ? 1 : -1; b.position.set(j.x + k * since * 5, j.y + run.height(j.at - run.since) - 0.6 + since * 4 - since * since * 11, TAIL - 1 + since * 13); b.rotation.set(since * 5, since * 3, since * 4 * k); p.flail(t); return;
-      }
       const gone = run.far - (this.stopAt[j.stop] ?? run.far), z0 = TAIL + 0.6 + gone; if (z0 > 34) return; b.visible = true; b.rotation.set(0, 0, 0);
       const lane = ((j.seat % 3) - 1) * 0.55, walk = -0.42, from = j.y + HINGE[1] - RAMP_LONG * Math.sin(0.3) + 0.12;
       if (since < 0.3) { const k = since / 0.3; b.position.set(x + lane * 0.8, y + HINGE[1] - RAMP_LONG * Math.sin(0.3) * k + 0.1, HINGE[2] + 0.6 + (TAIL - HINGE[2] - 0.6) * k); b.rotation.y = Math.PI; p.sprint(since * 16 + 1); return; }
