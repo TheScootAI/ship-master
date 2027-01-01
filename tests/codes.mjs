@@ -27,8 +27,7 @@ await page.addInitScript((owned) => {
   for (const name of ['createRenderPipeline', 'createRenderPipelineAsync']) { const was = d[name]; d[name] = function (...a) { n.pipelines++; return was.apply(this, a); }; }
   for (const [o, name] of [...['submit', 'writeBuffer', 'writeTexture', 'copyExternalImageToTexture'].map((k) => [GPUQueue.prototype, k]), ...['createCommandEncoder', 'createBuffer'].map((k) => [d, k]), [GPUCanvasContext.prototype, 'getCurrentTexture']]) { const was = o[name]; o[name] = function (...a) { const from = performance.now(); try { return was.apply(this, a); } finally { n.chip += performance.now() - from; } }; }
   for (const p of [GPURenderPassEncoder.prototype, GPURenderBundleEncoder.prototype]) for (const name of ['draw', 'drawIndexed']) p[name] = () => {}; // nothing is really drawn
-  const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'sew', 'spear', 'pump', 'bell', 'feed', 'seek', 'zero', 'stow', 'frank', 'ferry', 'lift'];
-  window.jobOf = (g) => { for (const k of jobs) if (g?.[k]) return g[k]; return null; };
+  window.jobOf = (g) => g?.job ?? null;
   window.rows = [];
   let last = 0;
   const raf = window.requestAnimationFrame.bind(window);

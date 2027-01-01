@@ -28,29 +28,30 @@ export class Bits {
   private list: Bit[] = [];
   private next = 0;
   private o = new T.Object3D();
+  private idle = false;
   constructor(g: T.BufferGeometry, m: T.Material, private count: number, private shape: (o: T.Object3D, b: Bit) => void) {
     this.mesh = new T.InstancedMesh(g, m, count);
     this.mesh.frustumCulled = false;
     this.clear();
   }
-  add(b: Partial<Bit>): void { this.list[this.next] = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, size: 1, spin: 0, ...b }; this.next = (this.next + 1) % this.count; }
-  clear(): void { this.list = []; this.next = 0; this.update(0, 0); }
+  add(b: Partial<Bit>): void { this.list[this.next] = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, size: 1, spin: 0, ...b }; this.next = (this.next + 1) % this.count; this.idle = false; }
+  clear(): void { this.list = []; this.next = 0; this.idle = false; this.update(0, 0); }
+  /** Only what is in the air goes to the graphics chip, and nothing at all while there is none. One always stays, as small as a point, so that its shaders are ready. */
   update(dt: number, fall: number, floor = -Infinity): void {
-    const { o } = this;
-    for (let i = 0; i < this.count; i++) {
-      const b = this.list[i];
-      if (b) {
-        b.age += dt;
-        if (b.age > 0) {
-          b.vy -= fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-          if (b.y < floor) { b.y = floor; b.vy = Math.abs(b.vy) * 0.32; b.vx *= 0.55; b.vz *= 0.55; b.spin *= 0.4; if (b.vy < 0.5) b.vy = b.vx = b.vz = b.spin = 0; }
-        }
+    if (this.idle) return;
+    const { o, mesh } = this; let n = 0, waits = false;
+    for (const b of this.list) {
+      b.age += dt;
+      if (b.age > 0) {
+        b.vy -= fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+        if (b.y < floor) { b.y = floor; b.vy = Math.abs(b.vy) * 0.32; b.vx *= 0.55; b.vz *= 0.55; b.spin *= 0.4; if (b.vy < 0.5) b.vy = b.vx = b.vz = b.spin = 0; }
       }
-      if (!b || b.age < 0 || b.age >= b.life) o.scale.setScalar(0); else { o.position.set(b.x, b.y, b.z); o.scale.setScalar(b.size); this.shape(o, b); }
-      o.updateMatrix();
-      this.mesh.setMatrixAt(i, o.matrix);
+      if (b.age < 0) { waits = true; continue; }
+      if (b.age >= b.life) continue;
+      o.position.set(b.x, b.y, b.z); o.scale.setScalar(b.size); this.shape(o, b); o.updateMatrix(); mesh.setMatrixAt(n++, o.matrix);
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    if (!n) { o.scale.setScalar(0); o.updateMatrix(); mesh.setMatrixAt(0, o.matrix); this.idle = !waits; }
+    mesh.count = Math.max(1, n); mesh.instanceMatrix.needsUpdate = true;
   }
 }
 

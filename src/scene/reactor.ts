@@ -283,7 +283,7 @@ export class Reactor {
     this.update(run, 0, true);
     const a = new T.Vector3(-1, 0, 1), b = new T.Vector3(1, 1, 1);
     for (const s of [...this.arcs, ...this.feelers, ...this.strokes]) s.strike(a, b, run.time, 9);
-    this.shock.visible = this.target.visible = true; for (const r of this.set!.rods) r.mark.visible = true; for (const r of this.set!.rings) for (const g of r.gates) g.visible = true;
+    this.shock.visible = this.target.visible = true; for (const r of this.set!.rods) r.mark.visible = r.beam.visible = true; for (const r of this.set!.rings) { r.way.visible = r.vane.visible = true; for (const g of r.gates) g.visible = true; }
     this.scatter(a, 3, 1); this.sparks.update(0.01, 0);
   }
 }

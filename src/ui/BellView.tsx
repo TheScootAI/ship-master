@@ -105,7 +105,7 @@ export function BellView({ game, room, paused, onPause }: Props) {
   };
   const lift = (e: PointerEvent) => { // a tap puts it on as well, and one that is let go on the way goes back into the barrel
     const f = finger.current; if (f?.id !== e.pointerId) return;
-    finger.current = null;
+    finger.current = null; if (game.bell?.phase !== 'fit') { room.carry = null; return; } // the clock can run out while it is in the hand
     if (e.type === 'pointerup' && (!f.far || room.atHammer(e.clientX, e.clientY, 90))) game.bell?.fit(); else room.carry = null;
   };
 

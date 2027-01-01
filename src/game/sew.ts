@@ -158,7 +158,8 @@ export class SewRun {
   get ended(): boolean { return this.time >= this.salutedAt + TOLD; }
   get over(): boolean { return this.time >= this.salutedAt + OVER; }
   /** How straight it is so far, 0 to 1: every stitch counts. */
-  get straight(): number { return this.stitches.length ? this.stitches.reduce((n, q) => n + worth(q.off), 0) / this.stitches.length : 1; }
+  get straight(): number { return this.stitches.length ? this.worths / this.stitches.length : 1; }
+  private worths = 0;
   /** How far everything is, 0 to 1. */
   get share(): number { const all = PIECES.reduce((n, _, i) => n + lengthOf(i), 0); let far = 0; for (let i = 0; i < this.each.length; i++) far += lengthOf(i); return Math.min(1, (far + (this.each.length < PIECES.length ? this.s * +(this.phase !== 'swap') : 0)) / all); }
   /** How far ahead of the needle the next pin is that is still in, or nothing. */
@@ -238,7 +239,7 @@ export class SewRun {
     this.next -= Math.hypot(at.x - x, at.y - y) * zoom; // nothing at the edge, where it gets no further
     if (this.next <= 0 && gone > 0 && this.stitches.length < STITCHES) {
       const last = this.stitches.at(-1);
-      this.stitches.push({ x: at.x, y: at.y, a: last?.seam === seam ? Math.atan2(at.y - last.y, at.x - last.x) : at.a, off: this.off, seam });
+      this.stitches.push({ x: at.x, y: at.y, a: last?.seam === seam ? Math.atan2(at.y - last.y, at.x - last.x) : at.a, off: this.off, seam }); this.worths += worth(this.off);
       this.sum += worth(this.off); this.count++; this.next += STITCH; this.events.push('sew-stitch');
     }
     const wild = Math.abs(this.off) > 0.055; if (wild && !this.wild) this.events.push('sew-wild'); this.wild = wild || (this.wild && Math.abs(this.off) > NEAT);

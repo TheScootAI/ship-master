@@ -11,7 +11,7 @@ const FINE = 4; // how many times each side of a triangle is cut, so that the ou
  * whichever corner a dot is closest to is its cell, and it is on an edge where two are equally close.
  */
 function comb(detail: number): T.BufferGeometry {
-  const from = new T.IcosahedronGeometry(1, detail).toNonIndexed().attributes.position, pos: number[] = [], near: number[] = [], ids: number[] = [];
+  const from = new T.IcosahedronGeometry(1, detail).attributes.position, pos: number[] = [], near: number[] = [], ids: number[] = [];
   const v = [0, 1, 2].map(() => new T.Vector3()), p = new T.Vector3(), id = (q: T.Vector3) => { const n = Math.sin(Math.round(q.x * 997) * 12.9898 + Math.round(q.y * 997) * 78.233 + Math.round(q.z * 997) * 37.719) * 43758.5453; return n - Math.floor(n); };
   for (let i = 0; i < from.count; i += 3) {
     v.forEach((q, k) => q.fromBufferAttribute(from, i + k));

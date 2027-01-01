@@ -19,7 +19,7 @@ export const post = (steps: [number, number][], sides = 36) => flat(new T.LatheG
 export const knob = (steps: [number, number][], x = 0, y = 0, sides = 30) => post(steps, sides).rotateX(Math.PI / 2).translate(x, y, 0);
 export function mesh(g: T.BufferGeometry | T.BufferGeometry[], m: T.Material, to: T.Object3D): T.Mesh {
   const o = new T.Mesh(Array.isArray(g) ? mergeGeometries(g)! : g, m);
-  o.castShadow = o.receiveShadow = true;
+  o.receiveShadow = true; o.castShadow = !/^MeshBasic/.test(m.type); // a lamp throws light, not a shadow
   to.add(o);
   return o;
 }
