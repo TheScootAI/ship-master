@@ -1,7 +1,7 @@
 import { BELL, SHARED, UNTIMED, type DifficultyId } from './config';
 import { Rng } from './rng';
 
-export type BellEvent = 'bell-tap' | 'bell-charged' | 'bell-swing' | 'bell-hit' | 'bell-foot' | 'bell-top' | 'bell-down' | 'barrel-comes' | 'barrel-here' | 'charge-grabbed' | 'charge-on' | 'bell-bang' | 'bell-duck' | 'bell-pod' | 'charge-in' | 'hammer-in' | 'bell-last' | 'bell-late' | 'bell-shut' | 'hammer-away' | 'bell-told';
+export type BellEvent = 'bell-tap' | 'bell-charged' | 'bell-swing' | 'bell-hit' | 'bell-foot' | 'bell-top' | 'bell-down' | 'barrel-comes' | 'barrel-here' | 'charge-grabbed' | 'charge-on' | 'bell-bang' | 'bell-flush' | 'bell-duck' | 'bell-pod' | 'charge-in' | 'hammer-in' | 'bell-last' | 'bell-late' | 'bell-shut' | 'hammer-away' | 'bell-told';
 /** Tapping up strength, waiting for the green, the swing and what comes of it, a barrel on its way, a charge to put on, and packing. */
 export type BellPhase = 'charge' | 'aim' | 'swing' | 'barrel' | 'fit' | 'pack' | 'done';
 export interface Swing { at: number; /** 0 to 1: how close to the middle of the green. */ good: number; clean: boolean; /** Of the way up to the bell. */ height: number }
@@ -18,7 +18,7 @@ export const CHARGES = 10, HAMMER = CHARGES;
 /** Seconds: from the start of a swing to the pad, how long he needs afterwards, the walk with the barrel, and the last bit onto the hammer or into the pod. */
 export const HIT = 0.3, WAITS = 0.45, WALKS = 2.7, FLIES = 0.34;
 /** After the charge has gone off: at the bell, through the ceiling, what falls out of there, and time to pack. */
-export const RINGS = 0.1, DUCK = 1.7, BLAST = 4.3;
+export const RINGS = 0.1, FLUSH = 0.8, DUCK = 1.7, BLAST = 4.3;
 /** The camera goes to the pod and it opens; and at the end it shuts, leaves, the words come up, and it is over. */
 export const UNLOCKS = 1.2, SHUTS = 0.55, LEAVES = 1.25, TOLD = 1.8, OVER = 4.4;
 const DEAF = 0.3, CALM = 0.2, AGAIN = 0.95; // who is still tapping when the needle starts does not swing: seconds at first, since the last tap, and at most
@@ -150,6 +150,7 @@ export class BellRun {
     const s = this.swing!, hit = s.at + HIT;
     if (this.loaded) {
       if (passed(hit)) { this.bangAt = this.time; this.events.push('bell-bang'); }
+      if (passed(hit + FLUSH)) this.events.push('bell-flush');
       if (passed(hit + DUCK)) this.events.push('bell-duck');
       if (passed(hit + BLAST)) this.go('pack');
       return;
