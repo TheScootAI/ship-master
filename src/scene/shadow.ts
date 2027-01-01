@@ -41,9 +41,9 @@ function chest(b: Batch, pack: boolean): void {
   for (const y of [0.135, 0.205, 0.275, 0.342]) { const [x, , z] = TORSO.point(y, 0.03, 0.021); b.add(bind, TORSO.plate(y - 0.009, y + 0.009, -0.24, 0.24, 0.0135, { n: 1, m: 6, soft: 0.002 })); clip(b, (g) => place(g, x, y, z)); }
   for (const s of [-1, 1]) { pocket(b, 0.292, s * 0.6, 0.066, 0.088); pocket(b, 0.172, s * 0.46, 0.056, 0.088); pocket(b, 0.172, s * 0.92, 0.056, 0.088); pocket(b, 0.165, s * 1.4, 0.05, 0.07); }
   if (pack) { b.add(vest, place(box(0.25, 0.25, 0.08, 0.024), 0, 0.26, -0.188)); b.add(pouch, place(box(0.17, 0.11, 0.036, 0.012), 0, 0.22, -0.232)); b.add(bind, ...[-0.06, 0.06].map((x) => place(box(0.018, 0.252, 0.086, 0.003), x, 0.26, -0.189))); }
-  // The big clips on the shoulder straps, over the cape, and the ring each one ends in.
+  // The big clips on the shoulder straps, and the ring each one ends in.
   for (const s of [-1, 1]) {
-    const [x, y, z] = TORSO.point(0.408, s * 0.68, 0.06), at = (g: T.BufferGeometry, dx: number, dy: number, dz: number) => place(g.translate(dx, dy, dz), x, y, z, -0.62, s * 0.42);
+    const [x, y, z] = TORSO.point(0.408, s * 0.68, 0.036), at = (g: T.BufferGeometry, dx: number, dy: number, dz: number) => place(g.translate(dx, dy, dz), x, y, z, -0.62, s * 0.42);
     b.add(steel, at(box(0.054, 0.088, 0.024, 0.007), 0, 0.004, 0)); b.add(bind, at(box(0.034, 0.064, 0.006, 0.003), 0, 0.006, 0.0115)); b.add(silver, at(box(0.05, 0.007, 0.01, 0.003), 0, -0.052, 0.004), ...[-1, 1].map((q) => at(box(0.007, 0.026, 0.01, 0.003), q * 0.022, -0.042, 0.004))); b.add(bind, TORSO.plate(0.335, 0.376, ...flank(s, 0.52, 0.68), 0.03, { n: 3, m: 2, soft: 0.003 }));
   }
 }

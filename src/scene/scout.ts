@@ -43,7 +43,7 @@ function chest(b: Batch, pack: boolean): void {
     b.add(black, ...[0, 1, 2, 3].map((i) => TORSO.plate(0.165 + i * 0.036, 0.192 + i * 0.036, 0.94, 1.5, 0.0265, { n: 1, m: 5, soft: 0.003 })));
   }
   if (pack) { b.add(black, place(box(0.26, 0.26, 0.08, 0.024), 0, 0.27, -0.19)); b.add(canvas, place(box(0.18, 0.12, 0.034, 0.012), 0, 0.23, -0.236)); b.add(yellow, place(box(0.05, 0.012, 0.004, 0.001), 0.05, 0.265, -0.254)); }
-  b.add(steel, ...pair((s) => { const [x, y, z] = TORSO.point(0.412, s * 0.8, 0.044); return [place(box(0.044, 0.036, 0.024, 0.007), x, y, z, -0.6, s * 0.5)]; })); // hold the cape
+  b.add(steel, ...pair((s) => { const [x, y, z] = TORSO.point(0.412, s * 0.8, 0.032); return [place(box(0.044, 0.036, 0.024, 0.007), x, y, z, -0.6, s * 0.5)]; })); // hold the cape
 }
 /** Black padding with two straps around it. The left one also carries a flat thing in steel and yellow that sticks up. */
 function pad(b: Batch, s: number): void {

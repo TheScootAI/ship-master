@@ -69,6 +69,8 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026: Orbital Airburst: "the last set of arrows stop right after passing the hit spot.  They should continue off the screen like the others". So every arrow nobody hits falls on until it is off the screen (`arrowAt` in `src/ui/beats.tsx`), and none comes in once the strike is over.
 - Dec 31, 2026: the shop: "Have this screen default to have the first strategem you have not purchased be on the top row." So it opens there every time, whatever you looked at before; only after "Try it" is it where you left it.
 - Jan 1, 2027: the rack of stratagems: "Make scrolling the list of stratagems have more momentum to “flick” it to get to the other end faster." So the rack has no `scroll-snap-type`, which makes an iPhone brake hard: it rolls out freely and centers a tile after it stops (`settle` in `src/ui/Rack.tsx`).
+- Dec 31, 2026: the divers, with the cloth around UncleBob's neck circled: "Don't show the capes on the front of them." So every cape is only on the back and the shoulders (`cowl` in `src/scene/forms.ts`), and in front you see the armor.
+- Jan 1, 2027: Eagle Strafing Run: "Make eagle strafing run turn less sensative when firing." So the stick turns her half as much once the gun goes, and she stops when the thumb does (`STEADY`, `PROMPT` in `src/game/strafe.ts`), and the kick is a fifth softer.
 
 ## Commands
 
