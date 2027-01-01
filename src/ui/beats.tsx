@@ -41,18 +41,29 @@ export function laneAt(box: HTMLElement, x: number): number {
   return Math.max(0, Math.min(3, Math.floor(((x - b.left) / b.width) * 4)));
 }
 
+/**
+ * How far down the screen an arrow is, or null when it is not there. One that is
+ * hit stays on its pad; any other falls on until it is below `low`, the end of
+ * the strike included, and none comes in after that end.
+ */
+export function arrowAt(run: BeatRun, n: Note, from: number, line: number, low: number): number | null {
+  const { time, rules } = run, left = n.at - time;
+  if (left >= rules.fall || n.at - rules.fall > run.doneAt) return null;
+  if (n.judged && n.judged !== 'miss') return time - n.judgedAt < FADE ? line : null;
+  const y = from + (line - from) * (1 - left / rules.fall);
+  return y < low ? y : null;
+}
+
 export function drawLanes(run: BeatRun, box: HTMLElement, from: number): void {
-  const { time, rules, call: last } = run, pads = child(box, 'pads'), notes = child(box, 'notes'), pad = pads.getBoundingClientRect(), line = pad.top + pad.height / 2;
+  const { time, rules, call: last } = run, pads = child(box, 'pads'), notes = child(box, 'notes'), pad = pads.getBoundingClientRect(), line = pad.top + pad.height / 2, low = box.clientHeight + 40;
   run.notes.forEach((n, i) => {
     const el = notes.children[i] as HTMLElement | undefined;
     if (!el) return;
-    const left = n.at - time, since = time - n.judgedAt, hit = n.judged && n.judged !== 'miss';
-    const seen = left < rules.fall && (!n.judged || since < FADE);
-    el.style.display = seen ? '' : 'none';
-    if (!seen) return;
-    const y = hit ? line : Math.min(line + 26, from + (line - from) * (1 - left / rules.fall));
+    const y = arrowAt(run, n, from, line, low), since = time - n.judgedAt, hit = n.judged && n.judged !== 'miss';
+    el.style.display = y === null ? 'none' : '';
+    if (y === null) return;
     el.style.transform = `translate(0, ${y}px) translate(0, -50%) scale(${hit ? 1 + since * 4 : 1})`;
-    el.style.opacity = String(n.judged ? 1 - since / FADE : Math.min(1, (rules.fall - left) * 5));
+    el.style.opacity = String(hit ? 1 - since / FADE : Math.min(1, (rules.fall - n.at + time) * 5));
     el.classList.toggle('hit', !!hit);
     el.classList.toggle('missed', n.judged === 'miss');
   });

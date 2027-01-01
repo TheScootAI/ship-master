@@ -6,6 +6,7 @@ import { LaserRun } from '../src/game/laser';
 import { FALL as SHELL_FALL, PrecisionRun, hitReach } from '../src/game/precision';
 import { RailRun, sizeOf } from '../src/game/rail';
 import { RhythmRun } from '../src/game/rhythm';
+import { arrowAt } from '../src/ui/beats';
 import { NapalmRun } from '../src/game/napalm';
 import { LightSalvoRun, SalvoRun } from '../src/game/salvo';
 import { FALL, EagleRun } from '../src/game/eagle';
@@ -208,6 +209,26 @@ describe('the airburst', () => {
   it('a tap on the beat bursts a bigger shell than one that is only close', () => {
     const size = (off: number) => { const run = new RhythmRun('recruit', 4, 'Almo'); play(run, drum(off)); return run.bursts[0].radius; };
     expect(size(0)).toBeGreaterThan(size(0.13));
+  });
+});
+
+describe('the falling arrows', () => {
+  it.each(LEVELS)('%s: every arrow nobody hits falls off the screen, the last ones too', (level) => {
+    let early = 0;
+    for (const taps of [true, false]) for (let seed = 1; seed <= 15; seed++) {
+      const run = new RhythmRun(level, seed, 'Almo'), at = new Map<object, number>(), FROM = 90, LINE = 640, LOW = 803;
+      play(run, (r) => {
+        for (const n of r.notes) {
+          const y = arrowAt(r, n, FROM, LINE, LOW), was = at.get(n);
+          if (y === null) { if (was !== undefined) { if (!n.judged || n.judged === 'miss') expect(was).toBeGreaterThan(LOW - 12); at.delete(n); } continue; }
+          if (!n.judged || n.judged === 'miss') { if (was !== undefined) expect(y).toBeGreaterThan(was); at.set(n, y); } else at.delete(n);
+          if (taps && !n.judged && r.time >= n.at && r.time < r.doneAt) r.tap(n.lane);
+        }
+      });
+      if (taps && run.notes.some((n) => !n.judged)) early++;
+      expect(at.size).toBe(0); // nothing is left hanging when the picture goes
+    }
+    expect(early).toBeGreaterThan(0); // the area was clear before the tune was over, which is when they used to stop
   });
 });
 
