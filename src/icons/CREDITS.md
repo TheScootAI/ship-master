@@ -28,6 +28,8 @@ The guns of the E/MG-101, the E/GL-21 and the E/AT-12 (`src/scene/emplacement.ts
 
 `cremator.svg` is the wiki's own icon. The backpack (`src/scene/pumproom.ts`) and General Brasch (`src/scene/brasch.ts`) are our own models, shaped after the pictures of the [B/FLAM-80 Cremator](https://helldivers.wiki.gg/wiki/B/FLAM-80_Cremator) and of his poster on the Helldivers Wiki. Their design is by Arrowhead Game Studios.
 
+`ballistic-shield.svg` and `directional-shield.svg` are the wiki's own icons. The shields themselves (`src/scene/shields.ts`) are our own models, shaped after the pictures of the [SH-20 Ballistic Shield Backpack](https://helldivers.wiki.gg/wiki/SH-20_Ballistic_Shield_Backpack) and the [SH-51 Directional Shield](https://helldivers.wiki.gg/wiki/SH-51_Directional_Shield) on the Helldivers Wiki. Their design is by Arrowhead Game Studios.
+
 `breachinghammer.svg` is the wiki's own icon. The hammer and its charges (`src/scene/midway.ts`) are our own models, shaped after the pictures of the [CQC-20 Breaching Hammer](https://helldivers.wiki.gg/wiki/CQC-20_Breaching_Hammer) on the Helldivers Wiki. Their design is by Arrowhead Game Studios.
 
 `airburst-rocket-launcher.svg` is the wiki's own icon, traced by Dogo314. The missiles (`src/scene/rocketroom.ts`) are our own models, shaped after the pictures of the [RL-77 Airburst Rocket Launcher on the Helldivers Wiki](https://helldivers.wiki.gg/wiki/RL-77_Airburst_Rocket_Launcher). Their design is by Arrowhead Game Studios. How the grenades get in is our own idea.

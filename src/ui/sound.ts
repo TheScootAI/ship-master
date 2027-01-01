@@ -1187,6 +1187,25 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'flag-ready': return [659, 880].forEach((f, i) => tone(f, f, i * 0.12, 0.22, 'triangle', 0.14));
     case 'sew-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'flag-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'parry-warn': { const f = [620, 980, 430, 300][step]; return [0, 0.11, 0.22].forEach((t, i) => tone(f, f * 1.03, t, i === 2 ? 0.2 : 0.07, step === 1 ? 'sine' : 'square', 0.07)); } // each of them has a voice of its own
+    case 'parry-fire':
+      if (step === 0) { for (let i = 0; i < 13; i++) { const t = i * 0.068; rush(3400, 260, t, 0.06, 0.55); tone(210, 70, t, 0.05, 'square', 0.16); if (i % 2) clang(900 + 140 * (i % 5), t + 0.02, 0.045); } return; }
+      if (step === 1) { rush(5200, 3000, 0, 1.1, 0.2); tone(840, 800, 0, 1.1, 'sawtooth', 0.09); return tone(105, 98, 0, 1.1, 'sawtooth', 0.16); }
+      if (step === 2) { rush(900, 420, 0, 1.25, 1); return rush(240, 120, 0, 1.3, 0.8); }
+      return;
+    case 'parry-thump': rush(2400, 60, 0, 0.3, 1.1); tone(120, 38, 0, 0.26, 'square', 0.4); return clang(260, 0.05, 0.2);
+    case 'parry-ow': tone(620, 190, 0, 0.22, 'sawtooth', 0.12); return rush(700, 120, 0, 0.16, 0.6);
+    case 'parry-held': return [660, 880].forEach((f, i) => tone(f, f, i * 0.07, 0.14, 'triangle', 0.12));
+    case 'parry-sheet': rush(900, 3200, 0, 0.5, 0.35); return rush(400, 180, 0.45, 0.4, 0.3);
+    case 'parry-lock': tone(70, 190, 0, 0.9, 'sawtooth', 0.1); return [0.5, 0.66, 0.82, 0.96, 1.08, 1.18, 1.26, 1.33, 1.4].forEach((t) => tone(1180, 1180, t, 0.05, 'square', 0.07));
+    case 'parry-rocket': return rush(500, 5200, 0, 0.4, 1.2);
+    case 'parry-boom': rush(3600, 40, 0, 1.7, 1.7); tone(95, 22, 0, 1.3, 'square', 0.55); rush(900, 120, 0.15, 1.5, 0.8); return [1, 1.52, 2.4].forEach((k) => tone(330 * k, 322 * k, 0.05, 1.5 / k, 'sine', 0.1 / k));
+    case 'parry-crash': rush(1800, 90, 0, 0.35, 1); clang(140, 0.02, 0.35); [0.25, 0.42, 0.55, 0.7, 0.95].forEach((t, i) => clang(420 + 130 * (i % 3), t, 0.1)); return tone(520, 560, 1.15, 0.2, 'sine', 0.05);
+    case 'parry-picked': return clang(330, 0, 0.14);
+    case 'parry-in': return clang(210, 0, 0.24);
+    case 'parry-shut': rush(1200, 300, 0, 0.3, 0.4); return clang(160, 0.2, 0.24);
+    case 'parry-away': tone(90, 30, 0, 0.9, 'sawtooth', 0.22); return rush(300, 2400, 0, 0.9, 0.9);
+    case 'parry-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'bell-tap': { const f = 170 + step * 26; rush(500 + step * 90, 200, 0, 0.05, 0.2); return tone(f, f * 1.25, 0, 0.07, 'square', 0.06); } // the stronger, the higher
     case 'bell-charged': return [0, 0.07].forEach((t, i) => tone(523 + i * 261, 523 + i * 261, t, 0.16, 'triangle', 0.14));
     case 'bell-swing': return rush(300, 1900, 0.08, 0.24, 0.6);

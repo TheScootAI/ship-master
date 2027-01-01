@@ -344,6 +344,13 @@ export class Person {
     this.chest.rotation.set(0.08 * up - 0.62 * lean, 0, j * 2);
     this.head.rotation.set(0.05 + 0.3 * lean, 0, 0);
   }
+  /** Behind a shield, which both hands hold where `clasp` puts them. `brace` 0 to 1 is how far down and into it they lean, and `shake` how much of that is nerves. */
+  guard(brace: number, shake: number, t: number): void {
+    const j = shake * 0.012 * Math.sin(t * 61);
+    this.squat(0.06 + 0.14 * brace, 0.2); this.hips.position.x += j; this.hips.position.z -= 0.05 * brace;
+    this.legs.forEach((l, i) => { const s = i ? -1 : 1; l.top.rotation.x += s * (0.16 + 0.12 * brace); l.foot.rotation.x -= s * (0.16 + 0.12 * brace); });
+    this.chest.rotation.set(-0.1 - 0.16 * brace, 0, j * 2); this.head.rotation.set(0.08 + 0.1 * brace, 0, 0);
+  }
   /** Where a hand is in the world, 0 the left one. The body has to be in its place. */
   hand(i: number, out = new T.Vector3()): T.Vector3 { const { low } = this.arms[i]; low.updateWorldMatrix(true, false); return low.localToWorld(out.set(0, -0.3, -0.01)); }
 
