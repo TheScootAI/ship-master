@@ -96,8 +96,8 @@ function trooper(coat: T.Material): Person {
   return p;
 }
 
-/** How many times as big a red circle is at first. */
-const RING = 2.5;
+/** How big a red circle is at first and at the end, in meters. Small, so that it warns without covering the view. */
+const RING = { from: 2.8, to: 0.7 };
 
 /** Those who only work in the hangar: a mechanic with a wrench, a cleaner with a mop, and the cook. Nobody of them has a helmet or a gun. Two would love to be soldiers: olive overalls, a broom for a rifle and a cooking pot for a helmet. */
 const tools: T.BufferGeometry[] = [];
@@ -413,10 +413,10 @@ export class Ferry {
   /** Where a shell will go off, and a line from the ramp to the ground. */
   private buildMarks(): void {
     for (let i = 0; i < 5; i++) {
-      // One circle that gets smaller as the shell comes near: at the end it is as big as the bang. The cross marks the middle.
-      const k = uniform(0), much = uniform(0), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false }), p = uv().sub(0.5).mul(2 * RING), r = p.length(), size = mix(float(RING - 0.15), float(1), k), q = p.abs();
-      const ring = smoothstep(0.1, 0.045, r.sub(size).abs()), cross = smoothstep(0.05, 0.025, q.x.min(q.y)).mul(smoothstep(0.34, 0.3, q.x.max(q.y)));
-      m.colorNode = vec3(3.2, 0.13, 0.05); m.opacityNode = ring.add(cross).add(smoothstep(size, size.sub(0.04), r).mul(k.mul(0.16).add(0.03))).min(1).mul(much);
+      // One circle that gets smaller as the shell comes near: at the end it is only a dot, and the Pelican must not be there.
+      const k = uniform(0), much = uniform(0), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false }), p = uv().sub(0.5).mul(2 * (RING.from + 0.3)), r = p.length(), size = mix(float(RING.from), float(RING.to), k);
+      const ring = smoothstep(0.17, 0.08, r.sub(size).abs());
+      m.colorNode = vec3(3.2, 0.13, 0.05); m.opacityNode = ring.mul(much);
       const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), m); mesh.renderOrder = 20; mesh.visible = false; this.outside.add(mesh); this.aims.push({ mesh, k, much });
     }
     const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }); m.colorNode = vec3(this.plumbInk).mul(float(1).sub(uv().x.sub(0.5).abs().mul(2)).pow(2)).mul(uv().y.mul(0.6).add(0.4)); this.plumb = new T.Mesh(new T.PlaneGeometry(0.5, 1).translate(0, 0.5, 0), m); this.plumb.renderOrder = 7; this.outside.add(this.plumb);
@@ -589,10 +589,10 @@ export class Ferry {
       // They turn after the Pelican, and the barrels jump back with every shot.
       d.copy(ship); m.o.worldToLocal(d); d.y -= 10.5; m.head.rotation.y = Math.atan2(d.x, d.z); m.barrels.rotation.x = -Math.max(0.12, Math.min(1.25, Math.atan2(d.y, Math.hypot(d.x, d.z)))); const back = 0.9 * Math.exp(-Math.max(0, t - m.shotAt) * 9); m.barrels.position.set(0, 2.2, -back);
     });
-    this.aims.forEach((a, i) => { const f = run.flak.filter((q) => q.at > t)[i]; a.mesh.visible = !!f; if (!f) return; const k = Math.max(0, Math.min(1, (t - f.from) / (f.at - f.from))); a.mesh.position.copy(this.inWorld(f.x, f.y, -2)); a.mesh.quaternion.copy(this.camera.quaternion); a.mesh.scale.setScalar(run.rules.blast * 2 * RING); a.k.value = k; a.much.value = smooth(0, 0.12, k) * (k > 0.75 ? 0.7 + 0.3 * Math.sin(t * 60) : 0.8); });
+    this.aims.forEach((a, i) => { const f = run.flak.filter((q) => q.at > t)[i]; a.mesh.visible = !!f; if (!f) return; const k = Math.max(0, Math.min(1, (t - f.from) / (f.at - f.from))); a.mesh.position.copy(this.inWorld(f.x, f.y, -2)); a.mesh.quaternion.copy(this.camera.quaternion); a.mesh.scale.setScalar(2 * (RING.from + 0.3)); a.k.value = k; a.much.value = 0.85 * smooth(0, 0.12, k); });
     for (const f of run.flak) {
       if (!this.seen.has(f)) { this.seen.add(f); const mast = this.masts.filter((m) => m.o.position.z < -70).sort((a, b) => b.o.position.z - a.o.position.z)[0], time = f.at - t, then = new T.Matrix4().makeRotationX(run.tilt).setPosition(0, run.height(run.q + time), 0), to = new T.Vector3(f.x, f.y, -2).applyMatrix4(then), from = mast.barrels.localToWorld(new T.Vector3(0, 0, 9)); mast.shotAt = t; for (let i = 0; i < 5; i++) this.tracers.add({ x: from.x + (i % 2) * 0.8 - 0.4, y: from.y + (i % 3) * 0.4, z: from.z, vx: (to.x - from.x) / time, vy: (to.y - from.y) / time, vz: (to.z - from.z) / time, age: -i * 0.045, life: time, size: 1.7 }); this.clouds.add(from.x, from.y, from.z, [0, 0, 0], 11, 0.16, [9, 1.7, 0.7, 1]); }
-      if (f.at <= t && !this.seen.has(`${f.at}` as unknown as object)) { this.seen.add(`${f.at}` as unknown as object); const o = this.inWorld(f.x, f.y, -2); this.burst(o.x, o.y, o.z, 1.25); this.shake = Math.max(this.shake, 0.3); }
+      if (f.at <= t && !this.seen.has(`${f.at}` as unknown as object)) { this.seen.add(`${f.at}` as unknown as object); const o = this.inWorld(f.x, f.y, -2); this.burst(o.x, o.y, o.z, 0.8); this.shake = Math.max(this.shake, 0.2); }
     }
     // Everybody else with a gun, who can't aim.
     const busy = run.phase === 'fly' ? (run.flavors[run.leg] === 'flak' ? 1 : 0.4) : 0.3; if (run.phase === 'land' || step === 0 || (run.phase === 'fly' && run.q < run.dives)) return; // on the way up, and up there, it is quiet

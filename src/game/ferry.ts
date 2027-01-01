@@ -211,7 +211,7 @@ export class FerryRun {
     for (const r of this.rocks) if (passed(r.at)) { if (this.touches(r) && !this.shaken) { r.hit = true; this.bump(Math.sign(this.x - r.x) || 1); } else this.events.push('rock-past'); }
     for (const f of this.flak) {
       if (passed(f.from)) this.events.push('flak-lock');
-      if (passed(f.at)) { this.events.push('flak-burst'); if (Math.hypot((f.x - this.x) * 0.8, f.y - this.y) < rules.blast && !this.shaken) { f.hit = true; this.bump(Math.sign(this.x - f.x) || 1); } }
+      if (passed(f.at)) { this.events.push('flak-burst'); if (Math.hypot((f.x - this.x) * 0.8, (f.y - this.y) * 1.15) < rules.blast && !this.shaken) { f.hit = true; this.bump(Math.sign(this.x - f.x) || 1); } }
     }
     this.shoot(dt, passed);
     this.rocks = this.rocks.filter((r) => t < r.at + 1.2); this.flak = this.flak.filter((f) => t < f.at + 1.6);
