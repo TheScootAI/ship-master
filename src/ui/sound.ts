@@ -979,6 +979,9 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     // The long way to a pick-up. `step`: how many are in, or how many have jumped.
     case 'ferry-send': [0, 0.13, 0.26].forEach((t, i) => rush(420 - i * 40, 90, t, 0.07, 0.3)); return tone(330, 400, 0, 0.06, 'square', 0.07); // boots
     case 'ferry-wake': tone(300, 700, 0, 0.16, 'sine', 0.14); return rush(900, 240, 0.05, 0.12, 0.22);
+    case 'ferry-crew': return [0, 0.18].forEach((t) => tone(196, 175, t, 0.14, 'sawtooth', 0.13));
+    case 'gun-fires': return [0, 0.07, 0.14, 0.21, 0.28].forEach((t) => { rush(2400, 300, t, 0.06, 0.3); tone(150, 70, t, 0.05, 'square', 0.14); });
+    case 'foe-down': rush(3800, 60, 0, 0.7, 0.7); tone(110, 30, 0, 0.5, 'square', 0.26); return [784, 1175].forEach((f, i) => tone(f, f, 0.05 + i * 0.07, 0.14, 'triangle', 0.1));
     case 'ferry-aboard': { const f = 330 * 2 ** (step / 12); clang(230, 0, 0.09); return tone(f, f, 0, 0.12, 'triangle', 0.13); } // a step higher for everyone
     case 'ferry-full': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.22, 'triangle', 0.13)); return rush(200, 60, 0.35, 0.3, 0.4);
     case 'ferry-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));

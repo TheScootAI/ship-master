@@ -1,5 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
-import { ARRIVES, LISTENS, STOPS, TROOPERS, VALLEY, type FerryRun } from '../game/ferry';
+import { ARRIVES, CROWD, LISTENS, STOPS, TROOPERS, VALLEY, type FerryRun } from '../game/ferry';
 import type { Game } from '../game/game';
 import type { Ferry } from '../scene/ferry';
 import { showClock } from './clock';
@@ -8,18 +8,19 @@ import { pelican } from './sound';
 import { follow } from './touches';
 
 /** From one side of the valley to the other is this much of the width of the screen, for a thumb. */
-const SHORT = 0.72;
+const SHORT = 0.85;
 /** What to do right now, in a few words, and whether it is bad news. There is only ever one thing. */
 function job(run: FerryRun, flown: boolean): [string, boolean] {
   const { phase, leg, time: t, q } = run;
-  if (phase === 'board') return run.late ? ['Time is up!', true] : run.sent >= TROOPERS ? ['All aboard!', false] : run.troopers.some((p) => p.asleep) && run.sent >= TROOPERS - 3 ? ['One is asleep. Tap him awake!', false] : ['Tap the troopers to get them on board', false];
+  if (phase === 'board') return run.late ? ['Time is up!', true] : run.sent >= TROOPERS ? ['All aboard!', false] : run.troopers.some((p) => p.crew && t >= p.sentAt && t - p.sentAt < 1.4) ? ['He works here! Only soldiers!', true] : run.troopers.every((p) => p.crew || p.asleep || p.sentAt < Infinity) ? ['One is asleep. Tap him awake!', false] : ['Tap the 12 soldiers, not the crew', false];
   if (phase === 'shut') return ['', false];
   if (phase === 'land') return ['', false];
   if (phase === 'hover') return run.onSpot ? ['Hold it over the circle!', false] : ['Back over the circle!', true];
   if (t < run.hitAt + 1.2) return [run.inside && leg < STOPS ? 'Hit! One fell out!' : 'Hit!', true];
   if (run.arriving) return leg < STOPS ? ['Get ready to hold still', false] : ['There they are', false];
-  if (!flown) return ['Drag to fly. Dodge the rocks and shells!', false];
-  return [run.diving ? 'Going down!' : q < run.dives && leg ? 'Back up, over the clouds' : '', false];
+  if (!flown) return ['Drag to fly', false];
+  if (!leg && run.q < run.dives) return ['Fly at the gunships. Your gun fires by itself!', false];
+  return [run.diving ? (leg ? 'Going down!' : 'Stay out of the red circles!') : !leg && q > run.low && q < run.low + 3 ? 'Mind the rocks!' : q < run.dives && leg ? 'Back up, over the clouds' : '', false];
 }
 const TITLES = ['First drop', 'Second drop', 'Pick up the divers'];
 
@@ -58,7 +59,7 @@ export function FerryView({ game, room, paused, onPause }: Props) {
       const on = run.phase === 'fly' ? run.leg + Math.min(1, run.q / (run.long - ARRIVES / 2)) : run.phase === 'hover' ? run.leg + 1 : run.phase === 'land' ? 3 : 0;
       ship.current!.style.left = `${(on / 3) * 100}%`; [...stops.current!.children].forEach((s, i) => { s.classList.toggle('done', on > i + 1 || (run.phase === 'land' && i === 2)); s.classList.toggle('now', Math.min(2, Math.floor(on - (run.phase === 'hover' ? 0.5 : 0))) === i); });
       // A finger over the first one, until somebody has got the idea. And whoever is asleep.
-      const next = [8, 9, 10, 11].find((i) => run.troopers[i].sentAt === Infinity && !run.troopers[i].asleep), show = run.phase === 'board' && run.time > LISTENS && run.sent < 2 && next !== undefined;
+      const next = [...run.troopers.keys()].reverse().find((i) => run.troopers[i].sentAt === Infinity && !run.troopers[i].asleep && !run.troopers[i].crew), show = run.phase === 'board' && run.time > LISTENS && run.sent < 2 && next !== undefined;
       tap.current!.style.visibility = show ? 'visible' : 'hidden'; if (show) { const { x, y } = room.toHead(next); tap.current!.style.transform = `translate(${x}px, ${y}px)`; }
       run.troopers.forEach((w, i) => { const z = snores.current[i]; if (!z) return; const on = run.phase === 'board' && w.asleep; z.style.visibility = on ? 'visible' : 'hidden'; if (on) { const { x, y } = room.toHead(i); z.style.transform = `translate(${x}px, ${y}px)`; } });
       thumb.current!.style.visibility = run.phase === 'fly' && !run.leg && run.q > 0.3 && run.q < 6 && flown.current < 0.5 ? 'visible' : 'hidden';
@@ -83,7 +84,6 @@ export function FerryView({ game, room, paused, onPause }: Props) {
     const run = game.ferry, f = finger.current;
     if (!run || paused || f?.id !== e.pointerId) return;
     const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY;
-    if (run.phase === 'board') return send(run, e.clientX, e.clientY); // over them all in one go, if you like
     if ((run.phase !== 'fly' || run.arriving) && run.phase !== 'hover') return;
     const wide = Math.min(innerWidth, 560), k = (2 * VALLEY.side) / (wide * SHORT) * (run.phase === 'hover' ? 0.62 : 1);
     if (run.phase === 'fly') flown.current += Math.hypot(dx, dy) / 40;
@@ -94,11 +94,11 @@ export function FerryView({ game, room, paused, onPause }: Props) {
 
   const run = kept.current = game.ferry ?? kept.current, said = run?.ended ? deliveredBy(run.result) : null; // stays up while the view fades
   return (
-    <div className="bench ferrying" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Get twelve troopers on board, fly them down past rocks and flak, hold still over two circles while they jump, and pick up the divers. Enter sends a trooper, the arrow keys fly." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}>
+    <div className="bench ferrying" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Pick the twelve soldiers out of the people in the hangar, fly them down past gunships, rocks and flak, hold still over two circles while they jump, and pick up the divers. Enter sends a trooper, the arrow keys fly." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}>
       <div className="white" ref={white} aria-hidden="true" />
       <div className="glass" aria-hidden="true" />
       <i className="tapper" ref={tap} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21L4 10h5V3h6v7h5z" /></svg></i>
-      {Array.from({ length: TROOPERS }, (_, i) => <i className="snore" key={i} aria-hidden="true" ref={(e) => { snores.current[i] = e; }}><b>z</b><b>z</b><b>Z</b></i>)}
+      {Array.from({ length: CROWD }, (_, i) => <i className="snore" key={i} aria-hidden="true" ref={(e) => { snores.current[i] = e; }}><b>z</b><b>z</b><b>Z</b></i>)}
       <i className="thumb" ref={thumb} aria-hidden="true"><b /></i>
       <div className="top" ref={top}>
         <strong ref={title}>Load the troopers</strong>
