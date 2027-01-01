@@ -30,11 +30,14 @@ export const RAMP = 0.7, SAMPLES = 2.5, SLAM = 3.1, AGAIN = 4.4, HOME = 6, TOLD 
 /** Stone in the way, all the way up. */
 export interface Rock { at: number; x: number; half: number; shape: number; hit: boolean }
 /** A gunship of the bots. One round from the autocannon is enough. */
-export interface Foe { /** When it would go by. */ at: number; x: number; y: number; /** Over the valley, like the Pelican's. */ over: number; downAt: number; seed: number }
+export interface Foe { /** When it would go by. */ at: number; x: number; y: number; /** Over the valley, like the Pelican's. */ over: number; downAt: number; seed: number; /** An anti-air gun on the valley floor: it shoots back until it is hit. */ base?: boolean }
 /** A round of the autocannon in the nose: where it left, how high over the valley that was, and when it is gone. It keeps to the line it was fired on. */
 export interface Round { at: number; x: number; y: number; over: number; goneAt: number }
 /** The autocannon: meters a second away from the Pelican, where the muzzle is, how far it reaches, how far off a gunship may be, and the seconds to load. Slow and heavy, so aim ahead of time. */
-export const CANNON = { speed: 125, nose: 5, reach: 150, x: 5, y: 4, loads: 0.6 };
+export const CANNON = { speed: 125, nose: 5, reach: 150, x: 5, y: 4, loads: 0.4 };
+/** The anti-air guns stand in the valley, this far from the middle at most: how wide and how high they are for the Pelican, and for a round, and where their turret is. */
+export const BASE = { side: 13, half: 5.5, top: 12.5, x: 7.5, reach: 18, turret: 10.5 };
+const ALONE = [1.9, 0.75]; // no rock this long before one of them or after it: it has to be in sight, and there has to be time to get away
 /** A shell that goes off where the Pelican was when the gun took aim. */
 export interface Flak { from: number; at: number; x: number; y: number; hit: boolean }
 export interface Trooper { /** Works in the hangar and is no soldier at all. */ crew: boolean; /** When he was sent, and when he sits. */ sentAt: number; inAt: number; /** Has to be woken first. */ asleep: boolean; wokenAt: number }
@@ -173,7 +176,7 @@ export class FerryRun {
 
   private enter(phase: FerryRun['phase'], leg = this.leg): void {
     this.phase = phase; this.since = this.time; this.leg = leg;
-    if (phase === 'fly') { this.nextRock = this.time + this.low + 0.8; this.nextFlak = this.time + this.dives + 0.3; this.sky(); this.hand = { x: this.x, y: Math.max(this.y, leg ? 13 : 15) }; if (!leg) this.y = this.hand.y; this.events.push('ferry-leg'); }
+    if (phase === 'fly') { this.nextRock = this.time + this.low + 0.8; this.nextFlak = this.time + this.dives + 0.3; this.sky(); this.bases(); this.hand = { x: this.x, y: Math.max(this.y, leg ? 13 : 15) }; if (!leg) this.y = this.hand.y; this.events.push('ferry-leg'); }
     if (phase === 'hover') { // half of them here, and the rest at the next one
       this.quota = leg === STOPS - 1 ? 0 : Math.floor(this.inside / 2);
       this.nextJump = this.time + 0.75; this.windAt = this.time + 0.5; this.wind = 0; this.wasOver = true;
@@ -245,13 +248,20 @@ export class FerryRun {
   private seats: number[] = [];
 
   /** Where a gunship is: they never hang quite still. */
-  foeAt(f: Foe, t = this.time): { x: number; y: number } { return { x: f.x + 1.6 * Math.sin(t * 1.5 + f.seed), y: f.y + 0.9 * Math.sin(t * 2.1 + f.seed * 2) }; }
+  foeAt(f: Foe, t = this.time): { x: number; y: number } { return f.base ? { x: f.x, y: f.y } : { x: f.x + 1.6 * Math.sin(t * 1.5 + f.seed), y: f.y + 0.9 * Math.sin(t * 2.1 + f.seed * 2) }; }
   private foe(at: number, x: number, y: number, over: number): void { this.met++; this.foes.push({ at, x: clamp(x, 2 - VALLEY.side, VALLEY.side - 2), y: clamp(y, VALLEY.low + 2, VALLEY.high - 2), over, downAt: Infinity, seed: this.rng.next() * 6 }); }
   /** Up over the clouds nobody shoots: two gunships, one after the other, before it goes down again. */
   private sky(): void {
     const { rng } = this; let side = rng.next() < 0.5 ? -1 : 1;
     for (const before of this.leg ? [1.45, 0.05] : [2, 0.05]) { this.foe(this.since + this.dives - before, side * (4 + rng.next() * 8), 11 + rng.next() * 11, SKY); side = -side; }
   }
+  /** Anti-air guns down in the valley, now on this side and now on that one, near enough to the middle to shoot at. */
+  private bases(): void {
+    const { rng, rules } = this, until = this.long - ARRIVES - 0.6, many = Math.max(1, Math.floor((until - this.low - 2.6) / rules.bases) + 1); let side = rng.next() < 0.5 ? -1 : 1;
+    for (let i = 0; i < many; i++) { this.met++; this.foes.push({ at: this.since + this.low + 2.6 + i * rules.bases + rng.next() * 0.5, x: side * (5 + rng.next() * (BASE.side - 5)), y: BASE.turret, over: 0, downAt: Infinity, seed: rng.next() * 6, base: true }); side = -side; }
+  }
+  /** The gun that shoots right now: the nearest one ahead that still stands. None, and it is quiet. */
+  get gunner(): Foe | null { return this.foes.filter((f) => f.base && f.downAt === Infinity && f.at > this.time + 0.9).sort((a, b) => a.at - b.at)[0] ?? null; }
   /** A finger on the fire button, or off it. A short tap counts too, and a tap while it loads is the next round. */
   hold(on: boolean): void { this.trigger = on; if (on && this.armed) this.asked = true; }
   get armed(): boolean { return this.phase === 'fly' && !this.arriving; }
@@ -260,7 +270,7 @@ export class FerryRun {
     const t = this.time, h = this.height();
     return this.foes.find((f) => { const far = (f.at - t) * FAST, hit = t + (far - CANNON.nose) / (CANNON.speed + FAST); return f.downAt === Infinity && hit > t && far < CANNON.reach && this.meets(f, this.x, this.y, h, hit); }) ?? null;
   }
-  private meets(f: Foe, x: number, y: number, over: number, t: number): boolean { const p = this.foeAt(f, t); return Math.abs(f.over - over) < 6 && Math.abs(p.x - x) < CANNON.x && Math.abs(p.y - y) < CANNON.y; }
+  private meets(f: Foe, x: number, y: number, over: number, t: number): boolean { const p = this.foeAt(f, t); return f.base ? over < 6 && Math.abs(f.x - x) < BASE.x && y + over < BASE.reach : Math.abs(f.over - over) < 6 && Math.abs(p.x - x) < CANNON.x && Math.abs(p.y - y) < CANNON.y; }
   private shoot(dt: number, passed: (at: number) => boolean): void {
     const t = this.time, h = this.height();
     if (this.armed && (this.trigger || this.asked) && t >= this.firedAt + CANNON.loads) { this.asked = false; this.firedAt = t; this.rounds.push({ at: t, x: this.x, y: this.y, over: h, goneAt: Infinity }); this.events.push('gun-fires'); }
@@ -273,13 +283,14 @@ export class FerryRun {
       else if (far > CANNON.reach) r.goneAt = t;
     }
     this.rounds = this.rounds.filter((r) => t < r.goneAt + 0.2);
-    for (const f of this.foes) if (passed(f.at) && f.downAt === Infinity && Math.abs(f.over - h) < 3) { const p = this.foeAt(f); if (!this.shaken && Math.abs(p.x - this.x) < HALF.w + 1.5 && Math.abs(p.y - this.y) < HALF.h + 1) { f.downAt = t; this.bump(Math.sign(this.x - p.x) || 1); } }
-    this.foes = this.foes.filter((f) => t < Math.min(f.at, f.downAt) + 1.5);
+    for (const f of this.foes) if (passed(f.at) && f.downAt === Infinity && Math.abs(f.over - h) < 3) { const p = this.foeAt(f); if (!this.shaken && (f.base ? Math.abs(p.x - this.x) < HALF.w + BASE.half && this.y < BASE.top + HALF.h : Math.abs(p.x - this.x) < HALF.w + 1.5 && Math.abs(p.y - this.y) < HALF.h + 1)) { f.downAt = t; this.bump(Math.sign(this.x - p.x) || 1); } }
+    this.foes = this.foes.filter((f) => t < (f.base ? f.at : Math.min(f.at, f.downAt)) + 1.5);
   }
 
   /** Rocks come right at it, give or take, and the guns shoot at where it is. So staying put never works. */
   private trouble(until: number): void {
     const { rng, rules, time: t } = this, flavor = this.flavors[this.leg];
+    const near = this.foes.find((f) => f.base && this.nextRock > f.at - ALONE[0] && this.nextRock < f.at + ALONE[1]); if (near) this.nextRock = near.at + ALONE[1];
     if (t + SEEN >= this.nextRock && this.nextRock < until) {
       const at = Math.max(this.nextRock, t + 0.9), shape = rng.int(1000), gap = rules.gap * (flavor === 'flak' ? 1.4 : 1) * (0.9 + rng.next() * 0.35);
       const half = rules.wide * (0.75 + rng.next() * 0.5), x = clamp(this.hand.x + (rng.next() - 0.5) * 7, -VALLEY.side + 3, VALLEY.side - 3), side = x > 0 ? -1 : 1;
@@ -290,7 +301,8 @@ export class FerryRun {
       if (at + gap * 0.5 < until && rng.next() < 0.75) this.foe(at + gap * 0.5, gate ? x + side * (half + HALF.w + 4) : x + side * (half + HALF.w + 3 + rng.next() * 5), 9 + rng.next() * 15, 0);
       this.nextRock = at + gap;
     }
-    if (t >= this.nextFlak && t + rules.aim < until) {
+    if (t >= this.nextFlak && !this.gunner) this.nextFlak = t + 0.3; // shot down, it is quiet until the next one is near
+    else if (t >= this.nextFlak && t + rules.aim < until) {
       const above = t < this.since + this.low, at = t + rules.aim;
       this.flak.push({ from: t + 0.001, at, x: this.x, y: this.y, hit: false });
       // On the way down there are two at once, so there is a right way and a wrong way out.
@@ -305,8 +317,8 @@ export class FerryRun {
     // The wind takes it along, thumb and all.
     if (t >= this.windAt) { this.wind = (this.x > 0 === rng.next() < 0.7 ? -1 : 1) * rules.wind * (0.6 + rng.next() * 0.5); this.windAt = t + 1.1 + rng.next() * 0.9; }
     const gust = this.wind * Math.min(1, this.q);
-    if (passed(this.kicks[0] ?? Infinity)) { this.kicks.shift(); this.kickAt = t; this.vx += (rng.next() < 0.5 ? -1 : 1) * 13; this.hand.x = clamp(this.hand.x + Math.sign(this.vx) * 3, -VALLEY.side, VALLEY.side); this.events.push('hover-kick'); }
-    if (this.push.x) this.hand.x += this.push.x * 15 * dt;
+    if (passed(this.kicks[0] ?? Infinity)) { this.kicks.shift(); this.kickAt = t; this.vx += (rng.next() < 0.5 ? -1 : 1) * 11; this.hand.x = clamp(this.hand.x + Math.sign(this.vx) * 2.4, -VALLEY.side, VALLEY.side); this.events.push('hover-kick'); }
+    if (this.push.x) this.hand.x += this.push.x * 9 * dt;
     this.hand.x = clamp(this.hand.x + gust * dt, -11, 11); this.hand.y = HOVERS;
     this.glide(dt, 9);
     if (this.onSpot !== this.wasOver) { this.wasOver = this.onSpot; if (!this.onSpot) this.events.push('hover-lost'); }
