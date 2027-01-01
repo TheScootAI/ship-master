@@ -26,7 +26,7 @@ All 71 stratagems in the rack have their mini-game. Tap one on the Codes screen 
 ### A new mini-game
 
 1. Its rules in `src/game`, its numbers in `config.ts` for all three paces (`recruit` has no clock), and its name in `Game.MINIGAMES` and `Game.job`.
-2. Its place in `src/scene`: a line in `WHERE` and `ROOMS`, a getter, and a line in `missing` and `fill` (`src/scene/stage.ts`). `showEverything` has to show whatever comes up later, or its shaders are made in the middle of the game.
+2. Its place in `src/scene`: a line in `WHERE`, `ROOMS` and `PLAYS`, and a getter (`src/scene/stage.ts`). Without the line in `PLAYS` the type check fails. `showEverything` has to show whatever comes up later, or its shaders are made in the middle of the game.
 3. Its screen in `src/ui`, and its lines in `src/ui/lines.ts`, as free drafts.
 4. Its tests: the rules, its lists in `tests/levels.test.ts`, a part in `tests/browser.mjs`, and the counts of `frame.mjs`, `late.mjs` and `memory.mjs`.
 5. Its section in `docs/games.md`, and what Scott said about it in `docs/decisions.md`.
