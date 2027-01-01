@@ -312,7 +312,7 @@ export class Ferry {
     this.trees = around(kin, TREES, wood, () => [between(21, 66), r.next() * LAP, 0.8 + r.next() * 0.9, r.next() * 6.28]);
     const boulder = this.chunk(); const far = new T.MeshBasicNodeMaterial(); far.fragmentNode = Fn(() => vec4(this.washed(this.stone(positionLocal.sub(vec3(0, 0, slid)), float(0.15))), 1))();
     const crag = new T.MeshBasicNodeMaterial(); crag.fragmentNode = Fn(() => vec4(this.washed(this.stone(positionLocal.sub(vec3(0, 0, slid)), attribute<'float'>('fold', 'float').clamp(0, 1))), 1))();
-    around(pillar(21, 30, 18).scale(1, 7, 1), 26, crag, () => [between(27, 44), r.next() * LAP, 2.4 + r.next() ** 2 * 3.4, r.next() * 6.28], 4);
+    around(pillar(21, 30, 18).scale(1, 7, 1), 18, crag, () => [between(31, 48), r.next() * LAP, 2.4 + r.next() ** 2 * 3.4, r.next() * 6.28], 4);
     this.stones = around(boulder, 110, far, () => [between(9, 46), r.next() * LAP, 0.5 + r.next() ** 3 * 3.4, r.next() * 6.28]);
   }
 
@@ -327,7 +327,7 @@ export class Ferry {
       m.colorNode = vec3(0.25, 0.9, 2.6).mul(rim.pow(2).mul(1.3).add(smoothstep(0.4, 0.49, cell).mul(0.55)).add(0.06)).mul(this.shieldGlow); this.shield = new T.Mesh(new T.SphereGeometry(1, 40, 24), m); this.shield.scale.set(8, 4.6, 8.5); this.shield.renderOrder = 19; this.shield.visible = false; this.outside.add(this.shield);
     }
     const slug = drum([[0, -1.5], [0.3, -1.5], [0.34, -0.9], [0.34, 0.5], [0.2, 1.2], [0, 1.6]], 12).rotateX(-Math.PI / 2), glow = new T.MeshBasicMaterial({ color: new T.Color(9, 4.2, 0.8) });
-    for (let i = 0; i < 4; i++) { const o = new T.Mesh(slug, glow); o.visible = false; o.scale.set(2.3, 2.3, 2.8); this.outside.add(o); this.slugs.push(o); }
+    for (let i = 0; i < 6; i++) { const o = new T.Mesh(slug, glow); o.visible = false; o.scale.set(2.3, 2.3, 2.8); this.outside.add(o); this.slugs.push(o); }
     const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false }), p = uv().sub(0.5).mul(2), q = p.abs(), edge = q.x.max(q.y), frame = smoothstep(0.06, 0.035, edge.sub(0.9).abs()).mul(smoothstep(0.5, 0.56, q.x.min(q.y)));
     m.colorNode = vec3(this.sightInk); m.opacityNode = frame.add(smoothstep(0.06, 0.04, p.length())).min(1).mul(vec3(this.sightInk).length().smoothstep(0, 0.5)).mul(0.9); this.sight = new T.Mesh(new T.PlaneGeometry(1, 1), m); this.sight.renderOrder = 21; this.outside.add(this.sight);
   }
@@ -335,7 +335,7 @@ export class Ferry {
   private gunfire(run: FerryRun, t: number, step: number): void {
     const fly = run.phase === 'fly', nose = this.inWorld(run.x, run.y - 0.6, -5);
     for (const o of this.foes) if (o.of && !run.foes.includes(o.of)) o.of = null;
-    for (const f of run.foes) if (!this.foes.some((o) => o.of === f)) { const o = this.foes.find((o) => !o.of); if (o) o.of = f; }
+    for (const f of run.foes) if (!f.base && !this.foes.some((o) => o.of === f)) { const o = this.foes.find((o) => !o.of); if (o) o.of = f; }
     for (const { mesh, of: f } of this.foes) {
       const up = !!f && f.downAt === Infinity; mesh.visible = up && f.at > t - 0.3; // gone before it would fill the camera
       if (!f) continue; const p = run.foeAt(f, Math.min(t, f.downAt)), z = -(f.at - t) * FAST;
@@ -374,10 +374,10 @@ export class Ferry {
     const bases = [base(true), base(false)], turret = t.build(), gun = g.build();
     for (let i = 0; i < 4; i++) {
       const o = new T.Group(), put = (g: T.BufferGeometry, to: T.Object3D, y: number) => { const m = new T.Mesh(g, this.coat); m.position.y = y; to.add(m); return m; }, foot = put(bases[i < 2 ? 0 : 1], o, 0), head = new T.Group(); head.position.y = H - 0.05; put(turret, head, 0); const barrels = put(gun, head, 2.2); barrels.rotation.order = 'YXZ'; o.add(head); foot.rotation.y = i % 2 ? 0.4 : -0.4; if (i === 1) foot.rotation.y = Math.PI * 0.9;
-      o.scale.setScalar(1.55); this.outside.add(o); this.masts.push({ o, head, barrels, shotAt: -9 });
+      o.scale.setScalar(0.95); this.outside.add(o); this.masts.push({ o, head, barrels, shotAt: -9, of: null });
     }
   }
-  private masts: { o: T.Group; head: T.Group; barrels: T.Mesh; shotAt: number }[] = [];
+  private masts: { o: T.Group; head: T.Group; barrels: T.Mesh; shotAt: number; of: Foe | null }[] = [];
   /** How far the way in is open, 0 to 1, with the ramp this far down. */
   private opens(k: number, down = RAMP_TURN * k): void {
     this.ramp.rotation.x = down; this.ramp.scale.z = 0.33 + 0.67 * smooth(0, 0.6, k); this.door.rotation.x = 1.5 * smooth(0, 0.45, k); this.glow.value = smooth(0, 0.3, k);
@@ -452,7 +452,7 @@ export class Ferry {
   // Every frame.
 
   private begin(run: FerryRun): void {
-    this.run = run; this.last = run.time; this.far = 0; this.stopAt = []; this.seen.clear(); this.eye = null; this.shake = this.roll = this.pitch = 0; this.dents = 0; this.kicked = -9; this.nextShot = this.nextBoom = 0; this.downAt = this.slammed = false; this.lag = 0; this.masts.forEach((m) => (m.shotAt = -9)); const four = onGround(run.diver), bob = four.indexOf('UncleBob'), data = bob >= 0 ? bob : 1; this.roles = [data === 0 ? 1 : 0, data, ...[0, 1, 2, 3].filter((i) => i !== data && i !== (data === 0 ? 1 : 0))]; this.rng = new Rng(run.seed + 7);
+    this.run = run; this.last = run.time; this.far = 0; this.stopAt = []; this.seen.clear(); this.eye = null; this.shake = this.roll = this.pitch = 0; this.dents = 0; this.kicked = -9; this.nextShot = this.nextBoom = 0; this.downAt = this.slammed = false; this.lag = 0; this.masts.forEach((m) => { m.shotAt = -9; m.of = null; }); const four = onGround(run.diver), bob = four.indexOf('UncleBob'), data = bob >= 0 ? bob : 1; this.roles = [data === 0 ? 1 : 0, data, ...[0, 1, 2, 3].filter((i) => i !== data && i !== (data === 0 ? 1 : 0))]; this.rng = new Rng(run.seed + 7);
     { let a = 0, b = 0; this.troopers = run.troopers.map((w) => (w.crew ? this.workers[b++] : this.soldiers[a++])); } for (const s of [...this.spires, ...this.foes]) { s.of = null; s.mesh.visible = false; } this.nextDirt = 0; this.clouds.clear(); this.bits.clear(); this.tracers.clear(); this.drops.clear(); this.favorites.wear(onGround(run.diver));
     const land = LANDS[run.seed % LANDS.length], { look } = this; for (const k of ['dark', 'pale', 'soil', 'grass', 'tint'] as const) look[k].value.fromArray(land[k]); look.snow.value = land.snow; look.green.value = land.green; this.sun.fromArray(land.sun).normalize(); this.trees.visible = !!land.green;
   }
@@ -590,26 +590,35 @@ export class Ferry {
   private guns(run: FerryRun, t: number, step: number, x: number, y: number): void {
     const { rng } = this;
     const ship = this.pelican.group.position, d = new T.Vector3();
-    this.masts.forEach((m, i) => {
-      const z = ((i * 150 + run.far + 900 - 260) % 600) - 560; this.lean(m.o, (i % 2 ? 1 : -1) * 39, 0.4, z); m.o.visible = run.phase !== 'land'; m.o.updateMatrixWorld(true);
+    for (const m of this.masts) if (m.of && !run.foes.includes(m.of)) m.of = null;
+    for (const f of run.foes) if (f.base && !this.masts.some((m) => m.of === f)) { const m = this.masts.find((m) => !m.of); if (m) { m.of = f; m.shotAt = -9; } }
+    for (const m of this.masts) {
+      const b = m.of; m.o.visible = !!b && b.at > t - 0.8; if (!b) continue;
+      const z = -(b.at - t) * FAST, dead = b.downAt <= t; this.lean(m.o, b.x, 0.2, z); m.head.visible = !dead; m.o.updateMatrixWorld(true);
+      if (dead) { // the turret is gone, and it burns
+        const top = m.o.localToWorld(new T.Vector3(0, 8, 0));
+        if (!this.seen.has(b)) { this.seen.add(b); this.burst(top.x, top.y + 2, top.z, 2.6); this.shake = Math.max(this.shake, 0.3); for (let i = 0; i < 12; i++) this.bits.add({ x: top.x, y: top.y, z: top.z, vx: (chance(i) - 0.5) * 34, vy: 8 + chance(i + 4) * 24, vz: FAST * 0.7 + chance(i + 7) * 16, life: 1.5, size: 0.4 + chance(i + 2) * 0.9, spin: 9 }); }
+        if (step > 0 && Math.floor(t * 14) !== Math.floor((t - step) * 14)) { const n = Math.floor(t * 14); this.clouds.add(top.x + (chance(n) - 0.5) * 3, top.y, top.z, [1, 9, run.speed], 3 + 2 * chance(n + 3), 0.9, [0.06, 0.055, 0.05, 0.85], 1.2); this.clouds.add(top.x, top.y - 0.5, top.z, [0, 5, run.speed], 2.6, 0.3, [6, 2, 0.4, 1], 0.5); }
+        continue;
+      }
       // They turn after the Pelican, and the barrels jump back with every shot.
       d.copy(ship); m.o.worldToLocal(d); d.y -= 10.5; m.head.rotation.y = Math.atan2(d.x, d.z); m.barrels.rotation.x = -Math.max(0.12, Math.min(1.25, Math.atan2(d.y, Math.hypot(d.x, d.z)))); const back = 0.9 * Math.exp(-Math.max(0, t - m.shotAt) * 9); m.barrels.position.set(0, 2.2, -back);
-    });
+    }
     this.aims.forEach((a, i) => { const f = run.flak.filter((q) => q.at > t)[i]; a.mesh.visible = !!f; if (!f) return; const k = Math.max(0, Math.min(1, (t - f.from) / (f.at - f.from))); a.mesh.position.copy(this.inWorld(f.x, f.y, -2)); a.mesh.quaternion.copy(this.camera.quaternion); a.mesh.scale.setScalar(2 * (RING.from + 0.3)); a.k.value = k; a.much.value = 0.85 * smooth(0, 0.12, k); });
     for (const f of run.flak) {
-      if (!this.seen.has(f)) { this.seen.add(f); const mast = this.masts.filter((m) => m.o.position.z < -70).sort((a, b) => b.o.position.z - a.o.position.z)[0], time = f.at - t, then = new T.Matrix4().makeRotationX(run.tilt).setPosition(0, run.height(run.q + time), 0), to = new T.Vector3(f.x, f.y, -2).applyMatrix4(then), from = mast.barrels.localToWorld(new T.Vector3(0, 0, 9)); mast.shotAt = t; for (let i = 0; i < 5; i++) this.tracers.add({ x: from.x + (i % 2) * 0.8 - 0.4, y: from.y + (i % 3) * 0.4, z: from.z, vx: (to.x - from.x) / time, vy: (to.y - from.y) / time, vz: (to.z - from.z) / time, age: -i * 0.045, life: time, size: 1.7 }); this.clouds.add(from.x, from.y, from.z, [0, 0, 0], 11, 0.16, [9, 1.7, 0.7, 1]); }
+      if (!this.seen.has(f)) { this.seen.add(f); const mast = this.masts.find((m) => m.of === run.gunner) ?? this.masts[0], time = f.at - t, then = new T.Matrix4().makeRotationX(run.tilt).setPosition(0, run.height(run.q + time), 0), to = new T.Vector3(f.x, f.y, -2).applyMatrix4(then), from = mast.barrels.localToWorld(new T.Vector3(0, 0, 9)); mast.shotAt = t; for (let i = 0; i < 5; i++) this.tracers.add({ x: from.x + (i % 2) * 0.8 - 0.4, y: from.y + (i % 3) * 0.4, z: from.z, vx: (to.x - from.x) / time, vy: (to.y - from.y) / time, vz: (to.z - from.z) / time, age: -i * 0.045, life: time, size: 1.7 }); this.clouds.add(from.x, from.y, from.z, [0, 0, 0], 11, 0.16, [9, 1.7, 0.7, 1]); }
       if (f.at <= t && !this.seen.has(`${f.at}` as unknown as object)) { this.seen.add(`${f.at}` as unknown as object); const o = this.inWorld(f.x, f.y, -2); this.burst(o.x, o.y, o.z, 0.8); this.shake = Math.max(this.shake, 0.2); }
     }
     // Everybody else with a gun, who can't aim.
     const busy = run.phase === 'fly' ? (run.flavors[run.leg] === 'flak' ? 1 : 0.4) : 0.3; if (run.phase === 'land' || step === 0 || (run.phase === 'fly' && run.q < run.dives)) return; // on the way up, and up there, it is quiet
-    if (t > this.nextShot) { this.nextShot = t + 0.5 / busy * (0.5 + rng.next()); const m = this.masts[Math.floor(rng.next() * 4)].o.position; if (m.z > -60 || m.z < -330) return; const z = m.z, tx = (rng.next() - 0.5) * 70, ty = ship.y + 26 + rng.next() * 40, v = 170; const d = Math.hypot(tx - m.x, ty - 12, z * 0.5); for (let i = 0; i < 5; i++) this.tracers.add({ x: m.x, y: 12, z, vx: ((tx - m.x) / d) * v, vy: ((ty - 12) / d) * v, vz: ((z * 0.5) / d) * v + run.speed * 0.6 + 60, age: -i * 0.07, life: 1.3, size: 0.9 }); }
+    if (t > this.nextShot) { this.nextShot = t + 0.5 / busy * (0.5 + rng.next()); const m = { x: (rng.next() < 0.5 ? -1 : 1) * (40 + rng.next() * 30), z: -90 - rng.next() * 220 }; if (m.z > -60 || m.z < -330) return; const z = m.z, tx = (rng.next() - 0.5) * 70, ty = ship.y + 26 + rng.next() * 40, v = 170; const d = Math.hypot(tx - m.x, ty - 12, z * 0.5); for (let i = 0; i < 5; i++) this.tracers.add({ x: m.x, y: 12, z, vx: ((tx - m.x) / d) * v, vy: ((ty - 12) / d) * v, vz: ((z * 0.5) / d) * v + run.speed * 0.6 + 60, age: -i * 0.07, life: 1.3, size: 0.9 }); }
     if (t > this.nextBoom) { this.nextBoom = t + 0.8 / busy * (0.5 + rng.next()); const side = rng.next() < 0.5 ? -1 : 1; this.burst(side * (26 + rng.next() * 30) + x * 0.3, Math.max(20, ship.y) + rng.next() * 26, -60 - rng.next() * 130, 1.5 + rng.next()); }
   }
 
   private goals(run: FerryRun, t: number, q: number, x: number, y: number, off: number): void {
     const hover = run.phase === 'hover', land = run.phase === 'land', left = run.phase === 'fly' && run.leg > 0 && q < 1.6, stop = left ? run.leg - 1 : run.leg, at = left ? run.far - (this.stopAt[stop] ?? run.far) : -off, last = stop === STOPS; if (hover) this.stopAt[run.leg] = run.far;
     this.spot.visible = off < 900 || left || hover || land; const z = (last ? 0 : TAIL + 0.6) + at; this.lean(this.spot, 0, 0, z); this.camps.forEach((c, i) => { c.visible = !last && i === (stop + run.seed) % 2; });
-    const on = run.onSpot, pulse = 0.85 + 0.15 * Math.sin(t * 6), { ink, size, full } = this.ring; full.value += ((hover && on ? 1 : 0) - full.value) * 0.2; size.value = last ? 6 : run.rules.spot + 1;
+    const on = run.onSpot, pulse = 0.85 + 0.15 * Math.sin(t * 6), { ink, size, full } = this.ring; full.value += ((hover && on ? 1 : 0) - full.value) * 0.2; size.value = last ? 6 : run.rules.spot + 0.6;
     if (last) { ink.value.set(0.2, 0.7, 2.2).multiplyScalar(land ? 1 - smooth(0.6, 1.4, q) : pulse); this.beamInk.value.set(0.25, 0.8, 2.2).multiplyScalar(land ? 1 - smooth(0.5, 1.2, q) : 1); }
     else { if (hover && !on) ink.value.set(2.6, 1.1, 0.1).multiplyScalar(pulse); else ink.value.set(0.35, 2.4, 0.45).multiplyScalar(pulse); this.beamInk.value.set(0.35, 2.1, 0.5).multiplyScalar(left ? 0 : hover ? 1 - smooth(0, 0.4, q) : smooth(50, 150, off)); }
     this.beam.lookAt(this.camera.position.x, this.beam.getWorldPosition(new T.Vector3()).y, this.camera.position.z);

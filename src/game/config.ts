@@ -234,9 +234,9 @@ export const ROCKETS: Record<DifficultyId, Flown & { ring: number; loads: number
  * `radius` how wide each round hits.
  */
 export const STRAFE: Record<DifficultyId, Flown & { length: number; swing: number; sink: number; slack: number; warn: number; kick: number }> = {
-  recruit: { seconds: Infinity, speed: 32, turn: 1, radius: 2.5, length: 104, swing: 1.5, sink: 7.5, slack: 0.9, warn: 1.6, kick: 0.08, bots: { trooper: 21, berserker: 3, devastator: 3, hulk: 1 } },
-  standard: { seconds: 15, speed: 36, turn: 1.1, radius: 2.5, length: 114, swing: 2.5, sink: 9, slack: 0.35, warn: 1.15, kick: 0.14, bots: { trooper: 22, berserker: 4, devastator: 4, strider: 1, hulk: 1, tank: 1 } },
-  veteran: { seconds: 13, speed: 40, turn: 1.1, radius: 2.4, length: 118, swing: 3, sink: 10.5, slack: 0.22, warn: 0.95, kick: 0.17, bots: { trooper: 22, berserker: 6, devastator: 5, strider: 2, hulk: 2, tank: 1 } },
+  recruit: { seconds: Infinity, speed: 32, turn: 1, radius: 2.5, length: 104, swing: 1.5, sink: 7.5, slack: 0.9, warn: 1.6, kick: 0.065, bots: { trooper: 21, berserker: 3, devastator: 3, hulk: 1 } },
+  standard: { seconds: 15, speed: 36, turn: 1.1, radius: 2.5, length: 114, swing: 2.5, sink: 9, slack: 0.35, warn: 1.15, kick: 0.11, bots: { trooper: 22, berserker: 4, devastator: 4, strider: 1, hulk: 1, tank: 1 } },
+  veteran: { seconds: 13, speed: 40, turn: 1.1, radius: 2.4, length: 118, swing: 3, sink: 10.5, slack: 0.22, warn: 0.95, kick: 0.135, bots: { trooper: 22, berserker: 6, devastator: 5, strider: 2, hulk: 2, tank: 1 } },
 };
 
 /**
@@ -271,9 +271,9 @@ export const PRECISION: Record<DifficultyId, { seconds: number; leg: number; fei
  * off a wave may be before it counts for nothing, how far yours strays while it does not fit, and how fast.
  */
 export const EMS: Record<DifficultyId, { seconds: number; fit: number; drift: number; pace: number; bots: Partial<Record<BotKind, number>> }> = {
-  recruit: { seconds: Infinity, fit: 0.42, drift: 0.045, pace: 0.7, bots: { trooper: 9, devastator: 4 } },
-  standard: { seconds: 20, fit: 0.345, drift: 0.065, pace: 0.97, bots: { trooper: 10, devastator: 5 } },
-  veteran: { seconds: 18, fit: 0.29, drift: 0.077, pace: 1.25, bots: { trooper: 11, devastator: 5, hulk: 3 } },
+  recruit: { seconds: Infinity, fit: 0.38, drift: 0.055, pace: 0.9, bots: { trooper: 9, devastator: 4 } },
+  standard: { seconds: 20, fit: 0.31, drift: 0.075, pace: 1.1, bots: { trooper: 10, devastator: 5 } },
+  veteran: { seconds: 18, fit: 0.265, drift: 0.085, pace: 1.4, bots: { trooper: 11, devastator: 5, hulk: 3 } },
 };
 
 /**
@@ -779,8 +779,8 @@ export const FLIGHT: Record<DifficultyId, { seconds: number; chores: number; eac
  * dozed off, seconds of a leg, between two rocks and between two shells, how long a gun aims, how wide a rock is, how often two stand side by side,
  * how far a shell reaches, how far from the middle of a spot still counts, how hard the wind blows there, seconds between two jumps, and blasts that knock it aside.
  */
-export const FERRY: Record<DifficultyId, { board: number; asleep: number; /** Seconds down in the valley, each time. */ low: number; /** Meters a second that a sharp turn pushes it aside. */ swing: number; gap: number; flak: number; aim: number; wide: number; pairs: number; /** How near the middle of the Pelican a shell hurts, in meters: about when the small circle is on it. */ blast: number; spot: number; wind: number; jump: number; kicks: number; hover: number }> = {
-  recruit: { board: Infinity, asleep: 0, low: 12, swing: 2, gap: 2.8, flak: 2.6, aim: 1.6, wide: 3.6, pairs: 0, blast: 3.2, spot: 4.6, wind: 2.6, jump: 0.42, kicks: 0, hover: Infinity },
-  standard: { board: 16, asleep: 1, low: 13, swing: 3.6, gap: 2.1, flak: 1.7, aim: 1.15, wide: 4.2, pairs: 0.3, blast: 3.6, spot: 3.8, wind: 4.4, jump: 0.42, kicks: 1, hover: 9 },
-  veteran: { board: 12, asleep: 2, low: 14, swing: 5.5, gap: 1.65, flak: 1.25, aim: 0.95, wide: 4.8, pairs: 0.5, blast: 4, spot: 3.2, wind: 6.4, jump: 0.4, kicks: 2, hover: 7 },
+export const FERRY: Record<DifficultyId, { board: number; asleep: number; /** Seconds down in the valley, each time. */ low: number; /** Meters a second that a sharp turn pushes it aside. */ swing: number; gap: number; /** Seconds from one anti-air gun to the next. */ bases: number; flak: number; aim: number; wide: number; pairs: number; /** How near the middle of the Pelican a shell hurts, in meters: about when the small circle is on it. */ blast: number; spot: number; wind: number; jump: number; kicks: number; hover: number }> = {
+  recruit: { board: Infinity, asleep: 0, low: 12, swing: 2, gap: 3.4, bases: 4.6, flak: 2.6, aim: 1.6, wide: 3.6, pairs: 0, blast: 3.2, spot: 3.3, wind: 1.5, jump: 0.42, kicks: 0, hover: Infinity },
+  standard: { board: 16, asleep: 1, low: 13, swing: 3.6, gap: 2.6, bases: 4, flak: 1.7, aim: 1.15, wide: 4.2, pairs: 0.18, blast: 3.6, spot: 2.7, wind: 2.5, jump: 0.42, kicks: 1, hover: 9 },
+  veteran: { board: 12, asleep: 2, low: 14, swing: 5.5, gap: 2, bases: 3.8, flak: 1.25, aim: 0.95, wide: 4.8, pairs: 0.35, blast: 4, spot: 2.3, wind: 3.6, jump: 0.4, kicks: 2, hover: 7 },
 };
