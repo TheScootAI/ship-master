@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
-import { sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
-import { BLAST, CHARGES, DUCK, FLIES, FOOT, HAMMER, HIT, OPENS, RINGS, SHUTS, UNLOCKS, WALKS, type BellRun } from '../game/bell';
+import { mx_noise_float, positionLocal, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
+import { BLAST, CHARGES, DUCK, FLIES, FLUSH, FOOT, HAMMER, HIT, OPENS, RINGS, SHUTS, UNLOCKS, WALKS, type BellRun } from '../game/bell';
 import type { Point } from '../game/parts';
 import { reflections } from './contact';
 import { Face, Person } from './crew';
@@ -46,7 +46,7 @@ export class Midway {
   private size = { w: 1, h: 1 };
   private coat = coating(false);
   private puck = new T.Group(); private bell = new T.Group(); private burst = new T.Group(); private hole = new T.Group(); private zero: T.Mesh[] = []; private one: T.Mesh[] = [];
-  private hammer = new T.Group(); private barrel = new T.Group(); private duck = new T.Group();
+  private hammer = new T.Group(); private barrel = new T.Group(); private duck = new T.Group(); private seat = new T.Group(); private water = new T.Group(); private puddle!: T.Mesh; private flow = uniform(0);
   private pod = new T.Group(); private door = new T.Group();
   private charges: T.InstancedMesh; private frames!: T.InstancedMesh; private ghost!: T.Mesh; private bulbs: T.InstancedMesh;
   private hint = uniform(0); private beam = uniform(0);
@@ -102,9 +102,9 @@ export class Midway {
     // Lamps on strings, and flags on another one.
     const string = (a: number[], c: number[], sag: number) => { const at = (k: number) => [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k - sag * 4 * k * (1 - k), a[2] + (c[2] - a[2]) * k]; b.add(DARK, bend([0, 0.25, 0.5, 0.75, 1].map(at), 0.007, 5, 24)); return at; };
     for (const [a, c, sag, n] of [[[-2.7, 4.35, -1.1], [TOWER.x - 0.3, 4.3, -0.75], 0.42, 12], [[TOWER.x + 0.3, 4.3, -0.75], [3.2, 4.4, -1.1], 0.45, 12]] as const) { const at = string([...a], [...c], sag); for (let i = 1; i < n; i++) { const [x, y, z] = at(i / n); b.add(DARK, bare(new T.CylinderGeometry(0.014, 0.014, 0.03, 8)).translate(x, y - 0.012, z)); b.add({ hex: [0xffc46a, 0xff8a5a, 0xffe2a0][i % 3], glow: 5 }, ball(0.03, x, y - 0.052, z, 1, 1.15)); } }
-    for (const [a, c, n] of [[[-2.7, 3.9, -1.3], [TOWER.x - 0.32, 3.72, -0.9], 11], [[TOWER.x + 0.32, 3.72, -0.9], [3.2, 3.9, -1.3], 11]] as const) { const at = string([...a], [...c], 0.28); for (let i = 0; i < n; i++) { const [x, y, z] = at((i + 0.5) / n), w = 0.085; b.add({ hex: [0xe0b21c, 0x2b5c8a, 0xb3231a, 0xeadfc2][i % 4], rough: 0.9, metal: 0, tile: 'cloth', scale: 0.15 }, plate([{ x: x - w, y }, { x, y: y - 0.2 }, { x: x + w, y }], 0.006, z, 0)); } }
+    for (const [a, c, n] of [[[-2.7, 3.9, -1.3], [TOWER.x - 0.32, 3.72, -0.9], 11], [[TOWER.x + 0.32, 3.72, -0.9], [3.2, 3.9, -1.3], 11]] as const) { const at = string([...a], [...c], 0.15); for (let i = 0; i < n; i++) { const [x, y, z] = at((i + 0.5) / n), w = 0.085; b.add({ hex: [0xe0b21c, 0x2b5c8a, 0xb3231a, 0xeadfc2][i % 4], rough: 0.9, metal: 0, tile: 'cloth', scale: 0.15 }, plate([{ x: x - w, y }, { x, y: y - 0.2 }, { x: x + w, y }], 0.006, z, 0)); } }
     // How often it has been won, over the door; a poster; and the hatch of the pod.
-    b.add(DARK, block(D.x + 0.05, 2.84, WALL + 0.03, 0.76, 0.78, 0.06, 0.02), block(-1.0, 3.13, WALL + 0.12, 1.3, 0.34, 0.06, 0.02)); b.add(CREAM, block(D.x + 0.05, 2.84, WALL + 0.065, 0.69, 0.7, 0.02, 0.006), block(-1.0, 3.13, WALL + 0.155, 1.22, 0.27, 0.02, 0.006)); b.add({ ...YELLOW, tile: 'hazard', scale: 0.25 }, drum([[POD.r + 0.08, 0], [POD.r + 0.08, 0.012], [POD.r + 0.24, 0.012], [POD.r + 0.26, 0]], 48).translate(POD.x, 0, POD.z)); b.add({ hex: 0x070809, rough: 1, metal: 0 }, drum([[0, 0.008], [POD.r + 0.09, 0.008]], 40).translate(POD.x, 0, POD.z));
+    b.add(DARK, block(D.x + 0.05, 2.84, WALL + 0.03, 0.76, 0.78, 0.06, 0.02), block(-1.0, 3.17, WALL + 0.12, 1.3, 0.48, 0.06, 0.02)); b.add(CREAM, block(D.x + 0.05, 2.84, WALL + 0.065, 0.69, 0.7, 0.02, 0.006)); b.add({ ...CREAM, hex: 0xa89c7e }, block(-1.0, 3.17, WALL + 0.155, 1.22, 0.41, 0.02, 0.006)); b.add({ hex: 0xcfd0cc, rough: 0.9, metal: 0 }, block(0, 0, 0, 1.1, 0.2, 0.008, 0).rotateZ(0.045).translate(-0.98, 3.075, WALL + 0.175)); b.add({ hex: 0x1a1710, rough: 0.9, metal: 0 }, block(0, 0, 0, 1.06, 0.024, 0.006, 0).rotateZ(-0.03).translate(-1.0, 3.28, WALL + 0.175)); b.add({ hex: 0xc9b27a, rough: 0.9, metal: 0 }, ...[-1, 1].map((k) => block(0, 0, 0, 0.13, 0.045, 0.006, 0).rotateZ(k * 0.7).translate(-0.98 + k * 0.54, 3.15 + k * 0.025, WALL + 0.183))); b.add({ ...YELLOW, tile: 'hazard', scale: 0.25 }, drum([[POD.r + 0.08, 0], [POD.r + 0.08, 0.012], [POD.r + 0.24, 0.012], [POD.r + 0.26, 0]], 48).translate(POD.x, 0, POD.z)); b.add({ hex: 0x070809, rough: 1, metal: 0 }, drum([[0, 0.008], [POD.r + 0.09, 0.008]], 40).translate(POD.x, 0, POD.z));
     b.add(DARK, ...[2.75, 3.3].flatMap((x) => [0.36, 1.06].map((y) => block(x, y, WALL + 0.35, 0.5, 0.66, 0.6, 0.03))));
     this.add(b);
 
@@ -152,6 +152,14 @@ export class Midway {
     const b = new Batch(), { r, top } = BARREL; b.add({ hex: 0x6a7f3a, rough: 0.5, metal: 0.25, worn: 0.6 }, drum([[0, 0.14], [r - 0.01, 0.14], [r, 0.16], [r, 0.36], [r + 0.012, 0.375], [r, 0.39], [r, 0.65], [r + 0.012, 0.665], [r, 0.68], [r, top - 0.02], [r + 0.014, top - 0.008], [r + 0.012, top + 0.006], [r - 0.012, top], [r - 0.016, 0.7]], 44)); b.add({ hex: 0x0c0e0c, rough: 1, metal: 0 }, drum([[0, 0.76], [r - 0.014, 0.76]], 30));
     b.add(YELLOW, bare(new T.CylinderGeometry(r + 0.004, r + 0.004, 0.235, 40, 1, true, -0.85, 1.7)).translate(0, 0.52, 0)); b.add(DARK, block(0, 0.105, 0, 0.56, 0.05, 0.56, 0.012), rod([-0.2, 0.12, -r - 0.02], [-0.2, 1.06, -r - 0.2], 0.014, 10), rod([0.2, 0.12, -r - 0.02], [0.2, 1.06, -r - 0.2], 0.014, 10), rod([-0.21, 1.06, -r - 0.2], [0.21, 1.06, -r - 0.2], 0.016, 10)); b.add({ hex: 0x131516, rough: 0.8 }, ...[-1, 1].flatMap((s) => [-1, 1].map((k) => drum([[0, -0.018], [0.04, -0.018], [0.045, 0], [0.04, 0.018], [0, 0.018]], 18).rotateZ(Math.PI / 2).translate(s * 0.23, 0.045, k * 0.21))));
     this.add(b, this.barrel); this.scene.add(this.barrel);
+    // A toilet seat, which used to be upstairs, and what was under it.
+    const t = new Batch(), ring = (w: number, h: number, n: number) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return { x: Math.cos(a) * w, y: Math.sin(a) * h * (Math.sin(a) < 0 ? 1.12 : 1) }; });
+    t.add({ hex: 0xf1efe8, rough: 0.25, metal: 0 }, plate(ring(0.235, 0.255, 40), 0.026, 0, 0.008, [ring(0.15, 0.165, 30)]).rotateX(-Math.PI / 2)); t.add(STEEL, ...[-1, 1].map((s) => block(s * 0.075, 0, -0.27, 0.035, 0.03, 0.06, 0.006))); this.add(t, this.seat); this.scene.add(this.seat);
+    const wet = (up: number) => { const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide }), q = uv(), run = mx_noise_float(vec3(q.x.mul(15), positionLocal.y.mul(1.5).add(time.mul(up)), time.mul(0.6))).mul(0.5).add(0.5), edge = smoothstep(0, 0.2, q.x).mul(smoothstep(1, 0.8, q.x)); m.colorNode = vec3(0.32, 0.55, 0.72).add(vec3(0.7, 0.75, 0.75).mul(run.pow(4))); m.opacityNode = this.flow.mul(edge).mul(run.mul(0.75).add(0.12)); return m; };
+    const fall = (r1: number, r2: number, top: number, low: number, z: number, speed: number) => { const m = new T.Mesh(new T.CylinderGeometry(r1, r2, top - low, 24, 1, true, -1.45, 2.9).translate(0, (top + low) / 2, 0), wet(speed)); m.position.set(TOWER.x, 0, z); m.renderOrder = 7; this.water.add(m); };
+    fall(0.15, 0.13, CEILING, BELL + 0.14, TOWER.z + 0.1, 4); fall(0.3, 0.33, BELL + 0.03, 0.34, TOWER.z + 0.06, 5.5); this.scene.add(this.water);
+    const plash = new T.CircleGeometry(1, 60), rim = plash.attributes.position; for (let i = 1; i < rim.count; i++) { const q = ((i - 1) / 60) * Math.PI * 2, k = 1 + 0.07 * Math.sin(3 * q + 1) + 0.05 * Math.sin(5 * q) + 0.035 * Math.sin(8 * q + 2); rim.setXY(i, rim.getX(i) * k, rim.getY(i) * k); } plash.rotateX(-Math.PI / 2);
+    this.puddle = new T.Mesh(plash, new T.MeshStandardMaterial({ color: 0x9cc4dc, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false })); this.puddle.position.set(TOWER.x + 0.05, 0.007, 0.42); this.puddle.receiveShadow = true; this.scene.add(this.puddle);
     const d = new Batch(); duck(d, 0, 0, 0, 1.25, 0); this.add(d, this.duck); this.scene.add(this.duck);
   }
 
@@ -177,7 +185,8 @@ export class Midway {
     for (let i = 0; i < 10; i++) { const hot = i % 2 === 0, y = i * row; g.fillStyle = '#e8b81e'; g.fillRect(4, y + 4, c.width - 8, row - 7); g.fillStyle = hot ? '#1a1710' : '#9c1a10'; g.font = `800 ${hot ? row * 0.86 : row * 0.6}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`; const [a, b] = hot ? [String(5 - i / 2), '00'] : words[(i - 1) / 2]; for (const [s, q] of [[a, half * 0.42], [b, half * 1.58]] as const) g.fillText(s, q, y + row * 0.55, half * 0.74); }
     for (let i = 0; i < 500; i++) { g.globalAlpha = 0.12; g.fillStyle = i % 2 ? '#fff' : '#30210a'; g.fillRect(chance(i) * c.width, chance(i + 700) * c.height, 1 + 9 * chance(i + 3), 1 + 3 * chance(i + 5)); }
     const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; const board = new T.Mesh(new T.PlaneGeometry(W, tall), new T.MeshStandardMaterial({ map, roughness: 0.55 })); board.position.set(TOWER.x, (LOW + HIGH) / 2 - 0.0, TOWER.z + 0.074); board.receiveShadow = true; this.scene.add(board);
-    say('WIN A PRIZE', 1.08, 0.2, '#a3180c', -1.0, 3.13, WALL + 0.17); say('WINNERS', 0.58, 0.14, '#1a1710', DOOR.x + 0.05, 3.08, WALL + 0.08); say('SO FAR', 0.42, 0.1, '#1a1710', DOOR.x + 0.05, 2.95, WALL + 0.08);
+    // The sign it came with, and what somebody taped over it.
+    say('CARNIVAL', 0.98, 0.16, '#a3180c', -1.0, 3.28, WALL + 0.17); say('WEAPONS LAB', 1.0, 0.15, '#1a1710', -0.98, 3.075, WALL + 0.182).rotation.z = 0.045; say('WINNERS', 0.58, 0.14, '#1a1710', DOOR.x + 0.05, 3.08, WALL + 0.08); say('SO FAR', 0.42, 0.1, '#1a1710', DOOR.x + 0.05, 2.95, WALL + 0.08);
     this.zero.push(say('0', 0.4, 0.36, '#a3180c', DOOR.x + 0.05, 2.71, WALL + 0.08)); this.one.push(say('1', 0.4, 0.36, '#1f7a24', DOOR.x + 0.05, 2.71, WALL + 0.08));
     say('EXPLOSIVE', 0.34, 0.075, '#17150f', 0, 0.585, BARREL.r + 0.012, this.barrel); say('DO NOT HIT', 0.34, 0.07, '#a3180c', 0, 0.505, BARREL.r + 0.012, this.barrel); say('READ MANUAL', 0.32, 0.05, '#17150f', 0, 0.44, BARREL.r + 0.012, this.barrel);
     say('CQC-20', 0.5, 0.12, '#dfe6ea', 0, 1.2, POD.r + 0.03, this.door);
@@ -252,6 +261,11 @@ export class Midway {
     const rung = since >= RINGS; this.bell.scale.setScalar(rung ? 0.001 : 1); this.burst.scale.setScalar(rung ? 1 : 0.001); this.hole.scale.setScalar(rung ? 1 : 0.001); this.burst.rotation.z = rung && !still ? 0.18 * Math.exp(-since * 1.3) * Math.sin(since * 17) : 0;
     this.beam.value = rung ? smooth(0.2, 1.4, since) : 0; this.above.intensity = rung ? 5 * smooth(0, 0.5, since) : 0;
     for (const [list, on] of [[this.zero, since < 1.3], [this.one, since >= 1.3]] as const) for (const m of list) m.scale.setScalar(on ? 1 : 0.001);
+    // It was somebody's toilet. The water comes down over the bell, and less of it after a while.
+    const w0 = since - FLUSH, pours = w0 > 0 ? smooth(0, 0.35, w0) * (1 - 0.5 * smooth(3.5, 7, w0)) : 0, reach = w0 > 0 ? smooth(0, 0.3, w0) : 0; this.flow.value = pours; this.water.scale.y = Math.max(0.001, reach); this.water.position.y = CEILING * (1 - Math.max(0.001, reach)); const wide = Math.max(0.001, smooth(0.25, 4, w0)); this.puddle.scale.set(1.02 * wide, 1, 0.52 * wide);
+    if (pours > 0 && step) for (let i = 0; i < 2; i++) { const a = chance(i + t * 3.1), c2 = chance(i + t * 5.3); this.puffs.add(x + 0.7 * (a - 0.5), 0.36, z + 0.42, 1.1 * (a - 0.5), 0.5 + 0.5 * c2, 0.1 + 0.08 * c2, 0.45, [0.6, 0.75, 0.85, 0.4 * pours]); this.puffs.add(x + 0.5 * (c2 - 0.5), BELL + 0.14, z + 0.22, 1.6 * (c2 - 0.5), 0.5 * a, 0.09, 0.35, [0.7, 0.82, 0.9, 0.4 * pours]); }
+    // The seat comes too, and lands around the thing with the rubber pad. Three in a row wins a prize.
+    const sf = since - FLUSH - 0.1, high = CEILING - 0.25, rest = 0.125, T0 = Math.sqrt((2 * (high - rest)) / 9.8), sb = sf - T0; this.seat.scale.setScalar(sf > 0 ? 1 : 0.001); if (sf > 0) { const hop = Math.max(0, 1.5 * sb - 4.9 * sb * sb), still2 = sb > 0 ? Math.exp(-sb * 5) : 1; this.seat.position.set(PAD.x, sb < 0 ? high - 4.9 * sf * sf : rest + hop, TOWER.z + 0.45 + (PAD.z - TOWER.z - 0.45) * Math.min(1, sf / (T0 * 0.6))); this.seat.rotation.set(sb < 0 ? 0.3 * Math.sin((sf / T0) * Math.PI) : 0.16 * still2 * Math.sin(sb * 26), sb < 0 ? sf * 1.5 : T0 * 1.5, 0.12 * still2 * (sb < 0 ? Math.sin(sf * 7) : Math.sin(sb * 21))); }
     // Somebody up there had a duck as well.
     const f = since - DUCK, h = CEILING - 0.15, land = 0.16, g = 9.8, T1 = Math.sqrt((2 * (h - land)) / g), b = f - T1; this.duck.visible = f > 0; if (f > 0) { const hop = (v: number, at: number) => Math.max(0, v * at - (g / 2) * at * at), v = 2.6, L = (2 * v) / g, w = b - L; this.duck.position.set(x + 0.18 + 0.2 * smooth(0, L + 0.35, b), b < 0 ? h - (g / 2) * f * f : 0.1 + (b < L ? hop(v, b) : hop(1.2, w)), PAD.z + 0.5); this.duck.rotation.set(0, 0.35, b < L ? f * 7.6 : 0); const flat = b > 0 && b < 0.12 ? 0.35 * Math.sin((b / 0.12) * Math.PI) : 0; this.duck.scale.set(1 + flat, 1 - flat, 1 + flat); }
     // The lamps along the board go on with the puck, and run around while nothing happens.
@@ -332,7 +346,7 @@ export class Midway {
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
-    for (const g of [this.bell, this.burst, this.hole, ...this.one, ...this.zero, this.ghost]) g.scale.setScalar(1); for (const g of [this.barrel, this.duck, this.mate.body, this.pod]) g.visible = true; this.hint.value = this.beam.value = 1;
+    for (const g of [this.bell, this.burst, this.hole, ...this.one, ...this.zero, this.ghost, this.seat, this.water, this.puddle]) g.scale.setScalar(1); for (const g of [this.barrel, this.duck, this.mate.body, this.pod]) g.visible = true; this.hint.value = this.beam.value = this.flow.value = 1;
     for (let i = 0; i < ALL; i++) this.charges.setMatrixAt(i, M.makeTranslation(0, 1, 1)); this.charges.instanceMatrix.needsUpdate = true; for (let i = 0; i < CHARGES; i++) this.frames.setMatrixAt(i, M.makeTranslation(-2, 1, 1)); this.frames.instanceMatrix.needsUpdate = true;
     this.sparks.add({ x: 0, y: 1, z: 1 }); this.sparks.update(0.01, 0); this.scraps.add({ x: 0, y: 1, z: 1 }); this.scraps.update(0.01, 0); this.puffs.add(0, 1, 0, 0, 0, 1, 1, [0.5, 0.5, 0.5, 0.5]); this.puffs.update(0.01); this.run = null;
   }

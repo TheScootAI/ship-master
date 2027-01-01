@@ -127,10 +127,12 @@ seaf-jump-1
 seaf-jump-2
 seaf-jump-3
 seaf-ride-0
+ship-breachinghammer-0
 ship-lasercannon-0
+ship-noduck-0
+ship-noduck-1
 ship-prismbad-0
 ship-prismgood-0
-ship-breachinghammer-0
 ship-seekfull-0
 ship-seekhalf-0
 ship-seekmixed-0
