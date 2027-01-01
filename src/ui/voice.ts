@@ -245,7 +245,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'bell-duck': return say('crew', 'bellup', Rank.Alert);
     case 'bell-pod': return say('crew', 'bellpack', Rank.Talk);
     case 'bell-last': return say('crew', 'belllast', Rank.Alert);
-    case 'hammer-away': return game.bell!.result.rang ? say('crew', 'bellprize', Rank.Talk) : undefined;
+    case 'hammer-away': if (!game.bell!.result.rang) return; say('crew', 'bellprize', Rank.Talk); return say('ship', 'noduck', Rank.Talk, said.get('crew-bellprize')); // and the computer has the answer
     case 'foam-over': return say('crew', 'pumpfoam', Rank.Alert);
     case 'tank-gurgle': return say('crew', 'pumpburp', Rank.Chatter);
     case 'tank-capped': return game.pump!.doneAt === Infinity && game.pump!.full === 1 ? say('crew', 'pumpfull', Rank.Chatter) : undefined;

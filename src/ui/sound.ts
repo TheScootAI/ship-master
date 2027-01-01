@@ -1175,6 +1175,7 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'charge-grabbed': return tone(500, 700, 0, 0.06, 'square', 0.05);
     case 'charge-on': clang(420, 0, 0.16); return [0.12, 0.24, 0.36].forEach((t) => tone(1760, 1760, t, 0.05, 'square', 0.05)); // it is live
     case 'bell-bang': rush(4200, 45, 0, 1.5, 1.6); tone(130, 24, 0, 1, 'square', 0.5); clang(523, 0.1, 0.5); clang(784, 0.11, 0.3); rush(1500, 200, 0.17, 0.5, 0.9); clang(170, 0.2, 0.3); return [0.7, 0.86, 1.1, 1.24, 1.5].forEach((t, i) => clang(700 + 170 * (i % 3), t, 0.07)); // the bell, the ceiling, and what comes down again
+    case 'bell-flush': rush(300, 1400, 0, 0.5, 0.5); rush(1500, 500, 0.35, 2.6, 0.55); rush(700, 260, 1.8, 2.4, 0.35); clang(640, 1, 0.16); clang(590, 1.14, 0.08); for (let i = 0; i < 9; i++) tone(190 + 40 * (i % 3), 330 + 50 * (i % 2), 0.5 + i * 0.17, 0.11, 'sine', 0.1); return; // his toilet empties itself, and the seat lands
     case 'bell-duck': tone(900, 1500, 0.52, 0.09, 'sawtooth', 0.09); return tone(1300, 760, 0.62, 0.13, 'sawtooth', 0.08);
     case 'bell-pod': rush(500, 1600, 0, 0.35, 0.4); return clang(210, 0.3, 0.12);
     case 'charge-in': { const f = 440 * 2 ** (step / 12); clang(480, 0, 0.09); return tone(f, f, 0.01, 0.13, 'triangle', 0.13); }
