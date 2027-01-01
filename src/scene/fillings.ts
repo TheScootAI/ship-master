@@ -246,7 +246,7 @@ export function cobweb(seed: number): T.CanvasTexture {
 export class Puffs {
   readonly mesh: T.InstancedMesh;
   private ink: T.InstancedBufferAttribute;
-  private live: { x: number; y: number; z: number; vx: number; vy: number; size: number; life: number; age: number; ink: [number, number, number, number]; turn: number }[] = [];
+  private live: { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; life: number; age: number; ink: [number, number, number, number]; turn: number }[] = [];
   constructor(readonly most = 90) {
     const plane = new T.PlaneGeometry(1, 1), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
     this.ink = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4); plane.setAttribute('ink', this.ink);
@@ -259,20 +259,21 @@ export class Puffs {
     m.colorNode = ink.rgb.mul(curl.mul(0.6).add(0.6)).mul(q.y.mul(0.18).add(0.95));
     m.opacityNode = smoothstep(1, 0.15, q.length().add(curl.oneMinus().mul(0.5))).mul(ink.a);
   }
-  add(x: number, y: number, z: number, vx: number, vy: number, size: number, life: number, ink: [number, number, number, number]): void {
+  add(x: number, y: number, z: number, vx: number, vy: number, size: number, life: number, ink: [number, number, number, number], vz = 0): void {
     if (this.live.length >= this.most) this.live.shift();
-    this.live.push({ x, y, z, vx, vy, size, life, age: 0, ink, turn: Math.random() * 6 });
+    this.live.push({ x, y, z, vx, vy, vz, size, life, age: 0, ink, turn: Math.random() * 6 });
   }
   clear(): void { this.live = []; this.mesh.count = 0; }
-  update(dt: number): void {
+  /** They face straight ahead, or whichever way `facing` is turned. */
+  update(dt: number, facing?: T.Quaternion): void {
     if (!this.live.length) { this.mesh.count = 0; return; }
     const m = new T.Matrix4(), q = new T.Quaternion(), z = new T.Vector3(0, 0, 1), s = new T.Vector3(), at = new T.Vector3();
     this.live = this.live.filter((p) => (p.age += dt) < p.life);
     this.live.sort((a, b) => a.z - b.z);
     this.live.forEach((p, i) => {
       const k = p.age / p.life, slow = (1 - Math.exp(-2.6 * p.age)) / 2.6;
-      at.set(p.x + p.vx * slow, p.y + p.vy * slow + 0.03 * p.age, p.z);
-      this.mesh.setMatrixAt(i, m.compose(at, q.setFromAxisAngle(z, p.turn + p.age * 0.3), s.setScalar(p.size * (0.45 + 1.1 * Math.sqrt(k)))));
+      at.set(p.x + p.vx * slow, p.y + p.vy * slow + 0.03 * p.age, p.z + p.vz * slow); q.setFromAxisAngle(z, p.turn + p.age * 0.3); if (facing) q.premultiply(facing);
+      this.mesh.setMatrixAt(i, m.compose(at, q, s.setScalar(p.size * (0.45 + 1.1 * Math.sqrt(k)))));
       this.ink.setXYZW(i, p.ink[0], p.ink[1], p.ink[2], p.ink[3] * Math.min(1, k * 12) * (1 - k) ** 1.3);
     });
     this.mesh.count = this.live.length;

@@ -9,6 +9,7 @@ import { CartRun, type CartEvent } from './cart';
 import { HaulRun } from './haul';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
 import { StowRun, type StowEvent, type StowGun, type StowResult } from './stow';
+import { TrayRun, type TrayEvent, type TrayResult } from './tray';
 import { BellRun, type BellEvent, type BellResult } from './bell';
 import { PumpRun, type PumpEvent, type PumpResult } from './pump';
 import { CramRun, type CramEvent, type CramResult } from './cram';
@@ -119,6 +120,8 @@ export interface Drop {
   belt: FeedResult | null;
   /** An Anti-Materiel Rifle or an Apex: how well its scope was dialed in. */
   scope: ZeroResult | null;
+  /** A Rocket Sentry: how it was fed. */
+  trays?: TrayResult;
   /** A Laser Cannon: how well its light was put straight. */
   light: PrismResult | null;
   /** A Speargun: how its spears got their gas. */
@@ -141,7 +144,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | FerryEvent | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SewEvent | SpearEvent | PumpEvent | BellEvent | FeedEvent | SeekEvent | ZeroEvent | PrismEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | FerryEvent | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SewEvent | SpearEvent | PumpEvent | BellEvent | TrayEvent | FeedEvent | SeekEvent | ZeroEvent | PrismEvent | FrankEvent | RunEvent;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -178,6 +181,7 @@ export class Game {
     spear: (g, diver, requestId) => g.startSpear(diver, requestId),
     pump: (g, diver, requestId) => g.startPump(diver, requestId),
     bell: (g, diver, requestId) => g.startBell(diver, requestId),
+    tray: (g, diver, requestId) => g.startTray(diver, requestId),
     feed: (g, diver, requestId) => g.startFeed('beltlauncher', diver, requestId),
     seek: (g, diver, requestId, id) => g.startSeek(id as SeekerKind, diver, requestId),
     zero: (g, diver, requestId) => g.startZero('antimateriel', diver, requestId),
@@ -250,6 +254,8 @@ export class Game {
   sew: SewRun | null = null;
   lastSew: (SewResult & { requestId: number }) | null = null;
   cram: CramRun | null = null;
+  tray: TrayRun | null = null;
+  lastTray: (TrayResult & { requestId: number }) | null = null;
   bell: BellRun | null = null;
   lastBell: (BellResult & { requestId: number }) | null = null;
   pump: PumpRun | null = null;
@@ -375,7 +381,7 @@ export class Game {
   }
 
   /** The mini-game that is on, or the flight down or home. This is the one list of them: the screens and the checks in tests/ ask here. While there is one, the console waits. */
-  get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.bell ?? this.feed ?? this.seek ?? this.zero ?? this.prism ?? this.stow ?? this.frank ?? this.ferry ?? this.lift; }
+  get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.bell ?? this.tray ?? this.feed ?? this.seek ?? this.zero ?? this.prism ?? this.stow ?? this.frank ?? this.ferry ?? this.lift; }
   get away(): boolean { return !!this.job; }
 
   /** They want to go home: their code, and then the call to Frank. */
@@ -423,6 +429,7 @@ export class Game {
       else if (this.spear) this.stepSpear(this.spear);
       else if (this.pump) this.stepPump(this.pump);
       else if (this.bell) this.stepBell(this.bell);
+      else if (this.tray) this.stepTray(this.tray);
       else if (this.feed) this.stepFeed(this.feed);
       else if (this.seek) this.stepSeek(this.seek);
       else if (this.zero) this.stepZero(this.zero);
@@ -959,6 +966,23 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastBell.score);
+  }
+
+  private startTray(diver: string, requestId: number): void {
+    this.lastTray = null;
+    this.runFor = requestId;
+    this.tray = new TrayRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepTray(tray: TrayRun): void {
+    for (const e of tray.step()) this.changed(e);
+    if (!tray.over) return;
+    this.lastTray = { ...tray.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.trays = this.lastTray;
+    this.tray = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastTray.score);
   }
 
   private startFeed(belt: BeltKind, diver: string, requestId: number): void {
