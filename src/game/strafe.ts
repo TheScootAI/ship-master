@@ -14,6 +14,9 @@ const EARLY = 9; // meters before the row at which the guns may start
 const BESIDE = 26; // meters to the side of the row at which there is no point
 const SETTLES = 5; // how quickly she stops swinging after a kick
 const SHOVE = 0.42; // share of the way to her hardest swing that one burst takes her
+const STEADY = 0.5; // share of her turn that is left while the guns go
+const PROMPT = 10; // and how quickly the wings follow the thumb then: twice as quickly for half as much, so she stops when it does
+const STEADIES = 0.25; // seconds it takes to get there
 const BEND = 150; // meters from one bend in the road to the next but one
 const AHEAD = 13; // meters ahead of the sight that a good pilot looks
 const WAKES = 8; // meters from the sight at which a bot notices
@@ -117,6 +120,9 @@ export class StrafeRun extends EagleRun {
   get astray(): number { const { pip } = this; return Math.abs(pip.x - this.path(pip.y - this.height / 2).x); }
 
   protected override get pace(): number { return this.going * Math.cos(this.nose); }
+  /** Once the guns go the sight is far ahead and the road is narrow: the same slide of the thumb turns her less. */
+  protected override get grip(): number { return this.firstAt === null ? 1 : 1 - (1 - STEADY) * Math.min(1, (this.time - this.firstAt) / STEADIES); }
+  protected override get aileron(): number { return this.firstAt === null ? super.aileron : PROMPT; }
   /** The guns are fixed to her nose, and that points at the road ahead. */
   override get lead(): number { return Math.max(TOPS, this.up) * STEEPER + FLAT; }
   override get letGoAt(): number | null { return this.firstAt; }
