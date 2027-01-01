@@ -11,7 +11,7 @@ import { Batch, coating, type Coat } from './paint';
 
 const PLATE: Coat = { hex: 0x857972, rough: 0.42, metal: 0.4, scale: 0.35, worn: 0.35 }, DEEP: Coat = { hex: 0x2b2a2e, rough: 0.5, metal: 0.3, scale: 0.35, worn: 0.2 }, GOLD: Coat = { hex: 0xe0bd2a, rough: 0.4, metal: 0.25, scale: 0.35 };
 /** Where the cigar sits between his teeth, in the frame of his head, and how long it is. */
-const TEETH = new T.Vector3(-0.018, 0.047, -0.128), LONG = 0.15;
+export const TEETH = new T.Vector3(-0.018, 0.047, -0.128), ROLL = 0.15;
 
 export class Brasch {
   readonly body = new T.Group();
@@ -30,10 +30,10 @@ export class Brasch {
 
     // The cigar. Its zero is the end between his teeth, and it points ahead.
     const b = new Batch(), along = (steps: [number, number][]) => drum(steps.map(([z, r]) => [r, z] as [number, number]), 14).rotateX(-Math.PI / 2);
-    b.add({ hex: 0x5a3216, rough: 0.8, metal: 0 }, along([[0, 0], [0, 0.011], [0.02, 0.0145], [LONG - 0.026, 0.0145]])); b.add({ hex: 0xd8a51c, rough: 0.4, metal: 0.4 }, along([[0.034, 0.0148], [0.034, 0.0156], [0.05, 0.0156], [0.05, 0.0148]])); b.add({ hex: 0xa8a49c, rough: 1, metal: 0 }, along([[LONG - 0.026, 0.0147], [LONG - 0.012, 0.0142], [LONG - 0.006, 0.011]]));
+    b.add({ hex: 0x5a3216, rough: 0.8, metal: 0 }, along([[0, 0], [0, 0.011], [0.02, 0.0145], [ROLL - 0.026, 0.0145]])); b.add({ hex: 0xd8a51c, rough: 0.4, metal: 0.4 }, along([[0.034, 0.0148], [0.034, 0.0156], [0.05, 0.0156], [0.05, 0.0148]])); b.add({ hex: 0xa8a49c, rough: 1, metal: 0 }, along([[ROLL - 0.026, 0.0147], [ROLL - 0.012, 0.0142], [ROLL - 0.006, 0.011]]));
     const roll = new T.Mesh(b.build(), coating(false)); roll.castShadow = true; cigar.add(roll);
     const m = new T.MeshBasicNodeMaterial(); m.colorNode = vec3(1.2, 0.16, 0.02).mul(this.ember.mul(7).add(1.6));
-    const glow = new T.Mesh(new T.SphereGeometry(0.0125, 12, 8).scale(1, 1, 0.7), m); glow.position.z = -LONG + 0.004; cigar.add(glow); this.tip.position.z = -LONG; cigar.add(this.tip);
+    const glow = new T.Mesh(new T.SphereGeometry(0.0125, 12, 8).scale(1, 1, 0.7), m); glow.position.z = -ROLL + 0.004; cigar.add(glow); this.tip.position.z = -ROLL; cigar.add(this.tip);
     body.add(cigar); this.smokes();
   }
 

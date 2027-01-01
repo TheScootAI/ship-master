@@ -441,6 +441,22 @@ export function suction(on: boolean, draw: number, haze: number): void {
   drawing.filter.frequency.setTargetAtTime(520 + Math.min(1.6, draw) * 900, t, 0.09);
 }
 
+let roaring: { ctx: AudioContext; low: GainNode; high: GainNode; filter: BiquadFilterNode } | null = null;
+
+/** The flame of the sentry, for as long as it burns. Call it all the time. `long` is how long it is, in meters, and `on` the cigar it hisses. */
+export function roar(burns: boolean, long: number, touching: boolean): void {
+  if (!ctx || (!burns && !roaring)) return;
+  if (!roaring || roaring.ctx !== ctx) {
+    const low = ctx.createGain(), high = ctx.createGain(), filter = ctx.createBiquadFilter(), crisp = ctx.createBiquadFilter(), noise = ctx.createBufferSource(), buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0), flutter = ctx.createOscillator(), depth = ctx.createGain(), shake = ctx.createGain();
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    noise.buffer = buffer; noise.loop = true; low.gain.value = high.gain.value = 0; filter.type = 'lowpass'; filter.Q.value = 0.8; crisp.type = 'bandpass'; crisp.frequency.value = 3400; crisp.Q.value = 0.7; flutter.type = 'triangle'; flutter.frequency.value = 13; depth.gain.value = 0.25; shake.gain.value = 0.75;
+    flutter.connect(depth).connect(shake.gain); noise.connect(filter).connect(shake).connect(low).connect(out); noise.connect(crisp).connect(high).connect(out); noise.start(); flutter.start();
+    roaring = { ctx, low, high, filter };
+  }
+  const t = ctx.currentTime, loud = burns && !muted ? 1 : 0;
+  roaring.low.gain.setTargetAtTime(loud * 0.42, t, 0.04); roaring.high.gain.setTargetAtTime(loud * (touching ? 0.055 : 0.022), t, 0.04); roaring.filter.frequency.setTargetAtTime(260 + 520 * Math.min(1, long), t, 0.05);
+}
+
 let brooding: { ctx: AudioContext; low: GainNode; pair: OscillatorNode[]; beat: OscillatorNode; glass: GainNode; ring: OscillatorNode[]; air: GainNode; filter: BiquadFilterNode } | null = null;
 
 /** Dark fluid hums to itself, and the angrier it is, the higher and faster. Call it all the time. `anger` goes from 0 to 1, and is -1 with none in the tongs. */
@@ -1209,6 +1225,22 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'bell-shut': rush(1200, 300, 0, 0.3, 0.4); return clang(160, 0.24, 0.24);
     case 'bell-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'hammer-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'flame-on': rush(260, 1900, 0, 0.16, 0.6); return tone(120, 64, 0, 0.16, 'triangle', 0.16);
+    case 'flame-off': return rush(1500, 240, 0, 0.14, 0.3);
+    case 'cigar-warm': return [0, 0.05, 0.13].forEach((t, i) => rush(5200 - i * 900, 2600, t, 0.03, 0.22)); // the leaf crackles
+    case 'draw-soon': return rush(900, 2600, 0, 0.42, 0.24); // he breathes in
+    case 'draw-in': return rush(2600, 3600, 0, 0.8, 0.16);
+    case 'singe': rush(300, 3600, 0, 0.28, 0.9); tone(220, 90, 0, 0.25, 'sawtooth', 0.12); return [0.3, 0.45, 0.58].forEach((t, i) => { rush(700, 200, t, 0.08, 0.5 - i * 0.1); tone(95 - i * 12, 60, t, 0.08, 'square', 0.1); }); // and the sentry coughs
+    case 'cigar-lit': [659, 880, 1175].forEach((f, i) => tone(f, f, i * 0.08, 0.24, 'triangle', 0.13)); return rush(1800, 500, 0.35, 0.7, 0.2);
+    case 'cigar-boom': rush(900, 120, 0, 0.3, 0.5); return tone(130, 46, 0, 0.3, 'triangle', 0.3);
+    case 'cigar-tea': tone(620, 210, 0, 0.09, 'sine', 0.2); return rush(6200, 3000, 0.04, 0.9, 0.34); // plop, and a hiss
+    case 'cigar-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'cigar-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'match-on': rush(3000, 5200, 0, 0.14, 0.5); return rush(1600, 600, 0.13, 0.4, 0.4);
+    case 'foam-on': rush(4200, 3200, 0, 1.1, 0.75); return rush(900, 700, 0, 1.1, 0.3);
+    case 'flame-learned': return [523, 659, 784].forEach((f, i) => tone(f, f, 0.2 + i * 0.08, 0.2, 'triangle', 0.1));
+    case 'cigar-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    case 'sentry-sent': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'pump-on': rush(300, 2400, 0, 0.3, 0.4); clang(260, 0, 0.1); return tone(70, 118, 0, 0.35, 'sawtooth', 0.09);
     case 'pump-off': clang(210, 0, 0.12); return rush(1800, 260, 0, 0.16, 0.28);
     case 'pump-glug': { const f = 150 + step * 24; rush(900 + step * 130, 600 + step * 90, 0, 0.17, 0.2); return tone(f, f * 1.55, 0, 0.09, 'sine', 0.2); } // the fuller, the higher, like any bottle
