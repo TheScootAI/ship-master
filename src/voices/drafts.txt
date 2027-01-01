@@ -1,12 +1,7 @@
 almo-loot-0
-axeboy-noises-0
 ballgame-loot-0
-fibi-noises-0
 frank-howmany-0
 frank-howmany-1
-frank-itsradio-0
-frank-itsradio-1
-frank-itsradio-2
 frank-ohright-0
 frank-ohright-1
 frank-ohright-2
