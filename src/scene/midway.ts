@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { mix, positionLocal, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
+import { sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
 import { BLAST, CHARGES, DUCK, FLIES, FOOT, HAMMER, HIT, OPENS, RINGS, SHUTS, UNLOCKS, WALKS, type BellRun } from '../game/bell';
 import type { Point } from '../game/parts';
 import { reflections } from './contact';
@@ -75,7 +75,7 @@ export class Midway {
     this.charges = new T.InstancedMesh(cap.build(), this.coat, ALL); this.charges.castShadow = this.charges.receiveShadow = true; this.charges.frustumCulled = false; scene.add(this.charges);
 
     const one = (i: number, hair: number, tash: boolean, vest: boolean): One => { const person = new Person(i, vest), face = new Face(hair, tash, i % 4, 1.2), body = new T.Group(); person.head.add(face.group); body.rotation.order = 'YXZ'; body.add(person.body); scene.add(body); return { body, person, face }; };
-    this.man = one(1, 0x2a1810, true, false); this.mate = one(2, 0x17120f, false, true);
+    this.man = one(1, 0x2a1810, true, false); this.mate = one(2, 0x17120f, false, true);  this.mate.face.set(0.1, 0); // it has no mouth until it is told what to do with it
     const lit = (r: number, g: number, b: number) => new T.MeshBasicMaterial({ color: new T.Color(r, g, b) });
     this.sparks = new Bits(new T.BoxGeometry(0.012, 0.05, 0.012), lit(4, 1.9, 0.4), 90, (o, b) => { o.rotation.z = Math.atan2(-b.vx, b.vy); o.scale.multiplyScalar(Math.max(0, 1 - b.age / b.life)); });
     this.scraps = new Bits(new T.BoxGeometry(0.07, 0.012, 0.05), new T.MeshStandardMaterial({ color: 0xaab0b2, metalness: 0.8, roughness: 0.35 }), 26, (o, b) => o.rotation.set(b.age * b.spin, b.age * b.spin * 0.7, b.spin)); this.scraps.mesh.castShadow = true;
@@ -165,7 +165,7 @@ export class Midway {
     // What is still missing shines a little.
     const glow = vec3(1.7, 1.25, 0.25).mul(sin(time.mul(5)).mul(0.25).add(0.75)).mul(this.hint), m = new T.MeshBasicNodeMaterial(); m.colorNode = glow; const w = 0.094, ring = new Batch(); ring.add({ hex: 0xffffff }, ...[0, 1, 2, 3].map((k) => block(0, w, 0, 2 * w, 0.012, 0.012, 0).rotateZ((k * Math.PI) / 2)));
     this.frames = new T.InstancedMesh(ring.build(), m, CHARGES); this.frames.frustumCulled = false; this.pod.add(this.frames);
-    const g = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); g.colorNode = mix(glow, glow.mul(0.6), smoothstep(0, 0.02, positionLocal.z)); g.opacityNode = this.hint.mul(0.4); this.ghost = new T.Mesh(this.hammerParts().build(), g); this.ghost.scale.z = 0.1; this.ghost.position.set(0, 0.56, BOARD + 0.03); this.pod.add(this.ghost);
+    const g = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); g.colorNode = glow; g.opacityNode = this.hint.mul(0.4); this.ghost = new T.Mesh(this.hammerParts().build(), g); this.ghost.scale.z = 0.1; this.ghost.position.set(0, 0.56, BOARD + 0.03); this.pod.add(this.ghost);
   }
 
   private letter(): void {
