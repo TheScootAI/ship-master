@@ -23,7 +23,7 @@ function job(run: FerryRun, flown: boolean): [string, boolean] {
   if (!flown) return ['Drag to fly', false];
   if (!leg && run.q < run.dives) return ['Line up with a gunship and fire!', false];
   if (!run.leg && run.foes.some((f) => f.base && f.downAt === Infinity && f.at > t + 0.8 && f.at < t + 4.2)) return ['Shoot the anti-air gun!', false];
-  return [run.diving ? (leg ? 'Going down!' : 'Stay out of the red circles!') : !leg && q > run.low && q < run.low + 3 ? 'Mind the rocks!' : q < run.dives && leg ? 'Back up, over the clouds' : '', false];
+  return [run.diving ? (leg ? 'Going down!' : 'Stay out of the red circles!') : run.danger ? 'Mind the rock!' : !leg && q > run.low && run.downed < 6 && run.foes.some((f) => f.downAt === Infinity && f.at > t + 0.8) ? 'Shoot the bot ships!' : q < run.dives && leg ? 'Back up, over the clouds' : '', false];
 }
 const TITLES = ['First drop', 'Second drop', 'Pick up the divers'];
 
