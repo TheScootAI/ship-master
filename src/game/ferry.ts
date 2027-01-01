@@ -23,7 +23,7 @@ const STAYS = [5.6, 2.9], FROM = 0.5; // in the sky before the first dive and be
 const LIFTS = 1.1; // back up, before the thumb counts again
 const SEEN = 3.6; // seconds a rock is in sight before it is there
 const SPEED = { x: 25, y: 16 }, QUICK = 9;
-const SHAKEN = 1.1; // after a hit nothing else counts for a moment
+const SHAKEN = 1.7; // after a hit nothing else counts for a moment
 /** At the end, in seconds after it has touched down: the ramp, the samples, the ramp again, and then the squad. */
 export const RAMP = 0.7, SAMPLES = 2.5, SLAM = 3.1, AGAIN = 4.4, HOME = 6, TOLD = 6.4, OVER = 9.4;
 
@@ -129,7 +129,7 @@ export class FerryRun {
   /** Whether it hangs right over the spot. */
   get onSpot(): boolean { return this.phase === 'hover' && Math.abs(this.x) <= this.rules.spot; }
   /** The shields take every hit, but it throws the Pelican back: this is how much of its speed is left, 0 to 1. The land and all on it come that much later. */
-  get pace(): number { return this.phase === 'fly' ? 0.15 + 0.85 * soft((this.time - this.hitAt - 0.2) / 1.5) : 1; }
+  get pace(): number { return this.phase === 'fly' ? 0.6 + 0.4 * soft((this.time - this.hitAt - 0.1) / 0.8) : 1; }
   get shaken(): boolean { return this.time < this.hitAt + SHAKEN; }
   /** What it is about to run into, and in how many seconds. */
   get danger(): { rock: Rock; eta: number } | null { const rock = this.rocks.find((r) => r.at > this.time && this.touches(r)); return rock ? { rock, eta: rock.at - this.time } : null; }
@@ -138,7 +138,7 @@ export class FerryRun {
   get over(): boolean { return this.down >= OVER; }
   get result(): FerryResult {
     const { dropped, inside, dents, downed, met: foes } = this, crew = this.troopers.filter((p) => p.crew && p.sentAt < Infinity).length, boarded = this.boarded - crew;
-    return { diver: this.diver, level: this.level, total: TROOPERS, boarded, dropped, crew, downed, foes, kept: inside, dents, samples: this.samples, seconds: this.time, score: Math.max(0, Math.min(1, (0.15 * boarded + 0.4 * dropped) / TROOPERS + 0.35 * Math.max(0, 1 - dents / 7) + 0.1 * Math.min(1, downed / Math.max(1, foes * 0.6)))) };
+    return { diver: this.diver, level: this.level, total: TROOPERS, boarded, dropped, crew, downed, foes, kept: inside, dents, samples: this.samples, seconds: this.time, score: Math.max(0, Math.min(1, (0.15 * boarded + 0.4 * dropped) / TROOPERS + 0.35 * Math.max(0, 1 - dents / 14) + 0.1 * Math.min(1, downed / Math.max(1, foes * 0.6)))) };
   }
 
   /** A tap on one of them. Somebody of the crew goes too when he is told to, and sits where a soldier should. Returns whether that did something. */
@@ -237,7 +237,7 @@ export class FerryRun {
 
   /** The shields take it. `hard` is how far it goes to the side: away from a rock, and hardly from a shell. */
   private bump(side: number, hard = 1): void {
-    this.dents++; this.hitAt = this.time; this.vx = side * SPEED.x * 0.8 * hard; this.hand.x = clamp(this.x + side * 5 * hard, -VALLEY.side, VALLEY.side);
+    this.dents++; this.hitAt = this.time; this.vx += side * SPEED.x * 0.4 * hard; this.hand.x = clamp(this.hand.x + side * 2.5 * hard, -VALLEY.side, VALLEY.side);
     this.events.push('ferry-hit');
   }
   private leave(): void {

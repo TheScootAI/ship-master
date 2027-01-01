@@ -59,7 +59,7 @@ describe('the pick-up with troopers on board', () => {
     const calm = new FerryRun('standard', 5, 'Almo'), hit = new FerryRun('standard', 5, 'Almo'), pilots = [calm, hit].map((r) => new Copilot(r));
     for (const [i, r] of [calm, hit].entries()) while (r.phase !== 'fly') { pilots[i].step(); r.step(); }
     for (const r of [calm, hit]) { r.flak = [{ from: r.time - 1, at: r.time + 0.05, x: r.x + (r === hit ? 0 : 50), y: r.y, hit: false }]; const before = r.inside; let told = 0; for (let k = 0; k < 120; k++) told += r.step().filter((e) => e === 'radio').length; expect(r.inside).toBe(before); expect(r.jumps).toHaveLength(0); expect(told).toBe(1); }
-    expect(hit.dents).toBe(1); expect(hit.q).toBeLessThan(calm.q - 0.5); expect(hit.q).toBeGreaterThan(0.5); expect(hit.pace).toBeGreaterThan(0.95);
+    expect(hit.dents).toBe(1); expect(hit.q).toBeLessThan(calm.q - 0.1); expect(hit.q).toBeGreaterThan(0.5); expect(hit.pace).toBeGreaterThan(0.95);
   });
   it('an anti-air gun near the middle shoots until it is hit', () => {
     for (const seed of SEEDS.slice(0, 10)) {

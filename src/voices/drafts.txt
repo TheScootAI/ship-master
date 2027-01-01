@@ -77,7 +77,9 @@ seaf-jump-3
 seaf-ride-0
 unclebob-bribe-0
 unclebob-bribe-1
+unclebob-bribe-2
 unclebob-faith-0
+unclebob-faith-1
 unclebob-loot-0
 unclebob-loot-1
 unclebob-noises-0
