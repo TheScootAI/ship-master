@@ -987,6 +987,8 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'ferry-full': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.22, 'triangle', 0.13)); return rush(200, 60, 0.35, 0.3, 0.4);
     case 'ferry-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'ferry-shut': case 'ramp-again': rush(700, 260, 0, 0.8, 0.22); tone(74, 110, 0, 0.75, 'sawtooth', 0.09); return clang(150, 0.78, 0.2);
+    case 'gear-up': tone(150, 260, 0, 0.9, 'sawtooth', 0.045); return clang(170, 0.95, 0.16); // the landing gear: a motor, and then it locks
+    case 'gear-down': tone(250, 140, 0, 1, 'sawtooth', 0.045); return clang(130, 1.05, 0.2);
     case 'ferry-off': rush(160, 3200, 0, 1.6, 0.35); return tone(44, 130, 0, 1.5, 'sawtooth', 0.08);
     case 'ferry-leg': rush(240, 2800, 0, 1, 0.22); return tone(52, 104, 0, 0.9, 'sawtooth', 0.05);
     case 'flak-lock': return [0, 0.11].forEach((t) => tone(1180, 1180, t, 0.055, 'square', 0.055));
