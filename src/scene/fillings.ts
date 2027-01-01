@@ -265,6 +265,7 @@ export class Puffs {
   }
   clear(): void { this.live = []; this.mesh.count = 0; }
   update(dt: number): void {
+    if (!this.live.length) { this.mesh.count = 0; return; }
     const m = new T.Matrix4(), q = new T.Quaternion(), z = new T.Vector3(0, 0, 1), s = new T.Vector3(), at = new T.Vector3();
     this.live = this.live.filter((p) => (p.age += dt) < p.life);
     this.live.sort((a, b) => a.z - b.z);

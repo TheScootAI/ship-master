@@ -374,8 +374,8 @@ export class Game {
     return game;
   }
 
-  /** Busy on a monitor, so the console waits. */
-  private get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.bell ?? this.feed ?? this.seek ?? this.zero ?? this.prism ?? this.stow ?? this.frank ?? this.ferry ?? this.lift; }
+  /** The mini-game that is on, or the flight down or home. This is the one list of them: the screens and the checks in tests/ ask here. While there is one, the console waits. */
+  get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.bell ?? this.feed ?? this.seek ?? this.zero ?? this.prism ?? this.stow ?? this.frank ?? this.ferry ?? this.lift; }
   get away(): boolean { return !!this.job; }
 
   /** They want to go home: their code, and then the call to Frank. */

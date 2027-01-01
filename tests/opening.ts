@@ -64,7 +64,7 @@ w.cost = async () => {
 /** Whether the list in stage.ts still knows where every mini-game is played. */
 w.lost = () => STRATAGEMS.filter((s) => Game.playable(s)).filter((s) => {
   const g = new Game('standard', 1); g.practice(s.id);
-  const run = g.run ?? g.load ?? g.cart ?? g.drill ?? g.rearm ?? g.wire ?? g.mines ?? g.clone ?? g.pack ?? g.pedal ?? g.stink ?? g.race ?? g.confetti ?? g.stash ?? g.flyby ?? g.core ?? g.fluid ?? g.spin ?? g.fold ?? g.fling ?? g.sheet ?? g.cram ?? g.sew ?? g.spear ?? g.pump ?? g.bell ?? g.feed ?? g.seek ?? g.zero ?? g.stow;
+  const run = g.job;
   return stage.missing(run!) !== placesFor(s.minigame)[0];
 }).map((s) => s.id);
 w.ready = true;

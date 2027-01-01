@@ -480,7 +480,7 @@ if (run('switch')) {
     if (!await page.locator('.console.away').count()) stuck.push(id);
     await page.evaluate(() => { // over, without playing it
       const { shift } = window;
-      for (const k of ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'sew', 'spear', 'pump', 'bell', 'feed', 'zero', 'prism', 'stow', 'seek']) shift[k] = null;
+      for (let j; (j = shift.job);) for (const k of Object.keys(shift)) if (shift[k] === j) shift[k] = null;
       shift.unpaid = shift.waiting = null; shift.changed('switch');
     });
   }

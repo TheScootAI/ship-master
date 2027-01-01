@@ -225,7 +225,7 @@ export class Flight {
     const flat = (g: T.BufferGeometry, m: T.Material) => new T.Mesh(g.rotateX(-Math.PI / 2), m);
     this.rings = [flat(new T.RingGeometry(0.9, 1, 48), mark(RED)), flat(new T.RingGeometry(0.95, 1, 48), mark(RED, 0.7))];
     this.sightMat = mark(PALE.clone());
-    this.frame = new T.Mesh(new T.BufferGeometry(), this.sightMat);
+    this.frame = new T.Mesh(new T.PlaneGeometry(1, 1), this.sightMat);
     this.ticks = Array.from({ length: MOST }, () => flat(new T.CircleGeometry(0.55, 14), this.sightMat));
     this.sight.add(this.frame, ...this.ticks);
     const chevron = new T.ShapeGeometry(new T.Shape([[0, 1.6], [2.4, -0.7], [2.4, -1.9], [0, 0.4], [-2.4, -1.9], [-2.4, -0.7]].map(([x, y]) => new T.Vector2(x, y)))).rotateX(-Math.PI / 2);

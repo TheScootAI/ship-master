@@ -56,7 +56,7 @@ export function SewView({ game, room, paused, onPause }: Props) {
       showClock(el, bar.current!, clock.current!, sew.secondsLeft, sew.seconds, 5);
       const put = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; }, look = sew.stitches.length ? sew.straight : 1, gauge = straight.current!.closest('.gauge')!;
       put(straight.current!, sew.stitches.length ? `${Math.round(look * 100)}%` : '–'); gauge.classList.toggle('poor', look < LOOSE); gauge.classList.toggle('good', sew.stitches.length > 0 && look >= CLEAN);
-      [...boxes.current!.children].forEach((e, i) => { const v = sew.each[i]; e.className = v === undefined ? (i === sew.seam && sew.phase !== 'done' ? 'now' : '') : v < LOOSE ? 'poor' : 'good'; });
+      [...boxes.current!.children].forEach((e, i) => { const v = sew.each[i], look = v === undefined ? (i === sew.seam && sew.phase !== 'done' ? 'now' : '') : v < LOOSE ? 'poor' : 'good'; if (e.className !== look) e.className = look; });
       el.classList.toggle('parked', sew.called > 0.3 && !sew.late || sew.called > 1.2);
       const [words, bad] = advice(sew);
       put(hint.current!, words);

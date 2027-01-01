@@ -102,7 +102,7 @@ export class Armory {
     // Something to stand on, for the one who has to see over the top.
     mesh([block(PERCH.x, FLOOR + PERCH.high / 2 - 0.15, PERCH.z, 4.2, PERCH.high - 0.3, 2.6, 0.1)], k.dark, room); mesh([block(PERCH.x, FLOOR + PERCH.high - 0.15, PERCH.z, 4.4, 0.3, 2.8, 0.05), block(PERCH.x, FLOOR + 0.5, PERCH.z + 1.32, 3.4, 0.3, 0.08, 0.02)], k.yellow, room);
     // The two halves of the hatch, which are open before anything else is.
-    for (const s of [-1, 1]) { const g = new T.Group(), d = new T.Shape(); d.absarc(0, 0, 6.7, s > 0 ? -Math.PI / 2 : Math.PI / 2, s > 0 ? Math.PI / 2 : Math.PI * 1.5); d.closePath(); mesh([new T.ExtrudeGeometry(d, { depth: 0.5, bevelEnabled: false, curveSegments: 24 }).rotateX(-Math.PI / 2).toNonIndexed().deleteAttribute('uv')], k.dark, g); mesh([block(s * 0.2, 0.52, 0, 0.3, 0.06, 13)], k.yellow, g); g.position.set(0, FLOOR - 0.55, BOMB.mid); room.add(g); this.lids.push(g); }
+    for (const s of [-1, 1]) { const g = new T.Group(), d = new T.Shape(); d.absarc(0, 0, 6.7, s > 0 ? -Math.PI / 2 : Math.PI / 2, s > 0 ? Math.PI / 2 : Math.PI * 1.5); d.closePath(); mesh([new T.ExtrudeGeometry(d, { depth: 0.5, bevelEnabled: false, curveSegments: 24 }).rotateX(-Math.PI / 2).deleteAttribute('uv')], k.dark, g); mesh([block(s * 0.2, 0.52, 0, 0.3, 0.06, 13)], k.yellow, g); g.position.set(0, FLOOR - 0.55, BOMB.mid); room.add(g); this.lids.push(g); }
   }
 
   private buildCrew(): void {
