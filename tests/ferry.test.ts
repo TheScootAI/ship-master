@@ -54,4 +54,10 @@ describe('the pick-up with troopers on board', () => {
     run.hold(false); while (!run.aimed && run.time < foe.at) { const p = run.foeAt(foe); run.steer(p.x, p.y); expect(run.step()).not.toContain('gun-fires'); }
     expect(run.aimed).toBe(foe); run.hold(true); run.hold(false); for (let k = 0; k < 50; k++) run.step(); expect(foe.downAt).toBeLessThan(Infinity);
   });
+  it('can not be shot down: a hit only slows it, and nobody falls out', () => {
+    const calm = new FerryRun('standard', 5, 'Almo'), hit = new FerryRun('standard', 5, 'Almo'), pilots = [calm, hit].map((r) => new Copilot(r));
+    for (const [i, r] of [calm, hit].entries()) while (r.phase !== 'fly') { pilots[i].step(); r.step(); }
+    for (const r of [calm, hit]) { r.flak = [{ from: r.time - 1, at: r.time + 0.05, x: r.x + (r === hit ? 0 : 50), y: r.y, hit: false }]; const before = r.inside; let told = 0; for (let k = 0; k < 120; k++) told += r.step().filter((e) => e === 'radio').length; expect(r.inside).toBe(before); expect(r.jumps).toHaveLength(0); expect(told).toBe(1); }
+    expect(hit.dents).toBe(1); expect(hit.q).toBeLessThan(calm.q - 0.5); expect(hit.q).toBeGreaterThan(0.5); expect(hit.pace).toBeGreaterThan(0.95);
+  });
 });

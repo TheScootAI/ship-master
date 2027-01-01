@@ -461,10 +461,9 @@ export function comment(e: GameEvent, game: Game): void {
     case 'ferry-late': return say('brasch', 'halfloaded', Rank.Alert);
     case 'ferry-off': return say('frank', 'twostops');
     case 'radio': return radio(game.ferry!);
-    case 'trooper-jumps': { const { jumps, leg } = game.ferry!; if (jumps.at(-1)!.crew) return say('crew', 'notseaf', Rank.Alert, job(game.ferry!, jumps.at(-1)!.who)); if (jumps.filter((j) => j.stop === leg && !j.fell).length === 1) say('seaf', 'jump', Rank.Alert); return; }
+    case 'trooper-jumps': { const { jumps, leg } = game.ferry!; if (jumps.at(-1)!.crew) return say('crew', 'notseaf', Rank.Alert, job(game.ferry!, jumps.at(-1)!.who)); if (jumps.filter((j) => j.stop === leg).length === 1) say('seaf', 'jump', Rank.Alert); return; }
     case 'ferry-crew': { const { troopers } = game.ferry!; return say('brasch', 'notsoldier', Rank.Alert, [2, 0, 2, 1][job(game.ferry!, troopers.reduce((a, p, i) => (p.crew && p.sentAt < Infinity && (a < 0 || p.sentAt >= troopers[a].sentAt) ? i : a), -1))]); }
     case 'foe-down': if (game.ferry!.downed % 3 === 1) say('frank', 'gotone', Rank.Chatter); return;
-    case 'trooper-falls': return say('seaf', 'early', Rank.Alert);
     case 'ferry-hit': return say('frank', 'scratch');
     case 'ferry-ramp': return say('frank', 'samplesfirst', Rank.Alert);
     case 'ramp-again': return say('frank', 'ohright', Rank.Alert);

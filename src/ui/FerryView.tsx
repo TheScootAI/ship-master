@@ -16,7 +16,7 @@ function job(run: FerryRun, flown: boolean): [string, boolean] {
   if (phase === 'shut') return ['', false];
   if (phase === 'land') return ['', false];
   if (phase === 'hover') return run.onSpot ? ['Hold it over the circle!', false] : ['Back over the circle!', true];
-  if (t < run.hitAt + 1.2) return [run.inside && leg < STOPS ? 'Hit! One fell out!' : 'Hit!', true];
+  if (t < run.hitAt + 1.2) return ['Hit! The shields took it', true];
   if (run.arriving) return leg < STOPS ? ['Get ready to hold still', false] : ['There they are', false];
   if (!flown) return ['Drag to fly', false];
   if (!leg && run.q < run.dives) return ['Line up with a gunship and fire!', false];
