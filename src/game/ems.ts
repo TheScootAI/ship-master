@@ -15,7 +15,7 @@ const PUSH = 0.55; // how fast the keys turn the knobs, a second
 export const GOOD = 0.5;
 /** From here on it is as good as it gets. */
 export const SHARP = 0.9;
-const SETTLE = 0.3, CALM = 0.9; // seconds until a wave that fits stops wandering off, and how much of its drift that takes away
+const SETTLE = 0.3, CALM = 0.6; // seconds until a wave that fits calms down, and how much of its drift that takes away
 /** Below this it is somebody else's wave. */
 const WILD = 0.12;
 
@@ -29,7 +29,7 @@ export interface Band {
   knobs: Wave;
   /** How well it fitted when it was locked, 0 to 1. Nothing if you have not got to it. */
   match: number | null;
-  /** How far yours has settled, 0 to 1: once the knobs are about right, it stays there and can be locked in peace. */
+  /** How far yours has settled, 0 to 1: once the knobs are about right, it only sways a little and never slips away by itself. */
   calm: number;
   lockedAt: number;
   /** The diver it stopped instead, if it was that far off. */
@@ -41,7 +41,7 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v));
 /**
  * Orbital EMS Strike: one shell that stops machines and hurts nobody. Each kind of
  * bot takes its orders on a wave of its own. Yours drifts until it
- * lies over theirs, and settles there; then lock it. Then the shell lands, and whoever you tuned in stands still.
+ * lies over theirs, and only sways a little there; then lock it. Then the shell lands, and whoever you tuned in stands still.
  */
 export class EmsRun extends Skirmish {
   readonly kind = 'ems';
@@ -79,7 +79,7 @@ export class EmsRun extends Skirmish {
   get band(): Band { return this.bands[Math.min(this.at, this.bands.length - 1)]; }
   /** The knobs do something. */
   get tuning(): boolean { return this.firing && this.sentAt === null && this.band.match === null; }
-  /** Your wave right now: near the knobs, and only still once it fits. */
+  /** Your wave right now: near the knobs, and calmer once it fits. */
   get yours(): Wave { return this.waveOf(this.band); }
   waveOf(b: Band): Wave {
     const t = Math.min(this.time, b.lockedAt) * this.pace + b.theirs.tall * 40, d = this.drift * (1 - CALM * b.calm);
