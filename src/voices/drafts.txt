@@ -16,14 +16,6 @@ ballgame-faith-0
 ballgame-loot-0
 ballgame-loot-1
 ballgame-noises-0
-brasch-asleep-0
-brasch-halfloaded-0
-brasch-hangar-0
-brasch-loaded-0
-brasch-loaded-1
-brasch-notsoldier-0
-brasch-notsoldier-1
-brasch-notsoldier-2
 crew-notseaf-0
 crew-notseaf-1
 crew-notseaf-2

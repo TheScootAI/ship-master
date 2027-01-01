@@ -3351,7 +3351,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ferry') && (!
     if (now) { await page.touch('touchStart', [[now.x, now.y + 10]]); await page.touch('touchEnd', []); await frames(); } await go('next');
   }
   assert.equal((await state()).sent, 12); await go('shut'); await shot('shut');
-  await go('fly'); s = await state(); assert.match(s.hint, /Drag to fly/); assert.equal(s.inside, 12);
+  await go('fly'); s = await state(); assert.match(s.hint, /Drag the sight/); assert.equal(s.inside, 12);
   await page.touch('touchStart', [[w / 2, h * 0.7]]); await page.touch('touchMove', [[w / 2 + 40, h * 0.7]]); await frames(); const right = await state(); assert.ok(right.hand.x > s.hand.x + 3, 'a drag to the right flies right');
   await page.touch('touchMove', [[w / 2 + 40, h * 0.7 + 40]]); await frames(); const low = await state(); assert.ok(low.hand.y < right.hand.y - 2, 'a drag down flies lower'); await page.touch('touchEnd', []);
   // A second finger on the button fires, and while it is held the first one still flies.
