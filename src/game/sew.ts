@@ -54,7 +54,7 @@ export const GRAB = 0.3;
 const CAREFUL = 3;
 /** How much slower it runs on the star, with all of its corners. */
 const SLOWER = [1, 0.6, 1, 1];
-/** At a point of the star it goes slowly until the cloth is turned: the most it is slowed down, and how many radians off that takes. */
+/** At a point of the star it goes slowly until the cloth is turned along the line, or back to it: the most it is slowed down, and how many radians off that takes. */
 const CRAWL = 0.3, ASTRAY = [0.6, 1.2];
 export const OPENS = 1.6, SWAP = 1.35, SNAPPED = 1.3;
 /** Seconds: from the last stitch until the flag goes up and until you can salute, and from the salute until it is said how it went, until the flag leaves, and to the end. */
@@ -223,7 +223,7 @@ export class SewRun {
     const turn = this.owed * Math.min(1, dt * 26); this.owed -= turn; at.a += turn; this.spin += (turn / dt - this.spin) * Math.min(1, dt * 14);
     // It starts at once, and gets faster for as long as it is held. Letting go brakes, and so does a tight turn.
     this.heldFor = runs ? this.heldFor + dt : 0;
-    const astray = seam === 1 ? Math.max(0, Math.min(1, (Math.abs(around(this.heading(this.s + 0.008) - at.a)) - ASTRAY[0]) / (ASTRAY[1] - ASTRAY[0]))) : 0;
+    const astray = seam === 1 ? Math.max(0, Math.min(1, (Math.min(Math.abs(around(this.heading(this.s + 0.008) - at.a)), Math.abs(this.aim(0.04))) - ASTRAY[0]) / (ASTRAY[1] - ASTRAY[0]))) : 0;
     const want = runs ? (rules.speed * SLOWER[seam] * (1 - (1 - CRAWL) * astray) * (0.72 + 0.28 * Math.min(1, this.heldFor / 2.5))) / (1 + (this.spin / CAREFUL) ** 2) : 0;
     this.v += (want - this.v) * Math.min(1, dt * (want > this.v ? 6 : 14)); if (!runs && this.v < 0.004) this.v = 0;
     // The needle never leaves the cloth: there is not much of it beside the sleeve and the stars.
