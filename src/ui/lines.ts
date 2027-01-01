@@ -135,10 +135,9 @@ const DIVERS = {
     scoped: ['Ooh, I got one in the next valley! Did you see that?'], crooked: ['I aimed at one bot and hit another. I\'m counting it!'], lasergood: ['Ooh, I wrote my name on a Hulk! In cursive!'], laserbad: ['It bends! Ooh, can I make it do a loop?'], speargood: ['Ooh, it goes thunk, and then it goes pfff!'],
   },
 };
-/** The way home: `home` asks for the ride, and `beacon` says that the code is good. On the radio with Frank, who has troopers to drop off first: `loot` and `noises`, two divers for each. Up in the hangar nobody says a word. */
+/** The way home: `home` asks for the ride, and `beacon` says that the code is good. On the radio with Frank, who has troopers to drop off first: `loot`, which two of the divers have. Up in the hangar nobody says a word. */
 const HOME = {
   axeboy: {
-    noises: ['Who is yelling \'For Super Earth\' back there?'],
     home: ['We are done here! Get us out!'], beacon: ['Code is good! We are at the beacon!'],
   },
   almo: {
@@ -159,7 +158,6 @@ const HOME = {
     home: ['Objective complete. Sending our code.'], beacon: ['Code accepted. We are at the beacon.'],
   },
   fibi: {
-    noises: ['Frank, are you having a party without us?'],
     home: ['Done and dusted! Come and get us!'], beacon: ['Code\'s good! We\'re the ones waving!'],
   },
 } satisfies Record<keyof typeof DIVERS, Record<string, string[]>>;
@@ -224,7 +222,6 @@ export const LINES = {
     dropflat: ['Did I just land that on somebody?'],
     // The same trip with troopers on board. He never quite lies about it.
     howmany: ['Super samples? How many? Asking for a friend.', 'Samples, you say? What color? Never mind. How many?'],
-    itsradio: ['That\'s the radio.', 'That\'s the engine. It\'s very patriotic.', 'Nobody back here. Quiet, nobody!'],
     soon: ['Coming straight to you! Straight-ish.', 'Traffic is terrible. One more red light.'],
     twostops: ['Twelve troopers, two stops. Nobody tell the divers.', 'I had one job. Now I have three.', 'The divers think they\'re first. That\'s sweet.'],
     scratch: ['Shields! I love shields.', 'Nobody shoots down a Pelican. Everybody knows that!'],
