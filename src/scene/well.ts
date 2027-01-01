@@ -6,7 +6,7 @@ import type { Point } from '../game/parts';
 import { Rng } from '../game/rng';
 import { reflections } from './contact';
 import { Bolt } from './bolt';
-import { Face, Person } from './crew';
+import { Face, Person, sootReady } from './crew';
 import { drum, rod, Shaft } from './emplacement';
 import { ball, bare, bend, chance, Puffs } from './fillings';
 import { block, kit, stencil } from './gear';
@@ -392,6 +392,7 @@ export class Well {
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
+    sootReady(this.scene, ...this.catchers.map((c) => c.person));
     const all = [this.shells.mortar[0], this.shells.emsmortar[0], this.shells.gasmortar[0], ...this.stars, ...this.odds, ...this.marks.map((m) => m.mesh)]; for (const o of all) o.visible = true;
     this.shutter.visible = true; this.rack.count = 1; this.shaft.show(); this.puffs.add(0, 1, 0, 0, 0, 1, 1, [0.5, 0.5, 0.5, 0.5]); this.puffs.update(0.01);
     for (const b of this.bolts) b.strike(new T.Vector3(-1, 1, 1), new T.Vector3(1, 1, 1), 0, 1); this.run = null;

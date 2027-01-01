@@ -11,6 +11,13 @@ const BAR = { y: 1.06, ahead: 0.49 }, ARM = 0.28; // and half of an arm
 /** What only one of them has, for the materials that everybody shares. */
 const looks = (skin: number, hair: number, iris: number, stubble: number) => ({ skin: new T.Color(skin), hair: new T.Color(hair), iris: new T.Color(iris), stubble, gaze: new T.Vector2(), soot: 0 });
 const SOOT = new T.MeshStandardMaterial({ color: 0x2a2826, roughness: 1 });
+/** Call this in `showEverything` with whoever can get blown black, or the shaders for it are made right when it goes bang, and the picture stops. */
+export function sootReady(scene: T.Scene, ...people: Person[]): void {
+  const specks: T.Mesh[] = []; // a tiny black copy of all they carry: how a shape is packed and its shadows decide which shader it gets
+  for (const p of people) p.body.traverse((o) => { if (!(o instanceof T.Mesh) || o.userData.soot !== undefined) return; const m = new T.Mesh(o.geometry, SOOT); m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.frustumCulled = false; m.scale.setScalar(0.001); specks.push(m); });
+  scene.add(...specks);
+  queueMicrotask(() => { for (const m of specks) m.visible = false; }); // they stay, so that they go when the place goes
+}
 const NOWHERE = new T.Matrix4(), HALF = new T.Quaternion();
 /** Whose head it is, for a face that is put on it. */
 const owners = new WeakMap<T.Object3D, Person>();
@@ -82,7 +89,7 @@ export class Person {
   glove(hex: number, cuff = hex): void { this.wear({ glove: { hex, rough: 0.6 }, cuffs: { hex: cuff, rough: 0.55 } }); }
   private grime = 0;
   /** After an explosion: black all over, except for the eyes and where the goggles were. */
-soot(on: boolean): void {
+  soot(on: boolean): void {
     if (on === this.grime > 0) return; this.dirty(on ? 1 : 0);
     this.body.traverse((o) => { if (!(o instanceof T.Mesh) || o.userData.soot !== undefined) return; if (o.userData.clean) { o.material = o.userData.clean; delete o.userData.clean; } else if (on) { o.userData.clean = o.material; o.material = SOOT; } }); // what they wear besides
   }
