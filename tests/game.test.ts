@@ -225,7 +225,7 @@ describe('pods', () => {
     expect(drop.landsAt - drop.launchedAt).toBe(byId.get('reinforce')!.fallTime);
     const events: string[] = [];
     g.onEvent = (e) => events.push(e);
-    for (let t = 0; t < 3.8; t += 0.1) g.advance(0.1);
+    while (g.seconds < drop.landsAt - 0.15) g.advance(0.1); // it may have left up to a quarter of a second ago
     expect(events).not.toContain('landed');
     for (let t = 0; t < 0.5; t += 0.1) g.advance(0.1);
     expect(events).toContain('landed');
