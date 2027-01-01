@@ -231,7 +231,7 @@ export const LINES = {
     dearly: ['Yes. For you. How are the samples?', 'Super Earth cares deeply about what you\'re carrying.', 'Sure. If you drop something, drop yourself.'],
     twostops: ['Twelve troopers, two stops. Nobody tell the divers.', 'I had one job. Now I have three.', 'The divers think they\'re first. That\'s sweet.'],
     gotone: ['Got one! Did anybody see that?', 'That one had it coming!', 'I\'m not paid for this. But I like it!'],
-    scratch: ['That mountain was not on the map!', 'That was load-bearing!', 'Everybody still in? Count again!'],
+    scratch: ['Shields! I love shields.', 'Nobody shoots down a Pelican. Everybody knows that!', 'Ha! That one tickled!'],
     samplesfirst: ['Samples first! Gently!', 'Mind the samples! Watch their heads!', 'Welcome aboard! I\'m talking to the samples.'],
     ohright: ['Oh. Right. You can come too.', 'Fine, there\'s room for the divers as well.', 'Wait, they do want you back. For the poster.'],
     // The trip to the squad: on the radio (off, ok), and what he says when the radio is off.
@@ -357,7 +357,7 @@ export const LINES = {
     notsoldier: ['That is the cook! Who will make my lunch?', 'That man mops floors! Bravely, but still!', 'Soldiers! The ones with the guns!'],
   },
   seaf: { // the troopers of the Super Earth Armed Forces, who get one bus ride each
-    jump: ['For Super Earth!', 'Geronimo!', 'Is this the right stop?', 'I can see my enemy from here!'], early: ['This is not my stop!', 'Too soon!'], ride: ['Are we there yet?'],
+    jump: ['For Super Earth!', 'Geronimo!', 'Is this the right stop?', 'I can see my enemy from here!'], ride: ['Are we there yet?'],
   },
   eagle: {
     order: ['Eagle One here. Point me at something ugly.', 'Copy, Ship Master. Engines are already hot!', 'Eagle One! Freedom has wings, and they\'re mine!', 'Democracy called. I\'m on my way!', 'Eagle One, loaded with liberty!'],
