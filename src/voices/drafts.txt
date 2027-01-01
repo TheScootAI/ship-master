@@ -46,11 +46,14 @@ crew-seekbox-0
 crew-seekexam-0
 crew-seekhit-0
 crew-seekhit-1
+crew-seekmech-0
 crew-seekours-0
 crew-seekspy-0
 crew-seekspy-1
 crew-seekstart-0
 crew-seekstart-1
+crew-seeksuit-0
+crew-seeksuit-1
 fibi-bribe-0
 fibi-bribe-1
 fibi-faith-0

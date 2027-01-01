@@ -282,6 +282,7 @@ export const LINES = {
     cramearly: ['Hey! We weren\'t done with that one!', 'Was that one supposed to leave?'],
     seekstart: ['It\'s brand new. It can\'t tell a bot from a broom.', 'Point at the bots. It learns fast, and it never forgets.'],
     seekspy: ['Not a bot. Sure, buddy.', 'Nice sign. Nice try.'],
+    seeksuit: ['Nobody on the squad is three meters tall.', 'Hello, fellow diver made of cardboard.'], seekmech: ['Our mech is not made of cardboard. I checked.'],
     seekbox: ['Wait! That\'s one of ours in a cardboard box!'],
     seekours: ['Hey! That one is ours! I just washed it!'],
     seekhit: ['Relax, it\'s only a simulation. Mostly.', 'They\'re fine! They\'re not even real!'],
