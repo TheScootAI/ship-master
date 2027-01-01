@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CigarRun, HEAD, LEARNED, LIGHTS, LONG, NOZZLE, PIVOT, type CigarEvent } from '../src/game/cigar';
+import { CigarRun, HEAD, LEARNED, LIGHTS, LONG, NOZZLE, PIVOT, TALES, type CigarEvent } from '../src/game/cigar';
 import { CIGAR } from '../src/game/config';
 import { Game } from '../src/game/game';
 import { Lighter } from './lighter';
@@ -15,11 +15,11 @@ describe('the Flame Sentry and the cigar', () => {
     for (const run of many((seed) => new CigarRun('standard', seed, 'Almo'))) {
       const bot = new Lighter(run), seen = play(run, () => bot.step());
       expect(run.result).toMatchObject({ lit: LIGHTS, late: false }); expect(run.singes).toBeLessThan(2); expect(run.result.score).toBeGreaterThan(0.85);
-      for (const e of ['cigar-boom', 'cigar-tea', 'foam-on', 'flame-learned', 'sentry-sent', 'cigar-told'] as const) expect(count(seen, e), e).toBe(1);
+      for (const e of ['cigar-boom', 'cigar-tea', 'foam-on', 'flame-learned', 'sentry-sorry', 'sentry-sent', 'cigar-told'] as const) expect(count(seen, e), e).toBe(1);
       expect(count(seen, 'cigar-lit')).toBe(LIGHTS);
     }
   });
-  it('a finger that does not heed his lungs burns him more often, and loses some of the light', () => {
+  it('a finger that does not heed his lungs burns him more often, and takes longer', () => {
     const of = (heeds: boolean) => many((seed) => { const r = new CigarRun('standard', seed, ''), bot = new Lighter(r, 0.2, heeds); play(r, () => bot.step()); return r; }), sum = (l: CigarRun[], f: (r: CigarRun) => number) => l.reduce((a, r) => a + f(r), 0);
     const good = of(true), bad = of(false); expect(sum(bad, (r) => r.singes)).toBeGreaterThan(sum(good, (r) => r.singes) + 10); expect(sum(bad, (r) => r.used)).toBeGreaterThan(sum(good, (r) => r.used));
   });
@@ -27,6 +27,18 @@ describe('the Flame Sentry and the cigar', () => {
     const run = new CigarRun('standard', 3, ''); while (!run.open) run.step();
     for (let n = 0; n < 60 * 20 && !run.singes; n++) { const h = run.head; run.aim(h.x, h.y); run.hold(true); run.step(); }
     expect(run.singes).toBe(1); run.step(); expect(run.burning).toBe(false); expect(run.heat).toBeLessThan(0.3);
+  });
+  it('what is lit never goes back down, not without a flame and not when he burns', () => {
+    const run = new CigarRun('veteran', 4, ''), bot = new Lighter(run); while (run.heat < 0.5) { bot.step(); run.step(); }
+    const had = run.heat; run.hold(false); for (let n = 0; n < 120; n++) run.step(); expect(run.heat).toBe(had);
+    while (!run.singes) { const h = run.head, was = run.heat; run.aim(h.x, h.y); run.hold(true); run.step(); expect(run.heat).toBeGreaterThanOrEqual(was); if (run.round) break; }
+  });
+  it('he tells a story while he waves it, always to the end, and never the same one twice', () => {
+    for (const seed of [1, 2, 3, 4, 5]) for (const slow of [0.1, 0.45]) {
+      const run = new CigarRun('standard', seed, ''), bot = new Lighter(run, slow); let began = -1, waits = 0; const told: number[] = [];
+      while (!run.over) { bot.step(); const seen = run.step(); if (seen.includes('cigar-story')) { expect(run.round).toBe(1); began = run.time; told.push(run.tale); } if (seen.includes('cigar-boom') && !run.late) expect(run.time).toBeGreaterThan(began + TALES[run.tale]); if (run.full < Infinity) waits += 1 / 60; }
+      expect(told.length).toBeGreaterThan(0); expect(new Set(told).size).toBe(told.length); expect(waits).toBeLessThan(6);
+    }
   });
   it('without a light in time he takes his own match, and a Recruit has all the time there is', () => {
     const late = new CigarRun('veteran', 2, ''), seen = play(late, () => {}); expect(late.result).toMatchObject({ lit: 0, late: true }); expect(late.result.score).toBeLessThan(0.5); expect(count(seen, 'match-on')).toBe(1); expect(count(seen, 'foam-on')).toBe(0); expect(late.used).toBeGreaterThanOrEqual(CIGAR.veteran.seconds - 0.02);

@@ -13,16 +13,17 @@ const OVER = 58;
 function advice(run: CigarRun): [string, boolean] {
   const { time: t, round, pause, called, late } = run;
   if (late) return ['Too late! He has his own!', true];
-  if (called < Infinity && called > 0) return called < FOAM ? ['Lit!', false] : called < FOAMED + 0.3 ? ['Fire! Oh. No. That was the cigar.', true] : called < TURNS ? ['', false] : called < LEARNED + 0.2 ? ['Wait. What is it doing?', false] : ['It learned!', false];
+  if (called < Infinity && called > 0) return called < FOAM ? ['Lit!', false] : called < FOAMED + 0.3 ? ['Fire! Oh. No. That was the cigar.', true] : called < TURNS ? ['', false] : called < LEARNED + 0.2 ? ['Wait. What is it doing?', false] : run.sorry < 0 ? ['It learned!', false] : ['', false];
   if (t < OPENS) return ['General Brasch needs a light.', false];
-  if (pause < Infinity) return pause < ENJOYS + 0.3 ? ['Lit!', false] : pause < OUT ? ['', false] : [round === 1 ? 'It went out!' : 'And out again. One more!', false];
+  if (pause < Infinity) return pause < ENJOYS + 0.3 ? ['Lit!', false] : pause < OUT ? ['', false] : [round === 1 ? 'That was not the ashtray.' : 'It went out again. One more!', false];
+  if (run.full < Infinity) return [t - run.full < 0.8 ? 'Lit!' : 'Let him finish his story.', false];
   if (run.singes && t - run.singedAt < 1.2) return ['That was the general!', true];
   if (run.gasp > 0) return ['He is drawing on it! Pull back!', true];
   if (run.onHim) return ['Too far! Pull back!', true];
   if (run.timed && run.secondsLeft < 5) return ['He is looking for his matches!', true];
   if (run.touching) return ['Keep it there!', false];
   if (round === 0 && run.heat < 0.3) return ['Hold the tip of the flame on the cigar.', false];
-  return [round === 1 && run.heat < 0.15 ? 'Now he tells it with his hands.' : round === 2 && run.heat < 0.15 ? 'When he draws on it, pull back.' : '', false];
+  return [round === 1 && run.heat < 0.15 ? 'Now he tells a story with it.' : round === 2 && run.heat < 0.15 ? 'When he draws on it, pull back.' : '', false];
 }
 
 interface Props { game: Game; room: Study; paused: boolean; onPause: () => void }
