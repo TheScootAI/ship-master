@@ -3,7 +3,7 @@ import { abs, float, max, mix, normalView, positionViewDirection, smoothstep, un
 import { ACROSS, AGAIN, BALL, BIN, CONE, FLOOR, LOAD_OF, OPENS, PLACES, SPOUT, TUBE, type Ball, type CramRun } from '../game/cram';
 import type { Point } from '../game/parts';
 import { reflections } from './contact';
-import { Face, Person } from './crew';
+import { Face, Person, sootReady } from './crew';
 import { drum, rod } from './emplacement';
 import { ball, bare, chance, Puffs } from './fillings';
 import { block, stencil } from './gear';
@@ -366,6 +366,7 @@ export class RocketRoom {
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
+    sootReady(this.scene, ...[this.rider, ...this.holders].map((h) => h.person));
     const all: T.Object3D[] = [...this.hot, ...this.halo, this.bar, this.spot, ...this.holders.map((h) => h.body), ...this.missiles.flatMap((m) => [m.torn, m.clamp, m.cone])]; for (const o of all) o.visible = true;
     this.rack.position.y = 0; this.rack.visible = true; this.grenades.count = 1; this.puffs.add(0, 1, 0, 0, 0, 1, 1, [0.5, 0.5, 0.5, 0.5]); this.puffs.update(0.01); this.run = null;
     queueMicrotask(() => { for (const o of [...this.hot, ...this.halo, this.bar]) o.visible = false; });

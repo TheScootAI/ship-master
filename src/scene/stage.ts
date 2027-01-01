@@ -138,6 +138,52 @@ const ROOMS = {
 } satisfies Record<string, [() => unknown, number, number]>;
 type Rooms = typeof ROOMS;
 type Room = keyof Rooms;
+/** Somewhere in the middle, where more is going on than at the start. */
+const mid = <R extends { time: number }>(run: R, time: number): R => { run.time = time; return run; };
+/** The mini-games that have a place of their own: which place, and a round to get everything in it ready with. The others are strikes, on the ground. A new mini-game needs a line here, and the page does not build without it. */
+const PLAYS = [
+  [LoadRun, 'bay', () => new LoadRun('veteran', 1, '')],
+  [CartRun, 'hall', () => new CartRun('veteran', 1, '')],
+  [DrillRun, 'range', () => new DrillRun('veteran', 1, '')],
+  [RearmRun, 'hangar', () => mid(new RearmRun('veteran', 1), COMES)],
+  [WireRun, 'workshop', () => new WireRun('veteran', 1, '')],
+  [MinesRun, 'silo', () => new MinesRun('veteran', 1, '')],
+  [CloneRun, 'vat', () => new CloneRun('veteran', 1, '')],
+  [PackRun, 'packing', () => mid(new PackRun('veteran', 1, ''), 0.9)],
+  [PedalRun, 'gym', () => new PedalRun('veteran', 1, '')],
+  [StinkRun, 'den', () => new StinkRun('veteran', 1, '')],
+  [RaceRun, 'race', () => new RaceRun('veteran', 1, '')],
+  [ConfettiRun, 'office', () => new ConfettiRun('veteran', 1, '')],
+  [StashRun, 'stash', () => new StashRun('veteran', 1, '')],
+  [FlybyRun, 'airshow', () => new FlybyRun('veteran', 1, '')],
+  [CoreRun, 'armory', () => new CoreRun('veteran', 1, '')],
+  [FluidRun, 'lab', () => new FluidRun('veteran', 1, '')],
+  [FlingRun, 'gallery', () => new FlingRun('veteran', 1, '')],
+  [FoldRun, 'yard', () => new FoldRun('veteran', 1, '')],
+  [SpinRun, 'rotunda', () => new SpinRun('veteran', 1, '')],
+  [CatchRun, 'well', () => new CatchRun('veteran', 1, '')],
+  [CramRun, 'magazine', () => new CramRun('veteran', 1, '')],
+  [ZeroRun, 'tunnel', () => new ZeroRun('veteran', 1, '', 'apex')],
+  [PrismRun, 'lightbench', () => new PrismRun('veteran', 1, '')],
+  [SewRun, 'sewing', () => new SewRun('veteran', 1, '')],
+  [SpearRun, 'pen', () => new SpearRun('veteran', 1, '')],
+  [PumpRun, 'pumproom', () => new PumpRun('veteran', 1, '')],
+  [BellRun, 'midway', () => new BellRun('veteran', 1, '')],
+  [FeedRun, 'depot', () => new FeedRun('veteran', 1, '')],
+  [FeedRun, 'gunbench', () => new FeedRun('veteran', 1, '', 'maxigun')],
+  [SeekRun, 'proving', () => new SeekRun('veteran', 1, '', 'wasp')],
+  [StowRun, 'canbench', () => new StowRun('veteran', 1, '')],
+  [LiftRun, 'lift', () => new LiftRun('recruit', 1, { squad: ['Axeboy', 'Almo', 'UncleBob', 'Firo-Argent'], deeds: [] })],
+  [FrankRun, 'frank', () => new FrankRun('veteran', 1, '')],
+  [FerryRun, 'ferry', () => new FerryRun('veteran', 1, '')],
+] as const satisfies readonly (readonly [abstract new (...args: never[]) => NonNullable<Job>, Room, () => NonNullable<Job>])[];
+type Housed = InstanceType<(typeof PLAYS)[number][0]>;
+/** Where this mini-game is played, or null for a strike. */
+const homeOf = (run: NonNullable<Job>): Room | null => (run instanceof FeedRun && run.belt === 'maxigun' ? 'gunbench' : PLAYS.find(([Run]) => run instanceof Run)?.[1] ?? null);
+const strikes = (run: NonNullable<Job>): run is Exclude<NonNullable<Job>, Housed> => !homeOf(run);
+/** What every place but Frank's can do. */
+interface Stand { resize(w: number, h: number, run: NonNullable<Job>): void; update(run: NonNullable<Job>, dt: number, still: boolean): void; showEverything(run: NonNullable<Job>): void }
+
 interface Picture { setSize(w: number, h: number): void; dispose(): void }
 /** How many of them stand at once, besides the bridge and the ground: a backpack needs three, and the next one is built meanwhile. */
 const STANDING = 4;
@@ -214,8 +260,7 @@ export class Stage {
 
   /** The next place to build before this mini-game can be shown, or null when it can. */
   missing(run: NonNullable<Job>): Place | null {
-    const needs: Place[] = run instanceof HaulRun ? WHERE.haul : run instanceof CartRun ? WHERE.cart : run instanceof LoadRun ? ['bay'] : run instanceof DrillRun ? ['range'] : run instanceof RearmRun ? ['hangar'] : run instanceof WireRun ? ['workshop'] : run instanceof MinesRun ? ['silo']
-      : run instanceof CloneRun ? ['vat'] : run instanceof PackRun ? ['packing'] : run instanceof PedalRun ? ['gym'] : run instanceof StinkRun ? ['den'] : run instanceof RaceRun ? ['race'] : run instanceof ConfettiRun ? ['office'] : run instanceof StashRun ? ['stash'] : run instanceof FlybyRun ? ['airshow'] : run instanceof CoreRun ? ['armory'] : run instanceof FluidRun ? ['lab'] : run instanceof FlingRun ? ['gallery'] : run instanceof FoldRun ? ['yard'] : run instanceof SpinRun ? ['rotunda'] : run instanceof CatchRun ? ['well'] : run instanceof CramRun ? ['magazine'] : run instanceof ZeroRun ? ['tunnel'] : run instanceof PrismRun ? ['lightbench'] : run instanceof SewRun ? ['sewing'] : run instanceof SpearRun ? ['pen'] : run instanceof PumpRun ? ['pumproom'] : run instanceof BellRun ? ['midway'] : run instanceof FeedRun ? [run.belt === 'maxigun' ? 'gunbench' : 'depot'] : run instanceof SeekRun ? ['proving'] : run instanceof StowRun ? ['canbench'] : run instanceof LiftRun ? ['lift'] : run instanceof FrankRun ? ['frank'] : run instanceof FerryRun ? ['ferry'] : [run instanceof EagleRun || run instanceof PelicanRun ? 'daylight' : 'heat'];
+    const own = homeOf(run), needs: Place[] = run instanceof HaulRun ? WHERE.haul : run instanceof CartRun ? WHERE.cart : own ? [own] : [run instanceof EagleRun || run instanceof PelicanRun ? 'daylight' : 'heat'];
     if (run instanceof RaceRun && this.rehearsed !== run) return 'race'; // every race has a course of its own
     return needs.find((p) => !this.built.has(p)) ?? null;
   }
@@ -517,181 +562,25 @@ export class Stage {
   /** Puts everything there is in this place, as if somebody played there, so that drawing it needs every shader it has. */
   private fill(place: Exclude<Place, 'drop' | 'lift'>): void {
     this.place = place === 'heat' || place === 'daylight' ? 'field' : place;
-    if (place === 'hall') {
-      const trip = new CartRun('veteran', 1, '');
-      this.hall.resize(this.size.w, this.size.h);
-      this.hall.update(trip, 0, true);
-      this.hall.showEverything();
-    } else if (place === 'range') {
-      const drill = new DrillRun('veteran', 1, '');
-      this.range.resize(this.size.w, this.size.h, drill);
-      this.range.update(drill, 0, true);
-      this.range.showEverything(drill);
-    } else if (place === 'hangar') {
-      const visit = new RearmRun('veteran', 1);
-      visit.time = COMES;
-      this.hangar.resize(this.size.w, this.size.h);
-      this.hangar.update(visit, 0, true);
-      this.hangar.showEverything();
-    } else if (place === 'workshop') {
-      const tower = new WireRun('veteran', 1, '');
-      this.workshop.resize(this.size.w, this.size.h, tower);
-      this.workshop.showEverything(tower);
-    } else if (place === 'silo') {
-      const mines = new MinesRun('veteran', 1, '');
-      this.silo.resize(this.size.w, this.size.h, mines);
-      this.silo.update(mines, 0, true);
-      this.silo.showEverything(mines);
-    } else if (place === 'vat') {
-      const clone = new CloneRun('veteran', 1, '');
-      this.vat.resize(this.size.w, this.size.h, clone);
-      this.vat.update(clone, 0, true);
-      this.vat.showEverything();
-    } else if (place === 'packing') {
-      const boxes = new PackRun('veteran', 1, '');
-      boxes.time = 0.9; // with everything on its way in
-      this.packing.resize(this.size.w, this.size.h);
-      this.packing.update(boxes, 0, true);
-      this.packing.showEverything();
-    } else if (place === 'gym') {
-      const ride = new PedalRun('veteran', 1, '');
-      this.gym.resize(this.size.w, this.size.h);
-      this.gym.update(ride, 0, true);
-      this.gym.showEverything();
-    } else if (place === 'den') {
-      const visit = new StinkRun('veteran', 1, '');
-      this.den.resize(this.size.w, this.size.h);
-      this.den.update(visit, 0, true);
-      this.den.showEverything();
-    } else if (place === 'race') {
-      const race = new RaceRun('veteran', 1, '');
-      this.race.resize(this.size.w, this.size.h);
-      this.race.update(race, 0, true);
-      this.race.showEverything();
-    } else if (place === 'office') {
-      const cards = new ConfettiRun('veteran', 1, '');
-      this.office.resize(this.size.w, this.size.h);
-      this.office.update(cards, 0, true);
-      this.office.showEverything();
-    } else if (place === 'stash') {
-      const hunt = new StashRun('veteran', 1, '');
-      this.stash.resize(this.size.w, this.size.h);
-      this.stash.update(hunt, 0, true);
-      this.stash.showEverything();
-    } else if (place === 'airshow') {
-      const show = new FlybyRun('veteran', 1, '');
-      this.airshow.resize(this.size.w, this.size.h);
-      this.airshow.update(show, 0, true);
-      this.airshow.showEverything();
-    } else if (place === 'armory') {
-      const visit = new CoreRun('veteran', 1, '');
-      this.armory.resize(this.size.w, this.size.h);
-      this.armory.update(visit, 0, true);
-      this.armory.showEverything(visit);
-    } else if (place === 'lab') {
-      const carry = new FluidRun('veteran', 1, '');
-      this.lab.resize(this.size.w, this.size.h);
-      this.lab.update(carry, 0, true);
-      this.lab.showEverything();
-    } else if (place === 'gallery') {
-      const turn = new FlingRun('veteran', 1, '');
-      this.gallery.resize(this.size.w, this.size.h);
-      this.gallery.update(turn, 0, true);
-      this.gallery.showEverything();
-    } else if (place === 'magazine') {
-      const turn = new CramRun('veteran', 1, '');
-      this.magazine.resize(this.size.w, this.size.h);
-      this.magazine.update(turn, 0, true);
-      this.magazine.showEverything();
-    } else if (place === 'sewing') {
-      const turn = new SewRun('veteran', 1, '');
-      this.sewing.resize(this.size.w, this.size.h);
-      this.sewing.update(turn, 0, true);
-      this.sewing.showEverything();
-    } else if (place === 'ferry') {
-      const trip = new FerryRun('veteran', 1, '');
-      this.ferry.resize(this.size.w, this.size.h);
-      this.ferry.update(trip, 0, true);
-      this.ferry.showEverything();
-    } else if (place === 'pen') {
-      const turn = new SpearRun('veteran', 1, '');
-      this.pen.resize(this.size.w, this.size.h);
-      this.pen.update(turn, 0, true);
-      this.pen.showEverything();
-    } else if (place === 'midway') {
-      const turn = new BellRun('veteran', 1, '');
-      this.midway.resize(this.size.w, this.size.h);
-      this.midway.update(turn, 0, true);
-      this.midway.showEverything();
-    } else if (place === 'pumproom') {
-      const turn = new PumpRun('veteran', 1, '');
-      this.pumproom.resize(this.size.w, this.size.h);
-      this.pumproom.update(turn, 0, true);
-      this.pumproom.showEverything();
-    } else if (place === 'well') {
-      const turn = new CatchRun('veteran', 1, '');
-      this.well.resize(this.size.w, this.size.h);
-      this.well.update(turn, 0, true);
-      this.well.showEverything();
-    } else if (place === 'proving') {
-      const turn = new SeekRun('veteran', 1, '', 'wasp');
-      this.proving.resize(this.size.w, this.size.h);
-      this.proving.update(turn, 0, true);
-      this.proving.showEverything();
-    } else if (place === 'lightbench') {
-      const turn = new PrismRun('veteran', 1, '');
-      this.lightbench.resize(this.size.w, this.size.h);
-      this.lightbench.update(turn, 0, true);
-      this.lightbench.showEverything();
-    } else if (place === 'tunnel') {
-      const turn = new ZeroRun('veteran', 1, '', 'apex');
-      this.tunnel.resize(this.size.w, this.size.h);
-      this.tunnel.update(turn, 0, true);
-      this.tunnel.showEverything();
-    } else if (place === 'depot') {
-      const turn = new FeedRun('veteran', 1, '');
-      this.depot.resize(this.size.w, this.size.h);
-      this.depot.update(turn, 0, true);
-      this.depot.showEverything();
-    } else if (place === 'space') {
-      this.space.resize(this.size.w, this.size.h);
+    const { w, h, ratio } = this.size;
+    if (place === 'space') {
+      this.space.resize(w, h);
       this.space.update(3, true);
       this.space.showEverything();
-    } else if (place === 'gunbench') {
-      const turn = new FeedRun('veteran', 1, '', 'maxigun');
-      this.gunbench.resize(this.size.w, this.size.h);
-      this.gunbench.update(turn, 0, true);
-      this.gunbench.showEverything();
-    } else if (place === 'canbench') {
-      const turn = new StowRun('veteran', 1, '');
-      this.canbench.resize(this.size.w, this.size.h);
-      this.canbench.update(turn, 0, true);
-      this.canbench.showEverything();
-    } else if (place === 'yard') {
-      const turn = new FoldRun('veteran', 1, '');
-      this.yard.resize(this.size.w, this.size.h);
-      this.yard.update(turn, 0, true);
-      this.yard.showEverything();
-    } else if (place === 'rotunda') {
-      const turn = new SpinRun('veteran', 1, '');
-      this.rotunda.resize(this.size.w, this.size.h);
-      this.rotunda.update(turn, 0, true);
-      this.rotunda.showEverything();
     } else if (place === 'frank') {
-      const flight = new FrankRun('veteran', 1, '');
-      this.frank.resize(this.size.w, this.size.h, this.size.ratio);
-      this.frank.update(flight, true);
+      this.frank.resize(w, h, ratio);
+      this.frank.update(new FrankRun('veteran', 1, ''), true);
       this.frank.showEverything();
-    } else if (place === 'bay') {
-      const pod = new LoadRun('veteran', 1, '');
-      this.bay.resize(this.size.w, this.size.h, pod);
-      this.bay.update(pod, 0, true);
-      this.bay.showEverything();
-    } else {
+    } else if (place === 'heat' || place === 'daylight') {
       const trial = place === 'daylight' ? new EagleRun('veteran', 1, '') : new LaserRun('veteran', 1, '');
-      this.field.resize(this.size.w, this.size.h, trial);
+      this.field.resize(w, h, trial);
       this.field.update(trial, true);
       this.field.showEverything();
+    } else {
+      const trial = PLAYS.find(([, name]) => name === place)![2](), room = this[place] as Stand;
+      room.resize(w, h, trial);
+      if (place !== 'workshop') room.update(trial, 0, true); // that one does it by itself
+      room.showEverything(trial);
     }
   }
   private get view(): T.RenderPipeline { return this.place === 'field' ? this.fieldView : this.viewOf(this.place); }
@@ -705,42 +594,12 @@ export class Stage {
     room.zoom(!!run, dt, still, this.feedMap, run instanceof RearmRun || run instanceof LiftRun);
     if (run) {
       const outside = run instanceof HaulRun && run.outside, pod = outside ? null : run instanceof CartRun ? (run.atPod ? run.pod : null) : run instanceof LoadRun ? run : null; // the cart ends up at a pod
-      this.place = outside ? 'space' : pod ? 'bay' : run instanceof CartRun ? 'hall' : run instanceof DrillRun ? 'range' : run instanceof RearmRun ? 'hangar' : run instanceof WireRun ? 'workshop' : run instanceof MinesRun ? 'silo' : run instanceof CloneRun ? 'vat' : run instanceof PackRun ? 'packing' : run instanceof PedalRun ? 'gym' : run instanceof StinkRun ? 'den' : run instanceof RaceRun ? 'race' : run instanceof ConfettiRun ? 'office' : run instanceof StashRun ? 'stash' : run instanceof FlybyRun ? 'airshow' : run instanceof CoreRun ? 'armory' : run instanceof FluidRun ? 'lab' : run instanceof FlingRun ? 'gallery' : run instanceof FoldRun ? 'yard' : run instanceof SpinRun ? 'rotunda' : run instanceof CatchRun ? 'well' : run instanceof CramRun ? 'magazine' : run instanceof ZeroRun ? 'tunnel' : run instanceof PrismRun ? 'lightbench' : run instanceof SewRun ? 'sewing' : run instanceof SpearRun ? 'pen' : run instanceof PumpRun ? 'pumproom' : run instanceof BellRun ? 'midway' : run instanceof FeedRun ? (run.belt === 'maxigun' ? 'gunbench' : 'depot') : run instanceof SeekRun ? 'proving' : run instanceof StowRun ? 'canbench' : run instanceof LiftRun ? 'lift' : run instanceof FrankRun ? 'frank' : run instanceof FerryRun ? 'ferry' : 'field';
-      if (outside) { this.space.resize(this.size.w, this.size.h); this.space.update((run as HaulRun).time - (run as HaulRun).doneAt, still); }
-      else if (pod) { this.bay.resize(this.size.w, this.size.h, pod); this.bay.update(pod, dt, still); }
-      else if (run instanceof CartRun) { this.hall.resize(this.size.w, this.size.h); this.hall.update(run, dt, still); }
-      else if (run instanceof DrillRun) { this.range.resize(this.size.w, this.size.h, run); this.range.update(run, dt, still); }
-      else if (run instanceof RearmRun) { this.hangar.resize(this.size.w, this.size.h); this.hangar.update(run, dt, still); }
-      else if (run instanceof WireRun) { this.workshop.resize(this.size.w, this.size.h, run); this.workshop.update(run, dt, still); }
-      else if (run instanceof MinesRun) { this.silo.resize(this.size.w, this.size.h, run); this.silo.update(run, dt, still); }
-      else if (run instanceof CloneRun) { this.vat.resize(this.size.w, this.size.h, run); this.vat.update(run, dt, still); }
-      else if (run instanceof PackRun) { this.packing.resize(this.size.w, this.size.h); this.packing.update(run, dt, still); }
-      else if (run instanceof PedalRun) { this.gym.resize(this.size.w, this.size.h); this.gym.update(run, dt, still); }
-      else if (run instanceof StinkRun) { this.den.resize(this.size.w, this.size.h); this.den.update(run, dt, still); }
-      else if (run instanceof RaceRun) { this.race.resize(this.size.w, this.size.h); this.race.update(run, dt, still); }
-      else if (run instanceof ConfettiRun) { this.office.resize(this.size.w, this.size.h); this.office.update(run, dt, still); }
-      else if (run instanceof StashRun) { this.stash.resize(this.size.w, this.size.h); this.stash.update(run, dt, still); }
-      else if (run instanceof FlybyRun) { this.airshow.resize(this.size.w, this.size.h); this.airshow.update(run, dt, still); }
-      else if (run instanceof CoreRun) { this.armory.resize(this.size.w, this.size.h); this.armory.update(run, dt, still); }
-      else if (run instanceof FluidRun) { this.lab.resize(this.size.w, this.size.h); this.lab.update(run, dt, still); }
-      else if (run instanceof LiftRun) { this.lift.resize(this.size.w, this.size.h); this.lift.update(run, dt, still); }
-      else if (run instanceof ZeroRun) { this.tunnel.resize(this.size.w, this.size.h); this.tunnel.update(run, dt, still); }
-      else if (run instanceof PrismRun) { this.lightbench.resize(this.size.w, this.size.h); this.lightbench.update(run, dt, still); }
-      else if (run instanceof SewRun) { this.sewing.resize(this.size.w, this.size.h); this.sewing.update(run, dt, still); }
-      else if (run instanceof SpearRun) { this.pen.resize(this.size.w, this.size.h); this.pen.update(run, dt, still); }
-      else if (run instanceof FerryRun) { this.ferry.resize(this.size.w, this.size.h); this.ferry.update(run, dt, still); }
-      else if (run instanceof PumpRun) { this.pumproom.resize(this.size.w, this.size.h); this.pumproom.update(run, dt, still); }
-      else if (run instanceof BellRun) { this.midway.resize(this.size.w, this.size.h); this.midway.update(run, dt, still); }
-      else if (run instanceof CramRun) { this.magazine.resize(this.size.w, this.size.h); this.magazine.update(run, dt, still); }
-      else if (run instanceof CatchRun) { this.well.resize(this.size.w, this.size.h); this.well.update(run, dt, still); }
-      else if (run instanceof FeedRun) { const bench = run.belt === 'maxigun' ? this.gunbench : this.depot; bench.resize(this.size.w, this.size.h); bench.update(run, dt, still); }
-      else if (run instanceof SeekRun) { this.proving.resize(this.size.w, this.size.h); this.proving.update(run, dt, still); }
-      else if (run instanceof StowRun) { this.canbench.resize(this.size.w, this.size.h); this.canbench.update(run, dt, still); }
-      else if (run instanceof FlingRun) { this.gallery.resize(this.size.w, this.size.h); this.gallery.update(run, dt, still); }
-      else if (run instanceof FoldRun) { this.yard.resize(this.size.w, this.size.h); this.yard.update(run, dt, still); }
-      else if (run instanceof SpinRun) { this.rotunda.resize(this.size.w, this.size.h); this.rotunda.update(run, dt, still); }
-      else if (run instanceof FrankRun) { this.frank.resize(this.size.w, this.size.h, this.size.ratio); this.frank.update(run, still); }
-      else if (!(run instanceof LoadRun)) { field.resize(this.size.w, this.size.h, run); field.update(run, still); }
+      const { w, h, ratio } = this.size, own = pod ? 'bay' : homeOf(run);
+      this.place = outside ? 'space' : own ?? 'field';
+      if (outside) { this.space.resize(w, h); this.space.update(run.time - run.doneAt, still); }
+      else if (run instanceof FrankRun) { this.frank.resize(w, h, ratio); this.frank.update(run, still); }
+      else if (strikes(run)) { field.resize(w, h, run); field.update(run, still); }
+      else { const stand = this[own as Exclude<Room, 'frank' | 'space'>] as Stand; stand.resize(w, h, pod ?? run); stand.update(pod ?? run, dt, still); }
       if (room.zoomedIn) {
         this.forgetFeed();
         this.settled.value = still ? 1 : Math.min(1, this.settled.value + dt * 3);

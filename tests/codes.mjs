@@ -1,5 +1,5 @@
 // How smooth it is to put in a code, in the real page: node tests/codes.mjs [id,id]. npm run build first. Nothing else heavy beside it.
-// Plays the calls of these stratagems one after the other: puts each code in with an arrow every 0.35 s, right after coming back to the console, and quits nothing.
+// Plays the calls of these stratagems one after the other: puts each code in with an arrow every 0.35 s, right after coming back to the console, and quits nothing. A mini-game that waits for the player, like breachinghammer, has to be the last one: nobody plays it here.
 // js: how long the page was busy with one frame, the five worst, in ms, without the time it waited for the chip. pipelines: shader programs made while the code went in:
 // each one can stop the picture on a phone, so there should be none. gaps: ms between two frames. wait: ms from the tap on the right tile until the mini-game runs. PAGE=other.html measures another build.
 import { chromium } from 'playwright-core';
