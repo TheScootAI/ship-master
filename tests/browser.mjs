@@ -2728,7 +2728,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('sew') && (!pr
   await page.evaluate(() => {
     const { sew } = window.attic, step = sew.step.bind(sew);
     let ticks = 0, until = null;
-    const when = { open: (f) => f.time > 1.9, sewing: (f) => f.s > 0.12, more: (f) => f.stitches.length > 14, pin: (f) => f.nextPin && f.nextPin.at - f.s < 0.17, stars: (f) => f.seam === 1 && f.s > 0.4, laurels: (f) => f.seam === 2 && f.s > 0.2, globe: (f) => f.seam === 3 && f.s > 0.4, raised: (f) => f.called > 3, up: (f) => f.time > f.salutedAt + 0.8, told: (f) => f.ended && f.time > f.salutedAt + 2.6, gone: (f) => f.over };
+    const when = { open: (f) => f.time > 1.9, sewing: (f) => f.s > 0.12, more: (f) => f.stitches.length > 14, pin: (f) => f.nextPin && f.nextPin.at - f.s < 0.17, stars: (f) => f.seam === 1 && f.s > 0.5, laurels: (f) => f.seam === 2 && f.s > 0.75, turn: (f) => f.seam === 3 && f.s > 1 && f.turning < 1 && f.turning > 0.5, globe: (f) => f.seam === 3 && f.s > 1.9, raised: (f) => f.called > 3, up: (f) => f.time > f.salutedAt + 0.8, told: (f) => f.ended && f.time > f.salutedAt + 2.6, gone: (f) => f.over };
     sew.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(sew); n++, ticks--) { if (window.help) { sew.hold(true); sew.pull(sew.nextPin); sew.slide(-sew.off * 0.3); } seen.push(...step()); } if (until?.(sew)) ticks = 0; return seen; };
     window.go = (what) => { until = when[what]; ticks = 1e9; }; window.ticks = (n) => { until = null; ticks = n; };
     window.still = () => ticks <= 0;
@@ -2755,7 +2755,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('sew') && (!pr
   // And the same with keys.
   await page.keyboard.down(' '); assert.ok((await state()).pressed, 'the space bar runs the machine'); await page.keyboard.up(' '); assert.equal((await state()).pressed, false);
   now = await state(); const key = now.left ? 'ArrowLeft' : 'ArrowRight', way = now.left ? -1 : 1; await page.keyboard.down(key); await page.evaluate(() => window.ticks(12)); await settle(); await page.keyboard.up(key); assert.ok(((await state()).off - now.off) * way > 0.02, 'the arrow slides the cloth'); // back over the line: there is no room beside the sleeve
-  await page.evaluate(() => { window.help = true; }); await go('stars'); await shot('stars'); await go('laurels'); await shot('laurels'); await go('globe'); await shot('globe'); await go('raised'); await shot('raised');
+  await page.evaluate(() => { window.help = true; }); await go('stars'); await shot('stars'); await go('laurels'); await shot('laurels'); await go('turn'); await shot('turn'); await go('globe'); await shot('globe'); await go('raised'); await shot('raised');
   const button = page.locator('.sewing .salute'), at = await button.boundingBox(); assert.ok(at.y + at.height <= h && at.height >= 50, 'the salute is a big button on the screen'); await page.evaluate(() => window.ticks(300)); await settle(); assert.equal(await button.count(), 1, 'the flag waits');
   await page.touch('touchStart', [[at.x + at.width / 2, at.y + at.height / 2]]); await page.touch('touchEnd', []); await page.waitForFunction(() => window.attic.sew.salutedAt < Infinity, null, { timeout: 60000 }); await go('up'); assert.equal(await button.count(), 0, 'one salute is enough'); await shot('salute');
   await go('told'); await page.waitForSelector('.sewing .verdict', { timeout: 60000 }); await shot('end');
