@@ -229,6 +229,7 @@ export const LINES = {
     soon: ['Coming straight to you! Straight-ish.', 'Almost there! It\'s a big almost.', 'Traffic is terrible. One more red light.'],
     dearly: ['Yes. For you. How are the samples?', 'Super Earth cares deeply about what you\'re carrying.', 'Sure. If you drop something, drop yourself.'],
     twostops: ['Twelve troopers, two stops. Nobody tell the divers.', 'I had one job. Now I have three.', 'The divers think they\'re first. That\'s sweet.'],
+    gotone: ['Got one! Did anybody see that?', 'That one had it coming!', 'I\'m not paid for this. But I like it!'],
     scratch: ['That mountain was not on the map!', 'That was load-bearing!', 'Everybody still in? Count again!'],
     samplesfirst: ['Samples first! Gently!', 'Mind the samples! Watch their heads!', 'Welcome aboard! I\'m talking to the samples.'],
     ohright: ['Oh. Right. You can come too.', 'Fine, there\'s room for the divers as well.', 'Wait, they do want you back. For the poster.'],
@@ -251,6 +252,7 @@ export const LINES = {
     landed: ['Came as fast as I could!', 'Sorry! Terrible traffic!'],
   },
   crew: {
+    notseaf: ['I only came to fix the light!', 'But I left the soup on!', 'I don\'t even have a gun!', 'All this mud! I just mopped!'],
     speargo: ['Stick it in his backside. When it glows, it goes in the case.'], spearfelt: ['He felt that! Pull it out!'], spearlooks: ['He\'s looking. Act natural.'],
     spearkick: ['Ow! Right in the democracy!', 'He kicks! Why does nobody say that he kicks?'], speardone: ['Oh no. He was saving one.'],
     stowstart: ['It goes in like a blanket! Back and forth!'], stowtwist: ['Stop! It\'s twisted! Give it a flick!', 'Another twist! Who winds these?!'], stowtight: ['Don\'t pull! Now it\'s angry!'], stowfull: ['That\'s full! Cut it at the yellow one!'], stowmiscut: ['Close enough! Sit on the lid!'],
@@ -347,8 +349,9 @@ export const LINES = {
     clean: ['Full to the brim. Just how I like my Liber-tea.', 'No smoking? This is not smoking, this is cigaring.'],
     floor: ['Somebody warmed up the floor for me. Thoughtful.'],
     tanks: ['Now that is a proper light. Carry on!'],
-    hangar: ['No Pelican leaves my hangar bay without democracy in it!', 'An empty Pelican? Not in my hangar bay! Load it with democracy!', 'Frank! That Pelican has room for twelve more patriots!'],
+    hangar: ['No Pelican leaves my hangar bay without democracy in it! Drop these SEAF off and then pick up those samples... and Helldivers.'],
     loaded: ['Now it has democracy in it!', 'Twelve patriots! That is a balanced breakfast!'], halfloaded: ['That will have to do! Go, go, go!'], asleep: ['Is that man asleep? Wake him with freedom!'],
+    notsoldier: ['That is the cook! Who will make my lunch?', 'That man mops floors! Bravely, but still!', 'Soldiers! The ones with the guns!'],
   },
   seaf: { // the troopers of the Super Earth Armed Forces, who get one bus ride each
     jump: ['For Super Earth!', 'Geronimo!', 'Is this the right stop?', 'I can see my enemy from here!'], early: ['This is not my stop!', 'Too soon!'], ride: ['Are we there yet?'],

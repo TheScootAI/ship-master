@@ -23,7 +23,7 @@ CAST = {
     'gary': ('am_santa', 1.0, 1, 150), 'seaf': ('am_adam', 1.1, 1.06, 170), 'brasch': ('bm_george', .95, .86, 110), 'ship': ('af_kore', .95, 1, 230),
 }
 
-SAY = {'Fibi': 'Feebee'}  # names it reads wrong
+SAY = {'Fibi': 'Feebee', 'SEAF': 'Seef'}  # names it reads wrong
 
 
 def words():

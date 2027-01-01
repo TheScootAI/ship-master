@@ -379,7 +379,7 @@ export function App() {
         return;
       }
       if (game.ferry) { // the arrows fly it, and Enter sends the next trooper
-        if (dir) { e.preventDefault(); held.add(dir); steer(); } else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { const { troopers } = game.ferry, awake = troopers.findIndex((p) => p.sentAt === Infinity && !p.asleep); game.ferry.send(awake < 0 ? troopers.findIndex((p) => p.sentAt === Infinity) : awake); } } else if (e.key === 'Escape') setSheet('paused');
+        if (dir) { e.preventDefault(); held.add(dir); steer(); } else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { const { troopers } = game.ferry, waiting = (p: (typeof troopers)[number]) => p.sentAt === Infinity && !p.crew, awake = troopers.findIndex((p) => waiting(p) && !p.asleep); game.ferry.send(awake < 0 ? troopers.findIndex(waiting) : awake); } } else if (e.key === 'Escape') setSheet('paused');
         return;
       }
       if (game.cart) {

@@ -22,10 +22,11 @@ ballgame-notabot-0
 brasch-asleep-0
 brasch-halfloaded-0
 brasch-hangar-0
-brasch-hangar-1
-brasch-hangar-2
 brasch-loaded-0
 brasch-loaded-1
+brasch-notsoldier-0
+brasch-notsoldier-1
+brasch-notsoldier-2
 crew-bellbarrel-0
 crew-bellclose-0
 crew-bellclose-1
@@ -39,6 +40,10 @@ crew-bellstart-0
 crew-bellup-0
 crew-bellweak-0
 crew-bellweak-1
+crew-notseaf-0
+crew-notseaf-1
+crew-notseaf-2
+crew-notseaf-3
 crew-seekask-0
 crew-seekbox-0
 crew-seekexam-0
@@ -72,6 +77,9 @@ frank-bribed-2
 frank-dearly-0
 frank-dearly-1
 frank-dearly-2
+frank-gotone-0
+frank-gotone-1
+frank-gotone-2
 frank-howmany-0
 frank-howmany-1
 frank-howmany-2
