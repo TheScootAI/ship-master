@@ -271,8 +271,8 @@ export class TestBay {
     this.ready = true;
     const say = (text: string, w: number, h: number, ink: string, x: number, y: number, z: number, to: T.Object3D = this.scene) => { const m = stencil(text, w, h, ink, 800); m.position.set(x, y, z); to.add(m); return m; };
     const lit = (m: T.Mesh) => { const q = m.material as T.MeshStandardMaterial; q.emissive.set(0xffe27a); q.emissiveMap = q.map; q.emissiveIntensity = 0.55; }; // to be read in the dark
-    say('HEADS DOWN', 3.3, 0.62, '#e6c33a', 0, 3.38, WALL + 0.34);
-    say('DAYS SINCE LAST HEAD INJURY', 2.35, 0.2, '#d8dccf', -0.28, 2.86, WALL + 0.34); say('0', 0.26, 0.36, '#ff5a3c', 1.2, 2.88, WALL + 0.345);
+    say('HEADS DOWN', 3.5, 0.6, '#e6c33a', 0, 1.74, WALL + 0.392); // on the steel, under the readouts
+    say('DAYS SINCE LAST HEAD INJURY', 2.6, 0.22, '#d8dccf', -0.3, 0.95, WALL + 0.392); say('0', 0.28, 0.34, '#ff5a3c', 1.3, 0.96, WALL + 0.392);
     BOXES.forEach((b, i) => lit(say(b.says, b.says.length > 4 ? 0.58 : 0.36, b.says.length > 4 ? 0.155 : 0.2, '#ffe27a', 0, 0, 0.0185, this.signs[i])));
     say('NO', 0.16, 0.1, '#d8dccf', POST.x, 1.17, POST.z + 0.135);
   }
@@ -296,7 +296,6 @@ export class TestBay {
     b.add({ hex: 0xaab2b3, rough: 0.35, metal: 0.9 }, ...dents.map(([x, y, r]) => bare(new T.RingGeometry(r, r * 1.5, 9)).translate(x, y, WALL + 0.384)));
     b.add({ hex: 0x252b2f, rough: 0.5, metal: 0.5 }, ...[-3.1, 3.1].map((x) => block(x, 3, WALL + 0.24, 0.3, 6, 0.34, 0.04)), block(0, 0.16, WALL + 0.3, 2 * W, 0.32, 0.4, 0.04), block(0, 2.55, WALL + 0.24, 2 * W, 0.16, 0.2, 0.03));
     b.add({ hex: 0xb98d14, tile: 'hazard', rough: 0.65, scale: 0.55 }, block(0, 0.42, WALL + 0.24, 2 * W, 0.16, 0.06, 0.01));
-    b.add({ hex: 0x1b2023, rough: 0.7, metal: 0.3 }, block(0, 3.2, WALL + 0.24, 3.9, 1.18, 0.14, 0.03));
     for (const s of [-1, 1]) { // the one on the right ends early: at the end the camera looks in from there
       const [mid, long] = s < 0 ? [-1, 18] : [-4.35, 5.3], along = s < 0 ? 6 : -1.75;
       b.add({ hex: 0x333c41, tile: 'wall', rough: 0.7, metal: 0.3, scale: 1.5 }, block(s * W, 2, mid, 0.3, 4, long, 0.04));
