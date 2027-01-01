@@ -43,6 +43,7 @@ import { Bay } from './bay';
 import { Battlefield } from './battlefield';
 import { BridgeScene, LEDGE, TURN_SECONDS, type ViewRect } from './bridge';
 import { clear } from './clear';
+import { Keeper } from './keep';
 import { contacts, graded, grounded, mirrored, openness, polish, rafters } from './contact';
 import { once } from './target';
 import { Cutaway } from './cutaway';
@@ -138,6 +139,21 @@ const ROOMS = {
 } satisfies Record<string, [() => unknown, number, number]>;
 type Rooms = typeof ROOMS;
 type Room = keyof Rooms;
+/**
+ * When this phone last prepared each place in this version. The first time takes an iPhone 7 to 21 seconds (Scott's speed log, January 1, 2027),
+ * and about a third of a second the next time, because the phone keeps the shaders itself. For how long it does not say, so a day later this counts as the first time again.
+ */
+declare const __BUILT__: string; // vite.config.ts puts it in
+const KNOWN = `ship-master-places-${__BUILT__}`, FRESH = 12 * 3600_000;
+function known(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(KNOWN) ?? '{}') as Record<string, number>; } catch { return {}; }
+}
+function remember(place: string): void {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('ship-master-places-') && k !== KNOWN) localStorage.removeItem(k);
+    localStorage.setItem(KNOWN, JSON.stringify({ ...known(), [place]: Date.now() }));
+  } catch { /* then every place waits for the loading animation */ }
+}
 /** Somewhere in the middle, where more is going on than at the start. */
 const mid = <R extends { time: number }>(run: R, time: number): R => { run.time = time; return run; };
 /** The mini-games that have a place of their own: which place, and a round to get everything in it ready with. The others are strikes, on the ground. A new mini-game needs a line here, and the page does not build without it. */
@@ -271,14 +287,13 @@ export class Stage {
   build(place: Place): void {
     const from = performance.now();
     this.warmUp(place);
-    this.wait(() => { this.took = performance.now() - from; speed.note(`${place} ready in ${Math.round(this.took)} ms`); });
+    this.wait(() => { remember(place); speed.note(`${place} ready in ${Math.round(performance.now() - from)} ms`); });
   }
-  /** How long this phone took for the last place, in ms, the graphics chip included. The first one of a visit is made behind the loading animation, so by the first breather this is known. */
-  private took = Infinity;
-  /** The longest that the next call may be held up for a place, in ms. */
-  patience = 900;
-  /** Whether the next place is likely to be ready in time. If not it is left for the loading animation, or everybody stares at a computer that says to stand by (Scott, January 1, 2027). */
-  get quick(): boolean { return this.took <= this.patience; }
+  /**
+   * Whether this place can be made in the breather before a call. Only one that this phone has prepared lately is sure to be ready in time. Any other is left for the
+   * loading animation, or everybody stares at a computer that says to stand by. How long the place before it took says nothing: on January 1, 2027, one took 0.2 seconds and the next 10.6.
+   */
+  quick(place: Place): boolean { return Date.now() - (known()[place] ?? 0) < FRESH; }
 
   /** The graphics chip is still at work on what `prepare` gave it. Give it nothing else, or it takes longer. */
   waiting = false;
@@ -468,6 +483,7 @@ export class Stage {
     return one.room as ReturnType<Rooms[R][0]>;
   }
   private latest: Room | null = null;
+  private keeper: Keeper | null = null;
   /** How much of the page the readouts of each place take. They say so long before it is built. */
   private margins = new Map<Room, unknown>();
   /** The places for whoever draws the readouts and passes on the taps: always the one that stands now, and only built when something is asked of it. */
@@ -484,6 +500,7 @@ export class Stage {
     if (name === 'lift') this.home = null;
     if (name === 'race') this.rehearsed = this.touring = null;
     const gone = scenes({ room });
+    (this.keeper ??= new Keeper(this.renderer)).hold();
     this.scrap(view, gone);
     clear(gone, [this.room.scene, this.field.scene, ...[...this.standing.values()].flatMap(scenes), ...(this.berth ? [this.berth.docking.scene] : [])]);
     // The renderer notes for everything it makes which place it was first made for. What other places use too stays, and may not hold on to this one.
