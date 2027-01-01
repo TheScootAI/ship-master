@@ -69,6 +69,8 @@ export const bonusFor = (level: number, owned: readonly string[], luck: number):
 /** What the ship lends for the next mission, one thing at most: what everybody gets to see comes first. */
 export const lentFor = (s: { mission: number; done: number; owned: readonly string[]; tried: readonly string[]; luck: number }): string | undefined =>
   loanFor(s.done + 1, s.owned, s.tried) ?? bonusFor(s.mission, s.owned, s.luck);
+/** The first thing in the shop that you have not bought, from the top down. */
+export const firstUnbought = (owned: readonly string[]): string | undefined => SHELVES.flatMap((s) => s.ids).find((id) => !owned.includes(id));
 /** What you could walk out with, one at a time. */
 export const forSale = (owned: readonly string[], open: number, slips: number): string[] => Object.keys(SHOP).filter((id) => offer(id, owned, open, slips) === 'yours-to-buy');
 /** Only what is really on sale, and each once: for a list that comes out of a browser. */

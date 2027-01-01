@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GEAR, LIGHT, MISSION_LEVELS, MISSION_PAY, PAY, TOP_LEVEL } from '../src/game/config';
 import { Game } from '../src/game/game';
-import { BONUS, FREE_FROM, LOANS, bonusFor, lentFor, SHELVES, SHOP, loanFor, loansUpTo, STARTERS, WITH_EAGLE, asOwned, kitOf, offer, paceOf } from '../src/game/shop';
+import { BONUS, FREE_FROM, LOANS, bonusFor, lentFor, SHELVES, SHOP, loanFor, loansUpTo, STARTERS, WITH_EAGLE, asOwned, firstUnbought, kitOf, offer, paceOf } from '../src/game/shop';
 import { STRATAGEMS } from '../src/game/stratagems';
 import { PITCH } from '../src/ui/shop';
 
@@ -9,6 +9,10 @@ const squad = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68'], ids = STRATAGEMS.map
 const orders = (owned: string[], level = 1, fresh: string[] = []) => ({ goal: 'flag' as const, squad, level, kit: kitOf(owned, level), fresh });
 
 describe('the shop', () => {
+  it('knows the first thing that is not bought, from the top down', () => {
+    const all = SHELVES.flatMap((s) => s.ids);
+    expect(firstUnbought([])).toBe(all[0]); expect(firstUnbought([all[0], all[2]])).toBe(all[1]); expect(firstUnbought(all)).toBeUndefined();
+  });
   it('sells everything that a ship does not have from the start, once, with something to say about it', () => {
     expect([...STARTERS, WITH_EAGLE, ...Object.keys(FREE_FROM), ...Object.keys(SHOP)].sort()).toEqual([...ids].sort());
     expect(SHELVES.flatMap((s) => s.ids).sort()).toEqual(Object.keys(SHOP).sort());
