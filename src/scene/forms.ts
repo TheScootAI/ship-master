@@ -95,13 +95,13 @@ export const BLACK: Coat = { hex: 0x121415, rough: 0.55, metal: 0.25 }, STEEL: C
 /** The shell of a helmet that has the port on its back. */
 export const SHELL = new Form([[0.05, 0.108, 0.1, 0.128, 2.5], [0.09, 0.116, 0.112, 0.137, 2.5], [0.15, 0.12, 0.122, 0.142, 2.4], [0.2, 0.119, 0.122, 0.141, 2.4], [0.25, 0.102, 0.105, 0.121, 2.3], [0.28, 0.074, 0.077, 0.088, 2.1], [0.297, 0.042, 0.044, 0.05, 2], [0.3035, 0.018, 0.019, 0.021, 2], [0.305, 0.001, 0.001, 0.001, 2]]);
 
-/** The part of the cape that goes around the neck: two thick rolls of cloth, lower in front. */
+/** The part of the cape that goes around the neck: two thick rolls of cloth, over the back and the shoulders only. In front you see the armor. */
 let rolled: T.BufferGeometry | null = null;
 export const cowl = () => rolled ??= (() => {
-  const AROUND = 72, OVER = 22, at: number[] = [], index: number[] = [];
+  const AROUND = 48, OVER = 22, at: number[] = [], index: number[] = [];
   for (let j = 0; j <= OVER; j++) for (let i = 0; i <= AROUND; i++) {
-    const a = (i / AROUND) * TAU, v = j / OVER, s = Math.sin(a), c = Math.cos(a), crease = 0.006 * Math.sin(a * 5 + v * 7) + 0.005 * Math.sin(a * 13 - v * 11 + 1) * v, roll = Math.abs(Math.sin(v * Math.PI * 2)) * 0.013 * (1 + 0.45 * Math.sin(a * 3 + 0.6));
-    const r = 0.108 + 0.082 * v ** 1.2 + roll + crease * v; at.push(s * r * (1 + 0.16 * v), 0.488 - 0.078 * v ** 1.5 - 0.03 * v * Math.max(0, c) - 0.022 * v * Math.abs(s) + 0.4 * roll, c * r * (c > 0 ? 0.98 + 0.02 * v : 1.06));
+    const t = (i / AROUND) * 2 - 1, v = j / OVER, a = Math.PI + t * 1.45, tuck = Math.max(0, Math.abs(t) - 0.8) * 5, s = Math.sin(a), c = Math.cos(a), crease = 0.006 * Math.sin(a * 5 + v * 7) + 0.005 * Math.sin(a * 13 - v * 11 + 1) * v, roll = Math.abs(Math.sin(v * Math.PI * 2)) * 0.013 * (1 + 0.45 * Math.sin(a * 3 + 0.6));
+    const r = 0.108 + 0.082 * v ** 1.2 + roll + crease * v - 0.045 * tuck ** 2; at.push(s * r * (1 + 0.16 * v), 0.488 - 0.078 * v ** 1.5 - 0.03 * v * Math.max(0, c) - 0.022 * v * Math.abs(s) + 0.4 * roll, c * r * (c > 0 ? 0.98 + 0.02 * v : 1.06));
     if (i && j) { const n = AROUND + 1, q = j * n + i; index.push(q - n - 1, q - 1, q - n, q - n, q - 1, q); }
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(at), 3)); g.setIndex(index); g.computeVertexNormals();
