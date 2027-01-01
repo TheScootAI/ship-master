@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DifficultyId } from '../src/game/config';
-import { FerryRun, SKY, TROOPERS, type FerryEvent } from '../src/game/ferry';
+import { FerryRun, SKY, trail, TROOPERS, type FerryEvent } from '../src/game/ferry';
 import { unsaid } from '../src/ui/unsaid';
 import { Copilot } from './copilot';
 
@@ -50,10 +50,15 @@ describe('the pick-up with troopers on board', () => {
   it('fires one heavy round at a time, and only hits what it was aimed at', () => {
     const run = new FerryRun('standard', 4, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly') { pilot.step(); run.step(); }
     const foe = run.foes[0]; for (const f of run.foes) if (f !== foe) f.downAt = run.time; let shots = 0; run.hold(true);
-    for (let k = 0; k < 60; k++) { const p = run.foeAt(foe); run.x = p.x > 0 ? -15 : 15; run.steer(run.x, p.y); shots += run.step().filter((e) => e === 'gun-fires').length; }
+    for (let k = 0; k < 60; k++) { const p = run.foeAt(foe); run.steer(p.x > 0 ? -21 : 21, p.y); run.x = trail(run.hand).x; shots += run.step().filter((e) => e === 'gun-fires').length; }
     expect(shots).toBe(3); expect(run.downed).toBe(0); // it fires as long as the button is held, slowly, and far off it hits nothing
     run.hold(false); while (!run.aimed && run.time < foe.at) { const p = run.foeAt(foe); run.steer(p.x, p.y); expect(run.step()).not.toContain('gun-fires'); }
     expect(run.aimed).toBe(foe); run.hold(true); run.hold(false); for (let k = 0; k < 50; k++) run.step(); expect(foe.downAt).toBeLessThan(Infinity);
+  });
+  it('the thumb moves the sight, nothing else does, and the Pelican flies after it', () => {
+    const run = new FerryRun('standard', 4, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly' || run.q < 1) { if (run.phase !== 'fly') pilot.step(); run.step(); }
+    run.steer(14, 22); const { hand } = run, x0 = run.x; run.step(); expect(Math.abs(run.x - x0)).toBeLessThan(0.5); // the sight is there at once, and it follows
+    for (;;) { run.step(); if (run.arriving) break; expect(run.hand).toEqual(hand); if (run.q > 3 && run.q < run.low && run.time > run.hitAt + 2) { expect(run.x).toBeCloseTo(trail(hand).x, 0); expect(run.x).toBeLessThan(hand.x); expect(run.y).toBeLessThan(hand.y); } }
   });
   it('can not be shot down: a hit only slows it, and nobody falls out', () => {
     const calm = new FerryRun('standard', 5, 'Almo'), hit = new FerryRun('standard', 5, 'Almo'), pilots = [calm, hit].map((r) => new Copilot(r));
@@ -72,7 +77,7 @@ describe('the pick-up with troopers on board', () => {
     for (const off of [-7, -3.5, 0, 3.5, 7, 10]) {
       const run = new FerryRun('standard', 4, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly' || run.q < 1) { if (run.phase !== 'fly') pilot.step(); run.step(); }
       const foe = run.foes[0]; for (const f of run.foes) f.downAt = Math.min(f.downAt, f === foe ? Infinity : run.time);
-      while (run.time < foe.at - 1.1 && foe.downAt === Infinity) { const at = Math.min(foe.at, run.time + 0.9), p = run.foeAt(foe, at); run.x = run.hand.x = p.x + off; run.y = run.hand.y = p.y; run.vx = run.vy = 0; if (!run.rounds.length) { run.hold(true); run.hold(false); } run.step(); }
+      while (run.time < foe.at - 1.1 && foe.downAt === Infinity) { const at = Math.min(foe.at, run.time + 0.9), p = run.foeAt(foe, at); run.hand = { x: p.x + off, y: p.y }; ({ x: run.x, y: run.y } = trail(run.hand)); run.vx = run.vy = 0; if (!run.rounds.length) { run.hold(true); run.hold(false); } run.step(); }
       expect(foe.downAt < Infinity, `${off} meters off`).toBe(Math.abs(off) < 8);
     }
   });

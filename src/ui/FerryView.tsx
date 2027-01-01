@@ -22,8 +22,8 @@ function job(run: FerryRun, flown: boolean): [string, boolean] {
   if (phase === 'hover') return run.onSpot ? ['Hold it over the circle!', false] : ['Back over the circle!', true];
   if (t < run.hitAt + 1.2) return ['Hit! The shields took it', true];
   if (run.arriving) return leg < STOPS ? ['Get ready to hold still', false] : ['There they are', false];
-  if (!flown) return ['Drag to fly', false];
-  if (!leg && run.q < run.dives) return ['Line up with a gunship and fire!', false];
+  if (!flown) return ['Drag the sight. The Pelican follows it', false];
+  if (!leg && run.q < run.dives) return ['Put the sight on a gunship and fire!', false];
   if (!run.leg && run.foes.some((f) => f.base && f.downAt === Infinity && f.at > t + 0.8 && f.at < t + 4.2)) return ['Shoot the anti-air gun!', false];
   return [run.diving ? (leg ? 'Going down!' : 'Stay out of the red circles!') : run.danger ? 'Mind the rock!' : !leg && q > run.low && run.downed < 6 && run.foes.some((f) => f.downAt === Infinity && f.at > t + 0.8) ? 'Shoot the bot ships!' : q < run.dives && leg ? 'Back up, over the clouds' : '', false];
 }
@@ -106,7 +106,7 @@ export function FerryView({ game, room, paused, onPause }: Props) {
 
   const run = kept.current = game.ferry ?? kept.current, said = run?.ended ? deliveredBy(run.result) : null; // stays up while the view fades
   return (
-    <div className="bench ferrying" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Pick the twelve soldiers out of the people in the hangar, fly them down past gunships, rocks and flak, hold still over two circles while they jump, and pick up the divers. Enter sends a trooper, the arrow keys fly, and space fires." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}>
+    <div className="bench ferrying" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Pick the twelve soldiers out of the people in the hangar, fly them down past gunships, rocks and flak, hold still over two circles while they jump, and pick up the divers. Enter sends a trooper, the arrow keys move the sight that the Pelican flies after, and space fires." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}>
       <div className="white" ref={white} aria-hidden="true" />
       <div className="glass" aria-hidden="true" />
       <i className="tapper" ref={tap} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21L4 10h5V3h6v7h5z" /></svg></i>
