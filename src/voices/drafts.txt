@@ -1,4 +1,7 @@
+almo-longgun-0
 almo-loot-0
+axeboy-longgun-0
+ballgame-longgun-0
 ballgame-loot-0
 brasch-again-0
 brasch-boom-0
@@ -15,6 +18,18 @@ brasch-story-2
 crew-cigarfoam-0
 crew-cigarpull-0
 crew-cigarsorry-0
+crew-dodgebonk-0
+crew-dodgefire-0
+crew-dodgehat-0
+crew-dodgehit-0
+crew-dodgehit-1
+crew-dodgelast-0
+crew-dodgelights-0
+crew-dodgeoff-0
+crew-dodgereverse-0
+crew-dodgestart-0
+fibi-longgun-0
+firo-longgun-0
 frank-howmany-0
 frank-howmany-1
 frank-ohright-0
@@ -33,3 +48,7 @@ seaf-jump-0
 seaf-jump-1
 seaf-jump-2
 ship-flamesentry-0
+ship-autocannonsentry-0
+ship-sentrycalm-0
+ship-sentryplug-0
+unclebob-longgun-0

@@ -22,7 +22,7 @@ const DIVERS = {
     biggun: ['A gun this big, all for me? Get behind it! Or don\'t!'],
     flag: ['Ha! It\'s a flag, and it\'s a spear! I\'m planting it in a bot!'],
     gungood: ['One thousand rounds! I am not stopping until it does!'],
-    scoped: ['One shot, one bot! Who tuned this? I want to hug them!'], crooked: ['I aim left, it shoots right! I will use it as a club!'], beamgood: ['It shoots by itself! Now I have both hands free for yelling!'], lasergood: ['Goes straight, never runs out! I am never letting go!'], laserbad: ['It shoots around corners! They\'re not the corners I wanted!'], speargood: ['It is full of gas, and it is pointy! Best day of my life!'],
+    scoped: ['One shot, one bot! Who tuned this? I want to hug them!'], crooked: ['I aim left, it shoots right! I will use it as a club!'], longgun: ['An autocannon! Everybody duck!'], beamgood: ['It shoots by itself! Now I have both hands free for yelling!'], lasergood: ['Goes straight, never runs out! I am never letting go!'], laserbad: ['It shoots around corners! They\'re not the corners I wanted!'], speargood: ['It is full of gas, and it is pointy! Best day of my life!'],
   },
   almo: {
     call: ['Ship Master, we have a small situation down here!', 'Sending the code! Please be quick!', 'Whenever you\'re ready! Preferably now!'],
@@ -38,7 +38,7 @@ const DIVERS = {
     hellbomb: ['A Hellbomb. Well. That should about do it.'], beeping: ['Um, it\'s beeping. Did you know that it\'s beeping?'], skyboom: ['Oh, pretty! Um, was that one mine?'],
     warped: ['Oh, that was great. Um. I think I left my pants back there.'],
     smelly: ['Oh, wow. Is that the gas, or did somebody bring cheese?'], airy: ['That\'s refreshing. Um, was it supposed to be?'],
-    frozen: ['Oh! They all got really quiet.'], stuck: ['Um, I think I\'m a statue. Is that normal?'], beamgood: ['It looked at me first. Then it looked at them. Phew.'], lasergood: ['Oh, wow. It goes exactly where I point it. That\'s new.'], laserbad: ['Um, the light went left. I was pointing right.'],
+    frozen: ['Oh! They all got really quiet.'], stuck: ['Um, I think I\'m a statue. Is that normal?'], longgun: ['Um, should we all be ducking?'], beamgood: ['It looked at me first. Then it looked at them. Phew.'], lasergood: ['Oh, wow. It goes exactly where I point it. That\'s new.'], laserbad: ['Um, the light went left. I was pointing right.'],
     notabot: ['Um, there\'s a triangle on me. Is that bad?'],
     whosmoke: ['Hey, who called in smoke? Is anybody there?'], notsmoke: ['Um, whatever that was, it wasn\'t smoke.'],
     biggun: ['Wow, that is a lot of gun. Is there a, um, manual?'],
@@ -66,7 +66,7 @@ const DIVERS = {
     biggun: ['Now that\'s a proper gun. And I can lean on it.'],
     flag: ['Now that\'s a flag. Stand up straight, everybody.'],
     gungood: ['Can\'t walk while it\'s firing. Suits my knees just fine.'],
-    scoped: ['Well, look at that. I can see my house from here.'], crooked: ['The scope is crooked. So am I. We\'ll manage.'], beamgood: ['I sit here with my glass of milk, and it does the chores.'], lasergood: ['Straight as a fence line. My grandpa would approve.'], laserbad: ['This beam\'s had a few too many. It can\'t walk straight.'], speargood: ['Smells like my old barracks. Works better, though.'],
+    scoped: ['Well, look at that. I can see my house from here.'], crooked: ['The scope is crooked. So am I. We\'ll manage.'], longgun: ['I could churn my milk on that thing!'], beamgood: ['I sit here with my glass of milk, and it does the chores.'], lasergood: ['Straight as a fence line. My grandpa would approve.'], laserbad: ['This beam\'s had a few too many. It can\'t walk straight.'], speargood: ['Smells like my old barracks. Works better, though.'],
   },
   ballgame: {
     call: ['Bottom of the ninth, Ship Master! I need that call!', 'Code coming in! Swing for the fences!', 'Bases are loaded with bots! Send it!'],
@@ -88,7 +88,7 @@ const DIVERS = {
     biggun: ['Now batting, the biggest gun on the field!'],
     flag: ['There she goes! Best fans in the galaxy, right here!'],
     gungood: ['One thousand pitches, and every one a strike!'],
-    scoped: ['Right down the middle! Strike three!'], crooked: ['This thing throws nothing but curveballs!'], beamgood: ['It never misses, and it never asks for a raise!'], lasergood: ['That\'s a fastball made of light, baby!'], laserbad: ['It\'s a laser! How does a laser throw a slider?'], speargood: ['Right down the middle! And what a stink on that pitch!'],
+    scoped: ['Right down the middle! Strike three!'], crooked: ['This thing throws nothing but curveballs!'], longgun: ['That thing swings for the fences!'], beamgood: ['It never misses, and it never asks for a raise!'], lasergood: ['That\'s a fastball made of light, baby!'], laserbad: ['It\'s a laser! How does a laser throw a slider?'], speargood: ['Right down the middle! And what a stink on that pitch!'],
   },
   firo: {
     call: ['Firo-Argent, requesting assistance. Urgently.', 'Code sent. Clock\'s ticking.', 'I\'m surrounded. It\'s fine. Send it anyway.'],
@@ -110,7 +110,7 @@ const DIVERS = {
     biggun: ['Stationary. Good. Then they can come to me.'],
     flag: ['A flag. In a gunfight. Fine, I will carry it.'],
     gungood: ['Forty seconds of noise. Then, finally, silence.'],
-    scoped: ['It hits what I look at. Good.'], crooked: ['It hits everything except what I look at.'], beamgood: ['It does not blink. I respect that.'], lasergood: ['A straight line. The shortest way to say goodbye.'], laserbad: ['The light avoids them. I don\'t.'], speargood: ['They breathe it in, and they stop talking. Lovely.'],
+    scoped: ['It hits what I look at. Good.'], crooked: ['It hits everything except what I look at.'], longgun: ['A long barrel. Good. I have a long list.'], beamgood: ['It does not blink. I respect that.'], lasergood: ['A straight line. The shortest way to say goodbye.'], laserbad: ['The light avoids them. I don\'t.'], speargood: ['They breathe it in, and they stop talking. Lovely.'],
   },
   fibi: {
     call: ['Fibi here! It\'s loud, it\'s on fire, and I need that pod!', 'A dozen bots, one of me. Hardly fair on them. Send it!', 'Sending the code! I typed it with one hand!'],
@@ -132,7 +132,7 @@ const DIVERS = {
     biggun: ['Oh, you beauty! Nobody move, I\'m about to redecorate!'],
     flag: ['Everybody look at me! I mean, at the flag!'],
     gungood: ['Ooh, it spins! It spins! Nobody ask for it back!'],
-    scoped: ['Ooh, I got one in the next valley! Did you see that?'], crooked: ['I aimed at one bot and hit another. I\'m counting it!'], beamgood: ['Aw, it\'s following me! Oh. It\'s following the bot behind me.'], lasergood: ['Ooh, I wrote my name on a Hulk! In cursive!'], laserbad: ['It bends! Ooh, can I make it do a loop?'], speargood: ['Ooh, it goes thunk, and then it goes pfff!'],
+    scoped: ['Ooh, I got one in the next valley! Did you see that?'], crooked: ['I aimed at one bot and hit another. I\'m counting it!'], longgun: ['Ooh, she\'s a big one! Heads down!'], beamgood: ['Aw, it\'s following me! Oh. It\'s following the bot behind me.'], lasergood: ['Ooh, I wrote my name on a Hulk! In cursive!'], laserbad: ['It bends! Ooh, can I make it do a loop?'], speargood: ['Ooh, it goes thunk, and then it goes pfff!'],
   },
 };
 /** The way home: `home` asks for the ride, and `beacon` says that the code is good. On the radio with Frank, who has troopers to drop off first: `loot`, which two of the divers have. Up in the hangar nobody says a word. */
@@ -181,6 +181,7 @@ export const LINES = {
     battlementin: ['Battlement stored. If it knocks, do not answer.'], battlementcrushed: ['Battlement folded by the shaft. The shaft does not get tired.'],
     mortar: ['Mortar sentry. The shell lift is broken. Please use gravity.'], emsmortar: ['EMS mortar sentry. The shells will only stop your heart for a moment.'], gasmortar: ['Gas mortar sentry. The gas masks are in the lift. The lift is broken.'], sheetfull: ['Mortar loaded. The sheet needs washing.'], sheethalf: ['Mortar partly loaded. Please do not step on the rest.'],
     antimateriel: ['Anti-Materiel Rifle. The scope is new. It is also wrong.'], apex: ['The Apex rifle. Wind it up before every shot. It is not a toy.'], zerogood: ['Scope dialed in. Somebody two hundred meters away is in trouble.'], zerobad: ['Rifle sent. Please aim beside the target.'], lasercannon: ['Laser Cannon. Light goes in. It does not come out where it should.'], lasersentry: ['Laser Sentry. It aims by itself. Its light does not.'], sentrygood: ['Sentry ready. Do not worry. It looks at everyone like that.'], sentrybad: ['Sentry sent. It knows where to look. The light does not.'], prismgood: ['The light is straight. Democracy travels at the speed of it.'], prismbad: ['Cannon sent. The light may arrive from any direction.'],
+    autocannonsentry: ['Autocannon Sentry. It turns. It has not stopped turning since Tuesday.'], sentrycalm: ['Sentry stopped. For next time: there is a plug.'], sentryplug: ['Time is up. Somebody has pulled the plug.'],
     breachinghammer: ['Breaching Hammer. It is in the weapons lab. The weapons lab is not a carnival.'],
     noduck: ['There is no duck. This is a laboratory.', 'The duck is laboratory equipment.'], // answers the two lines of `bellprize`
     flamesentry: ['Flame Sentry. It has to learn some manners first. General Brasch needs a light.'],
@@ -266,6 +267,15 @@ export const LINES = {
     amroff: ['It\'s off!', 'Not even close! Turn the wheels!', 'It\'s off again! Everything is, back here!'], amrhit: ['Dead center! Send me the next one!', 'There it is! Now the far one!'],
     amrlucky: ['That was luck. Luck is not a setting!'], amrgone: ['Where did that one go? Is there a hole in the ship?'], amrshield: ['Hey! I\'m standing here!', 'That\'s my shield! I\'m behind it!'],
     amrbulb: ['Who turned out the light?'], amrmug: ['My coffee!'], amrbell: ['Dinner! Oh. No. That was you.'], amrextinguisher: ['There goes the safety equipment!'], amrpipe: ['That was the hot water!'], amrduck: ['You shot the duck! The duck is fine.'],
+    dodgestart: ['I will get to the switch. You tell me when to duck!'],
+    dodgehit: ['I\'m on the gun! I\'m on the gun!', 'Put me down! Put me down!'],
+    dodgehat: ['My hat!'],
+    dodgelights: ['That was the lights!'],
+    dodgereverse: ['Why does it have a reverse?!'],
+    dodgefire: ['Who loaded it?!'],
+    dodgelast: ['Hurry! The pod is leaving!'],
+    dodgeoff: ['Ha! It\'s off! I am a genius!'],
+    dodgebonk: ['Ow.'],
     bellstart: ['Step right up! Win a... I mean, begin weapons test number one!'],
     bellclose: ['So close! You know, we ordered a weapons lab. They sent us this.', 'Four hundred and ninety-something! It is always four hundred and ninety-something!'],
     bellweak: ['Did you hit it, or did you pet it?', 'My grandmother hits harder. And she likes the thing.'],

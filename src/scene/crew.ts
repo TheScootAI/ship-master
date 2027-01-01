@@ -82,6 +82,10 @@ export class Person {
   become(m: T.SkinnedMesh): void { this.ownFace.removeFromParent(); this.wearHead(m); this.dirty(this.grime); }
   /** Without the cap. */
   bare(): void { this.cap.removeFromParent(); }
+  /** The cap on or off, for somebody who can lose it. */
+  hat(on: boolean): void { this.cap.visible = on; }
+  /** Another one like it, to fly off. */
+  spare(): T.Mesh { const m = new T.Mesh(this.cap.geometry, this.cap.material); m.userData.soot = 0; m.castShadow = true; return m; }
   get colors(): Palette { return this.palette; }
   /** Other colors, or other cloth, for some of what they have on. */
   wear(change: Partial<Palette>): void { this.palette = { ...this.palette, ...change }; this.clothes.geometry = dress(this.outfit, this.palette); this.cap.geometry = dress('cap', this.palette); }
@@ -501,6 +505,23 @@ export class Person {
     this.head.rotation.set(-0.3, Math.sin(t * 2.3) * 0.25, 0);
     this.hands(1.4, 1.4, 1); this.feet(0.35);
   }
+  /** Out of the way of something that comes around at the height of the chest. `k` 0 to 1 is how far down, with the hands on the cap. */
+  duck(k: number, t: number): void {
+    this.squat(0.03 + 0.54 * k, 0.1 + 0.14 * k);
+    this.chest.rotation.set(-0.08 - 0.72 * k, 0, 0.012 * k * Math.sin(t * 31));
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.12 + 1.95 * k, 0, s * (0.14 + 0.38 * k)); a.low.rotation.set(0.35 + 1.55 * k, 0, -s * 0.5 * k); });
+    this.head.rotation.set(0.04 + 0.1 * k, 0, 0);
+    this.hands(0.3, 0.3);
+  }
+  /** Folded over a bar that took him along: the bar is under the belly, `BELLY` over the feet of `body`, and the arms and legs hang on both sides. `k` 0 to 1 is how fast it goes. */
+  drape(k: number, t: number): void {
+    this.hips.position.set(0, 0.9, 0); this.hips.rotation.set(-0.5, 0, 0);
+    this.legs.forEach((l, i) => { const s = i ? 1 : -1, kick = Math.sin(t * 17 + i * 2.6); l.top.rotation.set(0.5 + 0.38 * kick, 0, s * (0.16 + 0.2 * k)); l.low.rotation.set(-0.55 - 0.4 * Math.cos(t * 17 + i * 2.6), 0, 0); });
+    this.chest.rotation.set(-1.3, 0, 0.05 * Math.sin(t * 9));
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(1.65 + 0.45 * Math.sin(t * 15 + i * 2.2), 0, s * (0.45 + 0.35 * k)); a.low.rotation.set(0.45, 0, 0); });
+    this.head.rotation.set(0.95, 0.15 * Math.sin(t * 6), 0);
+    this.hands(0.12); this.feet(0.2);
+  }
   /** Hand over hand, down a rope or a belt. `phase` is in half turns, and `k` how hard. */
   haul(phase: number, k: number): void {
     const p = phase * Math.PI;
@@ -574,6 +595,8 @@ export class Person {
 }
 /** Where everything on the bicycle is that somebody has to reach, for a rider who faces -z. */
 export const BIKE = { hips: [0.99, 0.13], crank: [0.36, -0.09], arm: 0.165, bar: [1.2, -0.43], wide: 0.23 } as const; // [up, back]
+/** How far over the feet of somebody folded over a bar that bar is, its top side. */
+export const BELLY = 0.96;
 /** How far over a hanging person's soles the bar is. */
 export const HANG = 1.98;
 
