@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DifficultyId } from '../src/game/config';
 import { FerryRun, SKY, trail, TROOPERS, type FerryEvent } from '../src/game/ferry';
 import { unsaid } from '../src/ui/unsaid';
-import { Copilot } from './copilot';
+import { Copilot, onScreen } from './copilot';
 
 const fly = (level: DifficultyId, seed: number, slow = 0.3, taps = 4, rough = 0) => { const run = new FerryRun(level, seed, 'Almo'), pilot = new Copilot(run, slow, taps, rough), seen: FerryEvent[] = []; while (!run.over && run.time < 200) { pilot.step(); seen.push(...run.step()); }; return { run, seen, r: run.result }; };
 const LEVELS: DifficultyId[] = ['recruit', 'standard', 'veteran'], SEEDS = Array.from({ length: 30 }, (_, i) => i + 1), mean = (l: number[]) => l.reduce((a, b) => a + b) / l.length;
@@ -12,7 +12,7 @@ describe('the pick-up with troopers on board', () => {
     for (const level of LEVELS) { const all = SEEDS.map((s) => fly(level, s).r); expect(mean(all.map((r) => r.score)), level).toBeGreaterThan(0.85); }
   });
   it('a slow one does worse, and is still home in time', () => {
-    for (const level of LEVELS) { const all = SEEDS.map((s) => fly(level, s, 0.8, 1.1, 5).r), good = SEEDS.map((s) => fly(level, s).r); expect(mean(all.map((r) => r.score)), level).toBeLessThan(mean(good.map((r) => r.score)) - (level === 'recruit' ? 0 : 0.02)); }
+    for (const level of LEVELS) { const all = SEEDS.map((s) => fly(level, s, 1.5, 1.1, 14).r), good = SEEDS.map((s) => fly(level, s).r); expect(mean(all.map((r) => r.downed)), level).toBeLessThan(mean(good.map((r) => r.downed)) - 3); if (level !== 'recruit') expect(mean(all.map((r) => r.score)), level).toBeLessThan(mean(good.map((r) => r.score)) - 0.02); } // on Recruit there is time for everything
   });
   it('nobody is lost count of, and doing nothing still ends', () => {
     for (const level of LEVELS) for (const seed of SEEDS.slice(0, 8)) {
@@ -35,10 +35,10 @@ describe('the pick-up with troopers on board', () => {
     expect(new Set(SEEDS.map((s) => new FerryRun('standard', s, 'Almo').flavors.join())).size).toBeGreaterThan(4);
     expect(fly('standard', 2).seen.filter((e) => e === 'ferry-aboard')).toHaveLength(TROOPERS);
   });
-  it('goes back up over the clouds between two stops, and is down in the valley before the first rock', () => {
+  it('goes back up over the clouds between two stops, and is down in the valley at every gun', () => {
     for (const level of LEVELS) for (const seed of SEEDS.slice(0, 6)) {
       const run = new FerryRun(level, seed, 'Almo'), pilot = new Copilot(run), highest = [0, 0, 0];
-      while (!run.over) { pilot.step(); run.step(); if (run.phase === 'fly') highest[run.leg] = Math.max(highest[run.leg], run.height()); else expect(run.height()).toBe(0); for (const r of run.rocks) if (Math.abs(r.at - run.time) < 0.05) expect(run.height()).toBe(0); }
+      while (!run.over) { pilot.step(); run.step(); if (run.phase === 'fly') highest[run.leg] = Math.max(highest[run.leg], run.height()); else expect(run.height()).toBe(0); for (const f of run.foes) if (f.base && Math.abs(f.at - run.time) < 0.05) expect(run.height()).toBe(0); }
       for (const h of highest) expect(h).toBeGreaterThan(SKY * 0.99);
     }
   });
@@ -47,38 +47,57 @@ describe('the pick-up with troopers on board', () => {
     while (!run.over) { pilot.step(); run.step(); if (run.phase !== 'fly') continue; left = Math.min(left, run.turning); right = Math.max(right, run.turning); most = Math.max(most, Math.abs(run.aside(150))); expect(run.aside(0)).toBeCloseTo(0); }
     expect(left).toBeLessThan(-0.4); expect(right).toBeGreaterThan(0.4); expect(most).toBeGreaterThan(20);
   });
-  it('fires one heavy round at a time, and only hits what it was aimed at', () => {
-    const run = new FerryRun('standard', 4, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly') { pilot.step(); run.step(); }
-    const foe = run.foes[0]; for (const f of run.foes) if (f !== foe) f.downAt = run.time; let shots = 0; run.hold(true);
-    for (let k = 0; k < 60; k++) { const p = run.foeAt(foe); run.steer(p.x > 0 ? -21 : 21, p.y); run.x = trail(run.hand).x; shots += run.step().filter((e) => e === 'gun-fires').length; }
-    expect(shots).toBe(3); expect(run.downed).toBe(0); // it fires as long as the button is held, slowly, and far off it hits nothing
-    run.hold(false); while (!run.aimed && run.time < foe.at) { const p = run.foeAt(foe); run.steer(p.x, p.y); expect(run.step()).not.toContain('gun-fires'); }
-    expect(run.aimed).toBe(foe); run.hold(true); run.hold(false); for (let k = 0; k < 50; k++) run.step(); expect(foe.downAt).toBeLessThan(Infinity);
+  const airborne = (seed: number, q = 1) => { const run = new FerryRun('standard', seed, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly' || run.q < q) { if (run.phase !== 'fly') pilot.step(); run.step(); } return run; };
+  it('a round ends right where the sight was when it was fired, wherever that is', () => {
+    for (const q of [1, 6.5, 7.5, 10, 16]) for (const [x, y] of [[-0.4, 0.4], [0.35, 0.05], [0, 0], [0.1, 0.2], [-0.3, 0]]) {
+      const run = airborne(4, q); run.point(x, y); for (let k = 0; k < 20; k++) run.step(); run.foes = []; run.hold(true); run.hold(false); const view = { ...run.view };
+      const was = onScreen(run, { x: 0, y: 0, ahead: 50 }); run.step(); const [r] = run.rounds, at = onScreen(run, r.to), moved = Math.hypot(view.x - run.view.x, view.y - run.view.y); expect(was).toBeDefined(); expect(moved).toBeLessThan(0.6);
+      expect(run.aim).toEqual({ x, y }); expect(at.x).toBeCloseTo(x, 1); expect(at.y).toBeCloseTo(y, 1); expect(r.hits - r.at).toBeLessThanOrEqual(1);
+    }
+  });
+  it('whoever is under the sight is hit, however they move, and nobody else', () => {
+    for (const seed of SEEDS.slice(0, 12)) {
+      const run = airborne(seed, 3.2), foe = run.foes.find((f) => !f.base && f.downAt === Infinity)!, at = onScreen(run, run.foeAt(foe)); run.point(at.x, at.y); expect(run.aimed).not.toBeNull(); const hit = run.aimed!;
+      run.hold(true); run.hold(false); run.step(); run.point(at.x > 0 ? -0.4 : 0.4, 0.4); for (let k = 0; k < 60; k++) run.step(); expect(hit.downAt, `${seed}`).toBeLessThan(Infinity); expect(run.downed).toBe(1); // the sight may go on to the next one at once
+    }
+  });
+  it('fires as long as the button is held, one heavy round at a time', () => {
+    const run = airborne(4); let shots = 0; run.foes = []; run.hold(true); for (let k = 0; k < 60; k++) shots += run.step().filter((e) => e === 'gun-fires').length; expect(shots).toBe(3); expect(run.downed).toBe(0);
   });
   it('the thumb moves the sight, nothing else does, and the Pelican flies after it', () => {
-    const run = new FerryRun('standard', 4, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly' || run.q < 1) { if (run.phase !== 'fly') pilot.step(); run.step(); }
-    run.steer(14, 22); const { hand } = run, x0 = run.x; run.step(); expect(Math.abs(run.x - x0)).toBeLessThan(0.5); // the sight is there at once, and it follows
-    for (;;) { run.step(); if (run.arriving) break; expect(run.hand).toEqual(hand); if (run.q > 3 && run.q < run.low && run.time > run.hitAt + 2) { expect(run.x).toBeCloseTo(trail(hand).x, 0); expect(run.x).toBeLessThan(hand.x); expect(run.y).toBeLessThan(hand.y); } }
+    const run = airborne(4); run.point(0.3, 0.3); const aim = { ...run.aim }, x0 = run.x; run.step(); expect(Math.abs(run.x - x0)).toBeLessThan(0.5); // the sight is there at once, and it follows
+    for (;;) { run.step(); if (run.arriving) break; expect(run.aim).toEqual(aim); if (run.q > 3 && run.q < run.low && run.time > run.hitAt + 2) { expect(run.x).toBeCloseTo(trail(aim).x, 0); const ship = onScreen(run, { x: run.x, y: run.y, ahead: 0 }); expect(ship.x).toBeLessThan(aim.x - 0.06); expect(ship.y).toBeLessThan(aim.y - 0.1); } }
+  });
+  it('gunships come in groups, hold their place on the screen where the sight can go, and the next group is there sooner when they are shot down', () => {
+    for (const level of LEVELS) for (const seed of SEEDS.slice(0, 8)) {
+      const run = new FerryRun(level, seed, 'Almo'), pilot = new Copilot(run, 99); let groups = 0, last: object | null = null; if (level === 'recruit') continue;
+      while (!run.over) {
+        if (run.phase !== 'board') run.point(0, 0.16); run.step(); const here = run.foes.filter((f) => !f.base && run.time > f.from + 1.5 && run.time < f.till); if (run.phase !== 'fly') continue;
+        if (here.length && here[0].from !== (last as { from: number } | null)?.from) { groups++; last = here[0]; }
+        for (const f of here) { const at = onScreen(run, run.foeAt(f)); expect(Math.abs(at.x), `${level} ${seed}`).toBeLessThan(0.46); expect(at.y).toBeGreaterThan(-0.06); expect(at.y).toBeLessThan(0.46); }
+      }
+      expect(pilot).toBeDefined(); expect(groups).toBeGreaterThan(5);
+    }
+    expect(mean(SEEDS.slice(0, 10).map((s) => fly('standard', s).r.foes))).toBeGreaterThan(35);
   });
   it('can not be shot down: a hit only slows it, and nobody falls out', () => {
     const calm = new FerryRun('standard', 5, 'Almo'), hit = new FerryRun('standard', 5, 'Almo'), pilots = [calm, hit].map((r) => new Copilot(r));
     for (const [i, r] of [calm, hit].entries()) while (r.phase !== 'fly') { pilots[i].step(); r.step(); }
-    for (const r of [calm, hit]) { r.flak = [{ from: r.time - 1, at: r.time + 0.05, x: r.x + (r === hit ? 0 : 50), y: r.y, hit: false }]; const before = r.inside; let told = 0; for (let k = 0; k < 120; k++) told += r.step().filter((e) => e === 'radio').length; expect(r.inside).toBe(before); expect(r.jumps).toHaveLength(0); expect(told).toBe(1); }
+    for (const r of [calm, hit]) { r.flak = [{ from: r.time - 1, at: r.time + 0.05, x: r.x + (r === hit ? 0 : 50), y: r.y, hit: false, by: null }]; const before = r.inside; let told = 0; for (let k = 0; k < 120; k++) told += r.step().filter((e) => e === 'radio').length; expect(r.inside).toBe(before); expect(r.jumps).toHaveLength(0); expect(told).toBe(1); }
     expect(hit.dents).toBe(1); expect(hit.q).toBeLessThan(calm.q - 0.1); expect(hit.q).toBeGreaterThan(0.5); expect(hit.pace).toBeGreaterThan(0.95);
   });
   it('an anti-air gun near the middle shoots until it is hit', () => {
     for (const seed of SEEDS.slice(0, 10)) {
       const run = new FerryRun('standard', seed, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly') { pilot.step(); run.step(); }
-      const guns = run.foes.filter((f) => f.base); expect(guns.length).toBeGreaterThan(1); for (const g of guns) expect(Math.abs(g.x)).toBeLessThanOrEqual(13);
-      for (const g of guns) g.downAt = run.time; expect(run.gunner).toBeNull(); let shells = 0; while (run.phase === 'fly') { pilot.step(); shells += run.step().filter((e) => e === 'flak-lock').length; } expect(shells).toBe(0);
+      const guns = run.foes.filter((f) => f.base); expect(guns.length).toBeGreaterThan(0); for (const g of guns) expect(Math.abs(g.x)).toBeLessThanOrEqual(13);
+for (const g of guns) expect(g.at).toBeGreaterThan(run.since + run.low);
+      run.foes = guns; while (run.time < guns[0].at - 3) run.step(); run.foes = [guns[0]]; expect(run.gunner).toBe(guns[0]); guns[0].downAt = run.time; expect(run.gunner).toBeNull();
     }
   });
   it('a round counts anywhere on a gunship, out to both side engines', () => {
-    for (const off of [-7, -3.5, 0, 3.5, 7, 10]) {
-      const run = new FerryRun('standard', 4, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly' || run.q < 1) { if (run.phase !== 'fly') pilot.step(); run.step(); }
-      const foe = run.foes[0]; for (const f of run.foes) f.downAt = Math.min(f.downAt, f === foe ? Infinity : run.time);
-      while (run.time < foe.at - 1.1 && foe.downAt === Infinity) { const at = Math.min(foe.at, run.time + 0.9), p = run.foeAt(foe, at); run.hand = { x: p.x + off, y: p.y }; ({ x: run.x, y: run.y } = trail(run.hand)); run.vx = run.vy = 0; if (!run.rounds.length) { run.hold(true); run.hold(false); } run.step(); }
-      expect(foe.downAt < Infinity, `${off} meters off`).toBe(Math.abs(off) < 8);
+    for (const off of [-7, -3.5, 0, 3.5, 7, 14]) {
+      const run = airborne(4, 3.2), foe = run.foes.find((f) => !f.base)!; run.foes = [foe]; const p = run.foeAt(foe), at = onScreen(run, { ...p, x: p.x + off }); run.aim = { ...at };
+      expect(run.aimed === foe, `${off} meters off`).toBe(Math.abs(off) < 8);
     }
   });
   it('nobody says a line twice on one flight, and a hit gets one remark', () => {

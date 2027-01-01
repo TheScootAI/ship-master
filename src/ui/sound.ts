@@ -993,7 +993,6 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'ferry-leg': rush(240, 2800, 0, 1, 0.22); return tone(52, 104, 0, 0.9, 'sawtooth', 0.05);
     case 'flak-lock': return [0, 0.11].forEach((t) => tone(1180, 1180, t, 0.055, 'square', 0.055));
     case 'flak-burst': rush(5200, 150, 0, 0.26, 0.5); tone(120, 38, 0, 0.22, 'square', 0.24); return rush(2600, 260, 0.2, 0.3, 0.24);
-    case 'rock-past': return rush(420, 2600, 0, 0.16, 0.3), rush(2600, 180, 0.14, 0.34, 0.42); // the air between the wing and the stone
     case 'ferry-hit': rush(2200, 50, 0, 0.45, 0.35); tone(95, 28, 0, 0.35, 'square', 0.14); rush(6500, 2600, 0.03, 0.3, 0.25); tone(880, 190, 0.02, 0.35, 'sawtooth', 0.06); return tone(150, 420, 0.45, 0.9, 'sine', 0.12); // the shields crackle, and the engines pull it forward again
     case 'hover-on': tone(784, 784, 0, 0.1, 'square', 0.07); tone(1047, 1047, 0.12, 0.2, 'square', 0.07); return rush(500, 120, 0, 0.5, 0.35); // a green light
     case 'hover-kick': rush(3000, 140, 0, 0.3, 0.45); return clang(180, 0.03, 0.1);

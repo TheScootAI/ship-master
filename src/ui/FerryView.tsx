@@ -7,7 +7,9 @@ import { deliveredBy } from './ferry';
 import { pelican } from './sound';
 import { follow } from './touches';
 
-/** From one side of the valley to the other is this much of the width of the screen, for a thumb. */
+/** How far the sight goes for the thumb: 1 is exactly as far on the screen. */
+const FOLLOWS = 1.15;
+/** Over a circle the thumb moves the Pelican: from one side of the valley to the other is this much of the width of the screen. */
 const SHORT = 0.85;
 /** Over a circle the same move of the thumb goes only this much of the way. */
 const CALM = 0.36;
@@ -22,10 +24,11 @@ function job(run: FerryRun, flown: boolean): [string, boolean] {
   if (phase === 'hover') return run.onSpot ? ['Hold it over the circle!', false] : ['Back over the circle!', true];
   if (t < run.hitAt + 1.2) return ['Hit! The shields took it', true];
   if (run.arriving) return leg < STOPS ? ['Get ready to hold still', false] : ['There they are', false];
-  if (!flown) return ['Drag the sight. The Pelican follows it', false];
-  if (!leg && run.q < run.dives) return ['Put the sight on a gunship and fire!', false];
-  if (!run.leg && run.foes.some((f) => f.base && f.downAt === Infinity && f.at > t + 0.8 && f.at < t + 4.2)) return ['Shoot the anti-air gun!', false];
-  return [run.diving ? (leg ? 'Going down!' : 'Stay out of the red circles!') : run.danger ? 'Mind the rock!' : !leg && q > run.low && run.downed < 6 && run.foes.some((f) => f.downAt === Infinity && f.at > t + 0.8) ? 'Shoot the bot ships!' : q < run.dives && leg ? 'Back up, over the clouds' : '', false];
+  if (!flown) return ['Drag the sight. Your shots go there', false];
+  if (!leg && run.foes.some((f) => f.base && f.downAt === Infinity && f.at > t + 0.8 && f.at < t + 4.2)) return ['Shoot the anti-air gun!', false];
+  if (leg && q < run.dives - 1.5) return ['Back up, over the clouds', false];
+  if (run.diving) return [leg ? 'Going down!' : 'Stay out of the red circles!', false];
+  return [run.downed < 5 && run.foes.some((f) => f.downAt === Infinity && !f.base) ? 'Shoot the bot ships! Hold Fire' : '', false];
 }
 const TITLES = ['First drop', 'Second drop', 'Pick up the divers'];
 
@@ -34,7 +37,7 @@ interface Props { game: Game; room: Ferry; paused: boolean; onPause: () => void 
 /** From the hangar to the squad, filling the screen: tap to send troopers aboard, then one thumb anywhere flies. */
 export function FerryView({ game, room, paused, onPause }: Props) {
   const root = useRef<HTMLDivElement>(null), top = useRef<HTMLDivElement>(null), bottom = useRef<HTMLDivElement>(null), title = useRef<HTMLElement>(null);
-  const bar = useRef<HTMLSpanElement>(null), clock = useRef<HTMLElement>(null), hint = useRef<HTMLParagraphElement>(null), seats = useRef<HTMLElement>(null), ship = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLSpanElement>(null), clock = useRef<HTMLElement>(null), hint = useRef<HTMLParagraphElement>(null), counts = useRef<HTMLElement>(null), seats = useRef<HTMLElement>(null), ship = useRef<HTMLElement>(null);
   const white = useRef<HTMLDivElement>(null), tap = useRef<HTMLElement>(null), thumb = useRef<HTMLElement>(null), snores = useRef<(HTMLElement | null)[]>([]), stops = useRef<HTMLSpanElement>(null);
   const live = useRef({ game, paused }); live.current = { game, paused };
   const kept = useRef<FerryRun | null>(null), finger = useRef<{ id: number; x: number; y: number } | null>(null), trigger = useRef(new Set<number>()), guns = useRef<(HTMLButtonElement | null)[]>([]), flown = useRef(0);
@@ -59,7 +62,7 @@ export function FerryView({ game, room, paused, onPause }: Props) {
       showClock(el, bar.current!, clock.current!, run.secondsLeft, run.limit, 3);
       put(title.current!, run.phase === 'board' || run.phase === 'shut' ? 'Load the troopers' : TITLES[run.leg]);
       const [words, bad] = job(run, flown.current > 0.5); put(hint.current!, words); hint.current!.classList.toggle('oops', bad);
-      put(seats.current!, run.phase === 'board' || run.phase === 'shut' ? `${run.inside} of ${TROOPERS}` : String(run.inside));
+      const shoots = run.phase === 'fly'; put(counts.current!, shoots ? 'Shot down' : 'On board'); put(seats.current!, shoots ? String(run.downed) : run.phase === 'board' || run.phase === 'shut' ? `${run.inside} of ${TROOPERS}` : String(run.inside));
       for (const g2 of guns.current) if (g2) { g2.classList.toggle('on', run.armed); g2.classList.toggle('aimed', !!run.aimed); g2.classList.toggle('loading', run.time < run.firedAt + CANNON.loads - 0.05); g2.classList.toggle('held', run.trigger); }
       // How far along the way it is: two drops, and then the squad.
       const on = run.phase === 'fly' ? run.leg + Math.min(1, run.q / (run.long - ARRIVES / 2)) : run.phase === 'hover' ? run.leg + 1 : run.phase === 'land' ? 3 : 0;
@@ -97,16 +100,15 @@ export function FerryView({ game, room, paused, onPause }: Props) {
     if (!run || paused || f?.id !== e.pointerId) return;
     const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY;
     if ((run.phase !== 'fly' || run.arriving) && run.phase !== 'hover') return;
-    const wide = Math.min(innerWidth, 560), k = (2 * VALLEY.side) / (wide * SHORT) * (run.phase === 'hover' ? CALM : 1);
-    if (run.phase === 'fly') flown.current += Math.hypot(dx, dy) / 40;
-    run.steer(run.hand.x + dx * k, run.hand.y - (run.phase === 'hover' ? 0 : dy * k));
+    if (run.phase === 'hover') return run.steer(run.hand.x + (dx * CALM * 2 * VALLEY.side) / (Math.min(innerWidth, 560) * SHORT));
+    flown.current += Math.hypot(dx, dy) / 40; const k = FOLLOWS * room.reach; run.point(run.aim.x + dx * k, run.aim.y - dy * k);
   };
   const lift = (e: PointerEvent) => { if (finger.current?.id === e.pointerId) finger.current = null; if (trigger.current.delete(e.pointerId) && !trigger.current.size) game.ferry?.hold(false); };
   useEffect(() => { if (paused) { finger.current = null; trigger.current.clear(); game.ferry?.hold(false); } }, [paused]);
 
   const run = kept.current = game.ferry ?? kept.current, said = run?.ended ? deliveredBy(run.result) : null; // stays up while the view fades
   return (
-    <div className="bench ferrying" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Pick the twelve soldiers out of the people in the hangar, fly them down past gunships, rocks and flak, hold still over two circles while they jump, and pick up the divers. Enter sends a trooper, the arrow keys move the sight that the Pelican flies after, and space fires." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}>
+    <div className="bench ferrying" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Pick the twelve soldiers out of the people in the hangar, shoot down the gunships on the way, hold still over two circles while they jump, and pick up the divers. Enter sends a trooper, the arrow keys move the sight that the Pelican flies after, and space fires." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}>
       <div className="white" ref={white} aria-hidden="true" />
       <div className="glass" aria-hidden="true" />
       <i className="tapper" ref={tap} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21L4 10h5V3h6v7h5z" /></svg></i>
@@ -122,7 +124,7 @@ export function FerryView({ game, room, paused, onPause }: Props) {
         {['left', 'right'].map((side, i) => <button type="button" className={`gun ${side}`} key={side} ref={(e) => { guns.current[i] = e; }} aria-label={`Fire the autocannon, ${side} thumb`} onPointerDown={fire}>Fire</button>)}
         <p className="advice" ref={hint} />
         <span className="route" aria-hidden="true"><span className="stops" ref={stops}><i>1</i><i>2</i><i className="us">SOS</i></span><i className="ship" ref={ship}><svg viewBox="0 0 24 24"><path d="M22 12l-9-3-4-6H7l2 6H5L3 7H1l1.500 5L1 17h2l2-2h4l-2 6h2l4-6z" /></svg></i></span>
-        <span className="aboard"><small>On board</small><b ref={seats}>0</b></span>
+        <span className="aboard"><small ref={counts}>On board</small><b ref={seats}>0</b></span>
       </div>
       {said && <div className={`verdict${said.bad ? ' bad' : ''}`} role="status"><h2>{said.title}</h2><p>{said.line}</p></div>}
     </div>
