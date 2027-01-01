@@ -21,6 +21,7 @@ import { thrown } from './fling';
 import { bounced } from './catch';
 import { poured as crammed } from './cram';
 import { zeroed } from './zero';
+import { lined } from './prism';
 import { stitched } from './sew';
 import { dipped } from './spear';
 import { pumped } from './pump';
@@ -67,6 +68,7 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastSheet) return bounced(g.lastSheet);
   if (g.lastCram) return crammed(g.lastCram);
   if (g.lastZero) return zeroed(g.lastZero);
+  if (g.lastPrism) return lined(g.lastPrism);
   if (g.lastSew) return stitched(g.lastSew);
   if (g.lastSpear) return dipped(g.lastSpear);
   if (g.lastPump) return pumped(g.lastPump);

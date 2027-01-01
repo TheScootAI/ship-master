@@ -39,6 +39,8 @@ import { FeedRun } from '../src/game/feed';
 import { SeekRun } from '../src/game/seek';
 import { ZeroRun } from '../src/game/zero';
 import { Zeroer } from './zeroer';
+import { PrismRun } from '../src/game/prism';
+import { Aligner } from './aligner';
 import { Pusher } from './pusher';
 import { Folder } from './folder';
 import { Flinger } from './flinger';
@@ -131,6 +133,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   feed: (seed) => { const r = new FeedRun('recruit', seed, 'Almo'), bot = new Feeder(r); return [r, () => bot.step()]; },
   ...Object.fromEntries((['spear', 'wasp'] as const).map((kind) => [kind, (seed: number): [Playable, () => void] => { const r = new SeekRun('recruit', seed, 'Almo', kind), bot = new Seeker(r); return [r, () => bot.step()]; }])),
   zero: (seed) => { const r = new ZeroRun('recruit', seed, 'Almo'), bot = new Zeroer(r); return [r, () => bot.step()]; },
+  prism: (seed) => { const r = new PrismRun('recruit', seed, 'Almo'), bot = new Aligner(r); return [r, () => bot.step()]; },
   crank: (seed) => { const r = new ZeroRun('recruit', seed, 'Almo', 'apex'), bot = new Zeroer(r); return [r, () => bot.step()]; },
   bullets: (seed) => { const r = new FeedRun('recruit', seed, 'Almo', 'maxigun'), bot = new Feeder(r); return [r, () => bot.step()]; },
   stow: (seed) => { const r = new StowRun('recruit', seed, 'Almo'), bot = new Stower(r); return [r, () => bot.step()]; },
