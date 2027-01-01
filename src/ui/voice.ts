@@ -236,6 +236,15 @@ export function comment(e: GameEvent, game: Game): void {
     case 'floor-bang': return say('crew', 'crambang', Rank.Alert);
     case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
+    case 'bell-tap': return game.bell!.round === 0 && game.bell!.power < 0.3 && game.bell!.time < 4 ? say('crew', 'bellstart', Rank.Chatter) : undefined;
+    case 'bell-top': { const { swing, round } = game.bell!; return swing!.height > 0.9 ? (round ? say('crew', 'bellclose', Rank.Talk, round - 1) : undefined) : swing!.good < 0.2 ? undefined : say('crew', 'bellweak', Rank.Talk); }
+    case 'bell-foot': return say('crew', 'bellfoot', Rank.Alert);
+    case 'barrel-comes': return say('crew', 'bellbarrel', Rank.Alert);
+    case 'charge-on': return say('crew', 'bellfit', Rank.Talk);
+    case 'bell-duck': return say('crew', 'bellup', Rank.Alert);
+    case 'bell-pod': return say('crew', 'bellpack', Rank.Talk);
+    case 'bell-last': return say('crew', 'belllast', Rank.Alert);
+    case 'hammer-away': return game.bell!.result.rang ? say('crew', 'bellprize', Rank.Talk) : undefined;
     case 'foam-over': return say('crew', 'pumpfoam', Rank.Alert);
     case 'tank-gurgle': return say('crew', 'pumpburp', Rank.Chatter);
     case 'tank-capped': return game.pump!.doneAt === Infinity && game.pump!.full === 1 ? say('crew', 'pumpfull', Rank.Chatter) : undefined;
@@ -545,6 +554,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.sew) { say('ship', 'trueflag', rank); return say('crew', 'sewstart'); }
   if (game.spear) { say('ship', 'speargun', rank); return say('crew', 'speargo'); }
   if (game.pump) return say('ship', 'cremator', rank);
+  if (game.bell) return say('ship', 'breachinghammer', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);
   say('ship', run.kind, rank);
   if (run instanceof PelicanRun) {

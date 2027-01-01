@@ -26,6 +26,19 @@ brasch-hangar-1
 brasch-hangar-2
 brasch-loaded-0
 brasch-loaded-1
+crew-bellbarrel-0
+crew-bellclose-0
+crew-bellclose-1
+crew-bellfit-0
+crew-bellfoot-0
+crew-belllast-0
+crew-bellpack-0
+crew-bellprize-0
+crew-bellprize-1
+crew-bellstart-0
+crew-bellup-0
+crew-bellweak-0
+crew-bellweak-1
 crew-seekask-0
 crew-seekbox-0
 crew-seekexam-0
@@ -87,6 +100,7 @@ seaf-jump-1
 seaf-jump-2
 seaf-jump-3
 seaf-ride-0
+ship-breachinghammer-0
 ship-seekfull-0
 ship-seekhalf-0
 ship-seekmixed-0

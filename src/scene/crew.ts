@@ -329,6 +329,14 @@ soot(on: boolean): void {
     this.head.rotation.set(lean * 0.9 + 0.2, look, 0.06 * Math.sin(a) * effort);
     this.hands(1.1, 1.4, 0, 0.8);
   }
+  /** With something heavy that takes both hands, which go where `clasp` puts them. `up` 0 to 1 is how far it is over the head, `lean` how far they are bent over, and `strain` how much the legs shake. */
+  wield(up: number, lean: number, strain: number, t: number): void {
+    const j = strain * 0.012 * Math.sin(t * 71);
+    this.squat(0.05 + 0.1 * lean + 0.03 * strain, 0.2); this.hips.position.x += j;
+    this.legs.forEach((l, i) => { const s = i ? -1 : 1; l.top.rotation.x += s * 0.16; l.foot.rotation.x -= s * 0.16; }); // one foot ahead of the other
+    this.chest.rotation.set(0.08 * up - 0.62 * lean, 0, j * 2);
+    this.head.rotation.set(0.05 + 0.3 * lean, 0, 0);
+  }
   /** Where a hand is in the world, 0 the left one. The body has to be in its place. */
   hand(i: number, out = new T.Vector3()): T.Vector3 { const { low } = this.arms[i]; low.updateWorldMatrix(true, false); return low.localToWorld(out.set(0, -0.3, -0.01)); }
 

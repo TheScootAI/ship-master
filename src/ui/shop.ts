@@ -46,6 +46,7 @@ export const PITCH: Record<string, string> = {
   wasp: 'Seven small missiles that leave in seven directions and all end up at the same bot.',
   antimateriel: 'It can hit a bot from two hundred meters away. Somebody has to tell the scope.',
   apex: 'A bigger rifle, with a crank. Wind it up, shoot, pick yourself up, wind it up again.',
+  breachinghammer: 'A sledgehammer that takes explosives. Read the manual first. Nobody else did.',
   cremator: 'Two tanks of fuel on your back, and fire out of the front. What could go wrong?',
   sterilizer: 'Sprays a mist that burns bots and makes them forget who they were after. Stinky fills the canisters himself.',
   maxigun: 'One thousand rounds in forty seconds. You cannot walk while it fires, and nobody has ever wanted to.',
