@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { Fn, abs, attribute, cross, float, fwidth, instanceColor, mix, normalLocal, positionGeometry, positionLocal, positionViewDirection, normalView, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
-import { FLAG, PIECES, ZOOM, lengthOf, type SewRun, type Stitch } from '../game/sew';
+import { FLAG, PIECES, STITCHES, ZOOM, lengthOf, type SewRun, type Stitch } from '../game/sew';
 import emblemUrl from '../textures/flag-emblem.webp';
 import { embossed } from './contact';
 import { patches } from './gear';
@@ -44,7 +44,7 @@ export class FlagCloth {
     const add = <M extends T.Mesh>(m: M): M => { m.frustumCulled = false; m.receiveShadow = true; this.group.add(m); return m; };
     add(new T.Mesh(new T.PlaneGeometry(FLAG.long, FLAG.high, 150, 90).translate(FLAG.long / 2, 0, 0), this.cloth()));
     this.line = add(new T.Mesh(ribbon(), this.chalk())); this.line.renderOrder = 2;
-    this.thread = add(new T.InstancedMesh(new T.CapsuleGeometry(0.5, 1, 3, 8).rotateZ(Math.PI / 2), this.yarn(), 400)); this.thread.count = 0; this.thread.setColorAt(0, new T.Color(1, 1, 1));
+    this.thread = add(new T.InstancedMesh(new T.CapsuleGeometry(0.5, 1, 3, 8).rotateZ(Math.PI / 2), this.yarn(), STITCHES)); this.thread.count = 0; this.thread.setColorAt(0, new T.Color(1, 1, 1));
     this.tape = add(new T.InstancedMesh(new T.PlaneGeometry(1, 1, 10, 1), this.sticky(), 13)); this.tape.count = 0; this.tape.renderOrder = 3;
   }
 
@@ -139,12 +139,12 @@ export class FlagCloth {
   stitch(all: readonly Stitch[]): void {
     if (all.length < this.sewn) { this.sewn = 0; this.lastOf = null; }
     const { thread } = this, m = new T.Matrix4(), q = new T.Quaternion(), z = new T.Vector3(0, 0, 1), fresh = this.sewn < all.length;
-    for (; this.sewn < Math.min(all.length, 400); this.sewn++) {
+    for (; this.sewn < Math.min(all.length, STITCHES); this.sewn++) {
       const p = all[this.sewn], z1 = ZOOM[p.seam], o = this.lastOf?.seam === p.seam ? this.lastOf : { x: p.x - (Math.cos(p.a) * 0.018) / z1, y: p.y - (Math.sin(p.a) * 0.018) / z1 }, long = Math.hypot(p.x - o.x, p.y - o.y), fat = 0.0068 / z1 ** 0.8; this.lastOf = p;
       thread.setMatrixAt(this.sewn, m.compose(new T.Vector3((p.x + o.x) / 2, (p.y + o.y) / 2, 0.0035), q.setFromAxisAngle(z, Math.atan2(p.y - o.y, p.x - o.x)), new T.Vector3(Math.max(0.3 * long, long - 0.005 / z1) / 2, fat, fat)));
       thread.setColorAt(this.sewn, THREADS[p.seam]);
     }
-    thread.count = Math.min(all.length, 400); if (fresh) { thread.instanceMatrix.needsUpdate = true; thread.instanceColor!.needsUpdate = true; }
+    thread.count = Math.min(all.length, STITCHES); if (fresh) { thread.instanceMatrix.needsUpdate = true; thread.instanceColor!.needsUpdate = true; }
   }
   /** Strips of tape over what nobody got around to: [x, y, turn] each. */
   stick(strips: readonly (readonly [number, number, number])[]): void {
