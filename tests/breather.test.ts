@@ -9,12 +9,12 @@ const fresh = () => { const g = new Game('standard', 5), heard: GameEvent[] = []
 const wait = (g: Game) => { const from = g.seconds; for (let i = 0; i < 1200 && g.rest !== null; i++) g.advance(1 / 60); return g.seconds - from; };
 
 describe('the breather after a delivery', () => {
-  it('starts when the pod is down, and nobody can be answered in it', () => {
+  it('takes two seconds with the landing in it, and nobody can be answered meanwhile', () => {
     const { g, heard } = fresh(); send(g, 'eat');
     const { calls } = g.stats, id = g.active.stratagemId;
     g.advance(0.2); g.lock(id === 'laser' ? 'eat' : 'laser'); g.lock(id); g.arrow(byId.get(id)!.code[0]);
     expect(g.stats.calls).toBe(calls); expect(g.active.entered).toEqual([]); expect(g.errorLeft).toBe(0);
-    expect(wait(g)).toBeCloseTo(byId.get('eat')!.fallTime + SHARED.breatherSeconds - 0.2, 0);
+    expect(wait(g)).toBeCloseTo(SHARED.breatherSeconds - 0.2, 1);
     expect(heard.indexOf('landed')).toBeLessThan(heard.indexOf('next-call'));
     expect(g.active.workSeconds).toBe(0); // it costs nobody a quick call
     g.lock(id); expect(g.stats.correct).toBe(2);

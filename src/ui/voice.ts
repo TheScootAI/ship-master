@@ -59,9 +59,6 @@ function say(who: Cast, what: string, rank = Rank.Talk, only?: number, shown = f
   if (!current) next();
 }
 
-/** Whether anybody is saying something. */
-export const talking = (): boolean => !!current;
-
 function cut(): void {
   if (!current) return;
   clearTimeout(current.timer);

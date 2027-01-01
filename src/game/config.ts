@@ -58,8 +58,10 @@ export const SHARED = {
   doubleTapSeconds: 0.4,
   /** A wrong pick crashes the computer for this long. */
   errorSeconds: 2,
-  /** From the landing of a pod, or from your seat after a strike, until somebody calls again: time for a word from whoever asked, and to load what comes next. */
+  /** From the moment you are back in your seat until somebody calls again, the landing of the pod included: time for a word from whoever asked, and to load what comes next. */
   breatherSeconds: 1.8,
+  /** A pod is down this soon after its mini-game, whatever it is, so that it lands within the breather. */
+  hurrySeconds: 1.7,
   rushSeconds: 45,
   cooldownScale: 0.25,
   accuracy: { deadOn: 0.05, good: 0.12 },
