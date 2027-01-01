@@ -13,7 +13,7 @@ await Promise.all([0, 1, 2, 3].map(async (w) => { for (let k = w; k < ids.length
   const out = await page.evaluate(async (id) => {
     const { Game } = await import('/src/game/game.ts'), s = window.stage, r = s.renderer, chip = async () => { do await new Promise((z) => setTimeout(z, 1)); while (s.waiting); };
     const g = new Game('standard', 7); if (id === 'frank') g.practiceFrank(); else if (id === 'ferry') g.practiceFerry(); else g.practice(id);
-    const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'sew', 'spear', 'pump', 'feed', 'seek', 'zero', 'prism', 'stow', 'frank', 'ferry', 'lift'], job = () => { for (const k of jobs) if (g[k]) return g[k]; return null; };
+    const jobs = ['run', 'load', 'cart', 'drill', 'rearm', 'wire', 'mines', 'clone', 'pack', 'pedal', 'stink', 'race', 'confetti', 'stash', 'flyby', 'core', 'fluid', 'spin', 'fold', 'fling', 'sheet', 'cram', 'sew', 'spear', 'pump', 'bell', 'feed', 'seek', 'zero', 'prism', 'stow', 'frank', 'ferry', 'lift'], job = () => { for (const k of jobs) if (g[k]) return g[k]; return null; };
     for (let i = 0; i < 400 && !s.prepare(job()); i++) await chip();
     for (let i = 0; i < 40; i++) s.draw(0.1, false, false, job()); await chip();
     const lines = []; let now = []; const was = GPUDevice.prototype.createRenderPipeline; GPUDevice.prototype.createRenderPipeline = function (o) { now.push(o.label); return was.call(this, o); };

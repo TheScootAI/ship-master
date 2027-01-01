@@ -1163,6 +1163,27 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'flag-ready': return [659, 880].forEach((f, i) => tone(f, f, i * 0.12, 0.22, 'triangle', 0.14));
     case 'sew-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'flag-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'bell-tap': { const f = 170 + step * 26; rush(500 + step * 90, 200, 0, 0.05, 0.2); return tone(f, f * 1.25, 0, 0.07, 'square', 0.06); } // the stronger, the higher
+    case 'bell-charged': return [0, 0.07].forEach((t, i) => tone(523 + i * 261, 523 + i * 261, t, 0.16, 'triangle', 0.14));
+    case 'bell-swing': return rush(300, 1900, 0.08, 0.24, 0.6);
+    case 'bell-hit': rush(900, 70, 0, 0.16, 1); tone(120, 44, 0, 0.18, 'sine', 0.5); clang(190, 0.01, 0.12); return tone(260, 260 + step * 95, 0.05, 0.25 + 0.05 * step, 'sine', 0.13); // and up goes the puck, with a whistle
+    case 'bell-foot': rush(700, 90, 0, 0.12, 0.8); tone(100, 50, 0, 0.14, 'sine', 0.45); return tone(520, 1250, 0.12, 0.28, 'sawtooth', 0.07);
+    case 'bell-top': return step > 9 ? [0, 0.16, 0.32].forEach((t) => tone(1240, 1235, t, 0.05, 'triangle', 0.05)) : tone(420, 300, 0, 0.18, 'triangle', 0.08); // so close, and not a sound from the bell
+    case 'bell-down': clang(230, 0, 0.12); return [392, 349, 311].forEach((f, i) => tone(f, f * (i === 2 ? 0.94 : 1), 0.1 + i * 0.14, i === 2 ? 0.4 : 0.13, 'sawtooth', 0.045));
+    case 'barrel-comes': return Array.from({ length: 12 }, (_, i) => i * 0.2).forEach((t, i) => { rush(240, 120, t, 0.2, 0.25 + i * 0.02); if (i % 3 === 0) tone(1500, 1750, t, 0.1, 'sine', 0.03); }); // small wheels, and one of them squeaks
+    case 'barrel-here': clang(140, 0, 0.2); return rush(500, 100, 0, 0.12, 0.6);
+    case 'charge-grabbed': return tone(500, 700, 0, 0.06, 'square', 0.05);
+    case 'charge-on': clang(420, 0, 0.16); return [0.12, 0.24, 0.36].forEach((t) => tone(1760, 1760, t, 0.05, 'square', 0.05)); // it is live
+    case 'bell-bang': rush(4200, 45, 0, 1.5, 1.6); tone(130, 24, 0, 1, 'square', 0.5); clang(523, 0.1, 0.5); clang(784, 0.11, 0.3); rush(1500, 200, 0.17, 0.5, 0.9); clang(170, 0.2, 0.3); return [0.7, 0.86, 1.1, 1.24, 1.5].forEach((t, i) => clang(700 + 170 * (i % 3), t, 0.07)); // the bell, the ceiling, and what comes down again
+    case 'bell-duck': tone(900, 1500, 0.52, 0.09, 'sawtooth', 0.09); return tone(1300, 760, 0.62, 0.13, 'sawtooth', 0.08);
+    case 'bell-pod': rush(500, 1600, 0, 0.35, 0.4); return clang(210, 0.3, 0.12);
+    case 'charge-in': { const f = 440 * 2 ** (step / 12); clang(480, 0, 0.09); return tone(f, f, 0.01, 0.13, 'triangle', 0.13); }
+    case 'hammer-in': clang(150, 0, 0.26); return rush(800, 120, 0, 0.12, 0.6);
+    case 'bell-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'bell-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'bell-shut': rush(1200, 300, 0, 0.3, 0.4); return clang(160, 0.24, 0.24);
+    case 'bell-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
+    case 'hammer-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'pump-on': rush(300, 2400, 0, 0.3, 0.4); clang(260, 0, 0.1); return tone(70, 118, 0, 0.35, 'sawtooth', 0.09);
     case 'pump-off': clang(210, 0, 0.12); return rush(1800, 260, 0, 0.16, 0.28);
     case 'pump-glug': { const f = 150 + step * 24; rush(900 + step * 130, 600 + step * 90, 0, 0.17, 0.2); return tone(f, f * 1.55, 0, 0.09, 'sine', 0.2); } // the fuller, the higher, like any bottle
