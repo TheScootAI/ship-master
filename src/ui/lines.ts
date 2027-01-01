@@ -276,7 +276,7 @@ export const LINES = {
     bellclose: ['So close! You know, we ordered a weapons lab. They sent us this.', 'Four hundred and ninety-something! It is always four hundred and ninety-something!'],
     bellweak: ['Did you hit it, or did you pet it?', 'My grandmother hits harder. And she likes the thing.'],
     bellfoot: ['Ow! My foot! My good foot!'],
-    bellbarrel: ['Hey! There was a whole barrel of these in the box!'],
+    bellbarrel: ['Hey! There was a whole barrel of these in the back!'],
     bellfit: ['Just the one. How bad can it be?'],
     bellup: ['Hey! I was sitting there!'],
     bellpack: ['It works! Pack it up! And nobody look up!'],
