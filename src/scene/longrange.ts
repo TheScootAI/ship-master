@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { float, mix, smoothstep, texture, uniform, uv, vec3 } from 'three/tsl';
 import type { Point } from '../game/parts';
-import { BOARDS, GLASS, OPENS, PAPER, STATIONS, SWINGS, type RifleKind, type Shot, type Station, type ZeroRun } from '../game/zero';
+import { BOARDS, GLASS, MARKS, OPENS, PAPER, STATIONS, SWINGS, type RifleKind, type Shot, type Station, type ZeroRun } from '../game/zero';
 import { reflections } from './contact';
 import { Face, Person } from './crew';
 import { board } from './depot';
@@ -50,7 +50,7 @@ export class LongRange {
   private stands: Stand[] = [];
   private rig = new T.Group(); private cross = new T.Group(); private tall = new T.Group(); private wide = new T.Group(); private crank = new T.Group(); private button: T.Mesh; private deck = new T.Group();
   private rifles: Record<RifleKind, T.Group>; private tester: One; private claw = new T.Group();
-  private tracer: T.Mesh;
+  private tracer: T.Mesh; private mark: T.Mesh;
   private sparks: Bits; private shards: Bits; private puffs = new Puffs(70);
   private key: T.DirectionalLight; private lamp = new T.PointLight(0xffd9a0, 0, 5, 1.5); private flash = new T.PointLight(0xffb060, 0, 9, 1.4); private near = new T.PointLight(0xffe0b8, 0, 9, 1.3); private rim = new T.PointLight(0x6fb8ff, 0, 9, 1.3);
   private lit = uniform(1); private pressed = uniform(0); private remind = uniform(0); private iris = uniform(1); private veil = uniform(0);
@@ -70,6 +70,10 @@ export class LongRange {
     STATIONS.forEach((s, i) => this.stands.push(this.buildStand(s, i, targets)));
     this.tester = this.somebody(1, 0x7a3b1d); this.tester.body.position.set(0.82, 0, 2.2); this.tester.body.rotation.y = Math.PI / 2 - 0.45;
 
+    // Where a bullet went, for a moment: a bright dot in a ring, with the dot exactly on the spot.
+    const glow = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), r = uv().sub(0.5).length().mul(2), dot = smoothstep(0.3, 0.2, r);
+    glow.colorNode = mix(vec3(4, 1.5, 0.2), vec3(6, 5, 3), dot); glow.opacityNode = smoothstep(0.62, 0.72, r).mul(smoothstep(1, 0.9, r)).max(dot);
+    this.mark = new T.Mesh(new T.PlaneGeometry(1, 1), glow); this.mark.renderOrder = 3; this.mark.visible = false; scene.add(this.mark);
     this.tracer = new T.Mesh(new T.SphereGeometry(1, 10, 8), new T.MeshBasicMaterial({ color: new T.Color(6, 3.4, 1) })); this.tracer.visible = false; scene.add(this.tracer);
     this.sparks = new Bits(new T.SphereGeometry(0.012, 6, 4), new T.MeshBasicMaterial({ color: new T.Color(4, 2.4, 0.6) }), 60, (o, b) => o.scale.multiplyScalar(Math.max(0, 1 - b.age / b.life)));
     this.shards = new Bits(plate([{ x: -0.03, y: -0.02 }, { x: 0.035, y: -0.01 }, { x: 0, y: 0.035 }], 0.008, 0, 0), new T.MeshStandardMaterial({ color: 0xe8e2d2, roughness: 0.4 }), 26, (o, b) => o.rotation.set(b.age * b.spin, b.age * b.spin * 1.3, b.spin));
@@ -248,7 +252,7 @@ export class LongRange {
 
   private start(run: ZeroRun): void {
     this.run = run; this.last = run.time; this.seen = 0; this.landed = -1; this.kick = 0; this.steam = 0;
-    this.sparks.clear(); this.shards.clear(); this.puffs.clear(); this.tracer.visible = false;
+    this.sparks.clear(); this.shards.clear(); this.puffs.clear(); this.tracer.visible = this.mark.visible = false;
     for (const k of ['antimateriel', 'apex'] as const) { this.rifles[k].visible = k === run.rifle; this.rifles[k].position.y = BENCH.top + 0.02; }
     this.crank.visible = run.rifle === 'apex';
     for (const s of this.stands) { s.bull.scale.setScalar(run.rules.bull); for (const [k, o] of s.props) { const loose = o.getObjectByName('loose')!; o.position.copy(s.base.get(k)!); loose.visible = true; loose.rotation.set(0, 0, 0); loose.scale.setScalar(1); if (k !== 'bell') loose.position.set(0, 0, 0); } }
@@ -265,6 +269,8 @@ export class LongRange {
     if (s && !s.landed) { const k = (t - s.at) / (s.lands - s.at), st = STATIONS[s.station], [x, y, z] = this.spot(s.station, s.x, s.y, 0), from = -Math.min(24, st.far * 0.4); this.tracer.position.set(x * k, EYES - 0.35 + (y - EYES + 0.35) * k, from + (z - from) * k); this.tracer.scale.setScalar(st.unit * 0.3 * (0.5 + 0.7 * k)); }
     const n = run.shots.length - 1;
     if (s?.landed && n > this.landed) { this.landed = n; this.hit(s); }
+    this.mark.visible = !!s?.landed && s.struck !== 'gone' && s.station === run.station && t < s.lands + MARKS;
+    if (s && this.mark.visible) { this.mark.position.set(...this.spot(s.station, s.x, s.y, 0.5)); this.mark.scale.setScalar(STATIONS[s.station].unit * 2.6); }
   }
 
   private hit(s: Shot): void {
@@ -343,7 +349,7 @@ export class LongRange {
 
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
-    this.rig.visible = this.crank.visible = this.claw.visible = this.tracer.visible = true; for (const r of Object.values(this.rifles)) r.visible = true;
+    this.rig.visible = this.crank.visible = this.claw.visible = this.tracer.visible = this.mark.visible = true; for (const r of Object.values(this.rifles)) r.visible = true;
     for (const s of this.stands) { s.group.visible = s.crew.body.visible = true; for (const o of s.props.values()) o.getObjectByName('loose')!.visible = true; } this.tester.body.visible = true;
     this.sparks.add({ life: 1 }); this.shards.add({ life: 1 }); this.puffs.add(0, 1, -5, 0, 0, 0.1, 1, [1, 1, 1, 1]); this.sparks.update(0.01, 0); this.shards.update(0.01, 0); this.puffs.update(0.01); this.veil.value = 0.01; this.run = null;
   }
