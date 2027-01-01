@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { GEAR, LIGHT, TOP_LEVEL } from '../game/config';
 import { Game } from '../game/game';
-import { FREE_FROM, SHELVES, SHOP, STARTERS, WITH_EAGLE, bringsRearm, offer } from '../game/shop';
+import { FREE_FROM, SHELVES, SHOP, STARTERS, WITH_EAGLE, bringsRearm, firstUnbought, offer } from '../game/shop';
 import { byId, colorOf } from '../game/stratagems';
 import { outcome } from './Codes';
 import { iconFor } from './icons';
@@ -10,8 +10,10 @@ import { PITCH } from './shop';
 
 const count = (n: number) => n.toLocaleString('en-US');
 
-/** Where the list was, and what was in your hand, for when you come back from trying it. */
-const before = { scrolled: 0, id: null as string | null };
+/** Where the list was, for when you come back from trying something. */
+const before = { scrolled: 0 };
+/** How far the top of the list fades out (`.shop .shelf` in style.css). */
+const FADE = 12;
 
 interface Props {
   slips: number;
@@ -31,13 +33,23 @@ interface Props {
 /** New stratagems for slips: what each costs in the real thing, on the level it opens on. */
 export function Shop({ slips, owned, open, game, played, canPlay, back, onBuy, onTry, onBack }: Props) {
   const list = useRef<HTMLDivElement>(null);
-  const [id, setId] = useState(() => {
-    const all = [...SHELVES].reverse().sort((a, b) => +(a.level > open) - +(b.level > open) || (a.level > open ? a.level - b.level : 0)).flatMap((s) => s.ids), was = (state: string) => all.find((q) => offer(q, owned, open, slips) === state);
-    return played ?? (before.id && offer(before.id, owned, open, slips) !== 'owned' ? before.id : null) ?? was('yours-to-buy') ?? was('dear') ?? was('locked') ?? all[0];
-  });
+  const first = firstUnbought(owned);
+  const [id, setId] = useState(played ?? first ?? SHELVES[0].ids[0]);
   const [bought, setBought] = useState<string | null>(null);
-  useEffect(() => { list.current!.scrollTop = before.scrolled; list.current!.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }); }, []);
-  const choose = (q: string) => { before.id = q; setId(q); setBought(null); };
+  useLayoutEffect(() => {
+    const shelf = list.current!;
+    if (played) {
+      shelf.scrollTop = before.scrolled;
+      shelf.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    // Opens with the first one you have not bought in the top row, and with its level above it if that is the first row of it.
+    const li = first && shelf.querySelector<HTMLElement>(`[data-item=${first}]`)!.parentElement!;
+    if (!li) return;
+    const ul = li.parentElement!, top = li.offsetTop === (ul.firstElementChild as HTMLElement).offsetTop ? ul.parentElement! : li;
+    shelf.scrollTop = top.offsetTop - shelf.offsetTop - FADE;
+  }, []);
+  const choose = (q: string) => { setId(q); setBought(null); };
   const it = byId.get(id)!, [level, price] = SHOP[id] ?? [1, 0], state = offer(id, owned, open, slips), [push, reach] = GEAR[id] ?? LIGHT;
   const result = id === played && game && !bought ? outcome(game) : null, power = Math.max(1, Math.min(5, Math.round((push - 0.8) / 0.12) + 1));
 

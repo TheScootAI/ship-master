@@ -106,7 +106,7 @@ import { listenForTaps, play, playBought, playJump, playLaunch, playMarch, ready
 import { fetchClips } from './clips';
 import { loadNewest, newerNow, useNewer, versionName } from './version';
 import { CAST } from './lines';
-import { announce, begin as speak, comment, hush, talking, teach } from './voice';
+import { announce, begin as speak, comment, hush, teach } from './voice';
 
 const FALLING = 4.4; // seconds for the pods of a later mission to go past the windows and land
 const KEYBOARD: Record<string, Arrow> = {
@@ -151,8 +151,6 @@ function startOver({ mute, level }: Saved): void {
   location.reload();
 }
 
-/** The next call waits for a line that is still being said, but no longer than this many seconds after the delivery. */
-const SPEECH = 3.5;
 /** A shift that has begun, so it is worth coming back to. */
 const underway = (g: Game) => g.stats.calls > 0 || g.active.workSeconds > 0;
 /** The next thing to do down there: never the same as the last time. */
@@ -327,7 +325,7 @@ export function App() {
   // After a delivery nobody calls for a moment (Scott, December 31, 2026): whoever got it can say so first, and the next place gets built.
   useEffect(() => {
     game.breathers = true;
-    game.seat = (rest) => (stage && !stage.room.seated ? 'away' : stage?.preparing || (talking() && rest < SPEECH) ? 'busy' : 'ready');
+    game.seat = () => (stage && !stage.room.seated ? 'away' : stage?.preparing ? 'busy' : 'ready');
   }, [game, stage]);
   useEffect(() => { game.ships = saved.ships ?? 1; }, [game]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { game.copies = { ...game.copies, ...saved.copies }; }, [game, saved.copies]); // a shift that waited too: nobody gets the same number twice
@@ -645,7 +643,7 @@ export function App() {
     n: flash.n,
   }), [flash]);
   const { stats } = game;
-  Object.assign(window, { shift: game }); // for tests/browser.mjs, which has to know what comes next
+  Object.assign(window, { shift: game, bridge: stage }); // for tests/browser.mjs, which has to know what comes next
   const paper = slip && !game.away && (
     <PaySlip key={`${game.seed}.${slip.requestId}`} pay={slip} onFiled={() => setSlip(null)}
       title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : 'Extraction'} excuse="Nothing to pay for." />
