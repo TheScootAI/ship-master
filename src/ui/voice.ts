@@ -170,6 +170,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
         if (game.landed.scope) { const { dialed, distances } = game.landed.scope; return say(by(pick.diver), dialed === distances ? 'scoped' : dialed < 2 ? 'crooked' : 'thanks'); }
         if (game.landed.light) { const { aligned, rounds } = game.landed.light; return say(by(pick.diver), aligned === rounds ? (pick.pickedId === 'lasersentry' ? 'beamgood' : 'lasergood') : aligned < 2 ? 'laserbad' : 'thanks'); }
+        if (game.landed.parry) return say(by(pick.diver), game.landed.parry.stopped * 2 < game.landed.parry.total ? 'thanks' : 'walled');
         if (game.landed.spears) return say(by(pick.diver), game.landed.spears.spears < CASE - 3 ? 'short' : 'speargood');
         if (game.landed.stow && game.landed.stow.cans < CANS) return say(by(pick.diver), 'short');
         if (game.landed.gas) return say(by(pick.diver), game.landed.gas.fill > 0.4 ? 'smelly' : 'airy');
@@ -248,6 +249,13 @@ export function comment(e: GameEvent, game: Game): void {
     case 'floor-bang': return say('crew', 'crambang', Rank.Alert);
     case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
+    case 'parry-ow': { const g = game.parry!, v = g.volleys.filter((q) => q.hitAt.length).pop()!, gun = v.guns[0]; return g.volleys.some((q) => q !== v && q.hitAt.length && q.guns[0] === gun) ? undefined : say('crew', 'parryow', Rank.Alert, gun); } // one line for each kind of gun
+    case 'parry-sheet': return say('crew', 'parrysheet', Rank.Alert);
+    case 'parry-lock': return say('crew', 'parrylock', Rank.Alert);
+    case 'parry-boom': return hush(true);
+    case 'parry-fetch': return say('crew', 'parryfetch', Rank.Alert);
+    case 'parry-shut': return say('crew', 'parryokay', Rank.Talk);
+    case 'parry-told': return say('ship', game.parry!.stopped * 2 < game.parry!.total ? 'parrybad' : 'parrygood', Rank.Talk);
     case 'dodge-hit': return game.dodge!.hits % 2 ? say('crew', 'dodgehit', Rank.Alert, (game.dodge!.hits - 1) / 2) : undefined; // every other ride
     case 'dodge-shave': return game.dodge!.shaves === 1 ? say('crew', 'dodgehat', Rank.Alert) : undefined;
     case 'dodge-lights': return say('crew', 'dodgelights', Rank.Alert);
@@ -606,6 +614,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.spear) { say('ship', 'speargun', rank); return say('crew', 'speargo'); }
   if (game.cigar) return say('ship', 'flamesentry', rank);
   if (game.pump) return say('ship', 'cremator', rank);
+  if (game.parry) { say('ship', game.parry.shield, rank); return say('crew', 'parrystart'); }
   if (game.dodge) { say('ship', 'autocannonsentry', rank); return say('crew', 'dodgestart'); }
   if (game.bell) return say('ship', 'breachinghammer', rank);
   if (!run) return say(CAST[game.active.diver], 'call', rank);

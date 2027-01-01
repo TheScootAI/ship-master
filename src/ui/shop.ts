@@ -47,6 +47,8 @@ export const PITCH: Record<string, string> = {
   lasercannon: 'It never runs out of light. First somebody has to get the light to go straight.',
   antimateriel: 'It can hit a bot from two hundred meters away. Somebody has to tell the scope.',
   apex: 'A bigger rifle, with a crank. Wind it up, shoot, pick yourself up, wind it up again.',
+  ballistic: 'A steel door with a window, for one arm. It stops nearly everything, as long as you hold it in front.',
+  directional: 'A wall of light as wide as you are brave. Shots stop on one side of it, and yours go through.',
   breachinghammer: 'A sledgehammer that takes explosives. Read the manual first. Nobody else did.',
   cremator: 'Two tanks of fuel on your back, and fire out of the front. What could go wrong?',
   sterilizer: 'Sprays a mist that burns bots and makes them forget who they were after. Stinky fills the canisters himself.',

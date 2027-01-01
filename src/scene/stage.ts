@@ -32,6 +32,7 @@ import { SewRun } from '../game/sew';
 import { SpearRun } from '../game/spear';
 import { BellRun } from '../game/bell';
 import { CigarRun } from '../game/cigar';
+import { ParryRun } from '../game/parry';
 import { DodgeRun } from '../game/dodge';
 import { PumpRun } from '../game/pump';
 import { FerryRun } from '../game/ferry';
@@ -72,6 +73,7 @@ import { LongRange } from './longrange';
 import { LightBench } from './lightbench';
 import { SewingRoom } from './sewingroom';
 import { Midway } from './midway';
+import { ShieldRing } from './shieldring';
 import { TestBay } from './testbay';
 import { PumpRoom } from './pumproom';
 import { Study } from './study';
@@ -90,14 +92,14 @@ import { Drop, SHOTS } from './drop';
 import { DOCK, Docking } from './docking';
 
 /** Whichever mini-game is being played. */
-type Job = Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | StinkRun | RaceRun | StashRun | LiftRun | FrankRun | FerryRun | ConfettiRun | FlybyRun | CoreRun | FluidRun | SpinRun | FoldRun | FlingRun | CatchRun | CramRun | ZeroRun | PrismRun | SewRun | SpearRun | PumpRun | CigarRun | BellRun | DodgeRun | FeedRun | SeekRun | StowRun | null;
-export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'den' | 'race' | 'office' | 'stash' | 'airshow' | 'armory' | 'lab' | 'gallery' | 'yard' | 'rotunda' | 'well' | 'magazine' | 'tunnel' | 'lightbench' | 'sewing' | 'pen' | 'pumproom' | 'study' | 'midway' | 'testbay' | 'depot' | 'gunbench' | 'proving' | 'canbench' | 'lift' | 'frank' | 'ferry' | 'space' | 'drop';
+type Job = Strike | LoadRun | CartRun | DrillRun | RearmRun | WireRun | MinesRun | CloneRun | PackRun | PedalRun | StinkRun | RaceRun | StashRun | LiftRun | FrankRun | FerryRun | ConfettiRun | FlybyRun | CoreRun | FluidRun | SpinRun | FoldRun | FlingRun | CatchRun | CramRun | ZeroRun | PrismRun | SewRun | SpearRun | PumpRun | CigarRun | BellRun | ParryRun | DodgeRun | FeedRun | SeekRun | StowRun | null;
+export type Place = 'heat' | 'daylight' | 'bay' | 'hall' | 'range' | 'hangar' | 'workshop' | 'silo' | 'vat' | 'packing' | 'gym' | 'den' | 'race' | 'office' | 'stash' | 'airshow' | 'armory' | 'lab' | 'gallery' | 'yard' | 'rotunda' | 'well' | 'magazine' | 'tunnel' | 'lightbench' | 'sewing' | 'pen' | 'pumproom' | 'study' | 'midway' | 'ring' | 'testbay' | 'depot' | 'gunbench' | 'proving' | 'canbench' | 'lift' | 'frank' | 'ferry' | 'space' | 'drop';
 
 /** Where the mini-game of a stratagem is played, by the name it has in the list. The strikes that are not in here are seen by the heat camera. */
 const WHERE: Record<string, Place[]> = {
   ...Object.fromEntries(['eagle', 'heavy', 'cluster', 'smoke', 'gas', 'rockets', 'strafe', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom'].map((kind) => [kind, ['daylight']])),
   load: ['bay'], cart: ['hall', 'bay'], haul: ['hall', 'bay', 'space'], drill: ['range'], rearm: ['hangar'], wire: ['workshop'], mines: ['silo'], clone: ['vat'], pack: ['packing'], pedal: ['gym'], stink: ['den'], race: ['race'], confetti: ['office'], stash: ['stash'],
-  flyby: ['airshow'], core: ['armory'], fluid: ['lab'], fling: ['gallery'], fold: ['yard'], spin: ['rotunda'], catch: ['well'], cram: ['magazine'], zero: ['tunnel'], crank: ['tunnel'], prism: ['lightbench'], sew: ['sewing'], spear: ['pen'], pump: ['pumproom'], cigar: ['study'], bell: ['midway'], dodge: ['testbay'], feed: ['depot'], bullets: ['gunbench'], seek: ['proving'], stow: ['canbench'], frank: ['frank'], ferry: ['ferry'],
+  flyby: ['airshow'], core: ['armory'], fluid: ['lab'], fling: ['gallery'], fold: ['yard'], spin: ['rotunda'], catch: ['well'], cram: ['magazine'], zero: ['tunnel'], crank: ['tunnel'], prism: ['lightbench'], sew: ['sewing'], spear: ['pen'], pump: ['pumproom'], cigar: ['study'], bell: ['midway'], parry: ['ring'], dodge: ['testbay'], feed: ['depot'], bullets: ['gunbench'], seek: ['proving'], stow: ['canbench'], frank: ['frank'], ferry: ['ferry'],
 };
 /** The strikes and the Eagles share one ground. */
 /** How long one piece of the way home takes before the page gets to draw a frame, in ms. */
@@ -132,6 +134,7 @@ const ROOMS = {
   pumproom: [() => new PumpRoom(), 0.34, 1],
   study: [() => new Study(), 0.32, 0],
   midway: [() => new Midway(), 0.34, 1],
+  ring: [() => new ShieldRing(), 0.34, 1],
   testbay: [() => new TestBay(), 0.34, 1],
   depot: [() => new Depot(), 0.34, 0],
   gunbench: [() => new GunBench(), 0.3, 0],
@@ -178,6 +181,7 @@ const PLAYS = [
   [PumpRun, 'pumproom', () => new PumpRun('veteran', 1, '')],
   [CigarRun, 'study', () => new CigarRun('veteran', 1, '')],
   [BellRun, 'midway', () => new BellRun('veteran', 1, '')],
+  [ParryRun, 'ring', () => new ParryRun('veteran', 1, '')],
   [DodgeRun, 'testbay', () => new DodgeRun('veteran', 1, '')],
   [FeedRun, 'depot', () => new FeedRun('veteran', 1, '')],
   [FeedRun, 'gunbench', () => new FeedRun('veteran', 1, '', 'maxigun')],
@@ -235,6 +239,7 @@ export class Stage {
   get pumproom(): PumpRoom { return this.at('pumproom'); }
   get study(): Study { return this.at('study'); }
   get midway(): Midway { return this.at('midway'); }
+  get ring(): ShieldRing { return this.at('ring'); }
   get testbay(): TestBay { return this.at('testbay'); }
   get depot(): Depot { return this.at('depot'); }
   get gunbench(): GunBench { return this.at('gunbench'); }

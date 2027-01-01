@@ -635,6 +635,19 @@ export const BELL: Record<DifficultyId, { seconds: number; tap: number; leak: nu
   veteran: { seconds: 24, tap: 0.08, leak: 0.18, drain: 0.06, sweep: 0.85, green: [0.09, 0.075, 0.06] },
 };
 
+/** The two shields that are carried: a slab of steel, and a wall of light. */
+export type ShieldKind = 'ballistic' | 'directional';
+/**
+ * Testing one of them in the middle of the sentries: how many times they fire before the rocket; how long after lighting up each kind fires
+ * the first time; how long after the one before it, at first and at the end; how long before that one is done the next one lights up;
+ * and whether they wait until he looks (Recruit). Nothing else is timed, so no clock is shown: `seconds` only says whether time counts at all.
+ */
+export const PARRY: Record<DifficultyId, { seconds: number; volleys: number; first: number; react: readonly [number, number]; lead: number; waits: boolean }> = {
+  recruit: { seconds: Infinity, volleys: 8, first: 1.6, react: [1.2, 1.2], lead: 0, waits: true },
+  standard: { seconds: 50, volleys: 12, first: 1.35, react: [0.82, 0.5], lead: 0.45, waits: false },
+  veteran: { seconds: 40, volleys: 14, first: 1.05, react: [0.62, 0.34], lead: 0.55, waits: false },
+};
+
 /**
  * An airburst rocket is a missile full of grenades, and they go in by hand, from a crate: seconds until the pod has to go
  * (Recruit has no clock), how many come out of the crate every second at first and after a while, how far whoever holds
@@ -761,7 +774,7 @@ export const MISSION = { calls: 5, push: 0.25, least: 0.3, poor: 0.2, unseen: 0.
 export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   hellbomb: [1.4, 10], barrage380: [1.3, 9], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
-  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], antimateriel: [1.05, 7], lasercannon: [1.05, 8], lasersentry: [1.05, 9], flamesentry: [1.05, 7], apex: [1.1, 9], cremator: [1.1, 8], breachinghammer: [1.05, 8], autocannonsentry: [1.1, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8], spear: [1.15, 9], wasp: [1.1, 9], trueflag: [0.95, 8], speargun: [1.05, 7], stalwart: [1, 4], heavygun: [1.05, 8],
+  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], antimateriel: [1.05, 7], lasercannon: [1.05, 8], lasersentry: [1.05, 9], flamesentry: [1.05, 7], apex: [1.1, 9], cremator: [1.1, 8], breachinghammer: [1.05, 8], ballistic: [1, 6], directional: [1, 7], autocannonsentry: [1.1, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8], spear: [1.15, 9], wasp: [1.1, 9], trueflag: [0.95, 8], speargun: [1.05, 7], stalwart: [1, 4], heavygun: [1.05, 8],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9],
   resupply: [0.9, 10], reinforce: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], portablehellbomb: [1.1, 9], confetti: [0.8, 3], flyby: [0.8, 3],
 };

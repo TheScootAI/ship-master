@@ -246,7 +246,7 @@ export function cobweb(seed: number): T.CanvasTexture {
 export class Puffs {
   readonly mesh: T.InstancedMesh;
   private ink: T.InstancedBufferAttribute;
-  private live: { x: number; y: number; z: number; vx: number; vy: number; size: number; life: number; age: number; ink: [number, number, number, number]; turn: number }[] = [];
+  private live: { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; life: number; age: number; ink: [number, number, number, number]; turn: number }[] = [];
   constructor(readonly most = 90) {
     const plane = new T.PlaneGeometry(1, 1), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
     this.ink = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4); plane.setAttribute('ink', this.ink);
@@ -259,9 +259,9 @@ export class Puffs {
     m.colorNode = ink.rgb.mul(curl.mul(0.6).add(0.6)).mul(q.y.mul(0.18).add(0.95));
     m.opacityNode = smoothstep(1, 0.15, q.length().add(curl.oneMinus().mul(0.5))).mul(ink.a);
   }
-  add(x: number, y: number, z: number, vx: number, vy: number, size: number, life: number, ink: [number, number, number, number]): void {
+  add(x: number, y: number, z: number, vx: number, vy: number, size: number, life: number, ink: [number, number, number, number], vz = 0): void {
     if (this.live.length >= this.most) this.live.shift();
-    this.live.push({ x, y, z, vx, vy, size, life, age: 0, ink, turn: Math.random() * 6 });
+    this.live.push({ x, y, z, vx, vy, vz, size, life, age: 0, ink, turn: Math.random() * 6 });
   }
   clear(): void { this.live = []; this.mesh.count = 0; }
   update(dt: number): void {
@@ -271,7 +271,7 @@ export class Puffs {
     this.live.sort((a, b) => a.z - b.z);
     this.live.forEach((p, i) => {
       const k = p.age / p.life, slow = (1 - Math.exp(-2.6 * p.age)) / 2.6;
-      at.set(p.x + p.vx * slow, p.y + p.vy * slow + 0.03 * p.age, p.z);
+      at.set(p.x + p.vx * slow, p.y + p.vy * slow + 0.03 * p.age, p.z + p.vz * slow);
       this.mesh.setMatrixAt(i, m.compose(at, q.setFromAxisAngle(z, p.turn + p.age * 0.3), s.setScalar(p.size * (0.45 + 1.1 * Math.sqrt(k)))));
       this.ink.setXYZW(i, p.ink[0], p.ink[1], p.ink[2], p.ink[3] * Math.min(1, k * 12) * (1 - k) ** 1.3);
     });

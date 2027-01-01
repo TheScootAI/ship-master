@@ -12,7 +12,7 @@ const go = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 60; i++
 /** Answers with this stratagem, and its mini-game is over at once: this is about what is called for. */
 function call(g: Game, id: string): void {
   send(g, id);
-  Object.assign(g, { run: null, load: null, cart: null, drill: null, rearm: null, wire: null, mines: null, clone: null, pack: null, pedal: null, stink: null, race: null, confetti: null, stash: null, flyby: null, core: null, fluid: null, dodge: null, spin: null, fold: null, fling: null, sheet: null, cram: null, sew: null, spear: null, pump: null, cigar: null, bell: null, feed: null, seek: null, zero: null, prism: null, stow: null, waiting: null, unpaid: null, errorLeft: 0 });
+  Object.assign(g, { run: null, load: null, cart: null, drill: null, rearm: null, wire: null, mines: null, clone: null, pack: null, pedal: null, stink: null, race: null, confetti: null, stash: null, flyby: null, core: null, fluid: null, dodge: null, spin: null, fold: null, fling: null, sheet: null, cram: null, parry: null, sew: null, spear: null, pump: null, cigar: null, bell: null, feed: null, seek: null, zero: null, prism: null, stow: null, waiting: null, unpaid: null, errorLeft: 0 });
 }
 const asking = (id: string) => { const g = endless('standard', 3); g.active.stratagemId = id; return g; };
 
