@@ -135,20 +135,19 @@ const DIVERS = {
     scoped: ['Ooh, I got one in the next valley! Did you see that?'], crooked: ['I aimed at one bot and hit another. I\'m counting it!'], lasergood: ['Ooh, I wrote my name on a Hulk! In cursive!'], laserbad: ['It bends! Ooh, can I make it do a loop?'], speargood: ['Ooh, it goes thunk, and then it goes pfff!'],
   },
 };
-/** The way home: `home` asks for the ride, and `beacon` says that the code is good. On the radio with Frank, who has troopers to drop off first: `loot`, `noises` and `faith`, two divers for each. Up in the hangar nobody says a word. */
+/** The way home: `home` asks for the ride, and `beacon` says that the code is good. On the radio with Frank, who has troopers to drop off first: `loot` and `noises`, two divers for each. Up in the hangar nobody says a word. */
 const HOME = {
   axeboy: {
     noises: ['Who is yelling \'For Super Earth\' back there?'],
     home: ['We are done here! Get us out!'], beacon: ['Code is good! We are at the beacon!'],
   },
   almo: {
-    loot: ['Hi Frank! Um, we picked up some super samples!'], faith: ['They came all this way, just for us. I might cry.'],
+    loot: ['Hi Frank! Um, we picked up some super samples!'],
     beltready: ['Hey, it\'s Almo. Is my grenade launcher ready yet?', 'Almo here. I don\'t want to rush you. Is it ready?'], beltnow: ['How about now?', 'Now? Is it ready now?'],
     beltgood: ['It\'s so beautiful! I\'m never letting go of the trigger!', 'All of them? For me? Everybody stand behind me!'], beltholes: ['Boom, boom, click. Boom, click. Who packed this?'], beltduds: ['Some of these don\'t have a top! They just go pfft!'], beltjunk: ['Did I just shoot a banana?', 'Why is there ketchup on that bot?', 'I think I just hit a bot with a cup of tea.'],
     home: ['All finished down here. Could we get a ride, please?'], beacon: ['The code worked! I think. We are at the beacon.'],
   },
   unclebob: {
-    faith: ['Super Earth never forgets her boys. Brings a tear to my eye.', 'They sent a whole ship, just for us! Hope they brought milk.'],
     home: ['Job\'s done, and my knees want to go home.'], beacon: ['Code\'s good. I\'m sittin\' down till y\'all get here.'],
   },
   ballgame: {
@@ -226,12 +225,10 @@ export const LINES = {
     // The same trip with troopers on board. He never quite lies about it.
     howmany: ['Super samples? How many? Asking for a friend.', 'Samples, you say? What color? Never mind. How many?'],
     itsradio: ['That\'s the radio.', 'That\'s the engine. It\'s very patriotic.', 'Nobody back here. Quiet, nobody!'],
-    soon: ['Coming straight to you! Straight-ish.', 'Almost there! It\'s a big almost.', 'Traffic is terrible. One more red light.'],
-    dearly: ['Yes. For you. How are the samples?', 'Super Earth cares deeply about what you\'re carrying.', 'Sure. If you drop something, drop yourself.'],
+    soon: ['Coming straight to you! Straight-ish.', 'Traffic is terrible. One more red light.'],
     twostops: ['Twelve troopers, two stops. Nobody tell the divers.', 'I had one job. Now I have three.', 'The divers think they\'re first. That\'s sweet.'],
-    gotone: ['Got one! Did anybody see that?', 'That one had it coming!', 'I\'m not paid for this. But I like it!'],
-    scratch: ['Shields! I love shields.', 'Nobody shoots down a Pelican. Everybody knows that!', 'Ha! That one tickled!'],
-    samplesfirst: ['Samples first! Gently!', 'Mind the samples! Watch their heads!', 'Welcome aboard! I\'m talking to the samples.'],
+    scratch: ['Shields! I love shields.', 'Nobody shoots down a Pelican. Everybody knows that!'],
+    samplesfirst: ['Samples first! Gently!', 'Welcome aboard! I\'m talking to the samples.'],
     ohright: ['Oh. Right. You can come too.', 'Fine, there\'s room for the divers as well.', 'Wait, they do want you back. For the poster.'],
     // The trip to the squad: on the radio (off, ok), and what he says when the radio is off.
     off: ['Pelican One, inbound. As fast as I can.', 'Pelican One, on my way. Not a second to lose.'],
@@ -252,7 +249,6 @@ export const LINES = {
     landed: ['Came as fast as I could!', 'Sorry! Terrible traffic!'],
   },
   crew: {
-    notseaf: ['I only came to fix the light!', 'But I left the soup on!', 'I don\'t even have a gun!', 'All this mud! I just mopped!'],
     speargo: ['Stick it in his backside. When it glows, it goes in the case.'], spearfelt: ['He felt that! Pull it out!'], spearlooks: ['He\'s looking. Act natural.'],
     spearkick: ['Ow! Right in the democracy!', 'He kicks! Why does nobody say that he kicks?'], speardone: ['Oh no. He was saving one.'],
     stowstart: ['It goes in like a blanket! Back and forth!'], stowtwist: ['Stop! It\'s twisted! Give it a flick!', 'Another twist! Who winds these?!'], stowtight: ['Don\'t pull! Now it\'s angry!'], stowfull: ['That\'s full! Cut it at the yellow one!'], stowmiscut: ['Close enough! Sit on the lid!'],
@@ -356,7 +352,7 @@ export const LINES = {
     notsoldier: ['That is the cook! Who will make my lunch?', 'That man mops floors! Bravely, but still!', 'Soldiers! The ones with the guns!'],
   },
   seaf: { // the troopers of the Super Earth Armed Forces, who get one bus ride each
-    jump: ['For Super Earth!', 'Geronimo!', 'Is this the right stop?', 'I can see my enemy from here!'], ride: ['Are we there yet?'],
+    jump: ['For Super Earth!', 'Geronimo!', 'Is this the right stop?'],
   },
   eagle: {
     order: ['Eagle One here. Point me at something ugly.', 'Copy, Ship Master. Engines are already hot!', 'Eagle One! Freedom has wings, and they\'re mine!', 'Democracy called. I\'m on my way!', 'Eagle One, loaded with liberty!'],
