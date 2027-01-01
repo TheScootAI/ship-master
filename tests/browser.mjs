@@ -3619,8 +3619,28 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   assert.equal(await page.locator('.shop [data-item]').count(), data.length);
   assert.equal(await page.locator('.buy').count(), 0, 'for sale without a slip');
   await page.screenshot({ path: `${name}-poor.png` });
+  // It opens with the first one that is not bought in the top row: in the first row of a level, further down, and in the next level.
+  const sold = await page.evaluate(() => [...document.querySelectorAll('.shop section:not(:first-child) [data-item]')].map((e) => e.dataset.item));
+  const opensAt = async (id) => {
+    const at = await page.evaluate((id) => {
+      const shelf = document.querySelector('.shop .shelf'), top = shelf.getBoundingClientRect().top, tiles = [...shelf.querySelectorAll('[data-item]')];
+      return { row: tiles.filter((e) => e.getBoundingClientRect().top > top).slice(0, 6).map((e) => [e.dataset.item, Math.round(e.getBoundingClientRect().top)]), held: shelf.querySelector('[aria-pressed=true]').dataset.item, down: tiles.find((e) => e.dataset.item === id).getBoundingClientRect().top - top };
+    }, id);
+    assert.ok(at.row.some(([q, y]) => q === id && y === at.row[0][1]), `${id} is not in the top row: ${JSON.stringify(at)}`);
+    assert.equal(at.held, id); assert.ok(at.down < 50, `${id} is ${at.down} down`);
+  };
+  await opensAt(sold[0]);
+  for (const n of [9, 12, 20]) {
+    await page.evaluate((owned) => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, owned, slips: 5000, open: 4 })); }, sold.slice(0, n));
+    await page.reload(); await page.jump(); await page.locator('[data-shop]').tap(); await wait(300);
+    await opensAt(sold[n]);
+    await page.screenshot({ path: `${name}-first${n}.png` });
+  }
+  await page.locator(`[data-item=${sold[0]}]`).scrollIntoViewIfNeeded(); await page.locator(`[data-item=${sold[0]}]`).tap();
+  await page.locator('.shop .go').tap(); await page.locator('[data-shop]').tap(); await wait(300);
+  await opensAt(sold[20]); // also after looking at something else
   await page.locator('.shop .go').tap();
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, slips: 5000, open: 2, mission: 2, done: 9, tried: ['frv', 'incinerator', 'laser'] })); });
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, owned: [], slips: 5000, open: 2, mission: 2, done: 9, tried: ['frv', 'incinerator', 'laser'] })); });
   await page.reload(); await page.jump();
   await page.screenshot({ path: `${name}-rich.png` });
   assert.equal(await page.locator('[data-shop] i').innerText(), 'New', 'no word of what is for sale now');
