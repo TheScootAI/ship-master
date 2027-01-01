@@ -25,7 +25,7 @@ function kodiakPlates(b: Batch, pack = true): void {
   b.add(gray, TORSO.plate(0.17, 0.405, Math.PI - 1.2, Math.PI + 1.2, 0.03, { n: 8, m: 14, soft: 0.006 }));
   if (pack) { b.add(mask, place(box(0.27, 0.27, 0.085, 0.022), 0, 0.27, -0.195)); b.add(gray, place(box(0.17, 0.2, 0.03, 0.012), 0, 0.28, -0.243)); b.add(yellow, place(box(0.12, 0.012, 0.004, 0.001), 0, 0.345, -0.2585)); }
   // Straps over the shoulders, and the clasps that hold the cape.
-  b.add(rubber, ...pair((s) => [TORSO.plate(0.36, 0.436, ...flank(s, 0.62, 0.86), 0.05, { n: 5, m: 2, soft: 0.002 })])); b.add(deep, ...pair((s) => { const [x, y, z] = TORSO.point(0.395, s * 0.74, 0.056); return [place(box(0.044, 0.05, 0.026, 0.006), x, y, z, -0.5, s * 0.5)]; })); b.add(STEEL, ...pair((s) => { const [x, y, z] = TORSO.point(0.395, s * 0.74, 0.071); return [place(box(0.022, 0.012, 0.008, 0.003), x, y, z, -0.5, s * 0.5)]; }));
+  b.add(rubber, ...pair((s) => [TORSO.plate(0.36, 0.436, ...flank(s, 0.62, 0.86), 0.034, { n: 5, m: 2, soft: 0.002 })])); b.add(deep, ...pair((s) => { const [x, y, z] = TORSO.point(0.395, s * 0.74, 0.04); return [place(box(0.044, 0.05, 0.026, 0.006), x, y, z, -0.5, s * 0.5)]; })); b.add(STEEL, ...pair((s) => { const [x, y, z] = TORSO.point(0.395, s * 0.74, 0.055); return [place(box(0.022, 0.012, 0.008, 0.003), x, y, z, -0.5, s * 0.5)]; }));
 }
 /** A slab over the shoulder, taller than the shoulder is, with a second one under it. In the frame of the shoulder. */
 export const SLAB = new Form([[-0.15, 0.076, 0.082, 0.082, 3.4], [-0.1, 0.09, 0.098, 0.098, 4], [0.02, 0.092, 0.104, 0.104, 4.4], [0.075, 0.082, 0.094, 0.094, 4], [0.105, 0.058, 0.07, 0.07, 3.4], [0.112, 0.001, 0.001, 0.001, 3]]);

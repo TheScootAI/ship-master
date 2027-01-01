@@ -48,7 +48,7 @@ function chest(b: Batch, pack: boolean): void {
   { const [x, , z] = TORSO.point(0.04, 0.98, 0.036); b.add(leather, place(box(0.068, 0.155, 0.052, 0.016), x, 0.032, z, 0, 0.98)); b.add(wine, place(box(0.04, 0.007, 0.03, 0.003), x, 0.11, z, 0, 0.98)); }
   if (pack) { b.add(vest, place(box(0.25, 0.25, 0.08, 0.024), 0, 0.26, -0.188)); b.add(red, place(box(0.254, 0.018, 0.084, 0.004), 0, 0.2, -0.188)); b.add(steel, place(box(0.16, 0.1, 0.03, 0.012), 0, 0.26, -0.232)); }
   // Straps over the shoulders, and the clasps that hold the cape.
-  b.add(leather, ...pair((s) => [TORSO.plate(0.37, 0.436, ...flank(s, 0.62, 0.86), 0.05, { n: 5, m: 2, soft: 0.002 })])); b.add(steel, ...pair((s) => { const [x, y, z] = TORSO.point(0.408, s * 0.78, 0.054); return [place(box(0.046, 0.04, 0.026, 0.008), x, y, z, -0.6, s * 0.5)]; }));
+  b.add(leather, ...pair((s) => [TORSO.plate(0.37, 0.436, ...flank(s, 0.62, 0.86), 0.034, { n: 5, m: 2, soft: 0.002 })])); b.add(steel, ...pair((s) => { const [x, y, z] = TORSO.point(0.408, s * 0.78, 0.038); return [place(box(0.046, 0.04, 0.026, 0.008), x, y, z, -0.6, s * 0.5)]; }));
 }
 /** The right one is a cuff of steel. The left one is padding, with red around it and down the front half. */
 function pad(b: Batch, s: number): void {

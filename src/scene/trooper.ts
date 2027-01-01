@@ -144,8 +144,8 @@ export class Trooper {
     chest.add(kit?.knuckles ?? second, neck.ring(0.425, 0.468, 0.004, 40)); chest.add(kit?.knuckles ?? own, neck.ring(0.47, 0.488, 0.003, 40));
     if (!kit) {
     // Straps over the shoulders, and the clasps that hold the cape.
-    chest.add(strap, ...both((s) => [TORSO.plate(0.36, 0.436, ...span(s, 0.62, 0.86), 0.05, { n: 5, m: 2, soft: 0.002 })])); chest.add(STEEL, ...both((s) => { const [x, y, z] = TORSO.point(0.375, 0.74, 0.056); return [place(pin(0.022, 0.016, 0.02, 22), s * x, y, z, Math.PI / 2 - 0.35, s * 0.6)]; }));
-    chest.add(trim, ...both((s) => { const [x, y, z] = TORSO.point(0.375, 0.74, 0.066); return [place(pin(0.009, 0.012, 0.009, 14), s * x, y, z, Math.PI / 2 - 0.35, s * 0.6)]; }));
+    chest.add(strap, ...both((s) => [TORSO.plate(0.36, 0.436, ...span(s, 0.62, 0.86), 0.034, { n: 5, m: 2, soft: 0.002 })])); chest.add(STEEL, ...both((s) => { const [x, y, z] = TORSO.point(0.375, 0.74, 0.04); return [place(pin(0.022, 0.016, 0.02, 22), s * x, y, z, Math.PI / 2 - 0.35, s * 0.6)]; }));
+    chest.add(trim, ...both((s) => { const [x, y, z] = TORSO.point(0.375, 0.74, 0.05); return [place(pin(0.009, 0.012, 0.009, 14), s * x, y, z, Math.PI / 2 - 0.35, s * 0.6)]; }));
     // The strap of the rifle, across the chest to the other shoulder.
     chest.add(strap, TORSO.plate(-0.02, 0.425, (k) => 0.5 - 1.22 * k - 0.085, (k) => 0.5 - 1.22 * k + 0.085, 0.049, { n: 18, m: 2, soft: 0.002, under: 0.03 }));
     { const [x, , z] = TORSO.point(0.15, 0.03, 0.053); chest.add(STEEL, place(box(0.05, 0.03, 0.008, 0.003), x, 0.15, z, 0, 0, -0.55)); }
