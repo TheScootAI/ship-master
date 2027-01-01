@@ -530,11 +530,11 @@ export class Ferry {
     if (land && this.land0.x === 1e9) this.land0 = { x: run.x, y: run.y }; if (!land) this.land0.x = 1e9;
 
     // The Pelican.
-    const open = hover ? smooth(0, 0.5, q) : fly && run.leg ? 1 - smooth(0.1, 0.8, q) : 0, down = land ? 1 - (1 - Math.min(1, q / 1.05)) ** 2.2 : 0, ease = Math.min(1, step * 8), hurt = t > run.hitAt ? Math.exp(-(t - run.hitAt) * 2.8) : 0, kick = t > run.kickAt ? Math.exp(-(t - run.kickAt) * 3) : 0, brake = fly && run.arriving ? Math.sin(Math.min(1, (q - run.long + ARRIVES) / ARRIVES) * Math.PI) : 0;
+    const open = hover ? smooth(0, 0.5, q) : fly && run.leg ? 1 - smooth(0.1, 0.8, q) : 0, down = land ? 1 - (1 - Math.min(1, q / 1.05)) ** 2.2 : 0, ease = Math.min(1, step * 8), hurt = t > run.hitAt ? 0.5 * Math.exp(-(t - run.hitAt) * 3.5) : 0, kick = t > run.kickAt ? Math.exp(-(t - run.kickAt) * 3) : 0, brake = fly && run.arriving ? Math.sin(Math.min(1, (q - run.long + ARRIVES) / ARRIVES) * Math.PI) : 0;
     this.turn += ((fly ? run.turning * Math.min(1, run.speed / FAST) : 0) - this.turn) * Math.min(1, step * 5); this.roll += (-run.vx * (fly ? 0.026 : 0.02) - this.turn * 0.42 - this.roll) * ease; this.pitch += ((fly ? run.vy * 0.016 : 0) + brake * 0.3 - (fly && run.leg && q < 1.2 ? Math.sin((q / 1.2) * Math.PI) * 0.18 : 0) - this.pitch) * ease;
     const x = land ? this.land0.x * (1 - down) : run.x, y = land ? FEET + (this.land0.y - FEET) * (1 - down) - Math.exp(-Math.max(0, q - 1) * 5) * Math.sin(Math.min(1, Math.max(0, q - 1) * 3) * Math.PI) * 0.35 : run.y + 0.12 * Math.sin(s * 2.3);
     ship.group.position.set(x, y, 0); const off2 = land ? Math.max(0, q - HOME - 1.1) : 0; ship.group.position.y += off2 * off2 * 3.2; ship.group.position.z -= off2 ** 3 * 2.2; ship.group.rotation.set(land ? 0.1 * (1 - down) - 0.1 * smooth(0.3, 1.4, off2) : this.pitch + hurt * 0.16 * Math.sin(t * 25), -run.vx * (fly ? 0.012 : 0.004), land ? 0 : this.roll + hurt * 0.3 * Math.sin(t * 21) + kick * 0.16 * Math.sin(t * 17));
-    if (fly && t > run.hitAt) { const k = t - run.hitAt; ship.group.position.z += 15 * (Math.exp(-1.9 * k) - Math.exp(-9 * k)); }
+    if (fly && t > run.hitAt) { const k = t - run.hitAt; ship.group.position.z += 7 * (Math.exp(-2.8 * k) - Math.exp(-9 * k)); }
     if (fly) { const back = Math.exp(-Math.max(0, t - run.firedAt) * 8); ship.group.position.z += 0.9 * back; ship.group.rotation.x += 0.07 * back; }
     ship.group.position.applyMatrix4(this.way); ship.group.quaternion.premultiply(this.tipped.setFromRotationMatrix(this.way));
     const hang = land ? 1 : hover ? 1 : run.arriving ? smooth(0, 0.7, (q - run.long + ARRIVES) / ARRIVES) : run.leg ? 1 - smooth(0.2, 1.4, q) : 0; ship.pose(0.05 + 0.95 * hang, run.vx * 0.012, land ? 1.1 - 0.95 * smooth(1, 2.2, q) + 1.4 * smooth(-0.5, 0.4, q - HOME - 1.1) : 0.95 + brake * 0.6 + (fly && q < 1 && run.leg ? 0.9 : 0)); ship.lamps.value = t % 1.1 < 0.12 ? 1 : 0.12; this.legs.visible = land || (hover || (run.arriving && run.leg === STOPS)) && hang > 0.6;
@@ -546,7 +546,7 @@ export class Ferry {
     // Smoke from whatever has been hit.
     // The shields: a blue shell around it for a moment, brightest where it was hit, and it drops back.
     const since = t - run.hitAt, glow = fly && since < 1 ? Math.min(1, since * 30) * (1 - since) ** 1.6 : 0; this.shield.visible = glow > 0; this.shieldGlow.value = glow; this.shield.position.copy(ship.group.position); this.shield.quaternion.copy(ship.group.quaternion);
-    if (run.dents > this.dents) { this.dents = run.dents; this.shake = 1; const o = this.inWorld(x, y, 0); this.smash(run, o.x, o.y); }
+    if (run.dents > this.dents) { this.dents = run.dents; this.shake = Math.max(this.shake, 0.45); const o = this.inWorld(x, y, 0); this.smash(run, o.x, o.y); }
     if (run.kickAt > this.kicked) { this.kicked = run.kickAt; this.shake = 0.5; const side = -Math.sign(run.vx) || 1; this.burst(x + side * 9, y - 2, -5, 0.8); }
     // Up there it is wisps of cloud that go by, and on the way down a lot of them.
     if (fly && h > 25 && step > 0 && Math.floor(t * 26) !== Math.floor((t - step) * 26)) { const n = Math.floor(t * 26), o = this.inWorld((chance(n) - 0.5) * 60, (chance(n + 3) - 0.35) * 40 + y, -110); this.clouds.add(o.x, o.y, o.z, [0, 0, 0], 3 + 5 * chance(n + 5), 2.4, [0.75, 0.78, 0.84, 0.24], 1.5, 1.2); }

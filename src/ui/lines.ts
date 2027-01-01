@@ -148,7 +148,7 @@ const HOME = {
     home: ['All finished down here. Could we get a ride, please?'], beacon: ['The code worked! I think. We are at the beacon.'],
   },
   unclebob: {
-    loot: ['Frank, I got a bucket of super samples down here!', 'These super samples ain\'t gonna carry themselves, Frank!'], bribe: ['Step on it, and there\'s a shiny one in it for you!', 'I\'ll throw in half a sandwich. Mostly half.'], noises: ['Sounds like you got a whole choir back there!'], faith: ['Super Earth never forgets her boys. Brings a tear to my eye.'],
+    loot: ['Frank, I got a bucket of super samples down here!', 'These super samples ain\'t gonna carry themselves, Frank!'], bribe: ['Step on it, and there\'s a shiny one in it for you!', 'I\'ll throw in half a sandwich. Mostly half.', 'Get here quick, Frank, and you can have my glass of milk! Well, half of it.'], noises: ['Sounds like you got a whole choir back there!'], faith: ['Super Earth never forgets her boys. Brings a tear to my eye.', 'They sent a whole ship, just for us! Hope they brought milk.'],
     home: ['Job\'s done, and my knees want to go home.'], beacon: ['Code\'s good. I\'m sittin\' down till y\'all get here.'],
   },
   ballgame: {
