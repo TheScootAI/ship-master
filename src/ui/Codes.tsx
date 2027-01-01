@@ -16,6 +16,7 @@ import { PLACES } from './race';
 import { stocked } from './rearm';
 import { poured } from './fluid';
 import { broken } from './spin';
+import { loaded } from './tray';
 import { folded } from './fold';
 import { thrown } from './fling';
 import { bounced } from './catch';
@@ -72,6 +73,7 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastSew) return stitched(g.lastSew);
   if (g.lastSpear) return dipped(g.lastSpear);
   if (g.lastPump) return pumped(g.lastPump);
+  if (g.lastTray) return loaded(g.lastTray);
   if (g.lastBell) return belled(g.lastBell);
   if (g.lastFeed) return filled(g.lastFeed);
   if (g.lastSeek) return learned(g.lastSeek);

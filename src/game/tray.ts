@@ -115,6 +115,7 @@ export class TrayRun {
     let side = rng.int(2) ? 1 : -1;
     const kinds: Board[] = ['trooper', 'devastator', 'trooper', 'berserker'];
     for (let i = 0; i < rules.bots; i++) { this.plan.push({ kind: kinds[rng.int(kinds.length)], angle: side * (0.24 + rng.next() * 0.33) }); if (i % 4 !== 2 || rng.next() < 0.5) side = -side; }
+    this.man.x = Math.sign(this.plan[0].angle) * 1.36; // beside the first blast, and not in it
     this.milk = { x: -Math.sin(this.plan[0].angle) * MILK, z: -Math.cos(this.plan[0].angle) * MILK };
   }
 
@@ -149,7 +150,12 @@ export class TrayRun {
   /** A finger that slides: this way, and up to 1 long. */
   steer(x: number, z: number): void { const far = Math.hypot(x, z), k = far > 1 ? 1 / far : 1; this.push = { x: x * k, z: z * k }; if (far > 0) this.goal = null; }
   /** A tap on the floor, a lift or the sentry. */
-  go(x: number, z: number): void { if (this.open) this.goal = { x, z }; }
+  go(x: number, z: number): void {
+    if (!this.open) return;
+    if (Math.hypot(x, z) < AROUND) { this.goal = { ...this.spot }; return; }
+    for (const l of LIFTS) if (Math.hypot(x - l.x, z - l.z) < 0.6) { x = l.x - Math.sign(l.x) * 0.58; z = l.z; } // beside it, on the side with room
+    this.goal = { x: Math.max(-ROOM.x, Math.min(ROOM.x, x)), z: Math.max(ROOM.back, Math.min(ROOM.front, z)) };
+  }
 
   /** One fixed tick. Returns what happened in it. */
   step(): TrayEvent[] {
@@ -231,7 +237,10 @@ export class TrayRun {
       this.loadingAt = null; this.goal = null;
     }
     let { x, z } = this.push;
-    if (this.goal) { const gx = this.goal.x - man.x, gz = this.goal.z - man.z, far = Math.hypot(gx, gz); if (far < 0.08) this.goal = null; else { const k = Math.min(1, far * 3) / far; x = gx * k; z = gz * k; } }
+    if (this.goal) { const gx = this.goal.x - man.x, gz = this.goal.z - man.z, far = Math.hypot(gx, gz); if (far < 0.08) this.goal = null; else {
+      const k = Math.min(1, far * 3) / far, r = Math.hypot(man.x, man.z), along = -(man.x * gx + man.z * gz) / far, off = (man.x * gz - man.z * gx) / far; x = gx * k; z = gz * k;
+      if (along > 0 && along < far && Math.abs(off) < AROUND + BODY && r < 1.5) { const s = off > 0 ? 1 : -1; x = (-man.z / r) * s; z = (man.x / r) * s; } // the sentry is in between: around it
+    } }
     if (t < OPENS) x = z = 0;
     const top = this.holds ? LADEN : FAST, dx = x * top - man.vx, dz = z * top - man.vz, d = Math.hypot(dx, dz), k = d > QUICK * dt ? (QUICK * dt) / d : 1;
     man.vx += dx * k; man.vz += dz * k; man.x += man.vx * dt; man.z += man.vz * dt;

@@ -19,6 +19,7 @@ import { PelicanRun } from '../game/pelican';
 import { RocketRun } from '../game/rockets';
 import { StrafeRun } from '../game/strafe';
 import { SmokeRun } from '../game/smoke';
+import { PAIR, TUBES } from '../game/tray';
 import type { StashRun } from '../game/stash';
 import type { LessonId } from './Lesson';
 import { CAST, LINES, NAMES, type Cast } from './lines';
@@ -169,6 +170,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.belt?.belt === 'maxigun') { const { gaps, junk, duds } = game.landed.belt; return say(by(pick.diver), gaps + duds > 12 ? 'short' : gaps + duds + junk.length ? 'thanks' : 'gungood'); }
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
         if (game.landed.scope) { const { dialed, distances } = game.landed.scope; return say(by(pick.diver), dialed === distances ? 'scoped' : dialed < 2 ? 'crooked' : 'thanks'); }
+        if (game.landed.trays) return say(by(pick.diver), pick.diver === 'UncleBob' ? 'milkgone' : 'thanks');
         if (game.landed.light) { const { aligned, rounds } = game.landed.light; return say(by(pick.diver), aligned === rounds ? (pick.pickedId === 'lasersentry' ? 'beamgood' : 'lasergood') : aligned < 2 ? 'laserbad' : 'thanks'); }
         if (game.landed.spears) return say(by(pick.diver), game.landed.spears.spears < CASE - 3 ? 'short' : 'speargood');
         if (game.landed.stow && game.landed.stow.cans < CANS) return say(by(pick.diver), 'short');
@@ -247,6 +249,14 @@ export function comment(e: GameEvent, game: Game): void {
     case 'floor-bang': return say('crew', 'crambang', Rank.Alert);
     case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
+    case 'milk-gone': return game.tray!.hit ? undefined : say('crew', 'traymilk', Rank.Talk);
+    case 'food-fire': return game.tray!.rockets === TUBES - PAIR ? say('crew', 'traylunch', Rank.Alert) : undefined;
+    case 'tray-dry': return game.tray!.loaded < 2 && !game.tray!.hit ? say('crew', 'traydry', Rank.Chatter) : undefined;
+    case 'locker-out': { const n = game.tray!.blasts.length; return n < 4 ? say('crew', 'trayblast', Rank.Alert, n - 1) : undefined; } // after that they say nothing any more
+    case 'trays-done': return say('crew', 'traydone', Rank.Alert);
+    case 'late-bot': return say('crew', 'trayoh', Rank.Alert);
+    case 'locker-in': return game.tray!.encore ? say('crew', 'traylast', Rank.Alert) : undefined;
+    case 'trays-told': { const { down, total } = game.tray!.result; return say('ship', down === total ? 'traysgood' : 'traysbad'); }
     case 'bell-tap': return game.bell!.round === 0 && game.bell!.power < 0.3 && game.bell!.time < 4 ? say('crew', 'bellstart', Rank.Chatter) : undefined;
     case 'bell-top': { const { swing, round } = game.bell!; return swing!.height > 0.9 ? (round ? say('crew', 'bellclose', Rank.Talk, round - 1) : undefined) : swing!.good < 0.2 ? undefined : say('crew', 'bellweak', Rank.Talk); }
     case 'bell-foot': return say('crew', 'bellfoot', Rank.Alert);
@@ -573,6 +583,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.wire) return say('ship', 'tesla', rank);
   if (game.fling) return; // the call only comes in once they have had their fun
   if (game.fold) return; // whoever the wall throws across the room talks first
+  if (game.tray) { say('ship', 'rocketsentry', rank); return say('crew', 'traystart'); }
   if (game.spin) return say('ship', 'hmg', rank);
   if (game.prism) { say('ship', game.prism.what, rank); return say('crew', game.prism.what === 'lasersentry' ? 'sentrystart' : 'prismstart'); }
   if (game.zero) { say('ship', game.zero.rifle, rank); return say('crew', game.zero.rifle === 'apex' ? 'apexstart' : 'amrstart'); }

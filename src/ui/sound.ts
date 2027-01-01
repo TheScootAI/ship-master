@@ -1193,6 +1193,25 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'bell-hit': rush(900, 70, 0, 0.16, 1); tone(120, 44, 0, 0.18, 'sine', 0.5); clang(190, 0.01, 0.12); return tone(260, 260 + step * 95, 0.05, 0.25 + 0.05 * step, 'sine', 0.13); // and up goes the puck, with a whistle
     case 'bell-foot': rush(700, 90, 0, 0.12, 0.8); tone(100, 50, 0, 0.14, 'sine', 0.45); return tone(520, 1250, 0.12, 0.28, 'sawtooth', 0.07);
     case 'bell-top': return step > 9 ? [0, 0.16, 0.32].forEach((t) => tone(1240, 1235, t, 0.05, 'triangle', 0.05)) : tone(420, 300, 0, 0.18, 'triangle', 0.08); // so close, and not a sound from the bell
+    // Each tray holds sixteen, and they leave in pairs: a crack at the front, and a roar at the back.
+    case 'rocket-warn': clang(260, 0, 0.08); return [0, 0.17, 0.34, 0.51].forEach((t, i) => tone(740 + i * 110, 760 + i * 110, t, 0.09, 'square', 0.055));
+    case 'rocket-fire': rush(3200, 260, 0, 0.42, 0.75); rush(700, 60, 0, 0.5, 0.9); return tone(150, 38, 0, 0.3, 'square', 0.24);
+    case 'rocket-hit': rush(2200, 45, 0, 0.75, 1.1); tone(110, 28, 0, 0.5, 'square', 0.34); return [0.2, 0.31, 0.4, 0.55].forEach((t, i) => tone(900 - i * 130, 500, t, 0.03, 'triangle', 0.06)); // and the splinters come down
+    case 'food-fire': rush(700, 180, 0, 0.3, 0.6); return tone(300, 620, 0, 0.11, 'sine', 0.2); // plop
+    case 'food-hit': [0, 0.08, 0.17].forEach((t) => rush(900, 260, t, 0.08, 0.45)); rush(900, 90, 0.72, 0.2, 0.6); return tone(130, 55, 0.72, 0.16, 'square', 0.18); // it thinks about it, and falls over
+    case 'tray-out': clang(330, 0, 0.16); rush(1400, 300, 0, 0.25, 0.4); clang(190, 0.62, 0.3); return [0.78, 0.9].forEach((t, i) => clang(230 + i * 40, t, 0.14 - i * 0.05));
+    case 'tray-up': clang(150, 0, 0.26); return tone(392, 523, 0, 0.12, 'triangle', 0.1);
+    case 'tray-pick': clang(440, 0, 0.1); return tone(440, 590, 0, 0.08, 'triangle', 0.1);
+    case 'tray-in': clang(210, 0, 0.24); return [523, 784].forEach((f, i) => tone(f, f, 0.03 + i * 0.08, 0.14, 'triangle', 0.13));
+    case 'tray-dry': return [0, 0.15, 0.3].forEach((t) => clang(620, t, 0.07)); // click, click, click
+    case 'blasted': rush(1900, 160, 0, 0.5, 0.9); return tone(880, 230, 0.02, 0.5, 'sawtooth', 0.12); // aaah
+    case 'locker-in': rush(1100, 60, 0, 0.3, 1.1); clang(120, 0, 0.42); clang(173, 0.02, 0.34); return [0.16, 0.27, 0.36, 0.43].forEach((t, i) => clang(260 + i * 30, t, 0.16 - i * 0.03));
+    case 'locker-out': for (let i = 0; i < 5; i++) tone(520 - i * 40, 500 - i * 40, i * 0.09, 0.05, 'sawtooth', 0.02); return tone(700, 1100, 0, 0.3, 'sawtooth', 0.035); // the hinge
+    case 'milk-gone': clang(1900, 0.05, 0.1); return [0.5, 0.58].forEach((t) => clang(1500, t, 0.07));
+    case 'late-bot': clang(300, 0, 0.08); rush(900, 300, 0, 0.3, 0.2); return tone(330, 330, 0, 0.12, 'square', 0.05);
+    case 'trays-done': return [392, 523, 659, 784].forEach((f, i) => tone(f, f, 0.25 + i * 0.09, 0.26, 'triangle', 0.14));
+    case 'trays-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'rockets-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'bell-down': clang(230, 0, 0.12); return [392, 349, 311].forEach((f, i) => tone(f, f * (i === 2 ? 0.94 : 1), 0.1 + i * 0.14, i === 2 ? 0.4 : 0.13, 'sawtooth', 0.045));
     case 'barrel-comes': return Array.from({ length: 12 }, (_, i) => i * 0.2).forEach((t, i) => { rush(240, 120, t, 0.2, 0.25 + i * 0.02); if (i % 3 === 0) tone(1500, 1750, t, 0.1, 'sine', 0.03); }); // small wheels, and one of them squeaks
     case 'barrel-here': clang(140, 0, 0.2); return rush(500, 100, 0, 0.12, 0.6);

@@ -6,7 +6,7 @@ One section for each: how it plays, and where its rules, numbers, place and scre
 
 ### How a call goes
 
-All 71 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
+All 72 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
 
 The first call of a new player comes with a lesson: enter the code, then find the matching stratagem and tap it. Once a code is in, on every call, a message covers the arrow keys and says to tap the stratagem (`pick` in `src/ui/Pad.tsx`), so the card does not say that again. The second call adds that whoever recognizes a code can skip the arrows. A yellow card over the windows says what to do and the part of the desk it is about lights up, only while you are at the console and not over the menu, but nothing is locked, so a player who knows it all just plays and never sees the rest (`src/ui/Lesson.tsx`). A reset brings it back.
 
@@ -113,6 +113,14 @@ The Patriot Exosuit and the Gunner FRV come by Pelican, and you fly it. Steer to
 ### Machine Gun Sentry
 
 The Machine Gun Sentry (green) has to learn who to shoot first. Steel plates of bots and divers come up on the ship's firing range: tap the bots, leave the divers. Then the whole line-up comes up at once and the sentry shoots by itself, by what you taught it. Shoot a diver and it holds a grudge; let a kind of bot go and it does not know it.
+
+### Rocket Sentry: mind the back
+
+The sentry stands on the test range and empties tray after tray at cardboard bots (`src/game/tray.ts`, `TRAY` in `src/game/config.ts`). A tray has sixteen rockets, they leave in pairs, and eight go at each bot. When a tray is empty the sentry kicks it out and swings the spare one up from its lap, all by itself, as the real one does. One crew member has to put the next one in the lap, from behind, and that is where the blast goes.
+
+Slide a finger anywhere to run, or tap the floor; the arrow keys do it too. A tray is picked up at a lift and goes in behind the sentry without a tap. The striped shape on the floor is exactly what counts (`behind`): yellow while it is safe, red and with a whine before it fires. It turns to another bot after every volley, so the safe place keeps moving. Whoever is in the red flies into the lockers, sits in there for a moment, and comes out blacker than before. An empty lap only costs time. Recruit has no clock. The score is mostly bots, then time left, and a little for not flying (`result`).
+
+Jokes that are not rules: UncleBob's milk stands right behind the first shot, the second tray on one lift is from the kitchen and fires sausages, and at the end they celebrate in the wrong place, which costs nothing (`encore`). The range is `src/scene/rocketyard.ts`, the sentry and its trays are `src/scene/rocketsentry.ts`, the screen is `src/ui/TrayView.tsx`. Test with `node tests/browser.mjs tray 390`; `tests/loader.ts` plays it by itself.
 
 ### The three mortars
 
