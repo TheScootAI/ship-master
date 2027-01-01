@@ -33,8 +33,8 @@ export interface Rock { at: number; x: number; half: number; shape: number; hit:
 export interface Foe { /** When it would go by. */ at: number; x: number; y: number; /** Over the valley, like the Pelican's. */ over: number; downAt: number; seed: number; /** An anti-air gun on the valley floor: it shoots back until it is hit. */ base?: boolean }
 /** A round of the autocannon in the nose: where it left, how high over the valley that was, and when it is gone. It keeps to the line it was fired on. */
 export interface Round { at: number; x: number; y: number; over: number; goneAt: number }
-/** The autocannon: meters a second away from the Pelican, where the muzzle is, how far it reaches, how far off a gunship may be, and the seconds to load. Slow and heavy, so aim ahead of time. */
-export const CANNON = { speed: 125, nose: 5, reach: 150, x: 5, y: 4, loads: 0.4 };
+/** The autocannon: meters a second away from the Pelican, where the muzzle is, how far it reaches, how far off the middle of a gunship still hits it (its engines end 7.2 meters out, and a round is thick), and the seconds to load. Slow and heavy, so aim ahead of time. */
+export const CANNON = { speed: 125, nose: 5, reach: 150, x: 8.2, y: 4.8, loads: 0.4 };
 /** The anti-air guns stand in the valley, this far from the middle at most: how wide and how high they are for the Pelican, and for a round, and where their turret is. */
 export const BASE = { side: 13, half: 5.5, top: 12.5, x: 7.5, reach: 18, turret: 10.5 };
 const ALONE = [1.9, 0.75]; // no rock this long before one of them or after it: it has to be in sight, and there has to be time to get away

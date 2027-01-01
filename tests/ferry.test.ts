@@ -48,8 +48,8 @@ describe('the pick-up with troopers on board', () => {
   });
   it('fires one heavy round at a time, and only hits what it was aimed at', () => {
     const run = new FerryRun('standard', 4, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly') { pilot.step(); run.step(); }
-    const foe = run.foes[0]; let shots = 0; run.hold(true);
-    for (let k = 0; k < 60; k++) { const p = run.foeAt(foe); run.steer(p.x > 0 ? -15 : 15, p.y); shots += run.step().filter((e) => e === 'gun-fires').length; }
+    const foe = run.foes[0]; for (const f of run.foes) if (f !== foe) f.downAt = run.time; let shots = 0; run.hold(true);
+    for (let k = 0; k < 60; k++) { const p = run.foeAt(foe); run.x = p.x > 0 ? -15 : 15; run.steer(run.x, p.y); shots += run.step().filter((e) => e === 'gun-fires').length; }
     expect(shots).toBe(3); expect(run.downed).toBe(0); // it fires as long as the button is held, slowly, and far off it hits nothing
     run.hold(false); while (!run.aimed && run.time < foe.at) { const p = run.foeAt(foe); run.steer(p.x, p.y); expect(run.step()).not.toContain('gun-fires'); }
     expect(run.aimed).toBe(foe); run.hold(true); run.hold(false); for (let k = 0; k < 50; k++) run.step(); expect(foe.downAt).toBeLessThan(Infinity);
@@ -65,6 +65,14 @@ describe('the pick-up with troopers on board', () => {
       const run = new FerryRun('standard', seed, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly') { pilot.step(); run.step(); }
       const guns = run.foes.filter((f) => f.base); expect(guns.length).toBeGreaterThan(1); for (const g of guns) expect(Math.abs(g.x)).toBeLessThanOrEqual(13);
       for (const g of guns) g.downAt = run.time; expect(run.gunner).toBeNull(); let shells = 0; while (run.phase === 'fly') { pilot.step(); shells += run.step().filter((e) => e === 'flak-lock').length; } expect(shells).toBe(0);
+    }
+  });
+  it('a round counts anywhere on a gunship, out to both side engines', () => {
+    for (const off of [-7, -3.5, 0, 3.5, 7, 10]) {
+      const run = new FerryRun('standard', 4, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly' || run.q < 1) { if (run.phase !== 'fly') pilot.step(); run.step(); }
+      const foe = run.foes[0]; for (const f of run.foes) f.downAt = Math.min(f.downAt, f === foe ? Infinity : run.time);
+      while (run.time < foe.at - 1.1 && foe.downAt === Infinity) { const at = Math.min(foe.at, run.time + 0.9), p = run.foeAt(foe, at); run.x = run.hand.x = p.x + off; run.y = run.hand.y = p.y; run.vx = run.vy = 0; if (!run.rounds.length) { run.hold(true); run.hold(false); } run.step(); }
+      expect(foe.downAt < Infinity, `${off} meters off`).toBe(Math.abs(off) < 8);
     }
   });
 });
