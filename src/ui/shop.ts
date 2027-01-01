@@ -57,6 +57,7 @@ export const PITCH: Record<string, string> = {
   beltlauncher: 'A backpack full of grenades and nothing to slow it down. Almo sleeps next to it.',
   warppack: 'Jump through walls with dark fluid on your back. Do not shake.',
   emsmortar: 'Like the Mortar, but its shells freeze the bots.',
+  flamesentry: 'Burns whatever comes close. First it has to learn what not to burn.',
   lasersentry: 'Finds the bots by itself, and never runs out of light. It does run hot.',
   gasmortar: 'Like the Mortar, but its gas makes the bots forget who they were after.',
   napalm: 'Sets a whole field on fire, from edge to edge.',

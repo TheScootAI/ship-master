@@ -25,6 +25,7 @@ import { zeroed } from './zero';
 import { lined } from './prism';
 import { stitched } from './sew';
 import { dipped } from './spear';
+import { kindled } from './cigar';
 import { pumped } from './pump';
 import { belled } from './bell';
 import { ferried } from './ferry';
@@ -72,6 +73,7 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastPrism) return lined(g.lastPrism);
   if (g.lastSew) return stitched(g.lastSew);
   if (g.lastSpear) return dipped(g.lastSpear);
+  if (g.lastCigar) return kindled(g.lastCigar);
   if (g.lastPump) return pumped(g.lastPump);
   if (g.lastTray) return loaded(g.lastTray);
   if (g.lastBell) return belled(g.lastBell);
