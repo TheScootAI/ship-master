@@ -70,8 +70,6 @@ frank-soon-2
 frank-twostops-0
 frank-twostops-1
 frank-twostops-2
-seaf-early-0
-seaf-early-1
 seaf-jump-0
 seaf-jump-1
 seaf-jump-2
