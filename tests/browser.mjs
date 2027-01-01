@@ -535,9 +535,16 @@ if (run('ahead')) {
     await page.waitForSelector('.console.away');
     await page.waitForFunction((k) => (window.shift[k]?.time ?? 0) > 0.5, { mortar: 'sheet' }[id] ?? 'stow', { timeout: 120000 });
     if (id === 'mortar') assert.doesNotMatch(await page.locator('.catching .gauge').first().innerText(), /of 0/, 'the shaft does not know how many shells there are');
-    if (i) { assert.equal(await seen(), was, 'a loading animation, with the place built in the breather before the call'); break; }
+    if (i) { assert.equal(await seen(), was, 'a loading animation, with the place built in the breather before the call');
+      // A phone that takes long for a place does not have anybody stand by for it: two seconds, and the animation comes after the pick.
+      const idle = await built(), took = await page.evaluate(() => new Promise((done) => {
+        const g = window.shift; window.bridge.patience = 0; g.stow = null; g.unpaid = g.waiting = null; g.active.stratagemId = 'tesla'; g.rest = 0; g.changed('switch');
+        let from = null; const look = () => { if (from === null && g.rest > 0) from = g.seconds; if (g.rest === null) done(g.seconds - from); else requestAnimationFrame(look); }; look();
+      }));
+      assert.ok(took < 2.2, `${took} seconds before the next call`); assert.equal(await built(), idle, 'a slow phone builds in the breather'); break;
+    }
     assert.ok((await seen()) > was, `no loading animation before ${id}, which was not ready`);
-    await page.evaluate(() => { window.shift.active.stratagemId = 'machinegun'; });
+    await page.evaluate(() => { window.shift.active.stratagemId = 'machinegun'; window.bridge.patience = Infinity; }); // a page without a graphics chip is far slower than a phone that builds in time
     await page.waitForFunction(() => !window.shift.away, null, { timeout: 300000 }); // until its time is up
     await page.waitForSelector('.console:not(.away) .standby'); const idle = await built(); // nobody calls until the pod is down and the next place stands
     assert.equal(await page.locator('.console:not(.away) .arrows').count(), 0); await page.evaluate(() => window.shift.lock('machinegun')); assert.equal(await page.evaluate(() => window.shift.away), false, 'a pick before anybody called');

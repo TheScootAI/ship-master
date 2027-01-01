@@ -12,8 +12,8 @@ const OPEN_AFTER = 240; // ms that the loading animation gets to come up
 
 /** Nothing to wait for, the loading animation, a black page (before Frank comes, and after), or the ship from outside while he docks. */
 export type Waiting = boolean | 'night' | 'dock' | 'dark';
-/** In the breather after a delivery: seconds until the next place is built. The ring and the dust of a pod that just landed go first. And how long the room takes to stand still for it, in ms. */
-const SETTLE = { pod: 1.1, strike: 0.2 }, HALT = 300;
+/** In the breather after a delivery: seconds until the next place is built, counted from the landing of the pod and from your seat. And how long the room takes to stand still for it, in ms. */
+const SETTLE = { pod: 0.45, seat: 0.2 }, HALT = 250;
 const DARK = 380; // ms until the page is black
 
 interface Props {
@@ -144,8 +144,8 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
         // A place is made in the breather after a delivery, while nothing moves, or else behind the loading animation, after the right pick. Never ahead of that while the picture shows: on Scott's iPhone the steps of one
         // room stopped it six times, for up to 1.5 s each, right while the pods went past the windows (December 31, 2026). Before that it was in the codes, and
         // before that in the last seconds of a mini-game, and while Frank was on the phone. So his flight waits for the animation too, and the way home for the dark.
-        const calm = g.rest !== null && !p && g.miniGames && s.room.seated && !g.drops.length && g.rest > (g.landed?.requestId === g.lastPick?.requestId ? SETTLE.pod : SETTLE.strike);
-        const soon = calm ? s.unbuilt(placesFor(byId.get(g.active.stratagemId)!.minigame)) : null;
+        const calm = g.rest !== null && !p && g.miniGames && s.room.seated && !g.drops.length && g.rest > SETTLE.seat && g.seconds - (g.landed?.landsAt ?? -9) > SETTLE.pod;
+        const soon = calm && s.quick ? s.unbuilt(placesFor(byId.get(g.active.stratagemId)!.minigame)) : null;
         if (building && s.waiting) return; // the room stands still, and so does its picture
         building = !!soon; s.preparing = building; // the next call waits for that
         pace = Math.max(0, Math.min(1, pace + (building ? -gap : gap) / HALT));
