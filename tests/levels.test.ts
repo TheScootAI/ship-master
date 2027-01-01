@@ -29,6 +29,8 @@ import { FoldRun } from '../src/game/fold';
 import { FlingRun } from '../src/game/fling';
 import { CatchRun } from '../src/game/catch';
 import { BellRun } from '../src/game/bell';
+import { DodgeRun } from '../src/game/dodge';
+import { Dodger } from './dodger';
 import { Ringer } from './ringer';
 import { PumpRun } from '../src/game/pump';
 import { Pumper } from './pumper';
@@ -127,6 +129,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   catch: (seed) => { const r = new CatchRun('recruit', seed, 'Almo'), bot = new Catcher(r); return [r, () => bot.step()]; },
   sew: (seed) => { const r = new SewRun('recruit', seed, 'Almo'), bot = new Sewer(r); return [r, () => bot.step()]; },
   spear: (seed) => { const r = new SpearRun('recruit', seed, 'Almo'), bot = new Dipper(r); return [r, () => bot.step()]; },
+  dodge: (seed) => { const r = new DodgeRun('recruit', seed, 'Almo'), bot = new Dodger(r); return [r, () => bot.step()]; },
   bell: (seed) => { const r = new BellRun('recruit', seed, 'Almo'), bot = new Ringer(r); return [r, () => bot.step()]; },
   pump: (seed) => { const r = new PumpRun('recruit', seed, 'Almo'), bot = new Pumper(r); return [r, () => bot.step()]; },
   cram: (seed) => { const r = new CramRun('recruit', seed, 'Almo'), bot = new Crammer(r); return [r, () => bot.step()]; },

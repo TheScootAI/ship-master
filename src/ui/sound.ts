@@ -1187,6 +1187,24 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'flag-ready': return [659, 880].forEach((f, i) => tone(f, f, i * 0.12, 0.22, 'triangle', 0.14));
     case 'sew-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'flag-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'dodge-down': return rush(420, 200, 0, 0.07, 0.16);
+    case 'dodge-past': rush(260, 1250, 0, 0.1, 0.5); return rush(1250, 160, 0.1, 0.26, 0.5); // right over the cap
+    case 'dodge-shave': rush(3200, 900, 0.02, 0.14, 0.4); return tone(1500, 620, 0.04, 0.3, 'triangle', 0.08);
+    case 'dodge-hit': rush(800, 70, 0, 0.18, 1); tone(150, 48, 0, 0.2, 'sine', 0.5); clang(240, 0, 0.16); return tone(300, 1150, 0.14, 1, 'sine', 0.1); // and off he goes
+    case 'dodge-drop': rush(600, 70, 0, 0.16, 0.9); tone(120, 46, 0, 0.16, 'sine', 0.4); return [0.14, 0.26, 0.38].forEach((t, i) => tone(1318 - i * 160, 1318 - i * 160, t, 0.09, 'triangle', 0.06));
+    case 'dodge-groan': clang(92, 0, 0.16); return tone(74, 128, 0, 0.55, 'sawtooth', 0.15);
+    case 'dodge-fire': rush(2600, 60, 0, 0.34, 1.2); tone(150, 34, 0, 0.24, 'square', 0.42); return clang(1500 + 130 * Math.random(), 0.34, 0.05); // and the case lands
+    case 'dodge-click': clang(420, 0, 0.14); return tone(90, 60, 0, 0.1, 'square', 0.2);
+    case 'dodge-lights': tone(120, 38, 0.06, 0.75, 'sawtooth', 0.18); return [0.9, 1.5].forEach((t) => tone(415, 311, t, 0.4, 'sawtooth', 0.05)); // the power goes, and the red lamps come on
+    case 'dodge-reverse': clang(70, 0.05, 0.3); tone(200, 42, 0.05, 0.8, 'sawtooth', 0.15); return tone(46, 180, 0.95, 0.6, 'sawtooth', 0.15);
+    case 'dodge-off': return tone(210, 32, 0, 1.3, 'sawtooth', 0.17);
+    case 'dodge-stop': clang(110, 0, 0.16); return rush(900, 200, 0, 0.4, 0.2);
+    case 'dodge-bonk': clang(312, 0, 0.5); clang(471, 0.01, 0.2); tone(180, 60, 0, 0.15, 'sine', 0.5); return [0.3, 0.42, 0.54, 0.66].forEach((t, i) => tone(1318 + (i % 2) * 200, 1318 + (i % 2) * 200, t, 0.1, 'triangle', 0.05));
+    case 'dodge-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'dodge-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'dodge-plug': rush(3600, 900, 0, 0.1, 0.5); tone(320, 90, 0, 0.1, 'square', 0.2); return tone(190, 30, 0.1, 1.1, 'sawtooth', 0.17);
+    case 'dodge-raise': tone(60, 130, 0, 0.9, 'sawtooth', 0.11); return clang(150, 0.88, 0.25);
+    case 'dodge-told': return step < 3 ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'bell-tap': { const f = 170 + step * 26; rush(500 + step * 90, 200, 0, 0.05, 0.2); return tone(f, f * 1.25, 0, 0.07, 'square', 0.06); } // the stronger, the higher
     case 'bell-charged': return [0, 0.07].forEach((t, i) => tone(523 + i * 261, 523 + i * 261, t, 0.16, 'triangle', 0.14));
     case 'bell-swing': return rush(300, 1900, 0.08, 0.24, 0.6);

@@ -15,9 +15,9 @@ import { Bits, type Bit } from './range';
 const FOV = 27, PITCH = 0.52; // radians the camera looks down
 const HOLE = 1.16, WALL = -6.2, SIDE = 3.75;
 /** What the camera shows at each switch: how wide, in meters, around which place on the floor, and from how far to the right. The last one is from the side, or the barrel would hide him. */
-const VIEWS = [{ w: 5.2, z: 0.5, turn: 0 }, { w: 4.6, z: 0.35, turn: 0 }, { w: 4, z: 0.25, turn: 0 }, { w: 4.6, z: 0.4, turn: 0.55 }];
+const VIEWS = [{ w: 4.9, z: 0.3, turn: 0 }, { w: 4.3, z: 0.2, turn: 0 }, { w: 3.8, z: 0.1, turn: 0 }, { w: 4.6, z: 0.4, turn: 0.45 }];
 /** Where the three switches are, and which hand throws them. */
-const BOXES = [{ x: 0.5, z: SPOTS[0] - 0.3, hand: 1, says: 'OFF' }, { x: -0.5, z: SPOTS[1] - 0.3, hand: 0, says: 'REALLY OFF' }, { x: 0.47, z: SPOTS[2] - 0.34, hand: 1, says: 'OFF. HONEST.' }] as const;
+const BOXES = [{ x: 0.57, z: SPOTS[0] - 0.26, hand: 1, says: 'OFF' }, { x: -0.57, z: SPOTS[1] - 0.26, hand: 0, says: 'REALLY OFF' }, { x: 0.56, z: SPOTS[2] - 0.3, hand: 1, says: 'OFF. HONEST.' }] as const;
 const TOP = 0.9; // of a switch, over the floor
 const CHIEF = new T.Vector3(-2.15, 0, -2.95), POST = new T.Vector3(-2.72, 0, -2.75), OTHER = new T.Vector3(2.45, 0, -2.8);
 const LAMPS = { sun: 3.5, sky: 0.72, back: 1.1, room: 0.8, fill: 1.1 };
@@ -109,7 +109,7 @@ export class TestBay {
     }));
     const red = new T.Mesh(drum([[0, TOP - 0.01], [0.075, TOP - 0.01], [0.075, TOP + 0.03], [0.055, TOP + 0.045], [0, TOP + 0.05]], 24).translate(0, 0, -0.02), finish(0xd01f12, { rough: 0.35, metal: 0, worn: 0.1, glow: 0.35 })); red.castShadow = true; rig.add(red); this.buttons.push(red);
     const strip = new T.Mesh(new T.PlaneGeometry(0.54, 0.055).translate(0.27, 0, 0), new T.MeshBasicMaterial({ color: new T.Color(0.35, 2.2, 0.3) })); strip.rotation.x = tilt; strip.position.set(-0.27, 0.66 - 0.095 * Math.cos(tilt) + 0.0, 0.1 + 0.022 - 0.095 * Math.sin(tilt)); rig.add(strip); this.strips.push(strip);
-    const sign = new T.Group(); sign.rotation.x = tilt; sign.position.set(0, 0.66 + 0.035, 0.1 + 0.002); rig.add(sign); this.signs.push(sign);
+    const sign = new T.Group(); sign.rotation.x = tilt; sign.position.set(0, 0.66 + 0.008, 0.1 + 0.018); rig.add(sign); this.signs.push(sign);
     to.add(rig);
   }
 
@@ -123,6 +123,9 @@ export class TestBay {
       to.set(dx, 0.75, z).addScaledVector(up, dy - slide * seen); c.position.copy(to).addScaledVector(out, far); c.lookAt(to); c.updateMatrixWorld();
     }
   }
+
+  /** Where a place in the room is on the page. */
+  toPage(x: number, y: number, z: number): { x: number; y: number } { const v = new T.Vector3(x, y, z).project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
 
   update(run: DodgeRun, dt: number, still: boolean): void {
     void dt;
@@ -144,8 +147,8 @@ export class TestBay {
 
     this.dark += (+run.dark - this.dark) * (1 - Math.exp(-step * (run.dark ? 22 : 7)));
     const on = 1 - this.dark, pulse = still ? 0.8 : 0.72 + 0.28 * Math.sin(t * 6);
-    this.sun.intensity = LAMPS.sun * (0.1 + 0.9 * on); this.sky.intensity = LAMPS.sky * (0.5 + 0.5 * on); this.fill.intensity = LAMPS.fill * (0.16 + 0.84 * on); this.back.intensity = LAMPS.back * (0.55 + 0.45 * on); this.scene.environmentIntensity = LAMPS.room * (0.3 + 0.7 * on);
-    this.alarm.intensity = 46 * this.dark * pulse; this.tubes.color.setRGB(6, 5.3, 4.2).multiplyScalar(0.02 + 0.98 * on); this.reds.color.setRGB(7, 0.5, 0.2).multiplyScalar(0.04 + this.dark * pulse);
+    this.sun.intensity = LAMPS.sun * (0.1 + 0.9 * on); this.sky.intensity = LAMPS.sky * (0.75 + 0.25 * on); this.fill.intensity = LAMPS.fill * (0.4 + 0.6 * on); this.back.intensity = LAMPS.back * (1.8 - 0.8 * on); this.scene.environmentIntensity = LAMPS.room * (0.3 + 0.7 * on);
+    this.alarm.intensity = 32 * this.dark * pulse; this.tubes.color.setRGB(6, 5.3, 4.2).multiplyScalar(0.02 + 0.98 * on); this.reds.color.setRGB(7, 0.5, 0.2).multiplyScalar(0.04 + this.dark * pulse);
 
     BOXES.forEach((_, i) => {
       const thrown = run.switches > i, now = run.switches === i && run.working;
@@ -206,7 +209,7 @@ export class TestBay {
       if (turn > 0.5) man.head.rotation.x += 0.35 * low;
       face.set(run.late ? 0.3 : turn > 0.5 ? 0.9 : 0.2, run.late ? 0.5 : turn > 0.5 ? -0.9 : 0.6, 0); this.halo(0, t, still);
     } else {
-      const fall = smooth(0.06, 0.3, hurt); body.position.z += 0.5 * fall;
+      const fall = smooth(0.06, 0.3, hurt); body.position.z += 0.5 * fall + 0.45 * smooth(0.25, 0.8, hurt); body.position.x = -0.28 * smooth(0.25, 0.8, hurt); // and he slides a little
       if (fall < 0.45) { man.duck(0.35 + fall, t); man.head.rotation.x -= 0.4; } else man.pratfall(still ? 0 : t);
       face.set(0.4, 0.7, hurt < 0.5 || Math.sin(t * 4) > 0.5 ? 1 : 0); this.halo(smooth(0.1, 0.4, hurt), t, still);
     }
@@ -223,7 +226,7 @@ export class TestBay {
   }
   private halo(k: number, t: number, still: boolean): void {
     const { stars, man } = this; stars.visible = k > 0.02; if (!stars.visible) return;
-    man.body.updateMatrixWorld(true); man.head.localToWorld(stars.position.set(0, 0.34, 0));
+    man.body.updateMatrixWorld(true); man.head.localToWorld(stars.position.set(0, 0.42, 0));
     stars.children.forEach((s, i) => { const show = Math.max(0, Math.min(1, k * 5.4 - i)), a = (i / 5) * Math.PI * 2 + (still ? 0 : t * 4.2); s.scale.setScalar(show * 1.15 || 1e-4); s.position.set(Math.cos(a) * 0.36, 0.06 * Math.sin(a * 2), Math.sin(a) * 0.36); s.quaternion.copy(this.camera.quaternion); });
   }
 
@@ -267,9 +270,10 @@ export class TestBay {
   private letter(): void {
     this.ready = true;
     const say = (text: string, w: number, h: number, ink: string, x: number, y: number, z: number, to: T.Object3D = this.scene) => { const m = stencil(text, w, h, ink, 800); m.position.set(x, y, z); to.add(m); return m; };
+    const lit = (m: T.Mesh) => { const q = m.material as T.MeshStandardMaterial; q.emissive.set(0xffe27a); q.emissiveMap = q.map; q.emissiveIntensity = 0.55; }; // to be read in the dark
     say('HEADS DOWN', 3.3, 0.62, '#e6c33a', 0, 3.38, WALL + 0.34);
     say('DAYS SINCE LAST HEAD INJURY', 2.35, 0.2, '#d8dccf', -0.28, 2.86, WALL + 0.34); say('0', 0.26, 0.36, '#ff5a3c', 1.2, 2.88, WALL + 0.345);
-    BOXES.forEach((b, i) => say(b.says, b.says.length > 4 ? 0.58 : 0.36, b.says.length > 4 ? 0.155 : 0.2, '#ffe27a', 0, 0, 0.0185, this.signs[i]));
+    BOXES.forEach((b, i) => lit(say(b.says, b.says.length > 4 ? 0.58 : 0.36, b.says.length > 4 ? 0.155 : 0.2, '#ffe27a', 0, 0, 0.0185, this.signs[i])));
     say('NO', 0.16, 0.1, '#d8dccf', POST.x, 1.17, POST.z + 0.135);
   }
 

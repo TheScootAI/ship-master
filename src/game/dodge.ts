@@ -191,7 +191,7 @@ export class DodgeRun {
 
   /** Only at the far wall: that is what it is there for. */
   private shoot(): void {
-    const away = Math.abs(near(this.angle)) > 2.75;
+    const away = near(this.angle) * Math.sign(this.speed) > 2.75; // on its way in, so that all three get there
     if (this.burst === 0 && away && this.time > this.nextShot) { this.burst = 3; this.nextShot = this.time; }
     if (this.burst > 0 && this.time >= this.nextShot) { this.burst--; this.rounds++; this.nextShot = this.time + (this.burst ? BETWEEN : 2.4); this.events.push('dodge-fire'); }
   }

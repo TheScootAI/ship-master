@@ -515,9 +515,9 @@ export class Person {
   }
   /** Folded over a bar that took him along: the bar is under the belly, `BELLY` over the feet of `body`, and the arms and legs hang on both sides. `k` 0 to 1 is how fast it goes. */
   drape(k: number, t: number): void {
-    this.hips.position.set(0, 0.9, 0); this.hips.rotation.set(-0.55, 0, 0);
-    this.legs.forEach((l, i) => { const s = i ? 1 : -1, kick = Math.sin(t * 17 + i * 2.6); l.top.rotation.set(-0.15 + 0.38 * kick, 0, s * (0.16 + 0.2 * k)); l.low.rotation.set(-0.55 - 0.4 * Math.cos(t * 17 + i * 2.6), 0, 0); });
-    this.chest.rotation.set(-1.02, 0, 0.05 * Math.sin(t * 9));
+    this.hips.position.set(0, 0.9, 0); this.hips.rotation.set(-0.5, 0, 0);
+    this.legs.forEach((l, i) => { const s = i ? 1 : -1, kick = Math.sin(t * 17 + i * 2.6); l.top.rotation.set(0.5 + 0.38 * kick, 0, s * (0.16 + 0.2 * k)); l.low.rotation.set(-0.55 - 0.4 * Math.cos(t * 17 + i * 2.6), 0, 0); });
+    this.chest.rotation.set(-1.3, 0, 0.05 * Math.sin(t * 9));
     this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(1.65 + 0.45 * Math.sin(t * 15 + i * 2.2), 0, s * (0.45 + 0.35 * k)); a.low.rotation.set(0.45, 0, 0); });
     this.head.rotation.set(0.95, 0.15 * Math.sin(t * 6), 0);
     this.hands(0.12); this.feet(0.2);

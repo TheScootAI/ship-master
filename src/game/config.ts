@@ -670,8 +670,8 @@ export const ZERO: Record<DifficultyId, { seconds: number; bull: number; off: [n
  */
 export const DODGE: Record<DifficultyId, { seconds: number; turn: readonly number[]; walk: number; work: readonly number[]; tricks: readonly number[] }> = {
   recruit: { seconds: Infinity, turn: [1.9, 2.1, 2.3], walk: 0.5, work: [2, 2.4, 2.8], tricks: [0, 0, 3] },
-  standard: { seconds: 42, turn: [2.5, 2.8, 3.2], walk: 0.48, work: [2.2, 2.9, 3.4], tricks: [0, 2, 2] },
-  veteran: { seconds: 34, turn: [3, 3.4, 3.9], walk: 0.5, work: [2.4, 3, 3.7], tricks: [2, 2, 1] },
+  standard: { seconds: 38, turn: [2.5, 2.8, 3.2], walk: 0.48, work: [2.2, 2.9, 3.4], tricks: [0, 2, 2] },
+  veteran: { seconds: 32, turn: [3, 3.4, 3.9], walk: 0.5, work: [2.4, 3, 3.7], tricks: [2, 2, 1] },
 };
 /** What gets its light put straight on the bench. */
 export type PrismGun = 'lasercannon' | 'lasersentry';

@@ -6,7 +6,7 @@ One section for each: how it plays, and where its rules, numbers, place and scre
 
 ### How a call goes
 
-All 71 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
+All 72 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
 
 The first call of a new player comes with a lesson: enter the code, then find the matching stratagem and tap it. Once a code is in, on every call, a message covers the arrow keys and says to tap the stratagem (`pick` in `src/ui/Pad.tsx`), so the card does not say that again. The second call adds that whoever recognizes a code can skip the arrows. A yellow card over the windows says what to do and the part of the desk it is about lights up, only while you are at the console and not over the menu, but nothing is locked, so a player who knows it all just plays and never sees the rest (`src/ui/Lesson.tsx`). A reset brings it back.
 
@@ -113,6 +113,12 @@ The Patriot Exosuit and the Gunner FRV come by Pelican, and you fly it. Steer to
 ### Machine Gun Sentry
 
 The Machine Gun Sentry (green) has to learn who to shoot first. Steel plates of bots and divers come up on the ship's firing range: tap the bots, leave the divers. Then the whole line-up comes up at once and the sentry shoots by itself, by what you taught it. Shoot a diver and it holds a grudge; let a kind of bot go and it does not know it.
+
+### Autocannon Sentry
+
+The A/AC-8 Autocannon Sentry (green) will not stop turning, and a crewman has to get to its off switch. He walks up to it by himself. Hold a finger anywhere (or the space bar) and he ducks for as long as it is there; let go and he goes on. The long barrel comes around at the height of his chest (`AXIS` in `src/scene/autocannon.ts`). There are three switches, each closer to the gun, and he has to stand there for a while to throw one, with ducks in between. OFF turns off the lights. REALLY OFF is reverse, and the gun starts to fire, only at the far wall. OFF. HONEST. stops it, right over his head, and he gets up. After two or three rounds the barrel plays a trick: it stops short and then goes on, or it comes back. It groans first. Whoever is hit rides along once around and is set down further back; half of what he did at that switch stays, and so do the switches he has thrown. Ducking in the very last moment costs him his cap. He cannot get up into the barrel: while it is over him he stays down. The chief stands next to the plug all the time, and pulls it only when the time has run out.
+
+Rules in `src/game/dodge.ts`, numbers in `DODGE` in `src/game/config.ts` (how fast it turns, how long a switch takes, how often it plays a trick), the room in `src/scene/testbay.ts`, the screen in `src/ui/DodgeView.tsx`. Poses `duck` and `drape` are in `src/scene/crew.ts`. Tests: `tests/dodge.test.ts`, `node tests/browser.mjs dodge 390`, and pictures with `node tests/look.mjs dodge <name> phone standard 1 2,6,9` (`STEER=none` never ducks).
 
 ### The three mortars
 
