@@ -98,11 +98,16 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 
 ## Flame Sentry
 
-- January 1, 2027: "Want to do something with lighting general brasch's cigar with the flame sentry." How it plays is Claude's choice, and waits for what Scott says.
+- January 1, 2027: "Want to do something with lighting general brasch's cigar with the flame sentry." How it plays is Claude's choice.
+- January 1, 2027, after trying it: "Save his story for when he is moving his cigar around so there is a reason for him being animated." And about the light on the cigar: "Don't have it go back down. Just have it keep lighting." So the ring only ever fills up, and he is calm while the cigar is between his teeth. At the end somebody says "Sorry, General, we need the sentry to manage some democracy", Scott's words. Scott also wrote the five stories he tells (`brasch-story` in lines.ts). About the Cremator: "Maybe these are good for the cremator one too. He can be telling the tales as he walks down the hall? Lets put them here first and see." So not there yet.
 
 ## Breaching Hammer
 
 - Dec 31, 2026: Breaching Hammer: "testing it with something like this carnival game. Where you have to press fast to charge up and then time your swing. But you never can actually ring the bell. Then a guy brings out a barrell fullnof the charges and you put one on and the game shoots the thing right through the bell. So you pack the charges and hammer into a pod and send it down." So no swing by hand ever rings it, however good (`TOPS` in `src/game/bell.ts`). After trying it: "Pretty good.  Why is there a carnival game on the ship?  There is a joke to be had there." So officially it is the weapons lab and not a carnival: they ordered a lab and were sent this. Then: "When it goes through the ceiling how about water comes flowing down because he was sitting on the toilet up there." So it was somebody's toilet, and the seat comes down as well. The barrel line is worded by Scott: "Hey! There was a whole barrel of these in the back!", and then: "Record them". So all its lines are final.
+
+## Ballistic Shield and Directional Shield
+
+- January 1, 2027: "For the directional shield and ballistic shield you could have a guy with the shield in the center of some sentries and he has to point at the sentry that is about to shoot to test the shield against each type of sentry. The final sentry is the rocket one though and that just blows him away and they back the shield and send it down". Read as "pack the shield".
 
 ## One True Flag
 

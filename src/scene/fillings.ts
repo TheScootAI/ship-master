@@ -272,7 +272,7 @@ export class Puffs {
     this.live.sort((a, b) => a.z - b.z);
     this.live.forEach((p, i) => {
       const k = p.age / p.life, slow = (1 - Math.exp(-2.6 * p.age)) / 2.6;
-      at.set(p.x + p.vx * slow, p.y + p.vy * slow + 0.03 * p.age, p.z + p.vz * slow); q.setFromAxisAngle(z, p.turn + p.age * 0.3); if (facing) q.premultiply(facing);
+      at.set(p.x + p.vx * slow, p.y + p.vy * slow + 0.03 * p.age, p.z + p.vz * slow + p.vz * slow); q.setFromAxisAngle(z, p.turn + p.age * 0.3); if (facing) q.premultiply(facing);
       this.mesh.setMatrixAt(i, m.compose(at, q, s.setScalar(p.size * (0.45 + 1.1 * Math.sqrt(k)))));
       this.ink.setXYZW(i, p.ink[0], p.ink[1], p.ink[2], p.ink[3] * Math.min(1, k * 12) * (1 - k) ** 1.3);
     });

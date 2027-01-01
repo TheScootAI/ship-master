@@ -1,7 +1,8 @@
 import * as T from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../game/parts';
-import { block, finish, plate, stencil, type Kit } from './gear';
+import { block, coatOf, finish, plate, stencil, type Kit } from './gear';
+import { Batch } from './paint';
 
 const P = (...l: [number, number][]): Point[] => l.map(([x, y]) => ({ x, y }));
 const flat = (g: T.BufferGeometry) => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; };
@@ -107,6 +108,12 @@ export class Sentry {
     k.brass.side = T.DoubleSide;
   }
 
+  /** The same model in three shapes, for somewhere else: what stands on the floor, what turns on it, and the gun that tips, each around its own zero. */
+  shapes(): { foot: T.BufferGeometry; yoke: T.BufferGeometry; gun: T.BufferGeometry } {
+    this.pose(1, 0, 0, 0);
+    const one = (root: T.Object3D, without?: T.Object3D) => { const b = new Batch(), back = root.matrixWorld.clone().invert(), go = (o: T.Object3D) => { if (o === without) return; if (o instanceof T.Mesh) { const coat = coatOf(o.material) ?? (o.material.map ? null : { hex: 0x46ff60, glow: 2 }); if (coat) b.add(coat, o.geometry.clone().applyMatrix4(back.clone().multiply(o.matrixWorld))); } o.children.forEach(go); }; go(root); return b.build(); };
+    return { foot: one(this.group, this.head), yoke: one(this.head, this.gun), gun: one(this.gun) };
+  }
   /** `out` is 0 folded away and 1 standing. The gun looks along `yaw` and `pitch`, in radians. */
   pose(out: number, yaw: number, pitch: number, dt: number): void {
     this.head.position.y = -DOWN * (1 - out);

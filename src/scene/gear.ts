@@ -3,6 +3,7 @@ import { Fn, attribute, mix, normalGeometry, positionGeometry, smoothstep, textu
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TUBE_UNIT, gunPoint, tubePoint, type PartKind, type Point } from '../game/parts';
 import { noiseTexture } from './planet';
+import type { Coat } from './paint';
 
 // The things that get loaded: modeled lying on their side, seen from above. z is up.
 
@@ -30,6 +31,8 @@ function used(paint: Vec, bare: Vec, rough: Num, metal: Num, worn: Num): T.MeshS
 const coats = new WeakMap<T.Material, { paint: { value: T.Color }; bare: { value: T.Color }; rough: { value: number }; metal: { value: number }; worn: { value: number }; glow: number; look: unknown; shine: unknown }>();
 /** Whether parts of this can go into one shape with parts of another color: see `together`. */
 export const plain = (m: T.Material): boolean => { const c = coats.get(m), q = m as T.MeshStandardNodeMaterial; return !!c && c.look === q.colorNode && !q.transparent && c.shine === q.emissiveNode && !q.positionNode && !q.polygonOffset && q.side === T.DoubleSide; };
+/** The same paint for a `Batch`, for a model that goes into a room as one shape. */
+export const coatOf = (m: T.Material): Coat | null => { const c = coats.get(m); return c ? { hex: c.paint.value.getHex(), rough: c.rough.value, metal: c.metal.value, worn: c.worn.value, glow: c.glow } : null; };
 /** Used metal of any color: each corner knows its own. */
 export const manyColored = (): T.MeshStandardNodeMaterial => {
   const at = (n: string) => attribute(n, 'vec4') as unknown as T.Node<'vec4'>, a = at('coat'), b = at('bared'), c = at('feel');

@@ -1,4 +1,4 @@
-import { COPIES, DIFFICULTIES, EAGLES, FAVORITES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind, type PrismGun } from './config';
+import { COPIES, DIFFICULTIES, EAGLES, FAVORITES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind, type PrismGun, type ShieldKind } from './config';
 import { ClusterRun } from './cluster';
 import { CatchRun, type CatchEvent, type CatchResult } from './catch';
 import { SeekRun, type SeekEvent, type SeekResult, type SeekerKind } from './seek';
@@ -10,7 +10,8 @@ import { HaulRun } from './haul';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
 import { StowRun, type StowEvent, type StowGun, type StowResult } from './stow';
 import { TrayRun, type TrayEvent, type TrayResult } from './tray';
-import { CigarRun, type CigarEvent, type CigarResult } from './cigar';
+import { CigarRun, TALES , type CigarEvent, type CigarResult } from './cigar';
+import { ParryRun, type ParryEvent, type ParryResult } from './parry';
 import { DodgeRun, type DodgeEvent, type DodgeResult } from './dodge';
 import { BellRun, type BellEvent, type BellResult } from './bell';
 import { PumpRun, type PumpEvent, type PumpResult } from './pump';
@@ -109,6 +110,8 @@ export interface Drop {
   gas?: StinkResult;
   /** A shield: how it was charged. */
   shield: PedalResult | null;
+  /** A shield to carry: how its test went. */
+  parry?: ParryResult;
   /** A Hellbomb that left without its heart. */
   dud: boolean;
   /** A drone backpack: how its Guard Dog did in training. */
@@ -146,7 +149,10 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | FerryEvent | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SewEvent | SpearEvent | PumpEvent | CigarEvent | BellEvent | TrayEvent | DodgeEvent | FeedEvent | SeekEvent | ZeroEvent | PrismEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | FerryEvent | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SewEvent | SpearEvent | PumpEvent | CigarEvent | BellEvent | TrayEvent | ParryEvent | DodgeEvent | FeedEvent | SeekEvent | ZeroEvent | PrismEvent | FrankEvent | RunEvent;
+
+/** The story General Brasch told last on this visit, so that the next one is another. */
+let told = -1;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -185,6 +191,7 @@ export class Game {
     cigar: (g, diver, requestId) => g.startCigar(diver, requestId),
     bell: (g, diver, requestId) => g.startBell(diver, requestId),
     tray: (g, diver, requestId) => g.startTray(diver, requestId),
+    parry: (g, diver, requestId, id) => g.startParry(id as ShieldKind, diver, requestId),
     dodge: (g, diver, requestId) => g.startDodge(diver, requestId),
     feed: (g, diver, requestId) => g.startFeed('beltlauncher', diver, requestId),
     seek: (g, diver, requestId, id) => g.startSeek(id as SeekerKind, diver, requestId),
@@ -262,6 +269,8 @@ export class Game {
   lastTray: (TrayResult & { requestId: number }) | null = null;
   cigar: CigarRun | null = null;
   lastCigar: (CigarResult & { requestId: number }) | null = null;
+  parry: ParryRun | null = null;
+  lastParry: (ParryResult & { requestId: number }) | null = null;
   /** The Autocannon Sentry that will not stop turning, if any. */
   dodge: DodgeRun | null = null;
   lastDodge: (DodgeResult & { requestId: number }) | null = null;
@@ -390,7 +399,7 @@ export class Game {
   }
 
   /** The mini-game that is on, or the flight down or home. This is the one list of them: the screens and the checks in tests/ ask here. While there is one, the console waits. */
-  get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.cigar ?? this.bell ?? this.tray ?? this.dodge ?? this.feed ?? this.seek ?? this.zero ?? this.prism ?? this.stow ?? this.frank ?? this.ferry ?? this.lift; }
+  get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.cigar ?? this.bell ?? this.tray ?? this.parry ?? this.dodge ?? this.feed ?? this.seek ?? this.zero ?? this.prism ?? this.stow ?? this.frank ?? this.ferry ?? this.lift; }
   get away(): boolean { return !!this.job; }
 
   /** They want to go home: their code, and then the call to Frank. */
@@ -440,6 +449,7 @@ export class Game {
       else if (this.cigar) this.stepCigar(this.cigar);
       else if (this.bell) this.stepBell(this.bell);
       else if (this.tray) this.stepTray(this.tray);
+      else if (this.parry) this.stepParry(this.parry);
       else if (this.dodge) this.stepDodge(this.dodge);
       else if (this.feed) this.stepFeed(this.feed);
       else if (this.seek) this.stepSeek(this.seek);
@@ -967,11 +977,12 @@ export class Game {
   private startCigar(diver: string, requestId: number): void {
     this.lastCigar = null;
     this.runFor = requestId;
-    this.cigar = new CigarRun(this.difficulty, this.rng.int(2 ** 31), diver);
+    const seed = this.rng.int(2 ** 31); this.cigar = new CigarRun(this.difficulty, seed, diver, (told < 0 ? seed : told + 1) % TALES.length);
   }
 
   private stepCigar(cigar: CigarRun): void {
     for (const e of cigar.step()) this.changed(e);
+    told = cigar.tale;
     if (!cigar.over) return;
     this.lastCigar = { ...cigar.result, requestId: this.runFor };
     this.cigar = null;
@@ -979,6 +990,23 @@ export class Game {
     this.changed('run-done');
     this.settle(this.lastCigar.score);
   }
+  private startParry(shield: ShieldKind, diver: string, requestId: number): void {
+    this.lastParry = null;
+    this.runFor = requestId;
+    this.parry = new ParryRun(this.difficulty, this.rng.int(2 ** 31), diver, shield);
+  }
+
+  private stepParry(parry: ParryRun): void {
+    for (const e of parry.step()) this.changed(e);
+    if (!parry.over) return;
+    this.lastParry = { ...parry.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.parry = this.lastParry;
+    this.parry = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastParry.score);
+  }
+
 
   private startDodge(diver: string, requestId: number): void {
     this.lastDodge = null;
