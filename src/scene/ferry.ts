@@ -335,7 +335,7 @@ export class Ferry {
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(spots, 3)); g.setAttribute('tone', new T.Float32BufferAttribute(tones, 2)); g.setAttribute('face', new T.Float32BufferAttribute(faces, 3)); g.setIndex(index);
     const m = new T.MeshBasicNodeMaterial({ side: T.DoubleSide }), tone = varying(attribute<'vec2'>('tone', 'vec2')), face0 = varying(attribute<'vec3'>('face', 'vec3')); m.fragmentNode = Fn(() => {
-      const dir = positionWorld.sub(cameraPosition).normalize(), haze = air(dir).mul(look.air), grain = noise(vec2(positionWorld.x.add(positionWorld.z.mul(0.5)), positionWorld.y.mul(1.6)), 260).r.sub(0.5), crack = noise(vec2(positionWorld.x.sub(positionWorld.y.mul(0.7)), positionWorld.z.add(positionWorld.y)), 120).g.sub(0.5), stone = mix(vec3(look.dark), vec3(look.pale), 0.45), snow = smoothstep(0.35, 0.6, tone.x.add(grain.mul(0.5))).mul(look.snow.mul(0.8).add(0.1));
+      const dir = positionWorld.sub(cameraPosition).normalize(), haze = air(dir).mul(look.air).mul(0.8), grain = noise(vec2(positionWorld.x.add(positionWorld.z.mul(0.5)), positionWorld.y.mul(1.6)), 260).r.sub(0.5), crack = noise(vec2(positionWorld.x.sub(positionWorld.y.mul(0.7)), positionWorld.z.add(positionWorld.y)), 120).g.sub(0.5), stone = mix(vec3(look.dark), vec3(look.pale), 0.45), snow = smoothstep(0.35, 0.6, tone.x.add(grain.mul(0.5))).mul(look.snow.mul(0.8).add(0.1));
       const face = mix(stone, vec3(0.5, 0.54, 0.62), snow).mul(face0.add(vec3(grain.mul(1.5), 0, crack.mul(1.5))).normalize().dot(sunward).max(0).mul(1.5).add(0.22)).mul(grain.mul(0.7).add(1)), clear = smoothstep(0, 0.75, tone.x).mul(0.3).add(0.12).add(tone.y.mul(0.12)); // mist at their feet
       return vec4(mix(haze, face, clear).mul(look.tint), 1); })();
     const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -4; this.outside.add(o);
@@ -375,7 +375,7 @@ export class Ferry {
     const rows = 110, dg = new T.PlaneGeometry(1, 1, cols.length - 1, rows), dp = dg.attributes.position; for (let i = 0; i < dp.count; i++) { const v = Math.floor(i / cols.length) / rows; dp.setXYZ(i, cols[i % cols.length], 0, 160 - v * 620 - v ** 3 * 1300); } const dt = dg.index!.array; for (let i = 0; i < dt.length; i += 3) [dt[i], dt[i + 1]] = [dt[i + 1], dt[i]];
     const dm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), dat = vec2(positionGeometry.x, positionGeometry.z.sub(slid)), heap = (at: Vec2): Float => { const read = (meters: number, dx = 0) => texture(mottle, at.add(dx).div(meters)).level(float(1)); return read(430).r.mul(52).add(read(150, 60).g.mul(34)).add(read(58, 20).r.mul(17)).sub(51) as unknown as Float; }, top = heap(dat), de = 7, dn = varying(vec3(top.sub(heap(dat.add(vec2(de, 0)))), float(de), top.sub(heap(dat.add(vec2(0, de))))).normalize());
     dm.positionNode = this.bent(vec3(positionGeometry.x, top.add(DECK), positionGeometry.z));
-    dm.fragmentNode = Fn(() => { const q = varying(dat), y = varying(top), fine = noise(q, 31).g.sub(0.5), n = dn.normalize(), over = y.add(DECK).add(fine.mul(14)).sub(this.tall(q)), c = mix(vec3(0.1, 0.15, 0.25), light(1, 0.25, n.add(vec3(fine.mul(0.8), 0, fine.mul(0.6))).normalize()).mul(0.3), smoothstep(-26, 16, y.add(fine.mul(16)))).mul(mix(vec3(1), look.air, 0.35)).mul(0.86).add(y.max(0).mul(0.002)); return vec4(this.washed(c, 900), smoothstep(0, 24, over)); })();
+    dm.fragmentNode = Fn(() => { const q = varying(dat), y = varying(top), fine = noise(q, 31).g.sub(0.5), n = dn.normalize(), over = y.add(DECK).add(fine.mul(14)).sub(this.tall(q)), c = mix(vec3(0.1, 0.15, 0.25), light(1, 0.25, n.add(vec3(fine.mul(0.8), 0, fine.mul(0.6))).normalize()).mul(0.3), smoothstep(-26, 16, y.add(fine.mul(16)))).mul(mix(vec3(1), look.air, 0.35)).mul(0.86).add(y.max(0).mul(0.002)); return vec4(this.washed(c, 900), smoothstep(0, 24, over).mul(smoothstep(14, 75, positionView.length()))); })();
     this.deck = new T.Mesh(dg, dm); this.deck.frustumCulled = false; this.deck.renderOrder = -1; outside.add(this.deck);
 
     this.buildFoes();
@@ -725,7 +725,7 @@ export class Ferry {
     const chase: Eye = { ...eye, fov: 46 }, over: Eye = { x: x * 0.45 + 2.6, y: 17, z: 26.5, tx: x * 0.45, ty: tallView ? 0.6 : 3.4, tz: 3, fov: tallView ? 36 : 34 }, end: Eye = { x: 7.6, y: 5.3, z: 22.5, tx: 0, ty: (tallView ? 2.3 : 3.1) + off2 * off2 * 2.7, tz: 5 - off2 ** 3 * 1.6, fov: tallView ? 23 : 30 };
     const goal = last ? end : over, want = {} as Eye; for (const a of Object.keys(chase) as (keyof Eye)[]) want[a] = chase[a] + (goal[a] - chase[a]) * (last && fly ? near * 0.4 : near);
     this.shake = Math.max(this.shake, fly ? 0.05 * Math.min(1, run.speed / FAST) : 0); this.tip = fly ? lean : this.roll * 0.22; this.aimAt(want, step, !near ? 60 : fly && !run.arriving ? 11 : 3.4, still, t); this.sights(run, t, step);
-    const over2 = camera.position.y - DECK; this.deck.visible = over2 > 0; this.mist = fly ? 1 - smooth(4, 20, Math.abs(over2)) : 0;
+    const over2 = camera.position.y - DECK; this.deck.visible = over2 > 0; this.mist = fly ? 1 - smooth(6, 26, Math.abs(over2)) : 0;
   }
   private mist = 0;
 
