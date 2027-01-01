@@ -9,7 +9,7 @@ export class Copilot {
     if (run.phase === 'board' && run.open && t >= this.next) { const i = run.troopers.findIndex((p) => p.sentAt === Infinity && (!p.crew || this.blind)); if (i >= 0) { run.send(i); this.next = t + 1 / this.taps; } }
     if (run.phase === 'fly' && !run.arriving) {
       const sees = (o: object) => { if (!this.seen.has(o)) this.seen.set(o, t); return t >= this.seen.get(o)! + this.slow; };
-      const up = (f: Foe) => f.downAt === Infinity && !run.rounds.some((r) => r.foe === f) && (f.base ? f.at > t + 0.5 && f.at < t + 4.5 && run.height() < 6 : t > f.from + 0.8 && t < f.till + 0.3);
+      const up = (f: Foe) => f.downAt === Infinity && (f.tough || !run.rounds.some((r) => r.foe === f)) && (f.base ? f.at > t + 0.5 && f.at < t + 4.5 && run.height() < 6 : t > f.from + 0.8 && t < f.till + 0.3);
       if (!this.foe || !up(this.foe)) this.foe = run.foes.filter((f) => up(f) && sees(f)).sort((a, b) => +!!b.base - +!!a.base || this.far(a) - this.far(b))[0] ?? null;
       const shells = run.flak.filter((f) => f.at > t && sees(f)), bad = (x: number, y: number) => shells.some((f) => { const p = trail({ x, y }); return Math.hypot((f.x - p.x) * 0.8, (f.y - p.y) * 1.15) < run.rules.blast + 1.2; });
       let to = this.foe ? this.on(this.foe) : { x: run.aim.x, y: run.aim.y };

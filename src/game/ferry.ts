@@ -1,7 +1,7 @@
 import { FERRY, SHARED, type DifficultyId } from './config';
 import { Rng } from './rng';
 
-export type FerryEvent = 'ferry-open' | 'ferry-send' | 'ferry-crew' | 'gun-fires' | 'foe-down' | 'round-bang' | 'ferry-wake' | 'ferry-aboard' | 'ferry-full' | 'ferry-late' | 'ferry-shut' | 'ferry-off' | 'ferry-leg' | 'ferry-ahead' | 'flak-lock' | 'flak-burst' | 'ferry-hit' | 'hover-on' | 'hover-kick' | 'trooper-jumps' | 'hover-lost' | 'hover-empty' | 'hover-late' | 'ferry-down' | 'ferry-ramp' | 'samples-in' | 'ramp-shuts' | 'ramp-again' | 'ferry-home' | 'gear-up' | 'gear-down' | 'ferry-told' | 'radio';
+export type FerryEvent = 'ferry-open' | 'ferry-send' | 'ferry-crew' | 'gun-fires' | 'foe-down' | 'big-hit' | 'big-down' | 'round-bang' | 'ferry-wake' | 'ferry-aboard' | 'ferry-full' | 'ferry-late' | 'ferry-shut' | 'ferry-off' | 'ferry-leg' | 'ferry-ahead' | 'flak-lock' | 'flak-burst' | 'ferry-hit' | 'hover-on' | 'hover-kick' | 'trooper-jumps' | 'hover-lost' | 'hover-empty' | 'hover-late' | 'ferry-down' | 'ferry-ramp' | 'samples-in' | 'ramp-shuts' | 'ramp-again' | 'ferry-home' | 'gear-up' | 'gear-down' | 'ferry-told' | 'radio';
 
 /** How far the Pelican can go from the middle, how low and how high, and half of it, in meters. */
 export const VALLEY = { side: 21, low: 6, high: 28 }, HALF = { w: 4.7, h: 1.9 };
@@ -38,6 +38,8 @@ export const RAMP = 0.7, SAMPLES = 2.5, SLAM = 3.1, AGAIN = 4.4, HOME = 6, TOLD 
 export interface Foe {
   /** An anti-air gun: when it would go by. A gunship: when it is gone again by itself. */
   at: number; downAt: number; seed: number; base?: boolean;
+  /** A dropship: big and slow, and it takes this many more rounds. How many it took at first, and when the last one hit. */
+  left?: number; tough?: number; hurtAt?: number;
   /** A gun: where it stands. A gunship: the place it holds in front of the Pelican. */
   x: number; y: number;
   /** For a gunship: when it comes in, when it has had enough, how far ahead it stays, how its group moves, and its place in the group. */
@@ -50,7 +52,7 @@ export interface Round { at: number; /** When it is there. */ hits: number; foe:
 /** The autocannon: meters a second, how far it reaches, and the seconds to load. Slow and heavy enough to see every round. */
 export const CANNON = { speed: 170, reach: 165, loads: 0.4 };
 /** Half of a gunship, side engines included, and what the sight adds all around, for each meter away. */
-const SHIP = { w: 7.4, h: 3.8 }, SLACK = 0.022;
+const SHIP = { w: 7.4, h: 3.8 }, BIG = { w: 21, h: 8 }, SLACK = 0.022;
 /** The anti-air guns stand in the valley, this far from the middle at most: how wide and how high they are for the Pelican, how big for a round, and where their turret is. */
 export const BASE = { side: 13, half: 5.5, top: 12.5, w: 7, h: 7, middle: 7, turret: 10.5 };
 /** How long a gunship takes to come in, and to go. */
@@ -101,7 +103,7 @@ export class FerryRun {
   readonly samples: number;
   private before = 0;
   private wind = 0; private windAt = 0; private nextJump = 0; private quota = 0; private wasOver = false;
-  private nextFlak = 0; private nextWave = 0; private wave: Foe[] = []; private lastWay: Way | null = null; private bend = 0; private sway = 0; private kicks: number[] = [];
+  private nextFlak = 0; private nextWave = 0; private wave: Foe[] = []; private bigOn = 0; private lastWay: Way | null = null; private bend = 0; private sway = 0; private kicks: number[] = [];
   private rng: Rng; private events: FerryEvent[] = [];
 
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string) {
@@ -286,12 +288,17 @@ export class FerryRun {
   foeAt(f: Foe, t = this.time): Spot {
     if (f.base) { const ahead = (f.at - t) * FAST; return { x: f.x + this.aside(ahead), y: BASE.middle, ahead }; }
     const s = t - f.from, { lively } = this.rules, come = (1 - clamp(s / COMES, 0, 1)) ** 2.2, go = clamp((t - f.till) / GOES, 0, 1), side = Math.sign(f.x + 0.01), a = s * lively + f.turn;
-    const [dx, dy] = f.way === 'ring' ? [11.5 * Math.cos(a * 0.9), 7 * Math.sin(a * 0.9)] : f.way === 'sweep' ? [17 * Math.sin(a * 0.8), 3 * Math.sin(a * 1.7)] : [3.4 * Math.sin(s * lively * 0.9 + f.seed), 2 * Math.sin(s * lively * 1.3 + f.seed * 2)];
+    const [dx, dy] = f.tough ? [5 * Math.sin(s * 0.55 + f.seed), 1.6 * Math.sin(s * 0.9)] : f.way === 'ring' ? [11.5 * Math.cos(a * 0.9), 7 * Math.sin(a * 0.9)] : f.way === 'sweep' ? [17 * Math.sin(a * 0.8), 3 * Math.sin(a * 1.7)] : [3.4 * Math.sin(s * lively * 0.9 + f.seed), 2 * Math.sin(s * lively * 1.3 + f.seed * 2)];
     const ahead = f.hold + 170 * come - (f.hold + 70) * go * go, yaw = (this.aside(75) * 0.75 + this.bend * 2.6) / 73;
     return { x: f.x + dx + side * (34 * come + 20 * go * go) + yaw * (39 + ahead) - this.bend * 2.6, y: f.y + dy + 26 * come + 34 * go * go, ahead };
   }
   /** A group of gunships. They come down from ahead, stay for a while, and leave over your head. */
   private group(until: number): void {
+    if (this.leg > this.bigOn && this.q > this.low && until - this.time > this.rules.tough * CANNON.loads + 4) { // once in the second valley and once in the third: a dropship, all alone
+      const { rng, time: t, rules } = this, left = rules.tough; this.bigOn = this.leg; this.met++;
+      this.wave = [{ at: until + GOES, downAt: Infinity, seed: rng.next() * 6, from: t, till: until, hold: 72, way: 'row', turn: 0, x: (rng.next() - 0.5) * 8, y: 33, left, tough: left }]; this.foes.push(...this.wave); return;
+    }
+    if (this.leg > this.bigOn) { until = Math.min(until, this.since + this.low + 0.3); if (until - this.time < COMES + 1.6) return; } // the sky is clear when it comes
     const { rng, rules, time: t } = this, many = Math.max(1, rules.ships + (this.leg ? 1 : 0) - rng.int(2)), ways = (['row', 'ring', 'sweep'] as const).filter((w) => w !== this.lastWay), way = this.lastWay = ways[rng.int(ways.length)];
     const x = (rng.next() - 0.5) * (way === 'row' ? 12 : 22), y = 25 + rng.next() * 7, slope = (rng.next() - 0.5) * 7, hold = 44 + rng.next() * 12;
     this.wave = Array.from({ length: many }, (_, i) => {
@@ -321,7 +328,7 @@ export class FerryRun {
     for (const f of this.foes) {
       if (f.downAt < Infinity || t < f.from || (f.base && !low)) continue;
       const p = this.foeAt(f); if (p.ahead < 14 || p.ahead > CANNON.reach) continue;
-      const { x, y } = at(p.ahead), more = SLACK * (p.ahead + 39), k = Math.max(Math.abs(x - p.x) / ((f.base ? BASE.w : SHIP.w) + more), Math.abs(y - p.y) / ((f.base ? BASE.h : SHIP.h) + more));
+      const size = f.base ? BASE : f.tough ? BIG : SHIP, { x, y } = at(p.ahead), more = SLACK * (p.ahead + 39), k = Math.max(Math.abs(x - p.x) / (size.w + more), Math.abs(y - p.y) / (size.h + more));
       if (k < least) { least = k; best = f; }
     }
     return best;
@@ -339,7 +346,8 @@ export class FerryRun {
       this.asked = false; this.firedAt = t; this.rounds.push({ at: t, hits: t + clamp(far / CANNON.speed, 0.14, 1), foe, to, solid }); this.events.push('gun-fires');
     }
     for (const r of this.rounds) if (passed(r.hits)) {
-      if (r.foe && r.foe.downAt === Infinity) { r.foe.downAt = t; this.downed++; this.events.push('foe-down'); } else if (r.solid) this.events.push('round-bang');
+      if (r.foe?.left && r.foe.left > 1) { r.foe.left--; r.foe.hurtAt = t; this.events.push('big-hit'); }
+      else if (r.foe && r.foe.downAt === Infinity) { if (r.foe.tough) { r.foe.left = 0; this.events.push('big-down'); } r.foe.downAt = t; this.downed++; this.events.push('foe-down'); } else if (r.solid) this.events.push('round-bang');
     }
     this.rounds = this.rounds.filter((r) => t < r.hits + 0.2);
     for (const f of this.foes) if (f.base && f.downAt === Infinity && passed(f.at) && !this.shaken && Math.abs(f.x - this.x) < HALF.w + BASE.half && this.y < BASE.top + HALF.h) { f.downAt = t; this.bump(Math.sign(this.x - f.x) || 1); }

@@ -107,3 +107,10 @@ for (const g of guns) expect(g.at).toBeGreaterThan(run.since + run.low);
     expect([next('notsoldier', 3, 1), next('notsoldier', 3, 1), next('notsoldier', 3, 0)]).toEqual([1, -1, 0]);
   });
 });
+it('a dropship comes once in the second valley and once in the third, and only goes down after enough rounds', () => {
+  for (const level of LEVELS) {
+    const run = new FerryRun(level, 4, 'Almo'), pilot = new Copilot(run, 0.3), met = new Map<object, number>(); let hits = 0, down = 0;
+    while (!run.over && run.time < 200) { pilot.step(); for (const f of run.foes) if (f.tough && !met.has(f)) { met.set(f, run.leg); expect(f.tough).toBe(run.rules.tough); } for (const e of run.step()) { if (e === 'big-hit') hits++; if (e === 'big-down') down++; } }
+    expect([...met.values()], level).toEqual([1, 2]); expect(down, level).toBe(2); expect(hits, level).toBe(2 * (run.rules.tough - 1));
+  }
+});
