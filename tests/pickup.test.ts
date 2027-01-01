@@ -50,12 +50,12 @@ describe('an extraction code', () => {
 });
 
 describe('from the Codes screen', () => {
-  it('is the code, the call, and then the flight at half pay', () => {
+  it('is the code, the call, and then the flight, for no pay', () => {
     const g = new Game('standard', 9), said: GameEvent[] = [];
     g.onEvent = (e) => said.push(e); g.practicePickup();
     const { calls } = g.stats; g.lock('laser'); expect(g.stats.calls).toBe(calls);
     pickUp(g); expect(g.frank).not.toBeNull(); expect(said).toContain('extract-ready');
     while (g.frank) { g.frank.step(); g.advance(1 / 60); }
-    expect(g.lastPay!.practice).toBe(true); expect(g.mission.flown).toBe(false); expect(g.pickup).toBeNull();
+    expect(g.lastPay).toMatchObject({ practice: true, total: 0 }); expect(g.mission.flown).toBe(false); expect(g.pickup).toBeNull();
   });
 });

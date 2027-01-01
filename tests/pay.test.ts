@@ -42,9 +42,9 @@ describe('requisition slips', () => {
     expect(total('standard', 2, 500)).toBe(total('standard', 2, 11));
     expect(total('veteran', 2, 1)).toBeGreaterThan(total('recruit', 2, 1));
   });
-  it('pays half for practice, and only for the mini-game', () => {
-    expect(payFor('recruit', null, 1)).toMatchObject({ practice: true, total: PAY.job / 2, lines: [{ for: 'job' }] });
-    expect(payFor('recruit', null, 0)).toMatchObject({ total: 0, grade: 'tolerated' });
+  it.each(LEVELS)('%s: pays nothing for practice, but says how well it went', (level) => {
+    expect(payFor(level, null, 1)).toMatchObject({ practice: true, total: 0, lines: [], score: 1, grade: 'exemplary' });
+    expect(payFor(level, null, 0)).toMatchObject({ total: 0, lines: [], grade: 'tolerated' });
   });
   it('pays an extraction in a shift in full, with no pick behind it', () => {
     expect(payFor('recruit', null, 1, false)).toMatchObject({ practice: false, total: PAY.job, lines: [{ for: 'job' }] });
@@ -99,7 +99,7 @@ describe('getting paid', () => {
     const g = new Game('standard', 3);
     g.practice('railcannon');
     while (g.away) g.advance(0.1);
-    expect(g.lastPay!.practice).toBe(true);
+    expect(g.lastPay).toMatchObject({ practice: true, total: 0 }); expect(g.stats.earned).toBe(0);
   });
 });
 
@@ -129,7 +129,7 @@ describe('friendly fire', () => {
     expect(g.mission.earned - before).toBe(pay.total + 1000 * pay.killed); // the report shows the fine by itself
   });
   it('never charges in practice', () => {
-    expect(payFor('standard', null, 0.5, true, 3)).toMatchObject({ killed: 0, total: 150 / 2 });
+    expect(payFor('standard', null, 0.5, true, 3)).toMatchObject({ killed: 0, total: 0 });
   });
   it('a diver the bots shoot is not on you', () => {
     let shot = 0;

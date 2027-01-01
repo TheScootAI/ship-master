@@ -39,7 +39,7 @@ const signed = (n: number) => `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString
 const wording = (pay: Pay): Record<Pay['lines'][number]['for'], string> => ({
   pick: 'Right pick', quick: 'Quick call', streak: `${pay.streak} in a row`,
   fine: `Friendly fire${pay.killed > 1 ? ` ×${pay.killed}` : ''}`,
-  job: `${pay.practice ? 'Performance' : 'Score'} ${Math.round((pay.score ?? 0) * 100)}%`, // the console's slip is narrow
+  job: `Score ${Math.round((pay.score ?? 0) * 100)}%`,
 });
 
 interface Props {
@@ -65,7 +65,7 @@ export function PaySlip({ pay, title, excuse, onFiled }: Props) {
       const purse = [...document.querySelectorAll('[data-purse]')].map((p) => p.getBoundingClientRect()).filter((b) => b.width).at(-1); // a sheet's own comes last, and is on top
       if (!pay.total || !purse || still()) { done(); return; }
       const dx = purse.left + purse.width / 2 - from.left - from.width / 2, dy = purse.top + purse.height / 2 - from.top - from.height / 2;
-      flight = el.animate([{ transform: 'none' }, { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - (pay.practice ? 46 : 0)}px) scale(.62) rotate(5deg)`, opacity: 1, offset: 0.45 }, { transform: `translate(${dx}px, ${dy}px) scale(.12) rotate(12deg)`, opacity: 0.5 }], { duration: FLIGHT, easing: 'ease-in', fill: 'forwards' });
+      flight = el.animate([{ transform: 'none' }, { transform: `translate(${dx * 0.35}px, ${dy * 0.35}px) scale(.62) rotate(5deg)`, opacity: 1, offset: 0.45 }, { transform: `translate(${dx}px, ${dy}px) scale(.12) rotate(12deg)`, opacity: 0.5 }], { duration: FLIGHT, easing: 'ease-in', fill: 'forwards' });
       flight.onfinish = done;
     }, HOLD);
     return () => { clearTimeout(timer); if (flight) flight.onfinish = null; };
@@ -78,9 +78,9 @@ export function PaySlip({ pay, title, excuse, onFiled }: Props) {
         {title && <h2>{title}</h2>}
         <ul>
           {pay.lines.map((l, i) => <li key={l.for} className={l.for === 'fine' ? 'fine' : undefined} style={{ '--i': i } as CSSProperties}><span>{words[l.for]}</span><b>{signed(l.amount)}</b></li>)}
-          {!pay.lines.length && <li>{excuse}</li>}
+          {!pay.lines.length && <li>{pay.practice && pay.score !== null ? `Performance ${Math.round(pay.score * 100)}%` : excuse}</li>}
         </ul>
-        <p className="sum"><SlipMark />{pay.total > 0 ? '+' : ''}{signed(pay.total)}</p>
+        {!pay.practice && <p className="sum"><SlipMark />{pay.total > 0 ? '+' : ''}{signed(pay.total)}</p>}
         <span className="stamp">{STAMPS[pay.grade]}</span>
       </div>
     </div>
