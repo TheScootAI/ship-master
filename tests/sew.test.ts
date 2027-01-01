@@ -35,6 +35,12 @@ describe('sewing the One True Flag', () => {
     const r = new SewRun('standard', 1, 'Almo'); until(r, () => r.time > OPENS + 1, () => r.hold(true)); const v = r.v; for (let i = 0; i < 20; i++) { r.slide(0.08); r.step(); } expect(r.v).toBeLessThan(v * 0.35);
     for (let i = 0; i < 60; i++) r.step(); const fast = r.v; r.hold(false); for (let i = 0; i < GRAB * 60 - 2; i++) r.step(); expect(r.v).toBeGreaterThan(fast * 0.95);
   });
+  it('the star can be done by a slow thumb: the machine waits for the turn at its points', () => {
+    for (const level of ['standard', 'veteran'] as const) for (const seed of [1, 2, 3]) {
+      const r = new SewRun(level, seed, 'Almo'), b = new Sewer(r, 0.35, 0.2, 0.22, 0.07), slide = r.slide.bind(r); r.slide = (by) => slide(Math.max(-0.035, Math.min(0.035, by))); // two radians a second
+      until(r, () => r.each.length > 1 || r.time > 60, () => b.step()); expect(r.each[1]).toBeGreaterThan(0.75);
+    }
+  });
   it('a corner counts only when somebody sews there: cutting across the star does not finish it', () => {
     const r = new SewRun('recruit', 1, 'Almo'), b = new Sewer(r); until(r, () => r.seam === 1 && r.phase === 'sew', () => b.step()); until(r, () => r.time > r.startAt + 12, () => r.hold(true)); expect(r.each).toHaveLength(1);
   });

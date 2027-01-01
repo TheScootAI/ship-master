@@ -53,7 +53,9 @@ export const GRAB = 0.3;
 /** Radians a second at which the machine goes half as fast: it slows down by itself in a tight turn. */
 const CAREFUL = 3;
 /** How much slower it runs on the star, with all of its corners. */
-const SLOWER = [1, 0.7, 1, 1];
+const SLOWER = [1, 0.6, 1, 1];
+/** At a point of the star it goes slowly until the cloth is turned: the most it is slowed down, and how many radians off that takes. */
+const CRAWL = 0.3, ASTRAY = [0.6, 1.2];
 export const OPENS = 1.6, SWAP = 1.35, SNAPPED = 1.3;
 /** Seconds: from the last stitch until the flag goes up and until you can salute, and from the salute until it is said how it went, until the flag leaves, and to the end. */
 const RAISES = 0.5, READY = 2; export const TOLD = 1.5, LEAVES = 3.8, OVER = 4.4;
@@ -132,6 +134,8 @@ export class SewRun {
 
   /** A spot of the chalk line. */
   line(seam: number, s: number): Spot { return this.spot(seam, s, this.way(s, seam)); }
+  /** Which way the line goes there. */
+  private heading(s: number): number { const p = this.line(this.seam, s - 0.004), q = this.line(this.seam, s + 0.004); return Math.atan2(q.y - p.y, q.x - p.x); }
   private begin(seam: number): Spot { const p = this.line(seam, 0), q = this.line(seam, 0.02); return { x: p.x, y: p.y, a: Math.atan2(q.y - p.y, q.x - p.x) }; }
   /** How far to the left of the chalk line the needle is, in meters under the needle. */
   get off(): number {
@@ -219,7 +223,8 @@ export class SewRun {
     const turn = this.owed * Math.min(1, dt * 26); this.owed -= turn; at.a += turn; this.spin += (turn / dt - this.spin) * Math.min(1, dt * 14);
     // It starts at once, and gets faster for as long as it is held. Letting go brakes, and so does a tight turn.
     this.heldFor = runs ? this.heldFor + dt : 0;
-    const want = runs ? (rules.speed * SLOWER[seam] * (0.72 + 0.28 * Math.min(1, this.heldFor / 2.5))) / (1 + (this.spin / CAREFUL) ** 2) : 0;
+    const astray = seam === 1 ? Math.max(0, Math.min(1, (Math.abs(around(this.heading(this.s + 0.008) - at.a)) - ASTRAY[0]) / (ASTRAY[1] - ASTRAY[0]))) : 0;
+    const want = runs ? (rules.speed * SLOWER[seam] * (1 - (1 - CRAWL) * astray) * (0.72 + 0.28 * Math.min(1, this.heldFor / 2.5))) / (1 + (this.spin / CAREFUL) ** 2) : 0;
     this.v += (want - this.v) * Math.min(1, dt * (want > this.v ? 6 : 14)); if (!runs && this.v < 0.004) this.v = 0;
     // The needle never leaves the cloth: there is not much of it beside the sleeve and the stars.
     const gone = this.v * dt, was = this.s, { x, y } = at, high = FLAG.high / 2 - EDGE;
