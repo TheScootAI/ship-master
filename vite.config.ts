@@ -45,6 +45,26 @@ function voices(inside: boolean): Plugin {
   };
 }
 
+/** The shaders of each place, for a phone to prepare in the background (src/scene/ahead.ts): files beside the page too, or none at all where it may fetch nothing. */
+function shaders(inside: boolean): Plugin {
+  const home = new URL('./src/shaders/', import.meta.url), ID = 'virtual:shaders';
+  let built = false;
+  return {
+    name: 'shaders',
+    config: (_, { command }) => { built = command === 'build'; },
+    resolveId: (id) => (id === ID ? `\0${ID}` : null),
+    load(id) {
+      if (id !== `\0${ID}`) return null;
+      const list = inside ? {} : Object.fromEntries(readdirSync(home).filter((f) => f.endsWith('.json.gz')).sort().map((f) => {
+        const data = readFileSync(new URL(f, home)), name = f.slice(0, -8), as = `shaders/${name}.${createHash('sha256').update(data).digest('hex').slice(0, 8)}.bin`; // .gz would make a server say that it is packed, and the browser unpack it first
+        if (built) this.emitFile({ type: 'asset', fileName: as, source: data });
+        return [name, built ? `./${as}` : `/src/shaders/${f}`];
+      }));
+      return `export default ${JSON.stringify(list)};`;
+    },
+  };
+}
+
 /**
  * When this version was made: the time of its last commit, so building it twice gives the same page. It is in the page and in a small
  * file beside it, and a page that was left open on a phone sees there that it is an old one (src/ui/version.ts).
@@ -87,7 +107,7 @@ function gameInPieces(): Plugin {
 
 // The build is one HTML file and the voices beside it. With `--mode single` they are inside too, and that one file opens anywhere.
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), earlyScreen(), voices(mode === 'single'), stamp(mode === 'single'), viteSingleFile(), gameInPieces()],
+  plugins: [react(), earlyScreen(), voices(mode === 'single'), shaders(mode === 'single'), stamp(mode === 'single'), viteSingleFile(), gameInPieces()],
   build: { assetsInlineLimit: 10_000_000 },
   assetsInclude: ['**/*.bin'], // the people, sculpted by tools/people
   // Some tests play a hundred whole strikes, which takes GitHub's machine more than the usual 5 seconds.

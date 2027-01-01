@@ -25,7 +25,7 @@ The short version. Scott's own words are in `docs/decisions.md`. Never undo one 
 - **One job per mini-game, and the screen says it.** A tap on a thing counts only on that thing, with a little room for a thumb.
 - **Nobody says the same thing over and over** in a mini-game: not every hit, twist or slip gets a line.
 - **"A tad" is a small step:** 5 to 10% of one number. These were tuned with Scott that way, so leave them alone unless Scott brings them up: `CALM` and `EMS` (Orbital EMS), `STEADY` and `PROMPT` (strafing), `THUMB` and `way` (drone race), `LIFTS` and `GIVES` (battlement), `MARKS` (rifles), `TURNS` (flag).
-- **Nothing is built** while a code goes in, in the menu, in a launch, or while a mini-game or its result is up. Only in the two seconds after a delivery, or behind the loading animation.
+- **Load as much as possible in the menu, during codes and in the two seconds after a delivery,** the next mini-game first (Scott, January 1, 2027). A worker does it (`src/scene/ahead.ts`), never during a mini-game. The page itself must not build a room at those times, because that stops the picture: only in the two seconds after a delivery, if the shaders are ready, or behind the loading animation.
 - **No stratagem twice in a mission,** and a Reinforce is a call like any other.
 - **Only missions pay.** The Codes screen and "Try it" are for trying out.
 - **Stratagem icons are the Helldivers Wiki's own files.** Capes are on the back and the shoulders only. Reflections in a floor hold still while the camera moves.
@@ -51,6 +51,8 @@ node tests/ending.mjs <id>               # how smooth the end of a mini-game is,
 node tests/codes.mjs                     # how smooth it is to put in a code, in the built page
 node tests/launch.mjs                    # how smooth the launch of the next squad is, in the built page
 node tests/look.mjs                      # pictures of chosen moments (options at the top of the file)
+node tools/shaders.mjs                   # after changing how anything looks: what the worker prepares ahead (build before and after it)
+node tests/ahead.mjs                     # does the game find what the worker prepared, in the built page
 python3 tools/draft-voices.py --list     # which lines are still drafts
 ```
 
