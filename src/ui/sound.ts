@@ -1125,6 +1125,24 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'zero-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'zero-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'rifle-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    // The Laser Cannon: glass that rings, higher with every crystal the light reaches, and a beam that hums.
+    case 'prism-turn': tone(2500, 1900, 0, 0.016, 'square', 0.07); return tone(1240, 1180, 0.012, 0.16, 'sine', 0.07);
+    case 'prism-lit': { const f = 523 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, step)] / 12); tone(f, f, 0, 0.5, 'sine', 0.13); return tone(f * 2.76, f * 2.76, 0, 0.2, 'sine', 0.05); }
+    case 'prism-lost': return tone(392, 330, 0, 0.16, 'sine', 0.07);
+    case 'prism-in': [0, 0.07, 0.14, 0.21].forEach((t, i) => tone(784 * 1.26 ** i, 784 * 1.26 ** i, t, 0.4, 'sine', 0.1)); return tone(90, 720, 0, 0.5, 'sawtooth', 0.09);
+    case 'prism-fire': rush(5200, 2600, 0, 1.4, 0.28); tone(740, 700, 0, 1.4, 'sawtooth', 0.1); tone(371, 352, 0, 1.4, 'square', 0.08); return tone(94, 88, 0, 1.4, 'sawtooth', 0.18);
+    case 'prism-hit': rush(2600, 300, 0, 0.9, 0.5); return clang(330 - step * 40, 0, 0.24);
+    case 'prism-next': rush(300, 900, 0, 0.4, 0.2); return clang(420, 0.42, 0.13);
+    case 'burnt-mug': return [0, 0.09, 0.2, 0.28, 0.4, 0.52, 0.6].forEach((t, i) => tone(240 + (i % 3) * 70, 420 + (i % 3) * 90, t, 0.07, 'sine', 0.13));
+    case 'burnt-cake': return [523, 523, 587, 523].forEach((f, i) => tone(f, f, [0, 0.19, 0.29, 0.52][i], 0.22, 'triangle', 0.13)); // the start of a birthday, no more
+    case 'burnt-toaster': clang(700, 0, 0.18); return tone(1560, 1560, 0.03, 0.7, 'sine', 0.14);
+    case 'burnt-plant': rush(1400, 4200, 0, 0.8, 0.4); return tone(400, 160, 0, 0.5, 'triangle', 0.08);
+    case 'burnt-crew': rush(6000, 3000, 0, 0.4, 0.4); return tone(500, 900, 0, 0.12, 'square', 0.07);
+    case 'prism-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'prism-late': tone(700, 60, 0, 0.9, 'sawtooth', 0.09); return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'cannon-shut': clang(260, 0, 0.3); rush(900, 160, 0, 0.18, 0.5); return clang(410, 0.16, 0.16);
+    case 'cannon-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'prism-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     // The sewing machine: a needle through thick cloth, and a small motor behind it.
     case 'sew-stitch': rush(2600 + step * 160, 900, 0, 0.022, 0.2); tone(150 + step * 12, 110, 0, 0.03, 'square', 0.07); return tone(1900 + 90 * Math.random(), 1700, 0.028, 0.012, 'triangle', 0.025);
     case 'sew-wild': return tone(210, 165, 0, 0.16, 'sawtooth', 0.09);

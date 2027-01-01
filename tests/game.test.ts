@@ -68,6 +68,7 @@ const PLAN: [string, string, string, number][] = [
   ['M-104 Incinerator FRV', 'blue', '←↓→←↓↑↑', 480],
   ['TD-220 Bastion MK XVI', 'blue', '←↓→↓←↓↑↓↑', 780], // Scott asked for both tanks
   ['TD-110 Maelstrom', 'blue', '←↓→↓←↓↑←→', 780],
+  ['LAS-98 Laser Cannon', 'blue', '↓←↓↑←', 480], // Scott asked for it, from the same wiki
   ['APW-1 Anti-Materiel Rifle', 'blue', '↓←→↑↓', 480], // Scott asked for both rifles
   ['AMW-20 Apex', 'blue', '↓←←↑↓←', 480],
   ['FX-12 Shield Generator Relay', 'blue', '↓↓←→←→', 90],
@@ -115,7 +116,7 @@ describe('stratagem data', () => {
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply', 'hellbomb', 'rearm',
     'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
-    'machinegun', 'stalwart', 'heavygun', 'antimateriel', 'eat', 'apex', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'cremator', 'maxigun', 'trueflag', 'speargun', 'spear', 'wasp', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
+    'machinegun', 'stalwart', 'heavygun', 'lasercannon', 'antimateriel', 'eat', 'apex', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'cremator', 'maxigun', 'trueflag', 'speargun', 'spear', 'wasp', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
     'hmg', 'shield', 'sentry', 'mortar', 'emsmortar', 'gasmortar', 'tesla', 'battlement', 'mines', 'incendiary', 'gasmines', 'tankmines', 'antitank',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {

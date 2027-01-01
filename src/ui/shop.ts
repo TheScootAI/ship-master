@@ -44,6 +44,7 @@ export const PITCH: Record<string, string> = {
   airburstlauncher: 'Rockets full of grenades, twenty-five in each. Somebody has to put them in.',
   spear: 'Fire and forget. It climbs, looks for something big, and comes down on it. You only have to say what is big.',
   wasp: 'Seven small missiles that leave in seven directions and all end up at the same bot.',
+  lasercannon: 'It never runs out of light. First somebody has to get the light to go straight.',
   antimateriel: 'It can hit a bot from two hundred meters away. Somebody has to tell the scope.',
   apex: 'A bigger rifle, with a crank. Wind it up, shoot, pick yourself up, wind it up again.',
   cremator: 'Two tanks of fuel on your back, and fire out of the front. What could go wrong?',
