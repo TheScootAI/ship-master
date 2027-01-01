@@ -4,7 +4,7 @@ You run the bridge console of a destroyer in orbit. Divers call from the surface
 
 Play it on a phone: https://thescootai.github.io/ship-master/
 
-All 73 stratagems in the rack have their mini-game. Tap one on the Codes screen to try it on its own.
+All 74 stratagems in the rack have their mini-game. Tap one on the Codes screen to try it on its own.
 
 ## Read more
 

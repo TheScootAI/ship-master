@@ -31,6 +31,8 @@ import { CatchRun } from '../src/game/catch';
 import { TrayRun } from '../src/game/tray';
 import { Loader } from './loader';
 import { BellRun } from '../src/game/bell';
+import { DodgeRun } from '../src/game/dodge';
+import { Dodger } from './dodger';
 import { Ringer } from './ringer';
 import { CigarRun } from '../src/game/cigar';
 import { PumpRun } from '../src/game/pump';
@@ -132,6 +134,7 @@ const GAMES: Record<string, (seed: number) => [Playable, () => void]> = {
   sew: (seed) => { const r = new SewRun('recruit', seed, 'Almo'), bot = new Sewer(r); return [r, () => bot.step()]; },
   spear: (seed) => { const r = new SpearRun('recruit', seed, 'Almo'), bot = new Dipper(r); return [r, () => bot.step()]; },
   tray: (seed) => { const r = new TrayRun('recruit', seed, 'Almo'), bot = new Loader(r); return [r, () => bot.step()]; },
+  dodge: (seed) => { const r = new DodgeRun('recruit', seed, 'Almo'), bot = new Dodger(r); return [r, () => bot.step()]; },
   bell: (seed) => { const r = new BellRun('recruit', seed, 'Almo'), bot = new Ringer(r); return [r, () => bot.step()]; },
   cigar: (seed) => { const r = new CigarRun('recruit', seed, 'Almo'), bot = new Lighter(r); return [r, () => bot.step()]; },
   pump: (seed) => { const r = new PumpRun('recruit', seed, 'Almo'), bot = new Pumper(r); return [r, () => bot.step()]; },

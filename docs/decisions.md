@@ -75,6 +75,10 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 
 - Jan 1, 2027: Rocket Sentry: "Ideas for the rocket sentry?  I always loved how it reloads itself after it fires a tray of rounds.  So somehow working in those trays would be nice.  Also the blowback when these fire adds for good comedy." Of three ideas Scott picked the first, "Mind the back": "I think 1 works". In it somebody runs trays in behind the sentry and gets out before it fires, the safe spot keeps moving, and the blowback sends them into the lockers, a bit more singed each time. The lunch tray and UncleBob's milk were offered with it. The celebration at the end is our addition.
 
+## Autocannon Sentry
+
+- Jan 1, 2027: Autocannon Sentry: "since it has a long muzzle it is spinning out of control and you need to get to the off switch by ducking under the muzzle as it spins?" So one finger ducks, and nothing else. The three switches, the plug and the ride on the barrel are our additions.
+
 ## Spear and W.A.S.P.
 
 - Dec 31, 2026: Spear and W.A.S.P.: "For these lock on ones there should be something about tuning the lock on process. Like you need to move the circle to a group of targets and friendlys and then touch to put the triangle on only the enemies to teach it what it should lock onto." So both share one game, `src/game/seek.ts`. Then: "Are there bots in cardboard boxes of helldivers?  Or a hulk with a mech disguise?" So there are both.
