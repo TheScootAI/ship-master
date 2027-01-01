@@ -72,6 +72,7 @@ Add each new one here, in his words, with the date. Never undo one without askin
 - Dec 31, 2026: the divers, with the cloth around UncleBob's neck circled: "Don't show the capes on the front of them." So every cape is only on the back and the shoulders (`cowl` in `src/scene/forms.ts`), and in front you see the armor.
 - Jan 1, 2027: Eagle Strafing Run: "Make eagle strafing run turn less sensative when firing." So the stick turns her half as much once the gun goes, and she stops when the thumb does (`STEADY`, `PROMPT` in `src/game/strafe.ts`), and the kick is a fifth softer. After trying it: "A TAD bit tighter when firing". We took that the wrong way at first: "Tighter meant less movement". So `STEADY` went from 0.5 to 0.45 and the kick down another tenth. Change both only in small steps.
 - Dec 31, 2026: the whole game: "I forgot about how much UncleBob loves having a glass of milk.  We need to work some jokes in about that here and there going forward". So UncleBob gets a milk joke now and then when new lines are written, not in every place.
+- Dec 31, 2026: practice: "I am not warning slips for playing from the codes screen am i?" It was half pay, so: "Stop that.  From the codes screen should just be trying them out". So only missions pay. A game from the Codes screen, or from "Try it" in the shop (our reading), pays and costs nothing (`payFor` in `src/game/pay.ts`).
 
 ## Commands
 

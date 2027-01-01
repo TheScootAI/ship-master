@@ -139,7 +139,7 @@ export function Codes({ game, played, level, purse, canPlay, back, onLevel, onPl
       <div className="top">
         <div className="title"><h2>Codes</h2><Purse total={purse} /></div>
         {canPlay && <>
-          <p>Tap one to practice it, for half pay.</p>
+          <p>Tap one to try it. Only missions pay slips.</p>
           <div className="levels" role="group" aria-label="Time limits in the mini-games">
             <span aria-hidden="true">Time limits</span>
             {(Object.keys(DIFFICULTIES) as DifficultyId[]).map((id) => (

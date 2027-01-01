@@ -646,7 +646,7 @@ export function App() {
   Object.assign(window, { shift: game, bridge: stage }); // for tests/browser.mjs, which has to know what comes next
   const paper = slip && !game.away && (
     <PaySlip key={`${game.seed}.${slip.requestId}`} pay={slip} onFiled={() => setSlip(null)}
-      title={slip.practice ? 'Practice, at half pay' : slip.requestId ? undefined : 'Extraction'} excuse="Nothing to pay for." />
+      title={slip.practice ? 'Just practice, no slips' : slip.requestId ? undefined : 'Extraction'} excuse="Nothing to pay for." />
   );
   const lesson = trip === 'done' && !practice.current ? lessonOf(saved.taught, game) : null;
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'

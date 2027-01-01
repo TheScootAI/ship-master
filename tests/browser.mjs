@@ -815,9 +815,16 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('codes') && (!
   assert.ok(Math.abs((await top()) - at) < 3, 'the list lost its place');
   assert.equal(await page.locator('.last-run').count(), 0, 'a result for a game that was left');
   await page.locator('[data-pace=standard]').tap();
+  await page.evaluate(() => { const { setTimeout: soon } = window; window.setTimeout = (f, ms, ...rest) => soon(f, ms === 2300 ? 15000 : ms, ...rest); }); // the slip stays up long enough to be read without a graphics chip (HOLD in PaySlip)
   await page.play('railcannon'); // over by itself in a few seconds, which it never is on Recruit
   await page.locator('.last-run').waitFor({ timeout: 60000 });
   assert.match(await page.locator('li:has([data-play=railcannon]) .last-run').innerText(), /destroyed/);
+  await page.locator('.slip .stamp').waitFor(); await wait(800); // it says how well it went, and pays nothing
+  assert.match(await page.locator('.slip').innerText(), /no slips\s+Performance \d+%/); assert.equal(await page.locator('.slip .sum').count(), 0, 'practice pays');
+  assert.deepEqual(await page.evaluate(() => { const a = document.querySelector('.slip li').getBoundingClientRect(), b = document.querySelector('.stamp').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(document.querySelector('.slip li')); return [b.left < r.getBoundingClientRect().right && b.top < a.bottom && 'the stamp is over the words'].filter(Boolean); }), []);
+  await page.screenshot({ path: `${shots}codes-${w}x${h}-slip.png` });
+  await page.waitForSelector('.slip', { state: 'detached' });
+  assert.deepEqual(await page.evaluate(() => [JSON.parse(localStorage.getItem('ship-master')).slips, document.querySelector('.sheet .purse').innerText.trim()]), [0, '0'], 'practice was paid');
   await page.screenshot({ path: `${shots}codes-${w}x${h}-played.png` });
   await page.locator('.go', { hasText: 'Back to the bridge' }).tap();
   await page.waitForSelector('.console:not(.covered)');

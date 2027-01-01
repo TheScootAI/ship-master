@@ -76,8 +76,6 @@ export const PAY = {
   fine: 1000,
   pick: 50, quick: 50, streak: 5, streakMost: 50, job: 200,
   level: { recruit: 1, standard: 1.5, veteran: 2 } satisfies Record<DifficultyId, number>,
-  /** Practice pays this share. */
-  practice: 0.5,
   /** Seconds a call may take and still get all of `quick`, and when none of it is left. */
   quickSeconds: { recruit: { fast: 4, slow: 15 }, standard: { fast: 3, slow: 12 }, veteran: { fast: 2.5, slow: 10 } } satisfies Record<DifficultyId, { fast: number; slow: number }>,
 };
