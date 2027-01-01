@@ -1,12 +1,5 @@
-almo-beamgood-0
 almo-loot-0
-axeboy-beamgood-0
-ballgame-beamgood-0
 ballgame-loot-0
-crew-sentrylooks-0
-crew-sentrystart-0
-fibi-beamgood-0
-firo-beamgood-0
 frank-howmany-0
 frank-howmany-1
 frank-ohright-0
@@ -24,7 +17,3 @@ frank-twostops-2
 seaf-jump-0
 seaf-jump-1
 seaf-jump-2
-ship-lasersentry-0
-ship-sentrybad-0
-ship-sentrygood-0
-unclebob-beamgood-0
