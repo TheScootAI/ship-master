@@ -15,16 +15,16 @@ describe('the crystals of the Laser Cannon', () => {
     expect(shine([], [], () => null).end).toBe('barrel');
     expect(shine([one(MID, 2, 3)], [], (side, row) => (side === 1 && row === 2 ? 'mug' : null)).end).toBe('mug');
   });
-  it.each(levels)('%s: there is always a way through, it takes work, and a careful hand is done in time', (level) => {
+  it.each(levels.flatMap((l) => [[l, 'lasercannon'], [l, 'lasersentry']] as const))('%s, %s: there is always a way through, it takes work, and a careful hand is done in time', (level, what) => {
     let left = 0;
     for (const seed of seeds) {
-      const r = new PrismRun(level, seed, 'Almo'), bot = new Aligner(r); let round = -1;
-      const seen = until(r, () => r.over, () => { if (r.round !== round && r.phase !== 'done') { round = r.round; const { crystals, posts, par } = r.layout; expect(fewest(crystals, posts)).toBeGreaterThanOrEqual(4); expect(par).toBeGreaterThan(2); expect(new Set([...crystals, ...posts].map((c) => c.x + c.y * COLS)).size).toBe(crystals.length + posts.length); expect(crystals.every((c) => c.x >= 0 && c.x < COLS && c.y >= 0 && c.y < ROWS)).toBe(true); } bot.step(); });
+      const r = new PrismRun(level, seed, 'Almo', what), bot = new Aligner(r); let round = -1;
+      const seen = until(r, () => r.over, () => { if (r.round !== round && r.phase !== 'done') { round = r.round; const { crystals, posts, par, out } = r.layout; expect(out).toBe(r.outs[round]); expect(fewest(crystals, posts, out)).toBeGreaterThanOrEqual(4); expect(par).toBeGreaterThan(2); expect(new Set([...crystals, ...posts].map((c) => c.x + c.y * COLS)).size).toBe(crystals.length + posts.length); expect(crystals.every((c) => c.x >= 0 && c.x < COLS && c.y >= 0 && c.y < ROWS)).toBe(true); } bot.step(); });
       expect(r.result.aligned).toBe(ROUNDS); expect(r.result.score).toBeGreaterThan(0.7); expect(r.result.score).toBeLessThanOrEqual(1);
       expect(seen.filter((e) => ['prism-in', 'prism-fire', 'prism-next', 'cannon-away', 'prism-told', 'prism-late'].includes(e))).toEqual([...FAR.flatMap((_, i) => ['prism-in', 'prism-fire', ...(i < ROUNDS - 1 ? ['prism-next'] : [])]), 'cannon-away', 'prism-told']);
       left += r.used;
     }
-    console.log(level, 'seconds used on average', (left / seeds.length).toFixed(1));
+    console.log(level, what, 'seconds used on average', (left / seeds.length).toFixed(1));
   });
   it('turns with a tap and with a finger that goes around, and only counts light that stays', () => {
     const r = opened('standard', 3), c = r.crystals[0], was = c.turn; r.tap(0); until(r, () => r.still); expect(c.angle).toBe(was - 1);
@@ -40,6 +40,13 @@ describe('the crystals of the Laser Cannon', () => {
   it('stops when the time is up, and never for a Recruit', () => {
     const r = new PrismRun('standard', 1, 'Almo'), seen = until(r, () => r.over); expect(seen).toContain('prism-late'); expect(r.doneAt).toBeLessThan(OPENS + PRISM.standard.seconds + 1.2); expect(r.result).toMatchObject({ aligned: 0, score: 0 });
     const s = new PrismRun('recruit', 1, 'Almo'); until(s, () => s.time > 100); expect(s.open).toBe(true);
+  });
+  it('has the barrel of a sentry over another column for every tray, and light into the old one counts for nothing', () => {
+    for (const seed of seeds) { const r = new PrismRun('standard', seed, 'Almo', 'lasersentry'); expect(new Set(r.outs).size).toBe(ROUNDS); expect(r.outs).not.toContain(MID); expect(new PrismRun('standard', seed, 'Almo').outs).toEqual([MID, MID, MID]); }
+    expect(shine([], [], () => null, 1).end).toBe('wall'); expect(shine([one(MID, 2, 2), one(1, 2, 0)], [], () => null, 1).end).toBe('barrel');
+  });
+  it('a sentry gets up and finds the engineer before it goes, whether its light is straight or not', () => {
+    for (const plays of [true, false]) { const r = new PrismRun('standard', 2, 'Almo', 'lasersentry'), bot = new Aligner(r), seen = until(r, () => r.over, () => plays && bot.step()); expect(seen.filter((e) => ['cannon-shut', 'sentry-up', 'sentry-looks', 'cannon-away', 'prism-told'].includes(e))).toEqual(['cannon-shut', 'sentry-up', 'sentry-looks', 'cannon-away', 'prism-told']); }
   });
   it('can be played with the arrow keys', () => { const r = opened('recruit', 2); r.pick(0, 1); expect(r.picked).toBe(r.ray.through[0] ?? r.crystals.findIndex((c) => c.x === MID && c.y === Math.min(...r.crystals.filter((q) => q.x === MID).map((q) => q.y)))); });
 });

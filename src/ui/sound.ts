@@ -1145,6 +1145,8 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'burnt-plant': rush(1400, 4200, 0, 0.8, 0.4); return tone(400, 160, 0, 0.5, 'triangle', 0.08);
     case 'burnt-crew': rush(6000, 3000, 0, 0.4, 0.4); return tone(500, 900, 0, 0.12, 'square', 0.07);
     case 'prism-last': return [0, 0.25].forEach((t) => tone(880, 880, t, 0.12, 'square', 0.06));
+    case 'sentry-up': rush(300, 1100, 0, 0.6, 0.16); return tone(150, 420, 0, 0.6, 'sawtooth', 0.07);
+    case 'sentry-looks': tone(520, 340, 0, 0.16, 'sawtooth', 0.07); return [0.22, 0.4].forEach((t) => tone(1320, 1320, t, 0.09, 'square', 0.06));
     case 'prism-late': tone(700, 60, 0, 0.9, 'sawtooth', 0.09); return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'cannon-shut': clang(260, 0, 0.3); rush(900, 160, 0, 0.18, 0.5); return clang(410, 0.16, 0.16);
     case 'cannon-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);

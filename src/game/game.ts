@@ -1,4 +1,4 @@
-import { COPIES, DIFFICULTIES, EAGLES, FAVORITES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind } from './config';
+import { COPIES, DIFFICULTIES, EAGLES, FAVORITES, MISSION, REARM_SKIPS, SHARED, type AmmoId, type CargoId, DOGS, type DogId, type DifficultyId, type MineKind, type MortarKind, type PrismGun } from './config';
 import { ClusterRun } from './cluster';
 import { CatchRun, type CatchEvent, type CatchResult } from './catch';
 import { SeekRun, type SeekEvent, type SeekResult, type SeekerKind } from './seek';
@@ -182,7 +182,7 @@ export class Game {
     seek: (g, diver, requestId, id) => g.startSeek(id as SeekerKind, diver, requestId),
     zero: (g, diver, requestId) => g.startZero('antimateriel', diver, requestId),
     crank: (g, diver, requestId) => g.startZero('apex', diver, requestId),
-    prism: (g, diver, requestId) => g.startPrism(diver, requestId),
+    prism: (g, diver, requestId, id) => g.startPrism(id as PrismGun, diver, requestId),
     bullets: (g, diver, requestId) => g.startFeed('maxigun', diver, requestId),
     stow: (g, diver, requestId, id) => g.startStow(id as StowGun, diver, requestId),
     rearm: (g, _diver, requestId) => g.startRearm(requestId),
@@ -995,10 +995,10 @@ export class Game {
     this.settle(this.lastZero.score);
   }
 
-  private startPrism(diver: string, requestId: number): void {
+  private startPrism(what: PrismGun, diver: string, requestId: number): void {
     this.lastPrism = null;
     this.runFor = requestId;
-    this.prism = new PrismRun(this.difficulty, this.rng.int(2 ** 31), diver);
+    this.prism = new PrismRun(this.difficulty, this.rng.int(2 ** 31), diver, what);
   }
 
   private stepPrism(prism: PrismRun): void {

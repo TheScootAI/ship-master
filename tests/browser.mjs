@@ -24,7 +24,7 @@ const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 's
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['spear', 'wasp', 'rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'lasercannon', 'antimateriel', 'apex', 'trueflag', 'cremator', 'breachinghammer', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['spear', 'wasp', 'rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'lasercannon', 'lasersentry', 'antimateriel', 'apex', 'trueflag', 'cremator', 'breachinghammer', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -325,7 +325,7 @@ async function ringAll(page) {
   await page.evaluate(`window.ringOne = ${ringOne}`);
   await page.evaluate(() => { const { bell: b } = window.bells, step = b.step.bind(b); b.step = () => Array.from({ length: 8 }, () => { window.ringOne(b); return b.over ? [] : step(); }).flat(); });
 }
-async function finish(page, job) { if (job === 'lasercannon') await alignAll(page); if (job === 'breachinghammer') await ringAll(page); if (job === 'spear' || job === 'wasp') await teachAll(page); if (job === 'antimateriel' || job === 'apex') await dialIn(page); if (job === 'machinegun' || job === 'stalwart' || job === 'heavygun') await foldBelts(page); if (job === 'cremator') await pumpAll(page); if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'trueflag') await sewAll(page); if (job === 'speargun') await dipAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas' || job === 'sterilizer') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'lasercannon' || job === 'lasersentry') await alignAll(page); if (job === 'breachinghammer') await ringAll(page); if (job === 'spear' || job === 'wasp') await teachAll(page); if (job === 'antimateriel' || job === 'apex') await dialIn(page); if (job === 'machinegun' || job === 'stalwart' || job === 'heavygun') await foldBelts(page); if (job === 'cremator') await pumpAll(page); if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'trueflag') await sewAll(page); if (job === 'speargun') await dipAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas' || job === 'sterilizer') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -2898,15 +2898,15 @@ for (const [w, h, job] of ['beltlauncher', 'maxigun'].flatMap((job) => [[390, 76
   console.log(`ok  ${job} ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
-// The Laser Cannon: crystals that a tap or a finger turns, until the light goes into the barrel.
-for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('prism') && (!process.argv[3] || +process.argv[3] === w))) {
-  const page = await open(w, h), name = `${shots}lasercannon-${w}x${h}`;
-  await page.play('lasercannon');
+// The Laser Cannon and the Laser Sentry: crystals that a tap or a finger turns, until the light goes into the barrel.
+for (const [w, h, job] of ['lasercannon', 'lasersentry'].flatMap((job) => [[390, 763, job], [320, 568, job]]).filter(([w, , job]) => run('prism') && (!process.argv[3] || +process.argv[3] === w) && (!process.argv[4] || process.argv[4] === job))) {
+  const page = await open(w, h), name = `${shots}${job}-${w}x${h}`, sentry = job === 'lasersentry';
+  await page.play(job);
   await page.waitForFunction(() => window.lightbench?.prism, null, { timeout: 60000 }); // the test hands out the time here too
   await page.evaluate(() => {
     const { prism } = window.lightbench, step = prism.step.bind(prism);
     let ticks = 0, until = null;
-    const when = { up: (p) => p.open && p.time > 3.1, still: (p) => p.still && p.time > window.since + 0.3, fire: (p) => p.since > 0.9, next: (p) => p.open && p.round > window.from, called: (p) => p.called > 2, told: (p) => p.ended, gone: (p) => p.over };
+    const when = { up: (p) => p.open && p.time > 3.1, still: (p) => p.still && p.time > window.since + 0.3, fire: (p) => p.since > 0.9, next: (p) => p.open && p.round > window.from, called: (p) => p.called > (p.what === 'lasersentry' ? 3.4 : 2), told: (p) => p.ended, gone: (p) => p.over };
     prism.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(prism); n++, ticks--) seen.push(...step()); if (until?.(prism)) ticks = 0; return seen; };
     window.go = (what) => { window.since = prism.time; window.from = prism.round; until = when[what]; ticks = 1e9; };
     window.still = () => ticks <= 0;
@@ -2937,13 +2937,13 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('prism') && (!
   for (let round = 0; round < 3; round++) {
     s = await state(); assert.equal(s.round, round); assert.equal(s.far, [50, 100, 200][round]);
     for (const { crystal, turn } of s.way) for (let n = 0; n < 4; n++) { q = await state(); if (q.phase !== 'turn' || (((q.crystals[crystal].turn - turn) % 4) + 4) % 4 === 0) break; await tap(q.crystals[crystal].x, q.crystals[crystal].y); await go('still'); }
-    await go('fire'); s = await state(); assert.equal(s.aligned, round + 1); assert.match(s.hint, /arrow/); await shot(`fire${round + 1}`); if (round < 2) await go('next');
+    await go('fire'); s = await state(); assert.equal(s.aligned, round + 1); assert.match(s.hint, /arrow/); await shot(`fire${round + 1}`); if (round < 2) { await go('next'); if (sentry) assert.match((await state()).hint, /barrel has moved/); }
   }
   await go('called'); await shot('away'); await go('told'); await page.waitForSelector('.aligning .verdict', { timeout: 60000 }); await shot('end');
   const verdict = await page.locator('.aligning .verdict').innerText(); await page.evaluate(() => window.go('gone'));
   await page.locator('.last-run').waitFor({ timeout: 60000 }); const said = await page.locator('.last-run').innerText();
   assert.match(said, /3 of 3 straight, \d+ turns/); assert.deepEqual(page.errors, []);
-  console.log(`ok  lasercannon ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  console.log(`ok  ${job} ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3m7. The long range: real thumbs aim, fire, see the hole, turn both wheels until the cross is on it, and aim again. The Apex is wound up first, with a circle around the button.
