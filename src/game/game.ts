@@ -310,12 +310,12 @@ export class Game {
   /** Seconds until the computer works again after a wrong pick. */
   errorLeft = 0;
   activeId = 0;
-  /** Seconds that nobody has called for since the last delivery, or null while somebody is waiting for an answer. It only counts once the pod is down. */
+  /** Seconds that nobody has called for since the last delivery, or null while somebody is waiting for an answer. */
   rest: number | null = null;
   /** Whether there are such breathers. The page switches them on. */
   breathers = false;
   /** Asked while nobody calls: `away` is not in your seat yet, so it does not count, and `busy` is not ready for the next call. */
-  seat: (rest: number) => 'away' | 'busy' | 'ready' = () => 'ready';
+  seat: () => 'away' | 'busy' | 'ready' = () => 'ready';
   seconds = 0;
   lastPick: Pick | null = null;
   /** The one stratagem that is played here, when it comes from the Codes screen. */
@@ -450,8 +450,7 @@ export class Game {
 
   /** One tick of the breather after a delivery. */
   private breathe(rest: number): void {
-    if (this.drops.length) return;
-    const at = this.seat(rest);
+    const at = this.seat();
     if (at === 'away') return;
     this.rest = rest + SHARED.tickSeconds;
     if (this.rest < SHARED.breatherSeconds || at === 'busy') return;
@@ -1124,7 +1123,8 @@ export class Game {
     const { waiting } = this;
     if (!waiting) return;
     this.waiting = null;
-    this.drops = [...this.drops, { ...waiting, launchedAt: this.seconds, landsAt: this.seconds + byId.get(waiting.stratagemId)!.fallTime }];
+    const fall = byId.get(waiting.stratagemId)!.fallTime;
+    this.drops = [...this.drops, { ...waiting, launchedAt: this.seconds, landsAt: this.seconds + (this.breathers ? Math.min(fall, SHARED.hurrySeconds) : fall) }];
   }
 
   private stepLoad(load: LoadRun | CartRun): void {
