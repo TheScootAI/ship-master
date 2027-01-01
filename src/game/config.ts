@@ -698,9 +698,9 @@ export const BULLETS: typeof FEED = {
  * front of a pin instead of running into it.
  */
 export const SEW: Record<DifficultyId, { seconds: number; speed: number; weave: number; pins: number; waits: boolean }> = {
-  recruit: { seconds: Infinity, speed: 0.2, weave: 0.052, pins: 3, waits: true },
-  standard: { seconds: 52, speed: 0.235, weave: 0.057, pins: 4, waits: false },
-  veteran: { seconds: 43, speed: 0.29, weave: 0.062, pins: 6, waits: false },
+  recruit: { seconds: Infinity, speed: 0.16, weave: 0.052, pins: 3, waits: true },
+  standard: { seconds: 59, speed: 0.22, weave: 0.057, pins: 4, waits: false },
+  veteran: { seconds: 50, speed: 0.27, weave: 0.062, pins: 6, waits: false },
 };
 
 /**

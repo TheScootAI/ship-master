@@ -191,8 +191,6 @@ export class SewingRoom {
     }
   }
   toPage(x: number, y: number, z: number): Point { const v = new T.Vector3(x, y, z).project(this.camera); return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h }; }
-  /** How many page pixels a meter of cloth is at the needle. */
-  get scale(): number { return this.size.w / 2 / WIDE; }
   /** Where the head of a pin is on the page. */
   spot(run: SewRun, p: Pin): Point & { flat: boolean } { const q = run.spot(p.seam, p.at, run.way(p.at, p.seam) + 0.055 * p.side), s = this.cloth.spot(q.x, q.y); return { ...this.toPage(s.x, TABLE.top + 0.02, s.z), flat: s.flat }; }
   /** The pin under a finger. */
@@ -257,9 +255,9 @@ export class SewingRoom {
     if (turn > 0.5) p.hail(smooth(0.05, 0.35, t - run.salutedAt));
     else if (run.phase === 'done') { p.attend(s, 0, 0); face.set(good ? 0.6 : 0.3, good ? -0.8 : 0.8); }
     else {
-      const v = run.v / run.rules.speed; p.man(0, -run.at * 2, s); p.easy(); p.head.rotation.x += 0.02 + 0.03 * Math.sin(s * 1.9); p.head.rotation.z = 0.05 * Math.sin(s * 1.1); p.body.updateMatrixWorld(true);
-      const swap = run.phase === 'swap' ? Math.sin(Math.min(1, (t - run.swapAt) / SWAP) * Math.PI) : 0, twist = run.phase === 'sew' && run.turning < 1 ? Math.sin(run.turning * Math.PI) : 0, hurt = run.broken ? 1 - Math.min(1, (t - run.snapAt) / 1.1) : 0, j = still ? 0 : 0.003 * v * Math.sin(t * 60);
-      for (const i of [0, 1]) p.touch(i, this.p.set((i ? -1 : 1) * (i ? 0.3 : 0.33) + run.at * 0.6, TABLE.top + 0.045 + 0.16 * swap + 0.02 * twist + 0.13 * hurt + j, -0.4 + 0.03 * Math.sin(t * 2.2 + i * 2) * v - 0.06 * hurt + (i ? -0.1 : 0.14) * twist).clone());
+      const v = run.v / run.rules.speed; p.man(0, -run.off * 2, s); p.easy(); p.head.rotation.x += 0.02 + 0.03 * Math.sin(s * 1.9); p.head.rotation.z = 0.05 * Math.sin(s * 1.1); p.body.updateMatrixWorld(true);
+      const swap = run.phase === 'swap' ? Math.sin(Math.min(1, (t - run.swapAt) / SWAP) * Math.PI) : 0, twist = Math.max(-1, Math.min(1, run.spin / 2.5)), hurt = run.broken ? 1 - Math.min(1, (t - run.snapAt) / 1.1) : 0, j = still ? 0 : 0.003 * v * Math.sin(t * 60);
+      for (const i of [0, 1]) p.touch(i, this.p.set((i ? -1 : 1) * (i ? 0.3 : 0.33) + 0.07 * twist, TABLE.top + 0.045 + 0.16 * swap + 0.02 * Math.abs(twist) + 0.13 * hurt + j, -0.4 + 0.03 * Math.sin(t * 2.2 + i * 2) * v - 0.06 * hurt + (i ? -0.08 : 0.08) * twist).clone());
       face.set(hurt > 0.2 ? 0.9 : 0.05 + 0.12 * v, hurt > 0.2 ? 1 : Math.abs(run.off) > 0.03 ? 0.8 : -0.3); face.look(-run.off * 2, -0.35);
     }
     this.guests.forEach((g, i) => { if (up > 0.8) g.person.hail(smooth(0.12 + i * 0.12, 0.42 + i * 0.12, t - run.salutedAt)); else g.person.stand(); });
