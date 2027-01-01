@@ -11,6 +11,8 @@ import { follow } from './touches';
 const SHORT = 0.85;
 /** Over a circle the same move of the thumb goes only this much of the way. */
 const CALM = 0.36;
+/** How much of the Pelican's usual roar is heard here. It goes on for a minute and a half, under all the talk. */
+const ENGINES = 0.3;
 /** What to do right now, in a few words, and whether it is bad news. There is only ever one thing. */
 function job(run: FerryRun, flown: boolean): [string, boolean] {
   const { phase, leg, time: t, q } = run;
@@ -48,7 +50,7 @@ export function FerryView({ game, room, paused, onPause }: Props) {
       const { game: g, paused: p } = live.current, run = g.ferry;
       if (run !== was) { was = run; if (run) flown.current = 0; else finger.current = null; }
       const down = run?.phase === 'land' ? run.q : 0;
-      if (run || loud) { loud = !!run; pelican(!!run && !p && run.phase !== 'board', run ? (run.phase === 'shut' ? 0.3 + run.q * 0.4 : run.phase === 'fly' ? 0.8 + Math.hypot(run.vx, run.vy) / 22 : 0.5) : 0, 0); }
+      if (run || loud) { loud = !!run; pelican(!!run && !p && run.phase !== 'board', run ? (run.phase === 'shut' ? 0.3 + run.q * 0.4 : run.phase === 'fly' ? 0.8 + Math.hypot(run.vx, run.vy) / 22 : 0.5) : 0, 0, ENGINES); }
       shown = Math.max(0, Math.min(1, shown + dt * (run && (still || run.time > 0.3) ? 4 : -6)));
       el.style.opacity = String(shown); el.style.visibility = shown > 0 ? 'visible' : 'hidden';
       if (!run || shown === 0) return;

@@ -233,8 +233,8 @@ export function jet(on: boolean, push: number): void {
 
 let hovering: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode; beat: OscillatorNode; whine: OscillatorNode; pan: GainNode } | null = null;
 
-/** The Pelican's two big engines: a deep roar with a throb in it. `push` is how hard they work, 0 to 1, and `leaving` how many seconds ago it flew off. */
-export function pelican(on: boolean, push: number, leaving: number): void {
+/** The Pelican's two big engines: a deep roar with a throb in it. `push` is how hard they work, 0 to 1, `leaving` how many seconds ago it flew off, and `loud` how much of its usual volume it gets. */
+export function pelican(on: boolean, push: number, leaving: number, loud = 1): void {
   if (!ctx || (!on && !hovering)) return;
   if (!hovering || hovering.ctx !== ctx) {
     const level = ctx.createGain(), filter = ctx.createBiquadFilter(), src = ctx.createBufferSource(), beat = ctx.createOscillator(), depth = ctx.createGain(), pan = ctx.createGain(), whine = ctx.createOscillator(), thin = ctx.createGain();
@@ -250,7 +250,7 @@ export function pelican(on: boolean, push: number, leaving: number): void {
     hovering = { ctx, level, filter, beat, whine, pan };
   }
   const t = ctx.currentTime, away = Math.max(0, 1 - Math.max(0, leaving - 0.6) / 2);
-  hovering.level.gain.setTargetAtTime(on && !muted ? (0.17 + push * 0.07) * away : 0, t, 0.2);
+  hovering.level.gain.setTargetAtTime(on && !muted ? (0.17 + push * 0.07) * away * loud : 0, t, 0.2);
   hovering.filter.frequency.setTargetAtTime(420 + push * 700 - leaving * 90, t, 0.15);
   hovering.whine.frequency.setTargetAtTime(330 + push * 170 - leaving * 30, t, 0.25);
   hovering.beat.frequency.setTargetAtTime(15 + push * 8, t, 0.2);
@@ -987,8 +987,8 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'ferry-full': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.22, 'triangle', 0.13)); return rush(200, 60, 0.35, 0.3, 0.4);
     case 'ferry-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'ferry-shut': case 'ramp-again': rush(700, 260, 0, 0.8, 0.22); tone(74, 110, 0, 0.75, 'sawtooth', 0.09); return clang(150, 0.78, 0.2);
-    case 'ferry-off': rush(160, 3200, 0, 1.6, 0.7); return tone(44, 130, 0, 1.5, 'sawtooth', 0.16);
-    case 'ferry-leg': rush(240, 2800, 0, 1, 0.5); return tone(52, 104, 0, 0.9, 'sawtooth', 0.12);
+    case 'ferry-off': rush(160, 3200, 0, 1.6, 0.35); return tone(44, 130, 0, 1.5, 'sawtooth', 0.08);
+    case 'ferry-leg': rush(240, 2800, 0, 1, 0.22); return tone(52, 104, 0, 0.9, 'sawtooth', 0.05);
     case 'flak-lock': return [0, 0.11].forEach((t) => tone(1180, 1180, t, 0.055, 'square', 0.055));
     case 'flak-burst': rush(5200, 150, 0, 0.26, 0.5); tone(120, 38, 0, 0.22, 'square', 0.24); return rush(2600, 260, 0.2, 0.3, 0.24);
     case 'rock-past': return rush(420, 2600, 0, 0.16, 0.3), rush(2600, 180, 0.14, 0.34, 0.42); // the air between the wing and the stone
@@ -1002,7 +1002,7 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'ferry-down': rush(1400, 60, 0, 1, 0.65); return tone(88, 30, 0.04, 0.4, 'square', 0.3);
     case 'samples-in': clang(420, 0, 0.12); return [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, f, 0.05 + i * 0.07, 0.35, 'sine', 0.12)); // what they came for
     case 'ramp-shuts': clang(120, 0, 0.32); return rush(900, 60, 0, 0.3, 0.6);
-    case 'ferry-home': rush(160, 3200, 0.8, 1.6, 0.7); return tone(44, 130, 0.8, 1.5, 'sawtooth', 0.16);
+    case 'ferry-home': rush(160, 3200, 0.8, 1.6, 0.35); return tone(44, 130, 0.8, 1.5, 'sawtooth', 0.08);
     case 'ferry-told': return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'peak-hit': rush(2200, 50, 0, 1.1, 0.85); tone(95, 28, 0, 0.7, 'square', 0.32); [0.12, 0.3, 0.41, 0.56].forEach((t, i) => tone(640 - i * 90, 400, t, 0.06, 'square', 0.08)); return; // rock, then crockery
 case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.07, 0.16, 'triangle', 0.16)); // the mission moves up
