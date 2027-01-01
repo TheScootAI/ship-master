@@ -1,7 +1,7 @@
 import { SEW, SHARED, UNTIMED, type DifficultyId } from './config';
 import { Rng } from './rng';
 
-export type SewEvent = 'sew-stitch' | 'sew-wild' | 'sew-pin' | 'sew-pinned' | 'sew-snap' | 'sew-needle' | 'sew-turn' | 'seam-done' | 'seam-clean' | 'patch-on' | 'sew-last' | 'sew-late' | 'flag-up' | 'flag-ready' | 'flag-salute' | 'sew-told' | 'flag-away';
+export type SewEvent = 'sew-stitch' | 'sew-wild' | 'sew-pin' | 'sew-pinned' | 'sew-snap' | 'sew-needle' | 'seam-done' | 'seam-clean' | 'patch-on' | 'sew-last' | 'sew-late' | 'flag-up' | 'flag-ready' | 'flag-salute' | 'sew-told' | 'flag-away';
 
 /** The flag lies in meters: x from the pole outward, y up along the pole with zero in the middle. */
 export const FLAG = { long: 2.4, high: 1.42 };
@@ -14,11 +14,7 @@ export type Piece = (typeof PIECES)[number];
 export const ZOOM = [1, 3, 1, 1] as const;
 /** Which way it goes is in radians. */
 export interface Spot { x: number; y: number; a: number }
-/**
- * One straight run of the cloth through the machine. A round piece takes a few of them, and in between the needle stays down and the cloth is
- * turned around it, as with a real one. During a run nothing but the hand on the cloth moves it sideways. `from` and `long` are meters under the
- * needle, and `line` says how far to the left of straight ahead the shape is.
- */
+/** The shape of a piece is described from corner to corner. `from` and `long` are meters under the needle, and `line` says how far to the left of straight ahead the shape is. */
 interface Pass extends Spot { from: number; long: number; line: (s: number) => number }
 const around = (a: number) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 
@@ -47,23 +43,28 @@ export interface Stitch { x: number; y: number; a: number; off: number; seam: nu
 export interface SewResult { diver: string; pieces: number; total: number; /** 0 to 1, over what is sewn. */ straight: number; each: number[]; snapped: number; score: number }
 
 export const STITCH = 0.023;
+/** There is no more thread than this. */
+export const STITCHES = 700;
 /** As good as on the line, and nowhere near it. */
-export const NEAT = 0.015, WILD = 0.06;
+export const NEAT = 0.02, WILD = 0.075;
 const EDGE = 0.012; // meters
-const MOST = 0.2; // the cloth goes no further to either side than this
-/** Seconds it takes to turn the cloth at a corner. */
-export const TURN = 0.45;
+/** Seconds the machine runs on after the finger is off, so there is time to grab the cloth again. */
+export const GRAB = 0.3;
+/** Radians a second at which the machine goes half as fast: it slows down by itself in a tight turn. */
+const CAREFUL = 1.8;
+/** How much slower it runs on the star, with all of its corners. */
+const SLOWER = [1, 0.7, 1, 1];
 export const OPENS = 1.6, SWAP = 1.35, SNAPPED = 1.3;
 /** Seconds: from the last stitch until the flag goes up and until you can salute, and from the salute until it is said how it went, until the flag leaves, and to the end. */
 const RAISES = 0.5, READY = 2; export const TOLD = 1.5, LEAVES = 3.8, OVER = 4.4;
 /** Whoever drew the line on the sleeve had a different day each time: how many meters one wave takes, and what it looks like, for an angle `q` and `k`, how far along the piece it is from 0 to 1. */
 const HANDS: readonly { long: number; draws: (q: number, k: number) => number }[] = [
-  { long: 1.15, draws: (q) => 1.1 * Math.sin(q) }, // one lazy bend
-  { long: 0.72, draws: (q) => 0.82 * Math.sin(q) + 0.3 * Math.sin(q * 1.63) }, // waves, no two alike
-  { long: 0.46, draws: (q) => 0.72 * Math.sin(q) }, // a nervous wiggle
-  { long: 0.8, draws: (q) => 1.1 * Math.sin(q) ** 3 }, // nearly straight, and then a detour
-  { long: 0.6, draws: (q, k) => (0.3 + 0.75 * k) * Math.sin(q) }, // worse and worse
-  { long: 1, draws: (q) => 0.95 * Math.tanh(2 * Math.sin(q)) }, // from one side to the other
+  { long: 1.25, draws: (q) => 1.1 * Math.sin(q) }, // one lazy bend
+  { long: 0.9, draws: (q) => 0.85 * Math.sin(q) + 0.2 * Math.sin(q * 1.63) }, // waves, no two alike
+  { long: 0.62, draws: (q) => 0.6 * Math.sin(q) }, // a nervous wiggle
+  { long: 1, draws: (q) => 0.95 * Math.sin(q) ** 3 }, // nearly straight, and then a detour
+  { long: 0.78, draws: (q, k) => (0.3 + 0.75 * k) * Math.sin(q) }, // worse and worse
+  { long: 1.25, draws: (q) => 0.95 * Math.tanh(1.6 * Math.sin(q)) }, // from one side to the other
 ];
 /** A piece below this hangs loose, and one above that was sewn well. */
 export const LOOSE = 0.5, CLEAN = 0.85;
@@ -71,9 +72,9 @@ export const LOOSE = 0.5, CLEAN = 0.85;
 const QUICK = 0.7;
 
 /**
- * The One True Flag comes in pieces, and somebody has to sew them together. Hold and the machine runs, faster and faster. It
- * pulls the cloth straight ahead and never sideways, but the shapes on the flag bend, so the cloth has to be moved from side to side all the time. At a corner it stops by itself, and the cloth is turned. Pins have to
- * come out before the needle gets there. In the end the flag goes up and waits for a salute.
+ * The One True Flag comes in pieces, and somebody has to sew them together. Hold and the machine runs, faster and faster, and pulls
+ * the cloth straight ahead. Nothing else moves by itself: the hand on the cloth turns it around the needle, and so steers along
+ * the line, or away from it. Pins have to come out before the needle gets there. In the end the flag goes up and waits for a salute.
  */
 export class SewRun {
   readonly kind = 'sew';
@@ -82,8 +83,12 @@ export class SewRun {
   time = 0;
   phase: 'sew' | 'swap' | 'done' = 'sew';
   seam = 0;
-  /** How far along the piece the needle is, how far to the left the hand has brought it, and how fast it goes, in meters. */
-  s = 0; at = 0; v = 0;
+  /** How far along the line of the piece the needle has come, and how fast the machine goes, in meters. */
+  s = 0; v = 0;
+  /** Where the needle is on the flag, and which way it sews. Only the hand on the cloth changes that. */
+  at: Spot;
+  /** How fast the cloth is being turned, in radians a second. */
+  spin = 0;
   pressed = false;
   /** Arrow keys that are held. */
   push = 0;
@@ -97,7 +102,7 @@ export class SewRun {
   private events: SewEvent[] = [];
   /** Who drew the line on the sleeve, and which side it goes to first, 1 is left. */
   readonly hand: number; readonly opens: number;
-  private passes: Pass[][]; private turnAt = -9; private turned: Spot = { x: 0, y: 0, a: 0 };
+  private passes: Pass[][]; private letGo = -9;
 
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string) {
     const rules = this.rules = SEW[level], rng = new Rng(seed);
@@ -120,15 +125,24 @@ export class SewRun {
     }
     this.pins.forEach((p, i) => { const q = this.pins[i - 1]; if (q?.seam === p.seam && p.at < q.at + 0.2) { p.at = Math.min(room[p.seam] - 0.1, q.at + 0.2); q.at = p.at - 0.2; } }); // time for one after the other
     for (const p of this.pins) for (const { from } of this.passes[p.seam]) if (from && Math.abs(p.at - from) < 0.08) p.at = from + 0.08; // not on a corner
+    this.at = this.begin(0);
   }
 
-  /** How far to the left of the chalk line the needle is. */
-  get off(): number { return this.at - this.way(this.s); }
+  /** A spot of the chalk line. */
+  line(seam: number, s: number): Spot { return this.spot(seam, s, this.way(s, seam)); }
+  private begin(seam: number): Spot { const p = this.line(seam, 0), q = this.line(seam, 0.02); return { x: p.x, y: p.y, a: Math.atan2(q.y - p.y, q.x - p.x) }; }
+  /** How far to the left of the chalk line the needle is, in meters under the needle. */
+  get off(): number {
+    const end = lengthOf(this.seam), s = Math.min(this.s, end - 0.01), p = this.line(this.seam, Math.max(0, s - 0.004)), q = this.line(this.seam, s + 0.004), here = this.line(this.seam, this.s), dx = this.at.x - here.x, dy = this.at.y - here.y;
+    return Math.hypot(dx, dy) * ZOOM[this.seam] * Math.sign((q.x - p.x) * dy - (q.y - p.y) * dx || 1);
+  }
+  /** How far the cloth has to be turned to head for the line `ahead` meters further on: more than 0 is to the right. */
+  aim(ahead = 0.07): number { const q = this.line(this.seam, Math.min(lengthOf(this.seam), this.s + ahead)); return Math.hypot(q.x - this.at.x, q.y - this.at.y) < 0.002 ? 0 : around(Math.atan2(q.y - this.at.y, q.x - this.at.x) - this.at.a); }
   get timed(): boolean { return this.seconds !== Infinity; }
   get secondsLeft(): number { return this.timed ? Math.max(0, Math.min(this.seconds, OPENS + this.seconds - Math.min(this.time, this.doneAt))) : Infinity; }
   get broken(): boolean { return this.time < this.snapAt + SNAPPED; }
   /** The machine can run. */
-  get open(): boolean { return this.phase === 'sew' && this.time >= OPENS && !this.broken && this.turning === 1; }
+  get open(): boolean { return this.phase === 'sew' && this.time >= OPENS && !this.broken; }
   get called(): number { return this.time - this.doneAt; }
   /** Since when the flag goes up. */
   get raised(): number { return this.time - this.doneAt - RAISES; }
@@ -155,20 +169,17 @@ export class SewRun {
   way(s: number, seam = this.seam): number { const p = this.passAt(seam, s); return p.line(Math.max(0, Math.min(p.long, s - p.from))); }
   /** A spot of the flag: `s` meters along that piece, and `left` meters beside straight ahead. */
   spot(seam: number, s: number, left = 0): Spot { const p = this.passAt(seam, s), c = Math.cos(p.a), n = Math.sin(p.a), v = Math.max(0, Math.min(p.long, s - p.from)) / ZOOM[seam], l = left / ZOOM[seam]; return { x: p.x + c * v - n * l, y: p.y + n * v + c * l, a: p.a }; }
-  /** The needle is down and the cloth is turned around it: 0 to 1. */
-  get turning(): number { return Math.min(1, Math.max(0, (this.time - this.turnAt) / TURN)); }
 
   /** Where the needle is on the flag, which way that lies, and how large. While the next piece is put down, it glides there. */
   get pose(): Spot & { zoom: number } {
-    const here = this.spot(this.seam, this.s, this.at), zoom = ZOOM[this.seam], ease = (v: number) => v * v * (3 - 2 * v), mix = (p: Spot, q: Spot, k: number) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, a: p.a + around(q.a - p.a) * k });
-    if (this.phase !== 'swap') return { ...(this.turning < 1 ? mix(this.turned, here, ease(this.turning)) : here), zoom };
-    const k = ease(Math.max(0, Math.min(1, (this.time - this.swapAt - 0.25) / (SWAP - 0.45))));
-    return { ...mix(here, this.spot(this.seam + 1, 0), k), zoom: zoom + (ZOOM[this.seam + 1] - zoom) * k };
+    const { at, seam } = this, zoom = ZOOM[seam]; if (this.phase !== 'swap') return { ...at, zoom };
+    const to = this.begin(seam + 1), v = Math.max(0, Math.min(1, (this.time - this.swapAt - 0.25) / (SWAP - 0.45))), k = v * v * (3 - 2 * v);
+    return { x: at.x + (to.x - at.x) * k, y: at.y + (to.y - at.y) * k, a: at.a + around(to.a - at.a) * k, zoom: zoom + (ZOOM[seam + 1] - zoom) * k };
   }
 
-  /** The cloth goes this far to the right, in meters, so the needle ends up further left on it. */
-  slide(by: number): void { if (this.phase === 'sew' && this.time >= OPENS - 0.2 && this.turning === 1) this.owed += by; }
-  hold(on: boolean): void { this.pressed = on; }
+  /** The cloth is turned around the needle, by this many radians: what lies ahead of it goes to the right. */
+  slide(by: number): void { if (this.phase === 'sew' && this.time >= OPENS - 0.2) this.owed += by; }
+  hold(on: boolean): void { if (this.pressed && !on) this.letGo = this.time; this.pressed = on; }
   /** Takes a pin out, if it is still in. */
   pull(p: Pin | undefined): boolean {
     if (!p || p.outAt < Infinity || p.hitAt < Infinity || p.seam !== this.seam || this.phase !== 'sew') return false;
@@ -184,7 +195,7 @@ export class SewRun {
     if (this.phase === 'sew') this.sew(dt);
     else if (this.phase === 'swap') {
       if (passed(this.swapAt + SWAP - 0.35)) this.events.push('patch-on');
-      if (t >= this.swapAt + SWAP) { this.seam++; this.s = this.at = this.owed = this.sum = this.count = this.next = 0; this.startAt = t; this.phase = 'sew'; }
+      if (t >= this.swapAt + SWAP) { this.seam++; this.at = this.begin(this.seam); this.s = this.spin = this.owed = this.sum = this.count = this.next = 0; this.startAt = t; this.phase = 'sew'; }
     }
     if (this.doneAt === Infinity && passed(OPENS + this.seconds - 5)) this.events.push('sew-last');
     if (this.doneAt === Infinity && passed(OPENS + this.seconds)) { this.late = true; this.v = 0; this.finish(); this.events.push('sew-late'); }
@@ -198,41 +209,39 @@ export class SewRun {
   }
 
   private sew(dt: number): void {
-    const { rules, time: t } = this, runs = this.pressed && this.open;
-    if (this.push) this.slide(this.push * dt * 0.32);
-    // It starts at once, and gets faster for as long as it is held. Letting go brakes.
-    if (this.turning < 1) { this.v = this.owed = 0; return; }
+    const { rules, time: t, at, seam } = this, zoom = ZOOM[seam], runs = (this.pressed || t < this.letGo + GRAB) && this.open;
+    if (this.push) this.slide(this.push * dt * 2);
+    const turn = this.owed * Math.min(1, dt * 26); this.owed -= turn; at.a += turn; this.spin += (turn / dt - this.spin) * Math.min(1, dt * 14);
+    // It starts at once, and gets faster for as long as it is held. Letting go brakes, and so does a tight turn.
     this.heldFor = runs ? this.heldFor + dt : 0;
-    const want = runs ? rules.speed * (0.72 + 0.28 * Math.min(1, this.heldFor / 2.5)) : 0;
-    this.v += (want - this.v) * Math.min(1, dt * (runs ? 6 : 14)); if (!runs && this.v < 0.004) this.v = 0;
-    const move = this.owed * Math.min(1, dt * 26); this.owed -= move; this.at += move; // the only thing that moves it sideways
-    const gone = this.v * dt;
+    const want = runs ? (rules.speed * SLOWER[seam] * (0.72 + 0.28 * Math.min(1, this.heldFor / 2.5))) / (1 + (this.spin / CAREFUL) ** 2) : 0;
+    this.v += (want - this.v) * Math.min(1, dt * (want > this.v ? 6 : 14)); if (!runs && this.v < 0.004) this.v = 0;
     // The needle never leaves the cloth: there is not much of it beside the sleeve and the stars.
-    const out = (v: number) => { const { x, y } = this.spot(this.seam, this.s, v); return Math.max(EDGE - x, Math.abs(y) - FLAG.high / 2 + EDGE) * ZOOM[this.seam]; }, over = out(this.at);
-    if (over > 0 && over > out(0)) this.at -= Math.sign(this.at) * Math.min(Math.abs(this.at), over);
-    this.at = Math.max(-MOST, Math.min(MOST, this.at));
-    const { from, long } = this.passAt(this.seam, this.s), end = from + long;
-    this.s += gone;
+    const gone = this.v * dt, was = this.s, { x, y } = at, high = FLAG.high / 2 - EDGE;
+    at.x = Math.max(EDGE, Math.min(FLAG.long - EDGE, x + (Math.cos(at.a) * gone) / zoom)); at.y = Math.max(-high, Math.min(high, y + (Math.sin(at.a) * gone) / zoom));
+    if (gone) this.follow();
     const pin = this.nextPin;
     if (pin && this.s > pin.at - 0.012) {
-      if (rules.waits) { this.s = Math.min(this.s, pin.at - 0.012); if (this.v > 0.01) this.events.push('sew-pinned'); this.v = 0; this.heldFor = 0; return; }
+      if (rules.waits) { this.s = Math.max(was, Math.min(this.s, pin.at - 0.012)); at.x = x; at.y = y; if (this.v > 0.01) this.events.push('sew-pinned'); this.v = 0; this.heldFor = 0; return; }
       pin.hitAt = this.snapAt = t; this.snapped++; this.v = 0; this.events.push('sew-snap'); return;
     }
-    while (this.s >= this.next && gone > 0) {
-      const { x, y, a } = this.spot(this.seam, Math.min(this.next, end - 1e-6), this.at), last = this.stitches.at(-1);
-      this.stitches.push({ x, y, a: last?.seam === this.seam ? Math.atan2(y - last.y, x - last.x) : a, off: this.off, seam: this.seam });
+    this.next -= Math.hypot(at.x - x, at.y - y) * zoom; // nothing at the edge, where it gets no further
+    if (this.next <= 0 && gone > 0 && this.stitches.length < STITCHES) {
+      const last = this.stitches.at(-1);
+      this.stitches.push({ x: at.x, y: at.y, a: last?.seam === seam ? Math.atan2(at.y - last.y, at.x - last.x) : at.a, off: this.off, seam });
       this.sum += worth(this.off); this.count++; this.next += STITCH; this.events.push('sew-stitch');
     }
-    const wild = Math.abs(this.off) > 0.045; if (wild && !this.wild) this.events.push('sew-wild'); this.wild = wild || (this.wild && Math.abs(this.off) > NEAT);
-    if (this.s >= end && end < lengthOf(this.seam) - 1e-6) { // a corner: the needle stays where it is in the cloth
-      this.turned = this.spot(this.seam, end - 1e-6, this.at); this.s = end; this.turnAt = t; this.v = 0; this.events.push('sew-turn');
-      const q = this.spot(this.seam, end), z = ZOOM[this.seam]; this.at = ((this.turned.y - q.y) * Math.cos(q.a) - (this.turned.x - q.x) * Math.sin(q.a)) * z; return;
-    }
-    if (this.s < lengthOf(this.seam)) return;
+    const wild = Math.abs(this.off) > 0.055; if (wild && !this.wild) this.events.push('sew-wild'); this.wild = wild || (this.wild && Math.abs(this.off) > NEAT);
+    if (this.s < lengthOf(this.seam) - 0.004) return;
     this.s = lengthOf(this.seam); this.v = 0; this.heldFor = 0; this.owed = 0;
     const good = this.sum / Math.max(1, this.count); this.each.push(good);
     this.events.push('seam-done'); if (good >= CLEAN) this.events.push('seam-clean');
     if (this.each.length === PIECES.length) this.finish(); else { this.phase = 'swap'; this.swapAt = t; }
+  }
+  /** Finds the nearest spot of the line, a bit further on at most, so nobody gets past a corner without going there. */
+  private follow(): void {
+    const { at, seam } = this, end = lengthOf(seam), far = (s: number) => { const p = this.line(seam, s); return Math.hypot(p.x - at.x, p.y - at.y); };
+    let best = far(this.s); for (let s = this.s + 0.003, to = this.s + 0.03; s <= to && this.s < end; s += 0.003) { const d = far(Math.min(end, s)); if (d < best) { best = d; this.s = Math.min(end, s); } }
   }
   private finish(): void { this.phase = 'done'; this.doneAt = this.time; this.pressed = false; }
 }
