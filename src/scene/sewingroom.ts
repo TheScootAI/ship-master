@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { abs, mix, smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import type { Point } from '../game/parts';
-import { CLEAN, LEAVES, OPENS, SNAPPED, STITCH, SWAP, spotOn, type Pin, type SewRun } from '../game/sew';
+import { CLEAN, LEAVES, OPENS, SNAPPED, STITCH, SWAP, type Pin, type SewRun } from '../game/sew';
 import { reflections } from './contact';
 import { Face, Person } from './crew';
 import { drum, rod } from './emplacement';
@@ -20,7 +20,7 @@ const PITCH = 0.92, FAR = 5.2, WIDE = 0.47; // how steeply it looks down, from h
 const SHOW = { x: 0, y: 1.98, z: -1.5, far: 9.5, pitch: 0.06, half: 1.36, tall: 4.1 };
 const LEAN = 0.72, UP = { x: Math.sin(LEAN), y: Math.cos(LEAN) }; // the machine leans away, so that you can see what comes
 const CUSHION = new T.Vector3(0.345, 1.39, 0.12), WALL = -3.3, SIDE = 2.5;
-const THREADS = [0xf0b428, 0xf4f1e6, 0xf4f1e6, 0x24508f], HEADS = [0xff3b2a, 0xffe14a, 0xff7ac0, 0x5fe0ff];
+const THREADS = [0xf0b428, 0x24508f, 0xf4f1e6, 0x24508f], HEADS = [0xff3b2a, 0xffe14a, 0xff7ac0, 0x5fe0ff];
 const STEEL = { hex: 0xb8c0c3, rough: 0.25, metal: 0.9 }, DARK = { hex: 0x22282b, rough: 0.55, metal: 0.4 }, ENAMEL = { hex: 0xc9c3ae, rough: 0.32, metal: 0.1 }, GOLD = { hex: 0xb98a2c, rough: 0.35, metal: 0.8 };
 
 interface One { person: Person; face: Face }
@@ -194,7 +194,7 @@ export class SewingRoom {
   /** How many page pixels a meter of cloth is at the needle. */
   get scale(): number { return this.size.w / 2 / WIDE; }
   /** Where the head of a pin is on the page. */
-  spot(run: SewRun, p: Pin): Point & { flat: boolean } { const q = spotOn(p.seam, p.at, run.way(p.at, p.seam) + 0.055 * p.side), s = this.cloth.spot(q.x, q.y); return { ...this.toPage(s.x, TABLE.top + 0.02, s.z), flat: s.flat }; }
+  spot(run: SewRun, p: Pin): Point & { flat: boolean } { const q = run.spot(p.seam, p.at, run.way(p.at, p.seam) + 0.055 * p.side), s = this.cloth.spot(q.x, q.y); return { ...this.toPage(s.x, TABLE.top + 0.02, s.z), flat: s.flat }; }
   /** The pin under a finger. */
   pick(run: SewRun, x: number, y: number): Pin | undefined {
     let best: Pin | undefined, least = 36;
@@ -235,7 +235,7 @@ export class SewingRoom {
   private posePins(run: SewRun, t: number): void {
     const { shafts, heads, m, q, p, s, c, cloth } = this, side = new T.Vector3(), rise = new T.Vector3(), way = new T.Vector3(), basis = new T.Matrix4(); let n = 0; this.beat.value = 0;
     run.pins.forEach((pin, i) => {
-      const on = run.way(pin.at, pin.seam), seam = spotOn(pin.seam, pin.at, on), top = spotOn(pin.seam, pin.at, on + 0.055 * pin.side), here = cloth.spot(seam.x, seam.y), head = cloth.spot(top.x, top.y), out = t - pin.outAt, comes = pin.seam === run.seam || pin.outAt < Infinity ? 1 : run.phase === 'swap' && pin.seam === run.seam + 1 && t > run.swapAt + SWAP - 0.36 ? 1 : 0;
+      const on = run.way(pin.at, pin.seam), seam = run.spot(pin.seam, pin.at, on), top = run.spot(pin.seam, pin.at, on + 0.055 * pin.side), here = cloth.spot(seam.x, seam.y), head = cloth.spot(top.x, top.y), out = t - pin.outAt, comes = pin.seam === run.seam || pin.outAt < Infinity ? 1 : run.phase === 'swap' && pin.seam === run.seam + 1 && t > run.swapAt + SWAP - 0.36 ? 1 : 0;
       if (!comes || pin.hitAt < Infinity || (run.phase === 'done' && pin.outAt === Infinity) || (pin.outAt === Infinity && !(here.flat && head.flat))) return;
       side.set(head.x - here.x, 0, head.z - here.z).normalize(); p.set(here.x, TABLE.top + 0.013, here.z); side.y = 0.12; side.normalize();
       if (out >= 0) { // up and away, and into the cushion
@@ -258,8 +258,8 @@ export class SewingRoom {
     else if (run.phase === 'done') { p.attend(s, 0, 0); face.set(good ? 0.6 : 0.3, good ? -0.8 : 0.8); }
     else {
       const v = run.v / run.rules.speed; p.man(0, -run.at * 2, s); p.easy(); p.head.rotation.x += 0.02 + 0.03 * Math.sin(s * 1.9); p.head.rotation.z = 0.05 * Math.sin(s * 1.1); p.body.updateMatrixWorld(true);
-      const swap = run.phase === 'swap' ? Math.sin(Math.min(1, (t - run.swapAt) / SWAP) * Math.PI) : 0, hurt = run.broken ? 1 - Math.min(1, (t - run.snapAt) / 1.1) : 0, j = still ? 0 : 0.003 * v * Math.sin(t * 60);
-      for (const i of [0, 1]) p.touch(i, this.p.set((i ? -1 : 1) * (i ? 0.3 : 0.33) + run.at * 0.6, TABLE.top + 0.045 + 0.16 * swap + 0.13 * hurt + j, -0.4 + 0.03 * Math.sin(t * 2.2 + i * 2) * v - 0.06 * hurt).clone());
+      const swap = run.phase === 'swap' ? Math.sin(Math.min(1, (t - run.swapAt) / SWAP) * Math.PI) : 0, twist = run.phase === 'sew' && run.turning < 1 ? Math.sin(run.turning * Math.PI) : 0, hurt = run.broken ? 1 - Math.min(1, (t - run.snapAt) / 1.1) : 0, j = still ? 0 : 0.003 * v * Math.sin(t * 60);
+      for (const i of [0, 1]) p.touch(i, this.p.set((i ? -1 : 1) * (i ? 0.3 : 0.33) + run.at * 0.6, TABLE.top + 0.045 + 0.16 * swap + 0.02 * twist + 0.13 * hurt + j, -0.4 + 0.03 * Math.sin(t * 2.2 + i * 2) * v - 0.06 * hurt + (i ? -0.1 : 0.14) * twist).clone());
       face.set(hurt > 0.2 ? 0.9 : 0.05 + 0.12 * v, hurt > 0.2 ? 1 : Math.abs(run.off) > 0.03 ? 0.8 : -0.3); face.look(-run.off * 2, -0.35);
     }
     this.guests.forEach((g, i) => { if (up > 0.8) g.person.hail(smooth(0.12 + i * 0.12, 0.42 + i * 0.12, t - run.salutedAt)); else g.person.stand(); });

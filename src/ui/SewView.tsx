@@ -6,7 +6,7 @@ import { showClock } from './clock';
 import { tallyOf } from './sew';
 import { follow } from './touches';
 
-const NEXT = ['', 'Now the stars!', 'Now the laurels!', 'Last one: the globe!'];
+const NEXT = ['', 'Now around the big star!', 'Now between the yellow lines!', 'Last one: around the globe!'];
 /** What to do about it, in a word or two, and whether it is bad news. */
 function advice(run: SewRun): [string, boolean] {
   const { time: t, nextPin: pin, s } = run;
@@ -14,6 +14,7 @@ function advice(run: SewRun): [string, boolean] {
   if (run.phase === 'swap') return [NEXT[run.seam + 1], false];
   if (run.phase === 'done' || t < OPENS - 0.6) return ['', false];
   if (run.broken) return ['You sewed over a pin!', true];
+  if (run.turning < 1) return ['And turn!', false];
   if (pin && pin.at - s < 0.2) return ['Tap the pin!', pin.at - s < 0.1];
   if (Math.abs(run.off) > WILD * 0.7) return [run.off > 0 ? 'Slide left!' : 'Slide right!', true];
   if (!run.pressed) return [run.stitches.length < 12 ? 'Hold to sew.' : 'Keep holding!', false];
