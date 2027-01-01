@@ -21,38 +21,67 @@ interface Props {
 }
 
 /** px per ms above which a touch is stopping a spinning rack, not picking a tile. */
-const SPINNING = 0.35;
+const SPINNING = 0.15;
+/** ms without movement before the rack counts as stopped. */
+const STOPPED = 120;
 
-/** A native sideways scroller. The middle tile is the one that fires. */
+/**
+ * A native sideways scroller. The middle tile is the one that fires.
+ * Never give it `scroll-snap-type`: an iPhone then brakes every flick about five times as hard, and the far end is a long way off.
+ * So it rolls out freely, and only then comes to rest on a tile by itself (`settle`).
+ */
 export function Rack({ ref, litId, bring, kit, news, loan, stamp, onLock }: Props) {
   const owned = useMemo(() => (kit ? STRATAGEMS.filter((s) => kit.includes(s.id)) : STRATAGEMS), [kit]);
   const strip = useRef<HTMLDivElement>(null);
   const scroll = useRef({ left: 0, at: 0, speed: 0 });
+  const rest = useRef({ timer: 0, touched: false, settling: false });
   const press = useRef<{ id: string; x: number; y: number; left: number } | null>(null);
+  const picked = useRef(false); // this touch picked a tile, which already comes to the middle
   const [center, setCenter] = useState(0);
   const [reach, setReach] = useState(2);
 
   const tiles = () => [...strip.current!.querySelectorAll<HTMLElement>('.tile')];
   const goTo = (i: number, smooth = true) => {
     const s = strip.current!;
+    clearTimeout(rest.current.timer);
+    rest.current.settling = false;
     const t = tiles()[Math.max(0, Math.min(owned.length - 1, i))];
     s.scrollTo({ left: t.offsetLeft + t.offsetWidth / 2 - s.clientWidth / 2, behavior: smooth ? 'smooth' : 'instant' });
   };
-  const measure = () => {
+  /** The tile nearest to the middle. */
+  const nearest = () => {
     const s = strip.current!;
     const mid = s.scrollLeft + s.clientWidth / 2;
     const all = tiles();
     const pitch = all[1].offsetLeft - all[0].offsetLeft;
-    setCenter(Math.max(0, Math.min(all.length - 1, Math.round((mid - all[0].offsetLeft - all[0].offsetWidth / 2) / pitch))));
+    return { pitch, at: Math.max(0, Math.min(all.length - 1, Math.round((mid - all[0].offsetLeft - all[0].offsetWidth / 2) / pitch))) };
+  };
+  const measure = () => {
+    const s = strip.current!, { at, pitch } = nearest();
+    setCenter(at);
     setReach(Math.floor(s.clientWidth / 2 / pitch));
+  };
+
+  /** A tile that is being tapped must not slide away under the finger. */
+  const goStill = () => { rest.current.settling = false; strip.current!.scrollTo({ left: strip.current!.scrollLeft, behavior: 'instant' }); };
+  /** Once the rack has stopped and no finger holds it, the nearest tile comes to the middle. */
+  const settle = () => {
+    clearTimeout(rest.current.timer);
+    rest.current.timer = window.setTimeout(() => {
+      const s = strip.current;
+      if (!s || rest.current.touched) return;
+      if (s.scrollLeft !== scroll.current.left) { scroll.current.left = s.scrollLeft; settle(); return; } // it still moves: the page was only busy
+      goTo(nearest().at);
+      rest.current.settling = true;
+    }, STOPPED);
   };
 
   useEffect(() => {
     goTo(Math.min(3, Math.floor((owned.length - 1) / 2)), false);
     measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => { measure(); settle(); });
     ro.observe(strip.current!);
-    return () => ro.disconnect();
+    return () => { ro.disconnect(); clearTimeout(rest.current.timer); };
   }, [owned]);
 
   useImperativeHandle(ref, () => ({
@@ -74,12 +103,18 @@ export function Rack({ ref, litId, bring, kit, news, loan, stamp, onLock }: Prop
           const now = performance.now(), left = e.currentTarget.scrollLeft, was = scroll.current;
           scroll.current = { left, at: now, speed: Math.abs(left - was.left) / Math.max(1, now - was.at) };
           measure();
+          settle();
         }}
+        onTouchStart={() => { rest.current.touched = true; clearTimeout(rest.current.timer); }}
+        onTouchEnd={(e) => { if (!e.touches.length) { rest.current.touched = false; if (!picked.current) settle(); } }}
+        onTouchCancel={(e) => { if (!e.touches.length) { rest.current.touched = false; settle(); } }}
         // Taps are read from the pointer, because phones drop some clicks when you tap fast.
         // A drag turns into a scroll, which cancels the pointer and so never picks a tile.
         onPointerDown={(e) => {
           const { at, speed } = scroll.current;
-          const spinning = performance.now() - at < 100 && speed > SPINNING;
+          const spinning = performance.now() - at < 100 && speed > SPINNING && !rest.current.settling;
+          if (rest.current.settling) goStill();
+          picked.current = false;
           const id = (e.target as Element).closest<HTMLElement>('.tile')?.dataset.id;
           press.current = id && e.isPrimary && e.button === 0 && !spinning ? { id, x: e.clientX, y: e.clientY, left: e.currentTarget.scrollLeft } : null;
         }}
@@ -87,7 +122,7 @@ export function Rack({ ref, litId, bring, kit, news, loan, stamp, onLock }: Prop
         onPointerUp={(e) => {
           const p = press.current;
           press.current = null;
-          if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 12 && Math.abs(e.currentTarget.scrollLeft - p.left) < 8) pick(p.id);
+          if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 12 && Math.abs(e.currentTarget.scrollLeft - p.left) < 8) { picked.current = true; rest.current.touched = false; /* the stamp makes the tile anew, so its touchend may never come */ pick(p.id); }
         }}
         onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) strip.current!.scrollBy({ left: e.deltaY }); }}>
         {owned.map((s, i) => {

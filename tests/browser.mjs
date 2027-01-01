@@ -665,6 +665,20 @@ if (run('touch')) {
   const before = await page.scrolled();
   await page.drag(x + 100, y, -200, 0, 10); await wait(700);
   assert.ok((await page.scrolled()) > before + 80, 'rack drag should scroll');
+  // It rolls freely (snapping makes an iPhone brake hard), and then comes to rest on a tile.
+  const offCenter = () => page.evaluate(() => { const s = document.querySelector('.strip'), mid = s.scrollLeft + s.clientWidth / 2; return Math.min(...[...s.querySelectorAll('.tile')].map((t) => Math.abs(t.offsetLeft + t.offsetWidth / 2 - mid))); });
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.strip')).scrollSnapType), 'none');
+  await page.touch('touchStart', [[x, y]]); for (const dx of [-15, -30, -45]) { await page.touch('touchMove', [[x + dx, y]]); await wait(30); }
+  await wait(400); const held = await page.scrolled(); await wait(300);
+  assert.equal(await page.scrolled(), held, 'the rack moved by itself under a finger');
+  await page.touch('touchEnd', []); await wait(1200);
+  assert.ok((await offCenter()) < 1.5, 'the rack did not come to rest on a tile');
+  let flicks = 0; // from one end to the other
+  const end = await page.evaluate(() => { const s = document.querySelector('.strip'); s.scrollLeft = 0; return s.scrollWidth - s.clientWidth; }); await wait(300);
+  while ((await page.scrolled()) < end - 2 && flicks < 30) { flicks++; await page.drag(x + 150, y, -260, 0, 5); let was = -1; while (was !== (was = await page.scrolled())) await wait(250); }
+  assert.ok((await offCenter()) < 1.5, 'the rack did not come to rest on the last tile');
+  console.log(`    ${flicks} flicks over ${end} px of rack`);
+  assert.equal(await page.locator('.decoded').count(), 0, 'flicking picked a tile');
   // A flung rack: the touch that stops it must not pick a tile.
   await page.locator('.go, .key.up').first().waitFor();
   const wanted = await page.code();

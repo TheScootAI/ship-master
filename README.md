@@ -1,6 +1,6 @@
 # Ship Master
 
-You run the bridge console of a destroyer in orbit. Divers call from the surface in arrow codes. Pick the matching stratagem from the rack (entering the code reveals which one it is), get it ready in a mini-game of its own, and send it down.
+You run the bridge console of a destroyer in orbit. Divers call from the surface in arrow codes. Pick the matching stratagem from the rack (entering the code reveals which one it is), get it ready in a mini-game of its own, and send it down. The rack rolls freely under a flick and centers a tile once it stops; don't add `scroll-snap-type` to it, because an iPhone then brakes every flick hard (`src/ui/Rack.tsx`).
 
 All 71 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
 
