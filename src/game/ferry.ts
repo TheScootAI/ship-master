@@ -298,7 +298,7 @@ export class FerryRun {
       const { rng, time: t, rules } = this, left = rules.tough; this.bigOn = this.leg; this.met++;
       this.wave = [{ at: until + GOES, downAt: Infinity, seed: rng.next() * 6, from: t, till: until, hold: 72, way: 'row', turn: 0, x: (rng.next() - 0.5) * 8, y: 33, left, tough: left }]; this.foes.push(...this.wave); return;
     }
-    if (this.leg > this.bigOn) { until = Math.min(until, this.since + this.low + 0.3); if (until - this.time < COMES + 1.6) return; } // the sky is clear when it comes
+    if (this.leg > this.bigOn) { until = Math.min(until, this.since + this.low + 0.3); if (until - this.time < COMES + 0.9) return; } // the sky is clear when it comes
     const { rng, rules, time: t } = this, many = Math.max(1, rules.ships + (this.leg ? 1 : 0) - rng.int(2)), ways = (['row', 'ring', 'sweep'] as const).filter((w) => w !== this.lastWay), way = this.lastWay = ways[rng.int(ways.length)];
     const x = (rng.next() - 0.5) * (way === 'row' ? 12 : 22), y = 25 + rng.next() * 7, slope = (rng.next() - 0.5) * 7, hold = 44 + rng.next() * 12;
     this.wave = Array.from({ length: many }, (_, i) => {
@@ -357,8 +357,9 @@ export class FerryRun {
   /** One group after the other: the next one comes as soon as the last one is shot down or gone. And somebody shoots at where the Pelican is, so staying put never works. */
   private trouble(until: number): void {
     const { rng, rules, time: t } = this;
-    if (this.wave.length && this.wave.every((f) => f.downAt < t || t > f.till)) { this.wave = []; this.nextWave = Math.max(this.nextWave, t + rules.rest); }
-    if (!this.wave.length && t >= this.nextWave && t < until - COMES - 1.6) this.group(until);
+    const left = this.wave.filter((f) => f.downAt === Infinity && t <= f.till).length; // the last one of a group does not keep the next group waiting
+    if (this.wave.length && left <= (this.wave.length > 2 ? 1 : 0)) { this.wave = []; this.nextWave = Math.max(this.nextWave, t + rules.rest); }
+    if (!this.wave.length && t >= this.nextWave && t < until - COMES - 0.9) this.group(until);
     if (t < this.nextFlak) return;
     const by = this.gunner;
     if (!by) this.nextFlak = t + 0.3; // it is quiet until somebody is near
