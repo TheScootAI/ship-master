@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
-const ALL = 'race,bay,range,hall,workshop,silo,vat,packing,gym,den,office,stash,airshow,armory,lab,gallery,yard,rotunda,well,magazine,tunnel,lightbench,sewing,pen,pumproom,midway,ring,depot,gunbench,proving,canbench,space,frank,ferry,heat,daylight,hangar,lift';
+const ALL = 'race,bay,range,hall,workshop,silo,vat,packing,gym,den,office,stash,airshow,armory,lab,gallery,yard,rotunda,well,magazine,tunnel,lightbench,sewing,pen,pumproom,study,midway,ring,depot,gunbench,proving,canbench,space,frank,ferry,heat,daylight,hangar,lift';
 const check = process.argv.includes('--check'), places = (process.argv.slice(2).find((a) => !a.startsWith('--')) ?? ALL).split(',');
 const file = (place) => new URL(`../src/shaders/${place}.json.gz`, import.meta.url);
 

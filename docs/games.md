@@ -6,7 +6,7 @@ One section for each: how it plays, and where its rules, numbers, place and scre
 
 ### How a call goes
 
-All 74 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
+All 75 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
 
 The first call of a new player comes with a lesson: enter the code, then find the matching stratagem and tap it. Once a code is in, on every call, a message covers the arrow keys and says to tap the stratagem (`pick` in `src/ui/Pad.tsx`), so the card does not say that again. The second call adds that whoever recognizes a code can skip the arrows. A yellow card over the windows says what to do and the part of the desk it is about lights up, only while you are at the console and not over the menu, but nothing is locked, so a player who knows it all just plays and never sees the rest (`src/ui/Lesson.tsx`). A reset brings it back.
 
@@ -119,6 +119,16 @@ The Patriot Exosuit and the Gunner FRV come by Pelican, and you fly it. Steer to
 ### Machine Gun Sentry
 
 The Machine Gun Sentry (green) has to learn who to shoot first. Steel plates of bots and divers come up on the ship's firing range: tap the bots, leave the divers. Then the whole line-up comes up at once and the sentry shoots by itself, by what you taught it. Shoot a diver and it holds a grudge; let a kind of bot go and it does not know it.
+
+### Flame Sentry
+
+The A/FLAM-40 Flame Sentry (green) has to learn some manners: it gives General Brasch a light, in his study. The tip of the flame goes where the finger is (a little over it, so that the finger does not cover the cigar), and it burns for as long as the finger is down. Keep the tip on the end of the cigar until the ring around it is full. Any further and the flame is on him: after 0.28 s his hair burns, the sentry coughs for a moment, and the cigar has lost a quarter of its light. The second time all of him is black. He hardly notices.
+
+It takes three lights, and he never stands still. First the cigar is between his teeth while he talks. Then he tells the story with his hands, and it goes out at the boom. Then he taps it into his Liber-tea, and for the last one he draws on it, which pulls the flame toward him: pull the finger back. After that a crew member puts him out with foam, and the sentry lights the cigar by itself. It has learned. If the time runs out, he uses his own match. Recruit has no clock. The numbers are `CIGAR` in `src/game/config.ts`: the time, the seconds of flame each light takes, how near the flame has to be, how fast he moves and how long before he draws he shows it.
+
+- Rules: `src/game/cigar.ts`. Everything happens in one upright plane, in meters. Screen: `src/ui/CigarView.tsx`, words in `src/ui/cigar.ts`.
+- Place: `src/scene/study.ts`. `toPlane` turns a spot on the page into one in that plane. His body follows the cigar while it is between his teeth, and his right hand while it is not. The sentry is `src/scene/flamesentry.ts`, the general `src/scene/brasch.ts`.
+- Tests: `tests/cigar.test.ts` with the player in `tests/lighter.ts`, and `node tests/browser.mjs cigar 390`. Pictures: `STEER=auto|rough|wait|none node tests/look.mjs cigar <name> phone standard 3 4,7.1,14.8` (`wait` burns him), and with `AFTER=1` from the last light. The sentry alone: `flame_wiki` in `tests/craft.ts`.
 
 ### The three mortars
 
