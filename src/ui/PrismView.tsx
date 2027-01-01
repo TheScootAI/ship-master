@@ -15,6 +15,7 @@ export function advice(run: PrismRun): [string, boolean] {
   if (run.time < OPENS) return ['', false];
   if (run.time - run.burntAt('crew') < 1.6) return ['Not into the engineer!', true];
   if (end === 'rim' || end === 'wall') return ['Close! It has to go in straight', false];
+  if (run.what === 'lasersentry' && round && run.time - run.inAt[round - 1] < 6) return ['The barrel has moved!', false];
   return [run.turns || round ? 'Get the light into the barrel' : 'Tap a crystal to turn it', false];
 }
 
@@ -91,10 +92,10 @@ export function PrismView({ game, room, paused, onPause }: Props) {
   const run = kept.current = game.prism ?? kept.current; // stays up while the view fades
   const said = run?.ended ? tallyOf(run.result) : null;
   return (
-    <div className="bench aligning" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Crystals on a tray bend the light of a laser cannon. Turn them until the light goes from the bottom into the barrel at the top. The arrow keys go from crystal to crystal, and the space bar turns one." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}>
+    <div className="bench aligning" ref={root} style={{ opacity: 0, visibility: 'hidden' }} role="application" aria-label="Crystals on a tray bend the light of a laser cannon or a laser sentry. Turn them until the light goes from the bottom into the barrel at the top. The arrow keys go from crystal to crystal, and the space bar turns one." onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}>
       <div className="glass" aria-hidden="true" />
       <div className="top" ref={top}>
-        <strong>{said ? 'Cannon away' : 'Straighten the light'}</strong>
+        <strong>{said ? (run!.what === 'lasersentry' ? 'Sentry away' : 'Cannon away') : 'Straighten the light'}</strong>
         <span className="clock"><b ref={clock}>0.0</b> s</span>
         <button type="button" onClick={onPause}>Pause</button>
         <span className="time"><span ref={bar} /></span>

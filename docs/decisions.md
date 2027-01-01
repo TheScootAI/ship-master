@@ -65,6 +65,8 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 ## Laser Cannon
 
 - Dec 31, 2026: Laser Cannon: "how about another range alignment type one. Here you have to align the light through crystals (prisms) to get it to shoot straight. Like one of those mirror alignment puzzles in games to get the light to go from the source to the target." So crystals on a tray turn the light into the barrel (`src/game/prism.ts`).
+- Jan 1, 2027: Laser Cannon, after trying it: "This works. I need to play more for tweaks maybe but it is good. Record the lines", and then: "This is great".
+- Jan 1, 2027: Laser Sentry: "Us the laser cannon mini hame for the laser sentry too." So it is the same game, on the same bench. The barrel that moves and the look at the engineer are our additions.
 
 ## Spear and W.A.S.P.
 
