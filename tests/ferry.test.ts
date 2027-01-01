@@ -46,4 +46,12 @@ describe('the pick-up with troopers on board', () => {
     while (!run.over) { pilot.step(); run.step(); if (run.phase !== 'fly') continue; left = Math.min(left, run.turning); right = Math.max(right, run.turning); most = Math.max(most, Math.abs(run.aside(150))); expect(run.aside(0)).toBeCloseTo(0); }
     expect(left).toBeLessThan(-0.4); expect(right).toBeGreaterThan(0.4); expect(most).toBeGreaterThan(20);
   });
+  it('fires one heavy round at a time, and only hits what it was aimed at', () => {
+    const run = new FerryRun('standard', 4, 'Almo'), pilot = new Copilot(run); while (run.phase !== 'fly') { pilot.step(); run.step(); }
+    const foe = run.foes[0]; let shots = 0; run.hold(true);
+    for (let k = 0; k < 60; k++) { const p = run.foeAt(foe); run.steer(p.x > 0 ? -15 : 15, p.y); shots += run.step().filter((e) => e === 'gun-fires').length; }
+    expect(shots).toBe(2); expect(run.downed).toBe(0); // it fires as long as the button is held, slowly, and far off it hits nothing
+    run.hold(false); while (!run.aimed && run.time < foe.at) { const p = run.foeAt(foe); run.steer(p.x, p.y); expect(run.step()).not.toContain('gun-fires'); }
+    expect(run.aimed).toBe(foe); run.hold(true); run.hold(false); for (let k = 0; k < 50; k++) run.step(); expect(foe.downAt).toBeLessThan(Infinity);
+  });
 });
