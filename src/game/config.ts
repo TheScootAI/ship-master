@@ -619,10 +619,10 @@ export const PUMP: Record<DifficultyId, { seconds: number; rate: number; foam: [
  * is not, how lively he is (1 is once in a second and a half), how long before he draws on it you can see that coming,
  * and how fast the flame gets longer (meters a second).
  */
-export const CIGAR: Record<DifficultyId, { seconds: number; needs: number; near: number; cools: number; lively: number; warns: number; quick: number }> = {
-  recruit: { seconds: Infinity, needs: 2.2, near: 0.085, cools: 0, lively: 0.6, warns: 0.9, quick: 2.2 },
-  standard: { seconds: 22, needs: 2.8, near: 0.065, cools: 0.07, lively: 1.15, warns: 0.6, quick: 2.4 },
-  veteran: { seconds: 20, needs: 3, near: 0.055, cools: 0.12, lively: 1.5, warns: 0.45, quick: 2.6 },
+export const CIGAR: Record<DifficultyId, { seconds: number; needs: number; near: number; lively: number; warns: number; quick: number }> = {
+  recruit: { seconds: Infinity, needs: 2.2, near: 0.085, lively: 0.6, warns: 0.9, quick: 2.2 },
+  standard: { seconds: 22, needs: 2.8, near: 0.065, lively: 1.15, warns: 0.6, quick: 2.4 },
+  veteran: { seconds: 20, needs: 3, near: 0.055, lively: 1.5, warns: 0.45, quick: 2.6 },
 };
 /**
  * The strength tester: seconds in all (Recruit has no clock, and it only runs while there is something to do), how much one tap

@@ -129,7 +129,7 @@ export class Study {
     b.add({ ...WOOD, hex: 0x4a2815 }, block(0.645, 0.37, 0.6, 1.36, 0.73, 0.4, 0.01), block(0.085, 0.37, 0.12, 0.25, 0.73, 0.5, 0.01)); for (const [x, w] of [[0.14, 0.28], [0.5, 0.38], [1.01, 0.56]]) { b.add({ ...WOOD, hex: 0x66391d }, block(x, 0.38, 0.802, w, 0.58, 0.02, 0.01)); b.add(BRASS, ...[-1, 1].flatMap((s) => [block(x + s * (w / 2 - 0.03), 0.38, 0.814, 0.006, 0.52, 0.006, 0.001), block(x, 0.38 + s * 0.26, 0.814, w - 0.054, 0.006, 0.006, 0.001)])); } b.add(WOOD, block(0.645, 0.04, 0.61, 1.42, 0.08, 0.44, 0.012));
     // On it: a cup of Liber-tea, the ashtray nobody uses, orders, a box of cigars, a lamp and his name.
     b.add({ hex: 0xf2eee2, rough: 0.25, metal: 0 }, drum([[0, DESK + 0.004], [0.028, DESK + 0.004], [0.036, DESK + 0.016], [0.042, CUP.y], [0.039, CUP.y], [0.033, DESK + 0.02]], 28).translate(CUP.x, 0, 0), bare(new T.TorusGeometry(0.021, 0.0055, 8, 20).scale(0.8, 1, 1)).translate(CUP.x + 0.05, DESK + 0.045, 0), drum([[0, DESK], [0.055, DESK + 0.001], [0.068, DESK + 0.009], [0.066, DESK + 0.011], [0.03, DESK + 0.005]], 28).translate(CUP.x, 0, 0)); b.add({ hex: 0x2c5fa8, rough: 0.3, metal: 0 }, drum([[0.0405, CUP.y - 0.02], [0.0412, CUP.y - 0.02], [0.0416, CUP.y - 0.012], [0.041, CUP.y - 0.012]], 28).translate(CUP.x, 0, 0)); b.add({ hex: 0x7a3a10, rough: 0.12, metal: 0 }, drum([[0, CUP.y - 0.012], [0.039, CUP.y - 0.012]], 24).translate(CUP.x, 0, 0));
-    b.add({ hex: 0x9db4bc, rough: 0.12, metal: 0.3 }, drum([[0, DESK + 0.006], [0.04, DESK + 0.006], [0.045, DESK + 0.03], [0.055, DESK + 0.032], [0.06, DESK + 0.002], [0, DESK]], 8).translate(0.02, 0, 0.1)); b.add(PAPER, ...[0, 1, 2].map((i) => block(0, DESK + 0.006 + i * 0.003, 0, 0.21, 0.002, 0.29, 0).rotateY(0.2 - i * 0.17).translate(0.55, 0, 0.6)));
+    b.add({ hex: 0x9db4bc, rough: 0.12, metal: 0.3 }, drum([[0, DESK + 0.006], [0.04, DESK + 0.006], [0.045, DESK + 0.03], [0.055, DESK + 0.032], [0.06, DESK + 0.002], [0, DESK]], 8).translate(-0.005, 0, 0.17)); b.add(PAPER, ...[0, 1, 2].map((i) => block(0, DESK + 0.006 + i * 0.003, 0, 0.21, 0.002, 0.29, 0).rotateY(0.2 - i * 0.17).translate(0.55, 0, 0.6)));
     b.add({ ...WOOD, hex: 0x7c3c1a }, block(0.28, DESK + 0.035, 0.6, 0.24, 0.07, 0.17, 0.006)); b.add(BRASS, block(0.28, DESK + 0.05, 0.687, 0.03, 0.02, 0.006, 0.002), block(0.28, DESK + 0.071, 0.6, 0.244, 0.003, 0.174, 0.001)); b.add(BRASS, drum([[0, DESK], [0.07, DESK], [0.07, DESK + 0.012], [0.02, DESK + 0.025], [0.011, DESK + 0.05], [0.011, DESK + 0.27], [0, DESK + 0.28]], 24).translate(0.96, 0, 0.5)); b.add({ hex: 0x1d6a48, rough: 0.2, metal: 0, glow: 0.5 }, bare(new T.CylinderGeometry(0.062, 0.062, 0.24, 24, 1, false, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2)).translate(0.96, DESK + 0.25, 0.5)); b.add({ hex: 0xffe2b0, glow: 2.6 }, block(0.96, DESK + 0.246, 0.5, 0.2, 0.012, 0.07, 0.004));
     b.add(BRASS, block(0.5, 0.52, 0.826, 0.36, 0.075, 0.008, 0.003)); this.add(b);
 
@@ -188,17 +188,17 @@ export class Study {
 
   private poseGeneral(run: CigarRun, t: number, step: number, still: boolean): void {
     const { general: g } = this, { person: p, face, body, cigar } = g, s = still ? 1 : t, e = run.end, pause = run.pause, done = run.called, over = run.doneAt < Infinity, won = over && !run.late, after = Math.min(pause, won ? done : Infinity);
-    const way = new T.Vector3(Math.cos(e.dip), Math.sin(e.dip), 0), end = new T.Vector3(e.x, e.y, 0), tells = run.open || t < OPENS, story = run.round === 1, hurt = t - run.singedAt, foamed = won ? smooth(FOAM, FOAMED, done) : 0;
+    const way = new T.Vector3(Math.cos(e.dip), Math.sin(e.dip), 0), end = new T.Vector3(e.x, e.y, 0), tells = run.open || t < OPENS || run.telling, story = run.round === 1, hurt = t - run.singedAt, foamed = won ? smooth(FOAM, FOAMED, done) : 0;
     cigar.position.copy(end).addScaledVector(way, LONG); cigar.quaternion.setFromUnitVectors(AHEAD, way.clone().negate());
 
     // The body goes along with the cigar for as long as that is between his teeth.
-    const draws = run.pull, boom = run.round === 1 ? smooth(OUT - 0.35, OUT, pause) * (1 - smooth(OUT + 0.3, OUT + 0.8, pause)) : 0;
+    const draws = run.pull, boom = run.round === 2 ? smooth(OUT - 0.35, OUT, pause) * (1 - smooth(OUT + 0.3, OUT + 0.8, pause)) : 0;
     p.stand(); body.rotation.set(0, FACES, 0); body.position.copy(HOME); p.bow(-0.05 * draws + 0.06 * boom, 0.02 * Math.sin(s * 1.7)); p.head.rotation.set(0.02 - 0.06 * draws + 0.05 * boom + 0.02 * Math.sin(s * 4.1) * +tells, story && tells ? 0.1 * Math.sin(s * 1.1) : 0, 0.02 * Math.sin(s * 2.3));
     body.updateMatrixWorld(true); const m = p.head.localToWorld(TEETH.clone()), h = run.head; body.position.x += h.x + MOUTH.x - m.x; body.position.y += h.y + MOUTH.y - m.y; body.position.z -= m.z; body.updateMatrixWorld(true);
 
-    // The left hand is on the desk, and in the air when it goes boom. The right one talks, and holds the cigar when it is not in his mouth.
-    const left = new T.Vector3(0.47, 1.1 + 0.008 * Math.sin(s * 1.7), 0.2).lerp(new T.Vector3(0.82, 1.74, 0.3), boom); p.touch(0, left, 0.8);
-    const talk = tells && !story ? 1 : 0, rest = body.localToWorld(new T.Vector3(0.2 + 0.05 * talk * Math.sin(s * 2.1), 1.06 + talk * (0.05 + 0.07 * Math.sin(s * 3.3)), -0.3)), fingers = new T.Vector3(run.hand.x, run.hand.y, 0), lights = run.late ? smooth(MATCH - 0.7, MATCH - 0.15, done) * (1 - smooth(MATCH + 0.9, MATCH + 1.4, done)) : 0;
+    // The left hand is on his hip until he has something to tell, and in the air when it goes boom. The right one hangs down, or holds the cigar.
+    const left = new T.Vector3(0.47, 1.1 + 0.008 * Math.sin(s * 1.7), 0.2).lerp(new T.Vector3(0.82, 1.74, 0.3), boom); if (story && run.telling) left.lerp(new T.Vector3(0.72, 1.3 + 0.1 * Math.sin(s * 3.1), 0.36), smooth(-0.1, 0.7, Math.sin(s * 1.25))); p.touch(0, left, 0.8);
+    const rest = body.localToWorld(new T.Vector3(0.36, 0.9, -0.1)), fingers = new T.Vector3(run.hand.x, run.hand.y, 0), lights = run.late ? smooth(MATCH - 0.7, MATCH - 0.15, done) * (1 - smooth(MATCH + 0.9, MATCH + 1.4, done)) : 0;
     const wants = run.inHand || (run.round === 1 && pause > ENJOYS - 0.3) || (run.round === 2 && pause < READY - 0.05) ? 1 : 0; this.held += (wants - this.held) * (step ? 1 - Math.exp(-step * 11) : 1);
     if (this.held > 0.9) p.clasp(1, fingers, way, 0.9); else {
       const pinch = new T.Vector3(-0.04, -0.075, 0), flame = end.clone().add(new T.Vector3(-0.004, -0.03, 0.015)), at = rest.lerp(lights ? flame.add(pinch) : fingers, Math.max(lights, this.held)); p.touch(1, at, 0.9);
@@ -207,7 +207,7 @@ export class Study {
     this.match.scale.setScalar(lights > 0.05 ? 1 : 0.001);
 
     // His face: he talks, he enjoys it, and not much else gets through to him.
-    const enjoys = after < ENJOYS + 0.2 ? smooth(0, 0.2, after) * (1 - smooth(ENJOYS - 0.1, ENJOYS + 0.2, after)) : won ? smooth(LEARNED + 0.2, LEARNED + 0.5, done) * (1 - smooth(LEARNED + 1.3, LEARNED + 1.6, done)) : 0, mouth = tells && !run.gasp && hurt > 0.5 ? (story ? 0.16 + 0.36 * Math.abs(Math.sin(s * 8.3) * Math.sin(s * 2.9 + 1)) : 0.06 + 0.16 * Math.abs(Math.sin(s * 9))) : 0.02;
+    const enjoys = after < ENJOYS + 0.2 ? smooth(0, 0.2, after) * (1 - smooth(ENJOYS - 0.1, ENJOYS + 0.2, after)) : won ? smooth(LEARNED + 0.2, LEARNED + 0.5, done) * (1 - smooth(LEARNED + 1.3, LEARNED + 1.6, done)) : 0, mouth = tells && !run.gasp && hurt > 0.5 ? (run.telling ? 0.16 + 0.36 * Math.abs(Math.sin(s * 8.3) * Math.sin(s * 2.9 + 1)) : run.round === 0 && t > OPENS && t < OPENS + 2.9 ? 0.06 + 0.16 * Math.abs(Math.sin(s * 9)) : 0.02) : 0.02;
     face.set(Math.max(mouth, 0.95 * boom, hurt < 0.5 && run.singes ? 0.25 : 0), hurt < 0.5 && run.singes ? 0.6 : -0.5 + 0.3 * run.gasp - 0.3 * enjoys + 0.5 * boom, Math.max(0.85 * enjoys, 0.45 * draws, foamed * (1 - smooth(FOAMED, FOAMED + 0.5, done)))); face.look(foamed && done < TURNS + 1 ? 0.5 : -0.1, draws ? -0.35 : story ? 0.05 : -0.05);
 
     // How it glows. What is dark is as black as coal.
@@ -217,8 +217,8 @@ export class Study {
     const lips = body.localToWorld(new T.Vector3()).copy(p.head.localToWorld(TEETH.clone())); if (step && enjoys > 0.6 && Math.random() < step * 30) { const r = Math.random(); this.puffs.add(lips.x - 0.03, lips.y, 0.05, -0.5 - 0.4 * r, 0.16 * r, 0.1 + 0.08 * r, 1.1, [0.74, 0.74, 0.76, 0.3]); }
     const puff = (n: number, ink: [number, number, number, number], up = 0.3) => { for (let i = 0; i < n; i++) this.puffs.add(e.x, e.y, 0.03, (chance(i) - 0.5) * 0.7, up * (0.4 + chance(i + 3)), 0.07 + 0.09 * chance(i + 5), 0.8 + 0.4 * chance(i + 8), ink); };
     if (this.once(`lit${run.round}${over}`, after < 0.3)) { puff(6, [0.8, 0.78, 0.74, 0.35]); for (let i = 0; i < 10; i++) this.sparks.add({ x: e.x, y: e.y, z: 0.03, vx: (chance(i) - 0.6) * 1.2, vy: 0.3 + chance(i + 2), vz: 0.2, life: 0.5, size: 1 }); }
-    if (this.once('boom', run.round === 1 && pause > OUT && pause < 9)) { puff(9, [0.55, 0.54, 0.53, 0.45], 0.5); for (let i = 0; i < 16; i++) this.sparks.add({ x: e.x, y: e.y, z: 0.03, vx: (chance(i) - 0.5) * 2, vy: 0.4 + 1.3 * chance(i + 2), vz: 0.3, life: 0.6, size: 1.2 }); }
-    if (this.once('tea', run.round === 2 && pause > OUT && pause < 9)) { puff(12, [0.9, 0.9, 0.9, 0.4], 0.9); for (let i = 0; i < 12; i++) this.tea.add({ x: CUP.x, y: CUP.y, z: 0.02, vx: (chance(i) - 0.5) * 0.7, vy: 0.6 + 0.7 * chance(i + 2), vz: 0.3 * chance(i + 4), life: 0.5, size: 0.7 + 0.5 * chance(i) }); }
+    if (this.once('boom', run.round === 2 && pause > OUT && pause < 9)) { puff(9, [0.55, 0.54, 0.53, 0.45], 0.5); for (let i = 0; i < 16; i++) this.sparks.add({ x: e.x, y: e.y, z: 0.03, vx: (chance(i) - 0.5) * 2, vy: 0.4 + 1.3 * chance(i + 2), vz: 0.3, life: 0.6, size: 1.2 }); }
+    if (this.once('tea', run.round === 1 && pause > OUT && pause < 9)) { puff(12, [0.9, 0.9, 0.9, 0.4], 0.9); for (let i = 0; i < 12; i++) this.tea.add({ x: CUP.x, y: CUP.y, z: 0.02, vx: (chance(i) - 0.5) * 0.7, vy: 0.6 + 0.7 * chance(i + 2), vz: 0.3 * chance(i + 4), life: 0.5, size: 0.7 + 0.5 * chance(i) }); }
 
     // Too much of it. The second time all of him is black.
     const fire = run.singes ? smooth(0, 0.1, hurt) * (1 - smooth(0.9, 1.5, hurt)) : 0, crown = p.head.localToWorld(new T.Vector3(0, 0.185, 0)); this.hairy.value = fire; this.hair.position.set(crown.x, crown.y, crown.z + 0.1); this.hair.scale.setScalar(fire > 0.01 ? 0.5 + 0.5 * fire : 0.001);
@@ -231,11 +231,12 @@ export class Study {
 
   private poseAide(run: CigarRun, t: number, step: number, still: boolean): void {
     const { body, person: p, face } = this.aide, s = still ? 1 : t, done = run.late ? -9 : run.called, c = done, sprays = smooth(FOAM - 0.25, FOAM, c) * (1 - smooth(FOAMED, FOAMED + 0.3, c)), hurt = t - run.singedAt, scare = run.singes ? Math.exp(-hurt * 1.2) : 0, worry = Math.max(run.touching ? 0.45 : 0.25, run.gasp, scare);
-    p.stand(); p.bow(-0.08 * sprays - 0.04 * worry, 0); p.head.rotation.set(0.02, still ? 0 : 0.06 * Math.sin(s * 1.9), 0); body.updateMatrixWorld(true);
+    p.stand(); p.bow(-0.08 * sprays - 0.04 * worry - 0.07 * smooth(0, 0.3, run.sorry) * (1 - smooth(2.8, 3.3, run.sorry)), 0); p.head.rotation.set(0.02, still ? 0 : 0.06 * Math.sin(s * 1.9), 0); body.updateMatrixWorld(true);
     const up = 1.06 + 0.1 * Math.max(sprays, 0.7 * scare) + (still ? 0 : 0.006 * Math.sin(s * 23) * worry), at = body.localToWorld(new T.Vector3(0.03, up, -0.34)); this.tank.position.copy(at); this.tank.rotation.set(0, AIDE.yaw, 0); this.tank.rotation.order = 'YXZ'; this.tank.rotation.x = 0.12 - 0.3 * sprays; this.tank.updateMatrixWorld(true);
     const at2 = (x: number, y: number, z: number) => this.tank.localToWorld(new T.Vector3(x, y, z)), ahead = new T.Vector3(0, 0, -1).transformDirection(this.tank.matrixWorld), up2 = new T.Vector3(0, 1, 0).transformDirection(this.tank.matrixWorld);
     p.clasp(1, at2(0, 0.265, -0.03), ahead, 0.8); p.touch(0, at2(-0.07, -0.1, -0.02), 0.9); void up2;
-    face.set(0.08 + 0.5 * Math.max(scare, 0.5 * sprays), sprays > 0.1 ? -0.3 : worry * 1.4 - 0.1, 0); face.look(0.15, -0.03);
+    const says = run.sorry > 0.15 && run.sorry < 3.3 ? 0.1 + 0.3 * Math.abs(Math.sin(s * 8.7) * Math.sin(s * 3.1 + 1)) : 0;
+    face.set(Math.max(says, 0.08 + 0.5 * Math.max(scare, 0.5 * sprays)), sprays > 0.1 ? -0.3 : worry * 1.4 - 0.1, 0); face.look(0.15, -0.03);
     if (step && sprays > 0.5) { const from = at2(0.02, 0.215, -0.29), h = this.general.person.head.getWorldPosition(new T.Vector3()); for (let i = 0; i < 3; i++) { const r = () => Math.random() - 0.5, T0 = 0.34; this.foam.add({ x: from.x, y: from.y, z: from.z, vx: (h.x - from.x) / T0 + r() * 0.5, vy: (h.y + 0.08 - from.y) / T0 + 0.5 + r() * 0.6, vz: (h.z - from.z) / T0 + r() * 0.4, life: T0 + 0.05 * r(), size: 0.5 + Math.random() * 0.8 }); } if (Math.random() < 0.5) this.puffs.add(h.x + (Math.random() - 0.5) * 0.3, h.y + Math.random() * 0.2, 0.1, 0, 0.2, 0.2, 0.7, [0.9, 0.93, 0.95, 0.3]); }
   }
 

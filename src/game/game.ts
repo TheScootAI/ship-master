@@ -9,7 +9,7 @@ import { CartRun, type CartEvent } from './cart';
 import { HaulRun } from './haul';
 import { ConfettiRun, type ConfettiEvent, type ConfettiResult } from './confetti';
 import { StowRun, type StowEvent, type StowGun, type StowResult } from './stow';
-import { CigarRun, type CigarEvent, type CigarResult } from './cigar';
+import { CigarRun, TALES , type CigarEvent, type CigarResult } from './cigar';
 import { DodgeRun, type DodgeEvent, type DodgeResult } from './dodge';
 import { BellRun, type BellEvent, type BellResult } from './bell';
 import { PumpRun, type PumpEvent, type PumpResult } from './pump';
@@ -144,6 +144,9 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
 export type GameEvent = 'goal' | FerryEvent | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SewEvent | SpearEvent | PumpEvent | CigarEvent | BellEvent | DodgeEvent | FeedEvent | SeekEvent | ZeroEvent | PrismEvent | FrankEvent | RunEvent;
+
+/** The story General Brasch told last on this visit, so that the next one is another. */
+let told = -1;
 
 /**
  * Step 1 of the game: requests arrive, a tile is picked. Entering the code reveals which one.
@@ -960,11 +963,12 @@ export class Game {
   private startCigar(diver: string, requestId: number): void {
     this.lastCigar = null;
     this.runFor = requestId;
-    this.cigar = new CigarRun(this.difficulty, this.rng.int(2 ** 31), diver);
+    const seed = this.rng.int(2 ** 31); this.cigar = new CigarRun(this.difficulty, seed, diver, (told < 0 ? seed : told + 1) % TALES.length);
   }
 
   private stepCigar(cigar: CigarRun): void {
     for (const e of cigar.step()) this.changed(e);
+    told = cigar.tale;
     if (!cigar.over) return;
     this.lastCigar = { ...cigar.result, requestId: this.runFor };
     this.cigar = null;

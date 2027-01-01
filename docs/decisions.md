@@ -94,7 +94,8 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 
 ## Flame Sentry
 
-- January 1, 2027: "Want to do something with lighting general brasch's cigar with the flame sentry." How it plays is Claude's choice, and waits for what Scott says.
+- January 1, 2027: "Want to do something with lighting general brasch's cigar with the flame sentry." How it plays is Claude's choice.
+- January 1, 2027, after trying it: "Save his story for when he is moving his cigar around so there is a reason for him being animated." And about the light on the cigar: "Don't have it go back down. Just have it keep lighting." So the ring only ever fills up, and he is calm while the cigar is between his teeth. At the end somebody says "Sorry, General, we need the sentry to manage some democracy", Scott's words. Scott also wrote the five stories he tells (`brasch-story` in lines.ts). About the Cremator: "Maybe these are good for the cremator one too. He can be telling the tales as he walks down the hall? Lets put them here first and see." So not there yet.
 
 ## Breaching Hammer
 
