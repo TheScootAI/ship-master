@@ -44,6 +44,8 @@ const LANDS = [
   { dark: [0.11, 0.036, 0.021], pale: [0.46, 0.195, 0.09], soil: [0.84, 0.47, 0.3], grass: [0.9, 0.6, 0.35], snow: 0, green: 0, tint: [1.1, 0.95, 0.83], sun: [0.78, 0.4, 0.1], air: [1.5, 0.92, 0.56], leaf: [0.13, 0.1, 0.035], water: [0.03, 0.075, 0.06] },
   { dark: [0.045, 0.055, 0.052], pale: [0.16, 0.17, 0.145], soil: [0.36, 0.36, 0.29], grass: [0.23, 0.38, 0.22], snow: 0, green: 1, tint: [0.82, 0.94, 0.98], sun: [-0.62, 0.5, 0.28], air: [0.78, 1, 0.95], leaf: [0.05, 0.11, 0.04], water: [0.014, 0.04, 0.034] },
 ] as const;
+/** The engines of a dropship, from its middle. */
+const ENGINES4 = [[-17, 1], [17, 2], [-16, 4], [16, -1]] as const;
 /** How long a gunship falls before it goes off. */
 const WRECK = 0.9;
 /** Where the clouds are that it goes up through. */
@@ -169,7 +171,7 @@ export class Ferry {
   /** How white the picture is, 0 to 1: the page lays that over it. */
   white = 0;
   private look = { dark: uniform(new T.Vector3()), pale: uniform(new T.Vector3()), soil: uniform(new T.Vector3()), grass: uniform(new T.Vector3()), tint: uniform(new T.Vector3(1, 1, 1)), air: uniform(new T.Vector3(1, 1, 1)), leaf: uniform(new T.Vector3()), water: uniform(new T.Vector3()), snow: uniform(0), green: uniform(1) };
-  private foes: { mesh: T.Mesh; of: Foe | null; wreck: { at: number; v: T.Vector3; spin: T.Vector3 } | null; live: T.BufferGeometry; dead: T.BufferGeometry }[] = []; private sight!: T.Mesh; private sightInk = uniform(new T.Vector3()); private sightSeen = uniform(0); private slugs: T.Mesh[] = []; private shield!: T.Mesh; private shieldGlow = uniform(0); private stones!: T.InstancedMesh;
+  private foes: { mesh: T.Mesh; of: Foe | null; wreck: { at: number; v: T.Vector3; spin: T.Vector3 } | null; live: T.BufferGeometry; dead: T.BufferGeometry; big: boolean }[] = []; private sight!: T.Mesh; private sightInk = uniform(new T.Vector3()); private sightSeen = uniform(0); private slugs: T.Mesh[] = []; private shield!: T.Mesh; private shieldGlow = uniform(0); private stones!: T.InstancedMesh;
   private spot = new T.Group(); private camps: T.Group[] = []; private pad = new T.Group(); private marks!: T.Mesh; private ring = { ink: uniform(new T.Vector3()), size: uniform(5), full: uniform(0) }; private beam!: T.Mesh; private beamInk = uniform(new T.Vector3());
   private aims: { mesh: T.Mesh; k: { value: number }; much: { value: number } }[] = []; private plumb!: T.Mesh; private plumbInk = uniform(new T.Vector3());
   private shadow!: T.Mesh; private clouds = new Clouds(150); private bits: Bits; private tracers: Bits; private drops: Bits;
@@ -192,6 +194,21 @@ export class Ferry {
     scene.add(this.clouds.mesh, this.bits.mesh, this.tracers.mesh, this.drops.mesh);
   }
   private add(b: Batch, to: T.Object3D, casts = true): T.Mesh { const m = new T.Mesh(b.build(), this.coat); m.castShadow = casts; m.receiveShadow = true; to.add(m); return m; }
+  /** What brings the bots: a long slab between four big engines, with a red face, and a rack underneath where they hang in rows. Its nose points to +z. */
+  private dropship(dead: boolean): T.BufferGeometry {
+    const c = (hex: number, rest: Partial<Coat> = {}, glow = 0): Coat => ({ hex: dead ? 0x17120f : hex, rough: 0.55, metal: 0.55, worn: 0.6, ...rest, ...(glow && !dead ? { glow } : {}) } as Coat), b = new Batch();
+    const dark = c(0x33302f), black = c(0x1a1a1c), maroon = c(0x54201a, { tile: 'ribs', scale: 1.2 }), grey = c(0x85878a, { rough: 0.4, metal: 0.7 }), red = c(0xff2a12, {}, 7), fire = c(0xffb040, {}, 9), bot = c(0x6a6560, { rough: 0.45, metal: 0.75 });
+    b.add(maroon, block(0, 0.9, 0, 9, 2.4, 13, 0.5), block(0, 2.3, -1.5, 6, 1, 8, 0.3)); b.add(dark, block(0, 0.4, 6.6, 6.6, 2.2, 1.8, 0.4), block(0, -0.5, 0, 7.4, 0.8, 12, 0.15), block(0, 3, -3, 3, 0.9, 4, 0.2)); b.add(grey, block(-3.9, 1.1, 6.3, 0.9, 2.7, 1.3, 0.2), block(3.9, 1.1, 6.3, 0.9, 2.7, 1.3, 0.2), block(0, 2.25, 4.6, 5.4, 0.3, 2.4, 0.1));
+    b.add(red, block(0, 0.9, 7.53, 4.6, 0.3, 0.1, 0.04), ...[-1.5, 0, 1.5].map((x) => block(x, -0.1, 7.52, 0.5, 0.2, 0.1, 0.03))); b.add(black, rod([-2, 3.2, 1], [-2.6, 5, 0.4], 0.16, 8), rod([2, 3.2, 1], [2.3, 4.5, 0.6], 0.12, 8), block(0, -0.3, 7.1, 5, 0.7, 0.9, 0.15));
+    for (const s of [-1, 1]) for (const [z, k] of [[4, 1], [-4.5, 1.1]]) { // the engines stand on end
+      b.add(black, block(s * 6.6, 0.9, z, 5, 1, 1.8, 0.2), block(s * 6.4, 1.7, z, 4, 0.4, 0.7, 0.1)); b.add(maroon, block(s * 10.4, 1, z, 3.6 * k, 5 * k, 4.2 * k, 0.6)); b.add(grey, block(s * 10.4, 1 + 2.7 * k, z, 2.9 * k, 0.7, 3.4 * k, 0.25), block(s * 10.4, 1.3, z + 2.15 * k, 2.2 * k, 0.5, 0.12, 0.04)); b.add(dark, block(s * 10.4, 1 - 2.6 * k, z, 2.9 * k, 0.9, 3.3 * k, 0.2), block(s * (10.4 + 1.85 * k), 1, z, 0.2, 3 * k, 2.6 * k, 0.08)); b.add(fire, block(s * 10.4, 1 - 3.1 * k, z, 2.1 * k, 0.5, 2.5 * k, 0.2)); b.add(red, block(s * 10.4, 2.3, z + 2.14 * k, 0.9, 0.16, 0.1, 0.03));
+    }
+    for (const s of [-1, 1]) { // the rack, and who hangs in it
+      b.add(black, rod([s * 2.2, -1.1, -5.5], [s * 2.2, -1.1, 5.8], 0.14, 8));
+      for (let i = 0; i < 5; i++) { const z = 5 - i * 2.4; b.add(bot, block(s * 2.2, -2, z, 0.95, 1, 0.6, 0.12), block(s * 2.2, -1.35, z + 0.05, 0.4, 0.4, 0.42, 0.1), ...[-1, 1].flatMap((k) => [block(s * 2.2 + k * 0.62, -2.05, z, 0.24, 1.15, 0.3, 0.06), block(s * 2.2 + k * 0.25, -3.05, z, 0.3, 1.25, 0.36, 0.06)])); b.add(red, block(s * 2.2, -1.33, z + 0.28, 0.24, 0.09, 0.04, 0.01)); }
+    }
+    return b.build();
+  }
   /** A torn piece of a bot machine. */
   private scrap(): T.BufferGeometry {
     const b = new Batch(), dark: Coat = { hex: 0x2c2624, rough: 0.55, metal: 0.55, worn: 0.6 }, red: Coat = { hex: 0x5a2018, rough: 0.55, metal: 0.5, worn: 0.6 };
@@ -226,10 +243,10 @@ export class Ferry {
     // Outside: the planet, and the night over it.
     const m = new T.MeshBasicNodeMaterial(), w = 60, h = 44;
     m.colorNode = Fn(() => {
-      const p = uv().sub(vec2(0.5, 0)).mul(vec2(w, h)), r = p.sub(vec2(-9, -92)).length().sub(107), star = (many: number, rare: number) => { const q = p.mul(many), cell = q.floor(), much = rand(cell.add(19.7)).pow(rare); return smoothstep(0.14, 0, q.fract().sub(0.5).sub(vec2(rand(cell), rand(cell.add(71.3))).sub(0.5).mul(0.6)).length()).mul(much); };
+      const p = uv().sub(vec2(0.5, 0)).mul(vec2(w, h)), r = p.sub(vec2(-9, -87.5)).length().sub(107), star = (many: number, rare: number) => { const q = p.mul(many), cell = q.floor(), much = rand(cell.add(19.7)).pow(rare); return smoothstep(0.1, 0.02, q.fract().sub(0.5).sub(vec2(rand(cell), rand(cell.add(71.3))).sub(0.5).mul(0.6)).length()).mul(much); };
       const land = noise(p.add(vec2(p.y.mul(0.4), 0)), 34), cloud = smoothstep(0.5, 0.68, noise(p.mul(vec2(1, 2.2)).add(9), 21).r.mul(0.65).add(noise(p.mul(vec2(1, 1.8)), 6).g.mul(0.35))), sun = smoothstep(-26, 14, p.x.add(p.y.mul(0.8)));
-      const ground = mix(mix(vec3(0.03, 0.1, 0.17), vec3(0.16, 0.15, 0.08), smoothstep(0.48, 0.54, land.r)), vec3(0.8, 0.85, 0.9), cloud.mul(0.85)).mul(sun.mul(1.5).add(0.06)).add(vec3(0.12, 0.32, 0.7).mul(smoothstep(-9, 0, r)).mul(sun.mul(0.9).add(0.15)));
-      return mix(ground, vec3(0.003, 0.005, 0.012).add(vec3(0.2, 0.5, 1.1).mul(r.max(0).mul(-0.75).exp()).mul(sun.add(0.15))).add(star(1.1, 9).mul(3)).add(star(2.3, 7).mul(1.4)), smoothstep(-0.06, 0.06, r));
+      const ground = mix(mix(vec3(0.012, 0.045, 0.11), vec3(0.12, 0.11, 0.055), smoothstep(0.48, 0.54, land.r)), vec3(0.8, 0.85, 0.9), cloud.mul(0.7)).mul(sun.mul(0.75).add(0.05)).add(vec3(0.03, 0.1, 0.28).mul(smoothstep(-5, 0, r).mul(0.9).add(0.1)).mul(sun.mul(0.9).add(0.15)));
+      return mix(ground, vec3(0.003, 0.005, 0.012).add(vec3(0.2, 0.5, 1.1).mul(r.max(0).mul(-0.75).exp()).mul(sun.add(0.15))).add(star(1.9, 16).mul(3.2)).add(star(3.4, 9).mul(1.1)), smoothstep(-0.06, 0.06, r));
     })();
     const view = new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2 - 16, 0), m); view.position.z = front - 12; this.inside.add(view);
   }
@@ -385,7 +402,8 @@ export class Ferry {
   /** Gunships of the bots: a dark box with a face, an engine on each side, and guns under it. And the sights of ours. */
   private buildFoes(): void {
     const live = this.hull(false), dead = this.hull(true);
-    for (let i = 0; i < 10; i++) { const mesh = new T.Mesh(live, this.coat); mesh.visible = false; mesh.scale.setScalar(1.7); this.outside.add(mesh); this.foes.push({ mesh, of: null, wreck: null, live, dead }); }
+    for (let i = 0; i < 10; i++) { const mesh = new T.Mesh(live, this.coat); mesh.visible = false; mesh.scale.setScalar(1.7); this.outside.add(mesh); this.foes.push({ mesh, of: null, wreck: null, live, dead, big: false }); }
+    { const live = this.dropship(false), mesh = new T.Mesh(live, this.coat); mesh.visible = false; mesh.scale.setScalar(1.6); this.outside.add(mesh); this.foes.push({ mesh, of: null, wreck: null, live, dead: this.dropship(true), big: true }); }
     { // six-sided cells on a shell around the Pelican
       const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }), look = positionWorld.sub(cameraPosition).normalize(), rim = normalWorld.dot(look).abs().oneMinus().clamp(0, 1), p = vec2(positionLocal.x, positionLocal.y).mul(5.5), s = vec2(1, 1.7320508), a = p.div(s).fract().sub(0.5).mul(s), b = p.div(s).add(0.5).fract().sub(0.5).mul(s), edge = (c: typeof a) => c.abs().x.max(c.abs().dot(vec2(0.5, 0.8660254))), cell = edge(a).min(edge(b));
       m.colorNode = vec3(0.25, 0.9, 2.6).mul(rim.pow(2).mul(1.3).add(smoothstep(0.4, 0.49, cell).mul(0.55)).add(0.06)).mul(this.shieldGlow); this.shield = new T.Mesh(new T.SphereGeometry(1, 40, 24), m); this.shield.scale.set(8, 4.6, 8.5); this.shield.renderOrder = 19; this.shield.visible = false; this.outside.add(this.shield);
@@ -401,24 +419,25 @@ export class Ferry {
   private gunfire(run: FerryRun, t: number, step: number): void {
     const nose = this.inWorld(run.x, run.y - 0.6, -5);
     for (const o of this.foes) if (o.of && !run.foes.includes(o.of)) o.of = null;
-    for (const f of run.foes) if (!f.base && !this.foes.some((o) => o.of === f)) { const o = this.foes.find((o) => !o.of && !o.wreck); if (o) { o.of = f; o.mesh.geometry = o.live; } }
+    for (const f of run.foes) if (!f.base && !this.foes.some((o) => o.of === f)) { const o = this.foes.find((o) => !o.of && !o.wreck && o.big === !!f.tough); if (o) { o.of = f; o.mesh.geometry = o.live; } }
     for (const o of this.foes) {
       const { mesh, of: f, wreck: w } = o;
       if (w) { // shot down: it turns over, burning, and falls behind until it goes off for good
-        w.v.y -= 42 * step; w.v.z += 16 * step; mesh.position.addScaledVector(w.v, step); mesh.rotation.x += w.spin.x * step; mesh.rotation.y += w.spin.y * step; mesh.rotation.z += w.spin.z * step;
-        const { x, y, z } = mesh.position, old = t - w.at; mesh.visible = old < WRECK && z < -12;
-        if (step > 0 && mesh.visible && Math.floor(t * 30) !== Math.floor((t - step) * 30)) { this.clouds.add(x, y, z + 1, [0, 1, 4], 2.6, 0.22, [6, 2.6, 0.5, 0.9], 1, 1); this.clouds.add(x, y + 0.6, z + 2, [0, 2.5, 3], 2.4, 0.9, [0.09, 0.085, 0.085, 0.75], 2); }
-        if (!mesh.visible) { o.wreck = null; if (z < -12) { this.burst(x, y, z, 1.5); for (let i = 0; i < 6; i++) this.scraps(x, y, z, i); } }
+        w.v.y -= (o.big ? 20 : 42) * step; w.v.z += 16 * step; mesh.position.addScaledVector(w.v, step); mesh.rotation.x += w.spin.x * step; mesh.rotation.y += w.spin.y * step; mesh.rotation.z += w.spin.z * step;
+        const { x, y, z } = mesh.position, old = t - w.at, k = o.big ? 2.4 : 1; mesh.visible = old < WRECK * (o.big ? 1.7 : 1) && z < -12;
+        if (step > 0 && mesh.visible && Math.floor(t * 30) !== Math.floor((t - step) * 30)) { const a = o.big ? (chance(Math.floor(t * 30)) - 0.5) * 28 : 0; this.clouds.add(x + a, y, z + k, [0, 1, 4], 2.6 * k, 0.22, [6, 2.6, 0.5, 0.9], 1, 1); this.clouds.add(x + a, y + 0.6, z + 2 * k, [0, 2.5, 3], 2.4 * k, 0.9, [0.09, 0.085, 0.085, 0.75], 2); }
+        if (!mesh.visible) { o.wreck = null; if (z < -12) { this.burst(x, y, z, 1.5 * k); if (o.big) { this.shake = Math.max(this.shake, 0.6); this.burst(x - 8, y + 3, z, 2); this.burst(x + 9, y - 1, z, 1.7); } for (let i = 0; i < (o.big ? 12 : 6); i++) this.scraps(x, y, z, i); } }
         continue;
       }
       const up = !!f && f.downAt === Infinity, p = f && run.foeAt(f, t); mesh.visible = up && t >= f!.from && p!.ahead > -30; // gone before it would fill the camera
       if (!f || !p) continue;
       if (up) { // it flies along, so it has its place in the picture and not over the land
         const then = run.foeAt(f, t + 0.05), vx = (then.x - p.x) / 0.05, vy = (then.y - p.y) / 0.05; mesh.position.set(p.x, p.y, -p.ahead).applyMatrix4(this.seenBy);
+        if (o.big) this.hurt(f, mesh.position, t, step);
         mesh.rotation.set(Math.max(-0.5, Math.min(0.5, -vy * 0.012)) + 0.05 * Math.sin(t * 2 + f.seed), Math.max(-0.6, Math.min(0.6, vx * 0.012)), Math.max(-0.55, Math.min(0.55, -vx * 0.022))); mesh.quaternion.premultiply(this.tipped.setFromRotationMatrix(this.seenBy));
       } else if (!this.seen.has(f)) {
         this.seen.add(f); this.struck = t; const { x, y, z } = mesh.position; this.burst(x, y, z, 1.7); this.shake = Math.max(this.shake, 0.25); for (let i = 0; i < 6; i++) this.scraps(x, y, z, i + 6);
-        const side = Math.sin(f.seed * 9) < 0 ? -1 : 1; mesh.visible = true; mesh.geometry = o.dead; o.wreck = { at: t, v: new T.Vector3(side * 9, 2, 0), spin: new T.Vector3(1.6, side * 1.5, -side * 5) };
+        const side = Math.sin(f.seed * 9) < 0 ? -1 : 1; mesh.visible = true; mesh.geometry = o.dead; o.wreck = { at: t, v: new T.Vector3(side * 9, 2, 0), spin: o.big ? new T.Vector3(0.5, side * 0.3, -side * 0.75) : new T.Vector3(1.6, side * 1.5, -side * 5) }; if (o.big) { this.burst(x + side * 9, y, z + 3, 2.2); this.shake = 0.6; }
       }
     }
     // The rounds: big enough to follow with the eye, with smoke behind them.
@@ -438,6 +457,13 @@ export class Ferry {
       }
     });
   }
+  /** A dropship that was hit, but not often enough: it flashes, and one engine after the other burns. */
+  private hurt(f: Foe, at: T.Vector3, t: number, step: number): void {
+    const gone = (f.tough ?? 0) - (f.left ?? 0);
+    if (f.hurtAt !== undefined && f.hurtAt !== this.hurtAt) { this.hurtAt = this.struck = f.hurtAt; if (t - f.hurtAt < 0.2) { const [x, y] = ENGINES4[gone % 4]; this.burst(at.x + x, at.y + y, at.z + 9, 1.5); this.shake = Math.max(this.shake, 0.18); for (let i = 0; i < 3; i++) this.scraps(at.x + x, at.y + y, at.z + 5, i + gone * 3); } }
+    if (step > 0 && gone && Math.floor(t * 24) !== Math.floor((t - step) * 24)) { const [x, y] = ENGINES4[1 + Math.floor(t * 24) % Math.min(4, gone)] ?? ENGINES4[0]; this.clouds.add(at.x + x, at.y + y, at.z + 9, [0, 1, 6], 3.4, 0.2, [6, 2.4, 0.5, 0.9], 1, 1); this.clouds.add(at.x + x, at.y + y + 1, at.z + 9, [0, 4, 9], 3.8, 1.1, [0.08, 0.075, 0.075, 0.7], 2.2); }
+  }
+  private hurtAt = -9;
   private scraps(x: number, y: number, z: number, i: number): void { this.bits.add({ x, y, z, vx: (chance(i) - 0.5) * 34, vy: chance(i + 4) * 20, vz: chance(i + 7) * 26, life: 1.3, size: 0.5 + chance(i + 2) * 0.7, spin: 9 }); }
   /** The sight is a place on the screen: it hangs in front of the camera, and only the thumb moves it. */
   private sights(run: FerryRun, t: number, step: number): void {

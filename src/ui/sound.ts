@@ -982,6 +982,8 @@ export function play(e: GameEvent | 'dock-in' | 'dock-stands' | 'dock-shut' | 'b
     case 'ferry-crew': return [0, 0.18].forEach((t) => tone(196, 175, t, 0.14, 'sawtooth', 0.13));
     case 'gun-fires': rush(1500, 50, 0, 0.42, 0.75); tone(120, 32, 0, 0.3, 'square', 0.34); clang(190, 0.3, 0.1); return clang(260, 0.42, 0.08); // one heavy round, and the next one is rammed in
     case 'round-bang': rush(1900, 70, 0, 0.35, 0.35); return tone(90, 34, 0, 0.25, 'square', 0.14);
+    case 'big-hit': rush(2600, 90, 0, 0.3, 0.5); return tone(190, 60, 0, 0.22, 'square', 0.2);
+    case 'big-down': rush(1400, 40, 0, 1.5, 0.9); rush(3000, 50, 0.35, 0.9, 0.6); return tone(80, 22, 0, 1.2, 'square', 0.3);
     case 'foe-down': rush(3800, 60, 0, 0.7, 0.7); tone(110, 30, 0, 0.5, 'square', 0.26); return [784, 1175].forEach((f, i) => tone(f, f, 0.05 + i * 0.07, 0.14, 'triangle', 0.1));
     case 'ferry-aboard': { const f = 330 * 2 ** (step / 12); clang(230, 0, 0.09); return tone(f, f, 0, 0.12, 'triangle', 0.13); } // a step higher for everyone
     case 'ferry-full': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.08, 0.22, 'triangle', 0.13)); return rush(200, 60, 0.35, 0.3, 0.4);
