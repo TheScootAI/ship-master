@@ -9,6 +9,8 @@ import { follow } from './touches';
 
 /** From one side of the valley to the other is this much of the width of the screen, for a thumb. */
 const SHORT = 0.85;
+/** Over a circle the same move of the thumb goes only this much of the way. */
+const CALM = 0.36;
 /** What to do right now, in a few words, and whether it is bad news. There is only ever one thing. */
 function job(run: FerryRun, flown: boolean): [string, boolean] {
   const { phase, leg, time: t, q } = run;
@@ -20,6 +22,7 @@ function job(run: FerryRun, flown: boolean): [string, boolean] {
   if (run.arriving) return leg < STOPS ? ['Get ready to hold still', false] : ['There they are', false];
   if (!flown) return ['Drag to fly', false];
   if (!leg && run.q < run.dives) return ['Line up with a gunship and fire!', false];
+  if (!run.leg && run.foes.some((f) => f.base && f.downAt === Infinity && f.at > t + 0.8 && f.at < t + 4.2)) return ['Shoot the anti-air gun!', false];
   return [run.diving ? (leg ? 'Going down!' : 'Stay out of the red circles!') : !leg && q > run.low && q < run.low + 3 ? 'Mind the rocks!' : q < run.dives && leg ? 'Back up, over the clouds' : '', false];
 }
 const TITLES = ['First drop', 'Second drop', 'Pick up the divers'];
@@ -32,7 +35,7 @@ export function FerryView({ game, room, paused, onPause }: Props) {
   const bar = useRef<HTMLSpanElement>(null), clock = useRef<HTMLElement>(null), hint = useRef<HTMLParagraphElement>(null), seats = useRef<HTMLElement>(null), ship = useRef<HTMLElement>(null);
   const white = useRef<HTMLDivElement>(null), tap = useRef<HTMLElement>(null), thumb = useRef<HTMLElement>(null), snores = useRef<(HTMLElement | null)[]>([]), stops = useRef<HTMLSpanElement>(null);
   const live = useRef({ game, paused }); live.current = { game, paused };
-  const kept = useRef<FerryRun | null>(null), finger = useRef<{ id: number; x: number; y: number } | null>(null), trigger = useRef(-1), gun = useRef<HTMLButtonElement>(null), flown = useRef(0);
+  const kept = useRef<FerryRun | null>(null), finger = useRef<{ id: number; x: number; y: number } | null>(null), trigger = useRef(new Set<number>()), guns = useRef<(HTMLButtonElement | null)[]>([]), flown = useRef(0);
   Object.assign(window, { ferries: { ferry: game.ferry, room } }); // for tests/browser.mjs
 
   useEffect(() => {
@@ -55,7 +58,7 @@ export function FerryView({ game, room, paused, onPause }: Props) {
       put(title.current!, run.phase === 'board' || run.phase === 'shut' ? 'Load the troopers' : TITLES[run.leg]);
       const [words, bad] = job(run, flown.current > 0.5); put(hint.current!, words); hint.current!.classList.toggle('oops', bad);
       put(seats.current!, run.phase === 'board' || run.phase === 'shut' ? `${run.inside} of ${TROOPERS}` : String(run.inside));
-      const g2 = gun.current!; g2.classList.toggle('on', run.armed); g2.classList.toggle('aimed', !!run.aimed); g2.classList.toggle('loading', run.time < run.firedAt + CANNON.loads - 0.05); g2.classList.toggle('held', run.trigger);
+      for (const g2 of guns.current) if (g2) { g2.classList.toggle('on', run.armed); g2.classList.toggle('aimed', !!run.aimed); g2.classList.toggle('loading', run.time < run.firedAt + CANNON.loads - 0.05); g2.classList.toggle('held', run.trigger); }
       // How far along the way it is: two drops, and then the squad.
       const on = run.phase === 'fly' ? run.leg + Math.min(1, run.q / (run.long - ARRIVES / 2)) : run.phase === 'hover' ? run.leg + 1 : run.phase === 'land' ? 3 : 0;
       ship.current!.style.left = `${(on / 3) * 100}%`; [...stops.current!.children].forEach((s, i) => { s.classList.toggle('done', on > i + 1 || (run.phase === 'land' && i === 2)); s.classList.toggle('now', Math.min(2, Math.floor(on - (run.phase === 'hover' ? 0.5 : 0))) === i); });
@@ -84,7 +87,7 @@ export function FerryView({ game, room, paused, onPause }: Props) {
   // The same thumb can hold the button and fly, if there is no other one.
   const fire = (e: PointerEvent) => {
     const run = game.ferry; if (!run || paused || e.button !== 0) return;
-    e.preventDefault(); e.stopPropagation(); follow(root.current!, e.pointerId); trigger.current = e.pointerId; run.hold(true);
+    e.preventDefault(); e.stopPropagation(); follow(root.current!, e.pointerId); trigger.current.add(e.pointerId); run.hold(true);
     if (!finger.current) finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   const move = (e: PointerEvent) => {
@@ -92,12 +95,12 @@ export function FerryView({ game, room, paused, onPause }: Props) {
     if (!run || paused || f?.id !== e.pointerId) return;
     const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY;
     if ((run.phase !== 'fly' || run.arriving) && run.phase !== 'hover') return;
-    const wide = Math.min(innerWidth, 560), k = (2 * VALLEY.side) / (wide * SHORT) * (run.phase === 'hover' ? 0.62 : 1);
+    const wide = Math.min(innerWidth, 560), k = (2 * VALLEY.side) / (wide * SHORT) * (run.phase === 'hover' ? CALM : 1);
     if (run.phase === 'fly') flown.current += Math.hypot(dx, dy) / 40;
     run.steer(run.hand.x + dx * k, run.hand.y - (run.phase === 'hover' ? 0 : dy * k));
   };
-  const lift = (e: PointerEvent) => { if (finger.current?.id === e.pointerId) finger.current = null; if (trigger.current === e.pointerId) { trigger.current = -1; game.ferry?.hold(false); } };
-  useEffect(() => { if (paused) { finger.current = null; trigger.current = -1; game.ferry?.hold(false); } }, [paused]);
+  const lift = (e: PointerEvent) => { if (finger.current?.id === e.pointerId) finger.current = null; if (trigger.current.delete(e.pointerId) && !trigger.current.size) game.ferry?.hold(false); };
+  useEffect(() => { if (paused) { finger.current = null; trigger.current.clear(); game.ferry?.hold(false); } }, [paused]);
 
   const run = kept.current = game.ferry ?? kept.current, said = run?.ended ? deliveredBy(run.result) : null; // stays up while the view fades
   return (
@@ -114,7 +117,7 @@ export function FerryView({ game, room, paused, onPause }: Props) {
         <span className="time"><span ref={bar} /></span>
       </div>
       <div className="bottom" ref={bottom}>
-        <button type="button" className="gun" ref={gun} aria-label="Fire the autocannon" onPointerDown={fire}>Fire</button>
+        {['left', 'right'].map((side, i) => <button type="button" className={`gun ${side}`} key={side} ref={(e) => { guns.current[i] = e; }} aria-label={`Fire the autocannon, ${side} thumb`} onPointerDown={fire}>Fire</button>)}
         <p className="advice" ref={hint} />
         <span className="route" aria-hidden="true"><span className="stops" ref={stops}><i>1</i><i>2</i><i className="us">SOS</i></span><i className="ship" ref={ship}><svg viewBox="0 0 24 24"><path d="M22 12l-9-3-4-6H7l2 6H5L3 7H1l1.500 5L1 17h2l2-2h4l-2 6h2l4-6z" /></svg></i></span>
         <span className="aboard"><small>On board</small><b ref={seats}>0</b></span>
