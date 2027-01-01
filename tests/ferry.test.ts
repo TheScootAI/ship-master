@@ -18,7 +18,7 @@ describe('the pick-up with troopers on board', () => {
       const run = new FerryRun(level, seed, 'Almo'); // nobody touches anything, except to load on Recruit, where nobody is in a hurry
       while (!run.over && run.time < 200) { if (level === 'recruit' && run.open) run.troopers.forEach((_, i) => run.send(i)); run.step(); }
       const r = run.result;
-      expect(run.over).toBe(true); expect(r.dropped + r.lost + r.kept).toBe(r.boarded); expect(r.boarded).toBeGreaterThanOrEqual(4); expect(r.dents, `${level} ${seed}`).toBeGreaterThan(1);
+      expect(run.over).toBe(true); expect(run.jumps.length + r.kept).toBe(r.boarded + r.crew); expect(r.boarded).toBeGreaterThanOrEqual(4); expect(r.dents, `${level} ${seed}`).toBeGreaterThan(1);
     }
   });
   it('wakes a sleeper with the first tap and sends him with the second', () => {

@@ -1,13 +1,14 @@
 import { FERRY, SHARED, type DifficultyId } from './config';
 import { Rng } from './rng';
 
-export type FerryEvent = 'ferry-open' | 'ferry-send' | 'ferry-wake' | 'ferry-aboard' | 'ferry-full' | 'ferry-late' | 'ferry-shut' | 'ferry-off' | 'ferry-leg' | 'ferry-ahead' | 'flak-lock' | 'flak-burst' | 'rock-past' | 'ferry-hit' | 'trooper-falls' | 'hover-on' | 'hover-kick' | 'trooper-jumps' | 'hover-lost' | 'hover-empty' | 'hover-late' | 'ferry-down' | 'ferry-ramp' | 'samples-in' | 'ramp-shuts' | 'ramp-again' | 'ferry-home' | 'ferry-told' | 'radio';
+export type FerryEvent = 'ferry-open' | 'ferry-send' | 'ferry-crew' | 'gun-fires' | 'foe-down' | 'ferry-wake' | 'ferry-aboard' | 'ferry-full' | 'ferry-late' | 'ferry-shut' | 'ferry-off' | 'ferry-leg' | 'ferry-ahead' | 'flak-lock' | 'flak-burst' | 'rock-past' | 'ferry-hit' | 'trooper-falls' | 'hover-on' | 'hover-kick' | 'trooper-jumps' | 'hover-lost' | 'hover-empty' | 'hover-late' | 'ferry-down' | 'ferry-ramp' | 'samples-in' | 'ramp-shuts' | 'ramp-again' | 'ferry-home' | 'ferry-told' | 'radio';
 
 /** How far the Pelican can go from the middle, how low and how high, and half of it, in meters. */
-export const VALLEY = { side: 17, low: 6, high: 24 }, HALF = { w: 4.7, h: 1.9 };
+export const VALLEY = { side: 21, low: 6, high: 28 }, HALF = { w: 4.7, h: 1.9 };
 /** Meters a second, on the way. */
 export const FAST = 54;
-export const TROOPERS = 12, STOPS = 2;
+/** Seats, and the people in the hangar: as many soldiers as seats, and the rest works there. */
+export const TROOPERS = 12, CROWD = 20, STOPS = 2;
 /** The hangar: when they listen, and when the clock starts. */
 export const LISTENS = 0.7, CLOCK = 1.8;
 /** From where they stand to their seat, and what happens once the last one sits. */
@@ -18,7 +19,7 @@ export const ARRIVES = 2.2;
 export const HOVERS = 7.2, FALL = 1.05;
 /** Between two stops it goes back up over the clouds: how high in meters, and the seconds it takes to climb, stay there, and come down. */
 export const SKY = 190, CLIMB = 3.4, DIVE = 3.2;
-const STAYS = [1.9, 1.3], FROM = 0.5; // in the sky before the first dive and before the others, and hanging there before a climb
+const STAYS = [4.2, 2.9], FROM = 0.5; // in the sky before the first dive and before the others, and hanging there before a climb
 const LIFTS = 1.1; // back up, before the thumb counts again
 const SEEN = 3.6; // seconds a rock is in sight before it is there
 const SPEED = { x: 25, y: 16 }, QUICK = 9;
@@ -26,17 +27,20 @@ const SHAKEN = 1.1; // after a hit nothing else counts for a moment
 /** At the end, in seconds after it has touched down: the ramp, the samples, the ramp again, and then the squad. */
 export const RAMP = 0.7, SAMPLES = 2.5, SLAM = 3.1, AGAIN = 4.4, HOME = 6, TOLD = 6.4, OVER = 9.4;
 
-export type RockKind = 'spire' | 'arch';
-/** Stone in the way. A spire goes all the way up; under an arch there is as much room as over it. */
-export interface Rock { kind: RockKind; at: number; x: number; half: number; /** An arch, from its underside to its top. */ low: number; high: number; shape: number; hit: boolean }
+/** Stone in the way, all the way up. */
+export interface Rock { at: number; x: number; half: number; shape: number; hit: boolean }
+/** A gunship of the bots. Whoever flies right at it shoots it down: the gun in the nose fires by itself. */
+export interface Foe { /** When it would go by. */ at: number; x: number; y: number; /** Over the valley, like the Pelican's. */ over: number; /** Seconds of fire it still takes. */ left: number; downAt: number; seed: number }
+/** How far off the middle of the sights a gunship may be, and from how many seconds away the gun reaches. */
+export const SIGHTS = { x: 4.6, y: 4, far: 2, near: 0.3 };
 /** A shell that goes off where the Pelican was when the gun took aim. */
 export interface Flak { from: number; at: number; x: number; y: number; hit: boolean }
-export interface Trooper { /** When he was sent, and when he sits. */ sentAt: number; inAt: number; /** Has to be woken first. */ asleep: boolean; wokenAt: number }
-export interface Jump { at: number; /** Where he lets go. */ x: number; y: number; stop: number; /** Out of the door because of a bump, somewhere over nothing. */ fell: boolean; seat: number }
+export interface Trooper { /** Works in the hangar and is no soldier at all. */ crew: boolean; /** When he was sent, and when he sits. */ sentAt: number; inAt: number; /** Has to be woken first. */ asleep: boolean; wokenAt: number }
+export interface Jump { at: number; /** Where he lets go. */ x: number; y: number; stop: number; /** Out of the door because of a bump, somewhere over nothing. */ fell: boolean; seat: number; /** Which of those in the hangar. */ who: number; crew: boolean }
 /** How the valley winds: two waves on top of each other, each with its width in meters, how often it turns, and where it starts. */
 export type Bends = readonly [number, number, number][];
 export type Flavor = 'peaks' | 'flak' | 'canyon';
-export interface FerryResult { diver: string; level: DifficultyId; total: number; boarded: number; dropped: number; /** Out too early. */ lost: number; /** Still there when the divers got in. */ kept: number; dents: number; samples: number; seconds: number; score: number }
+export interface FerryResult { diver: string; level: DifficultyId; total: number; /** Soldiers, not counting those who only work there. */ boarded: number; dropped: number; /** People of the crew who went along. */ crew: number; /** Gunships shot down, and how many there were. */ downed: number; foes: number; /** Out too early. */ lost: number; /** Still there when the divers got in. */ kept: number; dents: number; samples: number; seconds: number; score: number }
 
 /**
  * Why a pick-up takes so long: no Pelican leaves General Brasch's hangar empty. Tap the troopers to get them on board, fly
@@ -57,10 +61,12 @@ export class FerryRun {
   /** Keyboard, -1 to 1. */
   push = { x: 0, y: 0 };
   speed = 0; far = 0;
-  rocks: Rock[] = []; flak: Flak[] = []; jumps: Jump[] = [];
+  rocks: Rock[] = []; foes: Foe[] = []; flak: Flak[] = []; jumps: Jump[] = [];
   readonly bends: Bends;
   /** How the three legs are, in a different order every time. */
   readonly flavors: Flavor[];
+  /** Gunships so far, and those shot down. `firing` is the one in the sights right now. */
+  met = 0; downed = 0; firing: Foe | null = null;
   dents = 0; hitAt = -9; kickAt = -9;
   /** Seats that are taken. */
   inside = 0; boarded = 0;
@@ -72,8 +78,8 @@ export class FerryRun {
 
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string) {
     this.rules = FERRY[level];
-    const rng = this.rng = new Rng(seed), sleepers = rng.shuffle(Array.from({ length: TROOPERS }, (_, i) => i)).slice(0, this.rules.asleep);
-    this.troopers = Array.from({ length: TROOPERS }, (_, i) => ({ sentAt: Infinity, inAt: Infinity, asleep: sleepers.includes(i), wokenAt: -9 }));
+    const rng = this.rng = new Rng(seed), all = rng.shuffle(Array.from({ length: CROWD }, (_, i) => i)), soldiers = all.slice(0, TROOPERS), sleepers = soldiers.slice(0, this.rules.asleep);
+    this.troopers = Array.from({ length: CROWD }, (_, i) => ({ crew: !soldiers.includes(i), sentAt: Infinity, inAt: Infinity, asleep: sleepers.includes(i), wokenAt: -9 }));
     this.flavors = rng.shuffle<Flavor>(['peaks', 'flak', 'canyon']);
     this.samples = 3 + rng.int(8);
     this.bends = [[36 + rng.next() * 6, 0.0088, rng.next() * 6.28], [8, 0.0155, rng.next() * 6.28]];
@@ -85,7 +91,7 @@ export class FerryRun {
   get limit(): number { return this.phase === 'board' ? this.rules.board : this.phase === 'hover' ? this.rules.hover : Infinity; }
   get secondsLeft(): number { return this.phase === 'board' ? Math.max(0, Math.min(this.limit, this.limit + CLOCK - this.time)) : this.phase === 'hover' ? Math.max(0, this.limit - this.q) : Infinity; }
   get sent(): number { return this.troopers.filter((p) => p.sentAt < Infinity).length; }
-  get dropped(): number { return this.jumps.filter((j) => !j.fell).length; }
+  get dropped(): number { return this.jumps.filter((j) => !j.fell && !j.crew).length; }
   get lost(): number { return this.jumps.filter((j) => j.fell).length; }
   /** Those who still have to go here. */
   get toGo(): number { return this.phase === 'hover' ? Math.max(0, this.inside - this.quota) : 0; }
@@ -122,18 +128,18 @@ export class FerryRun {
   get ended(): boolean { return this.down >= TOLD; }
   get over(): boolean { return this.down >= OVER; }
   get result(): FerryResult {
-    const { boarded, dropped, lost, inside, dents } = this;
-    return { diver: this.diver, level: this.level, total: TROOPERS, boarded, dropped, lost, kept: inside, dents, samples: this.samples, seconds: this.time, score: Math.max(0, Math.min(1, (0.15 * boarded + 0.65 * dropped) / TROOPERS + 0.2 * Math.max(0, 1 - dents / 4))) };
+    const { dropped, lost, inside, dents, downed, met: foes } = this, crew = this.troopers.filter((p) => p.crew && p.sentAt < Infinity).length, boarded = this.boarded - crew;
+    return { diver: this.diver, level: this.level, total: TROOPERS, boarded, dropped, crew, downed, foes, lost, kept: inside, dents, samples: this.samples, seconds: this.time, score: Math.max(0, Math.min(1, (0.15 * boarded + 0.55 * dropped) / TROOPERS + 0.2 * Math.max(0, 1 - dents / 4) + 0.1 * Math.min(1, downed / Math.max(1, foes * 0.6)))) };
   }
 
-  /** A tap on one of them, or a thumb that goes over him. Returns whether that did something. */
+  /** A tap on one of them. Somebody of the crew goes too when he is told to, and sits where a soldier should. Returns whether that did something. */
   send(i: number): boolean {
     const p = this.troopers[i];
-    if (!this.open || !p || p.sentAt < Infinity) return false;
+    if (!this.open || !p || p.sentAt < Infinity || this.sent >= TROOPERS) return false;
     if (p.asleep) { p.asleep = false; p.wokenAt = this.time; this.events.push('ferry-wake'); return true; }
     if (this.time < p.wokenAt + 0.18) return false; // a thumb that rests on him does not count twice
     p.sentAt = this.time; p.inAt = this.time + BOARDS;
-    this.events.push('ferry-send');
+    this.events.push('ferry-send'); if (p.crew) this.events.push('ferry-crew');
     return true;
   }
   /** Where the thumb wants the Pelican to be. */
@@ -160,7 +166,7 @@ export class FerryRun {
 
   private enter(phase: FerryRun['phase'], leg = this.leg): void {
     this.phase = phase; this.since = this.time; this.leg = leg;
-    if (phase === 'fly') { this.nextRock = this.time + this.low + 0.8; this.nextFlak = this.time + (leg ? 1.3 : 1.1); this.hand = { x: this.x, y: Math.max(this.y, leg ? 13 : 15) }; if (!leg) this.y = this.hand.y; this.events.push('ferry-leg'); }
+    if (phase === 'fly') { this.nextRock = this.time + this.low + 0.8; this.nextFlak = this.time + this.dives + 0.3; this.sky(); this.hand = { x: this.x, y: Math.max(this.y, leg ? 13 : 15) }; if (!leg) this.y = this.hand.y; this.events.push('ferry-leg'); }
     if (phase === 'hover') { // half of them here, and the rest at the next one
       this.quota = leg === STOPS - 1 ? 0 : Math.floor(this.inside / 2);
       this.nextJump = this.time + 0.75; this.windAt = this.time + 0.5; this.wind = 0; this.wasOver = true;
@@ -174,23 +180,23 @@ export class FerryRun {
   private board(passed: (at: number) => boolean): void {
     const { troopers, rules, time } = this;
     if (passed(LISTENS)) this.events.push('ferry-open');
-    for (const p of troopers) if (passed(p.inAt)) { this.inside++; this.boarded++; this.events.push('ferry-aboard'); }
+    for (const [i, p] of troopers.entries()) if (passed(p.inAt)) { this.seats.push(i); this.inside++; this.boarded++; this.events.push('ferry-aboard'); }
     if (!this.late && passed(rules.board + CLOCK)) {
       this.late = true;
       if (this.sent < TROOPERS) this.events.push('ferry-late');
       let extra = 4 - this.sent; // the general sees to it that it is never empty
-      for (const p of troopers) if (extra > 0 && p.sentAt === Infinity) { p.asleep = false; p.sentAt = time + 0.12 * extra--; p.inAt = p.sentAt + BOARDS; }
+      for (const p of troopers) if (extra > 0 && !p.crew && p.sentAt === Infinity) { p.asleep = false; p.sentAt = time + 0.12 * extra--; p.inAt = p.sentAt + BOARDS; }
     }
     const going = troopers.filter((p) => p.sentAt < Infinity);
     if ((this.late || going.length === TROOPERS) && going.every((p) => time >= p.inAt)) { if (going.length === TROOPERS) this.events.push('ferry-full'); this.events.push('ferry-shut'); this.enter('shut'); }
   }
 
-  private touches(r: Rock): boolean { return r.kind === 'spire' ? Math.abs(r.x - this.x) < r.half + HALF.w : this.y + HALF.h > r.low && this.y - HALF.h < r.high; }
+  private touches(r: Rock): boolean { return Math.abs(r.x - this.x) < r.half + HALF.w; }
 
   private fly(dt: number, passed: (at: number) => boolean): void {
     const { rules, time: t } = this, end = this.since + this.long;
     if (passed(end - ARRIVES)) this.events.push('ferry-ahead');
-    for (const at of [0.9, 4.3, 7.7]) if (passed(this.since + at)) this.events.push('radio');
+    for (const at of [0.9, 5.9, 11.9]) if (passed(this.since + at)) this.events.push('radio');
     this.trouble(end - ARRIVES - 0.35);
     // Steering, not faster than it can go. Over the spot it takes itself there.
     const own = this.arriving || (this.leg > 0 && this.q < LIFTS), k = own ? 2.6 : QUICK;
@@ -203,9 +209,10 @@ export class FerryRun {
       if (passed(f.from)) this.events.push('flak-lock');
       if (passed(f.at)) { this.events.push('flak-burst'); if (Math.hypot((f.x - this.x) * 0.8, f.y - this.y) < rules.blast && !this.shaken) { f.hit = true; this.bump(Math.sign(this.x - f.x) || 1); } }
     }
+    this.shoot(dt, passed);
     this.rocks = this.rocks.filter((r) => t < r.at + 1.2); this.flak = this.flak.filter((f) => t < f.at + 1.6);
     if (t < end) return;
-    this.rocks = []; this.flak = [];
+    this.rocks = []; this.flak = []; this.foes = []; this.firing = null;
     if (this.leg < STOPS && this.inside) this.enter('hover'); else if (this.leg < STOPS) this.enter('fly', this.leg + 1); else this.enter('land');
   }
 
@@ -222,27 +229,50 @@ export class FerryRun {
     this.events.push('ferry-hit');
     if (this.inside) { this.leave(true); this.events.push('trooper-falls'); }
   }
-  private leave(fell: boolean): void { this.inside--; this.jumps.push({ at: this.time, x: this.x, y: this.y, stop: this.leg, fell, seat: this.jumps.length }); }
+  private leave(fell: boolean): void {
+    const who = this.seats[this.jumps.length], { crew } = this.troopers[who];
+    this.inside--; this.jumps.push({ at: this.time, x: this.x, y: this.y, stop: this.leg, fell, seat: this.jumps.length, who, crew });
+  }
+  /** Who sits where, in the order in which they came. They leave in the same order. */
+  private seats: number[] = [];
+
+  /** Where a gunship is: they never hang quite still. */
+  foeAt(f: Foe, t = this.time): { x: number; y: number } { return { x: f.x + 1.6 * Math.sin(t * 1.5 + f.seed), y: f.y + 0.9 * Math.sin(t * 2.1 + f.seed * 2) }; }
+  private foe(at: number, x: number, y: number, over: number): void { this.met++; this.foes.push({ at, x: clamp(x, 2 - VALLEY.side, VALLEY.side - 2), y: clamp(y, VALLEY.low + 2, VALLEY.high - 2), over, left: this.rules.armor, downAt: Infinity, seed: this.rng.next() * 6 }); }
+  /** Up over the clouds nobody shoots: two gunships, one after the other, before it goes down again. */
+  private sky(): void {
+    const { rng } = this; let side = rng.next() < 0.5 ? -1 : 1;
+    for (const before of [1.45, 0.05]) { this.foe(this.since + this.dives - before, side * (4 + rng.next() * 8), 11 + rng.next() * 11, SKY); side = -side; }
+  }
+  /** The gun in the nose. */
+  private shoot(dt: number, passed: (at: number) => boolean): void {
+    const t = this.time, was = this.firing, h = this.height(), sees = (f: Foe) => { const p = this.foeAt(f); return f.downAt === Infinity && f.at - t < SIGHTS.far && f.at - t > SIGHTS.near && Math.abs(f.over - h) < 3 && Math.abs(p.x - this.x) < SIGHTS.x && Math.abs(p.y - this.y) < SIGHTS.y; };
+    this.firing = this.foes.filter(sees).sort((a, b) => a.at - b.at)[0] ?? null;
+    if (this.firing && this.firing !== was) this.events.push('gun-fires');
+    if (this.firing && (this.firing.left -= dt) <= 0) { this.firing.downAt = t; this.firing = null; this.downed++; this.events.push('foe-down'); }
+    for (const f of this.foes) if (passed(f.at) && f.downAt === Infinity && Math.abs(f.over - h) < 3) { const p = this.foeAt(f); if (!this.shaken && Math.abs(p.x - this.x) < HALF.w + 1.5 && Math.abs(p.y - this.y) < HALF.h + 1) { f.downAt = t; this.bump(Math.sign(this.x - p.x) || 1); } }
+    this.foes = this.foes.filter((f) => t < Math.min(f.at, f.downAt) + 1.5);
+  }
 
   /** Rocks come right at it, give or take, and the guns shoot at where it is. So staying put never works. */
   private trouble(until: number): void {
     const { rng, rules, time: t } = this, flavor = this.flavors[this.leg];
     if (t + SEEN >= this.nextRock && this.nextRock < until) {
-      const at = Math.max(this.nextRock, t + 0.9), arch = flavor === 'canyon' ? rng.next() < 0.55 : flavor === 'peaks' && rng.next() < 0.12, shape = rng.int(1000);
-      if (arch) { const low = 11 + rng.next() * 3.5; this.rocks.push({ kind: 'arch', at, x: 0, half: 99, low, high: low + 6, shape, hit: false }); }
-      else {
-        const half = rules.wide * (0.75 + rng.next() * 0.5), x = clamp(this.hand.x + (rng.next() - 0.5) * 7, -VALLEY.side + 3, VALLEY.side - 3);
-        this.rocks.push({ kind: 'spire', at, x, half, low: 0, high: 99, shape, hit: false });
-        if (rng.next() < rules.pairs) { const side = x > 0 ? -1 : 1, next = x + side * (half + rules.wide + 2 * HALF.w + 7.5); this.rocks.push({ kind: 'spire', at: at + 0.05, x: next, half: rules.wide, low: 0, high: 99, shape: shape + 1, hit: false }); }
-      }
-      this.nextRock = at + rules.gap * (flavor === 'flak' ? 1.6 : 1) * (0.85 + rng.next() * 0.35);
+      const at = Math.max(this.nextRock, t + 0.9), shape = rng.int(1000), gap = rules.gap * (flavor === 'flak' ? 1.4 : 1) * (0.9 + rng.next() * 0.35);
+      const half = rules.wide * (0.75 + rng.next() * 0.5), x = clamp(this.hand.x + (rng.next() - 0.5) * 7, -VALLEY.side + 3, VALLEY.side - 3), side = x > 0 ? -1 : 1;
+      this.rocks.push({ at, x, half, shape, hit: false });
+      const gate = rng.next() < rules.pairs * (flavor === 'canyon' ? 2 : 0.6), wide = half + rules.wide + 2 * HALF.w + 8.5;
+      if (gate) this.rocks.push({ at: at + 0.05, x: x + side * wide, half: rules.wide, shape: shape + 1, hit: false });
+      // Somebody to shoot at right behind it, on the side where there is room: whoever goes for him is past the rock already.
+      if (at + gap * 0.5 < until && rng.next() < 0.75) this.foe(at + gap * 0.5, gate ? x + side * (half + HALF.w + 4) : x + side * (half + HALF.w + 3 + rng.next() * 5), 9 + rng.next() * 15, 0);
+      this.nextRock = at + gap;
     }
     if (t >= this.nextFlak && t + rules.aim < until) {
       const above = t < this.since + this.low, at = t + rules.aim;
       this.flak.push({ from: t + 0.001, at, x: this.x, y: this.y, hit: false });
       // On the way down there are two at once, so there is a right way and a wrong way out.
       if (this.diving && rules.pairs) this.flak.push({ from: t + 0.001, at: at + 0.12, x: this.x + (this.x > 3 ? 1 : this.x < -3 ? -1 : rng.next() < 0.5 ? 1 : -1) * rules.blast * 2, y: this.y, hit: false });
-      this.nextFlak = t + rules.flak * (above ? 1.05 : flavor === 'flak' ? 1 : 2.4) * (0.8 + rng.next() * 0.5);
+      this.nextFlak = t + rules.flak * (above ? 1.05 : flavor === 'flak' ? 1.1 : 2.6) * (0.8 + rng.next() * 0.5);
     }
   }
 
