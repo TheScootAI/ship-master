@@ -774,11 +774,11 @@ export const FLIGHT: Record<DifficultyId, { seconds: number; chores: number; eac
 
 /**
  * The new way to a squad, with troopers to drop off first. Seconds for the hangar and for each spot (Recruit has no clock), how many troopers have
- * dozed off, seconds of a leg, between two rocks and between two shells, how long a gun aims, how wide a rock is, how often two stand side by side,
- * how far a shell reaches, how far from the middle of a spot still counts, how hard the wind blows there, seconds between two jumps, and blasts that knock it aside.
+ * dozed off, seconds of a leg, the gunships, the guns and their shells, how near the middle of a spot still counts, how hard the wind blows there,
+ * seconds between two jumps, and blasts that knock it aside.
  */
-export const FERRY: Record<DifficultyId, { board: number; asleep: number; /** Seconds down in the valley, each time. */ low: number; /** Meters a second that a sharp turn pushes it aside. */ swing: number; /** Seconds from one rock to the next, and from one gunship to the next. */ gap: number; foes: number; /** Seconds from one anti-air gun to the next. */ bases: number; flak: number; aim: number; wide: number; pairs: number; /** How near the middle of the Pelican a shell hurts, in meters: about when the small circle is on it. */ blast: number; spot: number; wind: number; jump: number; kicks: number; hover: number }> = {
-  recruit: { board: Infinity, asleep: 0, low: 12, swing: 2, gap: 12, foes: 3, bases: 4.6, flak: 2.6, aim: 1.6, wide: 3.6, pairs: 0, blast: 3.2, spot: 3.3, wind: 1.5, jump: 0.42, kicks: 0, hover: Infinity },
-  standard: { board: 16, asleep: 1, low: 13, swing: 3.6, gap: 9, foes: 2.3, bases: 4, flak: 1.7, aim: 1.15, wide: 4.2, pairs: 0.1, blast: 3.6, spot: 2.7, wind: 2.5, jump: 0.42, kicks: 1, hover: 9 },
-  veteran: { board: 12, asleep: 2, low: 14, swing: 5.5, gap: 6, foes: 1.8, bases: 3.8, flak: 1.25, aim: 0.95, wide: 4.8, pairs: 0.2, blast: 4, spot: 2.3, wind: 3.6, jump: 0.4, kicks: 2, hover: 7 },
+export const FERRY: Record<DifficultyId, { board: number; asleep: number; /** Seconds down in the valley, each time. */ low: number; /** Meters a second that a sharp turn pushes it aside. */ swing: number; /** Gunships in a group (one more after the first drop), how long they stay, how quickly they move, the pause before the next group, and how many shot down make a full score, guns included. */ kills: number; ships: number; stays: number; lively: number; rest: number; /** Seconds from one anti-air gun to the next, from one shell to the next, and how long somebody aims. */ bases: number; flak: number; aim: number; /** How near the middle of the Pelican a shell hurts, in meters: about when the small circle is on it. */ blast: number; spot: number; wind: number; jump: number; kicks: number; hover: number }> = {
+  recruit: { board: Infinity, asleep: 0, low: 12, swing: 2, kills: 28, ships: 2, stays: 7, lively: 0.7, rest: 1, bases: 5.6, flak: 2.6, aim: 1.6, blast: 3.2, spot: 3.3, wind: 1.5, jump: 0.42, kicks: 0, hover: Infinity },
+  standard: { board: 16, asleep: 1, low: 13, swing: 3.6, kills: 42, ships: 3, stays: 5.5, lively: 1, rest: 0.8, bases: 5, flak: 1.7, aim: 1.15, blast: 3.6, spot: 2.7, wind: 2.5, jump: 0.42, kicks: 1, hover: 9 },
+  veteran: { board: 12, asleep: 2, low: 14, swing: 5.5, kills: 48, ships: 3, stays: 4.6, lively: 1.3, rest: 0.6, bases: 4.6, flak: 1.25, aim: 0.95, blast: 4, spot: 2.3, wind: 3.6, jump: 0.4, kicks: 2, hover: 7 },
 };

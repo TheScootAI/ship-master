@@ -3317,22 +3317,19 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ferry') && (!
   // The test hands out the time, and flies the parts between. tests/ferry.test.ts covers the rules.
   await page.evaluate(() => {
     const { ferry: f } = window.ferries, step = f.step.bind(f); let ticks = 0, until = null;
-    const when = { shot: () => f.rounds.length > 0 && f.time > f.firedAt + 0.15, open: () => f.open, next: () => f.time > window.from + 0.5, shut: () => f.phase === 'shut' && f.q > 1.5, fly: () => f.phase === 'fly' && f.q > 0.9, danger: () => f.danger || f.flak.some((b) => b.at > f.time + 0.3), hover: () => f.phase === 'hover' && f.q > 0.6, half: () => f.dropped >= 3, sky: () => f.leg === 1 && f.phase === 'fly' && f.height() > 189, second: () => f.leg === 1 && f.phase === 'fly' && f.q > f.low + 1.5, home: () => f.leg === 2 && f.phase === 'fly' && f.q > f.low + 1.5, land: () => f.phase === 'land' && f.q > 3.6, told: () => f.phase === 'land' && f.q > 7.4, gone: () => f.over };
-    const bad = (x, y) => f.rocks.some((r) => r.at > f.time && r.at < f.time + 1.7 && Math.abs(r.x - x) < r.half + 5.7) || f.flak.some((b) => b.at > f.time && Math.hypot((b.x - x) * 0.8, b.y - y) < f.rules.blast + 1);
-    const steer = () => { // the same hand as tests/copilot.ts
+    const when = { shot: () => f.rounds.length > 0 && f.time > f.firedAt + 0.15, open: () => f.open, next: () => f.time > window.from + 0.5, shut: () => f.phase === 'shut' && f.q > 1.5, fly: () => f.phase === 'fly' && f.q > 0.9, danger: () => f.flak.some((b) => b.at > f.time + 0.3), hover: () => f.phase === 'hover' && f.q > 0.6, half: () => f.dropped >= 3, sky: () => f.leg === 1 && f.phase === 'fly' && f.height() > 189, second: () => f.leg === 1 && f.phase === 'fly' && f.q > f.low + 1.5, home: () => f.leg === 2 && f.phase === 'fly' && f.q > f.low + 1.5, land: () => f.phase === 'land' && f.q > 3.6, told: () => f.phase === 'land' && f.q > 7.4, gone: () => f.over };
+    const steer = () => { // a simple hand: it shoots at whoever is under the sight, and sweeps it over the sky
       if (!window.help) return;
       if (f.phase === 'hover') return f.steer(-f.vx * 0.1, f.y);
-      if (f.aimed) { f.hold(true); f.hold(false); }
-      if (f.phase !== 'fly' || f.arriving || !bad(f.hand.x, f.hand.y)) return;
-      let best = Infinity, to = f.hand; for (let x = -21; x <= 21; x++) for (let y = 6; y <= 28; y += 1.5) { const far = Math.abs(x - f.x) + 1.3 * Math.abs(y - f.y); if (far < best && !bad(x, y)) { best = far; to = { x, y }; } }
-      f.steer(to.x, to.y);
+      if (f.phase !== 'fly' || f.arriving) return;
+      f.point(0.3 * Math.sin(f.time * 1.3), 0.15 + 0.12 * Math.sin(f.time * 2.9)); if (f.aimed) { f.hold(true); f.hold(false); }
     };
     f.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 40 && !until?.(); n++, ticks--) { steer(); seen.push(...step()); } if (until?.()) ticks = 0; return seen; };
     window.go = (what) => { window.from = f.time; until = when[what]; ticks = 1e9; }; window.still = () => ticks <= 0;
   });
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const go = async (what) => { await page.evaluate((a) => window.go(a), what); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
-  const state = () => page.evaluate(() => { const { ferry: f } = window.ferries; return { phase: f.phase, sent: f.sent, inside: f.inside, dropped: f.dropped, hand: { ...f.hand }, hint: document.querySelector('.ferrying .advice').textContent }; });
+  const state = () => page.evaluate(() => { const { ferry: f } = window.ferries; return { phase: f.phase, sent: f.sent, inside: f.inside, dropped: f.dropped, aim: { ...f.aim }, x: f.x, downed: f.downed, hint: document.querySelector('.ferrying .advice').textContent }; });
   const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
   await go('open'); await go('next'); await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.ferrying')).opacity === '1', null, { timeout: 60000 });
   let s = await state(); assert.match(s.hint, /Tap the 12 soldiers/);
@@ -3352,16 +3349,18 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('ferry') && (!
   }
   assert.equal((await state()).sent, 12); await go('shut'); await shot('shut');
   await go('fly'); s = await state(); assert.match(s.hint, /Drag the sight/); assert.equal(s.inside, 12);
-  await page.touch('touchStart', [[w / 2, h * 0.7]]); await page.touch('touchMove', [[w / 2 + 40, h * 0.7]]); await frames(); const right = await state(); assert.ok(right.hand.x > s.hand.x + 3, 'a drag to the right flies right');
-  await page.touch('touchMove', [[w / 2 + 40, h * 0.7 + 40]]); await frames(); const low = await state(); assert.ok(low.hand.y < right.hand.y - 2, 'a drag down flies lower'); await page.touch('touchEnd', []);
+  await page.touch('touchStart', [[w / 2, h * 0.7]]); await page.touch('touchMove', [[w / 2 + 40, h * 0.7]]); await frames(); const right = await state(); assert.ok(right.aim.x > s.aim.x + 0.05, 'a drag to the right moves the sight to the right');
+  const spot = () => page.evaluate(() => { const { room } = window.ferries, p = room.sight.position.clone().project(room.camera); return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (0.5 - p.y * 0.5) * innerHeight }; }), one = await spot();
+  await page.touch('touchMove', [[w / 2 + 40, h * 0.7 + 40]]); await frames(); const low = await state(); assert.ok(low.aim.y < right.aim.y - 0.05, 'a drag down moves it down'); const two = await spot(); assert.ok(Math.abs(two.y - one.y - 46) < 2 && Math.abs(two.x - one.x) < 2, `the sight goes as far as the thumb, not ${two.y - one.y} for 40`);
+  await go('next'); const still = await spot(); assert.ok(Math.hypot(still.x - two.x, still.y - two.y) < 1, 'and it stays there while the Pelican catches up'); await page.touch('touchEnd', []);
   // A second finger on the button fires, and while it is held the first one still flies.
   const gun = await page.evaluate(() => { const [other, b] = [...document.querySelectorAll('.ferrying .gun')].map((e) => e.getBoundingClientRect()), low = document.querySelector('.ferrying .advice').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, ok: other.left >= 0 && other.right < b.left && Math.abs(other.left - (innerWidth - b.right)) < 2 && b.right <= innerWidth && b.bottom <= low.top + 1, seen: getComputedStyle(document.querySelector('.ferrying .gun')).visibility, left: other.left + other.width / 2 }; }); assert.ok(gun.ok && gun.seen === 'visible', 'a fire button on either side, clear of the words');
   await page.touch('touchStart', [[gun.left, gun.y]]); await page.touch('touchStart', [[gun.left, gun.y], [gun.x, gun.y, 1]]); await frames(); assert.equal(await page.evaluate(() => window.ferries.ferry.trigger), true, 'the left one fires too'); await page.touch('touchEnd', [[gun.x, gun.y, 1]]); await frames(); assert.equal(await page.evaluate(() => window.ferries.ferry.trigger), true, 'and one thumb is enough to go on'); await page.touch('touchEnd', []); await frames(); assert.equal(await page.evaluate(() => window.ferries.ferry.trigger), false); await page.evaluate(() => { const f = window.ferries.ferry; f.hold(false); f.asked = false; });
-  await page.touch('touchStart', [[w * 0.3, h * 0.45]]); await page.touch('touchStart', [[w * 0.3, h * 0.45], [gun.x, gun.y, 1]]); await frames(); const before = await state(); await page.touch('touchMove', [[w * 0.3 - 30, h * 0.45], [gun.x, gun.y, 1]]); await frames(); assert.ok((await state()).hand.x < before.hand.x - 2, 'flies with one thumb while the other one fires');
-  assert.equal(await page.evaluate(() => window.ferries.ferry.trigger), true); await go('shot'); assert.equal(await page.evaluate(() => window.ferries.ferry.rounds.length), 1); await page.touch('touchEnd', []); await frames(); assert.equal(await page.evaluate(() => window.ferries.ferry.trigger), false, 'lifted, it stops');
+  await page.touch('touchStart', [[w * 0.3, h * 0.45]]); await page.touch('touchStart', [[w * 0.3, h * 0.45], [gun.x, gun.y, 1]]); await frames(); const before = await state(); await page.touch('touchMove', [[w * 0.3 - 30, h * 0.45], [gun.x, gun.y, 1]]); await frames(); assert.ok((await state()).aim.x < before.aim.x - 0.03, 'aims with one thumb while the other one fires');
+  assert.equal(await page.evaluate(() => window.ferries.ferry.trigger), true); await go('shot'); assert.ok(await page.evaluate(() => window.ferries.ferry.rounds.length) >= 1); await page.touch('touchEnd', []); await frames(); assert.equal(await page.evaluate(() => window.ferries.ferry.trigger), false, 'lifted, it stops');
   await shot('fly'); await go('danger'); await shot('danger');
   await page.evaluate(() => { window.help = true; }); await go('hover'); await shot('hover'); assert.match((await state()).hint, /circle/); await go('half'); await shot('drop');
-  await go('sky'); await shot('sky'); assert.match((await state()).hint, /over the clouds/); await go('second'); await shot('second'); await go('home'); await shot('home'); await go('land'); await shot('land'); await go('told'); await page.waitForSelector('.ferrying .verdict'); await shot('end');
+  await go('sky'); await shot('sky'); assert.match((await state()).hint, /over the clouds/); await go('second'); await shot('second'); await go('home'); await shot('home'); await go('land'); await shot('land'); assert.ok((await state()).downed > 8, 'shot some down'); await go('told'); await page.waitForSelector('.ferrying .verdict'); await shot('end');
   const verdict = await page.locator('.ferrying .verdict').innerText(); assert.match(verdict, /super samples secured/); assert.match(verdict, /Also on board: 4 Helldivers/);
   await page.evaluate(() => window.go('gone')); await page.locator('.last-run').waitFor({ timeout: 60000 }); const said = await page.locator('.last-run').innerText(); assert.match(said, /of 12 troopers/);
   assert.deepEqual(page.errors, []); console.log(`ok  ferry ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`); await page.context().close();
