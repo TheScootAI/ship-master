@@ -145,7 +145,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
         // room stopped it six times, for up to 1.5 s each, right while the pods went past the windows (December 31, 2026). Before that it was in the codes, and
         // before that in the last seconds of a mini-game, and while Frank was on the phone. So his flight waits for the animation too, and the way home for the dark.
         const calm = g.rest !== null && !p && g.miniGames && s.room.seated && !g.drops.length && g.rest > SETTLE.seat && g.seconds - (g.landed?.landsAt ?? -9) > SETTLE.pod;
-        const soon = calm && s.quick ? s.unbuilt(placesFor(byId.get(g.active.stratagemId)!.minigame)) : null;
+        const due = calm ? s.unbuilt(placesFor(byId.get(g.active.stratagemId)!.minigame)) : null, soon = due && s.quick(due) ? due : null;
         if (building && s.waiting) return; // the room stands still, and so does its picture
         building = !!soon; s.preparing = building; // the next call waits for that
         pace = Math.max(0, Math.min(1, pace + (building ? -gap : gap) / HALT));
