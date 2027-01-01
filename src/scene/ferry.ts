@@ -319,7 +319,7 @@ export class Ferry {
     around(conifer(new Rng(8), 'spruce', 1), YOUNG, wood, () => { const [x, z] = groups[r.int(36)], a = r.next() * 6.28, d = Math.sqrt(r.next()) * 9, at = x + Math.cos(a) * d * 0.8; return [at, (z + Math.sin(a) * d * 1.6 + LAP) % LAP, (Math.abs(at) < 19 ? 0.34 : 0.55) + r.next() * 0.2, r.next() * 6.28]; }, 0.1, true);
     const boulder = this.chunk(); const far = new T.MeshBasicNodeMaterial(); far.fragmentNode = Fn(() => vec4(this.washed(this.stone(positionLocal.sub(vec3(0, 0, slid)), float(0.15))), 1))();
     const crag = new T.MeshBasicNodeMaterial(); crag.fragmentNode = Fn(() => vec4(this.washed(this.stone(positionLocal.sub(vec3(0, 0, slid)), attribute<'float'>('fold', 'float').clamp(0, 1))), 1))();
-    around(pillar(21, 30, 18).scale(1, 7, 1), 8, crag, () => [between(36, 52), r.next() * LAP, 2.4 + r.next() ** 2 * 3.4, r.next() * 6.28], 4);
+    around(pillar(21, 30, 18).scale(1, 7, 1), 3, crag, () => [between(40, 54), r.next() * LAP, 2.4 + r.next() ** 2 * 3.4, r.next() * 6.28], 4);
     this.stones = around(boulder, 110, far, () => [between(9, 46), r.next() * LAP, 0.5 + r.next() ** 3 * 3.4, r.next() * 6.28]);
   }
 
@@ -328,7 +328,7 @@ export class Ferry {
     const b = new Batch(), dark: Coat = { hex: 0x34302f, rough: 0.55, metal: 0.55, worn: 0.5 }, black: Coat = { hex: 0x1a1a1c, rough: 0.5, metal: 0.6, worn: 0.5 }, rust: Coat = { hex: 0x7a2318, rough: 0.7, metal: 0.4, worn: 0.4 }, red: Coat = { hex: 0xff2a12, glow: 7 };
     b.add(dark, block(0, 0, 0, 2.2, 1.7, 4.4, 0.35), block(0, 0.2, 2.5, 1.5, 1.1, 1.2, 0.25), block(0, 1, -0.8, 1.2, 0.7, 2.2, 0.2)); b.add(rust, ...[-1, 1].map((s) => block(s * 2, 0.15, -0.2, 2.2, 0.32, 1.7, 0.08)), block(0, 1.55, -2, 0.16, 1.3, 1.1, 0.05));
     for (const s of [-1, 1]) { b.add(black, drum([[0, -1.1], [0.72, -1.1], [0.95, -0.7], [0.95, 0.6], [0.78, 1], [0, 1]], 16).translate(s * 3.3, 0.1, -0.2), rod([s * 0.75, -0.95, 0.6], [s * 0.75, -0.95, 3.6], 0.15, 8), block(s * 0.75, -0.9, 0.5, 0.45, 0.45, 1.3, 0.08)); b.add(red, drum([[0, -1.16], [0.55, -1.16], [0.55, -1.1], [0, -1.1]], 14).translate(s * 3.3, 0.1, -0.2), block(s * 0.38, 0.35, 3.12, 0.42, 0.2, 0.06, 0.03), block(s * 2.9, 0.34, 0.68, 0.3, 0.14, 0.06, 0.02)); }
-    const g = b.build(); for (let i = 0; i < 6; i++) { const mesh = new T.Mesh(g, this.coat); mesh.visible = false; mesh.scale.setScalar(1.7); this.outside.add(mesh); this.foes.push({ mesh, of: null }); }
+    const g = b.build(); for (let i = 0; i < 8; i++) { const mesh = new T.Mesh(g, this.coat); mesh.visible = false; mesh.scale.setScalar(1.7); this.outside.add(mesh); this.foes.push({ mesh, of: null }); }
     { // six-sided cells on a shell around the Pelican
       const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }), look = positionWorld.sub(cameraPosition).normalize(), rim = normalWorld.dot(look).abs().oneMinus().clamp(0, 1), p = vec2(positionLocal.x, positionLocal.y).mul(5.5), s = vec2(1, 1.7320508), a = p.div(s).fract().sub(0.5).mul(s), b = p.div(s).add(0.5).fract().sub(0.5).mul(s), edge = (c: typeof a) => c.abs().x.max(c.abs().dot(vec2(0.5, 0.8660254))), cell = edge(a).min(edge(b));
       m.colorNode = vec3(0.25, 0.9, 2.6).mul(rim.pow(2).mul(1.3).add(smoothstep(0.4, 0.49, cell).mul(0.55)).add(0.06)).mul(this.shieldGlow); this.shield = new T.Mesh(new T.SphereGeometry(1, 40, 24), m); this.shield.scale.set(8, 4.6, 8.5); this.shield.renderOrder = 19; this.shield.visible = false; this.outside.add(this.shield);

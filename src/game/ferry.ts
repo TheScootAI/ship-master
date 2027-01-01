@@ -81,7 +81,7 @@ export class FerryRun {
   readonly samples: number;
   private before = 0;
   private wind = 0; private windAt = 0; private nextJump = 0; private quota = 0; private wasOver = false;
-  private nextRock = 0; private nextFlak = 0; private kicks: number[] = [];
+  private nextRock = 0; private nextFlak = 0; private nextFoe = 0; private kicks: number[] = [];
   private rng: Rng; private events: FerryEvent[] = [];
 
   constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string) {
@@ -158,7 +158,7 @@ export class FerryRun {
   step(): FerryEvent[] {
     const dt = SHARED.tickSeconds, was = this.time, late = dt * (1 - this.pace); this.before = this.q;
     this.time += dt;
-    if (late > 0) { this.since += late; this.nextRock += late; this.nextFlak += late; for (const o of [...this.rocks, ...this.foes]) if (o.at > was) o.at += late; }
+    if (late > 0) { this.since += late; this.nextRock += late; this.nextFlak += late; this.nextFoe += late; for (const o of [...this.rocks, ...this.foes]) if (o.at > was) o.at += late; }
     const passed = (at: number) => was < at && this.time >= at, q = (at: number) => passed(this.since + at);
     if (this.phase === 'board') this.board(passed);
     else if (this.phase === 'shut') {
@@ -176,7 +176,7 @@ export class FerryRun {
 
   private enter(phase: FerryRun['phase'], leg = this.leg): void {
     this.phase = phase; this.since = this.time; this.leg = leg;
-    if (phase === 'fly') { this.nextRock = this.time + this.low + 0.8; this.nextFlak = this.time + this.dives + 0.3; this.sky(); this.bases(); this.hand = { x: this.x, y: Math.max(this.y, leg ? 13 : 15) }; if (!leg) this.y = this.hand.y; this.events.push('ferry-leg'); }
+    if (phase === 'fly') { this.nextRock = this.flavors[leg] === 'flak' ? Infinity : this.time + this.low + 1 + this.rng.next() * 4; this.nextFoe = this.time + this.low + 0.4; this.nextFlak = this.time + this.dives + 0.3; this.sky(); this.bases(); this.hand = { x: this.x, y: Math.max(this.y, leg ? 13 : 15) }; if (!leg) this.y = this.hand.y; this.events.push('ferry-leg'); }
     if (phase === 'hover') { // half of them here, and the rest at the next one
       this.quota = leg === STOPS - 1 ? 0 : Math.floor(this.inside / 2);
       this.nextJump = this.time + 0.75; this.windAt = this.time + 0.5; this.wind = 0; this.wasOver = true;
@@ -287,19 +287,26 @@ export class FerryRun {
     this.foes = this.foes.filter((f) => t < (f.base ? f.at : Math.min(f.at, f.downAt)) + 1.5);
   }
 
-  /** Rocks come right at it, give or take, and the guns shoot at where it is. So staying put never works. */
+  /** Gunships keep coming, now and then two side by side. A rock is rare, none at all in the valley with the most guns, but it comes right at it, give or take, and the guns shoot at where it is. So staying put never works. */
   private trouble(until: number): void {
     const { rng, rules, time: t } = this, flavor = this.flavors[this.leg];
     const near = this.foes.find((f) => f.base && this.nextRock > f.at - ALONE[0] && this.nextRock < f.at + ALONE[1]); if (near) this.nextRock = near.at + ALONE[1];
     if (t + SEEN >= this.nextRock && this.nextRock < until) {
-      const at = Math.max(this.nextRock, t + 0.9), shape = rng.int(1000), gap = rules.gap * (flavor === 'flak' ? 1.4 : 1) * (0.9 + rng.next() * 0.35);
+      const at = Math.max(this.nextRock, t + 0.9), shape = rng.int(1000), gap = rules.gap * (0.9 + rng.next() * 0.35);
       const half = rules.wide * (0.75 + rng.next() * 0.5), x = clamp(this.hand.x + (rng.next() - 0.5) * 7, -VALLEY.side + 3, VALLEY.side - 3), side = x > 0 ? -1 : 1;
       this.rocks.push({ at, x, half, shape, hit: false });
-      const gate = rng.next() < rules.pairs * (flavor === 'canyon' ? 2 : 0.6), wide = half + rules.wide + 2 * HALF.w + 8.5;
+      const gate = rng.next() < rules.pairs * (flavor === 'canyon' ? 1 : 0), wide = half + rules.wide + 2 * HALF.w + 8.5;
       if (gate) this.rocks.push({ at: at + 0.05, x: x + side * wide, half: rules.wide, shape: shape + 1, hit: false });
-      // Somebody to shoot at right behind it, on the side where there is room: whoever goes for him is past the rock already.
-      for (const k of [0.4, 0.8]) if (at + gap * k < until && rng.next() < 0.7) this.foe(at + gap * k, gate ? x + side * (half + HALF.w + 4) : x + side * (half + HALF.w + 3 + rng.next() * 5), 9 + rng.next() * 15, 0);
       this.nextRock = at + gap;
+    }
+    if (t + SEEN >= this.nextFoe && this.nextFoe < until) {
+      const at = Math.max(this.nextFoe, t + 1.6), side = this.hand.x > 6 ? -1 : this.hand.x < -6 ? 1 : rng.next() < 0.5 ? -1 : 1, rock = this.rocks.find((r) => Math.abs(r.at - at) < 0.7);
+      if (rock) this.nextFoe = rock.at + 0.75; // past the rock there is room again
+      else {
+        const x = this.hand.x + side * (3 + rng.next() * 9), y = 11 + rng.next() * 12; this.foe(at, x, y, 0);
+        if (rng.next() < 0.3) this.foe(at + 0.25, x + (x > 0 ? -1 : 1) * 16, y + (rng.next() - 0.5) * 6, 0);
+        this.nextFoe = at + rules.foes * (0.8 + rng.next() * 0.4);
+      }
     }
     if (t >= this.nextFlak && !this.gunner) this.nextFlak = t + 0.3; // shot down, it is quiet until the next one is near
     else if (t >= this.nextFlak && t + rules.aim < until) {

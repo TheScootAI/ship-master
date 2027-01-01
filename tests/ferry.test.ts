@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DifficultyId } from '../src/game/config';
 import { FerryRun, SKY, TROOPERS, type FerryEvent } from '../src/game/ferry';
+import { unsaid } from '../src/ui/unsaid';
 import { Copilot } from './copilot';
 
 const fly = (level: DifficultyId, seed: number, slow = 0.3, taps = 4, rough = 0) => { const run = new FerryRun(level, seed, 'Almo'), pilot = new Copilot(run, slow, taps, rough), seen: FerryEvent[] = []; while (!run.over && run.time < 200) { pilot.step(); seen.push(...run.step()); }; return { run, seen, r: run.result }; };
@@ -74,5 +75,11 @@ describe('the pick-up with troopers on board', () => {
       while (run.time < foe.at - 1.1 && foe.downAt === Infinity) { const at = Math.min(foe.at, run.time + 0.9), p = run.foeAt(foe, at); run.x = run.hand.x = p.x + off; run.y = run.hand.y = p.y; run.vx = run.vy = 0; if (!run.rounds.length) { run.hold(true); run.hold(false); } run.step(); }
       expect(foe.downAt < Infinity, `${off} meters off`).toBe(Math.abs(off) < 8);
     }
+  });
+  it('nobody says a line twice on one flight, and a hit gets one remark', () => {
+    const spoken = new Set<string>(), next = (key: string, many: number, only?: number, topic = false) => { const i = unsaid(spoken, key, many, 4, only, topic); if (i >= 0) spoken.add(`${key}-${i}`); return i; };
+    expect([0, 1, 2, 3].map(() => next('bribe', 3)).sort()).toEqual([-1, 0, 1, 2]);
+    expect(next('scratch', 3, undefined, true)).toBeGreaterThanOrEqual(0); expect(next('scratch', 3, undefined, true)).toBe(-1);
+    expect([next('notsoldier', 3, 1), next('notsoldier', 3, 1), next('notsoldier', 3, 0)]).toEqual([1, -1, 0]);
   });
 });

@@ -23,6 +23,7 @@ import type { StashRun } from '../game/stash';
 import type { LessonId } from './Lesson';
 import { CAST, LINES, NAMES, type Cast } from './lines';
 import { line } from './mission';
+import { unsaid } from './unsaid';
 import { clipSeconds } from './clips';
 import { honk, playVoice, warmHorns } from './sound';
 
@@ -48,15 +49,27 @@ const by = (name: string) => CAST[name];
 /** Where captions go. */
 export function onCaption(f: (c: Caption | null) => void): () => void { show = f; return () => { show = () => {}; }; }
 
+const busy = () => !!current || queue.length > 0 || clock() - quietSince < HUSH;
 function say(who: Cast, what: string, rank = Rank.Talk, only?: number, shown = false): void {
   const lines = (LINES[who] as Record<string, string[]>)[what], key = `${who}-${what}`;
-  if (rank === Rank.Chatter && (current || queue.length || clock() - quietSince < HUSH)) return;
+  if (rank === Rank.Chatter && busy()) return;
   const last = said.get(key) ?? -1, pick = only ?? (lines.length < 2 ? 0 : last < 0 ? Math.floor(Math.random() * lines.length) : (last + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length);
   said.set(key, pick);
   const line: Line = { caption: { who, name: NAMES[who], text: lines[pick], n: ++count }, shown, what, file: `${key}-${pick}`, rank, asked: clock() };
   if (rank === Rank.Alert) { queue = []; cut(); }
   queue.push(line);
   if (!current) next();
+}
+
+let flight: FerryRun | null = null; // the new extraction that is on now,
+const spoken = new Set<string>(); // and what has been said on it
+/** On a flight no line comes twice. And with `topic`, somebody says something about this only once. */
+function once(run: FerryRun, who: Cast, what: string, rank = Rank.Talk, only?: number, topic = false): void {
+  if (run !== flight) { flight = run; spoken.clear(); }
+  if (rank === Rank.Chatter && busy()) return;
+  const key = `${who}-${what}`, pick = unsaid(spoken, key, (LINES[who] as Record<string, string[]>)[what].length, said.get(key) ?? Math.floor(Math.random() * 9), only, topic);
+  if (pick < 0) return;
+  spoken.add(`${key}-${pick}`); say(who, what, rank, pick);
 }
 
 function cut(): void {
@@ -452,18 +465,18 @@ export function comment(e: GameEvent, game: Game): void {
     case 'time-up': return say('frank', 'late', Rank.Alert);
     case 'touchdown': return say('frank', 'landed', Rank.Alert);
     // The long way: the general, then the divers and Frank on the radio, and the troopers whenever they jump.
-    case 'ferry-open': return say('brasch', 'hangar', Rank.Alert);
-    case 'ferry-wake': return say('brasch', 'asleep', Rank.Chatter);
-    case 'ferry-full': return say('brasch', 'loaded');
-    case 'ferry-late': return say('brasch', 'halfloaded', Rank.Alert);
-    case 'ferry-off': return say('frank', 'twostops');
+    case 'ferry-open': return once(game.ferry!, 'brasch', 'hangar', Rank.Alert);
+    case 'ferry-wake': return once(game.ferry!, 'brasch', 'asleep', Rank.Chatter);
+    case 'ferry-full': return once(game.ferry!, 'brasch', 'loaded');
+    case 'ferry-late': return once(game.ferry!, 'brasch', 'halfloaded', Rank.Alert);
+    case 'ferry-off': return once(game.ferry!, 'frank', 'twostops');
     case 'radio': return radio(game.ferry!);
-    case 'trooper-jumps': { const { jumps, leg } = game.ferry!; if (jumps.at(-1)!.crew) return say('crew', 'notseaf', Rank.Alert, job(game.ferry!, jumps.at(-1)!.who)); if (jumps.filter((j) => j.stop === leg).length === 1) say('seaf', 'jump', Rank.Alert); return; }
-    case 'ferry-crew': { const { troopers } = game.ferry!; return say('brasch', 'notsoldier', Rank.Alert, [2, 0, 2, 1][job(game.ferry!, troopers.reduce((a, p, i) => (p.crew && p.sentAt < Infinity && (a < 0 || p.sentAt >= troopers[a].sentAt) ? i : a), -1))]); }
-    case 'foe-down': if (game.ferry!.downed % 3 === 1) say('frank', 'gotone', Rank.Chatter); return;
-    case 'ferry-hit': return say('frank', 'scratch');
-    case 'ferry-ramp': return say('frank', 'samplesfirst', Rank.Alert);
-    case 'ramp-again': return say('frank', 'ohright', Rank.Alert);
+    case 'trooper-jumps': { const { jumps, leg } = game.ferry!; if (jumps.at(-1)!.crew) return once(game.ferry!, 'crew', 'notseaf', Rank.Alert, job(game.ferry!, jumps.at(-1)!.who)); if (jumps.filter((j) => j.stop === leg).length === 1) once(game.ferry!, 'seaf', 'jump', Rank.Alert); return; }
+    case 'ferry-crew': { const { troopers } = game.ferry!; return once(game.ferry!, 'brasch', 'notsoldier', Rank.Alert, [2, 0, 2, 1][job(game.ferry!, troopers.reduce((a, p, i) => (p.crew && p.sentAt < Infinity && (a < 0 || p.sentAt >= troopers[a].sentAt) ? i : a), -1))]); }
+    case 'foe-down': return once(game.ferry!, 'frank', 'gotone', Rank.Chatter, undefined, true);
+    case 'ferry-hit': return once(game.ferry!, 'frank', 'scratch', Rank.Talk, undefined, true);
+    case 'ferry-ramp': return once(game.ferry!, 'frank', 'samplesfirst', Rank.Alert);
+    case 'ramp-again': return once(game.ferry!, 'frank', 'ohright', Rank.Alert);
     case 'climbed-in': { // the driver talks as soon as they sit, and the gunner answers
       const { crew, seed } = run as unknown as PelicanRun, proud = (name: string) => say(by(name), 'tank' in LINES[by(name)] ? 'tank' : 'ride', Rank.Talk);
       if (!crew[0].aboard || seated === seed) return;
@@ -519,7 +532,7 @@ const TALKS: ['fly' | 'hover', number, number, 'diver' | 'frank', 'loot' | 'howm
 function job(run: FerryRun, who: number): number { const k = run.troopers.slice(0, who).filter((p) => p.crew).length; return k === 3 || k === 6 ? 2 : [0, 3, 1][k % 3]; }
 function radio(run: FerryRun): void {
   const diver = by(run.diver);
-  for (const [phase, leg, at, who, what] of TALKS) if (phase === run.phase && leg === run.leg && Math.round(run.q) === at) say(who === 'diver' ? diver : who, what);
+  for (const [phase, leg, at, who, what] of TALKS) if (phase === run.phase && leg === run.leg && Math.round(run.q) === at) once(run, who === 'diver' ? diver : who, what);
 }
 
 /** Before the shift: the squad leaves, burns through the sky, and is down. */
