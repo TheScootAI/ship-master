@@ -2,7 +2,7 @@ import type * as T from 'three/webgpu';
 
 interface Program { usedTimes: number }
 interface Ready { usedTimes: number; vertexProgram?: Program; fragmentProgram?: Program }
-interface Pipelines { caches: Map<string, Ready>; _releasePipeline(p: Ready): void; _releaseProgram(p: Program): void }
+interface Pipelines { programs: Record<'vertex' | 'fragment', Map<string, unknown>>; caches: Map<string, Ready>; _releasePipeline(p: Ready): void; _releaseProgram(p: Program): void }
 
 /** How many are kept, those in use included: about ten places. All places together have some 900. */
 const MOST = 300;
@@ -15,6 +15,9 @@ const MOST = 300;
 export class Keeper {
   private kept = new Set<Ready>();
   constructor(private renderer: T.WebGPURenderer, private most = MOST) {}
+
+  /** Every shader there is now. */
+  texts(): string[] { const all = (this.renderer as unknown as { _pipelines: Pipelines | null })._pipelines; return all ? [...all.programs.vertex.keys(), ...all.programs.fragment.keys()] : []; }
 
   /** Call this before a place is taken down. */
   hold(): void {

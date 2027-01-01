@@ -44,6 +44,7 @@ import { Battlefield } from './battlefield';
 import { BridgeScene, LEDGE, TURN_SECONDS, type ViewRect } from './bridge';
 import { clear } from './clear';
 import { Keeper } from './keep';
+import { Ahead } from './ahead';
 import { contacts, graded, grounded, mirrored, openness, polish, rafters } from './contact';
 import { once } from './target';
 import { Cutaway } from './cutaway';
@@ -139,21 +140,6 @@ const ROOMS = {
 } satisfies Record<string, [() => unknown, number, number]>;
 type Rooms = typeof ROOMS;
 type Room = keyof Rooms;
-/**
- * When this phone last prepared each place in this version. The first time takes an iPhone 7 to 21 seconds (Scott's speed log, January 1, 2027),
- * and about a third of a second the next time, because the phone keeps the shaders itself. For how long it does not say, so a day later this counts as the first time again.
- */
-declare const __BUILT__: string; // vite.config.ts puts it in
-const KNOWN = `ship-master-places-${__BUILT__}`, FRESH = 12 * 3600_000;
-function known(): Record<string, number> {
-  try { return JSON.parse(localStorage.getItem(KNOWN) ?? '{}') as Record<string, number>; } catch { return {}; }
-}
-function remember(place: string): void {
-  try {
-    for (const k of Object.keys(localStorage)) if (k.startsWith('ship-master-places-') && k !== KNOWN) localStorage.removeItem(k);
-    localStorage.setItem(KNOWN, JSON.stringify({ ...known(), [place]: Date.now() }));
-  } catch { /* then every place waits for the loading animation */ }
-}
 /** Somewhere in the middle, where more is going on than at the start. */
 const mid = <R extends { time: number }>(run: R, time: number): R => { run.time = time; return run; };
 /** The mini-games that have a place of their own: which place, and a round to get everything in it ready with. The others are strikes, on the ground. A new mini-game needs a line here, and the page does not build without it. */
@@ -285,15 +271,13 @@ export class Stage {
   unbuilt(places: Place[]): Place | null { return places.find((p) => !this.built.has(p)) ?? null; }
   /** Builds this place, all at once, while nothing moves. The picture stands still until `waiting` is over. Draws over the page, so draw the bridge again right after. */
   build(place: Place): void {
+    this.ahead.begin(this.keeper.texts());
     const from = performance.now();
     this.warmUp(place);
-    this.wait(() => { remember(place); speed.note(`${place} ready in ${Math.round(performance.now() - from)} ms`); });
+    this.wait(() => this.ahead.built(place, performance.now() - from, this.keeper.texts()));
   }
-  /**
-   * Whether this place can be made in the breather before a call. Only one that this phone has prepared lately is sure to be ready in time. Any other is left for the
-   * loading animation, or everybody stares at a computer that says to stand by. How long the place before it took says nothing: on January 1, 2027, one took 0.2 seconds and the next 10.6.
-   */
-  quick(place: Place): boolean { return Date.now() - (known()[place] ?? 0) < FRESH; }
+  /** Whether this place can be made in the breather before a call. Any other is left for the loading animation, or everybody stares at a computer that says to stand by. How long the place before it took says nothing: on January 1, 2027, one took 0.2 seconds and the next 10.6. */
+  quick(place: Place): boolean { return this.ahead.quick(place); }
 
   /** The graphics chip is still at work on what `prepare` gave it. Give it nothing else, or it takes longer. */
   waiting = false;
@@ -307,9 +291,9 @@ export class Stage {
    */
   prepare(run: NonNullable<Job>): boolean {
     if (this.waiting) return false;
-    if (run instanceof RaceRun && this.rehearsed !== run) { this.tour(run); return false; }
+    if (run instanceof RaceRun && this.rehearsed !== run) { if (this.ahead.ready('race')) this.tour(run); return false; }
     const next = this.missing(run);
-    if (next) { this.build(next); return false; }
+    if (next) { if (this.ahead.ready(next)) this.build(next); return false; }
     if (run instanceof RearmRun && this.rehearsed !== run) { // a trip through two places, and nothing on it may be new
       this.rehearsed = run;
       this.whole(() => this.rehearse(run, [0.45, 0.7, 0.95], true));
@@ -321,13 +305,14 @@ export class Stage {
 
   private looked = 0; private touring: RaceRun | null = null;
   /** Has a look at the whole course of this race before it starts, a piece at a time, or it would stop for every new room. */
+  private tourFrom = 0;
   private tour(run: RaceRun): void {
     const { race } = this;
     this.place = 'race';
-    if (this.touring !== run) { this.touring = run; this.looked = 0; race.resize(this.size.w, this.size.h); }
+    if (this.touring !== run) { this.touring = run; this.looked = 0; this.ahead.begin(this.keeper.texts()); this.tourFrom = performance.now(); race.resize(this.size.w, this.size.h); }
     race.update(run, 0, false);
     if (this.looked < race.looks) { race.lookAt(this.looked++); this.whole(() => this.show(this.viewOf('race'))); this.wait(); return; }
-    this.touring = null; this.rehearsed = run; this.built.add('race');
+    this.touring = null; this.rehearsed = run; this.built.add('race'); this.ahead.built('race', performance.now() - this.tourFrom, this.keeper.texts());
     this.show(this.viewOf('race'));
     this.wait(() => { const from = performance.now(); for (let i = 0; i < 4; i++) this.show(this.viewOf('race')); this.wait(() => { this.cost = (performance.now() - from) / 4; }); });
   }
@@ -430,7 +415,11 @@ export class Stage {
     return new Stage(renderer);
   }
 
+  private keeper: Keeper;
+  /** Prepares the next places while you look at the menu or put in a code. */
+  readonly ahead: Ahead;
   private constructor(private renderer: T.WebGPURenderer) {
+    this.keeper = new Keeper(renderer); this.ahead = new Ahead('device' in renderer.backend && !!renderer.backend.device);
     // Pictures drawn into a target are stored top row first, and the monitor's material expects bottom first.
     this.feed.texture.repeat.set(1, -1);
     this.feed.texture.offset.set(0, 1);
@@ -483,7 +472,6 @@ export class Stage {
     return one.room as ReturnType<Rooms[R][0]>;
   }
   private latest: Room | null = null;
-  private keeper: Keeper | null = null;
   /** How much of the page the readouts of each place take. They say so long before it is built. */
   private margins = new Map<Room, unknown>();
   /** The places for whoever draws the readouts and passes on the taps: always the one that stands now, and only built when something is asked of it. */
@@ -500,7 +488,7 @@ export class Stage {
     if (name === 'lift') this.home = null;
     if (name === 'race') this.rehearsed = this.touring = null;
     const gone = scenes({ room });
-    (this.keeper ??= new Keeper(this.renderer)).hold();
+    this.keeper.hold();
     this.scrap(view, gone);
     clear(gone, [this.room.scene, this.field.scene, ...[...this.standing.values()].flatMap(scenes), ...(this.berth ? [this.berth.docking.scene] : [])]);
     // The renderer notes for everything it makes which place it was first made for. What other places use too stays, and may not hold on to this one.

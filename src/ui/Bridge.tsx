@@ -14,6 +14,14 @@ const OPEN_AFTER = 240; // ms that the loading animation gets to come up
 export type Waiting = boolean | 'night' | 'dock' | 'dark';
 /** In the breather after a delivery: seconds until the next place is built, counted from the landing of the pod and from your seat. And how long the room takes to stand still for it, in ms. */
 const SETTLE = { pod: 0.45, seat: 0.2 }, HALT = 250;
+/** When a worker may prepare shaders: these are the names that the speed log gives a moment (`moment`). Not in a launch, and not in a mini-game. */
+const PREPARES = new Set(['menu', 'code', 'finding the tile', 'breather', 'extraction code']);
+/** What to prepare, the most urgent first: what they ask for now and next, the rest of what the squad brought, the way home, and then everything else. */
+function nextPlaces(g: Game): string[] {
+  const of = (ids: readonly string[]) => ids.flatMap((id) => placesFor(byId.get(id)!.minigame)), calls = [g.active, ...g.requests.filter((r) => r !== g.active)].map((r) => r.stratagemId);
+  const left = (g.mission.kit ?? []).filter((id) => !g.mission.asked.includes(id));
+  return [...of(calls), ...of(left), 'frank', 'lift', ...of([...byId.keys()])];
+}
 const DARK = 380; // ms until the page is black
 
 interface Props {
@@ -60,7 +68,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
 
     function play(s: Stage): () => void {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let raf = 0, last = 0, openAt = 0, told: Waiting = false, warmed = false, building = false, /** How fast the room moves, 0 to 1. */ pace = 1, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, moved = false, order: number[] = [], warmAt = Infinity, warming: { from: number; frames: number } | null = null;
+      let raf = 0, last = 0, shownAt = 0, ahead = '', openAt = 0, told: Waiting = false, warmed = false, building = false, /** How fast the room moves, 0 to 1. */ pace = 1, ratio = Math.min(devicePixelRatio, 2), slow = 0, seen = '', dropped = false, fourAt = 0, moved = false, order: number[] = [], warmAt = Infinity, warming: { from: number; frames: number } | null = null;
       const cold: Place[] = [...(live.current.early ? ['drop' as const] : [])], rooms = cold.length + 1; // built before it is needed. The other places wait until you go there: all of them together are more than a phone can hold
       const layout = () => {
         moved = false;
@@ -83,7 +91,12 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
       };
       const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
-        if (speed.frame(now, moment())) speed.visit.state = s.holds;
+        const what = moment(), { game: g } = live.current;
+        if (speed.frame(now, what)) speed.visit.state = s.holds;
+        // Shaders for the next places are prepared by a worker meanwhile, as much as there is time for: "load as much as possible during menu time" (Scott, January 1, 2027). Never in a mini-game.
+        const may = PREPARES.has(what) && !document.hidden;
+        if (may && ahead !== `${g.seed}.${g.activeId}.${what}`) { ahead = `${g.seed}.${g.activeId}.${what}`; s.ahead.want(nextPlaces(g)); }
+        s.ahead.allow(may, building ? 0 : now - shownAt); shownAt = now;
         const from = performance.now();
         turn(now);
         const took = performance.now() - from;
@@ -141,7 +154,7 @@ export function Bridge({ game, paused, early, silent, leaving, clip, view, pulse
           return;
         }
         if (s.opening) { s.opening = false; told = false; onOpening(false); }
-        // A place is made in the breather after a delivery, while nothing moves, or else behind the loading animation, after the right pick. Never ahead of that while the picture shows: on Scott's iPhone the steps of one
+        // A room is put together in the breather after a delivery, while nothing moves, or else behind the loading animation, after the right pick. Never ahead of that while the picture shows (the worker in ahead.ts may): on Scott's iPhone the steps of one
         // room stopped it six times, for up to 1.5 s each, right while the pods went past the windows (December 31, 2026). Before that it was in the codes, and
         // before that in the last seconds of a mini-game, and while Frank was on the phone. So his flight waits for the animation too, and the way home for the dark.
         const calm = g.rest !== null && !p && g.miniGames && s.room.seated && !g.drops.length && g.rest > SETTLE.seat && g.seconds - (g.landed?.landsAt ?? -9) > SETTLE.pod;
