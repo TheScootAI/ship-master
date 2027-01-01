@@ -135,7 +135,9 @@ class Clouds {
     const plane = new T.PlaneGeometry(1, 1), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); this.ink = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4); plane.setAttribute('ink', this.ink);
     this.mesh = new T.InstancedMesh(plane, m, most); this.mesh.frustumCulled = false; this.mesh.renderOrder = 13; this.mesh.count = 0;
     const q = uv().sub(0.5).mul(2), ink = attribute<'vec4'>('ink', 'vec4'), curl = churn(uv().mul(0.5).add(ink.a.mul(0.12)).add(ink.r.mul(0.37))), hot = smoothstep(1, 2.4, ink.r);
-    m.colorNode = ink.rgb.mul(mix(curl.mul(0.55).add(0.75).add(q.y.mul(0.28)), curl.add(1.1), hot));
+    // Fire: nearly white in the middle, then orange, and dark red where it cools, at the rim and as it goes out.
+    const warm = float(1).sub(q.length()).add(curl.mul(0.8)).add(0.05).mul(ink.a.mul(0.75).add(0.35)), fire = mix(mix(vec3(0.35, 0.035, 0.006), vec3(4.2, 0.95, 0.1), smoothstep(0.02, 0.42, warm)), vec3(8.5, 4.6, 1.3), smoothstep(0.42, 0.95, warm)).mul(ink.r.div(6));
+    m.colorNode = mix(ink.rgb.mul(curl.mul(0.55).add(0.75).add(q.y.mul(0.28))), fire, hot);
     m.opacityNode = float(1).sub(smoothstep(0.12, 0.95, q.length().add(curl.mul(0.45)))).mul(ink.a);
   }
   add(x: number, y: number, z: number, v: [number, number, number], size: number, life: number, ink: readonly [number, number, number, number], drift = 1, grow = 1.6): void { if (this.live.length >= this.most) this.live.shift(); this.live.push({ at: new T.Vector3(x, y, z), v: new T.Vector3(...v), size, grow, life, age: 0, ink, turn: chance(x * 3 + y + size) * 6.28, drift }); }
@@ -320,9 +322,28 @@ export class Ferry {
     const read = (meters: number, dx = 0) => texture(mottle, at.add(dx).div(meters)).level(float(Math.max(0, Math.log2((256 * STEP) / meters)))), off = at.x.add(read(310).r.sub(0.5).mul(16)).abs(), up = smoothstep(23, 78, off), rib = read(150, 40).g.sub(0.5).abs().mul(2).oneMinus(), fine = read(47, 11).r.sub(0.5).abs().mul(2).oneMinus();
     return up.mul(up).mul(rib.mul(62).add(26)).add(up.mul(fine.mul(17))).add(smoothstep(60, 190, off).mul(rib.mul(60).add(10))).add(smoothstep(12, 24, off).mul(read(23).r.mul(2.2))) as unknown as Float;
   }
+  /** Two rows of mountains far behind the land, or the valley ends in nothing. They stand still: that far away nothing goes by. */
+  private buildPeaks(): void {
+    const { look } = this, r = new Rng(77), dice = Array.from({ length: 512 }, () => r.next()), at = (x: number, off: number) => { const i = Math.floor(x), f = x - i, k = f, d = (n: number) => dice[(n + off + 5120) % 512]; return d(i) * (1 - k) + d(i + 1) * k; };
+    const crest = (x: number, y: number, off: number) => [[3, 0.5], [8, 0.3], [21, 0.12], [55, 0.05]].reduce((a, [k, much], n) => a + much * (1 - Math.abs(at(x * k + y * (1 + n * 0.9), off + n * 97) - 0.5) * 2), 0);
+    const spots: number[] = [], tones: number[] = [], index: number[] = [], faces: number[] = [], COLS = 340, DOWN = 14;
+    for (const [far, tall, pale, off] of [[1560, 350, 0, 0], [1180, 200, 1, 211]]) {
+      const base = spots.length / 3, p: T.Vector3[] = [];
+      for (let j = 0; j <= DOWN; j++) for (let i = 0; i <= COLS; i++) { const u = i / COLS - 0.5, a = u * 2.1, v = j / DOWN, top = Math.max(0, crest(u * 2.3, 0, off) - 0.3) * 1.45 * tall, h = top * (1 - v) + (crest(u * 2.3, v * 3, off) - 0.5) * tall * 0.5 * v * (1 - v) * 2 - 60 * v, d = far - v * 160 + (crest(u * 2.3 + 3, v * 4, off + 50) - 0.5) * 190 * v; p.push(new T.Vector3(Math.sin(a) * d, h, -Math.cos(a) * d)); }
+      for (let j = 0; j <= DOWN; j++) for (let i = 0; i <= COLS; i++) { const q = (di: number, dj: number) => p[Math.min(DOWN, Math.max(0, j + dj)) * (COLS + 1) + Math.min(COLS, Math.max(0, i + di))], n = q(1, 0).clone().sub(q(-1, 0)).cross(q(0, -1).clone().sub(q(0, 1))).normalize(), c = q(0, 0); spots.push(c.x, c.y, c.z); if (n.y < 0) n.negate(); faces.push(n.x, n.y, n.z); tones.push(Math.max(0, c.y) / tall, pale); }
+      for (let j = 0; j < DOWN; j++) for (let i = 0; i < COLS; i++) { const a = base + j * (COLS + 1) + i, b = a + COLS + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(spots, 3)); g.setAttribute('tone', new T.Float32BufferAttribute(tones, 2)); g.setAttribute('face', new T.Float32BufferAttribute(faces, 3)); g.setIndex(index);
+    const m = new T.MeshBasicNodeMaterial({ side: T.DoubleSide }), tone = varying(attribute<'vec2'>('tone', 'vec2')), face0 = varying(attribute<'vec3'>('face', 'vec3')); m.fragmentNode = Fn(() => {
+      const dir = positionWorld.sub(cameraPosition).normalize(), haze = air(dir).mul(look.air), grain = noise(vec2(positionWorld.x.add(positionWorld.z.mul(0.5)), positionWorld.y.mul(1.6)), 260).r.sub(0.5), crack = noise(vec2(positionWorld.x.sub(positionWorld.y.mul(0.7)), positionWorld.z.add(positionWorld.y)), 120).g.sub(0.5), stone = mix(vec3(look.dark), vec3(look.pale), 0.45), snow = smoothstep(0.35, 0.6, tone.x.add(grain.mul(0.5))).mul(look.snow.mul(0.8).add(0.1));
+      const face = mix(stone, vec3(0.5, 0.54, 0.62), snow).mul(face0.add(vec3(grain.mul(1.5), 0, crack.mul(1.5))).normalize().dot(sunward).max(0).mul(1.5).add(0.22)).mul(grain.mul(0.7).add(1)), clear = smoothstep(0, 0.75, tone.x).mul(0.3).add(0.12).add(tone.y.mul(0.12)); // mist at their feet
+      return vec4(mix(haze, face, clear).mul(look.tint), 1); })();
+    const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -4; this.outside.add(o);
+  }
   private buildLand(): void {
     const { outside, look } = this, dome = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false });
     dome.fragmentNode = Fn(() => { const dir = positionWorld.sub(cameraPosition).normalize(), c = sky(dir); return vec4(mix(c, c.mul(c).mul(1.05), 0.45).mul(mix(vec3(1), look.air, 0.6)).mul(dir.y.max(0).mul(0.35).oneMinus()).mul(look.tint), 1); })(); const ball = new T.Mesh(new T.SphereGeometry(1800, 32, 20), dome); ball.renderOrder = -5; ball.frustumCulled = false; outside.add(ball);
+    this.buildPeaks();
     // A sheet whose corners stay on the same spots of the land while it goes by: it only jumps by whole rows.
     const xs: number[] = []; for (let i = -34; i <= 34; i++) { const u = i / 34; xs.push(Math.sign(u) * (Math.abs(u) * 62 + Math.abs(u) ** 4 * 230)); }
     const g = new T.PlaneGeometry(1, 1, xs.length - 1, ROWS), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, xs[i % xs.length], 0, 48 - Math.floor(i / xs.length) * STEP); const turn = g.index!.array; for (let i = 0; i < turn.length; i += 3) [turn[i], turn[i + 1]] = [turn[i + 1], turn[i]];
@@ -402,7 +423,7 @@ export class Ferry {
   /** Gunships of the bots: a dark box with a face, an engine on each side, and guns under it. And the sights of ours. */
   private buildFoes(): void {
     const live = this.hull(false), dead = this.hull(true);
-    for (let i = 0; i < 10; i++) { const mesh = new T.Mesh(live, this.coat); mesh.visible = false; mesh.scale.setScalar(1.7); this.outside.add(mesh); this.foes.push({ mesh, of: null, wreck: null, live, dead, big: false }); }
+    for (let i = 0; i < 12; i++) { const mesh = new T.Mesh(live, this.coat); mesh.visible = false; mesh.scale.setScalar(1.7); this.outside.add(mesh); this.foes.push({ mesh, of: null, wreck: null, live, dead, big: false }); }
     { const live = this.dropship(false), mesh = new T.Mesh(live, this.coat); mesh.visible = false; mesh.scale.setScalar(1.6); this.outside.add(mesh); this.foes.push({ mesh, of: null, wreck: null, live, dead: this.dropship(true), big: true }); }
     { // six-sided cells on a shell around the Pelican
       const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }), look = positionWorld.sub(cameraPosition).normalize(), rim = normalWorld.dot(look).abs().oneMinus().clamp(0, 1), p = vec2(positionLocal.x, positionLocal.y).mul(5.5), s = vec2(1, 1.7320508), a = p.div(s).fract().sub(0.5).mul(s), b = p.div(s).add(0.5).fract().sub(0.5).mul(s), edge = (c: typeof a) => c.abs().x.max(c.abs().dot(vec2(0.5, 0.8660254))), cell = edge(a).min(edge(b));
@@ -690,7 +711,7 @@ export class Ferry {
     if (run.dents > this.dents) { this.dents = run.dents; this.shake = Math.max(this.shake, 0.45); const o = this.inWorld(x, y, 0); this.smash(o.x, o.y); }
     if (run.kickAt > this.kicked) { this.kicked = run.kickAt; this.shake = 0.5; const side = -Math.sign(run.vx) || 1; this.burst(x + side * 9, y - 2, -5, 0.8); }
     // Up there it is wisps of cloud that go by, and on the way down a lot of them.
-    if (fly && h > 25 && step > 0 && Math.floor(t * 26) !== Math.floor((t - step) * 26)) { const n = Math.floor(t * 26), o = this.inWorld((chance(n) - 0.5) * 60, (chance(n + 3) - 0.35) * 40 + y, -110); this.clouds.add(o.x, o.y, o.z, [0, 0, 0], 3 + 5 * chance(n + 5), 2.4, [0.75, 0.78, 0.84, 0.24], 1.5, 1.2); }
+    if (fly && h > 25 && step > 0 && Math.floor(t * 26) !== Math.floor((t - step) * 26)) { const n = Math.floor(t * 26), o = this.inWorld((chance(n) - 0.5) * 60, (chance(n + 3) - 0.35) * 40 + y, -110); this.clouds.add(o.x, o.y, o.z, [0, 0, 0], 10 + 12 * chance(n + 5), 2.4, [0.75, 0.78, 0.84, 0.1], 1.5, 1.2); }
     if (hover || (land && (q < 2 || q > HOME + 0.6))) { const much = land && q < 3 ? 1 - smooth(1, 2, q) : 1; if (Math.floor(t * 20) !== Math.floor((t - step) * 20)) { const a = chance(Math.floor(t * 20)) * 6.28, far = 5 + 3 * chance(t); this.clouds.add(x + Math.cos(a) * far, 0.7, 1 + Math.sin(a) * far, [Math.cos(a) * 9, 1.2, Math.sin(a) * 9], 2.6, 1.2, [...this.dusty(), 0.32 * much] as [number, number, number, number], 1, 1.5); } }
     if (land && q > 1 && !this.downAt) { this.downAt = true; this.shake = 0.6; for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28; this.clouds.add(Math.cos(a) * 3, PAD.high + 0.5, Math.sin(a) * 4, [Math.cos(a) * 14, 1, Math.sin(a) * 14], 3, 1.5, [...this.dusty(), 0.5] as [number, number, number, number]); } }
     if (land && q > SLAM + 0.3 && !this.slammed) { this.slammed = true; this.shake = 0.25; }
