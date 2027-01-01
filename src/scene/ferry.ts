@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, mix, normalWorld, positionGeometry, positionLocal, positionView, positionWorld, rand, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, mix, normalWorld, positionGeometry, positionLocal, positionView, positionWorld, rand, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AGAIN, ARRIVES, BOARDS, CANNON, CROWD, FALL, FAST, HOME, LEAVES, LISTENS, RAMP, SAMPLES, SHUTS, SLAM, STOPS, TROOPERS, type FerryRun, type Foe, type Jump, type Rock } from '../game/ferry';
 import type { Point } from '../game/parts';
@@ -44,7 +44,7 @@ const LANDS = [
 /** Where the clouds are that it goes up through. */
 const DECK = 98;
 const UP = new T.Vector3(0, 1, 0);
-const ROWS = 132, STEP = 6, TREES = 150, LAP = 620;
+const ROWS = 132, STEP = 6, TREES = 250, YOUNG = 340, LAP = 620;
 
 /** Where a trooper waits: two blocks with a way through the middle. */
 export const waits = (i: number): [number, number] => { const row = Math.floor(i / 4), k = i % 4; return [[-2.15, -1.05, 1.05, 2.15][k], -1.5 + row * 1.4]; };
@@ -164,7 +164,7 @@ export class Ferry {
   /** How white the picture is, 0 to 1: the page lays that over it. */
   white = 0;
   private look = { dark: uniform(new T.Vector3()), pale: uniform(new T.Vector3()), soil: uniform(new T.Vector3()), grass: uniform(new T.Vector3()), tint: uniform(new T.Vector3(1, 1, 1)), snow: uniform(0), green: uniform(1) };
-  private spires: { mesh: T.Mesh; of: Rock | null }[] = []; private foes: { mesh: T.Mesh; of: Foe | null }[] = []; private sight!: T.Mesh; private sightInk = uniform(new T.Vector3()); private slugs: T.Mesh[] = []; private shield!: T.Mesh; private shieldGlow = uniform(0); private trees!: T.InstancedMesh; private stones!: T.InstancedMesh;
+  private spires: { mesh: T.Mesh; of: Rock | null }[] = []; private foes: { mesh: T.Mesh; of: Foe | null }[] = []; private sight!: T.Mesh; private sightInk = uniform(new T.Vector3()); private slugs: T.Mesh[] = []; private shield!: T.Mesh; private shieldGlow = uniform(0); private stones!: T.InstancedMesh;
   private spot = new T.Group(); private camps: T.Group[] = []; private ring = { ink: uniform(new T.Vector3()), size: uniform(5), full: uniform(0) }; private beam!: T.Mesh; private beamInk = uniform(new T.Vector3());
   private aims: { mesh: T.Mesh; k: { value: number }; much: { value: number } }[] = []; private plumb!: T.Mesh; private plumbInk = uniform(new T.Vector3());
   private shadow!: T.Mesh; private clouds = new Clouds(150); private bits: Bits; private tracers: Bits; private drops: Bits;
@@ -261,6 +261,10 @@ export class Ferry {
     const hold = smoothstep(0.5, 0.62, n.y.add(cut.sub(1).mul(0.16)).add(wide.g.sub(0.5).mul(0.35)).add(fold.mul(0.2))).mul(snow);
     return mix(face, mix(vec3(0.4, 0.44, 0.52), vec3(0.54, 0.57, 0.62), near.mul(0.5)), hold).mul(light(fold.mul(0.4).oneMinus(), 0.2).add(0.05));
   }
+  /** Where no small tree may stand: across, along and how far around, for each of the guns and for the spot. */
+  private bare = Array.from({ length: 5 }, () => uniform(new T.Vector3(0, 9999, 1)));
+  /** How big a small tree is here: 1, or 0 in a clearing. */
+  private room(x: Float, z: Float): Float { return this.bare.reduce((k, c) => k.mul(step(c.z, vec2(x, z).sub(vec2(c.x, c.y)).length())), float(1) as Float); }
   private rock(big: boolean): T.MeshBasicNodeMaterial {
     const m = new T.MeshBasicNodeMaterial();
     m.fragmentNode = Fn(() => vec4(this.washed(this.stone(big ? positionWorld.sub(vec3(0, 0, this.slid)) : positionLocal.mul(3), big ? attribute<'float'>('fold', 'float').clamp(0, 1) : float(0.2))), 1))();
@@ -301,18 +305,21 @@ export class Ferry {
     for (let i = 0; i < 9; i++) { const mesh = new T.Mesh(shapes[i % 3], stone); mesh.visible = false; outside.add(mesh); this.spires.push({ mesh, of: null }); }
     this.buildFoes();
     // Trees or boulders, and pillars at the foot of the walls. They go around and around without anybody telling them.
-    const r = new Rng(12), around = (shape: T.BufferGeometry, many: number, m: T.MeshBasicNodeMaterial, place: () => [number, number, number, number], sunk = 0.2) => {
+    const r = new Rng(12), around = (shape: T.BufferGeometry, many: number, m: T.MeshBasicNodeMaterial, place: () => [number, number, number, number], sunk = 0.2, open = false) => {
       const g = shape.clone(), spots = new Float32Array(many * 4); for (let i = 0; i < many; i++) spots.set(place(), i * 4); g.setAttribute('spot', new T.InstancedBufferAttribute(spots, 4));
-      const at = attribute<'vec4'>('spot', 'vec4'), z = at.y.add(slid).mod(LAP).sub(LAP - 40), turn = at.w, c = turn.cos(), s = turn.sin(), l = positionGeometry.mul(at.z), placed = vec3(l.x.mul(c).add(l.z.mul(s)).add(at.x), l.y.add(this.tall(vec2(at.x, z.sub(slid)))).sub(sunk), l.z.mul(c).sub(l.x.mul(s)).add(z));
+      const at = attribute<'vec4'>('spot', 'vec4'), z = at.y.add(slid).mod(LAP).sub(LAP - 40), turn = at.w, c = turn.cos(), s = turn.sin(), l = positionGeometry.mul(at.z).mul(open ? this.room(at.x, z) : float(1)), placed = vec3(l.x.mul(c).add(l.z.mul(s)).add(at.x), l.y.add(this.tall(vec2(at.x, z.sub(slid)))).sub(sunk), l.z.mul(c).sub(l.x.mul(s)).add(z));
       m.positionNode = this.bent(placed); const o = new T.InstancedMesh(g, m, many); for (let i = 0; i < many; i++) o.setMatrixAt(i, new T.Matrix4()); o.frustumCulled = false; outside.add(o); return o;
     };
     const wood = new T.MeshBasicNodeMaterial({ side: T.DoubleSide }), lit = attribute<'float'>('temp', 'float'), odd = rand(attribute<'vec4'>('spot', 'vec4').xy);
     wood.fragmentNode = Fn(() => vec4(this.washed(mix(mix(vec3(0.02, 0.042, 0.028), vec3(0.09, 0.1, 0.04), varying(odd)).mul(lit.mul(lit).mul(1.7).add(0.1)), vec3(0.62, 0.66, 0.74), smoothstep(0.75, 0.95, lit).mul(look.snow).mul(0.6)).mul(light(lit.clamp(0, 1).mul(0.7).add(0.3), 0.5))), 1))();
     const between = (a: number, b: number) => (r.next() < 0.5 ? -1 : 1) * (a + r.next() * (b - a)), kin = conifer(new Rng(3), 'spruce', 1);
-    this.trees = around(kin, TREES, wood, () => [between(21, 66), r.next() * LAP, 0.8 + r.next() * 0.9, r.next() * 6.28]);
+    // Woods up the sides, and on the valley floor small ones in groups: low enough to fly over, and none where they get out or where a gun stands.
+    around(kin, TREES, wood, () => [between(21, 66), r.next() * LAP, 0.8 + r.next() * 0.9, r.next() * 6.28]);
+    const groups = Array.from({ length: 36 }, (_, i) => [between(6, 23), ((i + r.next() * 0.8) / 36) * LAP]);
+    around(conifer(new Rng(8), 'spruce', 1), YOUNG, wood, () => { const [x, z] = groups[r.int(36)], a = r.next() * 6.28, d = Math.sqrt(r.next()) * 9, at = x + Math.cos(a) * d * 0.8; return [at, (z + Math.sin(a) * d * 1.6 + LAP) % LAP, (Math.abs(at) < 19 ? 0.34 : 0.55) + r.next() * 0.2, r.next() * 6.28]; }, 0.1, true);
     const boulder = this.chunk(); const far = new T.MeshBasicNodeMaterial(); far.fragmentNode = Fn(() => vec4(this.washed(this.stone(positionLocal.sub(vec3(0, 0, slid)), float(0.15))), 1))();
     const crag = new T.MeshBasicNodeMaterial(); crag.fragmentNode = Fn(() => vec4(this.washed(this.stone(positionLocal.sub(vec3(0, 0, slid)), attribute<'float'>('fold', 'float').clamp(0, 1))), 1))();
-    around(pillar(21, 30, 18).scale(1, 7, 1), 18, crag, () => [between(31, 48), r.next() * LAP, 2.4 + r.next() ** 2 * 3.4, r.next() * 6.28], 4);
+    around(pillar(21, 30, 18).scale(1, 7, 1), 8, crag, () => [between(36, 52), r.next() * LAP, 2.4 + r.next() ** 2 * 3.4, r.next() * 6.28], 4);
     this.stones = around(boulder, 110, far, () => [between(9, 46), r.next() * LAP, 0.5 + r.next() ** 3 * 3.4, r.next() * 6.28]);
   }
 
@@ -321,7 +328,7 @@ export class Ferry {
     const b = new Batch(), dark: Coat = { hex: 0x34302f, rough: 0.55, metal: 0.55, worn: 0.5 }, black: Coat = { hex: 0x1a1a1c, rough: 0.5, metal: 0.6, worn: 0.5 }, rust: Coat = { hex: 0x7a2318, rough: 0.7, metal: 0.4, worn: 0.4 }, red: Coat = { hex: 0xff2a12, glow: 7 };
     b.add(dark, block(0, 0, 0, 2.2, 1.7, 4.4, 0.35), block(0, 0.2, 2.5, 1.5, 1.1, 1.2, 0.25), block(0, 1, -0.8, 1.2, 0.7, 2.2, 0.2)); b.add(rust, ...[-1, 1].map((s) => block(s * 2, 0.15, -0.2, 2.2, 0.32, 1.7, 0.08)), block(0, 1.55, -2, 0.16, 1.3, 1.1, 0.05));
     for (const s of [-1, 1]) { b.add(black, drum([[0, -1.1], [0.72, -1.1], [0.95, -0.7], [0.95, 0.6], [0.78, 1], [0, 1]], 16).translate(s * 3.3, 0.1, -0.2), rod([s * 0.75, -0.95, 0.6], [s * 0.75, -0.95, 3.6], 0.15, 8), block(s * 0.75, -0.9, 0.5, 0.45, 0.45, 1.3, 0.08)); b.add(red, drum([[0, -1.16], [0.55, -1.16], [0.55, -1.1], [0, -1.1]], 14).translate(s * 3.3, 0.1, -0.2), block(s * 0.38, 0.35, 3.12, 0.42, 0.2, 0.06, 0.03), block(s * 2.9, 0.34, 0.68, 0.3, 0.14, 0.06, 0.02)); }
-    const g = b.build(); for (let i = 0; i < 5; i++) { const mesh = new T.Mesh(g, this.coat); mesh.visible = false; mesh.scale.setScalar(1.7); this.outside.add(mesh); this.foes.push({ mesh, of: null }); }
+    const g = b.build(); for (let i = 0; i < 6; i++) { const mesh = new T.Mesh(g, this.coat); mesh.visible = false; mesh.scale.setScalar(1.7); this.outside.add(mesh); this.foes.push({ mesh, of: null }); }
     { // six-sided cells on a shell around the Pelican
       const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }), look = positionWorld.sub(cameraPosition).normalize(), rim = normalWorld.dot(look).abs().oneMinus().clamp(0, 1), p = vec2(positionLocal.x, positionLocal.y).mul(5.5), s = vec2(1, 1.7320508), a = p.div(s).fract().sub(0.5).mul(s), b = p.div(s).add(0.5).fract().sub(0.5).mul(s), edge = (c: typeof a) => c.abs().x.max(c.abs().dot(vec2(0.5, 0.8660254))), cell = edge(a).min(edge(b));
       m.colorNode = vec3(0.25, 0.9, 2.6).mul(rim.pow(2).mul(1.3).add(smoothstep(0.4, 0.49, cell).mul(0.55)).add(0.06)).mul(this.shieldGlow); this.shield = new T.Mesh(new T.SphereGeometry(1, 40, 24), m); this.shield.scale.set(8, 4.6, 8.5); this.shield.renderOrder = 19; this.shield.visible = false; this.outside.add(this.shield);
@@ -443,7 +450,7 @@ export class Ferry {
   toSpot(): (Point & { behind: boolean }) | null { return this.spot.visible ? this.page(this.spot.position.clone().setY(this.spot.position.y + 3)) : null; }
   toShip(): Point { return this.page(this.pelican.group.position.clone()); }
   showEverything(): void {
-    this.inside.visible = this.outside.visible = this.spot.visible = this.crate.visible = this.relic.visible = this.deck.visible = true; for (const g of this.camps) g.visible = true; for (const o of [...this.spires, ...this.foes, ...this.aims]) o.mesh.visible = true; for (const o of this.slugs) o.visible = true; this.shield.visible = true; for (const p of [...this.troopers, ...this.divers]) p.body.visible = true; this.trees.visible = this.stones.visible = this.plumb.visible = this.shadow.visible = true;
+    this.inside.visible = this.outside.visible = this.spot.visible = this.crate.visible = this.relic.visible = this.deck.visible = true; for (const g of this.camps) g.visible = true; for (const o of [...this.spires, ...this.foes, ...this.aims]) o.mesh.visible = true; for (const o of this.slugs) o.visible = true; this.shield.visible = true; for (const p of [...this.troopers, ...this.divers]) p.body.visible = true; this.stones.visible = this.plumb.visible = this.shadow.visible = true;
     this.clouds.add(0, 5, -20, [0, 0, 0], 1, 9, [1, 1, 1, 1]); this.clouds.update(0.01, 0, this.camera.quaternion);
     this.scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; this.shown.push(o); } });
   }
@@ -454,7 +461,7 @@ export class Ferry {
   private begin(run: FerryRun): void {
     this.run = run; this.last = run.time; this.far = 0; this.stopAt = []; this.seen.clear(); this.eye = null; this.shake = this.roll = this.pitch = 0; this.dents = 0; this.kicked = -9; this.nextShot = this.nextBoom = 0; this.downAt = this.slammed = false; this.lag = 0; this.masts.forEach((m) => { m.shotAt = -9; m.of = null; }); const four = onGround(run.diver), bob = four.indexOf('UncleBob'), data = bob >= 0 ? bob : 1; this.roles = [data === 0 ? 1 : 0, data, ...[0, 1, 2, 3].filter((i) => i !== data && i !== (data === 0 ? 1 : 0))]; this.rng = new Rng(run.seed + 7);
     { let a = 0, b = 0; this.troopers = run.troopers.map((w) => (w.crew ? this.workers[b++] : this.soldiers[a++])); } for (const s of [...this.spires, ...this.foes]) { s.of = null; s.mesh.visible = false; } this.nextDirt = 0; this.clouds.clear(); this.bits.clear(); this.tracers.clear(); this.drops.clear(); this.favorites.wear(onGround(run.diver));
-    const land = LANDS[run.seed % LANDS.length], { look } = this; for (const k of ['dark', 'pale', 'soil', 'grass', 'tint'] as const) look[k].value.fromArray(land[k]); look.snow.value = land.snow; look.green.value = land.green; this.sun.fromArray(land.sun).normalize(); this.trees.visible = !!land.green;
+    const land = LANDS[run.seed % LANDS.length], { look } = this; for (const k of ['dark', 'pale', 'soil', 'grass', 'tint'] as const) look[k].value.fromArray(land[k]); look.snow.value = land.snow; look.green.value = land.green; this.sun.fromArray(land.sun).normalize();
   }
   private sun = new T.Vector3(0, 1, 0);
   /** Who holds the samples, who the data (UncleBob, when he is there), and the other two. */
@@ -592,8 +599,8 @@ export class Ferry {
     const ship = this.pelican.group.position, d = new T.Vector3();
     for (const m of this.masts) if (m.of && !run.foes.includes(m.of)) m.of = null;
     for (const f of run.foes) if (f.base && !this.masts.some((m) => m.of === f)) { const m = this.masts.find((m) => !m.of); if (m) { m.of = f; m.shotAt = -9; } }
-    for (const m of this.masts) {
-      const b = m.of; m.o.visible = !!b && b.at > t - 0.8; if (!b) continue;
+    for (const [i, m] of this.masts.entries()) {
+      const b = m.of; this.bare[i].value.set(b ? b.x : 0, b ? -(b.at - t) * FAST : 9999, 11); m.o.visible = !!b && b.at > t - 0.8; if (!b) continue;
       const z = -(b.at - t) * FAST, dead = b.downAt <= t; this.lean(m.o, b.x, 0.2, z); m.head.visible = !dead; m.o.updateMatrixWorld(true);
       if (dead) { // the turret is gone, and it burns
         const top = m.o.localToWorld(new T.Vector3(0, 8, 0));
@@ -617,7 +624,7 @@ export class Ferry {
 
   private goals(run: FerryRun, t: number, q: number, x: number, y: number, off: number): void {
     const hover = run.phase === 'hover', land = run.phase === 'land', left = run.phase === 'fly' && run.leg > 0 && q < 1.6, stop = left ? run.leg - 1 : run.leg, at = left ? run.far - (this.stopAt[stop] ?? run.far) : -off, last = stop === STOPS; if (hover) this.stopAt[run.leg] = run.far;
-    this.spot.visible = off < 900 || left || hover || land; const z = (last ? 0 : TAIL + 0.6) + at; this.lean(this.spot, 0, 0, z); this.camps.forEach((c, i) => { c.visible = !last && i === (stop + run.seed) % 2; });
+    this.spot.visible = off < 900 || left || hover || land; const z = (last ? 0 : TAIL + 0.6) + at; this.lean(this.spot, 0, 0, z); this.bare[4].value.set(0, z - 4, 21); this.camps.forEach((c, i) => { c.visible = !last && i === (stop + run.seed) % 2; });
     const on = run.onSpot, pulse = 0.85 + 0.15 * Math.sin(t * 6), { ink, size, full } = this.ring; full.value += ((hover && on ? 1 : 0) - full.value) * 0.2; size.value = last ? 6 : run.rules.spot + 0.6;
     if (last) { ink.value.set(0.2, 0.7, 2.2).multiplyScalar(land ? 1 - smooth(0.6, 1.4, q) : pulse); this.beamInk.value.set(0.25, 0.8, 2.2).multiplyScalar(land ? 1 - smooth(0.5, 1.2, q) : 1); }
     else { if (hover && !on) ink.value.set(2.6, 1.1, 0.1).multiplyScalar(pulse); else ink.value.set(0.35, 2.4, 0.45).multiplyScalar(pulse); this.beamInk.value.set(0.35, 2.1, 0.5).multiplyScalar(left ? 0 : hover ? 1 - smooth(0, 0.4, q) : smooth(50, 150, off)); }

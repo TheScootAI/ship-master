@@ -298,7 +298,7 @@ export class FerryRun {
       const gate = rng.next() < rules.pairs * (flavor === 'canyon' ? 2 : 0.6), wide = half + rules.wide + 2 * HALF.w + 8.5;
       if (gate) this.rocks.push({ at: at + 0.05, x: x + side * wide, half: rules.wide, shape: shape + 1, hit: false });
       // Somebody to shoot at right behind it, on the side where there is room: whoever goes for him is past the rock already.
-      if (at + gap * 0.5 < until && rng.next() < 0.75) this.foe(at + gap * 0.5, gate ? x + side * (half + HALF.w + 4) : x + side * (half + HALF.w + 3 + rng.next() * 5), 9 + rng.next() * 15, 0);
+      for (const k of [0.4, 0.8]) if (at + gap * k < until && rng.next() < 0.7) this.foe(at + gap * k, gate ? x + side * (half + HALF.w + 4) : x + side * (half + HALF.w + 3 + rng.next() * 5), 9 + rng.next() * 15, 0);
       this.nextRock = at + gap;
     }
     if (t >= this.nextFlak && !this.gunner) this.nextFlak = t + 0.3; // shot down, it is quiet until the next one is near
