@@ -535,9 +535,16 @@ if (run('ahead')) {
     await page.waitForSelector('.console.away');
     await page.waitForFunction((k) => (window.shift[k]?.time ?? 0) > 0.5, { mortar: 'sheet' }[id] ?? 'stow', { timeout: 120000 });
     if (id === 'mortar') assert.doesNotMatch(await page.locator('.catching .gauge').first().innerText(), /of 0/, 'the shaft does not know how many shells there are');
-    if (i) { assert.equal(await seen(), was, 'a loading animation, with the place built in the breather before the call'); break; }
+    if (i) { assert.equal(await seen(), was, 'a loading animation, with the place built in the breather before the call');
+      // A phone that takes long for a place does not have anybody stand by for it: two seconds, and the animation comes after the pick.
+      const idle = await built(), took = await page.evaluate(() => new Promise((done) => {
+        const g = window.shift; window.bridge.patience = 0; g.stow = null; g.unpaid = g.waiting = null; g.active.stratagemId = 'tesla'; g.rest = 0; g.changed('switch');
+        let from = null; const look = () => { if (from === null && g.rest > 0) from = g.seconds; if (g.rest === null) done(g.seconds - from); else requestAnimationFrame(look); }; look();
+      }));
+      assert.ok(took < 2.2, `${took} seconds before the next call`); assert.equal(await built(), idle, 'a slow phone builds in the breather'); break;
+    }
     assert.ok((await seen()) > was, `no loading animation before ${id}, which was not ready`);
-    await page.evaluate(() => { window.shift.active.stratagemId = 'machinegun'; });
+    await page.evaluate(() => { window.shift.active.stratagemId = 'machinegun'; window.bridge.patience = Infinity; }); // a page without a graphics chip is far slower than a phone that builds in time
     await page.waitForFunction(() => !window.shift.away, null, { timeout: 300000 }); // until its time is up
     await page.waitForSelector('.console:not(.away) .standby'); const idle = await built(); // nobody calls until the pod is down and the next place stands
     assert.equal(await page.locator('.console:not(.away) .arrows').count(), 0); await page.evaluate(() => window.shift.lock('machinegun')); assert.equal(await page.evaluate(() => window.shift.away), false, 'a pick before anybody called');
@@ -2954,7 +2961,7 @@ for (const [w, h, job] of ['antimateriel', 'apex'].flatMap((job) => [[390, 763, 
     assert.equal(await flash(), 0); s = await state(); await page.touch('touchStart', [[s.x, s.wheels]]); await page.touch('touchMove', [[s.x + 5, s.wheels + 4]]); await page.touch('touchEnd', []); await frames(); assert.equal((await state()).shots, 0, 'it does not fire before it is wound up');
     await go('nag'); assert.ok(await flash() > 1, 'the handle flashes'); await shot('flash'); await go('dark'); assert.ok(await flash() < 0.1, 'and goes dark in between'); await shot('dark'); await wind(); assert.equal(await flash(), 0, 'winding ends it');
   }
-  await aim(); s = await state(); assert.match(s.hint, /Fire/); await press(); assert.equal((await state()).shots, 1); await go('fly'); assert.ok(await page.evaluate(() => window.tunnel.room.tracer.visible), 'they see it fly'); await shot('fly'); await go('there'); await shot('there'); await go('hit'); s = await state(); assert.equal(s.dialed, 0); assert.ok(s.hole); assert.match(s.hint, /off/); await shot('off');
+  await aim(); s = await state(); assert.match(s.hint, /Fire/); await press(); assert.equal((await state()).shots, 1); await go('fly'); assert.ok(await page.evaluate(() => window.tunnel.room.tracer.visible), 'they see it fly'); await shot('fly'); await go('there'); assert.ok(await page.evaluate(() => window.tunnel.room.mark.visible || window.tunnel.zero.hole.struck === 'gone'), 'a mark shows where it went'); await shot('there'); await go('hit'); s = await state(); assert.equal(s.dialed, 0); assert.ok(s.hole); assert.match(s.hint, /off/); assert.equal(await page.evaluate(() => window.tunnel.room.mark.visible), false, 'the mark does not stay'); await shot('off');
   if (!apex) { await go('long'); q0 = await state(); assert.match(q0.hint, /where it hit/); await shot('vanished'); } // the rest is from memory
   // One wheel for up and down, the other one for left and right, and neither does the other's work.
   await drag(s.x - s.middle - 34, s.wheels, 0, (s.mark.y - s.hole.y) * s.click); let q = await state(); assert.equal(q.cross.x, s.cross.x); assert.ok(Math.abs(q.mark.y - s.hole.y) <= 0.8, 'the left wheel'); await shot('wheel');
@@ -3612,8 +3619,28 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('shop') && (!p
   assert.equal(await page.locator('.shop [data-item]').count(), data.length);
   assert.equal(await page.locator('.buy').count(), 0, 'for sale without a slip');
   await page.screenshot({ path: `${name}-poor.png` });
+  // It opens with the first one that is not bought in the top row: in the first row of a level, further down, and in the next level.
+  const sold = await page.evaluate(() => [...document.querySelectorAll('.shop section:not(:first-child) [data-item]')].map((e) => e.dataset.item));
+  const opensAt = async (id) => {
+    const at = await page.evaluate((id) => {
+      const shelf = document.querySelector('.shop .shelf'), top = shelf.getBoundingClientRect().top, tiles = [...shelf.querySelectorAll('[data-item]')];
+      return { row: tiles.filter((e) => e.getBoundingClientRect().top > top).slice(0, 6).map((e) => [e.dataset.item, Math.round(e.getBoundingClientRect().top)]), held: shelf.querySelector('[aria-pressed=true]').dataset.item, down: tiles.find((e) => e.dataset.item === id).getBoundingClientRect().top - top };
+    }, id);
+    assert.ok(at.row.some(([q, y]) => q === id && y === at.row[0][1]), `${id} is not in the top row: ${JSON.stringify(at)}`);
+    assert.equal(at.held, id); assert.ok(at.down < 50, `${id} is ${at.down} down`);
+  };
+  await opensAt(sold[0]);
+  for (const n of [9, 12, 20]) {
+    await page.evaluate((owned) => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, owned, slips: 5000, open: 4 })); }, sold.slice(0, n));
+    await page.reload(); await page.jump(); await page.locator('[data-shop]').tap(); await wait(300);
+    await opensAt(sold[n]);
+    await page.screenshot({ path: `${name}-first${n}.png` });
+  }
+  await page.locator(`[data-item=${sold[0]}]`).scrollIntoViewIfNeeded(); await page.locator(`[data-item=${sold[0]}]`).tap();
+  await page.locator('.shop .go').tap(); await page.locator('[data-shop]').tap(); await wait(300);
+  await opensAt(sold[20]); // also after looking at something else
   await page.locator('.shop .go').tap();
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, slips: 5000, open: 2, mission: 2, done: 9, tried: ['frv', 'incinerator', 'laser'] })); });
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ship-master')); localStorage.setItem('ship-master', JSON.stringify({ ...s, owned: [], slips: 5000, open: 2, mission: 2, done: 9, tried: ['frv', 'incinerator', 'laser'] })); });
   await page.reload(); await page.jump();
   await page.screenshot({ path: `${name}-rich.png` });
   assert.equal(await page.locator('[data-shop] i').innerText(), 'New', 'no word of what is for sale now');

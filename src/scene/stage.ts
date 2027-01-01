@@ -223,7 +223,17 @@ export class Stage {
   /** Which of these places still has to be built. */
   unbuilt(places: Place[]): Place | null { return places.find((p) => !this.built.has(p)) ?? null; }
   /** Builds this place, all at once, while nothing moves. The picture stands still until `waiting` is over. Draws over the page, so draw the bridge again right after. */
-  build(place: Place): void { this.warmUp(place); this.wait(); }
+  build(place: Place): void {
+    const from = performance.now();
+    this.warmUp(place);
+    this.wait(() => { this.took = performance.now() - from; speed.note(`${place} ready in ${Math.round(this.took)} ms`); });
+  }
+  /** How long this phone took for the last place, in ms, the graphics chip included. The first one of a visit is made behind the loading animation, so by the first breather this is known. */
+  private took = Infinity;
+  /** The longest that the next call may be held up for a place, in ms. */
+  patience = 900;
+  /** Whether the next place is likely to be ready in time. If not it is left for the loading animation, or everybody stares at a computer that says to stand by (Scott, January 1, 2027). */
+  get quick(): boolean { return this.took <= this.patience; }
 
   /** The graphics chip is still at work on what `prepare` gave it. Give it nothing else, or it takes longer. */
   waiting = false;
@@ -239,7 +249,7 @@ export class Stage {
     if (this.waiting) return false;
     if (run instanceof RaceRun && this.rehearsed !== run) { this.tour(run); return false; }
     const next = this.missing(run);
-    if (next) { this.warmUp(next); this.wait(); return false; }
+    if (next) { this.build(next); return false; }
     if (run instanceof RearmRun && this.rehearsed !== run) { // a trip through two places, and nothing on it may be new
       this.rehearsed = run;
       this.whole(() => this.rehearse(run, [0.45, 0.7, 0.95], true));
