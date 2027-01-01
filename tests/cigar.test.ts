@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CigarRun, HEAD, LEARNED, LIGHTS, LONG, NOZZLE, PIVOT, type CigarEvent } from '../src/game/cigar';
+import { CigarRun, HEAD, LEARNED, LIGHTS, LONG, NOZZLE, PIVOT, TALES, type CigarEvent } from '../src/game/cigar';
 import { CIGAR } from '../src/game/config';
 import { Game } from '../src/game/game';
 import { Lighter } from './lighter';
@@ -32,6 +32,13 @@ describe('the Flame Sentry and the cigar', () => {
     const run = new CigarRun('veteran', 4, ''), bot = new Lighter(run); while (run.heat < 0.5) { bot.step(); run.step(); }
     const had = run.heat; run.hold(false); for (let n = 0; n < 120; n++) run.step(); expect(run.heat).toBe(had);
     while (!run.singes) { const h = run.head, was = run.heat; run.aim(h.x, h.y); run.hold(true); run.step(); expect(run.heat).toBeGreaterThanOrEqual(was); if (run.round) break; }
+  });
+  it('he tells a story while he waves it, always to the end, and never the same one twice', () => {
+    for (const seed of [1, 2, 3, 4, 5]) for (const slow of [0.1, 0.45]) {
+      const run = new CigarRun('standard', seed, ''), bot = new Lighter(run, slow); let began = -1, waits = 0; const told: number[] = [];
+      while (!run.over) { bot.step(); const seen = run.step(); if (seen.includes('cigar-story')) { expect(run.round).toBe(1); began = run.time; told.push(run.tale); } if (seen.includes('cigar-boom') && !run.late) expect(run.time).toBeGreaterThan(began + TALES[run.tale]); if (run.full < Infinity) waits += 1 / 60; }
+      expect(told.length).toBeGreaterThan(0); expect(new Set(told).size).toBe(told.length); expect(waits).toBeLessThan(6);
+    }
   });
   it('without a light in time he takes his own match, and a Recruit has all the time there is', () => {
     const late = new CigarRun('veteran', 2, ''), seen = play(late, () => {}); expect(late.result).toMatchObject({ lit: 0, late: true }); expect(late.result.score).toBeLessThan(0.5); expect(count(seen, 'match-on')).toBe(1); expect(count(seen, 'foam-on')).toBe(0); expect(late.used).toBeGreaterThanOrEqual(CIGAR.veteran.seconds - 0.02);

@@ -266,12 +266,11 @@ export function comment(e: GameEvent, game: Game): void {
     case 'bell-pod': return say('crew', 'bellpack', Rank.Talk);
     case 'bell-last': return say('crew', 'belllast', Rank.Alert);
     case 'hammer-away': if (!game.bell!.result.rang) return; say('crew', 'bellprize', Rank.Talk); return say('ship', 'noduck', Rank.Talk, said.get('crew-bellprize')); // and the computer has the answer
-    case 'cigar-story': return game.cigar!.round === 0 ? say('brasch', 'light', Rank.Alert) : game.cigar!.round === 1 ? say('brasch', 'story', Rank.Talk, 0) : undefined; // the story is for when he waves it around
-    case 'cigar-more': return say('brasch', 'story', Rank.Talk, game.cigar!.time - game.cigar!.since < 7 ? 1 : 2);
-    case 'cigar-tea': return say('brasch', 'again', Rank.Alert);
-    case 'singe': return say('brasch', 'singed', Rank.Alert, Math.min(3, game.cigar!.singes) - 1);
+    case 'cigar-asks': return say('brasch', 'light', Rank.Alert);
+    case 'cigar-story': return say('brasch', 'story', Rank.Alert, game.cigar!.tale); // nothing stops him, not even his own hair on fire
+    case 'singe': return game.cigar!.telling ? undefined : say('brasch', 'singed', Rank.Alert, Math.min(3, game.cigar!.singes) - 1);
     case 'cigar-lit': return game.cigar!.doneAt < Infinity ? say('brasch', 'lit', Rank.Alert) : undefined; // and then somebody cuts in
-    case 'cigar-boom': return say('brasch', 'boom', Rank.Alert);
+    case 'cigar-boom': return say('brasch', 'again', Rank.Alert);
     case 'draw-soon': return game.cigar!.breaths === 1 ? say('crew', 'cigarpull', Rank.Alert) : undefined;
     case 'foam-on': return say('crew', 'cigarfoam', Rank.Alert);
     case 'flame-learned': return say('brasch', 'learned', Rank.Alert);

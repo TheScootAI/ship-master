@@ -4,7 +4,6 @@ axeboy-longgun-0
 ballgame-longgun-0
 ballgame-loot-0
 brasch-again-0
-brasch-boom-0
 brasch-learned-0
 brasch-light-0
 brasch-lit-0
@@ -15,6 +14,8 @@ brasch-singed-2
 brasch-story-0
 brasch-story-1
 brasch-story-2
+brasch-story-3
+brasch-story-4
 crew-cigarfoam-0
 crew-cigarpull-0
 crew-cigarsorry-0
@@ -47,8 +48,8 @@ frank-twostops-2
 seaf-jump-0
 seaf-jump-1
 seaf-jump-2
-ship-flamesentry-0
 ship-autocannonsentry-0
+ship-flamesentry-0
 ship-sentrycalm-0
 ship-sentryplug-0
 unclebob-longgun-0

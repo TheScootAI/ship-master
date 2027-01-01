@@ -2,7 +2,7 @@ import { CIGAR, SHARED, UNTIMED, type DifficultyId } from './config';
 import type { Point } from './parts';
 import { Rng } from './rng';
 
-export type CigarEvent = 'flame-on' | 'flame-off' | 'cigar-story' | 'cigar-more' | 'cigar-warm' | 'draw-soon' | 'draw-in' | 'singe' | 'cigar-lit' | 'cigar-boom' | 'cigar-tea' | 'cigar-last' | 'cigar-late' | 'match-on' | 'foam-on' | 'flame-learned' | 'sentry-sorry' | 'sentry-sent' | 'cigar-told';
+export type CigarEvent = 'flame-on' | 'flame-off' | 'cigar-asks' | 'cigar-story' | 'cigar-warm' | 'draw-soon' | 'draw-in' | 'singe' | 'cigar-lit' | 'cigar-boom' | 'cigar-tea' | 'cigar-last' | 'cigar-late' | 'match-on' | 'foam-on' | 'flame-learned' | 'sentry-sorry' | 'sentry-sent' | 'cigar-told';
 export interface CigarResult { diver: string; /** How often he got a light, of LIGHTS, and how often he got more than that. */ lit: number; singes: number; late: boolean; score: number }
 
 /** How often he needs a light. */
@@ -26,8 +26,11 @@ export const MATCH = 1.3;
 const ENDS = { lit: { sorry: 7.8, leaves: 8.9, told: 11.1, over: 12.6 }, late: { sorry: 2.7, leaves: 3.8, told: 6, over: 7.5 } };
 const R = { head: 0.125, hand: 0.045, chest: 0.19 }, HAND = 0.155; // how big he is, and how far from its end he holds it
 const SINGES = 0.28, SPUTTERS = 0.9, SPARES = 1.3; // seconds of flame until it hurts, until the flame is back, and until it can hurt again
-/** How long he has been telling his story when there is more of it, in seconds. */
-export const MORE = [5.2, 9.4];
+/**
+ * How long his stories are, in seconds: the clips `brasch-story-0` to `-4`. Change these along with a new recording. He
+ * begins as soon as the cigar is out of the cup (so long after the last light), and he always gets to finish one.
+ */
+export const TALES = [7.5, 5.9, 7.9, 9.2, 7.1], TELLS = OUT + 0.55;
 const SHORT = 0.05, FAR = 1.25; // the flame
 const QUICK = 0.5; // the part of the time a skilled player needs
 
@@ -62,11 +65,16 @@ export class CigarRun {
   /** Seconds that were played. The clock stands still while he enjoys one. */
   used = 0;
   doneAt = Infinity; late = false;
+  /** Which of his stories he tells, or told last, and when he began it. */
+  tale: number; private began = -Infinity; private tales = 0;
+  /** When he got the light that he has not noticed yet, because he is in the middle of a story. */
+  full = Infinity;
   private hot = 0; private warm = false;
   private spots: Spot[][]; private draws: Draw[];
   private events: CigarEvent[] = [];
 
-  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string) {
+  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, first = seed % TALES.length) {
+    this.tale = first;
     const rules = this.rules = CIGAR[level], rng = new Rng(seed), between = (a: number, b: number) => a + (b - a) * rng.next();
     this.seconds = rules.seconds;
     this.spots = Array.from({ length: LIGHTS }, (_, round) => {
@@ -84,9 +92,11 @@ export class CigarRun {
   get timed(): boolean { return this.seconds !== Infinity; }
   get secondsLeft(): number { return this.timed ? Math.max(0, this.seconds - this.used) : Infinity; }
   /** He waits for a light. */
-  get open(): boolean { return this.time >= this.since && this.doneAt === Infinity; }
+  get open(): boolean { return this.time >= this.since && this.doneAt === Infinity && this.full === Infinity; }
+  /** He is telling a story. */
+  get telling(): boolean { return this.round > 0 && this.doneAt === Infinity && this.time < this.began + TALES[this.tale]; }
   /** How many he has had. */
-  get lit(): number { return this.late ? this.round : this.doneAt < Infinity ? LIGHTS : this.round; }
+  get lit(): number { return this.late ? this.round : this.doneAt < Infinity ? LIGHTS : this.round + +(this.full < Infinity); }
   /** Since he had the last light, while it does not go out again. */
   get called(): number { return this.time - this.doneAt; }
   private get ends() { return this.late ? ENDS.late : ENDS.lit; }
@@ -164,8 +174,11 @@ export class CigarRun {
     this.time += dt;
     const { time: t, rules } = this, passed = (at: number) => was < at && t >= at;
     if (this.push.x || this.push.y) this.aim(this.target.x + this.push.x * dt * 0.8, this.target.y + this.push.y * dt * 0.8);
-    if (passed(this.since) && this.doneAt === Infinity) this.events.push('cigar-story');
-    if (this.round === 1 && this.open && MORE.some((s) => passed(this.since + s))) this.events.push('cigar-more');
+    if (passed(OPENS)) this.events.push('cigar-asks');
+    if (this.round === 1 && this.doneAt === Infinity) {
+      if (!this.tales ? passed(this.litAt + TELLS) : this.open && this.tales < TALES.length && this.heat < 0.5 && t > this.began + TALES[this.tale] + 1) { if (this.tales++) this.tale = (this.tale + 1) % TALES.length; this.began = t; this.events.push('cigar-story'); }
+      if (this.full < Infinity && t > this.began + TALES[this.tale] - 0.9) { this.full = Infinity; this.next(t); }
+    }
     this.blaze(dt);
     if (this.open) {
       this.used += dt;
@@ -193,7 +206,12 @@ export class CigarRun {
   }
 
   private light(t: number): void {
-    this.events.push('cigar-lit'); this.warm = false; this.hot = 0; this.litAt = t;
+    this.events.push('cigar-lit'); this.warm = false; this.hot = 0;
+    if (this.round === 1 && t < this.began + TALES[this.tale] - 0.9) { this.full = t; return; }
+    this.next(t);
+  }
+  private next(t: number): void {
+    this.litAt = t;
     if (this.round === LIGHTS - 1) { this.doneAt = t; this.pressed = false; return; }
     this.came = this.since; this.round++; this.heat = 0; this.since = t + READY;
   }

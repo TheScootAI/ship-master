@@ -188,7 +188,7 @@ export class Study {
 
   private poseGeneral(run: CigarRun, t: number, step: number, still: boolean): void {
     const { general: g } = this, { person: p, face, body, cigar } = g, s = still ? 1 : t, e = run.end, pause = run.pause, done = run.called, over = run.doneAt < Infinity, won = over && !run.late, after = Math.min(pause, won ? done : Infinity);
-    const way = new T.Vector3(Math.cos(e.dip), Math.sin(e.dip), 0), end = new T.Vector3(e.x, e.y, 0), tells = run.open || t < OPENS, story = run.round === 1, hurt = t - run.singedAt, foamed = won ? smooth(FOAM, FOAMED, done) : 0;
+    const way = new T.Vector3(Math.cos(e.dip), Math.sin(e.dip), 0), end = new T.Vector3(e.x, e.y, 0), tells = run.open || t < OPENS || run.telling, story = run.round === 1, hurt = t - run.singedAt, foamed = won ? smooth(FOAM, FOAMED, done) : 0;
     cigar.position.copy(end).addScaledVector(way, LONG); cigar.quaternion.setFromUnitVectors(AHEAD, way.clone().negate());
 
     // The body goes along with the cigar for as long as that is between his teeth.
@@ -197,7 +197,7 @@ export class Study {
     body.updateMatrixWorld(true); const m = p.head.localToWorld(TEETH.clone()), h = run.head; body.position.x += h.x + MOUTH.x - m.x; body.position.y += h.y + MOUTH.y - m.y; body.position.z -= m.z; body.updateMatrixWorld(true);
 
     // The left hand is on his hip until he has something to tell, and in the air when it goes boom. The right one hangs down, or holds the cigar.
-    const left = new T.Vector3(0.47, 1.1 + 0.008 * Math.sin(s * 1.7), 0.2).lerp(new T.Vector3(0.82, 1.74, 0.3), boom); if (story && tells) left.lerp(new T.Vector3(0.72, 1.3 + 0.1 * Math.sin(s * 3.1), 0.36), smooth(-0.1, 0.7, Math.sin(s * 1.25))); p.touch(0, left, 0.8);
+    const left = new T.Vector3(0.47, 1.1 + 0.008 * Math.sin(s * 1.7), 0.2).lerp(new T.Vector3(0.82, 1.74, 0.3), boom); if (story && run.telling) left.lerp(new T.Vector3(0.72, 1.3 + 0.1 * Math.sin(s * 3.1), 0.36), smooth(-0.1, 0.7, Math.sin(s * 1.25))); p.touch(0, left, 0.8);
     const rest = body.localToWorld(new T.Vector3(0.36, 0.9, -0.1)), fingers = new T.Vector3(run.hand.x, run.hand.y, 0), lights = run.late ? smooth(MATCH - 0.7, MATCH - 0.15, done) * (1 - smooth(MATCH + 0.9, MATCH + 1.4, done)) : 0;
     const wants = run.inHand || (run.round === 1 && pause > ENJOYS - 0.3) || (run.round === 2 && pause < READY - 0.05) ? 1 : 0; this.held += (wants - this.held) * (step ? 1 - Math.exp(-step * 11) : 1);
     if (this.held > 0.9) p.clasp(1, fingers, way, 0.9); else {
@@ -207,7 +207,7 @@ export class Study {
     this.match.scale.setScalar(lights > 0.05 ? 1 : 0.001);
 
     // His face: he talks, he enjoys it, and not much else gets through to him.
-    const enjoys = after < ENJOYS + 0.2 ? smooth(0, 0.2, after) * (1 - smooth(ENJOYS - 0.1, ENJOYS + 0.2, after)) : won ? smooth(LEARNED + 0.2, LEARNED + 0.5, done) * (1 - smooth(LEARNED + 1.3, LEARNED + 1.6, done)) : 0, mouth = tells && !run.gasp && hurt > 0.5 ? (story ? 0.16 + 0.36 * Math.abs(Math.sin(s * 8.3) * Math.sin(s * 2.9 + 1)) : run.round === 0 && t > OPENS && t < OPENS + 2.9 ? 0.06 + 0.16 * Math.abs(Math.sin(s * 9)) : 0.02) : 0.02;
+    const enjoys = after < ENJOYS + 0.2 ? smooth(0, 0.2, after) * (1 - smooth(ENJOYS - 0.1, ENJOYS + 0.2, after)) : won ? smooth(LEARNED + 0.2, LEARNED + 0.5, done) * (1 - smooth(LEARNED + 1.3, LEARNED + 1.6, done)) : 0, mouth = tells && !run.gasp && hurt > 0.5 ? (run.telling ? 0.16 + 0.36 * Math.abs(Math.sin(s * 8.3) * Math.sin(s * 2.9 + 1)) : run.round === 0 && t > OPENS && t < OPENS + 2.9 ? 0.06 + 0.16 * Math.abs(Math.sin(s * 9)) : 0.02) : 0.02;
     face.set(Math.max(mouth, 0.95 * boom, hurt < 0.5 && run.singes ? 0.25 : 0), hurt < 0.5 && run.singes ? 0.6 : -0.5 + 0.3 * run.gasp - 0.3 * enjoys + 0.5 * boom, Math.max(0.85 * enjoys, 0.45 * draws, foamed * (1 - smooth(FOAMED, FOAMED + 0.5, done)))); face.look(foamed && done < TURNS + 1 ? 0.5 : -0.1, draws ? -0.35 : story ? 0.05 : -0.05);
 
     // How it glows. What is dark is as black as coal.

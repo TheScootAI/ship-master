@@ -16,6 +16,7 @@ function advice(run: CigarRun): [string, boolean] {
   if (called < Infinity && called > 0) return called < FOAM ? ['Lit!', false] : called < FOAMED + 0.3 ? ['Fire! Oh. No. That was the cigar.', true] : called < TURNS ? ['', false] : called < LEARNED + 0.2 ? ['Wait. What is it doing?', false] : run.sorry < 0 ? ['It learned!', false] : ['', false];
   if (t < OPENS) return ['General Brasch needs a light.', false];
   if (pause < Infinity) return pause < ENJOYS + 0.3 ? ['Lit!', false] : pause < OUT ? ['', false] : [round === 1 ? 'That was not the ashtray.' : 'It went out again. One more!', false];
+  if (run.full < Infinity) return [t - run.full < 0.8 ? 'Lit!' : 'Let him finish his story.', false];
   if (run.singes && t - run.singedAt < 1.2) return ['That was the general!', true];
   if (run.gasp > 0) return ['He is drawing on it! Pull back!', true];
   if (run.onHim) return ['Too far! Pull back!', true];
