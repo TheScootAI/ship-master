@@ -108,6 +108,8 @@ export class Flight {
   readonly group = new T.Group();
   private jet = new T.Group();
   private shadow: T.Mesh;
+  /** How that is drawn: over everything, and among the tall pines, for the guns. */
+  private shade: T.Material[];
   private flames: T.Mesh[] = [];
   private bombs: T.Mesh[];
   private shapes: Record<'bomb' | 'cluster' | 'smoke' | 'gas' | 'pod', [T.BufferGeometry, T.Material]>;
@@ -193,6 +195,7 @@ export class Flight {
     [...SHADOW, ...mirror(SHADOW).reverse()].forEach(([x, z], i) => { if (i) g.lineTo(x * k + N / 2 - 1000, z * k + N / 2); else g.moveTo(x * k + N / 2 - 1000, z * k + N / 2); });
     g.fill();
     const dark = new T.MeshBasicMaterial({ color: 0x04060a, map: new T.CanvasTexture(c), transparent: true, opacity: 0.62, depthTest: false, depthWrite: false });
+    const low = dark.clone(); low.depthTest = true; this.shade = [dark, low];
     this.shadow = new T.Mesh(new T.PlaneGeometry(18 * SCALE, 18 * SCALE).rotateX(-Math.PI / 2), dark);
     // Fat steel drums, with a band and a tail in the color they lie in the bay in: cream, pale and green.
     const drum = () => mergeGeometries([heat(new T.CapsuleGeometry(0.34, 1.5, 4, 14).rotateX(Math.PI / 2), 0.32), heat(new T.CylinderGeometry(0.2, 0.33, 0.5, 14).rotateX(Math.PI / 2).translate(0, 0, 1.05), 0.32), ...[0, 1].map((k) => heat(new T.BoxGeometry(0.72, 0.04, 0.3).rotateZ(Math.PI / 4 + (k * Math.PI) / 2).translate(0, 0, 1.2), 0.32))])!;
@@ -244,6 +247,15 @@ export class Flight {
     this.group.visible = false;
   }
 
+  /** Puts everything in the picture once, so its shaders are ready before it is needed: the afterburner and the smoke of the rockets come late. `begin` puts it away again. */
+  showEverything(): void {
+    this.group.visible = this.wakes.visible = true;
+    for (const v of this.vapor) v.visible = true;
+    this.wakes.geometry.setDrawRange(0, 6);
+    Object.values(this.shapes).forEach(([shape, coat], i) => { const o = this.bombs[i]; o.geometry = shape; o.material = coat; o.visible = true; }); // each Eagle brings a kind of her own
+    Object.assign(this.bombs[Object.keys(this.shapes).length], { geometry: this.shadow.geometry, material: this.shade[1], visible: true });
+  }
+
   get jetAt(): T.Vector3 { return this.jet.position; }
   /** -1 is the left one. */
   wingTip(side: number): T.Vector3 { return this.onJet(side * WING.tip.x, WING.y, WING.tip.back); }
@@ -256,6 +268,7 @@ export class Flight {
     this.lift = -1;
     this.burn = burnt.value = 0;
     for (const v of this.vapor) v.visible = false;
+    this.wakes.visible = false;
     this.cut = false;
     this.hang = 0;
     this.tree.visible = false;
@@ -321,8 +334,7 @@ export class Flight {
     const s = Math.sin(plane.heading), c = Math.cos(plane.heading), high = guns ? Math.min(1, guns.up / guns.top) : 1, ahead = guns ? 17 + 23 * high : 40, off = guns ? 3 + 10 * high : 13, sx = plane.x + s * ahead + c * off, sy = plane.y - c * ahead + s * off; // on a strafing run it slides in under her as she gets low
     this.shadow.position.copy(place(sx, sy, 0.9));
     this.shadow.rotation.set(0, -plane.heading, 0);
-    const under = this.shadow.material as T.MeshBasicMaterial;
-    if (under.depthTest !== !!guns) { under.depthTest = !!guns; under.needsUpdate = true; } // it falls among the tall pines, not across them
+    this.shadow.material = this.shade[+!!guns];
 
     this.bombs.forEach((o, i) => {
       const b = run.bombs[i];

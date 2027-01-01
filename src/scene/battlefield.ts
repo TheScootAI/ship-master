@@ -487,7 +487,8 @@ export class Battlefield {
 
   /** Puts every kind of thing in the picture once, so its shaders are ready before it is needed. */
   showEverything(): void {
-    this.flight.group.visible = this.terrain.outlands.group.visible = this.blast.group.visible = this.walls.visible = this.clouds.mesh.visible = true;
+    this.flight.showEverything();
+    this.terrain.outlands.group.visible = this.blast.group.visible = this.walls.visible = this.clouds.mesh.visible = true;
     this.junk.showEverything();
     this.grove.showEverything();
     this.clouds.mesh.count = 1;

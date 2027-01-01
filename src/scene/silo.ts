@@ -290,7 +290,7 @@ export class Silo {
   bump(size: number): void { this.jolt = Math.max(this.jolt, size); }
   /** Puts everything in the picture once, so its shaders are ready before it is needed. */
   showEverything(run: MinesRun): void {
-    this.smoke.visible = true; this.boards.forEach((b) => { b.visible = true; });
+    this.smoke.visible = this.leaks.visible = true; this.boards.forEach((b) => { b.visible = true; });
     run.dropped.push({ at: null, time: -5 });
     for (const kind of Object.keys(LOOKS) as MineKind[]) for (const o of this.kindOf(kind).all) o.visible = true;
     for (const o of [...this.panels.six, ...this.panels.round, ...[...this.words.values()].flat()]) o.visible = true;
