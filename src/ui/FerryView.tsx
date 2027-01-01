@@ -26,6 +26,7 @@ function job(run: FerryRun, flown: boolean): [string, boolean] {
   if (run.arriving) return leg < STOPS ? ['Get ready to hold still', false] : ['There they are', false];
   if (!flown) return ['Drag the sight. Your shots go there', false];
   if (!leg && run.foes.some((f) => f.base && f.downAt === Infinity && f.at > t + 0.8 && f.at < t + 4.2)) return ['Shoot the anti-air gun!', false];
+  if (run.foes.some((f) => f.tough && f.downAt === Infinity && f.left! > f.tough - 3)) return ['A dropship! Keep shooting!', false];
   if (leg && q < run.dives - 1.5) return ['Back up, over the clouds', false];
   if (run.diving) return [leg ? 'Going down!' : 'Stay out of the red circles!', false];
   return [run.downed < 5 && run.foes.some((f) => f.downAt === Infinity && !f.base) ? 'Shoot the bot ships! Hold Fire' : '', false];
