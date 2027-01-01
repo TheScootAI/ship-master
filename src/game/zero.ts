@@ -41,6 +41,8 @@ const STEADY = 0.35; // until the rifle lies still again
 const BEST = 2; // rounds that each distance takes: one to see how far off it is, and one to show that it no longer is
 const QUICK = 0.4;
 
+/** For how many seconds a bright mark shows where a bullet went. Nothing else does, except what it broke. */
+export const MARKS = 0.1;
 export interface Shot { at: number; /** When it gets there. */ lands: number; landed: boolean; station: number; x: number; y: number; struck: Struck; /** Where the cross was. */ cross: Point; /** And how the wheels stood. */ set: Point }
 export interface ZeroResult { rifle: RifleKind; diver: string; dialed: number; distances: number; shots: number; /** Lamps, mugs and so on. */ broken: number; score: number }
 
@@ -121,7 +123,7 @@ export class ZeroRun {
   get open(): boolean { return this.phase === 'aim' && this.time >= OPENS && !this.late; }
   get reloading(): boolean { return this.time < this.reloadAt + RELOADS; }
   get last(): Shot | undefined { return this.shots.at(-1); }
-  /** The shot that says what to do. Nothing on the target shows it (Scott: "You can see it fly, that is enough"): the last one, once it is there, as long as it is on this target. */
+  /** The shot that says what to do. The target shows it only for a moment (`MARKS`): the last one, once it is there, as long as it is on this target. */
   get hole(): Shot | null { const s = this.last; return s && s.landed && s.station === this.station && this.phase === 'aim' ? s : null; }
   /** How many turns it takes, and whether that has been done. */
   get turns(): number { return this.rifle === 'apex' ? CRANKED[this.level].turns : 0; }
