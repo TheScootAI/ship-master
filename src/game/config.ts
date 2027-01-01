@@ -271,9 +271,9 @@ export const PRECISION: Record<DifficultyId, { seconds: number; leg: number; fei
  * off a wave may be before it counts for nothing, how far yours strays while it does not fit, and how fast.
  */
 export const EMS: Record<DifficultyId, { seconds: number; fit: number; drift: number; pace: number; bots: Partial<Record<BotKind, number>> }> = {
-  recruit: { seconds: Infinity, fit: 0.45, drift: 0.045, pace: 0.7, bots: { trooper: 9, devastator: 4 } },
-  standard: { seconds: 20, fit: 0.38, drift: 0.06, pace: 0.9, bots: { trooper: 10, devastator: 5 } },
-  veteran: { seconds: 18, fit: 0.31, drift: 0.075, pace: 1.2, bots: { trooper: 11, devastator: 5, hulk: 3 } },
+  recruit: { seconds: Infinity, fit: 0.42, drift: 0.045, pace: 0.7, bots: { trooper: 9, devastator: 4 } },
+  standard: { seconds: 20, fit: 0.345, drift: 0.065, pace: 0.97, bots: { trooper: 10, devastator: 5 } },
+  veteran: { seconds: 18, fit: 0.29, drift: 0.077, pace: 1.25, bots: { trooper: 11, devastator: 5, hulk: 3 } },
 };
 
 /**
