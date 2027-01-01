@@ -69,6 +69,10 @@ export class EagleRun extends Skirmish {
 
   /** Meters it covers over the ground in a second. */
   protected get pace(): number { return this.speed; }
+  /** Share of what the stick asks for that she gives. */
+  protected get grip(): number { return 1; }
+  /** How quickly the wings follow it. */
+  protected get aileron(): number { return AILERON; }
   /** How far ahead of the plane the middle of the line lands. */
   get lead(): number { return this.speed * FALL; }
   /** Where the middle of the line would land if it were let go now. */
@@ -124,8 +128,8 @@ export class EagleRun extends Skirmish {
 
   protected strike(dt: number): void {
     const p = this.plane, lost = this.seconds === Infinity && this.range > this.speed * LOST && Math.abs(this.bearing) > 0.4;
-    const stick = this.release || this.time >= this.offAt ? 0 : lost ? Math.sign(this.bearing) : Math.max(-1, Math.min(1, this.stick + this.push.x));
-    p.bank += (stick - p.bank) * Math.min(1, dt * AILERON);
+    const stick = this.release || this.time >= this.offAt ? 0 : lost ? Math.sign(this.bearing) : Math.max(-1, Math.min(1, this.stick + this.push.x)) * this.grip;
+    p.bank += (stick - p.bank) * Math.min(1, dt * this.aileron);
     p.heading = wrap(p.heading + p.bank * this.turn * dt);
     p.x += Math.sin(p.heading) * this.pace * dt;
     p.y -= Math.cos(p.heading) * this.pace * dt;

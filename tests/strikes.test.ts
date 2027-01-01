@@ -613,6 +613,40 @@ describe('the Eagle Strafing Run', () => {
     expect(shot).toBeGreaterThan(12);
     expect(r.result.score).toBeLessThan(0.55);
   }, 30000);
+  it('the same slide of the thumb turns her about half as much once the guns go', () => {
+    /** Radians that two thirds of a second of half a stick turns her, half a second after the row comes under the guns. */
+    const turned = (taps: number) => {
+      const [a, b] = [0, 0.5].map((stick) => {
+        const r = new StrafeRun('standard', 4, 'Almo'), hands = gunner(r, { taps });
+        while (!r.hot) { hands(); r.step(); }
+        for (let i = 0; i < 30; i++) { hands(); r.step(); }
+        for (let i = 0; i < 40; i++) { r.stick = stick; r.step(); }
+        return r.plane.heading;
+      });
+      return Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    };
+    expect(turned(0)).toBeGreaterThan(0.03);
+    expect(turned(8)).toBeLessThan(turned(0) * 0.7);
+    expect(turned(8)).toBeGreaterThan(turned(0) * 0.4);
+  });
+  it('a hasty thumb stays near the road, and a gentle one can still hold her on it', () => {
+    for (const level of LEVELS) for (const firm of [2.5, 9]) { // how much stick for how far off she is, a fifth of a second late
+      let off = 0, n = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const r = new StrafeRun(level, seed, 'Almo'), seen: number[] = [];
+        let next = 0;
+        while (!r.release && r.time < 30) {
+          seen.push(r.bearing);
+          r.stick = Math.max(-1, Math.min(1, seen[Math.max(0, seen.length - 13)] * (r.letGoAt === null ? 4 : firm)));
+          if (r.hot && r.time >= next) { r.press(); r.lift(); next = r.time + 1 / 6; }
+          if (r.letGoAt !== null && r.spare < 0.25) r.pull();
+          r.step();
+          if (r.letGoAt !== null && !r.release) { off += r.astray; n++; }
+        }
+      }
+      expect(off / n, `${level}, ${firm}`).toBeLessThan(3);
+    }
+  });
   it('the gun throws her off the road unless somebody steers', () => {
     for (const level of LEVELS) expect(fly(level, { steady: 0 }).score).toBeLessThan(fly(level).score - 0.35);
   }, 30000);

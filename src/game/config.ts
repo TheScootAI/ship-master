@@ -234,9 +234,9 @@ export const ROCKETS: Record<DifficultyId, Flown & { ring: number; loads: number
  * `radius` how wide each round hits.
  */
 export const STRAFE: Record<DifficultyId, Flown & { length: number; swing: number; sink: number; slack: number; warn: number; kick: number }> = {
-  recruit: { seconds: Infinity, speed: 32, turn: 1, radius: 2.5, length: 104, swing: 1.5, sink: 7.5, slack: 0.9, warn: 1.6, kick: 0.08, bots: { trooper: 21, berserker: 3, devastator: 3, hulk: 1 } },
-  standard: { seconds: 15, speed: 36, turn: 1.1, radius: 2.5, length: 114, swing: 2.5, sink: 9, slack: 0.35, warn: 1.15, kick: 0.14, bots: { trooper: 22, berserker: 4, devastator: 4, strider: 1, hulk: 1, tank: 1 } },
-  veteran: { seconds: 13, speed: 40, turn: 1.1, radius: 2.4, length: 118, swing: 3, sink: 10.5, slack: 0.22, warn: 0.95, kick: 0.17, bots: { trooper: 22, berserker: 6, devastator: 5, strider: 2, hulk: 2, tank: 1 } },
+  recruit: { seconds: Infinity, speed: 32, turn: 1, radius: 2.5, length: 104, swing: 1.5, sink: 7.5, slack: 0.9, warn: 1.6, kick: 0.065, bots: { trooper: 21, berserker: 3, devastator: 3, hulk: 1 } },
+  standard: { seconds: 15, speed: 36, turn: 1.1, radius: 2.5, length: 114, swing: 2.5, sink: 9, slack: 0.35, warn: 1.15, kick: 0.11, bots: { trooper: 22, berserker: 4, devastator: 4, strider: 1, hulk: 1, tank: 1 } },
+  veteran: { seconds: 13, speed: 40, turn: 1.1, radius: 2.4, length: 118, swing: 3, sink: 10.5, slack: 0.22, warn: 0.95, kick: 0.135, bots: { trooper: 22, berserker: 6, devastator: 5, strider: 2, hulk: 2, tank: 1 } },
 };
 
 /**

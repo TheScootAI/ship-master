@@ -1226,7 +1226,7 @@ for (const [w, h, touch, id, most] of [[390, 763, 1], [320, 568, 1]].filter(([w]
       window.legs.add(leg); window.tells.add(c.querySelector('.tell').textContent);
       view.setPointerCapture = () => {};
       if (!down) { send(view, 'pointerdown', 150, 400, 7); down = true; }
-      send(view, 'pointermove', 150 + 64 * Math.max(-1, Math.min(1, r.bearing * 2)), 400, 7);
+      send(view, 'pointermove', 150 + 64 * Math.max(-1, Math.min(1, r.bearing * (r.kind === 'strafe' && r.letGoAt !== null ? 5 : 2))), 400, 7); // her guns turn her, so there a hand that sees her drift off the road pushes harder
       if (r.kind === 'strafe') { // one thumb hammers, and a flick of the other one pulls her up
         if (r.hot) { send(drop, 'pointerdown', w - 60, h - 120, 8); send(drop, 'pointerup', w - 60, h - 120, 8); }
         if (leg === 'pull' && !window.held) { const step = r.step; r.step = () => []; window.held = { go: () => { r.step = step; window.held.done = true; } }; } // time stands still
