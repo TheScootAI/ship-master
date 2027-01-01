@@ -20,7 +20,7 @@ it('on the new extraction nobody says a line twice, and only one remark is made 
     g.onEvent = (e) => comment(e, g);
     for (let i = 0; i < 60 * 200 && g.ferry; i++) { pilot.step(); g.advance(1 / 60); vi.advanceTimersByTime(1000 / 60); }
     off(); hits += run.dents;
-    expect(heard.length).toBeGreaterThan(12); expect(heard.filter((t, i) => heard.indexOf(t) !== i)).toEqual([]);
+    expect(heard.length).toBeGreaterThan(8); expect(heard.filter((t, i) => heard.indexOf(t) !== i)).toEqual([]);
     expect(heard.filter((t) => LINES.frank.scratch.includes(t)).length).toBe(Math.min(1, run.dents));
   }
   expect(hits).toBeGreaterThan(10);
@@ -28,9 +28,9 @@ it('on the new extraction nobody says a line twice, and only one remark is made 
 
 it('two divers have lines for each thing they bring up on the radio, and take turns', () => {
   const all = ['Axeboy', 'Almo', 'UncleBob', 'Ballgame68', 'Firo-Argent', 'Fibi'], heard = new Set<string>();
-  for (const what of ['loot', 'noises', 'faith']) {
+  for (const what of ['loot', 'noises']) {
     const pair = [0, 1].map((leg) => speaker({ seed: 4, leg }, what, all)!); expect(new Set(pair).size).toBe(2); pair.forEach((who) => heard.add(who));
     expect(new Set([0, 1, 2, 3, 4, 5].map((seed) => speaker({ seed, leg: 0 }, what, all))).size).toBe(2);
   }
-  expect(heard.size).toBe(5); expect(speaker({ seed: 1, leg: 0 }, 'loot', ['Axeboy', 'UncleBob', 'Firo-Argent', 'Fibi'])).toBeNull();
+  expect(heard.size).toBe(4); expect(speaker({ seed: 1, leg: 0 }, 'loot', ['Axeboy', 'UncleBob', 'Firo-Argent', 'Fibi'])).toBeNull();
 });

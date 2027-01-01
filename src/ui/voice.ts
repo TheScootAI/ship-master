@@ -471,9 +471,8 @@ export function comment(e: GameEvent, game: Game): void {
     case 'ferry-late': return once(game.ferry!, 'brasch', 'halfloaded', Rank.Alert);
     case 'ferry-off': return once(game.ferry!, 'frank', 'twostops');
     case 'radio': return radio(game.ferry!);
-    case 'trooper-jumps': { const { jumps, leg } = game.ferry!; if (jumps.at(-1)!.crew) return once(game.ferry!, 'crew', 'notseaf', Rank.Alert, job(game.ferry!, jumps.at(-1)!.who)); if (jumps.filter((j) => j.stop === leg).length === 1) once(game.ferry!, 'seaf', 'jump', Rank.Alert); return; }
+    case 'trooper-jumps': { const { jumps, leg } = game.ferry!; if (!jumps.at(-1)!.crew && jumps.filter((j) => j.stop === leg && !j.crew).length === 1) once(game.ferry!, 'seaf', 'jump', Rank.Alert); return; } // the first soldier at each stop
     case 'ferry-crew': { const { troopers } = game.ferry!; return once(game.ferry!, 'brasch', 'notsoldier', Rank.Alert, [2, 0, 2, 1][job(game.ferry!, troopers.reduce((a, p, i) => (p.crew && p.sentAt < Infinity && (a < 0 || p.sentAt >= troopers[a].sentAt) ? i : a), -1))]); }
-    case 'foe-down': return once(game.ferry!, 'frank', 'gotone', Rank.Chatter, undefined, true);
     case 'ferry-hit': return once(game.ferry!, 'frank', 'scratch', Rank.Talk, undefined, true);
     case 'ferry-ramp': return once(game.ferry!, 'frank', 'samplesfirst', Rank.Alert);
     case 'ramp-again': return once(game.ferry!, 'frank', 'ohright', Rank.Alert);
@@ -524,14 +523,14 @@ export function comment(e: GameEvent, game: Game): void {
 }
 
 /** What they say to each other on the way, in order: [the flight or the hover, how far into it, who, what]. Every answer waits for its question. */
-const TALKS: ['fly' | 'hover', number, number, 'diver' | 'frank', 'loot' | 'howmany' | 'noises' | 'itsradio' | 'soon' | 'faith' | 'dearly'][] = [
+const TALKS: ['fly' | 'hover', number, number, 'diver' | 'frank', 'loot' | 'howmany' | 'noises' | 'itsradio' | 'soon'][] = [
   ['fly', 0, 1, 'diver', 'loot'], ['fly', 0, 6, 'frank', 'howmany'], ['hover', 0, 2, 'diver', 'noises'], ['hover', 0, 2, 'frank', 'itsradio'],
-  ['hover', 1, 2, 'frank', 'soon'], ['fly', 2, 6, 'diver', 'faith'], ['fly', 2, 12, 'frank', 'dearly'],
+  ['hover', 1, 2, 'frank', 'soon'],
 ];
 /** Which line fits somebody of the crew: 0 for a mechanic, 1 for a cook, 2 for the two with a pot on their head, 3 for a cleaner. In the order of `worker` in src/scene/ferry.ts. */
 function job(run: FerryRun, who: number): number { const k = run.troopers.slice(0, who).filter((p) => p.crew).length; return k === 3 || k === 6 ? 2 : [0, 3, 1][k % 3]; }
 /** What Frank answers to. */
-const ASKED: Partial<Record<string, string>> = { howmany: 'loot', itsradio: 'noises', dearly: 'faith' };
+const ASKED: Partial<Record<string, string>> = { howmany: 'loot', itsradio: 'noises' };
 /** Two divers have lines for each of these. One of them who is down there speaks, on the next leg the other one. With neither of them in the squad nobody brings it up, and Frank has nothing to answer. */
 export function speaker(run: { seed: number; leg: number }, what: string, squad: readonly string[] = LANDING.map((d) => d.name)): Cast | null {
   const able = squad.map(by).filter((who) => what in LINES[who]);
