@@ -29,7 +29,7 @@ describe('sewing the One True Flag', () => {
     }
   });
   it('nothing but the hand turns the cloth: without one it sews straight on, off the line and up to the edge of the flag', () => {
-    for (const level of LEVELS) { const r = new SewRun(level, 2, 'Almo'); let a = r.at.a, seam = 0; until(r, () => r.time > 40, () => { if (r.seam !== seam) { seam = r.seam; a = r.at.a; } expect(r.at.a).toBe(a); r.hold(true); r.pull(r.nextPin); }); expect(r.each.length).toBe(1); expect(r.stitches.length).toBeLessThan(250); } // the sleeve is nearly straight, but nobody gets around the star like that
+    for (const level of LEVELS) { const r = new SewRun(level, 2, 'Almo'); let a = r.at.a, seam = 0; until(r, () => r.time > 40, () => { if (r.seam !== seam) { seam = r.seam; a = r.at.a; } expect(r.at.a).toBe(a); r.hold(true); r.pull(r.nextPin); }); expect(r.each.length).toBe(1); expect(r.stitches.length).toBeLessThan(STITCHES / 2); } // the sleeve is nearly straight, but nobody gets around the star like that
   });
   it('slows down by itself in a tight turn, and runs on for a moment when the finger grabs again', () => {
     const r = new SewRun('standard', 1, 'Almo'); until(r, () => r.time > OPENS + 1, () => r.hold(true)); const v = r.v; for (let i = 0; i < 20; i++) { r.slide(0.08); r.step(); } expect(r.v).toBeLessThan(v * 0.35);

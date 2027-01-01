@@ -51,7 +51,7 @@ const EDGE = 0.012; // meters
 /** Seconds the machine runs on after the finger is off, so there is time to grab the cloth again. */
 export const GRAB = 0.3;
 /** Radians a second at which the machine goes half as fast: it slows down by itself in a tight turn. */
-const CAREFUL = 1.8;
+const CAREFUL = 3;
 /** How much slower it runs on the star, with all of its corners. */
 const SLOWER = [1, 0.7, 1, 1];
 export const OPENS = 1.6, SWAP = 1.35, SNAPPED = 1.3;
@@ -79,6 +79,8 @@ const QUICK = 0.7;
 export class SewRun {
   readonly kind = 'sew';
   readonly seconds: number;
+  /** Seconds off the clock. It stands still while the next piece is laid down. */
+  used = 0;
   readonly rules;
   time = 0;
   phase: 'sew' | 'swap' | 'done' = 'sew';
@@ -139,7 +141,7 @@ export class SewRun {
   /** How far the cloth has to be turned to head for the line `ahead` meters further on: more than 0 is to the right. */
   aim(ahead = 0.07): number { const q = this.line(this.seam, Math.min(lengthOf(this.seam), this.s + ahead)); return Math.hypot(q.x - this.at.x, q.y - this.at.y) < 0.002 ? 0 : around(Math.atan2(q.y - this.at.y, q.x - this.at.x) - this.at.a); }
   get timed(): boolean { return this.seconds !== Infinity; }
-  get secondsLeft(): number { return this.timed ? Math.max(0, Math.min(this.seconds, OPENS + this.seconds - Math.min(this.time, this.doneAt))) : Infinity; }
+  get secondsLeft(): number { return this.timed ? Math.max(0, this.seconds - this.used) : Infinity; }
   get broken(): boolean { return this.time < this.snapAt + SNAPPED; }
   /** The machine can run. */
   get open(): boolean { return this.phase === 'sew' && this.time >= OPENS && !this.broken; }
@@ -159,8 +161,8 @@ export class SewRun {
   get nextPin(): Pin | undefined { return this.pins.filter((p) => p.seam === this.seam && p.outAt === Infinity && p.hitAt === Infinity && p.at > this.s - 0.001).sort((a, b) => a.at - b.at)[0]; }
 
   get result(): SewResult {
-    const { diver, each, snapped, straight, share } = this, pieces = each.length, whole = pieces === PIECES.length, used = Math.min(this.time, this.doneAt) - OPENS;
-    const spare = !whole ? 0 : !this.timed ? UNTIMED : Math.max(0, Math.min(1, (1 - used / this.seconds) / (1 - QUICK)));
+    const { diver, each, snapped, straight, share } = this, pieces = each.length, whole = pieces === PIECES.length;
+    const spare = !whole ? 0 : !this.timed ? UNTIMED : Math.max(0, Math.min(1, (1 - this.used / this.seconds) / (1 - QUICK)));
     return { diver, pieces, total: PIECES.length, straight: this.stitches.length ? straight : 0, each: [...each], snapped, score: this.stitches.length ? share * (0.68 * straight + 0.1 * Math.max(0, 1 - snapped / 3)) + 0.22 * spare * straight : 0 };
   }
 
@@ -197,8 +199,11 @@ export class SewRun {
       if (passed(this.swapAt + SWAP - 0.35)) this.events.push('patch-on');
       if (t >= this.swapAt + SWAP) { this.seam++; this.at = this.begin(this.seam); this.s = this.spin = this.owed = this.sum = this.count = this.next = 0; this.startAt = t; this.phase = 'sew'; }
     }
-    if (this.doneAt === Infinity && passed(OPENS + this.seconds - 5)) this.events.push('sew-last');
-    if (this.doneAt === Infinity && passed(OPENS + this.seconds)) { this.late = true; this.v = 0; this.finish(); this.events.push('sew-late'); }
+    if (this.phase === 'sew' && t > OPENS) {
+      const before = this.used; this.used += dt;
+      if (before < this.seconds - 5 && this.used >= this.seconds - 5) this.events.push('sew-last');
+      if (this.used >= this.seconds) { this.late = true; this.v = 0; this.finish(); this.events.push('sew-late'); }
+    }
     if (passed(this.doneAt + RAISES)) this.events.push('flag-up');
     if (passed(this.doneAt + READY)) this.events.push('flag-ready');
     if (passed(this.salutedAt + TOLD)) this.events.push('sew-told');
