@@ -256,8 +256,8 @@ export function comment(e: GameEvent, game: Game): void {
     case 'bell-pod': return say('crew', 'bellpack', Rank.Talk);
     case 'bell-last': return say('crew', 'belllast', Rank.Alert);
     case 'hammer-away': if (!game.bell!.result.rang) return; say('crew', 'bellprize', Rank.Talk); return say('ship', 'noduck', Rank.Talk, said.get('crew-bellprize')); // and the computer has the answer
-    case 'cigar-story': return game.cigar!.round ? undefined : say('brasch', 'light', Rank.Alert);
-    case 'cigar-warm': { const c = game.cigar!; if (c.round || said.get('brasch-story') === c.seed) return; say('brasch', 'story', Rank.Talk, 0); said.set('brasch-story', c.seed); return; } // once in every game
+    case 'cigar-story': return game.cigar!.round === 0 ? say('brasch', 'light', Rank.Alert) : game.cigar!.round === 1 ? say('brasch', 'story', Rank.Talk, 0) : undefined; // the story is for when he waves it around
+    case 'cigar-more': return say('brasch', 'story', Rank.Talk, game.cigar!.time - game.cigar!.since < 7 ? 1 : 2);
     case 'cigar-tea': return say('brasch', 'again', Rank.Alert);
     case 'singe': return say('brasch', 'singed', Rank.Alert, Math.min(3, game.cigar!.singes) - 1);
     case 'cigar-lit': return game.cigar!.doneAt < Infinity ? say('brasch', 'lit', Rank.Alert) : undefined; // and then somebody cuts in
@@ -265,6 +265,7 @@ export function comment(e: GameEvent, game: Game): void {
     case 'draw-soon': return game.cigar!.breaths === 1 ? say('crew', 'cigarpull', Rank.Alert) : undefined;
     case 'foam-on': return say('crew', 'cigarfoam', Rank.Alert);
     case 'flame-learned': return say('brasch', 'learned', Rank.Alert);
+    case 'sentry-sorry': return say('crew', 'cigarsorry', Rank.Talk);
     case 'cigar-late': return say('brasch', 'match', Rank.Alert);
     case 'foam-over': return say('crew', 'pumpfoam', Rank.Alert);
     case 'tank-gurgle': return say('crew', 'pumpburp', Rank.Chatter);

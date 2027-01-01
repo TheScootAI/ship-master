@@ -10,8 +10,11 @@ brasch-singed-0
 brasch-singed-1
 brasch-singed-2
 brasch-story-0
+brasch-story-1
+brasch-story-2
 crew-cigarfoam-0
 crew-cigarpull-0
+crew-cigarsorry-0
 frank-howmany-0
 frank-howmany-1
 frank-ohright-0
