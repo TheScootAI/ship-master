@@ -524,15 +524,24 @@ export function comment(e: GameEvent, game: Game): void {
 }
 
 /** What they say to each other on the way, in order: [the flight or the hover, how far into it, who, what]. Every answer waits for its question. */
-const TALKS: ['fly' | 'hover', number, number, 'diver' | 'frank', 'loot' | 'howmany' | 'bribe' | 'bribed' | 'noises' | 'itsradio' | 'soon' | 'faith' | 'dearly'][] = [
-  ['fly', 0, 1, 'diver', 'loot'], ['fly', 0, 6, 'frank', 'howmany'], ['fly', 0, 12, 'diver', 'bribe'], ['hover', 0, 2, 'diver', 'noises'], ['hover', 0, 2, 'frank', 'itsradio'],
-  ['fly', 1, 6, 'diver', 'bribe'], ['fly', 1, 12, 'frank', 'bribed'], ['hover', 1, 2, 'frank', 'soon'], ['fly', 2, 6, 'diver', 'faith'], ['fly', 2, 12, 'frank', 'dearly'],
+const TALKS: ['fly' | 'hover', number, number, 'diver' | 'frank', 'loot' | 'howmany' | 'noises' | 'itsradio' | 'soon' | 'faith' | 'dearly'][] = [
+  ['fly', 0, 1, 'diver', 'loot'], ['fly', 0, 6, 'frank', 'howmany'], ['hover', 0, 2, 'diver', 'noises'], ['hover', 0, 2, 'frank', 'itsradio'],
+  ['hover', 1, 2, 'frank', 'soon'], ['fly', 2, 6, 'diver', 'faith'], ['fly', 2, 12, 'frank', 'dearly'],
 ];
 /** Which line fits somebody of the crew: 0 for a mechanic, 1 for a cook, 2 for the two with a pot on their head, 3 for a cleaner. In the order of `worker` in src/scene/ferry.ts. */
 function job(run: FerryRun, who: number): number { const k = run.troopers.slice(0, who).filter((p) => p.crew).length; return k === 3 || k === 6 ? 2 : [0, 3, 1][k % 3]; }
+/** What Frank answers to. */
+const ASKED: Partial<Record<string, string>> = { howmany: 'loot', itsradio: 'noises', dearly: 'faith' };
+/** Two divers have lines for each of these. One of them who is down there speaks, on the next leg the other one. With neither of them in the squad nobody brings it up, and Frank has nothing to answer. */
+export function speaker(run: { seed: number; leg: number }, what: string, squad: readonly string[] = LANDING.map((d) => d.name)): Cast | null {
+  const able = squad.map(by).filter((who) => what in LINES[who]);
+  return able.length ? able[(run.seed + run.leg) % able.length] : null;
+}
 function radio(run: FerryRun): void {
-  const diver = by(run.diver);
-  for (const [phase, leg, at, who, what] of TALKS) if (phase === run.phase && leg === run.leg && Math.round(run.q) === at) once(run, who === 'diver' ? diver : who, what);
+  for (const [phase, leg, at, who, what] of TALKS) if (phase === run.phase && leg === run.leg && Math.round(run.q) === at) {
+    const diver = speaker(run, ASKED[what] ?? what);
+    if (who === 'diver' ? diver : !ASKED[what] || diver) once(run, who === 'diver' ? diver! : who, what);
+  }
 }
 
 /** Before the shift: the squad leaves, burns through the sky, and is down. */
