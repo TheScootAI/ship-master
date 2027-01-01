@@ -39,9 +39,10 @@ const DARK: Coat = { hex: 0x23272a, rough: 0.5, metal: 0.45, worn: 0.3 }, STEEL:
 const OLIVE: Coat = { hex: 0x868c6e, rough: 0.55, metal: 0.15, worn: 0.45, scale: 0.35 }, GEAR: Coat = { hex: 0x5a5e48, rough: 0.75, metal: 0.05, worn: 0.2, scale: 0.3 };
 /** Three planets, more or less: rock dark and pale, what lies on the floor, snow, and what the light is like. */
 const LANDS = [
-  { dark: [0.05, 0.05, 0.06], pale: [0.33, 0.28, 0.24], soil: [0.7, 0.74, 0.8], grass: [0.5, 0.56, 0.42], snow: 1, green: 1, tint: [1, 1, 1], sun: [-0.7, 0.55, 0.3] },
-  { dark: [0.12, 0.042, 0.024], pale: [0.52, 0.24, 0.115], soil: [1.05, 0.72, 0.54], grass: [1.1, 0.72, 0.42], snow: 0, green: 0, tint: [1.12, 0.95, 0.82], sun: [0.78, 0.44, 0.1] },
-  { dark: [0.055, 0.065, 0.065], pale: [0.17, 0.18, 0.155], soil: [0.55, 0.6, 0.55], grass: [0.4, 0.54, 0.36], snow: 0, green: 1, tint: [0.74, 0.88, 1.04], sun: [-0.62, 0.6, 0.28] },
+  // Snow and dark pines under a cold clear sky, red rock in dusty light, and a green valley before a storm.
+  { dark: [0.045, 0.048, 0.06], pale: [0.27, 0.25, 0.245], soil: [0.42, 0.42, 0.43], grass: [0.3, 0.37, 0.27], snow: 1, green: 1, tint: [0.98, 1, 1.04], sun: [-0.7, 0.5, 0.3], air: [0.86, 1.02, 1.2], leaf: [0.035, 0.075, 0.055], water: [0.012, 0.036, 0.048] },
+  { dark: [0.11, 0.036, 0.021], pale: [0.46, 0.195, 0.09], soil: [0.84, 0.47, 0.3], grass: [0.9, 0.6, 0.35], snow: 0, green: 0, tint: [1.1, 0.95, 0.83], sun: [0.78, 0.4, 0.1], air: [1.5, 0.92, 0.56], leaf: [0.13, 0.1, 0.035], water: [0.03, 0.075, 0.06] },
+  { dark: [0.045, 0.055, 0.052], pale: [0.16, 0.17, 0.145], soil: [0.36, 0.36, 0.29], grass: [0.23, 0.38, 0.22], snow: 0, green: 1, tint: [0.82, 0.94, 0.98], sun: [-0.62, 0.5, 0.28], air: [0.78, 1, 0.95], leaf: [0.05, 0.11, 0.04], water: [0.014, 0.04, 0.034] },
 ] as const;
 /** Where the clouds are that it goes up through. */
 const DECK = 98;
@@ -68,7 +69,7 @@ function pillar(seed: number, around = 56, up = 34): T.BufferGeometry {
     let sum = 0, size = 0.5, many = 5;
     for (let o = 0; o < 4; o++) { sum += (1 - Math.abs(2 * soft(turn * many + 0.3 * o, y * (2.2 + o * 3.4) + o * 7, many) - 1)) ** 1.4 * size; size *= 0.52; many *= 2; }
     const beds = (y + 0.04 * Math.sin(a + 2)) * 9 + soft(turn * 6, 3, 6), ledge = (0.5 - smooth(0.6, 1, beds - Math.floor(beds))) * 0.1;
-    const body = 1 + 0.95 * (1 - smooth(0, 0.16, y)) ** 2, top = y < tip ? 1 : Math.sqrt(Math.max(0, 1 - ((y - tip) / (1 - tip)) ** 3.2)), out = body * top * (0.5 + 0.72 * sum + ledge * 1.5) * (1 + 0.14 * Math.sin(y * 7 + waist) + 0.1 * Math.sin(y * 3.1 + a + waist));
+    const body = 1 + 1.9 * (1 - smooth(0, 0.3, y)) ** 2 - 0.14 * smooth(0.3, 0.72, y) + 0.1 * smooth(0.74, 0.8, y), top = y < tip ? 1 : Math.sqrt(Math.max(0, 1 - ((y - tip) / (1 - tip)) ** 3.2)), out = body * top * (0.5 + 0.72 * sum + ledge * 1.5) * (1 + 0.14 * Math.sin(y * 7 + waist) + 0.1 * Math.sin(y * 3.1 + a + waist));
     fold[i] = 1 - smooth(0.25, 0.75, sum);
     p.setXYZ(i, Math.cos(a) * out + lean[0] * (y - 0.35), y + (sum - 0.45) * 0.34 * smooth(tip - 0.25, 1, y), Math.sin(a) * out + lean[1] * (y - 0.35));
   }
@@ -159,13 +160,13 @@ export class Ferry {
   private coat = coating(false);
   private lamp = new T.DirectionalLight(0xffe6c4, 3.2); private soft = new T.HemisphereLight(0xb8c8dc, 0x53422f, 1);
   private general = new Brasch(); private troopers: Person[] = []; private soldiers: Person[] = []; private workers: Person[] = []; private divers: Person[] = []; private favorites: Favorites; private crate = new T.Group();
-  private ramp = new T.Group(); /** The landing gear: the front pair, and the one beside the ramp. */ private legs = [new T.Group(), new T.Group()]; private glow = uniform(0);
+  private ramp = new T.Group(); /** The landing gear: the front pair, and the one beside the ramp. */ private legs = [new T.Group(), new T.Group()]; private glow = uniform(0); private jets = uniform(0);
   private slid = uniform(0); private wave = [uniform(new T.Vector4()), uniform(new T.Vector4())]; private deck!: T.Mesh; private door = new T.Group(); private relic = new T.Group();
   /** From the way it flies, where the Pelican is at `x`, `y`, 0, to the world: up in the sky, nose down or up. The camera has its own, a little later. */
   private way = new T.Matrix4(); private tipped = new T.Quaternion(); private seenBy = new T.Matrix4(); private lag = 0; private turn = 0;
   /** How white the picture is, 0 to 1: the page lays that over it. */
   white = 0;
-  private look = { dark: uniform(new T.Vector3()), pale: uniform(new T.Vector3()), soil: uniform(new T.Vector3()), grass: uniform(new T.Vector3()), tint: uniform(new T.Vector3(1, 1, 1)), snow: uniform(0), green: uniform(1) };
+  private look = { dark: uniform(new T.Vector3()), pale: uniform(new T.Vector3()), soil: uniform(new T.Vector3()), grass: uniform(new T.Vector3()), tint: uniform(new T.Vector3(1, 1, 1)), air: uniform(new T.Vector3(1, 1, 1)), leaf: uniform(new T.Vector3()), water: uniform(new T.Vector3()), snow: uniform(0), green: uniform(1) };
   private spires: { mesh: T.Mesh; of: Rock | null }[] = []; private foes: { mesh: T.Mesh; of: Foe | null }[] = []; private sight!: T.Mesh; private sightInk = uniform(new T.Vector3()); private sightSeen = uniform(0); private slugs: T.Mesh[] = []; private shield!: T.Mesh; private shieldGlow = uniform(0); private stones!: T.InstancedMesh;
   private spot = new T.Group(); private camps: T.Group[] = []; private pad = new T.Group(); private marks!: T.Mesh; private ring = { ink: uniform(new T.Vector3()), size: uniform(5), full: uniform(0) }; private beam!: T.Mesh; private beamInk = uniform(new T.Vector3());
   private aims: { mesh: T.Mesh; k: { value: number }; much: { value: number } }[] = []; private plumb!: T.Mesh; private plumbInk = uniform(new T.Vector3());
@@ -250,6 +251,12 @@ export class Ferry {
       this.add(l, this.legs[k]); this.legs[k].position.set(0, -FOLD, k ? 4.3 : -3.1);
     }
     this.gear(1); this.pelican.group.add(this.ramp, mouth, ...this.legs);
+    { // the small jets under the belly, that hold it up where it hovers
+      const at: number[] = [], map: number[] = []; for (const [x, z, k] of [[1.5, -4.2, 1], [0.6, -5, 1], [1.5, -0.6, 0.8], [1.5, 1.4, 0.8]]) for (const s of [-1, 1]) for (const turn of [0, 1]) { const w = 0.16 * k, d = 1.5 * k, y = -0.3, a = [turn ? 0 : w, turn ? w : 0]; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) { at.push(s * x + u * a[0], y - v * d, z + u * a[1]); map.push(u * 0.5 + 0.5, v); } }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(map, 2));
+      const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }), off = uv().x.sub(0.5).abs().mul(2), down = uv().y; m.colorNode = mix(vec3(3, 2.3, 3.4), vec3(0.75, 0.35, 2), smoothstep(0, 0.5, down)).mul(smoothstep(down.mul(-0.6).add(1), 0, off)).mul(down.oneMinus().pow(1.3)).mul(this.jets);
+      const o = new T.Mesh(g, m); o.renderOrder = 9; this.pelican.group.add(o);
+    }
   }
 
   /** The landing gear, 0 folded away in the belly to 1 down. The front pair swings back, the other one forward, a moment apart. */
@@ -265,7 +272,8 @@ export class Ferry {
     return p.add(vec3(side[0].add(side[1]), 0, 0));
   }
   private lean(o: T.Object3D, x: number, y: number, z: number): void { o.position.set(x + this.run!.aside(-z), y, z); }
-  private washed(color: Vec3, reach = 430): Vec3 { const dir = positionWorld.sub(cameraPosition).normalize(), far = positionView.length().div(reach); return mix(color, air(dir), float(1).sub(far.pow(1.5).negate().exp())).mul(this.look.tint); }
+  /** Haze in the color of this planet. It lies low in the valley, so the walls stand out of it one behind the other. */
+  private washed(color: Vec3, reach = 430): Vec3 { const dir = positionWorld.sub(cameraPosition).normalize(), far = positionView.length().div(reach), low = positionWorld.y.max(0).div(-20).exp().mul(1.5).add(1); return mix(color, air(dir).mul(this.look.air), float(1).sub(far.pow(1.6).mul(low).negate().exp())).mul(this.look.tint); }
   /** Stone: beds of pale and dark, cracks, and snow on what is flat. `p` is in meters, `fold` how deep in a gully it is. */
   private stone(p: Vec3, fold: Float): Vec3 {
     const { dark, pale, snow } = this.look, side = p.x.add(p.z), n = normalWorld, wide = noise(vec2(side, p.y), 47), near = bright(texture(rockPhoto, vec2(side, p.y.mul(1.4)).div(13)).rgb), broad = bright(texture(rockPhoto, vec2(p.y.mul(1.2), p.x.sub(p.z)).div(37)).rgb), cut = near.mul(0.62).add(broad.mul(0.38));
@@ -275,6 +283,12 @@ export class Ferry {
   }
   /** Where no small tree may stand: across, along and how far around, for each of the guns and for the spot. */
   private bare = Array.from({ length: 5 }, () => uniform(new T.Vector3(0, 9999, 1)));
+  private flows = uniform(0);
+  /** How many meters it is from here to the river, below zero in it. `q` is on the land, `here` in front of the camera: around a gun or a landing place it runs dry. */
+  private shore(q: Vec2, here: Vec2): Float {
+    const mid = q.y.mul(0.0203).sin().mul(13).add(q.y.mul(0.047).add(1).sin().mul(5)), off = q.x.sub(mid).abs().sub(q.y.mul(0.031).sin().mul(1.1).add(3.6));
+    return this.bare.reduce((k, c) => k.add(smoothstep(c.z.add(5), c.z.sub(1), here.sub(vec2(c.x, c.y)).length()).mul(9)), off as Float);
+  }
   /** How big a small tree is here: 1, or 0 in a clearing. */
   private room(x: Float, z: Float): Float { return this.bare.reduce((k, c) => k.mul(step(c.z, vec2(x, z).sub(vec2(c.x, c.y)).length())), float(1) as Float); }
   private rock(big: boolean): T.MeshBasicNodeMaterial {
@@ -289,28 +303,39 @@ export class Ferry {
   }
   private buildLand(): void {
     const { outside, look } = this, dome = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false });
-    dome.fragmentNode = Fn(() => vec4(sky(positionWorld.sub(cameraPosition).normalize()).mul(look.tint), 1))(); const ball = new T.Mesh(new T.SphereGeometry(1800, 32, 20), dome); ball.renderOrder = -5; ball.frustumCulled = false; outside.add(ball);
+    dome.fragmentNode = Fn(() => { const dir = positionWorld.sub(cameraPosition).normalize(), c = sky(dir); return vec4(mix(c, c.mul(c).mul(1.05), 0.45).mul(mix(vec3(1), look.air, 0.6)).mul(dir.y.max(0).mul(0.35).oneMinus()).mul(look.tint), 1); })(); const ball = new T.Mesh(new T.SphereGeometry(1800, 32, 20), dome); ball.renderOrder = -5; ball.frustumCulled = false; outside.add(ball);
     // A sheet whose corners stay on the same spots of the land while it goes by: it only jumps by whole rows.
     const xs: number[] = []; for (let i = -34; i <= 34; i++) { const u = i / 34; xs.push(Math.sign(u) * (Math.abs(u) * 62 + Math.abs(u) ** 4 * 230)); }
     const g = new T.PlaneGeometry(1, 1, xs.length - 1, ROWS), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, xs[i % xs.length], 0, 48 - Math.floor(i / xs.length) * STEP); const turn = g.index!.array; for (let i = 0; i < turn.length; i += 3) [turn[i], turn[i + 1]] = [turn[i + 1], turn[i]];
-    const m = new T.MeshBasicNodeMaterial(), slid = this.slid, spot = positionGeometry.add(vec3(0, 0, slid.mod(STEP))), at = vec2(spot.x, spot.z.sub(slid)), high = this.tall(at), e = 3, slope = varying(vec3(high.sub(this.tall(at.add(vec2(e, 0)))), e, high.sub(this.tall(at.add(vec2(0, e))))).normalize());
+    const m = new T.MeshBasicNodeMaterial(), slid = this.slid, wind = uniform(0), spot = positionGeometry.add(vec3(0, 0, slid.mod(STEP))), at = vec2(spot.x, spot.z.sub(slid)), high = this.tall(at), e = 3, slope = varying(vec3(high.sub(this.tall(at.add(vec2(e, 0)))), e, high.sub(this.tall(at.add(vec2(0, e))))).normalize());
     m.positionNode = this.bent(vec3(spot.x, high, spot.z));
     m.fragmentNode = Fn(() => {
-      const w = vec3(varying(at.x), varying(high), varying(at.y)), q = vec2(w.x, w.z), n = slope.normalize(), wide = noise(q, 160), mid = noise(q.add(31), 37), fine = noise(q, 7), soil = texture(soilPhoto, q.div(5.3)).rgb.mul(mid.r.mul(0.8).add(0.6)), grit = bright(soil), blades = texture(grassPhoto, q.div(7.3)).rgb.mul(fine.r.mul(0.6).add(0.7));
-      const floor = mix(soil.mul(look.soil), blades.mul(look.grass), smoothstep(0.46, 0.54, wide.r.mul(0.5).add(mid.g.mul(0.5)).add(bright(blades).sub(grit).mul(0.03))).mul(look.green)), white = smoothstep(0.56, 0.68, mid.r.mul(0.55).add(fine.g.mul(0.25)).add(wide.b.mul(0.2))).mul(look.snow);
+      const w = vec3(varying(at.x), varying(high), varying(at.y)), q = vec2(w.x, w.z), n = slope.normalize(), wide = noise(q, 160), mid = noise(q.add(31), 37), fine = noise(q, 7), soil = texture(soilPhoto, q.div(5.3)).rgb.mul(0.5).add(texture(soilPhoto, vec2(q.y.mul(0.77).sub(q.x.mul(0.64)), q.x.mul(0.77).add(q.y.mul(0.64))).div(17)).rgb.mul(0.55)).mul(mid.r.mul(0.9).add(0.5)), grit = bright(soil);
+      // Two pictures of grass, turned against each other, so nobody sees them repeat. Dry on the rises, dark and lush in the hollows.
+      const blades = texture(grassPhoto, q.div(6.1)).rgb.mul(0.55).add(texture(grassPhoto, vec2(q.y.mul(0.8).add(q.x.mul(0.6)), q.x.mul(0.8).sub(q.y.mul(0.6))).div(23)).rgb.mul(0.6)).mul(fine.r.mul(0.5).add(0.72)), dry = smoothstep(0.35, 0.68, wide.g.mul(0.6).add(mid.b.mul(0.4)));
+      const meadow = blades.mul(mix(vec3(look.grass).mul(vec3(0.62, 0.82, 0.6)), vec3(look.grass).mul(vec3(1.25, 1.02, 0.9)), dry)), floor = mix(soil.mul(look.soil).mul(mix(float(0.7), float(1.15), wide.r)), meadow, smoothstep(0.38, 0.47, wide.r.mul(0.5).add(mid.g.mul(0.5)).add(bright(blades).sub(grit).mul(0.05))).mul(look.green)), white = smoothstep(0.5, 0.62, mid.r.mul(0.55).add(fine.g.mul(0.25)).add(wide.b.mul(0.2)).add(bright(blades).sub(1).mul(0.06))).mul(look.snow);
       const side = w.x.add(w.z.mul(0.8)), near = bright(texture(rockPhoto, vec2(side, w.y.mul(1.3)).div(19)).rgb), broad = bright(texture(rockPhoto, vec2(w.y.mul(1.1), w.z.sub(w.x)).div(61)).rgb), cut = near.mul(0.6).add(broad.mul(0.4)), bed = w.y.add(wide.r.mul(24)).add(mid.r.mul(4)).add(w.z.mul(0.05)), beds = noise(vec2(bed.mul(0.9), 3.7), 29).g.mul(0.6).add(noise(vec2(bed, 9.1), 7.3).r.mul(0.4));
-      const stone = mix(vec3(look.dark), vec3(look.pale), smoothstep(0.33, 0.67, beds)).mul(cut.mul(0.85).add(0.22)), hold = smoothstep(0.62, 0.78, n.y.add(cut.sub(1).mul(0.12)).add(fine.r.sub(0.5).mul(0.2))).mul(look.snow);
-      const steep = smoothstep(0.93, 0.8, n.y.add(grit.sub(1).mul(0.03))), color = mix(mix(floor, vec3(0.4, 0.44, 0.52), white.mul(0.85)), mix(stone, vec3(0.42, 0.46, 0.54), hold), steep);
-      return vec4(this.washed(color.mul(light(cut.mul(0.2).add(0.8), 0.05, n))), 1);
+      const stone = mix(vec3(look.dark), vec3(look.pale), smoothstep(0.33, 0.67, beds)).mul(cut.mul(0.95).add(0.12)), hold = smoothstep(0.6, 0.76, n.y.add(cut.sub(1).mul(0.12)).add(fine.r.sub(0.5).mul(0.2))).mul(look.snow);
+      // On the green planets things grow on every ledge that holds a little soil.
+      const ledge = mix(float(0), float(0.15), look.green), steep = smoothstep(float(0.93).sub(ledge), float(0.8).sub(ledge), n.y.add(grit.sub(1).mul(0.03)).add(fine.g.sub(0.5).mul(look.green).mul(0.16)));
+      // The river: pebbles and wet earth along it, and water with the sky in it.
+      const shore = this.shore(q, vec2(varying(spot.x), varying(spot.z))).add(fine.r.sub(0.5).mul(2.2)), bank = smoothstep(4.2, 0.6, shore.add(mid.g.sub(0.5).mul(5))), wet = smoothstep(1.3, 0.1, shore), water = smoothstep(0.1, -0.35, shore);
+      const ground = mix(mix(floor, vec3(0.29, 0.33, 0.41).mul(mid.b.mul(0.35).add(0.82)), white.mul(0.88)), soil.mul(look.soil).mul(vec3(0.62, 0.64, 0.68)).mul(wet.mul(0.6).oneMinus()), bank), color = mix(ground, mix(stone, vec3(0.42, 0.46, 0.54), hold), steep);
+      const passed = smoothstep(0.44, 0.58, noise(q.add(71), 330).r).mul(0.72).oneMinus(); // the shadows of the clouds
+      const lit = color.mul(light(cut.mul(0.3).add(0.7).mul(passed), 0.05, n));
+      const flow = q.add(vec2(0, wind.mul(3))), ripple = vec3(noise(flow, 5.1).r.sub(0.5).add(noise(flow.add(vec2(0, wind.mul(1.5))), 1.9).g.sub(0.5).mul(0.6)).mul(0.16), 1, noise(flow.add(17), 4.3).g.sub(0.5).mul(0.16)).normalize(), look2 = positionWorld.sub(cameraPosition).normalize(), back = look2.reflect(ripple), gleam = float(1).sub(back.y.clamp(0, 1)).pow(3).mul(0.75).add(0.06);
+      const river = vec3(look.water).mul(smoothstep(-3, -0.2, shore).mul(1.1).add(0.8)).add(mix(vec3(0.16, 0.25, 0.4), air(back), back.y.mul(-4).exp()).mul(look.air).mul(gleam).mul(passed.mul(0.5).add(0.5))).add(vec3(5, 3.9, 2.5).mul(back.dot(sunward).max(0).pow(180)).mul(passed)).add(vec3(0.35).mul(smoothstep(0.6, 0.72, noise(flow, 3.1).b)).mul(smoothstep(-1.1, -0.2, shore)));
+      return vec4(this.washed(mix(lit, river, water.mul(steep.oneMinus()))), 1);
     })();
+    this.flows = wind;
     const land = new T.Mesh(g, m); land.frustumCulled = false; outside.add(land);
 
     // The clouds from above: a sheet of heaps that the mountains stick out of. Only there while you are over it.
     const cols: number[] = []; for (let i = -40; i <= 40; i++) { const u = i / 40; cols.push(Math.sign(u) * (Math.abs(u) * 170 + Math.abs(u) ** 4 * 1500)); }
     const rows = 110, dg = new T.PlaneGeometry(1, 1, cols.length - 1, rows), dp = dg.attributes.position; for (let i = 0; i < dp.count; i++) { const v = Math.floor(i / cols.length) / rows; dp.setXYZ(i, cols[i % cols.length], 0, 160 - v * 620 - v ** 3 * 1300); } const dt = dg.index!.array; for (let i = 0; i < dt.length; i += 3) [dt[i], dt[i + 1]] = [dt[i + 1], dt[i]];
-    const dm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), dat = vec2(positionGeometry.x, positionGeometry.z.sub(slid)), heap = (at: Vec2): Float => { const read = (meters: number, dx = 0) => texture(mottle, at.add(dx).div(meters)).level(float(1)); return read(430).r.mul(46).add(read(150, 60).g.mul(26)).add(read(58, 20).r.mul(11)).sub(42) as unknown as Float; }, top = heap(dat), de = 7, dn = varying(vec3(top.sub(heap(dat.add(vec2(de, 0)))), float(de), top.sub(heap(dat.add(vec2(0, de))))).normalize());
+    const dm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), dat = vec2(positionGeometry.x, positionGeometry.z.sub(slid)), heap = (at: Vec2): Float => { const read = (meters: number, dx = 0) => texture(mottle, at.add(dx).div(meters)).level(float(1)); return read(430).r.mul(52).add(read(150, 60).g.mul(34)).add(read(58, 20).r.mul(17)).sub(51) as unknown as Float; }, top = heap(dat), de = 7, dn = varying(vec3(top.sub(heap(dat.add(vec2(de, 0)))), float(de), top.sub(heap(dat.add(vec2(0, de))))).normalize());
     dm.positionNode = this.bent(vec3(positionGeometry.x, top.add(DECK), positionGeometry.z));
-    dm.fragmentNode = Fn(() => { const q = varying(dat), y = varying(top), fine = noise(q, 31).g.sub(0.5), n = dn.normalize(), over = y.add(DECK).add(fine.mul(14)).sub(this.tall(q)), c = light(1, 0.55, n.add(vec3(fine.mul(0.5), 0, fine.mul(0.35))).normalize()).mul(0.24).add(vec3(0.1, 0.12, 0.16)).add(y.mul(0.0035)); return vec4(this.washed(c, 900), smoothstep(0, 24, over)); })();
+    dm.fragmentNode = Fn(() => { const q = varying(dat), y = varying(top), fine = noise(q, 31).g.sub(0.5), n = dn.normalize(), over = y.add(DECK).add(fine.mul(14)).sub(this.tall(q)), c = mix(vec3(0.1, 0.15, 0.25), light(1, 0.25, n.add(vec3(fine.mul(0.8), 0, fine.mul(0.6))).normalize()).mul(0.3), smoothstep(-26, 16, y.add(fine.mul(16)))).mul(mix(vec3(1), look.air, 0.35)).mul(0.86).add(y.max(0).mul(0.002)); return vec4(this.washed(c, 900), smoothstep(0, 24, over)); })();
     this.deck = new T.Mesh(dg, dm); this.deck.frustumCulled = false; this.deck.renderOrder = -1; outside.add(this.deck);
 
     const stone = this.rock(true), shapes = [3, 8, 14].map((s) => pillar(s));
@@ -319,16 +344,22 @@ export class Ferry {
     // Trees or boulders, and pillars at the foot of the walls. They go around and around without anybody telling them.
     const r = new Rng(12), around = (shape: T.BufferGeometry, many: number, m: T.MeshBasicNodeMaterial, place: () => [number, number, number, number], sunk = 0.2, open = false) => {
       const g = shape.clone(), spots = new Float32Array(many * 4); for (let i = 0; i < many; i++) spots.set(place(), i * 4); g.setAttribute('spot', new T.InstancedBufferAttribute(spots, 4));
-      const at = attribute<'vec4'>('spot', 'vec4'), z = at.y.add(slid).mod(LAP).sub(LAP - 40), turn = at.w, c = turn.cos(), s = turn.sin(), l = positionGeometry.mul(at.z).mul(open ? this.room(at.x, z) : float(1)), placed = vec3(l.x.mul(c).add(l.z.mul(s)).add(at.x), l.y.add(this.tall(vec2(at.x, z.sub(slid)))).sub(sunk), l.z.mul(c).sub(l.x.mul(s)).add(z));
+      const at = attribute<'vec4'>('spot', 'vec4'), z = at.y.add(slid).mod(LAP).sub(LAP - 40), turn = at.w, c = turn.cos(), s = turn.sin(), l = positionGeometry.mul(at.z).mul(open ? this.room(at.x, z).mul(step(1.2, this.shore(vec2(at.x, z.sub(slid)), vec2(at.x, z)))) : float(1)), placed = vec3(l.x.mul(c).add(l.z.mul(s)).add(at.x), l.y.add(this.tall(vec2(at.x, z.sub(slid)))).sub(sunk), l.z.mul(c).sub(l.x.mul(s)).add(z));
       m.positionNode = this.bent(placed); const o = new T.InstancedMesh(g, m, many); for (let i = 0; i < many; i++) o.setMatrixAt(i, new T.Matrix4()); o.frustumCulled = false; outside.add(o); return o;
     };
     const wood = new T.MeshBasicNodeMaterial({ side: T.DoubleSide }), lit = attribute<'float'>('temp', 'float'), odd = rand(attribute<'vec4'>('spot', 'vec4').xy);
-    wood.fragmentNode = Fn(() => vec4(this.washed(mix(mix(vec3(0.02, 0.042, 0.028), vec3(0.09, 0.1, 0.04), varying(odd)).mul(lit.mul(lit).mul(1.7).add(0.1)), vec3(0.62, 0.66, 0.74), smoothstep(0.75, 0.95, lit).mul(look.snow).mul(0.6)).mul(light(lit.clamp(0, 1).mul(0.7).add(0.3), 0.5))), 1))();
+    wood.fragmentNode = Fn(() => vec4(this.washed(mix(vec3(look.leaf).mul(mix(vec3(0.7, 0.8, 1), vec3(1.7, 1.25, 0.8), varying(odd))).mul(lit.min(1.1).pow(2).mul(2.1).add(0.22)).mul(mix(vec3(1), vec3(0.5, 0.25, 0.3), step(2, lit))), vec3(0.62, 0.66, 0.74), smoothstep(0.75, 0.95, lit).mul(step(lit, 2)).mul(look.snow).mul(0.6)).mul(light(lit.clamp(0, 1).mul(0.7).add(0.3), 0.5))), 1))();
     const between = (a: number, b: number) => (r.next() < 0.5 ? -1 : 1) * (a + r.next() * (b - a)), kin = conifer(new Rng(3), 'spruce', 1);
     // Woods up the sides, and on the valley floor small ones in groups: low enough to fly over, and none where they get out or where a gun stands.
-    around(kin, TREES, wood, () => [between(21, 66), r.next() * LAP, 0.8 + r.next() * 0.9, r.next() * 6.28]);
+    around(kin, TREES, wood, () => [between(21, 66), r.next() * LAP, 0.8 + r.next() * 0.9, r.next() * 6.28], 0.2, true);
     const groups = Array.from({ length: 36 }, (_, i) => [between(6, 23), ((i + r.next() * 0.8) / 36) * LAP]);
-    around(conifer(new Rng(8), 'spruce', 1), YOUNG, wood, () => { const [x, z] = groups[r.int(36)], a = r.next() * 6.28, d = Math.sqrt(r.next()) * 9, at = x + Math.cos(a) * d * 0.8; return [at, (z + Math.sin(a) * d * 1.6 + LAP) % LAP, (Math.abs(at) < 19 ? 0.34 : 0.55) + r.next() * 0.2, r.next() * 6.28]; }, 0.1, true);
+    const young = around(conifer(new Rng(8), 'spruce', 1), YOUNG, wood, () => { const [x, z] = groups[r.int(36)], a = r.next() * 6.28, d = Math.sqrt(r.next()) * 9, at = x + Math.cos(a) * d * 0.8; return [at, (z + Math.sin(a) * d * 1.6 + LAP) % LAP, (Math.abs(at) < 19 ? 0.34 : 0.55) + r.next() * 0.2, r.next() * 6.28]; }, 0.1, true);
+    { // What the sun throws from the small trees: without it they float. A strip that lies on the land.
+      const many = YOUNG, strip = new T.PlaneGeometry(1, 1, 1, 3).rotateX(-Math.PI / 2).translate(0, 0, 0.5), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); strip.setAttribute('spot', young.geometry.getAttribute('spot'));
+      const at = attribute<'vec4'>('spot', 'vec4'), z = at.y.add(slid).mod(LAP).sub(LAP - 40), size = at.z.mul(this.room(at.x, z)).mul(step(1.2, this.shore(vec2(at.x, z.sub(slid)), vec2(at.x, z)))), away = sunward.xz.negate().normalize(), long = size.mul(8.5).mul(sunward.xz.length().div(sunward.y)).min(size.mul(14)), x0 = at.x.add(away.x.mul(positionGeometry.z).mul(long)).add(away.y.mul(positionGeometry.x).mul(size).mul(4.6)), z0 = z.add(away.y.mul(positionGeometry.z).mul(long)).sub(away.x.mul(positionGeometry.x).mul(size).mul(4.6));
+      m.positionNode = this.bent(vec3(x0, this.tall(vec2(x0, z0.sub(slid))).add(0.14), z0)); m.colorNode = vec3(0.01, 0.014, 0.02); const q = varying(positionGeometry.z), side = varying(positionGeometry.x).abs().mul(2); m.opacityNode = smoothstep(q.oneMinus().mul(0.9).add(0.12), q.oneMinus().mul(0.55), side).mul(smoothstep(1, 0.75, q)).mul(0.5).mul(smoothstep(260, 120, positionView.length()));
+      const o = new T.InstancedMesh(strip, m, many); for (let i = 0; i < many; i++) o.setMatrixAt(i, new T.Matrix4()); o.frustumCulled = false; o.renderOrder = 0; outside.add(o);
+    }
     const boulder = this.chunk(); const far = new T.MeshBasicNodeMaterial(); far.fragmentNode = Fn(() => vec4(this.washed(this.stone(positionLocal.sub(vec3(0, 0, slid)), float(0.15))), 1))();
     const crag = new T.MeshBasicNodeMaterial(); crag.fragmentNode = Fn(() => vec4(this.washed(this.stone(positionLocal.sub(vec3(0, 0, slid)), attribute<'float'>('fold', 'float').clamp(0, 1))), 1))();
     around(pillar(21, 30, 18).scale(1, 7, 1), 3, crag, () => [between(40, 54), r.next() * LAP, 2.4 + r.next() ** 2 * 3.4, r.next() * 6.28], 4);
@@ -337,9 +368,17 @@ export class Ferry {
 
   /** Gunships of the bots: a dark box with a face, an engine on each side, and guns under it. And the sights of ours. */
   private buildFoes(): void {
-    const b = new Batch(), dark: Coat = { hex: 0x34302f, rough: 0.55, metal: 0.55, worn: 0.5 }, black: Coat = { hex: 0x1a1a1c, rough: 0.5, metal: 0.6, worn: 0.5 }, rust: Coat = { hex: 0x7a2318, rough: 0.7, metal: 0.4, worn: 0.4 }, red: Coat = { hex: 0xff2a12, glow: 7 };
-    b.add(dark, block(0, 0, 0, 2.2, 1.7, 4.4, 0.35), block(0, 0.2, 2.5, 1.5, 1.1, 1.2, 0.25), block(0, 1, -0.8, 1.2, 0.7, 2.2, 0.2)); b.add(rust, ...[-1, 1].map((s) => block(s * 2, 0.15, -0.2, 2.2, 0.32, 1.7, 0.08)), block(0, 1.55, -2, 0.16, 1.3, 1.1, 0.05));
-    for (const s of [-1, 1]) { b.add(black, drum([[0, -1.1], [0.72, -1.1], [0.95, -0.7], [0.95, 0.6], [0.78, 1], [0, 1]], 16).translate(s * 3.3, 0.1, -0.2), rod([s * 0.75, -0.95, 0.6], [s * 0.75, -0.95, 3.6], 0.15, 8), block(s * 0.75, -0.9, 0.5, 0.45, 0.45, 1.3, 0.08)); b.add(red, drum([[0, -1.16], [0.55, -1.16], [0.55, -1.1], [0, -1.1]], 14).translate(s * 3.3, 0.1, -0.2), block(s * 0.38, 0.35, 3.12, 0.42, 0.2, 0.06, 0.03), block(s * 2.9, 0.34, 0.68, 0.3, 0.14, 0.06, 0.02)); }
+    const b = new Batch(), dark: Coat = { hex: 0x34302f, rough: 0.55, metal: 0.55, worn: 0.5 }, black: Coat = { hex: 0x1a1a1c, rough: 0.5, metal: 0.6, worn: 0.5 }, red: Coat = { hex: 0xff2a12, glow: 7 };
+    // After the wiki's picture: a long black hull with a slit of red light in its face, four heavy engines standing on end, and two stacks. Its nose points to +z.
+    const maroon: Coat = { hex: 0x4d1c16, rough: 0.55, metal: 0.5, worn: 0.6, tile: 'ribs', scale: 0.9 }, grey: Coat = { hex: 0x8b8d8e, rough: 0.4, metal: 0.7, worn: 0.5 }, vent: Coat = { hex: 0xb5683a, rough: 0.6, metal: 0.5, glow: 0.25 }, fire: Coat = { hex: 0xffb040, glow: 9 };
+    b.add(dark, block(0, 0, 2.5, 2.1, 1.75, 2.6, 0.42), block(0, 0.1, 0.3, 1.8, 1.5, 2.8, 0.25), block(0, 0.15, -2.6, 1.3, 1.1, 3.6, 0.2), block(0, 1.02, 1.7, 1.5, 0.4, 2, 0.12), block(0, 0.95, -1.2, 1.1, 0.5, 2.2, 0.1)); b.add(black, block(0, 0.02, 3.82, 1.3, 1.2, 0.14, 0.06), block(0, -0.95, 2.2, 1.1, 0.4, 1.6, 0.1), ...[-1, 1].map((s) => block(s * 1.08, -0.1, 1.8, 0.16, 0.9, 1.7, 0.05)));
+    b.add(red, block(0, 0.55, 3.9, 0.95, 0.17, 0.08, 0.03), ...[-1, 1].map((s) => block(s * 0.35, -1.25, 3.3, 0.12, 0.12, 0.1, 0.02)));
+    for (const s of [-1, 1]) {
+      b.add(black, rod([s * 0.35, -1.15, 1.6], [s * 0.35, -1.2, 4.3], 0.12, 8), rod([s * 0.62, 0.9, 0.3], [s * 0.95, 2, -0.5], 0.3, 8)); b.add(vent, block(s * 0.9, 1.75, -0.15, 0.3, 0.3, 0.08, 0.02));
+      for (const [x, z, k] of [[2.95, 1.3, 1], [2.75, -3.5, 0.82]]) { // an engine: a tall box, lighter on top, with fire under it
+        b.add(black, block(s * (x - 1) * 0.72, 0.1, z, x * 0.9, 0.5 * k, 0.9 * k, 0.1)); b.add(maroon, block(s * x, 0.15, z, 1.5 * k, 2.3 * k, 2 * k, 0.3)); b.add(grey, block(s * x, 0.15 + 1.2 * k, z, 1.2 * k, 0.4 * k, 1.6 * k, 0.14)); b.add(dark, block(s * (x + 0.76 * k), 0.05, z, 0.1, 1.3 * k, 1.2 * k, 0.04), block(s * x, 0.15 - 1.2 * k, z, 1.15 * k, 0.5 * k, 1.5 * k, 0.1)); b.add(fire, block(s * x, 0.15 - 1.5 * k, z, 0.8 * k, 0.3 * k, 1.1 * k, 0.12)); b.add(vent, block(s * x, 0.45, z + 1.02 * k, 0.7 * k, 0.5 * k, 0.05, 0.02));
+      }
+    }
     const g = b.build(); for (let i = 0; i < 8; i++) { const mesh = new T.Mesh(g, this.coat); mesh.visible = false; mesh.scale.setScalar(1.7); this.outside.add(mesh); this.foes.push({ mesh, of: null }); }
     { // six-sided cells on a shell around the Pelican
       const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }), look = positionWorld.sub(cameraPosition).normalize(), rim = normalWorld.dot(look).abs().oneMinus().clamp(0, 1), p = vec2(positionLocal.x, positionLocal.y).mul(5.5), s = vec2(1, 1.7320508), a = p.div(s).fract().sub(0.5).mul(s), b = p.div(s).add(0.5).fract().sub(0.5).mul(s), edge = (c: typeof a) => c.abs().x.max(c.abs().dot(vec2(0.5, 0.8660254))), cell = edge(a).min(edge(b));
@@ -366,7 +405,8 @@ export class Ferry {
     // The sight is what the thumb moves, so in flight it is always there and nothing else ever moves it. It only goes as far out as what is in front of it, so that it lies on what it would hit.
     const hot = run.aimed, next = hot ?? run.foes.find((f) => f.downAt === Infinity && (f.at - t) * FAST > 40), want = next ? Math.max(45, Math.min(110, (next.at - t) * FAST)) : 75, at = this.reach += (want - this.reach) * (1 - Math.exp(-step * 5)), seen = fly ? (run.arriving ? 1 - smooth(0.1, 0.7, run.q - run.long + ARRIVES) : run.leg ? smooth(0.2, 0.7, run.q) : 1) : 0;
     this.hot += ((hot ? 1 : 0) - this.hot) * (1 - Math.exp(-step * 22)); this.sightSeen.value = seen; this.sight.visible = seen > 0; this.sightInk.value.set(0.35 + 3.2 * this.hot, 2.2 - 1.75 * this.hot, 2.6 - 2.5 * this.hot);
-    this.sight.position.copy(this.inWorld(run.hand.x + run.aside(at), run.hand.y, -at)); this.sight.quaternion.copy(this.camera.quaternion); this.sight.scale.setScalar((12.5 - 1.5 * this.hot) * (at + 38) / 113);
+    this.sight.position.set(run.hand.x + run.aside(at), run.hand.y, -at).applyMatrix4(this.seenBy); // tipped like the camera, or it slides over the Pelican in a dive
+    this.sight.quaternion.copy(this.camera.quaternion); this.sight.scale.setScalar((12.5 - 1.5 * this.hot) * (at + 38) / 113);
     // The rounds: big enough to follow with the eye, with smoke behind them.
     if (run.firedAt !== this.fired) { this.fired = run.firedAt; if (t - run.firedAt < 0.2) { this.shake = Math.max(this.shake, 0.22); this.clouds.add(nose.x, nose.y, nose.z - 2, [0, 0, 0], 5, 0.11, [9, 5.5, 1.8, 1], 0, 1); for (let i = 0; i < 5; i++) this.clouds.add(nose.x + (i - 2) * 0.7, nose.y, nose.z - 1, [(i - 2) * 7, chance(i) * 4, 0], 1.6 + chance(i + 3), 0.6, [0.55, 0.53, 0.5, 0.6], 0.4); } }
     this.slugs.forEach((o, i) => {
@@ -503,7 +543,7 @@ export class Ferry {
   private begin(run: FerryRun): void {
     this.run = run; this.last = run.time; this.far = 0; this.stopAt = []; this.seen.clear(); this.eye = null; this.shake = this.roll = this.pitch = 0; this.dents = 0; this.kicked = -9; this.nextShot = this.nextBoom = 0; this.downAt = this.slammed = false; this.lag = 0; this.masts.forEach((m) => { m.shotAt = -9; m.of = null; }); const four = onGround(run.diver), bob = four.indexOf('UncleBob'), data = bob >= 0 ? bob : 1; this.roles = [data === 0 ? 1 : 0, data, ...[0, 1, 2, 3].filter((i) => i !== data && i !== (data === 0 ? 1 : 0))]; this.rng = new Rng(run.seed + 7);
     { let a = 0, b = 0; this.troopers = run.troopers.map((w) => (w.crew ? this.workers[b++] : this.soldiers[a++])); } for (const s of [...this.spires, ...this.foes]) { s.of = null; s.mesh.visible = false; } this.nextDirt = 0; this.clouds.clear(); this.bits.clear(); this.tracers.clear(); this.drops.clear(); this.favorites.wear(onGround(run.diver));
-    const land = LANDS[run.seed % LANDS.length], { look } = this; for (const k of ['dark', 'pale', 'soil', 'grass', 'tint'] as const) look[k].value.fromArray(land[k]); look.snow.value = land.snow; look.green.value = land.green; this.sun.fromArray(land.sun).normalize();
+    const land = LANDS[run.seed % LANDS.length], { look } = this; for (const k of ['dark', 'pale', 'soil', 'grass', 'tint', 'air', 'leaf', 'water'] as const) look[k].value.fromArray(land[k]); look.snow.value = land.snow; look.green.value = land.green; this.sun.fromArray(land.sun).normalize();
   }
   private sun = new T.Vector3(0, 1, 0);
   /** Who holds the samples, who the data (UncleBob, when he is there), and the other two. */
@@ -567,7 +607,7 @@ export class Ferry {
     this.lag += (tilt - this.lag) * Math.min(1, step * 5); this.way.makeRotationX(tilt).setPosition(0, h, 0); this.seenBy.makeRotationX(this.lag * 0.85).setPosition(0, h, 0);
     // The world turns around the Pelican, and the sun with it.
     north.value.set(Math.cos(facing), Math.sin(facing)); sunward.value.copy(this.sun).applyAxisAngle(UP, facing); lamp.color.setHex(0xffd9a8); lamp.intensity = 3.2; lamp.position.copy(sunward.value).multiplyScalar(30); lamp.target.position.set(0, 0, 0); lamp.shadow.intensity = 0; lamp.shadow.autoUpdate = false; this.soft.intensity = 3.4;
-    this.far = run.far + run.seed % 5000; this.slid.value = this.far;
+    this.far = run.far + run.seed % 5000; this.slid.value = this.far; this.flows.value = t;
     run.bends.forEach(([w, k, p], i) => { const a = (k * run.far + p) % (Math.PI * 2); this.wave[i].value.set(w, k, a, Math.cos(a)); });
     if (land && this.land0.x === 1e9) this.land0 = { x: run.x, y: run.y }; if (!land) this.land0.x = 1e9;
 
@@ -579,7 +619,7 @@ export class Ferry {
     if (fly && t > run.hitAt) { const k = t - run.hitAt; ship.group.position.z += 7 * (Math.exp(-2.8 * k) - Math.exp(-9 * k)); }
     if (fly) { const back = Math.exp(-Math.max(0, t - run.firedAt) * 8); ship.group.position.z += 0.9 * back; ship.group.rotation.x += 0.07 * back; }
     ship.group.position.applyMatrix4(this.way); ship.group.quaternion.premultiply(this.tipped.setFromRotationMatrix(this.way));
-    const hang = land ? 1 : hover ? 1 : run.arriving ? smooth(0, 0.7, (q - run.long + ARRIVES) / ARRIVES) : run.leg ? 1 - smooth(0.2, 1.4, q) : 0; ship.pose(0.05 + 0.95 * hang, run.vx * 0.012, land ? 1.1 - 0.95 * smooth(1, 2.2, q) + 1.4 * smooth(-0.5, 0.4, q - HOME - 1.1) : 0.95 + brake * 0.6 + (fly && q < 1 && run.leg ? 0.9 : 0)); ship.lamps.value = t % 1.1 < 0.12 ? 1 : 0.12; this.gear(land ? 1 - smooth(0.35, 1.4, off2) : hover ? 1 : run.arriving ? smooth(0.25, 1.5, q - run.long + ARRIVES) : run.leg ? 1 - smooth(0.35, 1.5, q) : 0);
+    const hang = land ? 1 : hover ? 1 : run.arriving ? smooth(0, 0.7, (q - run.long + ARRIVES) / ARRIVES) : run.leg ? 1 - smooth(0.2, 1.4, q) : 0; this.jets.value = hang * (land ? 1 - smooth(1, 1.8, q) + smooth(-0.4, 0.3, off2) : 1) * (0.85 + 0.15 * Math.sin(t * 43)); ship.pose(0.05 + 0.95 * hang, run.vx * 0.012, land ? 1.1 - 0.95 * smooth(1, 2.2, q) + 1.4 * smooth(-0.5, 0.4, q - HOME - 1.1) : 0.95 + brake * 0.6 + (fly && q < 1 && run.leg ? 0.9 : 0)); ship.lamps.value = t % 1.1 < 0.12 ? 1 : 0.12; this.gear(land ? 1 - smooth(0.35, 1.4, off2) : hover ? 1 : run.arriving ? smooth(0.25, 1.5, q - run.long + ARRIVES) : run.leg ? 1 - smooth(0.35, 1.5, q) : 0);
     // At the end the ramp has its own opinion on who may come along.
     const wide = land ? (smooth(RAMP, RAMP + 0.6, q) * (1 - smooth(SLAM, SLAM + 0.35, q)) + smooth(AGAIN, AGAIN + 0.5, q)) * (1 - smooth(HOME + 0.1, HOME + 0.95, q)) : open; this.opens(wide, land ? RAMP_TURN * wide : 0.3 * wide);
     const high = Math.max(0, y + h - (land ? PAD.high : 0.3)); const { x: sx, y: sy, z: sz } = sunward.value; this.shadow.position.set(x - (sx / sy) * high * 0.6, land ? PAD.high + 0.13 : 0.34, -(sz / sy) * high * 0.6); (this.shadow.material as T.MeshBasicMaterial).opacity = 0.6 * smooth(26, 3, high); this.shadow.rotation.y = ship.group.rotation.y;
@@ -619,7 +659,7 @@ export class Ferry {
     for (const { mesh, of } of this.spires) {
       mesh.visible = !!of; if (!of) continue;
       const z = -(of.at - t) * FAST; // so it is beside the Pelican exactly when the rules say it is
-      const tall = 40 + (of.shape % 7) * 4; this.lean(mesh, of.x, -1, z); mesh.scale.set(of.half, tall, of.half);
+      const tall = 34 + (of.shape % 7) * 3; this.lean(mesh, of.x, -1, z); mesh.scale.set(of.half * 1.25, tall, of.half * 1.25);
     }
   }
   private smash(run: FerryRun, x: number, y: number): void {
