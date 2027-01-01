@@ -29,6 +29,7 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 - Dec 30, 2026: Reinforce: "Just make it the same as the others". So it is drawn by chance like the rest. A bad job or a hit never brings one up.
 - Dec 31, 2026: "After i enter the code and need to select the strat, but a message over the arrow keys that says so." So on every call a message covers the arrow keys from the last arrow until the pick.
 - Dec 31, 2026: "Hellbomb should be free and should start appearing from level 2 on.  After level 2 there should be a 50% chance you get one free stratagem that you have not bought yet for that mission." So the Hellbomb is never for sale, and the bonus starts on level 3 missions, one lent thing at a time (`FREE_FROM`, `BONUS` in `src/game/shop.ts`).
+- Jan 1, 2027: the card of the first call, "Almo is calling", stood over the menu: "Don't put that message from almo until i man my console." So the lesson cards show only while you are at the console, not over the menu or the pause screen.
 
 ## Shop, slips and the rack
 

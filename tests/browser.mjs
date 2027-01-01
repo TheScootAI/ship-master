@@ -848,6 +848,8 @@ for (const [w, h] of [[390, 763], [320, 568], [440, 860]].filter(([w]) => run('l
     await page.screenshot({ path: `${name}-${kind}.png` });
   };
   const next = () => page.evaluate(() => window.shift.active.stratagemId), taught = () => page.evaluate(() => JSON.parse(localStorage.getItem('ship-master')).taught);
+  await wait(500); await page.screenshot({ path: `${name}-menu.png` });
+  assert.equal(await page.locator('.lesson, .key.guide').count(), 0, 'nobody calls before you man your console');
   await page.locator('.begin').tap();
   await card('enter', /Enter this code[^]*Recognize it/);
   const first = await next(), code = await page.code();
@@ -861,7 +863,8 @@ for (const [w, h] of [[390, 763], [320, 568], [440, 860]].filter(([w]) => run('l
     const r = (q) => document.querySelector(q).getBoundingClientRect(), m = r('.pick-now'), pad = r('.pad'), words = document.querySelector('.pick-now');
     return [m.top < pad.top || m.bottom > pad.bottom || m.left < pad.left || m.right > pad.right ? 'off the pad' : [], words.scrollHeight > words.clientHeight + 1 || words.scrollWidth > words.clientWidth + 1 ? 'cut off' : [], [...document.querySelectorAll('.key .glyph')].some((k) => { const b = k.getBoundingClientRect(); return b.top < m.top || b.bottom > m.bottom || b.left < m.left || b.right > m.right; }) ? 'a key shows' : []].flat();
   }), []);
-  await page.locator('header button', { hasText: 'Pause' }).tap(); await page.locator('.go').tap(); // still there after a pause
+  await page.locator('header button', { hasText: 'Pause' }).tap(); await page.waitForSelector('.sheet.paused'); assert.equal(await page.locator('.lesson').count(), 0, 'not over the pause screen');
+  await page.locator('.go').tap(); // still there after a pause
   await page.waitForSelector('.lesson[data-step=find]');
   await page.waitForFunction((i) => { const b = document.querySelector(`[data-id=${i}] .face`).getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 12; }, first); // it comes to the middle by itself
   await wait(200);

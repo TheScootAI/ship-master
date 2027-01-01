@@ -648,7 +648,7 @@ export function App() {
     <PaySlip key={`${game.seed}.${slip.requestId}`} pay={slip} onFiled={() => setSlip(null)}
       title={slip.practice ? 'Just practice, no slips' : slip.requestId ? undefined : 'Extraction'} excuse="Nothing to pay for." />
   );
-  const lesson = trip === 'done' && !practice.current ? lessonOf(saved.taught, game) : null;
+  const lesson = running && trip === 'done' && !practice.current ? lessonOf(saved.taught, game) : null; // never over the menu: nobody calls until you are at your console
   const hint = flash.kind === 'wrong-arrow' ? 'Wrong arrow. Start the code again.'
     : active.entered.length ? 'Keep going.' : lesson === 'enter' ? 'Use the arrow pad below.' : 'Know it? Tap its tile. Or enter the code.';
 
