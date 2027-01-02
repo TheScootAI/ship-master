@@ -668,6 +668,8 @@ function clang(f: number, at: number, level: number): void {
   [[1, 0.5], [2.76, 0.34], [5.4, 0.2], [8.9, 0.1]].forEach(([k, len], i) => tone(f * k, f * k * 0.995, at, len, 'sine', level / (1 + i * 0.7)));
   rush(7000, 2500, at, 0.05, level * 1.4);
 }
+/** A big spring that has been let go. */
+function twang(at: number, level: number): void { for (let i = 0; i < 7; i++) { const f = 210 - i * 11; tone(f * (i % 2 ? 1.35 : 1), f * (i % 2 ? 1 : 1.35), at + i * 0.062, 0.062, 'triangle', level * (1 - i / 8)); } tone(840, 620, at, 0.3, 'sine', level * 0.3); }
 /** The sentry's gun: `shots` rounds, close together. */
 function chatter(shots: number): void {
   for (let i = 0; i < shots; i++) { rush(4600, 260, i * 0.048, 0.075, 0.5); tone(190, 62, i * 0.048, 0.06, 'square', 0.17); }
@@ -1301,6 +1303,19 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'bell-hit': rush(900, 70, 0, 0.16, 1); tone(120, 44, 0, 0.18, 'sine', 0.5); clang(190, 0.01, 0.12); return tone(260, 260 + step * 95, 0.05, 0.25 + 0.05 * step, 'sine', 0.13); // and up goes the puck, with a whistle
     case 'bell-foot': rush(700, 90, 0, 0.12, 0.8); tone(100, 50, 0, 0.14, 'sine', 0.45); return tone(520, 1250, 0.12, 0.28, 'sawtooth', 0.07);
     case 'bell-top': return step > 9 ? [0, 0.16, 0.32].forEach((t) => tone(1240, 1235, t, 0.05, 'triangle', 0.05)) : tone(420, 300, 0, 0.18, 'triangle', 0.08); // so close, and not a sound from the bell
+    // Every catch is one note up, so that the rails sound like they get tighter.
+    case 'latch-grab': rush(2400, 900, 0, 0.05, 0.16); return tone(190, 150, 0, 0.09, 'triangle', 0.1);
+    case 'latch-ready': return tone(1180, 1180, 0, 0.07, 'square', 0.05);
+    case 'latch-lock': { const f = 131 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, step)] / 12); clang(f * 1.5, 0, 0.3); tone(f / 2, f / 2.4, 0, 0.16, 'square', 0.16); rush(5200, 500, 0, 0.09, 0.6); return tone(f * 4, f * 4, 0.05, 0.3, 'sine', 0.07); }
+    case 'latch-back': return twang(0, 0.12);
+    case 'latch-miss': twang(0, 0.3); rush(900, 3800, 0, 0.16, 0.5); tone(150, 70, 0.13, 0.13, 'square', 0.22); clang(330, 0.52, 0.16); return clang(290, 0.84, 0.08); // up, his forehead, and down again
+    case 'latch-rib': clang(330 + 26 * (step % 14), 0, 0.12); return rush(4200, 900, 0, 0.04, 0.25);
+    case 'latch-done': return [392, 523, 659].forEach((f, i) => tone(f, f, 0.1 + i * 0.09, 0.3, 'triangle', 0.13));
+    case 'latch-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'latch-hum': tone(55, 880, 0, 1.33, 'sawtooth', 0.075); tone(110, 1775, 0, 1.33, 'sine', 0.11); return tone(56, 896, 0, 1.33, 'sawtooth', 0.05);
+    case 'latch-fire': if (!step) { tone(620, 90, 0, 0.5, 'sawtooth', 0.09); tone(300, 900, 0.05, 0.07, 'sine', 0.3); clang(880, 0.72, 0.12); return clang(840, 0.95, 0.07); } // pop, and it falls on the floor
+      rush(9000, 120, 0, 0.9, 1.1); tone(240, 28, 0, 0.55, 'square', 0.34); tone(2600, 180, 0, 0.2, 'sawtooth', 0.14); clang(95, 0.02, 0.4); return rush(700, 90, 0.2, 1.3, 0.5);
+    case 'latch-told': return tone(52, 50, 0, 1.2, 'sine', 0.1);
     // The light hums higher the smaller it gets, and every ring is one note up the same ladder.
     case 'glow-ring': { const f = 262 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][Math.min(12, step)] / 12); rush(2600, 5200, 0, 0.12, 0.12); tone(f, f, 0, 0.5, 'sine', 0.24); tone(f * 1.5, f * 1.5, 0.05, 0.4, 'sine', 0.1); return tone(f * 3, f * 3, 0.07, 0.25, 'triangle', 0.035); }
     case 'glow-smaller': tone(180, 620, 0.1, 0.55, 'sawtooth', 0.055); return tone(90, 310, 0.1, 0.6, 'sine', 0.25);

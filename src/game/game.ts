@@ -12,6 +12,7 @@ import { StowRun, type StowEvent, type StowGun, type StowResult } from './stow';
 import { TrayRun, type TrayEvent, type TrayResult } from './tray';
 import { GlowRun, type GlowEvent, type GlowResult } from './glow';
 import { JetRun, type JetEvent, type JetResult } from './jet';
+import { LatchRun, type LatchEvent, type LatchResult } from './latch';
 import { CigarRun, TALES , type CigarEvent, type CigarResult } from './cigar';
 import { ParryRun, type ParryEvent, type ParryResult } from './parry';
 import { WashRun, type WashEvent, type WashResult } from './wash';
@@ -136,6 +137,8 @@ export interface Drop {
   glow?: GlowResult;
   /** A Jump Pack: how its last test as a jet pack went. */
   jet?: JetResult;
+  /** A Railgun: how well its rails were locked. */
+  latch?: LatchResult;
   /** A Laser Cannon: how well its light was put straight. */
   light: PrismResult | null;
   /** A Speargun: how its spears got their gas. */
@@ -158,7 +161,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | WashEvent | FerryEvent | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SewEvent | SpearEvent | PumpEvent | CigarEvent | BellEvent | TrayEvent | GlowEvent | JetEvent | ParryEvent | DodgeEvent | FeedEvent | SeekEvent | ZeroEvent | PrismEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | WashEvent | FerryEvent | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SewEvent | SpearEvent | PumpEvent | CigarEvent | BellEvent | TrayEvent | GlowEvent | JetEvent | LatchEvent | ParryEvent | DodgeEvent | FeedEvent | SeekEvent | ZeroEvent | PrismEvent | FrankEvent | RunEvent;
 
 /** The story General Brasch told last on this visit, so that the next one is another. */
 let told = -1;
@@ -202,6 +205,7 @@ export class Game {
     tray: (g, diver, requestId) => g.startTray(diver, requestId),
     glow: (g, diver, requestId) => g.startGlow(diver, requestId),
     jet: (g, diver, requestId) => g.startJet(diver, requestId),
+    latch: (g, diver, requestId) => g.startLatch(diver, requestId),
     parry: (g, diver, requestId, id) => g.startParry(id as ShieldKind, diver, requestId),
     wash: (g, diver, requestId) => g.startWash(diver, requestId),
     dodge: (g, diver, requestId) => g.startDodge(diver, requestId),
@@ -283,6 +287,8 @@ export class Game {
   lastGlow: (GlowResult & { requestId: number }) | null = null;
   jet: JetRun | null = null;
   lastJet: (JetResult & { requestId: number }) | null = null;
+  latch: LatchRun | null = null;
+  lastLatch: (LatchResult & { requestId: number }) | null = null;
   cigar: CigarRun | null = null;
   lastCigar: (CigarResult & { requestId: number }) | null = null;
   parry: ParryRun | null = null;
@@ -418,7 +424,7 @@ export class Game {
   }
 
   /** The mini-game that is on, or the flight down or home. This is the one list of them: the screens and the checks in tests/ ask here. While there is one, the console waits. */
-  get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.cigar ?? this.bell ?? this.tray ?? this.glow ?? this.jet ?? this.parry ?? this.wash ?? this.dodge ?? this.feed ?? this.seek ?? this.zero ?? this.prism ?? this.stow ?? this.frank ?? this.ferry ?? this.lift; }
+  get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.cigar ?? this.bell ?? this.tray ?? this.glow ?? this.jet ?? this.latch ?? this.parry ?? this.wash ?? this.dodge ?? this.feed ?? this.seek ?? this.zero ?? this.prism ?? this.stow ?? this.frank ?? this.ferry ?? this.lift; }
   get away(): boolean { return !!this.job; }
 
   /** They want to go home: their code, and then the call to Frank. */
@@ -470,6 +476,7 @@ export class Game {
       else if (this.tray) this.stepTray(this.tray);
       else if (this.glow) this.stepGlow(this.glow);
       else if (this.jet) this.stepJet(this.jet);
+      else if (this.latch) this.stepLatch(this.latch);
       else if (this.parry) this.stepParry(this.parry);
       else if (this.wash) this.stepWash(this.wash);
       else if (this.dodge) this.stepDodge(this.dodge);
@@ -1128,6 +1135,23 @@ export class Game {
     this.launch();
     this.changed('run-done');
     this.settle(this.lastGlow.score);
+  }
+
+  private startLatch(diver: string, requestId: number): void {
+    this.lastLatch = null;
+    this.runFor = requestId;
+    this.latch = new LatchRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+
+  private stepLatch(latch: LatchRun): void {
+    for (const e of latch.step()) this.changed(e);
+    if (!latch.over) return;
+    this.lastLatch = { ...latch.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.latch = this.lastLatch;
+    this.latch = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastLatch.score);
   }
 
   private startFeed(belt: BeltKind, diver: string, requestId: number): void {

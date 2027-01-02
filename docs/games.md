@@ -6,7 +6,7 @@ One section for each: how it plays, and where its rules, numbers, place and scre
 
 ### How a call goes
 
-All 79 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
+All 80 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
 
 The first call of a new player comes with a lesson: enter the code, then find the matching stratagem and tap it. Once a code is in, on every call, a message covers the arrow keys and says to tap the stratagem (`pick` in `src/ui/Pad.tsx`), so the card does not say that again. The second call adds that whoever recognizes a code can skip the arrows. A yellow card over the windows says what to do and the part of the desk it is about lights up, only while you are at the console and not over the menu, but nothing is locked, so a player who knows it all just plays and never sees the rest (`src/ui/Lesson.tsx`). A reset brings it back.
 
@@ -139,6 +139,14 @@ One thumb, anywhere: down, and it burns (`src/game/jet.ts`, `JET` in `src/game/c
 A ring shows where the pilot comes down if the thumb lets go now (`landing`): green on something, red in the paint. Flying into something throws the pilot back, and the second time it gives way (`GIVES`), so nobody gets stuck. The paint costs about two seconds, and the pilot is back where the hop began. Nothing starts before the first touch. Recruit has no clock and no rolling carts. When the time is up the pack flies into the box by itself. The score is mostly getting there, then how little was hit, then time left (`result`). The space bar works too.
 
 At the end the engineer crosses out JET, writes JUMP, and the pack makes its last jump, off the pilot's back and into the box. The hangar is `src/scene/testdeck.ts`: pieces of twelve meters that are put in front of each other as the camera moves along (`follow`), counted from the box, and a light that comes along (`userData.runs`). The pack is `src/scene/jumppack.ts`, the screen `src/ui/JetView.tsx`. Test with `node tests/browser.mjs jet 390`; `tests/testpilot.ts` plays it by itself.
+
+### Railgun: lock the rails
+
+The RS-422 stands on end over the hole it will leave through, and its two rails stick out at the top (`src/game/latch.ts`, `LATCH` in `src/game/config.ts`). Each has to go down onto its spring, catch by catch: three for each rail on Recruit, four otherwise. Pull a handle down with a thumb and let go while the catch is around the arm. The gap between the jaws is exactly as wide as the arm may be off (`room`), and they turn green while it is in there.
+
+Let go beside it, pull too far past it (`PAST`) or hold it for too long (`holds`, never on Recruit), and the rail shoots up, hits the crew member on the forehead and falls back onto its last catch. What is locked stays locked. A small pull that is let go again is no mistake. Further down the catches go up and down (`sways`, `pace`) and the springs need more thumb for the same way (`stiff`). The rails can be done in any order, or both at once with two thumbs. Left and right choose a rail, and the down arrow pulls it for as long as it is held. The score is mostly catches, then time left, then how seldom a rail got away (`result`).
+
+At the end the eleven clamps close, it hums like the real one in its unsafe mode, and it fires once, straight up, through the cap that the crew member has just left behind. If the time ran out first, a small piece of metal falls out instead. The more he is hit, the bigger the bump. The room is `src/scene/springshop.ts`, the gun `src/scene/railgun.ts`, the screen `src/ui/LatchView.tsx`. Test with `node tests/browser.mjs latch 390`; `tests/puller.ts` plays it by itself.
 
 ### Rocket Sentry: mind the back
 
