@@ -600,9 +600,9 @@ export const JET: Record<DifficultyId, { seconds: number; gates: [number, number
  * one a rail may be, in meters, and how long a thumb can hold a rail before it slips. Then, for each catch: how far it goes up and down, in meters, and how fast.
  */
 export const LATCH: Record<DifficultyId, { seconds: number; catches: number; room: number; holds: number; sways: number[]; pace: number[] }> = {
-  recruit: { seconds: Infinity, catches: 3, room: 0.021, holds: Infinity, sways: [0, 0.01, 0.018], pace: [0, 1.3, 1.5] },
-  standard: { seconds: 32, catches: 4, room: 0.016, holds: 3.4, sways: [0, 0.014, 0.022, 0.028], pace: [0, 1.6, 2.1, 2.6] },
-  veteran: { seconds: 26, catches: 4, room: 0.014, holds: 2.6, sways: [0.008, 0.02, 0.028, 0.033], pace: [1.6, 2.1, 2.6, 3.1] },
+  recruit: { seconds: Infinity, catches: 4, room: 0.021, holds: Infinity, sways: [0, 0.01, 0.015, 0.018], pace: [0, 1.3, 1.4, 1.5] },
+  standard: { seconds: 39, catches: 5, room: 0.016, holds: 3.4, sways: [0, 0.014, 0.02, 0.025, 0.028], pace: [0, 1.6, 2, 2.3, 2.6] },
+  veteran: { seconds: 32, catches: 5, room: 0.014, holds: 2.6, sways: [0.008, 0.02, 0.026, 0.03, 0.033], pace: [1.6, 2.1, 2.5, 2.8, 3.1] },
 };
 
 /**
