@@ -1,17 +1,5 @@
 almo-loot-0
 ballgame-loot-0
-crew-trayblast-0
-crew-trayblast-1
-crew-trayblast-2
-crew-traydone-0
-crew-traydry-0
-crew-traylast-0
-crew-traylast-1
-crew-traylast-2
-crew-traylunch-0
-crew-traymilk-0
-crew-trayoh-0
-crew-traystart-0
 frank-howmany-0
 frank-howmany-1
 frank-ohright-0
@@ -29,7 +17,3 @@ frank-twostops-2
 seaf-jump-0
 seaf-jump-1
 seaf-jump-2
-ship-rocketsentry-0
-ship-traysbad-0
-ship-traysgood-0
-unclebob-milkgone-0
