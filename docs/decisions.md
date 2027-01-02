@@ -75,6 +75,10 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 
 - Jan 1, 2027: "Thinking something like there is a big bright light that you need to contain into the quasar cannon?" So the light is the whole game: rings drawn around it make it small enough to fit. The rings, the tongues that burn through the line, Gary sunbathing and the marshmallow are our additions.
 
+## Railgun
+
+- Jan 1, 2027: "Railgun.  What if you need to like pull the rails back to lock them into place on their “springs”?  I don’t even know how a railgun works. :)." So two rails go down onto two big springs, catch by catch (`src/game/latch.ts`), and a crew member says that line himself. The catches that move, the rail that hits his forehead, the book that only says "magnets" and the test shot are our additions.
+
 ## Rocket Sentry
 
 - Jan 1, 2027: Rocket Sentry: "Ideas for the rocket sentry?  I always loved how it reloads itself after it fires a tray of rounds.  So somehow working in those trays would be nice.  Also the blowback when these fire adds for good comedy." Of three ideas Scott picked the first, "Mind the back": "I think 1 works". In it somebody runs trays in behind the sentry and gets out before it fires, the safe spot keeps moving, and the blowback sends them into the lockers, a bit more singed each time. The lunch tray and UncleBob's milk were offered with it. The celebration at the end is our addition.
