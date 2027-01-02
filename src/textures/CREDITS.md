@@ -8,6 +8,7 @@
 - `land.webp`: our own, worked out from `src/scene/highland.ts` by `tools/bake-land.mjs`.
 # Pictures on surfaces
 
+- `gym-posters.webp`: our own, made by `tools/gym-posters.py` from pictures of our own model. Nobody real is on them.
 - `cloth.webp`, `face-paint.webp` and `face-normal.webp` are our own, painted and baked by `tools/people`. The body and the heads under them (also in `src/people`) are shaped from the base mesh and targets of [MakeHuman](https://github.com/makehumancommunity/makehuman), which are CC0.
 
 # Light

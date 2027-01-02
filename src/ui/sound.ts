@@ -1304,6 +1304,23 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'bell-foot': rush(700, 90, 0, 0.12, 0.8); tone(100, 50, 0, 0.14, 'sine', 0.45); return tone(520, 1250, 0.12, 0.28, 'sawtooth', 0.07);
     case 'bell-top': return step > 9 ? [0, 0.16, 0.32].forEach((t) => tone(1240, 1235, t, 0.05, 'triangle', 0.05)) : tone(420, 300, 0, 0.18, 'triangle', 0.08); // so close, and not a sound from the bell
     // Every catch is one note up, so that the rails sound like they get tighter.
+    // A training montage: every good rep is one chord further up, and a good turn at the bottom adds the melody.
+    case 'curl-push': rush(700, 1900, 0, 0.13, 0.14); return tone(88, 110, 0, 0.16, 'triangle', 0.1);
+    case 'curl-rep': { const root = 82.4 * 2 ** ([0, 0, 3, 5, 5, 7, 10, 12, 12][step % 20 % 9] / 12); tone(root, root, 0, 0.42, 'sawtooth', 0.15); tone(root * 1.5, root * 1.5, 0, 0.42, 'sawtooth', 0.1); tone(root * 2, root * 2.01, 0, 0.42, 'square', 0.06); tone(150, 46, 0, 0.14, 'sine', 0.4); return rush(5200, 1500, 0.01, 0.13, 0.35); }
+    case 'curl-turn': { const f = 329.6 * 2 ** ([0, 3, 5, 7, 10, 12, 10, 7][step % 8] / 12); tone(f, f, 0, 0.12, 'square', 0.07); return tone(f * 1.5, f * 1.5, 0.1, 0.2, 'square', 0.06); }
+    case 'curl-short': tone(240, 190, 0, 0.13, 'triangle', 0.14); return rush(1500, 500, 0, 0.16, 0.16);
+    case 'curl-cheat': return [0, 0.13].forEach((t) => tone(175, 165, t, 0.09, 'square', 0.12));
+    case 'curl-bonk': tone(170, 60, 0, 0.16, 'square', 0.25); clang(310, 0.01, 0.32); return clang(262, 0.24, 0.12);
+    case 'curl-clang': clang(210, 0, 0.3); clang(158, 0.03, 0.22); return tone(70, 42, 0, 0.14, 'sine', 0.3);
+    case 'curl-swap': case 'curl-done': clang(140, 0.2, 0.35); tone(60, 34, 0.2, 0.3, 'sine', 0.45); return [330, 392, 494, 659].forEach((f, i) => { tone(f, f, i * 0.11, i === 3 ? 0.6 : 0.13, 'sawtooth', 0.09); tone(f / 2, f / 2, i * 0.11, i === 3 ? 0.6 : 0.13, 'square', 0.07); });
+    case 'curl-ready': return [0, 0.12].forEach((t) => tone(660, 660, t, 0.07, 'square', 0.06));
+    case 'curl-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'curl-photo': rush(7000, 2400, 0, 0.06, 0.8); rush(3000, 6000, 0.09, 0.05, 0.45); return tone(2400, 5200, 0.14, 1.1, 'sine', 0.025); // the shutter, and the flash that loads again
+    case 'curl-door': rush(1400, 160, 0, 0.3, 0.8); clang(120, 0.02, 0.4); return tone(90, 38, 0, 0.3, 'square', 0.25);
+    case 'curl-step': tone(95, 40, 0, 0.1, 'sine', 0.45); return rush(900, 200, 0, 0.07, 0.3);
+    case 'curl-yell': [0, 0.02].forEach((t) => tone(110, 104, t, 0.5, 'sawtooth', 0.12)); return tone(156, 147, 0, 0.5, 'sawtooth', 0.1); // dun!
+    case 'curl-lie': return;
+    case 'curl-told': return tone(52, 50, 0, 1.2, 'sine', 0.1);
     case 'latch-grab': rush(2400, 900, 0, 0.05, 0.16); return tone(190, 150, 0, 0.09, 'triangle', 0.1);
     case 'latch-ready': return tone(1180, 1180, 0, 0.07, 'square', 0.05);
     case 'latch-lock': { const f = 131 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, step)] / 12); clang(f * 1.5, 0, 0.3); tone(f / 2, f / 2.4, 0, 0.16, 'square', 0.16); rush(5200, 500, 0, 0.09, 0.6); return tone(f * 4, f * 4, 0.05, 0.3, 'sine', 0.07); }

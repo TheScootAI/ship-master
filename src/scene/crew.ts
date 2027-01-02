@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { SCULPTED, UNIFORM, complexion, dress, fabric, handJoints, headShape } from './people';
+import { SCULPTED, UNIFORM, complexion, dress, fabric, handJoints, headShape, sleeveless } from './people';
 import type { Outfit, Palette } from './people';
 
 // The people who keep the ship running. One meter is one unit, feet at zero, facing away from you (toward -z).
@@ -42,6 +42,8 @@ export class Person {
   readonly head = new T.Bone();
   private arms: Arm[] = [];
   private legs: Leg[] = [];
+  /** For each side the bones that a sleeve hangs on: half a shoulder, upper arm, half an elbow, lower arm. */
+  private sleeves: T.Bone[][] = [[], []];
   /** What the right hand holds goes in here. */
   readonly grip = new T.Group();
   /** The bones that a head and its neck hang on. */
@@ -63,6 +65,7 @@ export class Person {
       const thigh = bone(hips, s * 0.095, -0.04, 0), shin = bone(thigh, 0, -0.42, 0), foot = bone(shin, 0, -0.352, 0);
       sides[s > 0 ? 1 : 0] = [between(top, chest), top, between(low, top), low, between(wrist, low), wrist, f1, f2, thumb, between(thigh, hips), thigh, between(shin, thigh), shin, foot];
       sides[s > 0 ? 1 : 0][4].position.set(0, 0, 0);
+      this.sleeves[s > 0 ? 1 : 0] = sides[s > 0 ? 1 : 0].slice(0, 4);
       this.arms.push({ top, low, wrist, f1, f2, thumb }); this.legs.push({ top: thigh, low: shin, foot });
       if (s > 0) { this.grip.position.set(0, -0.31, -0.02); low.add(this.grip); }
       top.rotation.z = s * SCULPTED.arm; thigh.rotation.z = s * SCULPTED.leg; // as they were on the sculptor's stand
@@ -80,6 +83,9 @@ export class Person {
   wearHead(m: T.SkinnedMesh): T.SkinnedMesh { m.bind(this.neck, NOWHERE); m.castShadow = true; m.boundingSphere = m.geometry.boundingSphere; if (!m.parent) this.head.add(m); return m; }
   /** Somebody in particular, instead of one of the four. */
   become(m: T.SkinnedMesh): void { this.ownFace.removeFromParent(); this.wearHead(m); this.dirty(this.grime); }
+  sleeve(i: number): T.Bone[] { return this.sleeves[i]; }
+  /** Without sleeves, for arms of another kind. Call it after `wear`. */
+  strip(): void { this.clothes.geometry = sleeveless(this.outfit, this.palette); }
   /** Without the cap. */
   bare(): void { this.cap.removeFromParent(); }
   /** The cap on or off, for somebody who can lose it. */
@@ -672,6 +678,8 @@ export class Face {
     m.onBeforeRender = () => { const t = (performance.now() / 1000 + beat) % beat; m.morphTargetInfluences![3] = Math.max(this.shut - this.lifted * (1 - this.shut), t < 0.16 ? Math.sin((t / 0.16) * Math.PI) : 0); };
     this.group.addEventListener('added', () => { const who = owners.get(this.group.parent!); if (who) { this.group.add(m); who.become(m); } });
   }
+  /** Something thin over the whole face that moves along with it, in a material of its own. */
+  mask(m: T.Material): T.SkinnedMesh { const q = new T.SkinnedMesh(this.mesh.geometry, m); q.morphTargetInfluences = this.mesh.morphTargetInfluences; q.bind(this.mesh.skeleton, NOWHERE); q.boundingSphere = q.geometry.boundingSphere; q.renderOrder = 1; q.userData.soot = 0; this.group.add(q); return q; }
   /** Another color of skin, for somebody who has been in the sun. */
   tan(from: T.Color, to: T.Color, k: number): void { (this.mesh.userData.skin as T.Color).copy(from).lerp(to, k); }
   /** Where the eyes point, in radians: to the side and up. */

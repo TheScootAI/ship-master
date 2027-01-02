@@ -171,7 +171,8 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
         if (game.landed.scope) { const { dialed, distances } = game.landed.scope; return say(by(pick.diver), dialed === distances ? 'scoped' : dialed < 2 ? 'crooked' : 'thanks'); }
         if (game.landed.jet) return say(by(pick.diver), 'hopped');
-        if (game.landed.latch) return say(by(pick.diver), game.landed.latch.locks * 2 < game.landed.latch.total ? 'thanks' : 'rails');
+        if (game.landed.curl) return say(by(pick.diver), 'missiles');
+    if (game.landed.latch) return say(by(pick.diver), game.landed.latch.locks * 2 < game.landed.latch.total ? 'thanks' : 'rails');
         if (game.landed.glow) return say(by(pick.diver), game.landed.glow.gulps * 2 < game.landed.glow.total ? 'thanks' : 'starlight');
         if (game.landed.trays) return say(by(pick.diver), pick.diver === 'UncleBob' ? 'milkgone' : 'thanks');
         if (game.landed.light) { const { aligned, rounds } = game.landed.light; return say(by(pick.diver), aligned === rounds ? (pick.pickedId === 'lasersentry' ? 'beamgood' : 'lasergood') : aligned < 2 ? 'laserbad' : 'thanks'); }
@@ -262,6 +263,15 @@ export function comment(e: GameEvent, game: Game): void {
     case 'jet-late': return say('crew', 'jetlate', Rank.Alert);
     case 'jet-boxed': return say('crew', 'jetnew', Rank.Alert);
     case 'jet-told': return say('ship', game.jet!.result.home ? 'jetgood' : 'jetbad');
+    case 'curl-bonk': { const r = game.curl!; if (r.slips > 1 && r.slips % 3) return; return say('crew', 'curlbonk', Rank.Alert, r.set); } // not every time
+    case 'curl-cheat': return game.curl!.slips < 2 ? say('crew', 'curlhalf', Rank.Talk) : undefined;
+    case 'curl-half': return game.curl!.set ? say('crew', 'curlpump', Rank.Talk) : undefined;
+    case 'curl-swap': return say('crew', 'curlswap', Rank.Alert);
+    case 'curl-late': return say('crew', 'curllate', Rank.Alert);
+    case 'curl-pose': return game.curl!.late ? undefined : say('crew', 'curlpose', Rank.Alert);
+    case 'curl-yell': return say('brasch', 'commandos', Rank.Alert);
+    case 'curl-lie': return say('crew', 'curllie', Rank.Alert);
+    case 'curl-told': return say('ship', game.curl!.good ? 'curlgood' : 'curlbad');
     case 'latch-lock': return game.latch!.locks === 1 ? say('crew', 'railclick', Rank.Talk) : undefined;
     case 'latch-miss': { const n = game.latch!.misses; return n === 1 || n === 3 || n === 6 ? say('crew', 'railbonk', Rank.Alert, n === 1 ? 0 : n === 3 ? 1 : 2) : undefined; } // not every time
     case 'latch-half': return say('crew', 'railbook', Rank.Talk);
@@ -641,6 +651,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.fling) return; // the call only comes in once they have had their fun
   if (game.fold) return; // whoever the wall throws across the room talks first
   if (game.jet) { say('ship', 'jumppack', rank); return say('crew', 'jetstart'); }
+  if (game.curl) { say('ship', 'commando', rank); return say('crew', 'curlstart'); }
   if (game.latch) { say('ship', 'railgun', rank); return say('crew', 'railstart'); }
   if (game.glow) { say('ship', 'quasar', rank); say('crew', 'glowstart'); return say('gary', 'sun', Rank.Talk); }
   if (game.tray) { say('ship', 'rocketsentry', rank); return say('crew', 'traystart'); }
