@@ -37,7 +37,7 @@ describe('filling the Cremator before General Brasch comes by', () => {
   });
   it('lets the general walk up in steps, with two stops, and on a Recruit he keeps talking until the caps are on', () => {
     const r = open('standard'); let last = r.away, still = 0; expect(last).toBeCloseTo(FAR, 1); const seen = until(r, () => r.late, () => { expect(r.away).toBeLessThanOrEqual(last + 1e-9); if (r.away === last) still++; last = r.away; });
-    expect(last).toBeLessThan(0.2); expect(still / 60).toBeGreaterThan(5); expect(count(seen, 'brasch-talks')).toBe(2); expect(count(seen, 'brasch-step')).toBeGreaterThan(17);
+    expect(last).toBeLessThan(0.2); expect(still / 60).toBeGreaterThan(5); expect(count(seen, 'brasch-tells')).toBe(1); expect(count(seen, 'brasch-talks')).toBe(1); expect(count(seen, 'brasch-step')).toBeGreaterThan(17);
     const q = new PumpRun('recruit', 1, 'Almo'); for (let i = 0; i < 60 * 180; i++) q.step(); expect(q.doneAt).toBe(Infinity); expect(q.away).toBeGreaterThan(5); expect(q.secondsLeft).toBe(Infinity);
   });
   it('holding on all the time does not work, and worse hands get less for it', () => {

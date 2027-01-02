@@ -2899,7 +2899,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pump') && (!p
   await page.evaluate(() => {
     const { pump } = window.pumps, step = pump.step.bind(pump);
     let ticks = 0, until = null, from = 0;
-    const when = { open: (p) => p.time > 2.4, moment: (p) => p.time > from + 0.8, third: (p) => p.tanks[0].fuel > 0.3, other: (p) => p.tanks[1].fuel > 0.12, over: (p) => p.spills > 0 && p.time > p.tanks[1].overAt + 0.4, shut: (p) => p.shut(0) || p.shut(1), done: (p) => p.doneAt < Infinity, ash: (p) => p.here > 1.3, told: (p) => p.here > 4.4, gone: (p) => p.over };
+    const when = { open: (p) => p.time > 2.4, tale: (p) => p.telling && p.time > 7, moment: (p) => p.time > from + 0.8, third: (p) => p.tanks[0].fuel > 0.3, other: (p) => p.tanks[1].fuel > 0.12, over: (p) => p.spills > 0 && p.time > p.tanks[1].overAt + 0.4, shut: (p) => p.shut(0) || p.shut(1), done: (p) => p.doneAt < Infinity, ash: (p) => p.here > 1.3, told: (p) => p.here > 4.4, gone: (p) => p.over };
     pump.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(pump); n++, ticks--) { if (window.help) window.fillOne(pump); seen.push(...step()); } if (until?.(pump)) ticks = 0; return seen; };
     window.go = (what) => { from = pump.time; until = when[what]; ticks = 1e9; };
     window.still = () => ticks <= 0;
@@ -2916,6 +2916,10 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pump') && (!p
     return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', g.toPage(-0.95, 1).x < 0 && 'the left tank does not fit', g.toPage(0.95, 1).x > innerWidth && 'the right tank does not fit', g.toPage(0, 2.7, -1.5).y < top.bottom && 'the general is behind the bar', chips.some((c) => c.bottom > low.top) && 'the numbers are behind the gauges', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways', (getComputedStyle(document.querySelector('.bench.pumping .clock')).display === 'none') === pump.timed && 'clock is wrong for this level'].filter(Boolean);
   });
   assert.deepEqual(bad, []); await shot('start');
+  // What he tells on his way stays clear of him and of the tanks.
+  await go('tale'); await page.waitForFunction(() => /General Brasch/.test(document.querySelector('.console > .caption')?.textContent ?? ''), null, { timeout: 20000 });
+  const said0 = await page.evaluate(() => { const c = document.querySelector('.console > .caption').getBoundingClientRect(), n = Math.max(...[...document.querySelectorAll('.pumping .count')].map((e) => e.getBoundingClientRect().bottom)), a = document.querySelector('.pumping .advice').getBoundingClientRect(); return { over: n - c.top, under: c.bottom - a.top }; });
+  await shot('tale'); assert.ok(said0.over < 3 && said0.under < 3, `his story is in the way: ${JSON.stringify(said0)}`);
   await page.touch('touchStart', [[w * 0.3, h * 0.45]]); await go('third'); s = await state(); assert.ok(s.pressed); assert.equal(s.side, 0); assert.equal(s.chips[0], Math.floor(s.fuel[0] * 100)); assert.equal(s.fuel[1], 0); await shot('fill');
   await page.touch('touchMove', [[w * 0.72, h * 0.6]]); await go('other'); s = await state(); assert.equal(s.side, 1); assert.ok(s.pressed); // without lifting the finger
   await go('over'); s = await state(); assert.equal(s.spills, 1); assert.equal(s.floor, 'Wet'); assert.match(s.hint, /foamed over! Let go/); await shot('over');

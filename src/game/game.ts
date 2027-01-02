@@ -961,11 +961,12 @@ export class Game {
   private startPump(diver: string, requestId: number): void {
     this.lastPump = null;
     this.runFor = requestId;
-    this.pump = new PumpRun(this.difficulty, this.rng.int(2 ** 31), diver);
+    const seed = this.rng.int(2 ** 31); this.pump = new PumpRun(this.difficulty, seed, diver, (told < 0 ? seed : told + 1) % TALES.length);
   }
 
   private stepPump(pump: PumpRun): void {
     for (const e of pump.step()) this.changed(e);
+    told = pump.tale;
     if (!pump.over) return;
     this.lastPump = { ...pump.result, requestId: this.runFor };
     this.pump = null;

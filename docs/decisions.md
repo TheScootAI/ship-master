@@ -94,12 +94,12 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 ## Cremator
 
 - Dec 31, 2026: Cremator: "could we do something with having to load the fuel up in the backpack. You need to get it done before general brasch shows up smoking his cigar." So its tanks are filled by hand, and he walks in with a lit cigar at the end, every time.
-- Dec 31, 2026, after trying it: "The tanks seem pretty big. They are worn as backpacks after all." So they are as big as something on a back, on a bench (`K` in `src/scene/pumproom.ts`). General Brasch's lines are the ones Scott picked and worded that day: "this is cigaring", "carried the fuel in our pockets", "Just how I like my Liber-tea". Nothing about him quitting.
+- Dec 31, 2026, after trying it: "The tanks seem pretty big. They are worn as backpacks after all." So they are as big as something on a back, on a bench (`K` in `src/scene/pumproom.ts`). General Brasch's lines are the ones Scott picked and worded that day: "this is cigaring", "carried the fuel in our pockets", "Just how I like my Liber-tea". Nothing about him quitting. Since January 1, 2027 he also tells one of Scott's stories while he walks down the hallway (see Flame Sentry).
 
 ## Flame Sentry
 
 - January 1, 2027: "Want to do something with lighting general brasch's cigar with the flame sentry." How it plays is Claude's choice.
-- January 1, 2027, after trying it: "Save his story for when he is moving his cigar around so there is a reason for him being animated." And about the light on the cigar: "Don't have it go back down. Just have it keep lighting." So the ring only ever fills up, and he is calm while the cigar is between his teeth. At the end somebody says "Sorry, General, we need the sentry to manage some democracy", Scott's words. Scott also wrote the five stories he tells (`brasch-story` in lines.ts). About the Cremator: "Maybe these are good for the cremator one too. He can be telling the tales as he walks down the hall? Lets put them here first and see." So not there yet.
+- January 1, 2027, after trying it: "Save his story for when he is moving his cigar around so there is a reason for him being animated." And about the light on the cigar: "Don't have it go back down. Just have it keep lighting." So the ring only ever fills up, and he is calm while the cigar is between his teeth. At the end somebody says "Sorry, General, we need the sentry to manage some democracy", Scott's words. Scott also wrote the five stories he tells (`brasch-story` in lines.ts). About the Cremator: "Maybe these are good for the cremator one too. He can be telling the tales as he walks down the hall? Lets put them here first and see." Then, after hearing them: "This works record the lines". So all lines are final recordings, and he tells the same stories on his way down the Cremator's hallway.
 
 ## Breaching Hammer
 
@@ -107,7 +107,7 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 
 ## Ballistic Shield and Directional Shield
 
-- January 1, 2027: "For the directional shield and ballistic shield you could have a guy with the shield in the center of some sentries and he has to point at the sentry that is about to shoot to test the shield against each type of sentry. The final sentry is the rocket one though and that just blows him away and they back the shield and send it down". Read as "pack the shield".
+- January 1, 2027: "For the directional shield and ballistic shield you could have a guy with the shield in the center of some sentries and he has to point at the sentry that is about to shoot to test the shield against each type of sentry. The final sentry is the rocket one though and that just blows him away and they back the shield and send it down". Read as "pack the shield". After trying it: "These work record the lines": all 19 are final recordings, so keep their words.
 
 ## One True Flag
 
