@@ -1,21 +1,5 @@
 almo-loot-0
 ballgame-loot-0
-brasch-again-0
-brasch-learned-0
-brasch-light-0
-brasch-lit-0
-brasch-match-0
-brasch-singed-0
-brasch-singed-1
-brasch-singed-2
-brasch-story-0
-brasch-story-1
-brasch-story-2
-brasch-story-3
-brasch-story-4
-crew-cigarfoam-0
-crew-cigarpull-0
-crew-cigarsorry-0
 frank-howmany-0
 frank-howmany-1
 frank-ohright-0
@@ -33,4 +17,3 @@ frank-twostops-2
 seaf-jump-0
 seaf-jump-1
 seaf-jump-2
-ship-flamesentry-0
