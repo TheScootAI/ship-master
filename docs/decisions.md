@@ -75,6 +75,11 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 
 - Jan 1, 2027: "Thinking something like there is a big bright light that you need to contain into the quasar cannon?" So the light is the whole game: rings drawn around it make it small enough to fit. The rings, the tongues that burn through the line, Gary sunbathing and the marshmallow are our additions.
 
+## Jump Pack
+
+- Jan 1, 2027: "Trying to think about the jump pack still. It is like it was suppose to be a jet pack, but they screwed something up and it only has enough power to do jumps now. But why? How?" Of three ideas: "Try the first". That one was: you are the screw-up. It is a real jet pack on its final test, it is glorious, a part falls off and each tap gives a shorter burst, and by the end the crewman can only hop from crate to crate to the pod, where the engineer crosses out "JET" and writes "JUMP". "It's not broken. It's a new product!"
+- Our additions: the parts are marked IMPORTANT and ALSO IMPORTANT, the floor under the hops is Gary's fresh paint, and whoever falls in gets bluer each time. The Hover Pack is another game, and has to feel different: slow and steady, where this one is fast and short.
+
 ## Rocket Sentry
 
 - Jan 1, 2027: Rocket Sentry: "Ideas for the rocket sentry?  I always loved how it reloads itself after it fires a tray of rounds.  So somehow working in those trays would be nice.  Also the blowback when these fire adds for good comedy." Of three ideas Scott picked the first, "Mind the back": "I think 1 works". In it somebody runs trays in behind the sentry and gets out before it fires, the safe spot keeps moving, and the blowback sends them into the lockers, a bit more singed each time. The lunch tray and UncleBob's milk were offered with it. The celebration at the end is our addition.

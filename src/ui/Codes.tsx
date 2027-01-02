@@ -18,6 +18,7 @@ import { poured } from './fluid';
 import { broken } from './spin';
 import { loaded } from './tray';
 import { contained } from './glow';
+import { crossed } from './jet';
 import { folded } from './fold';
 import { thrown } from './fling';
 import { bounced } from './catch';
@@ -79,6 +80,7 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastCigar) return kindled(g.lastCigar);
   if (g.lastPump) return pumped(g.lastPump);
   if (g.lastGlow) return contained(g.lastGlow);
+  if (g.lastJet) return crossed(g.lastJet);
   if (g.lastTray) return loaded(g.lastTray);
   if (g.lastBell) return belled(g.lastBell);
   if (g.lastParry) return parried(g.lastParry);

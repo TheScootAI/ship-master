@@ -61,3 +61,5 @@ The guns of the E/MG-101, the E/GL-21 and the E/AT-12 (`src/scene/emplacement.ts
 `rocket-sentry.svg` is the wiki's icon of the [A/MLS-4X Rocket Sentry](https://helldivers.wiki.gg/wiki/A/MLS-4X_Rocket_Sentry), traced by Dogo314. The sentry and its trays (`src/scene/rocketsentry.ts`) are our own models, shaped after the pictures there. Their design is by Arrowhead Game Studios. The lockers, the lunch and the glass of milk are our own idea.
 
 `quasar-cannon.svg` is the wiki's icon of the [LAS-99 Quasar Cannon](https://helldivers.wiki.gg/wiki/LAS-99_Quasar_Cannon), traced by Dogo314. The cannon (`src/scene/quasar.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. The room, the rings and everybody in it are our own.
+
+`jump-pack.svg` is the wiki's icon of the [LIFT-850 Jump Pack](https://helldivers.wiki.gg/wiki/LIFT-850_Jump_Pack), traced by Dogo314. The pack (`src/scene/jumppack.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. The parts that fall off, the hangar and the paint are our own idea.

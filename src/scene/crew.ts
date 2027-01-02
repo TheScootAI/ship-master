@@ -601,6 +601,17 @@ export class Person {
     this.head.rotation.set(0.05 + 0.08 * Math.sin(t * 3.4), 0.25 * Math.sin(t * 2.6), 0.16 * Math.sin(t * 3.4 + 1));
     this.hands(0.3, 0.8); this.feet(0.15);
   }
+  /** Flat out through the air, one fist ahead and the other arm at the side. `body` has to be laid forward for it. `wild` 0 to 1 is how far that is from going well. */
+  soar(t: number, wild: number): void {
+    const q = (f: number, i: number) => Math.sin(t * f + i * 2.3);
+    this.hips.position.set(0, 0.9, 0); this.hips.rotation.set(0, 0, 0);
+    this.legs.forEach((l, i) => { const s = i ? 1 : -1; l.top.rotation.set(-0.1 + 0.05 * q(5, i) + wild * (0.4 + 0.55 * q(15, i)), 0, s * (0.04 + 0.2 * wild)); l.low.rotation.set(-0.16 - 0.1 * i - wild * (0.5 + 0.4 * q(13, i + 1)), 0, 0); });
+    this.chest.rotation.set(0.16 - 0.1 * wild, 0, 0.1 * wild * q(9, 0));
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1, calm = i ? 2.75 : -0.12; a.top.rotation.set(calm * (1 - wild) + wild * (1.3 + 0.9 * q(17, i)), 0, s * (i ? -0.12 * (1 - wild) : 0.16) + s * wild * (0.9 + 0.5 * q(14, i + 2))); a.low.rotation.set(0.12 + 0.5 * wild, 0, 0); });
+    this.head.rotation.set(0.95 - 0.55 * wild, 0.25 * wild * q(7, 1), 0);
+    this.hands(0.3 * (1 - wild) + 0.1, 1.5 * (1 - wild) + 0.1);
+    this.legs.forEach((l) => l.foot.rotation.set(-0.7 * (1 - wild), 0, 0));
+  }
   /** On the way down with something that was supposed to go alone. */
   flail(t: number): void {
     this.squat(0.12, 0.3);
