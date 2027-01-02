@@ -251,6 +251,23 @@ export function jet(on: boolean, push: number): void {
   jetting.whine.frequency.setTargetAtTime(880 + push * 260, t, 0.15);
 }
 
+let thrusting: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode; deep: OscillatorNode } | null = null;
+/** The two nozzles of a jet pack. Call it all the time: `push` is how hard it burns, 0 is off. It comes and goes as fast as a thumb. */
+export function thrust(push: number): void {
+  if (!ctx || (!push && !thrusting)) return;
+  if (!thrusting || thrusting.ctx !== ctx) {
+    const level = ctx.createGain(), filter = ctx.createBiquadFilter(), src = ctx.createBufferSource(), deep = ctx.createOscillator(), low = ctx.createGain();
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0, v = 0; i < data.length; i++) { v = v * 0.8 + (Math.random() * 2 - 1) * 0.3; data[i] = v; }
+    src.buffer = buffer; src.loop = true; filter.type = 'lowpass'; filter.frequency.value = 900; level.gain.value = 0; low.gain.value = 0.22; deep.type = 'sawtooth'; deep.frequency.value = 62;
+    src.connect(filter).connect(level); deep.connect(low).connect(level); level.connect(out); src.start(); deep.start();
+    thrusting = { ctx, level, filter, deep };
+  }
+  const t = ctx.currentTime;
+  thrusting.level.gain.setTargetAtTime(push && !muted ? 0.1 + push * 0.14 : 0, t, push ? 0.02 : 0.06);
+  thrusting.filter.frequency.setTargetAtTime(500 + push * 1900, t, 0.06); thrusting.deep.frequency.setTargetAtTime(44 + push * 24, t, 0.1);
+}
+
 let hovering: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode; beat: OscillatorNode; whine: OscillatorNode; pan: GainNode } | null = null;
 
 /** The Pelican's two big engines: a deep roar with a throb in it. `push` is how hard they work, 0 to 1, `leaving` how many seconds ago it flew off, and `loud` how much of its usual volume it gets. */
@@ -1291,6 +1308,25 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'glow-snap': rush(5200, 500, 0, 0.35, 0.8); tone(1200, 110, 0, 0.3, 'square', 0.1); rush(700, 70, 0.22, 0.2, 0.9); return clang(210, 0.24, 0.2); // and down they go
     case 'glow-gulp': tone(420, 90, 0, 0.22, 'sine', 0.5); return tone(160, 260, 0.2, 0.14, 'sine', 0.35); // gulp
     case 'glow-spit': rush(900, 3800, 0, 0.25, 0.6); return tone(200, 760, 0, 0.2, 'triangle', 0.14);
+    case 'jet-go': rush(200, 5200, 0, 0.5, 0.5); return tone(70, 190, 0, 0.5, 'sawtooth', 0.14);
+    case 'jet-burn': return rush(1200, 3600, 0, 0.09, 0.16);
+    case 'jet-cough': [0, 0.07, 0.17].forEach((t, i) => rush(900 - i * 200, 160, t, 0.07, 0.42)); return tone(150, 60, 0, 0.24, 'square', 0.1);
+    case 'jet-crash': rush(3200, 80, 0, 0.5, 0.9); return [0, 0.06, 0.13, 0.22, 0.34, 0.5].forEach((t, i) => tone(330 - i * 30, 170 - i * 12, t, 0.06, 'square', 0.12)); // boards, everywhere
+    case 'jet-bump': clang(170, 0, 0.3); return rush(1600, 120, 0, 0.16, 0.5);
+    case 'jet-lost': case 'jet-dead': { // a bang, a spring, and then it arrives on the floor
+      rush(5200, 90, 0, 0.5, 0.9); clang(310, 0.02, 0.3); tone(240, 980, 0.1, 0.28, 'triangle', 0.14); clang(e === 'jet-lost' ? 420 : 300, 1.15, 0.2); clang(e === 'jet-lost' ? 510 : 340, 1.42, 0.12);
+      return e === 'jet-dead' ? tone(620, 48, 0.2, 1, 'sawtooth', 0.11) : undefined; }
+    case 'jet-hop': rush(500, 3000, 0, 0.12, 0.3); return tone(150 + (step % 4) * 14, 330 + (step % 4) * 30, 0, 0.16, 'triangle', 0.16);
+    case 'jet-dry': return tone(260, 120, 0, 0.1, 'square', 0.05);
+    case 'jet-land': tone(120, 62, 0, 0.11, 'sine', 0.42); return rush(700, 160, 0, 0.07, 0.3);
+    case 'jet-ready': return tone(880, 1175, 0, 0.06, 'triangle', 0.055);
+    case 'jet-splash': rush(2600, 260, 0, 0.35, 0.7); tone(190, 55, 0, 0.18, 'sine', 0.4); return [0.16, 0.25, 0.37].forEach((t, i) => tone(420 + i * 130, 760 + i * 130, t, 0.06, 'sine', 0.09));
+    case 'jet-out': return tone(300, 640, 0, 0.1, 'sine', 0.1);
+    case 'jet-done': return [523, 659, 784].forEach((f, i) => tone(f, f, 0.1 + i * 0.09, 0.26, 'triangle', 0.13));
+    case 'jet-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'jet-strike': return [0, 0.19].forEach((t, i) => rush(2400 + i * 500, 4200, t, 0.14, 0.24)); // a fat pen, twice
+    case 'jet-write': return [0, 0.14, 0.32, 0.43, 0.55, 0.66, 0.78, 0.9, 1.02].forEach((t, i) => rush(2200 + (i % 3) * 600, 3600 - (i % 2) * 900, t, 0.09, 0.15));
+    case 'jet-boxed': clang(130, 0, 0.32); rush(900, 120, 0, 0.14, 0.5); return tone(95, 52, 0, 0.16, 'sine', 0.4);
     case 'glow-done': return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.12 + i * 0.09, 0.3, 'triangle', 0.14));
     case 'glow-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'glow-in': rush(3000, 90, 0, 0.5, 1); tone(900, 55, 0, 0.5, 'sine', 0.5); clang(140, 0.05, 0.3); return [0.75, 0.84].forEach((t) => clang(230, t, 0.14)); // gulp, and it lies down again
@@ -1314,7 +1350,7 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'late-bot': clang(300, 0, 0.08); rush(900, 300, 0, 0.3, 0.2); return tone(330, 330, 0, 0.12, 'square', 0.05);
     case 'trays-done': return [392, 523, 659, 784].forEach((f, i) => tone(f, f, 0.25 + i * 0.09, 0.26, 'triangle', 0.14));
     case 'trays-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
-    case 'rockets-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'jet-away': case 'rockets-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
     case 'bell-down': clang(230, 0, 0.12); return [392, 349, 311].forEach((f, i) => tone(f, f * (i === 2 ? 0.94 : 1), 0.1 + i * 0.14, i === 2 ? 0.4 : 0.13, 'sawtooth', 0.045));
     case 'barrel-comes': return Array.from({ length: 12 }, (_, i) => i * 0.2).forEach((t, i) => { rush(240, 120, t, 0.2, 0.25 + i * 0.02); if (i % 3 === 0) tone(1500, 1750, t, 0.1, 'sine', 0.03); }); // small wheels, and one of them squeaks
     case 'barrel-here': clang(140, 0, 0.2); return rush(500, 100, 0, 0.12, 0.6);

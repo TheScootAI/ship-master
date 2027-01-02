@@ -170,6 +170,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.belt?.belt === 'maxigun') { const { gaps, junk, duds } = game.landed.belt; return say(by(pick.diver), gaps + duds > 12 ? 'short' : gaps + duds + junk.length ? 'thanks' : 'gungood'); }
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
         if (game.landed.scope) { const { dialed, distances } = game.landed.scope; return say(by(pick.diver), dialed === distances ? 'scoped' : dialed < 2 ? 'crooked' : 'thanks'); }
+        if (game.landed.jet) return say(by(pick.diver), 'hopped');
         if (game.landed.glow) return say(by(pick.diver), game.landed.glow.gulps * 2 < game.landed.glow.total ? 'thanks' : 'starlight');
         if (game.landed.trays) return say(by(pick.diver), pick.diver === 'UncleBob' ? 'milkgone' : 'thanks');
         if (game.landed.light) { const { aligned, rounds } = game.landed.light; return say(by(pick.diver), aligned === rounds ? (pick.pickedId === 'lasersentry' ? 'beamgood' : 'lasergood') : aligned < 2 ? 'laserbad' : 'thanks'); }
@@ -253,6 +254,13 @@ export function comment(e: GameEvent, game: Game): void {
     case 'floor-bang': return say('crew', 'crambang', Rank.Alert);
     case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
+    case 'jet-go': return say('crew', 'jetgo', Rank.Talk);
+    case 'jet-lost': return say('crew', 'jetlost', Rank.Alert);
+    case 'jet-dead': return say('crew', 'jetdead', Rank.Alert);
+    case 'jet-splash': return game.jet!.falls === 1 ? say('gary', 'wetpaint', Rank.Alert) : undefined; // after that he only looks
+    case 'jet-late': return say('crew', 'jetlate', Rank.Alert);
+    case 'jet-boxed': return say('crew', 'jetnew', Rank.Alert);
+    case 'jet-told': return say('ship', game.jet!.result.home ? 'jetgood' : 'jetbad');
     case 'glow-snap': return game.glow!.snaps < 3 ? say('crew', 'glowsnap', Rank.Alert, game.glow!.snaps - 1) : undefined; // after that they know
     case 'glow-gulp': return game.glow!.gulps < 3 ? say('crew', 'glowgulp', Rank.Talk, game.glow!.gulps - 1) : undefined;
     case 'glow-late': return say('crew', 'glowlate', Rank.Alert);
@@ -624,6 +632,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.wire) return say('ship', 'tesla', rank);
   if (game.fling) return; // the call only comes in once they have had their fun
   if (game.fold) return; // whoever the wall throws across the room talks first
+  if (game.jet) { say('ship', 'jumppack', rank); return say('crew', 'jetstart'); }
   if (game.glow) { say('ship', 'quasar', rank); say('crew', 'glowstart'); return say('gary', 'sun', Rank.Talk); }
   if (game.tray) { say('ship', 'rocketsentry', rank); return say('crew', 'traystart'); }
   if (game.spin) return say('ship', 'hmg', rank);
