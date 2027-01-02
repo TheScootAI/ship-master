@@ -35,6 +35,7 @@ export const PITCH: Record<string, string> = {
   rover: 'A drone with a laser that never needs ammo.',
   shield: 'A bubble that stops shots. It runs on somebody’s legs.',
   railgun: 'Two rails, a lot of current and a small piece of metal. Hold the trigger, but not for too long.',
+  deescalator: 'Six grenades with the death taken out. It solves arguments, with lightning.',
   commando: 'Four missiles in one box, each of them follows your laser. Then throw the box away. Sleeves are optional.',
   quasar: 'A very bright light in a tube. It never needs ammo, and it takes its time.',
   jumppack: 'Jumps over walls, bots and common sense. Not a jet pack. Not any more.',

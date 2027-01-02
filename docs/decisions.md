@@ -84,6 +84,11 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 - Our additions: the parts are marked IMPORTANT and ALSO IMPORTANT, the floor under the hops is Gary's fresh paint, and whoever falls in gets bluer each time. The Hover Pack is another game, and has to feel different: slow and steady, where this one is fast and short.
 - Jan 1, 2027, after it was live: "Record the lines". All 16 are final recordings since then.
 
+## De-Escalator
+
+- Jan 2, 2027: "For this one i feel like it has to take place in a room with peace signs and rainbows like a 1970s peace march. And they are taking the explosives (death) out and putting in stun (peace) in the grenades in a peaceful circle of sitting on pillows." So five of the crew sit on pillows around a low table under a peace sign and a rainbow, pull the red DEATH out of six grenades and push the blue PEACE in (`src/game/hush.ts`).
+- Our additions: it only works while the circle breathes out, each finished grenade lights one color of the rainbow, somebody is allergic to the daisies, the ship's guns go off in between, and at the end the grenades are tried on the whole circle.
+
 ## Commando
 
 - Jan 1, 2027: "This one is just pure silly. For the commando. Scene is in the gym. They have posters around of arnold. They are pumping up. So you just need to do simple up and down timing game with crew members doing curls and tricep pull downs trying to get their arms bigger and then they pose with the commando to duplicate this scene and general brasch comes in and yells asking where all the commando stratagems went?!?!", with a still from an 80s action film. The hero on the posters is the ship's own, drawn from our own model, because the repository and the game are public: nobody real, and nothing from the picture is in here. The pose, the launcher on the right shoulder, the paint on the face, the vest and the watch follow the picture. The weights that are all Commandos, the chin, the knees and the launcher behind the back are our additions.

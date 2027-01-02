@@ -376,11 +376,11 @@ export class Person {
     top.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(u.clone().cross(w), u.clone().negate(), w.clone().negate())); low.rotation.set(bend, 0, 0);
   }
 
-  /** Closes a hand around a pole at a spot in the world. `along` is the way the pole goes. After a pose and with the body in its place. 0 is the left one. `over` is where the back of the hand has to face, for a bar that is pushed or carried. */
-  clasp(i: number, at: T.Vector3, along: T.Vector3, out = 0.6, over?: T.Vector3): void {
+  /** Closes a hand around a pole at a spot in the world. `along` is the way the pole goes. After a pose and with the body in its place. 0 is the left one. `over` is where the back of the hand has to face, for a bar that is pushed or carried, and `fingers` which way they go over it, if that is not simply the way of the forearm. */
+  clasp(i: number, at: T.Vector3, along: T.Vector3, out = 0.6, over?: T.Vector3, fingers?: T.Vector3): void {
     const { top, low, wrist, f1, f2, thumb } = this.arms[i], s = i ? 1 : -1, from = top.parent!; from.updateWorldMatrix(true, false);
     const turn = from.getWorldQuaternion(new T.Quaternion()).invert(), pole = along.clone().normalize().applyQuaternion(turn), spot = from.worldToLocal(at.clone()).sub(top.position), fore = -wrist.position.y, knuckle = -f1.position.y;
-    const outer = new T.Vector3(s * out, -1, 0.25), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3(), goal = spot.clone(), back = over?.clone().applyQuaternion(turn);
+    const outer = new T.Vector3(s * out, -1, 0.25), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3(), goal = spot.clone(), back = over?.clone().applyQuaternion(turn), reach = fingers?.clone().applyQuaternion(turn);
     // The wrist goes beside the pole, and which side that is depends on how the forearm comes in. Three rounds settle it.
     for (let round = 0; round < 3; round++) {
       const far = Math.min(ARM + fore - 0.004, Math.max(0.12, goal.length())), d = goal.clone().normalize(), off = Math.acos((ARM * ARM + far * far - fore * fore) / (2 * ARM * far)), bend = Math.PI - Math.acos((ARM * ARM + fore * fore - far * far) / (2 * ARM * fore));
@@ -389,7 +389,7 @@ export class Person {
       const arm = top.quaternion.clone().multiply(low.quaternion), ahead = new T.Vector3(0, -1, 0).applyQuaternion(arm);
       z.copy(pole); if (z.dot(new T.Vector3(0, 0, 1).applyQuaternion(arm)) < 0) z.negate();
       y.copy(ahead).addScaledVector(pole, -ahead.dot(pole)).normalize().negate(); x.crossVectors(y, z);
-      if (back) { x.copy(back).addScaledVector(pole, -back.dot(pole)).normalize().multiplyScalar(s); z.copy(pole); y.crossVectors(z, x); if (y.dot(ahead) > 0) { z.negate(); y.negate(); } }
+      if (back) { x.copy(back).addScaledVector(pole, -back.dot(pole)).normalize().multiplyScalar(s); z.copy(pole); y.crossVectors(z, x); if (y.dot(reach ?? ahead) > 0) { z.negate(); y.negate(); } }
       goal.copy(spot).addScaledVector(y, knuckle + 0.012).addScaledVector(x, s * 0.03);
       wrist.quaternion.copy(arm.invert()).multiply(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)));
     }
@@ -434,6 +434,21 @@ export class Person {
     this.head.rotation.set(-0.16 + 0.12 * breath, 0.12, 0.3 + twitch * 0.2 * Math.sin(t * 31));
     this.hands(0.5, 0.5, 0.8);
   }
+  /** Cross-legged on a pillow that is `high`. `air` 0 to 1 is how full the chest is, and `sway` how far over to one side they are. The hands lie on the knees. */
+  lotus(high: number, air: number, sway: number): void {
+    this.hips.position.set(0, high + 0.13 + 0.01 * air, 0); this.hips.rotation.set(0, 0, 0);
+    const X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3();
+    this.legs.forEach((l, i) => { // down the thigh, out to the side and ahead, and down the shin, back across
+      const s = i ? 1 : -1, d = new T.Vector3(s * 0.66, -0.2, -0.72).normalize(), e = new T.Vector3(-s * 0.95, 0.03 - 0.05 * i, i ? -0.3 : 0.06).normalize(), c = d.dot(e);
+      Y.copy(d).negate(); Z.copy(e).addScaledVector(d, -c).normalize(); X.crossVectors(Y, Z);
+      l.top.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, Z)); l.low.rotation.set(-Math.acos(c), 0, 0); l.foot.rotation.set(-0.45, 0, 0);
+    });
+    this.chest.rotation.set(-0.1 + 0.13 * air, 0, -sway); this.head.rotation.set(0.03 + 0.06 * air, 0, sway * 0.55);
+    this.body.updateMatrixWorld(true);
+    for (const i of [0, 1]) { const s = i ? 1 : -1; this.touch(i, this.body.localToWorld(new T.Vector3(s * 0.33, high + 0.15, -0.27)), 0.9); this.relax(i); }
+  }
+  /** Current goes through them, or it has: a shake on top of any pose. */
+  twitch(t: number, k: number): void { const q = (f: number) => k * 0.09 * Math.sin(t * f); this.chest.rotation.x += q(71); this.chest.rotation.z += q(89); this.head.rotation.x += q(101) * 1.6; this.head.rotation.z += q(61) * 1.6; for (const a of this.arms) { a.low.rotation.x += q(83) * 2; a.top.rotateZ(q(97) * 1.5); } }
   /** On a deck chair, half lying, with the feet toward whatever shines. The seat is 0.42 over the feet of `body`. `up` 0 to 1 is sitting up. */
   lounge(t: number, up = 0): void {
     const breath = Math.sin(t * 1.5), back = 0.78 - 0.6 * up;

@@ -12,7 +12,7 @@ const go = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 60; i++
 /** Answers with this stratagem, and its mini-game is over at once: this is about what is called for. */
 function call(g: Game, id: string): void {
   send(g, id);
-  Object.assign(g, { run: null, load: null, cart: null, drill: null, rearm: null, wire: null, mines: null, clone: null, pack: null, pedal: null, stink: null, race: null, confetti: null, stash: null, flyby: null, core: null, fluid: null, dodge: null, spin: null, fold: null, fling: null, sheet: null, cram: null, parry: null, wash: null, sew: null, spear: null, pump: null, cigar: null, bell: null, tray: null, glow: null, jet: null, latch: null, curl: null, feed: null, seek: null, zero: null, prism: null, stow: null, waiting: null, unpaid: null, errorLeft: 0 });
+  Object.assign(g, { run: null, load: null, cart: null, drill: null, rearm: null, wire: null, mines: null, clone: null, pack: null, pedal: null, stink: null, race: null, confetti: null, stash: null, flyby: null, core: null, fluid: null, dodge: null, spin: null, fold: null, fling: null, sheet: null, cram: null, parry: null, wash: null, sew: null, spear: null, pump: null, cigar: null, bell: null, tray: null, glow: null, jet: null, latch: null, hush: null, curl: null, feed: null, seek: null, zero: null, prism: null, stow: null, waiting: null, unpaid: null, errorLeft: 0 });
 }
 const asking = (id: string) => { const g = endless('standard', 3); g.active.stratagemId = id; return g; };
 
@@ -116,7 +116,7 @@ describe('who gets it', () => {
     expect(asked(['gatling', 'eat']).rearm).toBeUndefined();
   });
   it('sits out one round in every few', () => {
-    const g = endless('standard', 1); let n = 0; const calls = 45 * REARM_SKIPS * 4;
+    const g = endless('standard', 1); let n = 0; const calls = STRATAGEMS.length * REARM_SKIPS * 4; // twelve rounds, however many there are on the ship
     for (let i = 0; i < calls; i++) { if (g.active.stratagemId === 'rearm') n++; call(g, g.active.stratagemId); }
     expect(n).toBeGreaterThanOrEqual(6); expect(n).toBeLessThanOrEqual(9);
   });

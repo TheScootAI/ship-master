@@ -1303,6 +1303,26 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'bell-hit': rush(900, 70, 0, 0.16, 1); tone(120, 44, 0, 0.18, 'sine', 0.5); clang(190, 0.01, 0.12); return tone(260, 260 + step * 95, 0.05, 0.25 + 0.05 * step, 'sine', 0.13); // and up goes the puck, with a whistle
     case 'bell-foot': rush(700, 90, 0, 0.12, 0.8); tone(100, 50, 0, 0.14, 'sine', 0.45); return tone(520, 1250, 0.12, 0.28, 'sawtooth', 0.07);
     case 'bell-top': return step > 9 ? [0, 0.16, 0.32].forEach((t) => tone(1240, 1235, t, 0.05, 'triangle', 0.05)) : tone(420, 300, 0, 0.18, 'triangle', 0.08); // so close, and not a sound from the bell
+    // The circle: a breath, and with every breath out somebody strums the next chord of a song that never ends.
+    case 'hush-pass': rush(900, 1500, 0, 0.12, 0.1); return tone(330, 330, 0.3, 0.16, 'sine', 0.05);
+    case 'hush-grab': return tone(260, 240, 0, 0.05, 'triangle', 0.07);
+    case 'hush-breathe-in': return rush(900, 2600, 0, 0.75, 0.085);
+    case 'hush-breathe-out': { const chord = [[196, 247, 294, 392], [165, 196, 247, 330], [131, 196, 262, 330], [147, 220, 294, 370]][Math.floor(step / 21) % 4]; rush(1700, 420, 0, 1.3, 0.11); return chord.forEach((f, i) => { tone(f, f, 0.03 + i * 0.045, 1.1, 'triangle', 0.075); tone(f * 2, f * 2, 0.03 + i * 0.045, 0.35, 'sine', 0.03); }); }
+    case 'hush-upset': return [0, 0.09, 0.18].forEach((t) => tone(1250, 1250, t, 0.045, 'square', 0.09));
+    case 'hush-out': tone(300, 780, 0, 0.09, 'sine', 0.24); rush(3200, 900, 0, 0.1, 0.3); clang(240, 0.34, 0.2); return tone(120, 70, 0.34, 0.12, 'square', 0.08); // pop, and it is in the bin
+    case 'hush-in': { const f = 392 * 2 ** ([0, 2, 4, 5, 7, 9, 12][Math.min(6, step)] / 12); tone(180, 120, 0, 0.07, 'square', 0.12); return [1, 1.26, 1.5, 2].forEach((k, i) => tone(f * k, f * k, 0.05 + i * 0.07, 0.5, 'sine', 0.1)); }
+    case 'hush-half': case 'hush-last': return;
+    case 'hush-bang': rush(5200, 90, 0, 0.7, 0.95); tone(170, 30, 0, 0.42, 'square', 0.3); return tone(2900, 2900, 0.35, 1, 'sine', 0.035); // and the ringing after it
+    case 'hush-zap': for (let i = 0; i < 9; i++) { tone(90 + (i % 3) * 70, 60, i * 0.085, 0.05, 'sawtooth', 0.14); rush(7200, 3000, i * 0.085, 0.045, 0.35); } return;
+    case 'hush-tickle': tone(300, 430, 0, 0.22, 'triangle', 0.14); return tone(360, 560, 0.34, 0.26, 'triangle', 0.17); // ah, ah
+    case 'hush-sneeze': rush(7000, 900, 0, 0.28, 0.85); return tone(480, 130, 0, 0.18, 'sawtooth', 0.15);
+    case 'hush-alarm': return [0, 0.3].forEach((t) => { tone(587, 587, t, 0.12, 'square', 0.07); tone(440, 440, t + 0.14, 0.12, 'square', 0.07); });
+    case 'hush-guns': for (const t of [0, 0.16, 0.32]) { tone(88, 30, t, 0.3, 'square', 0.3); rush(700, 70, t, 0.34, 0.75); } return;
+    case 'hush-done': return [392, 494, 587, 784].forEach((f, i) => tone(f, f, 0.1 + i * 0.11, 0.9, 'triangle', 0.11));
+    case 'hush-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'hush-stun': if (!step) { rush(5200, 70, 0, 0.9, 1); return tone(170, 28, 0, 0.5, 'square', 0.32); }
+      for (let i = 0; i < 12; i++) { tone(70 + (i % 4) * 55, 45, i * 0.08, 0.06, 'sawtooth', 0.17); rush(8000, 2500, i * 0.08, 0.05, 0.5); } return [0, 0.12, 0.26, 0.45].forEach((t) => tone(95, 45, 1 + t, 0.14, 'sine', 0.3)); // and they fall over, one by one
+    case 'hush-told': return tone(262, 262, 0, 1.4, 'sine', 0.07);
     // Every catch is one note up, so that the rails sound like they get tighter.
     // A training montage: every good rep is one chord further up, and a good turn at the bottom adds the melody.
     case 'curl-push': rush(700, 1900, 0, 0.13, 0.14); return tone(88, 110, 0, 0.16, 'triangle', 0.1);

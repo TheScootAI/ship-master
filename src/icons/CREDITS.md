@@ -66,6 +66,8 @@ The guns of the E/MG-101, the E/GL-21 and the E/AT-12 (`src/scene/emplacement.ts
 
 `jump-pack.svg` is the wiki's icon of the [LIFT-850 Jump Pack](https://helldivers.wiki.gg/wiki/LIFT-850_Jump_Pack), traced by Dogo314. The pack (`src/scene/jumppack.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. The parts that fall off, the hangar and the paint are our own idea.
 
+`de-escalator.svg` is the wiki's icon of the [GL-52 De-Escalator](https://helldivers.wiki.gg/wiki/GL-52_De-Escalator), traced by Dogo314. The launcher and its grenades (`src/scene/deescalator.ts`) are our own models, shaped after the render there. Its design is by Arrowhead Game Studios. The room, the circle and the signs are our own.
+
 `railgun.svg` is the wiki's icon of the [RS-422 Railgun](https://helldivers.wiki.gg/wiki/RS-422_Railgun), traced by Dogo314. The gun (`src/scene/railgun.ts`) is our own model, shaped after the render there. Its design is by Arrowhead Game Studios. The springs, the press, the book and the two of the crew are our own.
 
 `commando.svg` is the wiki's icon of the [MLS-4X Commando](https://helldivers.wiki.gg/wiki/MLS-4X_Commando), traced by Dogo314. The launcher (`src/scene/commando.ts`) is our own model, shaped after the render there. Its design is by Arrowhead Game Studios. The gym, the posters and the arms are our own.
