@@ -29,6 +29,7 @@ import { kindled } from './cigar';
 import { pumped } from './pump';
 import { belled } from './bell';
 import { parried } from './parry';
+import { washed } from './wash';
 import { ducked } from './dodge';
 import { ferried } from './ferry';
 import { filled } from './feed';
@@ -79,6 +80,7 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastPump) return pumped(g.lastPump);
   if (g.lastTray) return loaded(g.lastTray);
   if (g.lastBell) return belled(g.lastBell);
+  if (g.lastWash) return washed(g.lastWash);
   if (g.lastParry) return parried(g.lastParry);
   if (g.lastDodge) return ducked(g.lastDodge);
   if (g.lastFeed) return filled(g.lastFeed);

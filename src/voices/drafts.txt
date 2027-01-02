@@ -1,5 +1,17 @@
+almo-hovered-0
 almo-loot-0
+axeboy-hovered-0
+ballgame-hovered-0
 ballgame-loot-0
+crew-washeagle-0
+crew-washfall-0
+crew-washfall-1
+crew-washloose-0
+crew-washnose-0
+crew-washstart-0
+crew-washyell-0
+fibi-hovered-0
+firo-hovered-0
 frank-howmany-0
 frank-howmany-1
 frank-ohright-0
@@ -17,3 +29,7 @@ frank-twostops-2
 seaf-jump-0
 seaf-jump-1
 seaf-jump-2
+ship-hoverpack-0
+ship-washbad-0
+ship-washgood-0
+unclebob-hovered-0

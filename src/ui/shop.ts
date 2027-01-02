@@ -58,6 +58,7 @@ export const PITCH: Record<string, string> = {
   speargun: 'Spears that let out a cloud of gas where they hit. The gas has to come from somewhere.',
   beltlauncher: 'A backpack full of grenades and nothing to slow it down. Almo sleeps next to it.',
   warppack: 'Jump through walls with dark fluid on your back. Do not shake.',
+  hoverpack: 'Six seconds in the air, with a good view. It also does windows.',
   emsmortar: 'Like the Mortar, but its shells freeze the bots.',
   flamesentry: 'Burns whatever comes close. First it has to learn what not to burn.',
   autocannonsentry: 'One long barrel against heavy armor. Stand well back. No, further than that.',
