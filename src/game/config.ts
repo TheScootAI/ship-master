@@ -575,6 +575,17 @@ export const TRAY: Record<DifficultyId, { seconds: number; bots: number; turn: n
 };
 
 /**
+ * Getting the light into a Quasar Cannon: seconds until the pod leaves (Recruit has no clock), how many rings it takes, and after how many
+ * seconds without a new one the light shakes one off. Then, for each third of the rings: how fast the light wanders, the seconds between its
+ * tongues, how many come at once, and how fast they go around. And how long a tongue is seen coming, and how long it is out.
+ */
+export const GLOW: Record<DifficultyId, { seconds: number; rings: number; holds: number; speed: number[]; every: number[]; tongues: number[]; sweep: number[]; warn: number; lasts: number }> = {
+  recruit: { seconds: Infinity, rings: 9, holds: Infinity, speed: [0.1, 0.18, 0.28], every: [3.4, 3.2, 3], tongues: [1, 1, 2], sweep: [0, 0, 0], warn: 0.9, lasts: 0.7 },
+  standard: { seconds: 34, rings: 12, holds: 7, speed: [0.16, 0.32, 0.48], every: [2.4, 2.1, 1.9], tongues: [1, 2, 2], sweep: [0, 0, 0.6], warn: 0.65, lasts: 0.8 },
+  veteran: { seconds: 30, rings: 12, holds: 5, speed: [0.22, 0.42, 0.6], every: [2.1, 1.9, 1.75], tongues: [2, 2, 3], sweep: [0, 0.6, 0.9], warn: 0.5, lasts: 0.85 },
+};
+
+/**
  * Folding a Grenadier Battlement: seconds until the pod leaves (Recruit has no clock), how long a wing stays quiet after
  * a push (from, to), how long it shakes before it springs open and how many panels that costs, how many times longer it
  * stays quiet when it was caught at the very last moment, how many seconds sooner a wing shakes for each panel that
@@ -795,7 +806,7 @@ export const MISSION = { calls: 5, push: 0.25, least: 0.3, poor: 0.2, unseen: 0.
 export const GEAR: Record<string, readonly [push: number, reach: number]> = {
   hellbomb: [1.4, 10], barrage380: [1.3, 9], laser: [1.3, 10], bomb500: [1.3, 10], railcannon: [1.2, 10], napalm: [1.2, 10], rocketpods: [1.1, 9], bastion: [1.35, 10], maelstrom: [1.35, 10],
   mech: [1.25, 10], emancipator: [1.25, 10], lumberer: [1.25, 10], breakthrough: [1.25, 10], barrage120: [1.15, 7], antitank: [1.1, 9], incinerator: [1.05, 10], frv: [1, 10], supplyfrv: [1, 10],
-  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], antimateriel: [1.05, 7], lasercannon: [1.05, 8], lasersentry: [1.05, 9], rocketsentry: [1.1, 10], flamesentry: [1.05, 7], apex: [1.1, 9], cremator: [1.1, 8], breachinghammer: [1.05, 8], ballistic: [1, 6], directional: [1, 7], autocannonsentry: [1.1, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8], spear: [1.15, 9], wasp: [1.1, 9], trueflag: [0.95, 8], speargun: [1.05, 7], stalwart: [1, 4], heavygun: [1.05, 8],
+  airburst: [1.05, 6], airstrike: [1, 6], cluster: [1, 5], ems: [0.9, 7], tesla: [1.05, 8], shield: [1, 8], mortar: [1.05, 7], emsmortar: [0.9, 9], gasmortar: [1, 9], hmg: [1.05, 8], battlement: [1, 8], warppack: [1.05, 9], airburstlauncher: [1.05, 8], antimateriel: [1.05, 7], lasercannon: [1.05, 8], lasersentry: [1.05, 9], rocketsentry: [1.1, 10], quasar: [1.15, 10], flamesentry: [1.05, 7], apex: [1.1, 9], cremator: [1.1, 8], breachinghammer: [1.05, 8], ballistic: [1, 6], directional: [1, 7], autocannonsentry: [1.1, 8], sterilizer: [1, 6], beltlauncher: [1.1, 9], maxigun: [1.05, 8], spear: [1.15, 9], wasp: [1.1, 9], trueflag: [0.95, 8], speargun: [1.05, 7], stalwart: [1, 4], heavygun: [1.05, 8],
   rover: [1, 7], guarddog: [1, 7], hotdog: [1, 6], k9: [1, 7], dogbreath: [1, 6], eat: [1, 5], tankmines: [1.05, 8], incendiary: [1, 6], gasmines: [1, 9], hoverpack: [0.95, 8],
   resupply: [0.9, 10], reinforce: [0.9, 10], rearm: [0.9, 10], orbitalsmoke: [0.85, 6], smoke: [0.85, 6], supplypack: [0.9, 7], portablehellbomb: [1.1, 9], confetti: [0.8, 3], flyby: [0.8, 3],
 };

@@ -415,6 +415,16 @@ export class Person {
     this.head.rotation.set(-0.16 + 0.12 * breath, 0.12, 0.3 + twitch * 0.2 * Math.sin(t * 31));
     this.hands(0.5, 0.5, 0.8);
   }
+  /** On a deck chair, half lying, with the feet toward whatever shines. The seat is 0.42 over the feet of `body`. `up` 0 to 1 is sitting up. */
+  lounge(t: number, up = 0): void {
+    const breath = Math.sin(t * 1.5), back = 0.78 - 0.6 * up;
+    this.hips.position.set(0, 0.5, 0); this.hips.rotation.set(back * 0.75, 0, 0);
+    this.legs.forEach((l, i) => { const s = i ? 1 : -1; l.top.rotation.set(1.62 - back * 0.75 - 0.04 * i, 0, s * 0.1); l.low.rotation.set(-0.2 - 0.1 * (1 - i), 0, 0); });
+    this.chest.rotation.set(back * 0.25 + 0.02 * breath, 0, 0);
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1; a.top.rotation.set(0.25, 0, s * 0.3); a.low.rotation.set(0.9, 0, -s * 0.5); });
+    this.head.rotation.set(-back * 0.72 + 0.02 * breath, 0, 0);
+    this.hands(0.5); this.feet(0);
+  }
   /** Beside himself. Both hands wring in front of the chest, and he bounces. `lean` 0 to 1 is over the desk, `turn` which way he looks. */
   fidget(t: number, lean: number, turn: number, joy: number): void {
     const hop = Math.abs(Math.sin(t * 7)) * joy;
@@ -631,6 +641,8 @@ export class Face {
     m.onBeforeRender = () => { const t = (performance.now() / 1000 + beat) % beat; m.morphTargetInfluences![3] = Math.max(this.shut - this.lifted * (1 - this.shut), t < 0.16 ? Math.sin((t / 0.16) * Math.PI) : 0); };
     this.group.addEventListener('added', () => { const who = owners.get(this.group.parent!); if (who) { this.group.add(m); who.become(m); } });
   }
+  /** Another color of skin, for somebody who has been in the sun. */
+  tan(from: T.Color, to: T.Color, k: number): void { (this.mesh.userData.skin as T.Color).copy(from).lerp(to, k); }
   /** Where the eyes point, in radians: to the side and up. */
   look(x: number, y: number, lifted = 0): this { this.lifted = lifted; (this.mesh.userData.gaze as T.Vector2).set(x, y); return this; }
   /** `open` is the mouth, `worry` -1 (determined) to 1 (alarmed), `shut` the eyes. */

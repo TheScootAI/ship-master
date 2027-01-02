@@ -34,6 +34,7 @@ export const PITCH: Record<string, string> = {
   guarddog: 'A drone with a rifle that watches your back.',
   rover: 'A drone with a laser that never needs ammo.',
   shield: 'A bubble that stops shots. It runs on somebody’s legs.',
+  quasar: 'A very bright light in a tube. It never needs ammo, and it takes its time.',
   rocketsentry: 'Two trays of rockets, and it reloads itself. Never stand behind it.',
   hmg: 'A heavy gun with a seat. Break it in before it goes.',
   tankmines: 'Too heavy for troopers to set off. Tanks do it just fine.',
