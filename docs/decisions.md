@@ -103,7 +103,7 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 
 ## Ballistic Shield and Directional Shield
 
-- January 1, 2027: "For the directional shield and ballistic shield you could have a guy with the shield in the center of some sentries and he has to point at the sentry that is about to shoot to test the shield against each type of sentry. The final sentry is the rocket one though and that just blows him away and they back the shield and send it down". Read as "pack the shield".
+- January 1, 2027: "For the directional shield and ballistic shield you could have a guy with the shield in the center of some sentries and he has to point at the sentry that is about to shoot to test the shield against each type of sentry. The final sentry is the rocket one though and that just blows him away and they back the shield and send it down". Read as "pack the shield". After trying it: "These work record the lines": all 19 are final recordings, so keep their words.
 
 ## One True Flag
 
