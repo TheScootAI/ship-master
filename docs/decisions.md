@@ -84,6 +84,7 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 ## Railgun
 
 - Jan 1, 2027: "Railgun.  What if you need to like pull the rails back to lock them into place on their “springs”?  I don’t even know how a railgun works. :)." So two rails go down onto two big springs, catch by catch (`src/game/latch.ts`), and a crew member says that line himself. The catches that move, the rail that hits his forehead, the book that only says "magnets" and the test shot are our additions.
+- Jan 1, 2027, after the first version: "His hands are weird and not on the handles". So he holds both handles, fingers over the front, and goes down with them. A hand only leaves its handle when its rail gets away, and both do at the shot.
 
 ## Rocket Sentry
 
