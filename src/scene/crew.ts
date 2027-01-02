@@ -428,6 +428,21 @@ export class Person {
     this.head.rotation.set(-0.16 + 0.12 * breath, 0.12, 0.3 + twitch * 0.2 * Math.sin(t * 31));
     this.hands(0.5, 0.5, 0.8);
   }
+  /** Cross-legged on a pillow that is `high`. `air` 0 to 1 is how full the chest is, and `sway` how far over to one side they are. The hands lie on the knees. */
+  lotus(high: number, air: number, sway: number): void {
+    this.hips.position.set(0, high + 0.13 + 0.01 * air, 0); this.hips.rotation.set(0, 0, 0);
+    const X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3();
+    this.legs.forEach((l, i) => { // down the thigh, out to the side and ahead, and down the shin, back across
+      const s = i ? 1 : -1, d = new T.Vector3(s * 0.66, -0.2, -0.72).normalize(), e = new T.Vector3(-s * 0.95, 0.03 - 0.05 * i, i ? -0.3 : 0.06).normalize(), c = d.dot(e);
+      Y.copy(d).negate(); Z.copy(e).addScaledVector(d, -c).normalize(); X.crossVectors(Y, Z);
+      l.top.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, Z)); l.low.rotation.set(-Math.acos(c), 0, 0); l.foot.rotation.set(-0.45, 0, 0);
+    });
+    this.chest.rotation.set(-0.1 + 0.13 * air, 0, -sway); this.head.rotation.set(0.03 + 0.06 * air, 0, sway * 0.55);
+    this.body.updateMatrixWorld(true);
+    for (const i of [0, 1]) { const s = i ? 1 : -1; this.touch(i, this.body.localToWorld(new T.Vector3(s * 0.33, high + 0.15, -0.27)), 0.9); this.relax(i); }
+  }
+  /** Current goes through them, or it has: a shake on top of any pose. */
+  twitch(t: number, k: number): void { const q = (f: number) => k * 0.09 * Math.sin(t * f); this.chest.rotation.x += q(71); this.chest.rotation.z += q(89); this.head.rotation.x += q(101) * 1.6; this.head.rotation.z += q(61) * 1.6; for (const a of this.arms) { a.low.rotation.x += q(83) * 2; a.top.rotateZ(q(97) * 1.5); } }
   /** On a deck chair, half lying, with the feet toward whatever shines. The seat is 0.42 over the feet of `body`. `up` 0 to 1 is sitting up. */
   lounge(t: number, up = 0): void {
     const breath = Math.sin(t * 1.5), back = 0.78 - 0.6 * up;

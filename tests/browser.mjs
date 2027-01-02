@@ -24,7 +24,7 @@ const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 's
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['spear', 'wasp', 'rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'lasercannon', 'lasersentry', 'rocketsentry', 'quasar', 'jumppack', 'railgun', 'antimateriel', 'apex', 'trueflag', 'cremator', 'flamesentry', 'breachinghammer', 'ballistic', 'directional', 'hoverpack', 'autocannonsentry', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['spear', 'wasp', 'rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'lasercannon', 'lasersentry', 'rocketsentry', 'quasar', 'jumppack', 'railgun', 'deescalator', 'antimateriel', 'apex', 'trueflag', 'cremator', 'flamesentry', 'breachinghammer', 'ballistic', 'directional', 'hoverpack', 'autocannonsentry', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -391,7 +391,12 @@ async function faceAll(page) {
   await page.evaluate(`window.faceOne = ${faceOne}`);
   await page.evaluate(() => { const { parry: p } = window.shields, step = p.step.bind(p); p.step = () => Array.from({ length: 8 }, () => { window.faceOne(p); return p.over ? [] : step(); }).flat(); });
 }
-async function finish(page, job) { if (job === 'railgun') await pullAll(page); if (job === 'quasar') await holdAll(page); if (job === 'jumppack') await flyAll(page); if (job === 'rocketsentry') await feedAll(page); if (job === 'ballistic' || job === 'directional') await faceAll(page); if (job === 'lasercannon' || job === 'lasersentry') await alignAll(page); if (job === 'breachinghammer') await ringAll(page); if (job === 'autocannonsentry') await duckAll(page); if (job === 'spear' || job === 'wasp') await teachAll(page); if (job === 'antimateriel' || job === 'apex') await dialIn(page); if (job === 'machinegun' || job === 'stalwart' || job === 'heavygun') await foldBelts(page); if (job === 'cremator') await pumpAll(page); if (job === 'flamesentry') await lightAll(page); if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'trueflag') await sewAll(page); if (job === 'speargun') await dipAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas' || job === 'sterilizer') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+/** Breathes along with the circle. */
+async function calmAll(page) {
+  await page.waitForFunction(() => window.circle?.hush);
+  await page.evaluate(() => { const { hush: r } = window.circle, step = r.step.bind(r); r.step = () => Array.from({ length: 8 }, () => { r.push = r.out ? r.way : 0; return r.over ? [] : step(); }).flat(); });
+}
+async function finish(page, job) { if (job === 'deescalator') await calmAll(page); if (job === 'railgun') await pullAll(page); if (job === 'quasar') await holdAll(page); if (job === 'jumppack') await flyAll(page); if (job === 'rocketsentry') await feedAll(page); if (job === 'ballistic' || job === 'directional') await faceAll(page); if (job === 'lasercannon' || job === 'lasersentry') await alignAll(page); if (job === 'breachinghammer') await ringAll(page); if (job === 'autocannonsentry') await duckAll(page); if (job === 'spear' || job === 'wasp') await teachAll(page); if (job === 'antimateriel' || job === 'apex') await dialIn(page); if (job === 'machinegun' || job === 'stalwart' || job === 'heavygun') await foldBelts(page); if (job === 'cremator') await pumpAll(page); if (job === 'flamesentry') await lightAll(page); if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'trueflag') await sewAll(page); if (job === 'speargun') await dipAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas' || job === 'sterilizer') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -2584,6 +2589,51 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('latch') && (!
   assert.deepEqual(page.errors, []); await shot('sheet');
   const heard = await page.heard(/lock the rails/, /Right on the forehead/, /Test shot complete/); if (process.env.HEARD) console.log(heard.join('\n'));
   console.log(`ok  latch ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
+// 3m2e. The De-Escalator: a real thumb pulls the death out while they breathe out, once while they breathe in, pushes peace down, and then the rest.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('hush') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}hush-${w}x${h}`;
+  await page.play('deescalator'); await page.listen();
+  // The test hands out the time, as with the bicycle. tests/hush.test.ts covers the clock.
+  await page.waitForFunction(() => window.circle?.hush, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const { hush } = window.circle, step = hush.step.bind(hush);
+    let ticks = 0, until = null;
+    const when = { up: (r) => r.open && r.way && r.out && r.time > 2, inhale: (r) => r.open && r.way && !r.out, exhale: (r) => r.open && r.way && r.out, swap: (r) => r.stage === 'swap', shock: (r) => r.stage === 'shock', pulled: (r) => r.stage === 'swap' || (r.way && !r.out), pushed: (r) => r.stage === 'rest' || (r.way && !r.out), rest: (r) => r.stage === 'rest', stun: (r) => r.since > 3.3, told: (r) => r.ended, gone: (r) => r.over };
+    hush.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 40 && !until?.(hush); n++, ticks--) { if (window.bot) hush.push = hush.out ? hush.way : 0; seen.push(...step()); } if (until?.(hush)) ticks = 0; return seen; };
+    window.give = (n) => { until = null; ticks = n; }; window.go = (what) => { until = when[what]; ticks = 1e9; }; window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const settled = async () => { await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await settled(); }, give = async (n) => { await page.evaluate((a) => window.give(a), n); await settled(); };
+  const state = () => page.evaluate(() => { const { hush: r, room } = window.circle; return { moved: r.moved, way: r.way, out: r.out, stage: r.stage, upset: r.upset, upsets: r.upsets, peace: r.peace, held: r.held, hint: document.querySelector('.hushing .advice').textContent, spot: room.spot }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` }), drag = async (y) => { await page.touch('touchStart', [[w * 0.7, h * 0.6]]); await page.touch('touchMove', [[w * 0.7, h * 0.6 - y]]); };
+  await go('up');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.hushing')).opacity === '1', null, { timeout: 60000 });
+  let s = await state(); assert.match(s.hint, /Breathe out: pull up/);
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.hushing ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { hush: r, room } = window.circle, { x, y } = room.spot;
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', Math.abs(x - innerWidth / 2) > 30 && 'the grenade is not in the middle', (y < top.bottom + 120 || y > low.top - 60) && 'the grenade is hidden', document.documentElement.scrollWidth > innerWidth && 'scrolls sideways',
+      [...document.querySelectorAll('.hushing .gauge')].some((e) => e.scrollWidth > e.clientWidth + 1) && 'words do not fit', (getComputedStyle(document.querySelector('.bench.hushing .clock')).display === 'none') === r.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []); await shot('start');
+  // The wrong way does nothing. The right way does, until they breathe in, and then it goes off.
+  await drag(-60); await give(8); assert.equal((await state()).moved, s.moved, 'down is not up'); await page.touch('touchEnd', []);
+  await drag(60); await give(15); assert.ok((await state()).moved > s.moved, 'a thumb pulls it up'); await shot('pull');
+  await go('inhale'); await give(20); s = await state(); assert.match(s.hint, /Let go!/); assert.ok(s.upset > 0); await shot('letgo'); await go('shock'); s = await state(); assert.equal(s.upsets, 1); assert.match(s.hint, /while they breathed in/); await give(8); await shot('bang'); await page.touch('touchEnd', []);
+  // Breathing along, with the thumb up in between: all the way out, and all the way in.
+  for (const [end, way] of [['swap', 60], ['rest', -60]]) for (let i = 0; (await state()).stage !== end; i++) { assert.ok(i < 12, `never got to ${end}`); await go('exhale'); await drag(way); await go(way > 0 ? 'pulled' : 'pushed'); await page.touch('touchEnd', []); if (way < 0 && !i) await shot('push'); }
+  s = await state(); assert.equal(s.peace, 1); assert.equal(s.upsets, 1, 'nobody was upset again');
+  // The arrow keys do the same.
+  await go('exhale'); s = await state(); await page.keyboard.down('ArrowUp'); await give(15); assert.ok((await state()).moved > s.moved, 'the up arrow pulls'); await page.keyboard.up('ArrowUp'); await give(2);
+  await page.evaluate(() => { window.bot = true; }); await go('stun'); await shot('stun'); await go('told'); await page.waitForSelector('.hushing .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.hushing .verdict').innerText(); assert.match(verdict, /upset once/);
+  await page.evaluate(() => window.go('gone')); await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText(); assert.match(said, /6 of 6 at peace, and the circle was upset once/);
+  assert.deepEqual(page.errors, []); await shot('sheet');
+  const heard = await page.heard(/breathe together/, /do they work/); if (process.env.HEARD) console.log(heard.join('\n'));
+  console.log(`ok  hush ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3m2c. The Quasar Cannon: a real thumb pulls the light down, lets go, holds on for too long once, and then the rest.

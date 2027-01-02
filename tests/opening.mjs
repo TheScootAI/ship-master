@@ -3,7 +3,7 @@
 // `cost` is what one finished frame of a few places costs. RATIO=1 draws coarser pictures, which is quicker here.
 // PROFILE=file.cpuprofile keeps a profile.
 import { chromium } from 'playwright-core';
-const ALL = 'bay,range,hall,workshop,silo,vat,packing,gym,den,race,office,stash,airshow,armory,lab,gallery,yard,rotunda,rocketyard,brightroom,testdeck,springshop,well,magazine,pen,pumproom,study,midway,ring,washbay,depot,gunbench,proving,canbench,frank,heat,daylight,hangar,lift';
+const ALL = 'bay,range,hall,workshop,silo,vat,packing,gym,den,race,office,stash,airshow,armory,lab,gallery,yard,rotunda,rocketyard,brightroom,testdeck,springshop,commune,well,magazine,pen,pumproom,study,midway,ring,washbay,depot,gunbench,proving,canbench,frank,heat,daylight,hangar,lift';
 const [which, api] = process.argv.slice(2), places = (which || ALL).split(',');
 const args = api === 'webgl' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader', '--disable-vulkan-surface'];
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args });

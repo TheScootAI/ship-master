@@ -6,7 +6,7 @@ One section for each: how it plays, and where its rules, numbers, place and scre
 
 ### How a call goes
 
-All 80 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
+All 81 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
 
 The first call of a new player comes with a lesson: enter the code, then find the matching stratagem and tap it. Once a code is in, on every call, a message covers the arrow keys and says to tap the stratagem (`pick` in `src/ui/Pad.tsx`), so the card does not say that again. The second call adds that whoever recognizes a code can skip the arrows. A yellow card over the windows says what to do and the part of the desk it is about lights up, only while you are at the console and not over the menu, but nothing is locked, so a player who knows it all just plays and never sees the rest (`src/ui/Lesson.tsx`). A reset brings it back.
 
@@ -139,6 +139,14 @@ One thumb, anywhere: down, and it burns (`src/game/jet.ts`, `JET` in `src/game/c
 A ring shows where the pilot comes down if the thumb lets go now (`landing`): green on something, red in the paint. Flying into something throws the pilot back, and the second time it gives way (`GIVES`), so nobody gets stuck. The paint costs about two seconds, and the pilot is back where the hop began. Nothing starts before the first touch. Recruit has no clock and no rolling carts. When the time is up the pack flies into the box by itself. The score is mostly getting there, then how little was hit, then time left (`result`). The space bar works too.
 
 At the end the engineer crosses out JET, writes JUMP, and the pack makes its last jump, off the pilot's back and into the box. The hangar is `src/scene/testdeck.ts`: pieces of twelve meters that are put in front of each other as the camera moves along (`follow`), counted from the box, and a light that comes along (`userData.runs`). The pack is `src/scene/jumppack.ts`, the screen `src/ui/JetView.tsx`. Test with `node tests/browser.mjs jet 390`; `tests/testpilot.ts` plays it by itself.
+
+### De-Escalator: death out, peace in
+
+Five of the crew sit in a circle on pillows (`src/game/hush.ts`, `HUSH` in `src/game/config.ts`). Six GL-52 grenades go around. Slide a thumb up and hold to pull the red charge out, then down and hold to push the blue one in, but only while the circle breathes out. The ring around the grenade grows and shrinks with their breath: green is out, amber is in. A thumb may stay down and only go up, and the other way around; it counts from where it is when the next part begins.
+
+Pull while they breathe in, after a short moment that is free (`grace`), and the grenade gets upset (`temper`). Too upset with death in it: a bang, and a new grenade. Too upset with peace half in: a shock, and the peace has to go in again. Upset fades when the thumb lets go. Each time somebody is upset the circle breathes faster for a while. With a warning on the screen first, somebody sneezes or the ship's guns fire, and everybody gasps, which is breathing in (`gasps`). Recruit has no clock. The score is mostly grenades, then how seldom the circle was upset, then time left (`result`). The up and down arrow keys work too.
+
+At the end all six go off at once to see if they work, and the whole circle falls asleep smiling. If the time ran out, the ones that are left still have death in them. The room is `src/scene/commune.ts` (the rainbow is in the shader of the wall, `paint`), the launcher and the grenades `src/scene/deescalator.ts`, sitting cross-legged is `lotus` in `src/scene/crew.ts`, the screen `src/ui/HushView.tsx`. Test with `node tests/browser.mjs hush 390`; `tests/breather.ts` plays it by itself.
 
 ### Railgun: lock the rails
 

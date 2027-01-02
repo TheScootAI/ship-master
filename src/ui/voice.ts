@@ -171,6 +171,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
         if (game.landed.scope) { const { dialed, distances } = game.landed.scope; return say(by(pick.diver), dialed === distances ? 'scoped' : dialed < 2 ? 'crooked' : 'thanks'); }
         if (game.landed.jet) return say(by(pick.diver), 'hopped');
+        if (game.landed.hush) return say(by(pick.diver), game.landed.hush.peace * 2 < game.landed.hush.total ? 'thanks' : 'mellow');
         if (game.landed.latch) return say(by(pick.diver), game.landed.latch.locks * 2 < game.landed.latch.total ? 'thanks' : 'rails');
         if (game.landed.glow) return say(by(pick.diver), game.landed.glow.gulps * 2 < game.landed.glow.total ? 'thanks' : 'starlight');
         if (game.landed.trays) return say(by(pick.diver), pick.diver === 'UncleBob' ? 'milkgone' : 'thanks');
@@ -262,6 +263,16 @@ export function comment(e: GameEvent, game: Game): void {
     case 'jet-late': return say('crew', 'jetlate', Rank.Alert);
     case 'jet-boxed': return say('crew', 'jetnew', Rank.Alert);
     case 'jet-told': return say('ship', game.jet!.result.home ? 'jetgood' : 'jetbad');
+    case 'hush-out': return game.hush!.peace === 0 && game.hush!.upsets === 0 ? say('crew', 'hushout', Rank.Talk) : undefined;
+    case 'hush-bang': { const n = game.hush!.upsets; return n === 1 || n === 3 || n === 6 ? say('crew', 'hushbang', Rank.Alert, n === 1 ? 0 : n === 3 ? 1 : 2) : undefined; } // not every time
+    case 'hush-zap': { const n = game.hush!.upsets; return n === 1 || n === 4 ? say('crew', 'hushzap', Rank.Alert, n === 1 ? 0 : 1) : undefined; }
+    case 'hush-sneeze': return game.hush!.peace < 4 ? say('crew', 'hushsneeze', Rank.Talk) : undefined;
+    case 'hush-guns': return game.hush!.peace < 4 ? say('crew', 'hushguns', Rank.Talk) : undefined;
+    case 'hush-half': return say('crew', 'hushhalf', Rank.Talk);
+    case 'hush-last': return say('crew', 'hushlast', Rank.Talk);
+    case 'hush-done': return say('crew', 'hushdone', Rank.Alert);
+    case 'hush-late': return say('crew', 'hushlate', Rank.Alert);
+    case 'hush-told': return say('ship', game.hush!.good ? 'hushgood' : 'hushbad');
     case 'latch-lock': return game.latch!.locks === 1 ? say('crew', 'railclick', Rank.Talk) : undefined;
     case 'latch-miss': { const n = game.latch!.misses; return n === 1 || n === 3 || n === 6 ? say('crew', 'railbonk', Rank.Alert, n === 1 ? 0 : n === 3 ? 1 : 2) : undefined; } // not every time
     case 'latch-half': return say('crew', 'railbook', Rank.Talk);
@@ -641,6 +652,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.fling) return; // the call only comes in once they have had their fun
   if (game.fold) return; // whoever the wall throws across the room talks first
   if (game.jet) { say('ship', 'jumppack', rank); return say('crew', 'jetstart'); }
+  if (game.hush) { say('ship', 'deescalator', rank); return say('crew', 'hushstart'); }
   if (game.latch) { say('ship', 'railgun', rank); return say('crew', 'railstart'); }
   if (game.glow) { say('ship', 'quasar', rank); say('crew', 'glowstart'); return say('gary', 'sun', Rank.Talk); }
   if (game.tray) { say('ship', 'rocketsentry', rank); return say('crew', 'traystart'); }
