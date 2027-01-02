@@ -141,11 +141,12 @@ export const graded = (picture: T.Node<'vec3'>): T.Node<'vec3'> => {
 
 /**
  * Breaks up the main lamp of a room, as if it hung above rafters and pipes: bright pools with soft bands of half light between them.
+ * A lamp that follows somebody along x (`userData.runs`) has its rafters stay where they are.
  * An even lamp makes a room look like a drawing of one. The bands lie across the way the light falls, so they bend over whatever they meet.
  */
 export function rafters(lamp: T.DirectionalLight): void {
   const across = new T.Vector3(), up = new T.Vector3(), way = new T.Vector3(), mid = new T.Vector3(), view = lamp.shadow.camera, span = Math.min(view.right - view.left, view.top - view.bottom), light = new T.Color();
-  const look = () => { mid.setFromMatrixPosition(lamp.target.matrixWorld); way.setFromMatrixPosition(lamp.matrixWorld).sub(mid).normalize(); across.set(0, 1, 0).cross(way); if (across.lengthSq() < 0.01) across.set(1, 0, 0); across.normalize(); up.crossVectors(way, across); };
+  const look = () => { mid.setFromMatrixPosition(lamp.target.matrixWorld); way.setFromMatrixPosition(lamp.matrixWorld).sub(mid).normalize(); if (lamp.userData.runs) mid.x = 0; across.set(0, 1, 0).cross(way); if (across.lengthSq() < 0.01) across.set(1, 0, 0); across.normalize(); up.crossVectors(way, across); };
   const color = uniform(light).onFrameUpdate(() => { look(); return light.copy(lamp.color).multiplyScalar(lamp.intensity); }), a = uniform(across), b = uniform(up), c = uniform(mid);
   const at = positionWorld.sub(c), x = at.dot(a).div(span), y = at.dot(b).div(span);
   const band = (v: Float, every: number, wide: number, soft: number) => smoothstep(wide, wide + soft, v.mul(every).fract().sub(0.5).abs());
