@@ -73,7 +73,8 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 
 ## Quasar Cannon
 
-- Jan 1, 2027: "Thinking something like there is a big bright light that you need to contain into the quasar cannon?" So the light is the whole game: rings drawn around it make it small enough to fit. The rings, the tongues that burn through the line, Gary sunbathing and the marshmallow are our additions.
+- Jan 1, 2027: "Thinking something like there is a big bright light that you need to contain into the quasar cannon?" So the light is the whole game. Gary sunbathing is our addition.
+- Jan 1, 2027, after trying the first version (circles drawn around the light with a finger): "I do not understand this at all.  It all looks good, but don't get why i am circling the light and the crewman is not doing anything". So what the finger does has to be something that somebody in the room is doing, and it has to be plain why. Now the crewman pulls the light into a funnel on the cannon with a beam. The funnel and the fights are our additions.
 
 ## Jump Pack
 

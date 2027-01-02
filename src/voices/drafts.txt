@@ -12,11 +12,12 @@ ballgame-hovered-0
 ballgame-loot-0
 ballgame-rails-0
 ballgame-starlight-0
+crew-glowgulp-0
+crew-glowgulp-1
+crew-glowhat-0
 crew-glowlate-0
-crew-glowloose-0
-crew-glowsmaller-0
-crew-glowsmaller-1
 crew-glowsnap-0
+crew-glowsnap-1
 crew-glowstart-0
 crew-jetdead-0
 crew-jetgo-0

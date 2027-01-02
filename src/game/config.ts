@@ -575,14 +575,14 @@ export const TRAY: Record<DifficultyId, { seconds: number; bots: number; turn: n
 };
 
 /**
- * Getting the light into a Quasar Cannon: seconds until the pod leaves (Recruit has no clock), how many rings it takes, and after how many
- * seconds without a new one the light shakes one off. Then, for each third of the rings: how fast the light wanders, the seconds between its
- * tongues, how many come at once, and how fast they go around. And how long a tongue is seen coming, and how long it is out.
+ * Getting the light into a Quasar Cannon: seconds until the pod leaves (Recruit has no clock), how many gulps it takes, how long it is seen
+ * coming that the light will fight, and how long the beam can hold it while it does. Then, for each third of the gulps: how fast it comes when
+ * it is pulled, how fast it wanders, the seconds of pulling between two fights, and how long a fight is.
  */
-export const GLOW: Record<DifficultyId, { seconds: number; rings: number; holds: number; speed: number[]; every: number[]; tongues: number[]; sweep: number[]; warn: number; lasts: number }> = {
-  recruit: { seconds: Infinity, rings: 9, holds: Infinity, speed: [0.1, 0.18, 0.28], every: [3.4, 3.2, 3], tongues: [1, 1, 2], sweep: [0, 0, 0], warn: 0.9, lasts: 0.7 },
-  standard: { seconds: 34, rings: 12, holds: 7, speed: [0.16, 0.32, 0.48], every: [2.4, 2.1, 1.9], tongues: [1, 2, 2], sweep: [0, 0, 0.6], warn: 0.65, lasts: 0.8 },
-  veteran: { seconds: 30, rings: 12, holds: 5, speed: [0.22, 0.42, 0.6], every: [2.1, 1.9, 1.75], tongues: [2, 2, 3], sweep: [0, 0.6, 0.9], warn: 0.5, lasts: 0.85 },
+export const GLOW: Record<DifficultyId, { seconds: number; gulps: number; warn: number; gives: number; pull: number[]; speed: number[]; every: number[]; lasts: number[] }> = {
+  recruit: { seconds: Infinity, gulps: 3, warn: 0.7, gives: 1, pull: [0.5, 0.5, 0.52], speed: [0.12, 0.2, 0.28], every: [1.7, 1.6, 1.5], lasts: [1, 1, 1.1] },
+  standard: { seconds: 36, gulps: 4, warn: 0.5, gives: 0.6, pull: [0.52, 0.56, 0.6], speed: [0.16, 0.3, 0.42], every: [1.5, 1.3, 1.1], lasts: [0.9, 1, 1.1] },
+  veteran: { seconds: 34, gulps: 5, warn: 0.38, gives: 0.42, pull: [0.56, 0.62, 0.68], speed: [0.2, 0.36, 0.5], every: [1.4, 1.15, 0.95], lasts: [0.85, 0.95, 1.05] },
 };
 
 /**

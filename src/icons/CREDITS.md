@@ -62,7 +62,7 @@ The guns of the E/MG-101, the E/GL-21 and the E/AT-12 (`src/scene/emplacement.ts
 
 `hover-pack.svg` is the wiki's icon of the [LIFT-860 Hover Pack](https://helldivers.wiki.gg/wiki/LIFT-860_Hover_Pack), traced by Dogo314. The pack (`src/scene/hoverpack.ts`) is our own model, shaped after that icon. Its design is by Arrowhead Game Studios. The windows, the pad and the bucket are our own idea.
 
-`quasar-cannon.svg` is the wiki's icon of the [LAS-99 Quasar Cannon](https://helldivers.wiki.gg/wiki/LAS-99_Quasar_Cannon), traced by Dogo314. The cannon (`src/scene/quasar.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. The room, the rings and everybody in it are our own.
+`quasar-cannon.svg` is the wiki's icon of the [LAS-99 Quasar Cannon](https://helldivers.wiki.gg/wiki/LAS-99_Quasar_Cannon), traced by Dogo314. The cannon (`src/scene/quasar.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. The room, the funnel and everybody in it are our own.
 
 `jump-pack.svg` is the wiki's icon of the [LIFT-850 Jump Pack](https://helldivers.wiki.gg/wiki/LIFT-850_Jump_Pack), traced by Dogo314. The pack (`src/scene/jumppack.ts`) is our own model, shaped after the pictures there. Its design is by Arrowhead Game Studios. The parts that fall off, the hangar and the paint are our own idea.
 

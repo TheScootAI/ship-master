@@ -1316,9 +1316,13 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'latch-fire': if (!step) { tone(620, 90, 0, 0.5, 'sawtooth', 0.09); tone(300, 900, 0.05, 0.07, 'sine', 0.3); clang(880, 0.72, 0.12); return clang(840, 0.95, 0.07); } // pop, and it falls on the floor
       rush(9000, 120, 0, 0.9, 1.1); tone(240, 28, 0, 0.55, 'square', 0.34); tone(2600, 180, 0, 0.2, 'sawtooth', 0.14); clang(95, 0.02, 0.4); return rush(700, 90, 0.2, 1.3, 0.5);
     case 'latch-told': return tone(52, 50, 0, 1.2, 'sine', 0.1);
-    // The light hums higher the smaller it gets, and every ring is one note up the same ladder.
-    case 'glow-ring': { const f = 262 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][Math.min(12, step)] / 12); rush(2600, 5200, 0, 0.12, 0.12); tone(f, f, 0, 0.5, 'sine', 0.24); tone(f * 1.5, f * 1.5, 0.05, 0.4, 'sine', 0.1); return tone(f * 3, f * 3, 0.07, 0.25, 'triangle', 0.035); }
-    case 'glow-smaller': tone(180, 620, 0.1, 0.55, 'sawtooth', 0.055); return tone(90, 310, 0.1, 0.6, 'sine', 0.25);
+    // The beam catches it, it growls before it fights, and the cannon swallows with its mouth full.
+    case 'glow-pull': tone(140, 420, 0, 0.16, 'sawtooth', 0.05); return tone(420, 430, 0.1, 0.5, 'sine', 0.06);
+    case 'glow-warn': return [0, 0.11, 0.22, 0.33].forEach((t, i) => tone(620 + i * 90, 640 + i * 90, t, 0.07, 'square', 0.05));
+    case 'glow-rage': rush(500, 2300, 0, 0.7, 0.55); return tone(120, 64, 0, 0.8, 'sawtooth', 0.12);
+    case 'glow-snap': rush(5200, 500, 0, 0.35, 0.8); tone(1200, 110, 0, 0.3, 'square', 0.1); rush(700, 70, 0.22, 0.2, 0.9); return clang(210, 0.24, 0.2); // and down they go
+    case 'glow-gulp': tone(420, 90, 0, 0.22, 'sine', 0.5); return tone(160, 260, 0.2, 0.14, 'sine', 0.35); // gulp
+    case 'glow-spit': rush(900, 3800, 0, 0.25, 0.6); return tone(200, 760, 0, 0.2, 'triangle', 0.14);
     case 'jet-go': rush(200, 5200, 0, 0.5, 0.5); return tone(70, 190, 0, 0.5, 'sawtooth', 0.14);
     case 'jet-burn': return rush(1200, 3600, 0, 0.09, 0.16);
     case 'jet-cough': [0, 0.07, 0.17].forEach((t, i) => rush(900 - i * 200, 160, t, 0.07, 0.42)); return tone(150, 60, 0, 0.24, 'square', 0.1);
@@ -1338,10 +1342,6 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'jet-strike': return [0, 0.19].forEach((t, i) => rush(2400 + i * 500, 4200, t, 0.14, 0.24)); // a fat pen, twice
     case 'jet-write': return [0, 0.14, 0.32, 0.43, 0.55, 0.66, 0.78, 0.9, 1.02].forEach((t, i) => rush(2200 + (i % 3) * 600, 3600 - (i % 2) * 900, t, 0.09, 0.15));
     case 'jet-boxed': clang(130, 0, 0.32); rush(900, 120, 0, 0.14, 0.5); return tone(95, 52, 0, 0.16, 'sine', 0.4);
-    case 'glow-warn': return tone(330, 560, 0, 0.42, 'sine', 0.065);
-    case 'glow-flare': rush(500, 2100, 0, 0.3, 0.4); return tone(120, 70, 0, 0.3, 'sawtooth', 0.07);
-    case 'glow-snap': rush(5200, 900, 0, 0.2, 0.5); tone(1400, 190, 0, 0.16, 'square', 0.09); return [0.1, 0.17, 0.22].forEach((t) => rush(4200, 2400, t, 0.03, 0.3)); // it sizzles
-    case 'glow-loose': tone(700, 190, 0, 0.4, 'triangle', 0.16); return rush(1900, 300, 0, 0.35, 0.35);
     case 'glow-done': return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.12 + i * 0.09, 0.3, 'triangle', 0.14));
     case 'glow-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
     case 'glow-in': rush(3000, 90, 0, 0.5, 1); tone(900, 55, 0, 0.5, 'sine', 0.5); clang(140, 0.05, 0.3); return [0.75, 0.84].forEach((t) => clang(230, t, 0.14)); // gulp, and it lies down again

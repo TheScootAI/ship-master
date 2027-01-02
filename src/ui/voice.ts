@@ -172,7 +172,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.scope) { const { dialed, distances } = game.landed.scope; return say(by(pick.diver), dialed === distances ? 'scoped' : dialed < 2 ? 'crooked' : 'thanks'); }
         if (game.landed.jet) return say(by(pick.diver), 'hopped');
         if (game.landed.latch) return say(by(pick.diver), game.landed.latch.locks * 2 < game.landed.latch.total ? 'thanks' : 'rails');
-        if (game.landed.glow) return say(by(pick.diver), game.landed.glow.rings * 2 < game.landed.glow.total ? 'thanks' : 'starlight');
+        if (game.landed.glow) return say(by(pick.diver), game.landed.glow.gulps * 2 < game.landed.glow.total ? 'thanks' : 'starlight');
         if (game.landed.trays) return say(by(pick.diver), pick.diver === 'UncleBob' ? 'milkgone' : 'thanks');
         if (game.landed.light) { const { aligned, rounds } = game.landed.light; return say(by(pick.diver), aligned === rounds ? (pick.pickedId === 'lasersentry' ? 'beamgood' : 'lasergood') : aligned < 2 ? 'laserbad' : 'thanks'); }
         if (game.landed.wash) return say(by(pick.diver), 'hovered');
@@ -269,12 +269,11 @@ export function comment(e: GameEvent, game: Game): void {
     case 'latch-done': return say('crew', 'raildone', Rank.Alert);
     case 'latch-late': return say('crew', 'raillate', Rank.Alert);
     case 'latch-told': return say('ship', game.latch!.good ? 'railgood' : 'railbad');
-    case 'glow-snap': return game.glow!.snaps === 1 ? say('crew', 'glowsnap', Rank.Alert) : undefined; // after that they know
-    case 'glow-loose': return say('crew', 'glowloose', Rank.Chatter);
-    case 'glow-smaller': return say('crew', 'glowsmaller', Rank.Talk, game.glow!.stage - 1);
+    case 'glow-snap': return game.glow!.snaps < 3 ? say('crew', 'glowsnap', Rank.Alert, game.glow!.snaps - 1) : undefined; // after that they know
+    case 'glow-gulp': return game.glow!.gulps < 3 ? say('crew', 'glowgulp', Rank.Talk, game.glow!.gulps - 1) : undefined;
     case 'glow-late': return say('crew', 'glowlate', Rank.Alert);
-    case 'glow-dark': return say('gary', 'dark', Rank.Alert);
-    case 'glow-told': { const { rings, total } = game.glow!.result; return say('ship', rings === total ? 'glowgood' : 'glowbad'); }
+    case 'glow-dark': say('gary', 'dark', Rank.Alert); return say('crew', 'glowhat', Rank.Talk);
+    case 'glow-told': { const { gulps, total } = game.glow!.result; return say('ship', gulps === total ? 'glowgood' : 'glowbad'); }
     case 'milk-gone': return game.tray!.hit ? undefined : say('crew', 'traymilk', Rank.Talk);
     case 'food-fire': return game.tray!.rockets === TUBES - PAIR ? say('crew', 'traylunch', Rank.Alert) : undefined;
     case 'tray-dry': return game.tray!.loaded < 2 && !game.tray!.hit ? say('crew', 'traydry', Rank.Chatter) : undefined;

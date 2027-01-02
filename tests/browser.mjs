@@ -355,8 +355,8 @@ async function flyAll(page) {
   await page.evaluate(`window.flyOne = ${flyOne}`);
   await page.evaluate(() => { const { jet: r } = window.jets, step = r.step.bind(r); r.step = () => Array.from({ length: 8 }, () => { window.flyOne(r); return r.over ? [] : step(); }).flat(); });
 }
-/** Draws rings around the light, and goes wide of its tongues. */
-const holdOne = (r) => { if (!r.open) return; const a = (window.held = (window.held ?? 0) + 0.09), far = r.size + (r.size < 0.34 ? 0.5 : 0.17); r.draw(r.at.x + Math.cos(a) * far, r.at.y + Math.sin(a) * far); };
+/** Pulls the light into the funnel, and lets go when it turns red. */
+const holdOne = (r) => { if (!r.open) return; if (r.raging) r.lift(); else r.pull(0.01, 1.36); };
 async function holdAll(page) {
   await page.waitForFunction(() => window.glows?.glow);
   await page.evaluate(`window.holdOne = ${holdOne}`);
@@ -2586,7 +2586,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('latch') && (!
   console.log(`ok  latch ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
-// 3m2c. The Quasar Cannon: a real thumb draws a ring, draws one through the light, lets go, and then the rest.
+// 3m2c. The Quasar Cannon: a real thumb pulls the light down, lets go, holds on for too long once, and then the rest.
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('glow') && (!process.argv[3] || +process.argv[3] === w))) {
   const page = await open(w, h), name = `${shots}glow-${w}x${h}`;
   await page.play('quasar'); await page.listen();
@@ -2595,7 +2595,7 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('glow') && (!p
   await page.evaluate(() => {
     const { glow } = window.glows, step = glow.step.bind(glow);
     let ticks = 0, until = null;
-    const when = { up: (r) => r.time > 1.9, flare: (r) => r.flares.some((f) => r.out(f) === 1), done: (r) => r.since > 0, told: (r) => r.ended, gone: (r) => r.over };
+    const when = { up: (r) => r.time > 1.9, red: (r) => r.raging && r.strain > 0.5, down: (r) => r.down, sits: (r) => r.time > r.snapAt + 0.4, up2: (r) => !r.down && !r.rage, gulp: (r) => r.gulping && r.time > r.gulpAt + 0.35, done: (r) => r.since > 0, told: (r) => r.ended, gone: (r) => r.over };
     glow.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 40 && !until?.(glow); n++, ticks--) { if (window.bot) window.holdOne(glow); seen.push(...step()); } if (until?.(glow)) ticks = 0; return seen; };
     window.give = (n) => { until = null; ticks = n; };
     window.go = (what) => { until = when[what]; ticks = 1e9; };
@@ -2603,33 +2603,31 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('glow') && (!p
   });
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const go = async (what) => { await page.evaluate((a) => window.go(a), what); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
-  const state = () => page.evaluate(() => { const { glow: r, room: y } = window.glows, at = y.toPage(r.at.x, r.at.y), edge = y.toPage(r.at.x + r.size, r.at.y); return { rings: r.rings, snaps: r.snaps, round: r.round, line: r.line.length, x: at.x, y: at.y, r: edge.x - at.x, hint: document.querySelector('.glowing .advice').textContent }; });
+  const state = () => page.evaluate(() => { const { glow: r, room: y } = window.glows, at = y.toPage(r.at.x, r.at.y); return { gulps: r.gulps, snaps: r.snaps, pulling: r.pulling, raging: r.raging, mx: r.at.x, my: r.at.y, x: at.x, y: at.y, funnel: y.toPage(0.01, 1.4), hint: document.querySelector('.glowing .advice').textContent }; });
   const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
-  /** A thumb goes `turns` around the light, this many pixels from its edge. */
-  const around = async (turns, gap, letGo = true) => {
-    const s = await state(), n = Math.round(Math.abs(turns) * 22), p = (i) => { const a = -1.57 + (i / 22) * 6.283 * Math.sign(turns); return [s.x + Math.cos(a) * (s.r + gap), s.y + Math.sin(a) * (s.r + gap)]; };
-    await page.touch('touchStart', [p(0)]); for (let i = 1; i <= n; i++) await page.touch('touchMove', [p(i)]); await frames(); if (letGo) await page.touch('touchEnd', []);
-  };
+  const give = async (n) => { await page.evaluate((k) => window.give(k), n); await page.waitForFunction(() => window.still()); await frames(); };
   await go('up');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.glowing')).opacity === '1', null, { timeout: 60000 });
-  assert.match((await state()).hint, /Draw a ring/);
+  assert.match((await state()).hint, /Hold the funnel/);
   const bad = await page.evaluate(() => {
     const box = (q) => document.querySelector(`.bench.glowing ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { room: y } = window.glows;
-    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (y.toPage(-1.14, 2).x < 0 || y.toPage(1.14, 2).x > innerWidth) && 'no room beside the light', y.toPage(0, 3.2).y < top.bottom && 'the light goes behind the bar', y.toPage(0, 0.2).y > low.top && 'the cannon is behind the gauges', document.documentElement.scrollWidth > innerWidth && 'scrolls sideways',
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (y.toPage(-1.14, 2).x < 0 || y.toPage(1.14, 2).x > innerWidth) && 'no room beside the light', y.toPage(0, 3.4).y < top.bottom && 'the light goes behind the bar', y.toPage(0, 0.2).y > low.top && 'the cannon is behind the gauges', document.documentElement.scrollWidth > innerWidth && 'scrolls sideways',
       [...document.querySelectorAll('.glowing .gauge')].some((e) => e.scrollWidth > e.clientWidth + 1) && 'words do not fit', (getComputedStyle(document.querySelector('.bench.glowing .clock')).display === 'none') === window.glows.glow.timed && 'clock is wrong for this level'].filter(Boolean);
   });
   assert.deepEqual(bad, []); await shot('start');
-  await around(0.7, 26, false); let s = await state(); assert.equal(s.rings, 0); assert.ok(s.round > 0.6, `most of a ring: ${JSON.stringify(s)}`); await shot('draws'); await page.touch('touchEnd', []); assert.equal((await state()).line, 0, 'letting go drops the line');
-  await around(1, 26); assert.equal((await state()).rings, 1, 'all the way around is a ring');
-  await around(-1, 26); assert.equal((await state()).rings, 2, 'and so is the other way around');
-  s = await state(); await page.touch('touchStart', [[s.x - s.r - 30, s.y]]); for (let i = 1; i < 12; i++) await page.touch('touchMove', [[s.x - s.r - 30 + i * 14, s.y]]); await frames(); await frames(); s = await state(); assert.equal(s.snaps, 1); assert.match(s.hint, /burned/i); await shot('burned'); await page.touch('touchEnd', []);
-  // The arrow keys draw too, and letting go of one drops the line.
-  const had = (await state()).rings; await page.keyboard.down('ArrowRight'); await page.evaluate(() => window.give(110)); await page.waitForFunction(() => window.still()); await page.keyboard.up('ArrowRight'); assert.ok((await state()).rings > had, 'an arrow key should draw'); assert.equal((await state()).line, 0);
-  await go('flare'); await shot('flare');
+  // A thumb on the funnel, and down it comes. Without the thumb it stays up there.
+  let s = await state(); const from = s.my, { funnel } = s;
+  await page.touch('touchStart', [[funnel.x, funnel.y]]); await give(40); s = await state(); assert.ok(s.pulling && s.my < from - 0.15, `it should come down: ${JSON.stringify(s)}`); await shot('pulls');
+  await page.touch('touchEnd', []); await give(5); assert.equal((await state()).pulling, false);
+  await page.touch('touchStart', [[funnel.x, funnel.y]]); await go('red'); s = await state(); assert.match(s.hint, /LET GO/); await shot('red');
+  await go('down'); await go('sits'); s = await state(); assert.equal(s.snaps, 1); assert.match(s.hint, /got away/); await shot('sits'); await page.touch('touchEnd', []); await go('up2');
+  // The arrow keys pull too.
+  const before = (await state()).my; await page.keyboard.down('ArrowDown'); await give(30); assert.ok((await state()).my < before, 'an arrow key should pull'); await page.keyboard.up('ArrowDown'); await give(2); assert.equal((await state()).pulling, false);
+  await page.evaluate(`window.holdOne = ${holdOne}; window.bot = true`); await go('gulp'); await shot('gulp');
   await page.evaluate(`window.holdOne = ${holdOne}; window.bot = true`); await go('done'); await go('told'); await page.waitForSelector('.glowing .verdict', { timeout: 60000 }); await shot('end');
-  const verdict = await page.locator('.glowing .verdict').innerText(); assert.match(verdict, /rings/);
+  const verdict = await page.locator('.glowing .verdict').innerText(); assert.match(verdict, /got away once/);
   await page.evaluate(() => window.go('gone')); await page.locator('.last-run').waitFor({ timeout: 60000 });
-  const said = await page.locator('.last-run').innerText(); assert.match(said, /\d+ of \d+ rings, and it burned through/);
+  const said = await page.locator('.last-run').innerText(); assert.match(said, /\d+ of \d+ gulps, and the light got away once/);
   assert.deepEqual(page.errors, []); await shot('sheet');
   const heard = await page.heard(/Quasar Cannon/, /turned off the sun/); if (process.env.HEARD) console.log(heard.join('\n'));
   console.log(`ok  glow ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
