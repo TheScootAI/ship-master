@@ -42,7 +42,7 @@ export class SpringShop {
   private boss = new Person(2, true); private face = new Face(0x6a2f14, true, 2, 1.5); private bump: T.Mesh; private hat: T.Mesh; private stars: T.InstancedMesh;
   private clerk = new Person(1); private eyes = new Face(0x8a5a2a, false, 1, 1.2); private book: T.Mesh;
   private sparks: Bits; private chips: Bits; private smoke = new Puffs(50);
-  private run: LatchRun | null = null; private last = 0; private jolt = 0; private locks = 0; private misses = 0; private fired = false; private down = 0; private bonk = -9; private ready = false; private near = 0;
+  private run: LatchRun | null = null; private last = 0; private jolt = 0; private locks = 0; private misses = 0; private fired = false; private lean = [0, 0]; private bonk = -9; private ready = false; private near = 0;
   private aims: { c: T.PerspectiveCamera; y: [number, number]; far: [number, number] }[] = [];
   private o = new T.Object3D();
 
@@ -90,7 +90,7 @@ export class SpringShop {
 
     const a = new Batch(), wide = GRIP - 0.045;
     a.add(IRON, block(s * RAIL, 0, 0.045, 0.034, 0.05, 0.06, 0.004)); a.add(STEEL, block(s * (wide + 0.02) / 2, 0, FRONT - 0.012, wide - 0.02, BAR, 0.02, 0.003)); a.add(IRON, drum([[0.01, -0.02], [0.024, -0.02], [0.027, -0.014], [0.027, 0.014], [0.024, 0.02], [0.01, 0.02]], 22).translate(s * POST, 0, FRONT), ball(0.007, s * RAIL, 0, 0.077, 1, 1, 0.5, 8));
-    a.add(YELLOW, rod([s * (GRIP - 0.055), 0, FRONT], [s * (GRIP - 0.045), 0, FRONT], 0.027, 20), rod([s * (GRIP + 0.045), 0, FRONT], [s * (GRIP + 0.055), 0, FRONT], 0.027, 20)); a.add({ hex: 0xb5271c, rough: 0.55, metal: 0, worn: 0.2 }, bare(new T.LatheGeometry(Array.from({ length: 19 }, (_, i) => new T.Vector2(0.02 + 0.0024 * Math.cos(i * 2.1), (i / 18 - 0.5) * 0.092)), 22)).rotateZ(Math.PI / 2).translate(s * GRIP, 0, FRONT));
+    a.add(YELLOW, rod([s * (GRIP - 0.055), 0, FRONT], [s * (GRIP - 0.045), 0, FRONT], 0.027, 20), rod([s * (GRIP + 0.045), 0, FRONT], [s * (GRIP + 0.055), 0, FRONT], 0.027, 20)); a.add({ hex: 0xb5271c, rough: 0.55, metal: 0, worn: 0.2 }, bare(new T.LatheGeometry(Array.from({ length: 19 }, (_, i) => new T.Vector2(0.0155 + 0.002 * Math.cos(i * 2.1), (i / 18 - 0.5) * 0.092)), 22)).rotateZ(Math.PI / 2).translate(s * GRIP, 0, FRONT));
     this.solid(a.build(), arm); scene.add(arm);
     // The mark on the arm that has to end up in the catch.
     const mark = new T.MeshBasicMaterial({ color: new T.Color(2.2, 2.2, 2.1), fog: false }), dot = new T.Mesh(new T.PlaneGeometry(0.04, 0.008), mark); dot.position.set(s * CATCH, 0, FRONT + 0.0005); arm.add(dot);
@@ -155,7 +155,7 @@ export class SpringShop {
   update(run: LatchRun, dt: number, still: boolean): void {
     if (!this.ready) this.letter();
     const t = run.time;
-    if (run !== this.run) { this.run = run; this.last = t; this.jolt = 0; this.locks = run.locks; this.misses = run.misses; this.fired = run.since > FIRE; this.bonk = -9; this.down = 0; for (const b of [this.sparks, this.chips]) b.clear(); this.smoke.clear(); }
+    if (run !== this.run) { this.run = run; this.last = t; this.jolt = 0; this.locks = run.locks; this.misses = run.misses; this.fired = run.since > FIRE; this.bonk = -9; run.rails.forEach((r, i) => { this.lean[i] = Math.max(0, run.base(r)) / TRAVEL; }); for (const b of [this.sparks, this.chips]) b.clear(); this.smoke.clear(); }
     const step = Math.min(0.5, Math.max(0, t - this.last)); this.last = t; this.power.clock.value = still ? 2 : t % 600;
     const { since, good } = run, sunk = this.shaft.update(run.leaving, this.camera), k = still ? 0 : t;
     this.near = smooth(0.25, OPENS, t) * (1 - smooth(FIRE + 0.5, FIRE + 1.7, since));
@@ -173,7 +173,7 @@ export class SpringShop {
     this.flash.intensity = (good && shot > 0 ? 26 * Math.exp(-shot * 8) : 0) + hum * 1.6 * (0.7 + 0.3 * Math.sin(t * 47) * +!still);
     const pop = !good && shot > 0 && shot < 3; this.slug.visible = pop; if (pop) { const y = MUZZLE + 2.1 * shot - 4.9 * shot * shot; this.slug.position.set(0.16 * shot + 0.03, Math.max(0.02, y), 0.16 + 0.3 * shot); this.slug.rotation.set(shot * 9, 0, shot * 5); }
 
-    this.poseBoss(run, k, still); this.poseClerk(run, k);
+    this.poseBoss(run, k, still, step); this.poseClerk(run, k);
     this.sparks.update(step, 3); this.chips.update(step, 6, 0.01); this.smoke.update(step, this.camera.quaternion);
     this.jolt *= Math.exp(-step * 9); const shake = still ? 0 : this.jolt * 0.009 + 0.04 * this.shaft.shakes + 0.02 * kick + hum * 0.0012; this.look(shake * Math.sin(t * 91), shake * Math.sin(t * 77));
   }
@@ -206,20 +206,23 @@ export class SpringShop {
     }
   }
 
-  /** He knows better than to look in there. He looks in there. */
-  private poseBoss(run: LatchRun, k: number, still: boolean): void {
-    const { boss, face, hat, bump } = this, t = run.time, { body } = boss, since = run.since, hit = t - this.bonk, tip = MUZZLE + TRAVEL - Math.min(run.rails[0].depth, run.rails[1].depth);
-    const back = smooth(FIRE - 0.45, FIRE - 0.2, since), joy = since > 0.15 && since < HUM && run.good, proud = run.good && since > FIRE + 1.9, hurt = hit >= 0 && hit < 0.75 ? 1 - smooth(0.25, 0.75, hit) : 0;
-    // The closer the rails get to the muzzle, the further down he goes.
-    this.down += (Math.max(0, Math.min(1, (MUZZLE + TRAVEL - tip) / TRAVEL)) - this.down) * (this.down ? 0.06 : 1);
-    const lean = (1 - back) * (1 - 0.85 * hurt) * (joy ? 0.55 : 1), low = this.down * lean;
-    if (proud) boss.rejoice(k); else boss.attend(still ? 0 : t, 0, 0.75 * low);
-    body.position.set(0.19 * back * (1 - smooth(FIRE + 1.5, FIRE + 1.9, since)), STEP.y + 0.2 - 0.1 * back, -0.4 - 0.16 * back - 0.05 * hurt);
-    if (!proud) { boss.bow(0.02 - 0.2 * lean + 0.2 * hurt, 0.03 * Math.sin(k * 1.1) * lean - 0.16 * back); boss.head.rotation.set(0.04 - 0.06 * lean + 0.14 * low + 0.6 * hurt + 0.25 * back, 0.14 * Math.sin(k * 0.8) * lean + 0.25 * hurt * Math.sin(hit * 40), 0.12 * Math.sin(k * 0.53)); }
+  /** He has a handle in each hand, and he knows better than to look in there. He looks in there. */
+  private poseBoss(run: LatchRun, k: number, still: boolean, step: number): void {
+    const { boss, face, hat, bump } = this, t = run.time, { body } = boss, since = run.since, hit = t - this.bonk, ease = 1 - Math.exp(-step * 14), [a, b] = run.rails.map((r, i) => (this.lean[i] += (Math.max(0, run.loose(r) ? run.base(r) : r.depth) / TRAVEL - this.lean[i]) * ease));
+    const back = smooth(FIRE - 0.45, FIRE - 0.15, since), joy = since > 0.15 && since < HUM && run.good, proud = run.good && since > FIRE + 1.9, hurt = hit >= 0 && hit < 0.75 ? 1 - smooth(0.25, 0.75, hit) : 0;
+    // The lower the handles are, the further down he goes, and to the side of the lower one.
+    const low = (a + b) / 2 * (1 - back), tilt = (b - a) * (1 - back);
+    if (proud) boss.rejoice(k); else boss.attend(still ? 0 : t, 0, 0.8 * low);
+    body.position.set(0.19 * back * (1 - smooth(FIRE + 1.5, FIRE + 1.9, since)), STEP.y + 0.2 - 0.2 * back, -0.34 - 0.22 * back - 0.03 * hurt + 0.14 * Math.max(a, b) * (1 - back));
+    if (!proud) { boss.bow(-0.06 * (1 - back) + 0.12 * hurt + 0.2 * back, 0.34 * tilt - 0.1 * back); boss.head.rotation.set(0.02 + 0.2 * low + 0.45 * hurt + 0.2 * back + 0.04 * +joy, 0.14 * Math.sin(k * 0.8) * (1 - back) + 0.25 * hurt * Math.sin(hit * 40), 0.08 * Math.sin(k * 0.53) - 0.28 * tilt); }
     body.updateMatrixWorld(true);
-    // Hands on his knees, or on the sore spot.
-    if (!proud) { const ow = hit >= 0.1 && hit < 1.1; for (const i of [0, 1]) boss.touch(i, ow && i ? boss.head.localToWorld(V(0.05, 0.17, -0.13)) : V((i ? -1 : 1) * (0.3 - 0.02 * back) + body.position.x, STEP.y + 0.9 - 0.1 * low + 0.35 * back, -0.2), 1.2); }
-    const talk = hit >= 0 && hit < 1 ? 0.9 : back && since < FIRE + 1.6 ? 1 : proud ? 0.5 : 0.1; face.set(talk, hit >= 0 && hit < 1 ? 1 : back ? 1 : proud ? -0.7 : -0.1, hurt > 0.3 ? 1 : 0); face.look(0.05 * Math.sin(k * 1.3), -0.42 * lean);
+    // The hand of a rail that gets away goes to the sore spot, and back to its handle. At the shot both go to his cheeks. His right hand is on our left.
+    if (!proud) for (const i of [0, 1]) {
+      const n = 1 - i, s = n ? 1 : -1, r = run.rails[n], mine = r.flew ? t - r.freeAt : -1, sore = mine >= 0 ? smooth(0, 0.14, mine) * (1 - smooth(0.8, 1.05, mine)) : 0, off = Math.max(sore, back);
+      if (off < 1) boss.clasp(i, V(s * GRIP, this.armAt(mine >= 0 && run.loose(r) ? run.base(r) : r.depth) + 0.008, FRONT + 0.05), V(1), 0.9, V(0, 1, 0.5));
+      if (off > 0) { const held = boss.armed(i); boss.touch(i, boss.head.localToWorld(back > sore ? V((i ? 1 : -1) * 0.125, 0.1, -0.05) : V((i ? 1 : -1) * 0.045, 0.17, -0.155)), back > sore ? 0.4 : 1.2); boss.relax(i); const there = boss.armed(i); boss.blend(i, held, 1); boss.blend(i, there, off); }
+    }
+    const talk = hit >= 0 && hit < 1 ? 0.9 : back && since < FIRE + 1.6 ? 1 : proud ? 0.5 : 0.1; face.set(talk, hit >= 0 && hit < 1 ? 1 : back ? 1 : proud ? -0.7 : -0.1, hurt > 0.3 ? 1 : 0); face.look(0.05 * Math.sin(k * 1.3), -0.42 * (1 - back));
     const sore = Math.min(3, run.misses - +(hit < 0)); bump.visible = sore > 0; bump.scale.setScalar(0.55 + 0.25 * sore);
     for (let i = 0; i < 5; i++) { const on = hit >= 0 && hit < 1.1 ? Math.min(1, hit * 9, (1.1 - hit) * 5) : 0, a = i * 1.257 + k * 5, h = boss.head.localToWorld(V(0, 0.3, 0)), { o } = this; o.position.set(h.x + Math.cos(a) * 0.15, h.y + 0.015 * Math.sin(a * 2), h.z + Math.sin(a) * 0.15); o.rotation.set(0, a, 0); o.scale.setScalar(Math.max(0.001, on)); o.updateMatrix(); this.stars.setMatrixAt(i, o.matrix); } this.stars.visible = hit < 1.2; if (this.stars.visible) this.stars.instanceMatrix.needsUpdate = true;
     // The shot takes the cap along, and it comes back.
@@ -232,7 +235,7 @@ export class SpringShop {
     const { clerk, eyes, book } = this, { body } = clerk, since = run.since, hides = since > FIRE - 0.5 && since < FIRE + 1.7 ? 1 : 0, turn = body.rotation.y;
     clerk.attend(k, 0, 0.25 * hides); clerk.head.rotation.set(-0.2 - 0.1 * hides, 0.05 * Math.sin(k * 0.7), 0); body.updateMatrixWorld(true);
     const out = V(0, 0, -1).applyAxisAngle(V(0, 1), turn), high = STEP.y + 1.3 - 0.0 * hides + 0.1 * hides; book.position.set(body.position.x + out.x * 0.34, high, body.position.z + out.z * 0.34); book.rotation.set(-0.25, turn + Math.PI, 0, 'YXZ'); book.updateMatrixWorld(true);
-    for (const i of [0, 1]) clerk.touch(i, book.localToWorld(V((i ? 1 : -1) * -0.19, -0.08, 0.0)), 0.9);
+    for (const i of [0, 1]) { const s = i ? -1 : 1; clerk.clasp(i, book.localToWorld(V(s * 0.19, -0.06, -0.045)), V(0, 1).transformDirection(book.matrixWorld), 0.5, V(s).transformDirection(book.matrixWorld)); }
     eyes.set(hides ? 0.7 : 0.08, hides ? 1 : 0.4); eyes.look(0.25 * Math.sin(k * 1.1), -0.35);
   }
 
