@@ -419,6 +419,24 @@ export function grind(on: boolean, speed: number, loose: number): void {
   g.moan.gain.setTargetAtTime(loud * 0.075 * (1 - loose * 0.85), t, 0.06); g.groan.frequency.setTargetAtTime(58 + speed * 26 + loose * 22, t, 0.12);
 }
 
+let lifting: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode; whine: OscillatorNode; rub: GainNode; squeak: OscillatorNode; thin: GainNode } | null = null;
+/** A hover pack, and a wet pad on glass. Call it all the time. `push` is how hard it blows, 0 to 1, `scrub` how much comes off the glass, and with `low` it coughs. */
+export function hoverpack(on: boolean, push: number, scrub: number, low: boolean): void {
+  if (!ctx || (!on && !lifting)) return;
+  if (!lifting || lifting.ctx !== ctx) {
+    const c = ctx, level = c.createGain(), filter = c.createBiquadFilter(), whine = c.createOscillator(), soft = c.createGain(), rub = c.createGain(), band = c.createBiquadFilter(), squeak = c.createOscillator(), thin = c.createGain(), noise = c.createBufferSource(), turn = c.createOscillator(), depth = c.createGain(), buffer = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0, v = 0; i < data.length; i++) { v = v * 0.72 + (Math.random() * 2 - 1) * 0.4; data[i] = v; }
+    noise.buffer = buffer; noise.loop = true; filter.type = 'lowpass'; band.type = 'bandpass'; band.frequency.value = 2300; band.Q.value = 0.8; level.gain.value = rub.gain.value = thin.gain.value = 0; soft.gain.value = 0.06;
+    whine.type = 'triangle'; squeak.type = 'sine'; turn.frequency.value = 5.2; depth.gain.value = 170; turn.connect(depth).connect(squeak.frequency);
+    noise.connect(filter).connect(level).connect(out); whine.connect(soft).connect(level); noise.connect(band).connect(rub).connect(out); squeak.connect(thin).connect(out);
+    for (const o of [noise, whine, squeak, turn]) o.start();
+    lifting = { ctx, level, filter, whine, rub, squeak, thin };
+  }
+  const t = ctx.currentTime, h = lifting, loud = on && !muted ? 1 : 0, cough = low && push ? 0.55 + 0.45 * Math.sign(Math.sin(t * 31)) : 1;
+  h.level.gain.setTargetAtTime(loud * push * 0.3 * cough, t, 0.04); h.filter.frequency.setTargetAtTime(420 + push * 1000, t, 0.08); h.whine.frequency.setTargetAtTime(300 + push * 260, t, 0.1);
+  h.rub.gain.setTargetAtTime(loud * scrub * 0.11, t, 0.05); h.thin.gain.setTargetAtTime(loud * scrub * 0.012, t, 0.05); h.squeak.frequency.setTargetAtTime(1150 + scrub * 500, t, 0.1);
+}
+
 let fizzing: { ctx: AudioContext; level: GainNode; filter: BiquadFilterNode } | null = null;
 /** The burning fuse. Call it all the time. `burned` goes from 0 to 1, and it hisses higher and louder as it gets near. */
 export function fizz(on: boolean, burned: number): void {
@@ -1220,6 +1238,26 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'flag-ready': return [659, 880].forEach((f, i) => tone(f, f, i * 0.12, 0.22, 'triangle', 0.14));
     case 'sew-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'flag-away': rush(300, 40, 0, 1.2, 0.9); return tone(70, 26, 0, 0.9, 'square', 0.3);
+    case 'pane-clean': tone(900, 2600, 0, 0.16, 'sine', 0.06); return [0, 4, 7, 12].forEach((n, i) => { const f = 784 * 2 ** ((n + step * 2) / 12); tone(f, f, 0.1 + i * 0.05, 0.42, 'sine', 0.1); });
+    case 'pack-up': return rush(260, 1500, 0, 0.28, 0.35);
+    case 'pack-down': rush(900, 160, 0, 0.3, 0.25); return tone(110, 60, 0.02, 0.1, 'sine', 0.2);
+    case 'pack-low': return [0, 0.16, 0.32].forEach((t) => tone(1480, 1480, t, 0.08, 'square', 0.07));
+    case 'pack-empty': [0, 0.09, 0.2, 0.34].forEach((t, i) => rush(900 - i * 190, 110, t, 0.07, 0.6 - i * 0.1)); return tone(900, 190, 0.35, 0.55, 'sine', 0.13);
+    case 'pack-filled': return [880, 1320].forEach((f, i) => tone(f, f, i * 0.07, 0.11, 'triangle', 0.09));
+    case 'washer-lands': rush(1400, 70, 0, 0.3, 1); tone(120, 40, 0, 0.2, 'square', 0.3); [0.24, 0.34, 0.42, 0.48].forEach((t, i) => clang(510 + 60 * i, t, 0.2 - i * 0.04)); return;
+    case 'washer-up': return clang(470, 0, 0.1);
+    case 'eagle-by': rush(140, 2600, 0.5, 1.2, 0.5); rush(2600, 90, 1.65, 1.7, 0.6); return tone(190, 70, 1.6, 1.5, 'sawtooth', 0.07);
+    case 'noses-on': return [0, 0.09].forEach((t) => tone(1500, 900, t, 0.1, 'sine', 0.09));
+    case 'noses-off': return [0, 0.13].forEach((t) => { tone(420, 1100, t, 0.07, 'sine', 0.14); rush(1600, 500, t, 0.05, 0.3); });
+    case 'wash-done': return [0, 4, 7, 12, 16].forEach((n, i) => { const f = 659 * 2 ** (n / 12); tone(f, f, i * 0.07, 0.4, 'triangle', 0.12); });
+    case 'wash-late': return [0, 0.22].forEach((t) => tone(220, 205, t, 0.18, 'square', 0.13));
+    case 'wash-yell': return tone(520, 520, 0, 0.12, 'square', 0.05);
+    case 'wash-there': return clang(300, 0, 0.12);
+    case 'wash-loose': rush(300, 3000, 0, 0.4, 0.8); tone(420, 1500, 0.1, 0.5, 'sine', 0.1); tone(1500, 620, 0.6, 0.62, 'sine', 0.1); tone(620, 1620, 1.22, 0.6, 'sine', 0.1); tone(1620, 700, 1.82, 0.55, 'sine', 0.1); tone(700, 1750, 2.37, 0.35, 'sine', 0.1); return tone(1750, 150, 2.72, 0.5, 'sine', 0.12);
+    case 'wash-in': rush(1800, 90, 0, 0.35, 0.9); clang(190, 0, 0.3); return clang(330, 0.12, 0.16);
+    case 'wash-shut': rush(1200, 300, 0, 0.3, 0.4); return clang(160, 0.2, 0.24);
+    case 'hover-away': tone(90, 30, 0, 0.9, 'sawtooth', 0.22); return rush(300, 2400, 0, 0.9, 0.9);
+    case 'wash-told': return step ? tone(300, 140, 0, 0.4, 'sawtooth', 0.09) : [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.09, 0.28, 'triangle', 0.13));
     case 'parry-warn': { const f = [620, 980, 430, 300][step]; return [0, 0.11, 0.22].forEach((t, i) => tone(f, f * 1.03, t, i === 2 ? 0.2 : 0.07, step === 1 ? 'sine' : 'square', 0.07)); } // each of them has a voice of its own
     case 'parry-fire':
       if (step === 0) { for (let i = 0; i < 13; i++) { const t = i * 0.068; rush(3400, 260, t, 0.06, 0.55); tone(210, 70, t, 0.05, 'square', 0.16); if (i % 2) clang(900 + 140 * (i % 5), t + 0.02, 0.045); } return; }

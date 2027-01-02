@@ -1,6 +1,6 @@
 // Plays the built page in Chrome with real touches. Usage: npm run build && npm run test:browser
 // Add one of switch (the console makes room for every mini-game), turned (the phone goes on its side), version (a newer one is ready), again (the page starts over in mini-games), loan (what the ship lends), speedlog (what the game writes down about its own speed), loading, restart, ahead, lesson, codes, colors, Recruit, Standard, Veteran, touch, limits, laser, strikes, ems, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, rearmcall, wire, mines, clone, pack, pedal, confetti, stink, sterilizer, stash, flyby, core, fluid, spin, fold, fling, cram, sew, spear, pump, parry, cigar, zero, prism, catch, feed, race, frank, mission, shifts, shop, slips, sizes, keyboard to run only that part,
-// hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, zero, prism, sew, pump, cigar, bell, parry, dodge, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, after that of catch: mortar or emsmortar, and after that of feed: beltlauncher or maxigun.
+// hands (touches that go wrong while a pod is loaded), and after strikes, airburst, gatling, eagle, eagles, heavy, pelican, load, cart, haul, drill, rearm, wire, mines, clone, pack, pedal, confetti, stink, stash, flyby, core, fluid, spin, fold, fling, cram, zero, prism, sew, pump, cigar, bell, parry, wash, dodge, catch, feed, race, frank or mission a screen width (390, 844, 1440) to run only that one. After the width of mines, a kind: mines, incendiary, gasmines or tankmines, after that of catch: mortar or emsmortar, and after that of feed: beltlauncher or maxigun.
 // After load and a width, add machinegun or eat to load only that pod. After pelican, a width or the id of a vehicle.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -24,7 +24,7 @@ const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 's
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['spear', 'wasp', 'rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'lasercannon', 'lasersentry', 'rocketsentry', 'quasar', 'jumppack', 'antimateriel', 'apex', 'trueflag', 'cremator', 'flamesentry', 'breachinghammer', 'ballistic', 'directional', 'autocannonsentry', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['spear', 'wasp', 'rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'lasercannon', 'lasersentry', 'rocketsentry', 'quasar', 'jumppack', 'antimateriel', 'apex', 'trueflag', 'cremator', 'flamesentry', 'breachinghammer', 'ballistic', 'directional', 'hoverpack', 'autocannonsentry', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -3006,6 +3006,51 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('parry') && (!
   const said = await page.locator('.last-run').innerText(); assert.match(said, /11 of 12 stopped, hit by/);
   assert.deepEqual(page.errors, []);
   console.log(`ok  parry ${w}x${h} ${kind}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
+// 3m9. The windows of the hangar bay: a real thumb washes, runs the tank dry once, and lands beside the pod.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('wash') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}wash-${w}x${h}`;
+  await page.play('hoverpack');
+  // The test hands out the time, as with the bicycle. tests/wash.test.ts covers the clock.
+  await page.waitForFunction(() => window.washing?.wash, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const { wash } = window.washing, step = wash.step.bind(wash), low = 1.5;
+    let ticks = 0, until = null, from = 0, tanking = false;
+    const when = { open: (p) => p.time > 1.75, moment: (p) => p.time > from + 0.5, empty: (p) => p.fellAt !== null, sits: (p) => p.satAt !== null && p.time > p.satAt + 0.5, up: (p) => p.fellAt === null && p.satAt === null, full: (p) => p.fuel === 1, noses: (p) => p.visit && p.time > p.visit.at + 1.5, prints: (p) => p.visit?.printed, done: (p) => p.doneAt < Infinity, yell: (p) => p.time > p.doneAt + 1, wanted: (p) => p.time > p.doneAt + 1.7, there: (p) => p.since > 0.9, loose: (p) => p.since > 2.9, told: (p) => p.ended, gone: (p) => p.over };
+    // Somebody who washes: along the nearest dirt, and down in time.
+    const help = (p) => { if (!p.open) return p.aim(null); if (p.flying && p.fuel < 0.3) tanking = true; if (p.fuel >= 1) tanking = false; if (tanking || p.fellAt !== null || p.satAt !== null) return p.aim(null); let best = null, cost = 1e9; p.dirt.forEach((d, i) => { if (i % 3 || d + p.prints[i] < 0.12) return; const x = (i % 76 + 0.5) * 0.05 - 1.9, y = (Math.floor(i / 76) + 0.5) * 0.05 + 0.9, c = Math.abs(x - p.pad.x) + Math.abs(y - p.pad.y) * low; if (c < cost) { cost = c; best = { x, y }; } }); p.aim(best); };
+    wash.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 60 && !until?.(wash); n++, ticks--) { if (window.help) help(wash); seen.push(...step()); } if (until?.(wash)) ticks = 0; return seen; };
+    window.go = (what) => { from = wash.time; until = when[what]; ticks = 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const state = () => page.evaluate(() => { const { wash: p } = window.washing; return { pad: { ...p.pad }, feet: p.feet, held: p.held, fuel: p.fuel, falls: p.falls, panes: p.panes, left: p.left(0), hint: document.querySelector('.washing .advice').textContent, gauge: document.querySelector('.washing .gauge i').textContent }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` }), at = (x, y) => page.evaluate(([x, y]) => { const q = window.washing.bay.toPage({ x, y: y - 0.55 }); return [q.x, q.y]; }, [x, y]); // where a finger has to be for the pad to go there
+  await go('open'); await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.washing')).opacity === '1', null, { timeout: 60000 });
+  let s = await state(); assert.match(s.hint, /Hold your finger/); assert.equal(s.gauge, '0');
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.washing ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { bay } = window.washing, a = bay.toPage({ x: -1.9, y: 5.55 }), b = bay.toPage({ x: 1.9, y: 0 });
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 150 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (a.x < 0 || b.x > innerWidth) && 'the window is off the side', (a.y < top.bottom || b.y > low.top) && 'the window is behind the bars', document.documentElement.scrollWidth > innerWidth && 'page scrolls sideways'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []); await shot('start');
+  // From the floor: back and forth over the lowest pane.
+  await page.touch('touchStart', [await at(-1, 1.5)]); await frames(); await go('moment'); s = await state(); assert.ok(Math.abs(s.pad.x + 1) < 0.12 && Math.abs(s.pad.y - 1.5) < 0.12, `the pad is not over the finger: ${JSON.stringify(s.pad)}`); assert.equal(s.feet, 0); const had = s.left;
+  for (const x of [-1.6, -0.3, -1.6]) { await page.touch('touchMove', [await at(x, 1.6)]); await frames(); await go('moment'); } s = await state(); assert.ok(s.left < had * 0.75, `nothing comes off: ${s.left} of ${had}`);
+  // Up, and without the finger down again.
+  await page.touch('touchMove', [await at(1, 4.2)]); await frames(); await go('moment'); await go('moment'); s = await state(); assert.ok(s.feet > 2, `not up there: ${s.feet}`); await shot('up'); await page.touch('touchEnd', []); await frames(); assert.equal((await state()).held, false); await go('moment'); await go('moment'); await go('moment'); await go('full'); s = await state(); assert.equal(s.feet, 0);
+  await page.keyboard.down('ArrowUp'); await go('moment'); s = await state(); assert.ok(s.feet > 0.3, 'the arrow keys do not fly'); await page.keyboard.up('ArrowUp'); await go('moment'); await go('full');
+  // And up there until the tank is empty.
+  await page.touch('touchStart', [await at(0.6, 5)]); await frames(); await go('empty'); await go('sits'); s = await state(); assert.equal(s.falls, 1); assert.match(s.hint, /was empty/); await shot('sits'); await page.touch('touchEnd', []); await go('up');
+  await page.evaluate(() => { window.help = true; }); await go('noses'); await shot('noses'); await go('prints'); await go('moment'); await shot('prints'); await go('done'); await page.evaluate(() => { window.help = false; }); await go('yell'); await shot('yell'); await go('wanted'); s = await state(); assert.match(s.hint, /Land on the ring/); await shot('wanted');
+  await page.touch('touchStart', [await at(0.24, 1.5)]); await frames(); await go('there'); await page.touch('touchEnd', []); await shot('off'); await go('loose'); await shot('loose'); await go('told'); await page.waitForSelector('.washing .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.washing .verdict').innerText(); assert.match(verdict, /6 of 6 panes clean/);
+  await page.evaluate(() => window.go('gone'));
+  await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText(); assert.match(said, /6 of 6 panes clean, fell once/);
+  assert.deepEqual(page.errors, []);
+  console.log(`ok  wash ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('pump') && (!process.argv[3] || +process.argv[3] === w))) {
