@@ -84,6 +84,10 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 - Our additions: the parts are marked IMPORTANT and ALSO IMPORTANT, the floor under the hops is Gary's fresh paint, and whoever falls in gets bluer each time. The Hover Pack is another game, and has to feel different: slow and steady, where this one is fast and short.
 - Jan 1, 2027, after it was live: "Record the lines". All 16 are final recordings since then.
 
+## Commando
+
+- Jan 1, 2027: "This one is just pure silly. For the commando. Scene is in the gym. They have posters around of arnold. They are pumping up. So you just need to do simple up and down timing game with crew members doing curls and tricep pull downs trying to get their arms bigger and then they pose with the commando to duplicate this scene and general brasch comes in and yells asking where all the commando stratagems went?!?!", with a still from an 80s action film. The hero on the posters is the ship's own, drawn from our own model, because the repository and the game are public: nobody real, and nothing from the picture is in here. The pose, the launcher on the right shoulder, the paint on the face, the vest and the watch follow the picture. The weights that are all Commandos, the chin, the knees and the launcher behind the back are our additions.
+
 ## Railgun
 
 - Jan 1, 2027: "Railgun.  What if you need to like pull the rails back to lock them into place on their “springs”?  I don’t even know how a railgun works. :)." So two rails go down onto two big springs, catch by catch (`src/game/latch.ts`), and a crew member says that line himself. The catches that move, the rail that hits his forehead, the book that only says "magnets" and the test shot are our additions.
