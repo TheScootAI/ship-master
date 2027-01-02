@@ -376,11 +376,11 @@ export class Person {
     top.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(u.clone().cross(w), u.clone().negate(), w.clone().negate())); low.rotation.set(bend, 0, 0);
   }
 
-  /** Closes a hand around a pole at a spot in the world. `along` is the way the pole goes. After a pose and with the body in its place. 0 is the left one. `over` is where the back of the hand has to face, for a bar that is pushed or carried. */
-  clasp(i: number, at: T.Vector3, along: T.Vector3, out = 0.6, over?: T.Vector3): void {
+  /** Closes a hand around a pole at a spot in the world. `along` is the way the pole goes. After a pose and with the body in its place. 0 is the left one. `over` is where the back of the hand has to face, for a bar that is pushed or carried, and `fingers` which way they go over it, if that is not simply the way of the forearm. */
+  clasp(i: number, at: T.Vector3, along: T.Vector3, out = 0.6, over?: T.Vector3, fingers?: T.Vector3): void {
     const { top, low, wrist, f1, f2, thumb } = this.arms[i], s = i ? 1 : -1, from = top.parent!; from.updateWorldMatrix(true, false);
     const turn = from.getWorldQuaternion(new T.Quaternion()).invert(), pole = along.clone().normalize().applyQuaternion(turn), spot = from.worldToLocal(at.clone()).sub(top.position), fore = -wrist.position.y, knuckle = -f1.position.y;
-    const outer = new T.Vector3(s * out, -1, 0.25), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3(), goal = spot.clone(), back = over?.clone().applyQuaternion(turn);
+    const outer = new T.Vector3(s * out, -1, 0.25), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3(), goal = spot.clone(), back = over?.clone().applyQuaternion(turn), reach = fingers?.clone().applyQuaternion(turn);
     // The wrist goes beside the pole, and which side that is depends on how the forearm comes in. Three rounds settle it.
     for (let round = 0; round < 3; round++) {
       const far = Math.min(ARM + fore - 0.004, Math.max(0.12, goal.length())), d = goal.clone().normalize(), off = Math.acos((ARM * ARM + far * far - fore * fore) / (2 * ARM * far)), bend = Math.PI - Math.acos((ARM * ARM + fore * fore - far * far) / (2 * ARM * fore));
@@ -389,7 +389,7 @@ export class Person {
       const arm = top.quaternion.clone().multiply(low.quaternion), ahead = new T.Vector3(0, -1, 0).applyQuaternion(arm);
       z.copy(pole); if (z.dot(new T.Vector3(0, 0, 1).applyQuaternion(arm)) < 0) z.negate();
       y.copy(ahead).addScaledVector(pole, -ahead.dot(pole)).normalize().negate(); x.crossVectors(y, z);
-      if (back) { x.copy(back).addScaledVector(pole, -back.dot(pole)).normalize().multiplyScalar(s); z.copy(pole); y.crossVectors(z, x); if (y.dot(ahead) > 0) { z.negate(); y.negate(); } }
+      if (back) { x.copy(back).addScaledVector(pole, -back.dot(pole)).normalize().multiplyScalar(s); z.copy(pole); y.crossVectors(z, x); if (y.dot(reach ?? ahead) > 0) { z.negate(); y.negate(); } }
       goal.copy(spot).addScaledVector(y, knuckle + 0.012).addScaledVector(x, s * 0.03);
       wrist.quaternion.copy(arm.invert()).multiply(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)));
     }

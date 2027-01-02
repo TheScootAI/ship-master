@@ -237,7 +237,7 @@ const point = (o: number, z: number) => plate([{ x: -0.012 - o, y: -0.042 - o },
     const shake = run.upset > 0 && run.open ? run.upset * 0.006 : 0; at.x += shake * Math.sin(k * 97); at.y += shake * Math.sin(k * 83);
     const shocked = stage === 'shock' && run.last.kind === 'bang', put = (m: T.Mesh, up: number) => { m.position.copy(at).add(V(0, up, 0).applyEuler(new T.Euler(turn.x, 0, turn.z))); m.rotation.set(turn.x, m === shell ? 0 : run.upset * 2 * Math.sin(k * 9), turn.z); };
     shell.visible = live && !shocked && (stage !== 'rest' || rest < 1) && run.since < 0.6; put(shell, 0);
-    red.visible = shell.visible && (stage === 'pass' || stage === 'out'); put(red, 0.02 + TRAVEL * (stage === 'out' ? moved : 0)); red.rotation.y += moved * 5;
+    red.visible = shell.visible && (stage === 'pass' || stage === 'out'); put(red, 0.02 + TRAVEL * (stage === 'out' ? moved : 0)); red.rotation.y += 0.45 * Math.sin(moved * 9.42);
     const inside = stage === 'rest' ? 1 : stage === 'in' ? moved : 0; blue.visible = shell.visible && (stage === 'swap' || stage === 'in' || stage === 'rest' || (stage === 'shock' && !shocked)); put(blue, 0.02 + TRAVEL * (1 - inside));
     if (stage === 'swap') { const q = smooth(0.18, SWAP, staged), from = V(BOWL.x, TOP + 0.08, BOWL.z); blue.position.lerpVectors(from, blue.position.clone(), q); blue.position.y += 0.08 * Math.sin(q * 3.1416); blue.rotation.z = -1.2 * (1 - q); }
     const fly = stage === 'swap' ? staged / 0.4 : 9; gone.visible = fly < 1; if (fly < 1) { gone.position.lerpVectors(HELD.clone().add(V(0, 0.02 + TRAVEL, 0)), V(BIN.x, TOP + 0.04, BIN.z), fly); gone.position.y += 0.34 * Math.sin(fly * 3.1416); gone.rotation.set(0, 0, -4.5 * fly); }
@@ -275,11 +275,11 @@ const point = (o: number, z: number) => plate([{ x: -0.012 - o, y: -0.042 - o },
     if (free >= 1) { this.handle.visible = false; return; }
     const shock = stage === 'shock' && run.last.kind === 'bang', charge = stage === 'out' || stage === 'pass' ? this.red : this.blue, was = [p.armed(0), p.armed(1)];
     // His right hand is on our left: that one has the case.
-    const grip = shock ? V(-0.13, 0.53, -0.56) : this.shell.position.clone().add(V(0, 0.016, 0)), away = stage === 'rest' ? smooth(0.2, REST, staged) : 0; if (away) grip.lerp(HELD.clone().add(V(-0.04, 0.05, 0)), away);
-    if (stage === 'pass') grip.lerp(HELD.clone().add(V(-0.1, 0.06, 0)), 1 - smooth(0.2, PASS, staged));
-    p.clasp(1, grip, V(0, 1, 0), 0.9, V(-1, 0, -0.25));
+    const grip = shock ? V(-0.13, 0.53, -0.56) : this.shell.position.clone().add(V(-0.012, -0.022, -0.012)), away = stage === 'rest' ? smooth(0.2, REST, staged) : 0; if (away) grip.lerp(HELD.clone().add(V(-0.05, -0.01, 0)), away);
+    if (stage === 'pass') grip.lerp(HELD.clone().add(V(-0.1, 0, 0)), 1 - smooth(0.2, PASS, staged));
+    p.touch(1, grip, 0.9, 0.2); p.relax(1); p.palm(1, V(0.8, 0.06, 0.6), V(0.05, -1, 0.1)); // it stands on the palm
     const top = shock ? V(0.13, 0.58, -0.56) : stage === 'pass' || stage === 'rest' ? HELD.clone().add(V(0.07, 0.26, 0)) : charge.position.clone().add(V(0, 0.122 + GRIP, 0)); if (stage === 'swap' && staged < 0.3) top.copy(HELD).add(V(0.05 + 0.15 * smooth(0, 0.15, staged) - 0.05 * smooth(0.15, 0.3, staged), 0.34, 0.05));
-    p.clasp(0, top, V(1, 0, 0.25), 1, V(0.2, 0.9, 0.35)); this.handle.visible = free < 0.5; this.handle.position.copy(top).add(V(0, -GRIP, 0)); this.handle.rotation.y = -0.24;
+    p.clasp(0, top.clone().add(V(0, -0.022, 0.03)), V(1, 0, 0.25), 1, V(0, 1, 0.35), V(0, -0.35, 1)); this.handle.visible = free < 0.5; this.handle.position.copy(top).add(V(0, -GRIP, 0)); this.handle.rotation.y = -0.24;
     if (free > 0) for (const i of [0, 1]) { const now = p.armed(i); p.blend(i, was[i], 1); p.blend(i, now, 1 - free); }
   }
 
