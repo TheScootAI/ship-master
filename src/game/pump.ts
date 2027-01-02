@@ -1,7 +1,8 @@
+import { TALES } from './cigar';
 import { PUMP, SHARED, UNTIMED, type DifficultyId } from './config';
 import { Rng } from './rng';
 
-export type PumpEvent = 'pump-on' | 'pump-off' | 'pump-glug' | 'brasch-step' | 'foam-over' | 'tank-gurgle' | 'tank-burp' | 'tank-full' | 'tank-capped' | 'floor-dry' | 'brasch-talks' | 'pump-last' | 'pump-late' | 'brasch-comes' | 'brasch-in' | 'ash-falls' | 'ash-safe' | 'floor-burns' | 'fumes-burn' | 'fuel-away' | 'pump-told';
+export type PumpEvent = 'pump-on' | 'pump-off' | 'pump-glug' | 'brasch-step' | 'foam-over' | 'tank-gurgle' | 'tank-burp' | 'tank-full' | 'tank-capped' | 'floor-dry' | 'brasch-tells' | 'brasch-talks' | 'pump-last' | 'pump-late' | 'brasch-comes' | 'brasch-in' | 'ash-falls' | 'ash-safe' | 'floor-burns' | 'fumes-burn' | 'fuel-away' | 'pump-told';
 
 export interface Tank {
   /** What is in it, 0 to 1, and the foam on top of that, in the same measure. */
@@ -49,13 +50,16 @@ export class PumpRun {
   doneAt = Infinity; late = false;
   arrivesAt = Infinity;
   burnt: Burnt = 'nothing';
+  /** Which of his stories he tells on his way, or told last, and when he began it. They are the ones from the Flame Sentry. */
+  tale: number; private began = -Infinity; private tales = 0;
   /** It foamed over, and the finger is still there. */
   tripped = false;
   private heldFor = 0; private shutUntil = 0; private wetAt = -9;
   private burps: number[]; private from = FAR; private lost = 0;
   private events: PumpEvent[] = [];
 
-  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string) {
+  constructor(readonly level: DifficultyId, readonly seed: number, readonly diver: string, first = seed % TALES.length) {
+    this.tale = first;
     const rules = this.rules = PUMP[level], rng = new Rng(seed);
     this.seconds = rules.seconds;
     this.burps = Array.from({ length: rules.burps }, (_, i) => OPENS + 5.5 + ((i + 0.7 * rng.next()) * 15) / rules.burps);
@@ -64,6 +68,8 @@ export class PumpRun {
   get timed(): boolean { return this.seconds !== Infinity; }
   get secondsLeft(): number { return this.timed ? Math.max(0, Math.min(this.seconds, OPENS + this.seconds - Math.min(this.time, this.doneAt))) : Infinity; }
   get open(): boolean { return this.time >= OPENS && this.doneAt === Infinity; }
+  /** He is telling a story. */
+  get telling(): boolean { return this.doneAt === Infinity && this.time < this.began + TALES[this.tale]; }
   get full(): number { return this.tanks.filter((q) => q.fuel >= 1).length; }
   /** Something is coming out of the hose. */
   get pouring(): boolean { return this.flow > 0.05 && this.open; }
@@ -108,10 +114,11 @@ export class PumpRun {
     this.mop(dt);
     if (this.doneAt === Infinity) {
       if (this.timed) {
-        for (const [a] of STOPS) if (passed(OPENS + this.seconds * a)) this.events.push('brasch-talks');
+        if (passed(OPENS + this.seconds * STOPS[1][0])) this.events.push('brasch-talks');
         if (passed(OPENS + this.seconds - 6)) this.events.push('pump-last');
         if (passed(OPENS + this.seconds)) { this.late = true; this.doneAt = this.arrivesAt = t; this.pressed = false; this.events.push('pump-late', 'brasch-in'); }
-      } else if (passed(OPENS + 9) || passed(OPENS + 22)) this.events.push('brasch-talks');
+      } else if (passed(OPENS + 14)) this.events.push('brasch-talks');
+      if (passed(TELLS) || (!this.timed && passed(OPENS + 22))) { if (this.tales++) this.tale = (this.tale + 1) % TALES.length; this.began = t; this.events.push('brasch-tells'); }
       if (this.tanks.every((q) => t >= q.capAt + CAP)) { this.from = this.away; this.doneAt = t; this.arrivesAt = t + Math.max(1.3, this.from / BRISK); this.pressed = false; this.events.push('brasch-comes'); }
     }
     if (t > OPENS && this.here < 0 && Math.floor(this.away / STRIDE) !== Math.floor(far / STRIDE) && far > this.away) this.events.push('brasch-step');
@@ -176,5 +183,7 @@ export class PumpRun {
     this.events.push(this.burnt === 'tanks' ? 'fumes-burn' : this.burnt === 'floor' ? 'floor-burns' : 'ash-safe');
   }
 }
+/** When he begins a story: the ship has just finished saying what this is about. */
+const TELLS = OPENS + 3.4;
 /** Where on his way he stands still, in parts of the time. */
 export const STOPS: readonly [number, number][] = [[0.24, 0.38], [0.6, 0.72]];

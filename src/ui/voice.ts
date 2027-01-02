@@ -284,10 +284,11 @@ export function comment(e: GameEvent, game: Game): void {
     case 'flame-learned': return say('brasch', 'learned', Rank.Alert);
     case 'sentry-sorry': return say('crew', 'cigarsorry', Rank.Talk);
     case 'cigar-late': return say('brasch', 'match', Rank.Alert);
-    case 'foam-over': return say('crew', 'pumpfoam', Rank.Alert);
+    case 'foam-over': return say('crew', 'pumpfoam', game.pump!.telling ? Rank.Chatter : Rank.Alert); // nobody interrupts the general
     case 'tank-gurgle': return say('crew', 'pumpburp', Rank.Chatter);
     case 'tank-capped': return game.pump!.doneAt === Infinity && game.pump!.full === 1 ? say('crew', 'pumpfull', Rank.Chatter) : undefined;
     case 'pump-last': return say('crew', 'pumpclose', Rank.Alert);
+    case 'brasch-tells': return say('brasch', 'story', Rank.Talk, game.pump!.tale);
     case 'brasch-talks': return say('brasch', 'walk', Rank.Talk);
     case 'brasch-comes': return say('crew', 'pumpsalute', Rank.Alert);
     case 'ash-safe': return say('brasch', 'clean', Rank.Alert);
