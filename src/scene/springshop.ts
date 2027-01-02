@@ -19,7 +19,7 @@ const FOV = 27, PITCH = 0.05;
 const CLOSE = { w: 0.84, low: 0.98, high: 2.16 }, WHOLE = { w: 1.36, low: -0.02, high: 2.34 };
 const HOLE = 0.56, WALL = -1.9, STEP = { y: 0.3, front: -0.42 };
 /** From the middle: the catches, the spring, the handle. And how far under its tip a rail is held. */
-const CATCH = 0.136, POST = 0.2, GRIP = 0.305, HELD = 0.16, FRONT = 0.1, LOW = 0.985, BAR = 0.021;
+const CATCH = 0.136, POST = 0.2, GRIP = 0.305, HELD = 0.21, FRONT = 0.1, LOW = 0.985, BAR = 0.021;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const AMBER = new T.Color(1.35, 0.42, 0.01), GREEN = new T.Color(0.25, 2.6, 0.5), SHUT = new T.Color(0.05, 0.42, 0.11), RED = new T.Color(2.6, 0.2, 0.08);
 const YELLOW: Coat = { hex: 0xd6a51a, rough: 0.5, metal: 0.15, worn: 0.8 }, IRON: Coat = { hex: 0x3a4246, rough: 0.45, metal: 0.55, worn: 0.7 }, STEEL: Coat = { hex: 0xaab1b4, rough: 0.28, metal: 0.85, worn: 0.3 };
@@ -85,7 +85,7 @@ export class SpringShop {
     b.add(IRON, block(s * 0.72, 0.9, 0.02, 0.12, 1.8, 0.14, 0.012), block(s * 0.42, LOW - 0.035, 0.06, 0.62, 0.05, 0.11, 0.008), block(s * 0.72, 0.03, 0.02, 0.26, 0.06, 0.3, 0.01)); b.add(YELLOW, block(s * 0.42, LOW - 0.035, 0.117, 0.6, 0.03, 0.006, 0.002));
     b.add(STEEL, rod([s * POST, LOW - 0.04, FRONT], [s * POST, MUZZLE + TRAVEL - HELD + 0.1, FRONT], 0.0085, 14)); b.add(IRON, drum([[0, 0], [0.03, 0], [0.033, 0.006], [0.033, 0.016], [0.012, 0.02], [0, 0.02]], 22).translate(s * POST, LOW - 0.01, FRONT)); b.add(YELLOW, ball(0.016, s * POST, MUZZLE + TRAVEL - HELD + 0.1, FRONT, 1, 1, 1, 14));
     // What the catches slide on.
-    const from = LOW - 0.02, to = MUZZLE + TRAVEL - HELD + 0.05; b.add(IRON, block(s * CATCH, (from + to) / 2, FRONT - 0.05, 0.022, to - from, 0.012, 0.002)); b.add(STEEL, ...Array.from({ length: 34 }, (_, i) => block(s * CATCH, from + 0.02 + i * 0.0205, FRONT - 0.043, 0.014, 0.008, 0.006, 0.001)));
+    const from = LOW - 0.02, to = MUZZLE + TRAVEL - HELD + 0.05; b.add(IRON, block(s * CATCH, (from + to) / 2, FRONT - 0.05, 0.022, to - from, 0.012, 0.002)); b.add(STEEL, ...Array.from({ length: 40 }, (_, i) => block(s * CATCH, from + 0.02 + i * 0.0205, FRONT - 0.043, 0.014, 0.008, 0.006, 0.001)));
     this.solid(b.build(), press);
 
     const a = new Batch(), wide = GRIP - 0.045;
@@ -213,14 +213,14 @@ export class SpringShop {
     // The lower the handles are, the further down he goes, and to the side of the lower one.
     const low = (a + b) / 2 * (1 - back), tilt = (b - a) * (1 - back);
     if (proud) boss.rejoice(k); else boss.attend(still ? 0 : t, 0, 0.8 * low);
-    body.position.set(0.19 * back * (1 - smooth(FIRE + 1.5, FIRE + 1.9, since)), STEP.y + 0.2 - 0.2 * back, -0.34 - 0.22 * back - 0.03 * hurt + 0.14 * Math.max(a, b) * (1 - back));
+    body.position.set(0.19 * back * (1 - smooth(FIRE + 1.5, FIRE + 1.9, since)), STEP.y + 0.2 - 0.2 * back - 0.08 * low, -0.34 - 0.22 * back - 0.03 * hurt + 0.14 * Math.max(a, b) * (1 - back));
     if (!proud) { boss.bow(-0.06 * (1 - back) + 0.12 * hurt + 0.2 * back, 0.34 * tilt - 0.1 * back); boss.head.rotation.set(0.02 + 0.2 * low + 0.45 * hurt + 0.2 * back + 0.04 * +joy, 0.14 * Math.sin(k * 0.8) * (1 - back) + 0.25 * hurt * Math.sin(hit * 40), 0.08 * Math.sin(k * 0.53) - 0.28 * tilt); }
     body.updateMatrixWorld(true);
     // The hand of a rail that gets away goes to the sore spot, and back to its handle. At the shot both go to his cheeks. His right hand is on our left.
     if (!proud) for (const i of [0, 1]) {
       const n = 1 - i, s = n ? 1 : -1, r = run.rails[n], mine = r.flew ? t - r.freeAt : -1, sore = mine >= 0 ? smooth(0, 0.14, mine) * (1 - smooth(0.8, 1.05, mine)) : 0, off = Math.max(sore, back);
       if (off < 1) boss.clasp(i, V(s * GRIP, this.armAt(mine >= 0 && run.loose(r) ? run.base(r) : r.depth) + 0.008, FRONT + 0.05), V(1), 0.9, V(0, 1, 0.5));
-      if (off > 0) { const held = boss.armed(i); boss.touch(i, boss.head.localToWorld(back > sore ? V((i ? 1 : -1) * 0.125, 0.1, -0.05) : V((i ? 1 : -1) * 0.045, 0.17, -0.155)), back > sore ? 0.4 : 1.2); boss.relax(i); const there = boss.armed(i); boss.blend(i, held, 1); boss.blend(i, there, off); }
+      if (off > 0) { const held = boss.armed(i); boss.touch(i, boss.head.localToWorld(back > sore ? V((i ? 1 : -1) * 0.115, 0.07, -0.06) : V((i ? 1 : -1) * 0.045, 0.17, -0.155)), back > sore ? 0.3 : 1.2, back > sore ? -0.9 : 0.35); boss.relax(i); if (back > sore) boss.palm(i, V(-0.1 * s, 1, -0.1), V(s, 0, 0.25)); else boss.palm(i, V(-s, 0.45, 0), V(0, 0.2, 1)); const there = boss.armed(i); boss.blend(i, held, 1); boss.blend(i, there, off); }
     }
     const talk = hit >= 0 && hit < 1 ? 0.9 : back && since < FIRE + 1.6 ? 1 : proud ? 0.5 : 0.1; face.set(talk, hit >= 0 && hit < 1 ? 1 : back ? 1 : proud ? -0.7 : -0.1, hurt > 0.3 ? 1 : 0); face.look(0.05 * Math.sin(k * 1.3), -0.42 * (1 - back));
     const sore = Math.min(3, run.misses - +(hit < 0)); bump.visible = sore > 0; bump.scale.setScalar(0.55 + 0.25 * sore);

@@ -25,7 +25,7 @@ export interface LatchResult { diver: string; locks: number; total: number; /** 
 
 export const OPENS = 1.5; // the camera has arrived
 /** How far a rail goes down in all, in meters. */
-export const TRAVEL = 0.42;
+export const TRAVEL = 0.525;
 /** How far past its catch a rail can be pulled before it gets away. */
 export const PAST = 0.062;
 /** Seconds that a rail is in the air, and how far over where it belongs it gets. */
