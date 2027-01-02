@@ -36,6 +36,7 @@ export const PITCH: Record<string, string> = {
   shield: 'A bubble that stops shots. It runs on somebody’s legs.',
   railgun: 'Two rails, a lot of current and a small piece of metal. Hold the trigger, but not for too long.',
   quasar: 'A very bright light in a tube. It never needs ammo, and it takes its time.',
+  jumppack: 'Jumps over walls, bots and common sense. Not a jet pack. Not any more.',
   rocketsentry: 'Two trays of rockets, and it reloads itself. Never stand behind it.',
   hmg: 'A heavy gun with a seat. Break it in before it goes.',
   tankmines: 'Too heavy for troopers to set off. Tanks do it just fine.',

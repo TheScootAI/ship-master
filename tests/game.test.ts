@@ -78,6 +78,7 @@ const PLAN: [string, string, string, number][] = [
   ['FX-12 Shield Generator Relay', 'blue', '↓↓←→←→', 90],
   ['A/MG-43 Machine Gun Sentry', 'blue', '↓↑→→↑', 90], // not in the plan: from the Helldivers Wiki
   ['LAS-99 Quasar Cannon', 'blue', '↓↓↑←→', 480], // from the Helldivers Wiki
+  ['LIFT-850 Jump Pack', 'blue', '↓↑↑↓↑', 480],
   ['RS-422 Railgun', 'blue', '↓→↓↑←→', 480],
   ['A/MLS-4X Rocket Sentry', 'blue', '↓↑→→←', 150], // from the Helldivers Wiki
   ['A/FLAM-40 Flame Sentry', 'blue', '↓↑→↓↑↑', 100], // from the Helldivers Wiki
@@ -126,7 +127,7 @@ describe('stratagem data', () => {
   it('sits in the rack grouped by icon color: yellow, red, blue, green', () => expect(STRATAGEMS.map((s) => s.id)).toEqual([
     'reinforce', 'resupply', 'hellbomb', 'rearm',
     'confetti', 'gatling', 'airburst', 'barrage120', 'barrage380', 'napalm', 'laser', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500',
-    'machinegun', 'stalwart', 'heavygun', 'lasercannon', 'antimateriel', 'eat', 'apex', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'cremator', 'breachinghammer', 'maxigun', 'trueflag', 'speargun', 'spear', 'wasp', 'quasar', 'railgun', 'supplypack', 'ballistic', 'directional', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'hoverpack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
+    'machinegun', 'stalwart', 'heavygun', 'lasercannon', 'antimateriel', 'eat', 'apex', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'cremator', 'breachinghammer', 'maxigun', 'trueflag', 'speargun', 'spear', 'wasp', 'quasar', 'jumppack', 'railgun', 'supplypack', 'ballistic', 'directional', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'hoverpack', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom',
     'hmg', 'shield', 'sentry', 'rocketsentry', 'autocannonsentry', 'flamesentry', 'lasersentry', 'mortar', 'emsmortar', 'gasmortar', 'tesla', 'battlement', 'mines', 'incendiary', 'gasmines', 'tankmines', 'antitank',
   ]));
   it.each(PLAN)('%s matches the plan and decodes', (name, beam, code, cooldown) => {

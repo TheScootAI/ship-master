@@ -170,6 +170,7 @@ export function comment(e: GameEvent, game: Game): void {
         if (game.landed.belt?.belt === 'maxigun') { const { gaps, junk, duds } = game.landed.belt; return say(by(pick.diver), gaps + duds > 12 ? 'short' : gaps + duds + junk.length ? 'thanks' : 'gungood'); }
         if (game.landed.belt && pick.diver === 'Almo') { const { gaps, junk, duds } = game.landed.belt; return junk.length ? say('almo', 'beltjunk', Rank.Talk, junk[0]) : duds ? say('almo', 'beltduds') : say('almo', gaps ? 'beltholes' : 'beltgood'); }
         if (game.landed.scope) { const { dialed, distances } = game.landed.scope; return say(by(pick.diver), dialed === distances ? 'scoped' : dialed < 2 ? 'crooked' : 'thanks'); }
+        if (game.landed.jet) return say(by(pick.diver), 'hopped');
         if (game.landed.latch) return say(by(pick.diver), game.landed.latch.locks * 2 < game.landed.latch.total ? 'thanks' : 'rails');
         if (game.landed.glow) return say(by(pick.diver), game.landed.glow.rings * 2 < game.landed.glow.total ? 'thanks' : 'starlight');
         if (game.landed.trays) return say(by(pick.diver), pick.diver === 'UncleBob' ? 'milkgone' : 'thanks');
@@ -254,6 +255,13 @@ export function comment(e: GameEvent, game: Game): void {
     case 'floor-bang': return say('crew', 'crambang', Rank.Alert);
     case 'cone-clean': return say('crew', 'cramclean', Rank.Chatter);
     case 'rack-up': return say('crew', 'cramgo', Rank.Talk);
+    case 'jet-go': return say('crew', 'jetgo', Rank.Talk);
+    case 'jet-lost': return say('crew', 'jetlost', Rank.Alert);
+    case 'jet-dead': return say('crew', 'jetdead', Rank.Alert);
+    case 'jet-splash': return game.jet!.falls === 1 ? say('gary', 'wetpaint', Rank.Alert) : undefined; // after that he only looks
+    case 'jet-late': return say('crew', 'jetlate', Rank.Alert);
+    case 'jet-boxed': return say('crew', 'jetnew', Rank.Alert);
+    case 'jet-told': return say('ship', game.jet!.result.home ? 'jetgood' : 'jetbad');
     case 'latch-lock': return game.latch!.locks === 1 ? say('crew', 'railclick', Rank.Talk) : undefined;
     case 'latch-miss': { const n = game.latch!.misses; return n === 1 || n === 3 || n === 6 ? say('crew', 'railbonk', Rank.Alert, n === 1 ? 0 : n === 3 ? 1 : 2) : undefined; } // not every time
     case 'latch-half': return say('crew', 'railbook', Rank.Talk);
@@ -633,6 +641,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.wire) return say('ship', 'tesla', rank);
   if (game.fling) return; // the call only comes in once they have had their fun
   if (game.fold) return; // whoever the wall throws across the room talks first
+  if (game.jet) { say('ship', 'jumppack', rank); return say('crew', 'jetstart'); }
   if (game.latch) { say('ship', 'railgun', rank); return say('crew', 'railstart'); }
   if (game.glow) { say('ship', 'quasar', rank); say('crew', 'glowstart'); return say('gary', 'sun', Rank.Talk); }
   if (game.tray) { say('ship', 'rocketsentry', rank); return say('crew', 'traystart'); }
