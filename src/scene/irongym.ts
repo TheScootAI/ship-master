@@ -19,7 +19,7 @@ import { Bits, type Bit } from './range';
 
 const FOV = 27, PITCH = 0.035, CURLS = 0, PULLS = 2.3, CORNER = 4.9, WALL = -1.75, HALF = Math.PI / 2;
 interface Shot { x: number; w: number; low: number; high: number }
-const SHOTS: Record<'curls' | 'pulls' | 'pose' | 'room', Shot> = { curls: { x: -0.06, w: 1.42, low: -0.05, high: 2.72 }, pulls: { x: PULLS + 0.1, w: 1.42, low: -0.05, high: 2.72 }, pose: { x: CORNER + 0.01, w: 1.06, low: 0.86, high: 1.98 }, room: { x: CORNER + 0.36, w: 1.9, low: -0.05, high: 2.45 } };
+const SHOTS: Record<'curls' | 'pulls' | 'pose' | 'room', Shot> = { curls: { x: -0.06, w: 1.42, low: -0.05, high: 2.72 }, pulls: { x: PULLS + 0.1, w: 1.42, low: -0.05, high: 2.72 }, pose: { x: CORNER + 0.01, w: 1.06, low: 0.86, high: 1.98 }, room: { x: CORNER + 0.4, w: 1.98, low: -0.05, high: 2.45 } };
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const IRON: Coat = { hex: 0x33393c, rough: 0.45, metal: 0.5, worn: 0.7 }, STEEL: Coat = { hex: 0xb4babd, rough: 0.25, metal: 0.9, worn: 0.2 }, YELLOW: Coat = { hex: 0xd6a51a, rough: 0.5, metal: 0.1, worn: 0.8 }, RUBBER: Coat = { hex: 0x17181a, rough: 0.85, metal: 0, worn: 0 };
 /** How far out the weights of the barbell are, the hands on it, and the hands on the other bar. */
