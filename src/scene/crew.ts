@@ -360,12 +360,12 @@ export class Person {
 
   shoulder(i: number, out = new T.Vector3()): T.Vector3 { return this.arms[i].top.getWorldPosition(out); }
 
-  /** Puts a hand on a spot in the world, elbow out and down, after a pose and with the body in its place. 0 is the left one. */
-  touch(i: number, to: T.Vector3, out = 1): void {
+  /** Puts a hand on a spot in the world, elbow out and down, after a pose and with the body in its place. 0 is the left one. `rear` is how far the elbow points back, below zero ahead. */
+  touch(i: number, to: T.Vector3, out = 1, rear = 0.35): void {
     const { top, low } = this.arms[i], from = top.parent!; from.updateWorldMatrix(true, false);
     const d = from.worldToLocal(to.clone()).sub(top.position), hand = 0.3, far = Math.min(ARM + hand - 0.004, Math.max(0.12, d.length())); d.normalize();
     const bend = Math.PI - Math.acos((ARM * ARM + hand * hand - far * far) / (2 * ARM * hand)), off = Math.acos((ARM * ARM + far * far - hand * hand) / (2 * ARM * far));
-    const pole = new T.Vector3((i ? 1 : -1) * out, -0.6, 0.35).addScaledVector(d, -d.dot(new T.Vector3((i ? 1 : -1) * out, -0.6, 0.35))).normalize();
+    const pole = new T.Vector3((i ? 1 : -1) * out, -0.6, rear).addScaledVector(d, -d.dot(new T.Vector3((i ? 1 : -1) * out, -0.6, rear))).normalize();
     const u = d.clone().multiplyScalar(Math.cos(off)).addScaledVector(pole, Math.sin(off)), w = d.clone().addScaledVector(u, -d.dot(u)).normalize(); // down the upper arm, and where the lower one bends to
     top.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(u.clone().cross(w), u.clone().negate(), w.clone().negate())); low.rotation.set(bend, 0, 0);
   }
@@ -392,6 +392,11 @@ export class Person {
 
   /** A hand that lies on something round. */
   relax(i: number): void { const { wrist, f1, f2, thumb } = this.arms[i], s = i ? 1 : -1; wrist.rotation.set(0, 0, 0); f1.rotation.set(0, 0, -s * 0.35); f2.rotation.set(0, 0, -s * 0.35); thumb.rotation.set(0, s * 0.4, 0); }
+  /** Turns a hand at the wrist, in the world: which way the fingers point and where the back of it faces, so the palm is on the other side. After `touch`. */
+  palm(i: number, fingers: T.Vector3, back: T.Vector3): void {
+    const { low, wrist } = this.arms[i]; low.updateWorldMatrix(true, false); const y = fingers.clone().negate().normalize(), x = back.clone().addScaledVector(y, -back.dot(y)).normalize().multiplyScalar(i ? 1 : -1);
+    wrist.quaternion.copy(low.getWorldQuaternion(new T.Quaternion()).invert()).multiply(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, x.clone().cross(y))));
+  }
   /** How an arm and its hand are bent now, to go from one pose to another with `blend`. */
   armed(i: number): T.Quaternion[] { const { top, low, wrist, f1, f2, thumb } = this.arms[i]; return [top, low, wrist, f1, f2, thumb].map((b) => b.quaternion.clone()); }
   /** Brings an arm and its hand this far from the pose that it is in to another. */
