@@ -120,6 +120,15 @@ The Patriot Exosuit and the Gunner FRV come by Pelican, and you fly it. Steer to
 
 The Machine Gun Sentry (green) has to learn who to shoot first. Steel plates of bots and divers come up on the ship's firing range: tap the bots, leave the divers. Then the whole line-up comes up at once and the sentry shoots by itself, by what you taught it. Shoot a diver and it holds a grudge; let a kind of bot go and it does not know it.
 
+### Rocket Sentry: mind the back
+
+The sentry stands on the test range and empties tray after tray at cardboard bots (`src/game/tray.ts`, `TRAY` in `src/game/config.ts`). A tray has sixteen rockets, they leave in pairs, and eight go at each bot. When a tray is empty the sentry kicks it out and swings the spare one up from its lap, all by itself, as the real one does. One crew member has to put the next one in the lap, from behind, and that is where the blast goes.
+
+Slide a finger anywhere to run, or tap the floor; the arrow keys do it too. A tray is picked up at a lift and goes in behind the sentry without a tap. The striped shape on the floor is exactly what counts (`behind`): yellow while it is safe, red and with a whine before it fires. It turns to another bot after every volley, so the safe place keeps moving. Whoever is in the red flies into the lockers, sits in there for a moment, and comes out blacker than before. An empty lap only costs time. Recruit has no clock. The score is mostly bots, then time left, and a little for not flying (`result`).
+
+Jokes that are not rules: UncleBob's milk stands right behind the first shot, the second tray on one lift is from the kitchen and fires sausages, and at the end they celebrate in the wrong place, which costs nothing (`encore`). The range is `src/scene/rocketyard.ts`, the sentry and its trays are `src/scene/rocketsentry.ts`, the screen is `src/ui/TrayView.tsx`. Test with `node tests/browser.mjs tray 390`; `tests/loader.ts` plays it by itself.
+
+
 ### Flame Sentry
 
 The A/FLAM-40 Flame Sentry (green) has to learn some manners: it gives General Brasch a light, in his study. The tip of the flame goes where the finger is (a little over it, so that the finger does not cover the cigar), and it burns for as long as the finger is down. Keep the tip on the end of the cigar until the ring around it is full. Any further and the flame is on him: after 0.28 s his hair burns and the sentry coughs for a moment. What is lit stays lit: the ring never goes back down. The second time all of him is black. He hardly notices.

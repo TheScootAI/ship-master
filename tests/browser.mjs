@@ -24,7 +24,7 @@ const run3d = !['lesson', 'captions', 'touch', 'Recruit', 'Veteran', 'slips', 's
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: run3d ? [] : ['--disable-3d-apis'] });
 const plain = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--disable-3d-apis'] });
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const STRIKES = ['spear', 'wasp', 'rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'lasercannon', 'lasersentry', 'antimateriel', 'apex', 'trueflag', 'cremator', 'flamesentry', 'breachinghammer', 'ballistic', 'directional', 'autocannonsentry', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
+const STRIKES = ['spear', 'wasp', 'rearm', 'speargun', 'airburstlauncher', 'sterilizer', 'beltlauncher', 'maxigun', 'lasercannon', 'lasersentry', 'rocketsentry', 'antimateriel', 'apex', 'trueflag', 'cremator', 'flamesentry', 'breachinghammer', 'ballistic', 'directional', 'autocannonsentry', 'antitank', 'mortar', 'emsmortar', 'gasmortar', 'battlement', 'hmg', 'laser', 'confetti', 'barrage120', 'barrage380', 'napalm', 'railcannon', 'precision', 'orbitalgas', 'ems', 'orbitalsmoke', 'flyby', 'airburst', 'gatling', 'strafing', 'airstrike', 'cluster', 'smoke', 'gas', 'rocketpods', 'bomb500', 'mech', 'emancipator', 'lumberer', 'breakthrough', 'frv', 'supplyfrv', 'incinerator', 'bastion', 'maelstrom', 'machinegun', 'stalwart', 'heavygun', 'eat', 'supplypack', 'portablehellbomb', 'guarddog', 'rover', 'hotdog', 'k9', 'dogbreath', 'warppack', 'sentry', 'tesla', 'mines', 'incendiary', 'gasmines', 'tankmines', 'resupply', 'reinforce', 'hellbomb', 'shield']; // tiles that open a mini-game
 const DOGS = ['guarddog', 'rover', 'hotdog', 'k9', 'dogbreath'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -341,6 +341,21 @@ async function ringAll(page) {
   await page.evaluate(`window.ringOne = ${ringOne}`);
   await page.evaluate(() => { const { bell: b } = window.bells, step = b.step.bind(b); b.step = () => Array.from({ length: 8 }, () => { window.ringOne(b); return b.over ? [] : step(); }).flat(); });
 }
+/** Fetches trays and puts them in, and waits beside the sentry whenever it is about to fire. */
+const feedOne = (r) => {
+  const m = r.man; if (!r.open || r.hit) return;
+  const to = (x, z) => { const dx = x - m.x, dz = z - m.z, far = Math.hypot(dx, dz); r.steer(...(far < 0.06 ? [0, 0] : [dx / far * Math.min(1, far * 5), dz / far * Math.min(1, far * 5)])); };
+  const aside = () => { const s = m.x * Math.cos(r.aim) - m.z * Math.sin(r.aim) >= 0 ? 1 : -1, a = r.aim + Math.PI - s * 1.15; to(Math.sin(a) * 1.62, Math.cos(a) * 1.62); };
+  if (r.phase === 'warn' || r.phase === 'fire') return aside();
+  if (!r.holds) { const near = [-2.08, 2.08].sort((a, b) => Math.abs(a - m.x) - Math.abs(b - m.x)), l = near.find((x) => r.ready(x < 0 ? 0 : 1)) ?? near[0]; return r.needs ? to(l, -0.45) : aside(); }
+  if (!r.lap && (r.phase === 'dry' || (r.phase === 'turn' && r.rules.turn + r.rules.clear + r.rules.warn - (r.time - r.since) > 1.15))) return to(r.spot.x, r.spot.z);
+  aside();
+};
+async function feedAll(page) {
+  await page.waitForFunction(() => window.trays?.tray);
+  await page.evaluate(`window.feedOne = ${feedOne}`);
+  await page.evaluate(() => { const { tray: r } = window.trays, step = r.step.bind(r); r.step = () => Array.from({ length: 8 }, () => { window.feedOne(r); return r.over ? [] : step(); }).flat(); });
+}
 /** Turns whoever holds the shield to the sentry that lights up. */
 const faceOne = (p) => { const now = p.hot.find((h) => h.firing), next = p.hot.find((h) => !h.firing); if (p.time > p.sheetAt + 1) p.face(4); else if (next && !now) p.face(next.spot); };
 async function faceAll(page) {
@@ -348,7 +363,7 @@ async function faceAll(page) {
   await page.evaluate(`window.faceOne = ${faceOne}`);
   await page.evaluate(() => { const { parry: p } = window.shields, step = p.step.bind(p); p.step = () => Array.from({ length: 8 }, () => { window.faceOne(p); return p.over ? [] : step(); }).flat(); });
 }
-async function finish(page, job) { if (job === 'ballistic' || job === 'directional') await faceAll(page); if (job === 'lasercannon' || job === 'lasersentry') await alignAll(page); if (job === 'breachinghammer') await ringAll(page); if (job === 'autocannonsentry') await duckAll(page); if (job === 'spear' || job === 'wasp') await teachAll(page); if (job === 'antimateriel' || job === 'apex') await dialIn(page); if (job === 'machinegun' || job === 'stalwart' || job === 'heavygun') await foldBelts(page); if (job === 'cremator') await pumpAll(page); if (job === 'flamesentry') await lightAll(page); if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'trueflag') await sewAll(page); if (job === 'speargun') await dipAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas' || job === 'sterilizer') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
+async function finish(page, job) { if (job === 'rocketsentry') await feedAll(page); if (job === 'ballistic' || job === 'directional') await faceAll(page); if (job === 'lasercannon' || job === 'lasersentry') await alignAll(page); if (job === 'breachinghammer') await ringAll(page); if (job === 'autocannonsentry') await duckAll(page); if (job === 'spear' || job === 'wasp') await teachAll(page); if (job === 'antimateriel' || job === 'apex') await dialIn(page); if (job === 'machinegun' || job === 'stalwart' || job === 'heavygun') await foldBelts(page); if (job === 'cremator') await pumpAll(page); if (job === 'flamesentry') await lightAll(page); if (job === 'beltlauncher' || job === 'maxigun') await fillBelt(page); if (job === 'mortar' || job === 'emsmortar' || job === 'gasmortar') await catchAll(page); if (job === 'airburstlauncher') await pourAll(page); if (job === 'trueflag') await sewAll(page); if (job === 'speargun') await dipAll(page); if (job === 'antitank') await fling(page); if (job === 'battlement') await foldUp(page); if (job === 'hmg') await pushAround(page); if (job === 'supplypack') await page.waitForFunction(() => window.cart?.phase === 'pod', null, { timeout: 240000 }); if (job === 'portablehellbomb') await confirm(page); if (job === 'resupply') await packAll(page); if (job === 'reinforce') await wake(page); if (job === 'shield') await ride(page); if (job === 'confetti') await party(page); if (job === 'orbitalgas' || job === 'sterilizer') await sniff(page); if (job === 'orbitalsmoke') await smoke(page); if (job === 'flyby') await perform(page); if (job === 'hellbomb') await arm(page); if (job === 'warppack') await carry(page); if (DOGS.includes(job)) await race(page); }
 /** The mini-game is over and the console is back. If not, say which one it was and what it shows. */
 async function back(page, job) {
   // Drawn without a graphics chip the game's clock runs slower than the real one, so a 32 s delivery can take over a minute.
@@ -2446,6 +2461,55 @@ for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('spin') && (!p
   await shot('sheet');
   const heard = await page.heard(/HMG Emplacement/, /still going|I'm fine/); if (process.env.HEARD) console.log(heard.join('\n'));
   console.log(`ok  spin ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
+  await page.context().close();
+}
+// 3m2b. Feeding the Rocket Sentry: a real thumb that slides, a tap on a lift, one trip into the lockers, and then the rest.
+for (const [w, h] of [[390, 763], [320, 568]].filter(([w]) => run('tray') && (!process.argv[3] || +process.argv[3] === w))) {
+  const page = await open(w, h), name = `${shots}tray-${w}x${h}`;
+  await page.play('rocketsentry'); await page.listen();
+  // The test hands out the time, as with the bicycle. tests/tray.test.ts covers the clock.
+  await page.waitForFunction(() => window.trays?.tray, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const { tray } = window.trays, step = tray.step.bind(tray);
+    let ticks = 0, until = null;
+    const when = { up: (r) => r.time > 1.9, has: (r) => r.holds, blasted: (r) => r.blasts.length, flies: (r) => r.time > r.blasts[0].at + 0.25, back: (r) => !r.hit, told: (r) => r.ended && r.time > r.leavesAt + 1.4, gone: (r) => r.over };
+    tray.step = () => { const seen = []; for (let n = 0; ticks > 0 && n < 40 && !until?.(tray); n++, ticks--) { if (window.bot) window.feedOne(tray); seen.push(...step()); } if (until?.(tray)) ticks = 0; return seen; };
+    window.give = (n) => { until = null; ticks = n; };
+    window.go = (what) => { until = when[what]; ticks = 1e9; };
+    window.still = () => ticks <= 0;
+  });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const settle = async () => { await page.waitForFunction(() => window.still(), null, { timeout: 90000 }); await frames(); };
+  const go = async (what) => { await page.evaluate((a) => window.go(a), what); await settle(); };
+  const give = async (n) => { await page.evaluate((k) => window.give(k), n); await page.waitForFunction(() => window.still()); };
+  const state = () => page.evaluate(() => { const { tray: r, yard: y } = window.trays; return { man: { ...r.man }, holds: r.holds, blasts: r.blasts.length, loaded: r.loaded, lift: y.toPage(2.08 * Math.sign(r.man.x), -0.45, 0.4), hint: document.querySelector('.traying .advice').textContent }; });
+  const shot = (what) => page.screenshot({ path: `${name}-${what}.png` });
+  await go('up');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.bench.traying')).opacity === '1', null, { timeout: 60000 });
+  assert.match((await state()).hint, /Slide to run/);
+  const bad = await page.evaluate(() => {
+    const box = (q) => document.querySelector(`.bench.traying ${q}`).getBoundingClientRect(), low = box('.bottom'), top = box('.top'), pause = box('.top button'), { yard: y } = window.trays;
+    return [low.bottom > innerHeight && 'gauges off the screen', low.height > 110 && 'too tall below', pause.right > innerWidth && 'pause off the screen', (y.toPage(-2.5, -0.45).x < 0 || y.toPage(2.5, -0.45).x > innerWidth) && 'the lifts do not fit', y.toPage(0, -4.95, 2).y < top.bottom && 'the lockers are behind the bar', y.toPage(0, 3.6).y > low.top && 'the bots are behind the gauges', document.documentElement.scrollWidth > innerWidth && 'scrolls sideways',
+      [...document.querySelectorAll('.traying .gauge')].some((e) => e.scrollWidth > e.clientWidth + 1) && 'words do not fit', (getComputedStyle(document.querySelector('.bench.traying .clock')).display === 'none') === window.trays.tray.timed && 'clock is wrong for this level'].filter(Boolean);
+  });
+  assert.deepEqual(bad, []); await shot('start');
+  // A thumb low on the glass slides up and away from the sentry, and so do they. It lets go, and they stop.
+  let s = await state(); const from = s.man, out = Math.sign(from.x);
+  await page.touch('touchStart', [[w * 0.5, h * 0.75]]); await page.touch('touchMove', [[w * 0.5 + 12 * out, h * 0.75 - 20]]); await page.touch('touchMove', [[w * 0.5 + 20 * out, h * 0.75 - 40]]); await give(20); await frames(); await shot('slides'); s = await state();
+  assert.ok((s.man.x - from.x) * out > 0.2 && s.man.z < from.z - 0.4, `a thumb should steer them: ${JSON.stringify(s.man)}`);
+  await page.touch('touchEnd', []); await give(25); const a = (await state()).man; await give(15); const b = (await state()).man; assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.02, 'they should stop when the thumb lets go');
+  // A tap on a lift sends them there, and that is enough to get a tray.
+  s = await state(); await page.touch('touchStart', [[s.lift.x, s.lift.y]]); await page.touch('touchEnd', []); await frames(); await go('has'); assert.equal((await state()).holds, 'rockets'); await shot('has');
+  // And now stay right behind it.
+  await page.evaluate(() => { const { tray: r } = window.trays, step = r.step; window.stay = true; r.step = () => { if (window.stay && !r.hit) { r.man.x = r.spot.x * 1.4; r.man.z = r.spot.z * 1.4; } return step(); }; });
+  await go('blasted'); await page.evaluate(() => { window.stay = false; }); await go('flies'); await shot('flies'); await go('back'); await shot('back'); assert.equal((await state()).blasts, 1);
+  await page.evaluate(`window.feedOne = ${feedOne}; window.bot = true`); await go('told'); await page.waitForSelector('.traying .verdict', { timeout: 60000 }); await shot('end');
+  const verdict = await page.locator('.traying .verdict').innerText(); assert.match(verdict, /bots down.*Into the lockers: once/s);
+  await page.evaluate(() => window.go('gone')); await page.locator('.last-run').waitFor({ timeout: 60000 });
+  const said = await page.locator('.last-run').innerText(); assert.match(said, /of \d+ bots, fed \d+ trays, and the crew flew once/);
+  assert.deepEqual(page.errors, []); await shot('sheet');
+  const heard = await page.heard(/Rocket Sentry/, /Stay out of the red|lights|lockers/); if (process.env.HEARD) console.log(heard.join('\n'));
+  console.log(`ok  tray ${w}x${h}: ${verdict.replace(/\n+/g, '. ')} ${said}`);
   await page.context().close();
 }
 // 3m3. Folding the wall: real swipes from anywhere, one wing that nobody holds, one that is caught in time, and then the belt.

@@ -71,6 +71,10 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 - Jan 1, 2027: Laser Cannon, after trying it: "This works. I need to play more for tweaks maybe but it is good. Record the lines", and then: "This is great".
 - Jan 1, 2027: Laser Sentry: "Us the laser cannon mini hame for the laser sentry too." So it is the same game, on the same bench. The barrel that moves and the look at the engineer are our additions. "Record the lines": all 11 are final recordings.
 
+## Rocket Sentry
+
+- Jan 1, 2027: Rocket Sentry: "Ideas for the rocket sentry?  I always loved how it reloads itself after it fires a tray of rounds.  So somehow working in those trays would be nice.  Also the blowback when these fire adds for good comedy." Of three ideas Scott picked the first, "Mind the back": "I think 1 works". In it somebody runs trays in behind the sentry and gets out before it fires, the safe spot keeps moving, and the blowback sends them into the lockers, a bit more singed each time. The lunch tray and UncleBob's milk were offered with it. The celebration at the end is our addition.
+
 ## Autocannon Sentry
 
 - Jan 1, 2027: Autocannon Sentry: "since it has a long muzzle it is spinning out of control and you need to get to the off switch by ducking under the muzzle as it spins?" So one finger ducks, and nothing else. The three switches, the plug and the ride on the barrel are our additions.
