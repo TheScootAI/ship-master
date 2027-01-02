@@ -290,7 +290,7 @@ export class PumpRoom {
       face.set(tap > 1.7 && tap < 3.6 ? 0.3 + 0.3 * Math.abs(Math.sin(t * 11)) : 0.04, run.burnt === 'nothing' ? -0.45 : -0.8); face.look(0, tap < 1.2 ? -0.12 : 0);
       p.head.rotation.set(tap > -0.4 && tap < 1.6 ? -0.2 : 0.02, 0.1 * Math.sin(s * 0.9), 0); draw = tap > 1.3 ? 1 : 0.3;
     } else {
-      g.smokes(talks ? 0.8 : 0.15, s); face.set(talks ? 0.12 + 0.2 * Math.abs(Math.sin(s * 9)) : 0.02, -0.55); face.look(0, -0.15);
+      g.smokes(talks ? 0.8 : 0.15, s); face.set(talks || run.telling ? 0.12 + 0.2 * Math.abs(Math.sin(s * 9)) : 0.02, -0.55); face.look(0, -0.15);
       if (talks) { p.head.rotation.set(0.05, 0.35 * Math.sin(s * 0.8), 0.04 * Math.sin(s * 2.1)); const k = 0.5 + 0.5 * Math.sin(s * 1.3); p.touch(1, body.localToWorld(new T.Vector3(0.26 + 0.1 * k, 1.28 + 0.14 * k, -0.42)), 1); }
     }
     g.ember.value += (draw - g.ember.value) * Math.min(1, step * 5);

@@ -30,7 +30,7 @@ const SINGES = 0.28, SPUTTERS = 0.9, SPARES = 1.3; // seconds of flame until it 
  * How long his stories are, in seconds: the clips `brasch-story-0` to `-4`. Change these along with a new recording. He
  * begins as soon as the cigar is out of the cup (so long after the last light), and he always gets to finish one.
  */
-export const TALES = [7.5, 5.9, 7.9, 9.2, 7.1], TELLS = OUT + 0.55;
+export const TALES = [6.5, 4.4, 7.1, 6.9, 6.2], TELLS = OUT + 0.55;
 const SHORT = 0.05, FAR = 1.25; // the flame
 const QUICK = 0.5; // the part of the time a skilled player needs
 
