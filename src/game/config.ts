@@ -581,8 +581,8 @@ export const TRAY: Record<DifficultyId, { seconds: number; bots: number; turn: n
  */
 export const GLOW: Record<DifficultyId, { seconds: number; gulps: number; warn: number; gives: number; pull: number[]; speed: number[]; every: number[]; lasts: number[] }> = {
   recruit: { seconds: Infinity, gulps: 3, warn: 0.7, gives: 1, pull: [0.5, 0.5, 0.52], speed: [0.12, 0.2, 0.28], every: [1.7, 1.6, 1.5], lasts: [1, 1, 1.1] },
-  standard: { seconds: 36, gulps: 4, warn: 0.5, gives: 0.6, pull: [0.52, 0.56, 0.6], speed: [0.16, 0.3, 0.42], every: [1.5, 1.3, 1.1], lasts: [0.9, 1, 1.1] },
-  veteran: { seconds: 34, gulps: 5, warn: 0.38, gives: 0.42, pull: [0.56, 0.62, 0.68], speed: [0.2, 0.36, 0.5], every: [1.4, 1.15, 0.95], lasts: [0.85, 0.95, 1.05] },
+  standard: { seconds: 28, gulps: 3, warn: 0.5, gives: 0.6, pull: [0.52, 0.56, 0.6], speed: [0.16, 0.3, 0.42], every: [1.5, 1.3, 1.1], lasts: [0.9, 1, 1.1] },
+  veteran: { seconds: 22, gulps: 3, warn: 0.38, gives: 0.42, pull: [0.56, 0.62, 0.68], speed: [0.2, 0.36, 0.5], every: [1.4, 1.15, 0.95], lasts: [0.85, 0.95, 1.05] },
 };
 
 /**
