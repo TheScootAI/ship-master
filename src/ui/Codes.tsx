@@ -21,6 +21,7 @@ import { contained } from './glow';
 import { crossed } from './jet';
 import { railed } from './latch';
 import { mellowed } from './hush';
+import { pumped as grown } from './curl';
 import { folded } from './fold';
 import { thrown } from './fling';
 import { bounced } from './catch';
@@ -84,6 +85,7 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastPump) return pumped(g.lastPump);
   if (g.lastGlow) return contained(g.lastGlow);
   if (g.lastJet) return crossed(g.lastJet);
+  if (g.lastCurl) return grown(g.lastCurl);
   if (g.lastLatch) return railed(g.lastLatch);
   if (g.lastHush) return mellowed(g.lastHush);
   if (g.lastTray) return loaded(g.lastTray);

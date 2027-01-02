@@ -169,6 +169,16 @@ export function dress(o: Outfit, palette: Palette = UNIFORM): T.BufferGeometry {
   suits.set(key, g); return g;
 }
 
+/** The same clothes with the sleeves torn off. Gloves and cuffs stay. */
+export function sleeveless(o: Outfit, palette: Palette): T.BufferGeometry {
+  const key = `bare ${o}${JSON.stringify(palette)}`, was = suits.get(key); if (was) return was;
+  const whole = dress(o, palette), g = new T.BufferGeometry(), { zone } = openClothes(), n = zone.length, { skinIndex: bone, skinWeight: part } = whole.attributes, hands = [ZONES.indexOf('glove'), ZONES.indexOf('cuffs')], from = whole.index!.array, keep: number[] = [], right = BONES.length - 3;
+  const arm = (i: number) => { let k = 0; for (let c = 0; c < 4; c++) { const q = bone.getComponent(i, c), b = q < 3 ? -1 : (q - 3) % right; k += part.getComponent(i, c) * (b === 0 ? 0.5 : b > 0 && b < 9 ? 1 : 0); } return k; };
+  for (let i = 0; i < from.length; i += 3) { const t = [from[i], from[i + 1], from[i + 2]]; if (t.every((v) => hands.includes(zone[v % n])) || t.every((v) => arm(v) < 0.34)) keep.push(...t); }
+  for (const [k, a] of Object.entries(whole.attributes)) g.setAttribute(k, a);
+  g.setIndex(keep); g.boundingSphere = whole.boundingSphere; suits.set(key, g); return g;
+}
+
 let threads: T.DataTexture | null = null;
 /** Twill, a few threads of it. */
 function twill(): T.DataTexture {

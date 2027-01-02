@@ -1,6 +1,8 @@
 almo-loot-0
 almo-mellow-0
 axeboy-mellow-0
+almo-missiles-0
+axeboy-missiles-0
 ballgame-loot-0
 ballgame-mellow-0
 crew-hushbang-0
@@ -18,6 +20,19 @@ crew-hushzap-0
 crew-hushzap-1
 fibi-mellow-0
 firo-mellow-0
+ballgame-missiles-0
+brasch-commandos-0
+crew-curlbonk-0
+crew-curlbonk-1
+crew-curlhalf-0
+crew-curllate-0
+crew-curllie-0
+crew-curlpose-0
+crew-curlpump-0
+crew-curlstart-0
+crew-curlswap-0
+fibi-missiles-0
+firo-missiles-0
 frank-howmany-0
 frank-howmany-1
 frank-ohright-0
@@ -39,3 +54,7 @@ ship-deescalator-0
 ship-hushbad-0
 ship-hushgood-0
 unclebob-mellow-0
+ship-commando-0
+ship-curlbad-0
+ship-curlgood-0
+unclebob-missiles-0

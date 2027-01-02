@@ -6,7 +6,7 @@ One section for each: how it plays, and where its rules, numbers, place and scre
 
 ### How a call goes
 
-All 81 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
+All 82 stratagems in the rack have their mini-game. The orbital strikes are played on a crew monitor with a thermal view of the ground; Eagle runs are flown in daylight. Tap a stratagem on the Codes screen to play its mini-game on its own; a shift that is on waits for you. "Reset the game" at the end of that screen starts over as a new player (`src/ui/Reset.tsx`, `startOver` in `App.tsx`): it clears all that is kept except the sound and time limit settings, and loads the page again.
 
 The first call of a new player comes with a lesson: enter the code, then find the matching stratagem and tap it. Once a code is in, on every call, a message covers the arrow keys and says to tap the stratagem (`pick` in `src/ui/Pad.tsx`), so the card does not say that again. The second call adds that whoever recognizes a code can skip the arrows. A yellow card over the windows says what to do and the part of the desk it is about lights up, only while you are at the console and not over the menu, but nothing is locked, so a player who knows it all just plays and never sees the rest (`src/ui/Lesson.tsx`). A reset brings it back.
 
@@ -147,6 +147,16 @@ Five of the crew sit in a circle on pillows (`src/game/hush.ts`, `HUSH` in `src/
 Pull while they breathe in, after a short moment that is free (`grace`), and the grenade gets upset (`temper`). Too upset with death in it: a bang, and a new grenade. Too upset with peace half in: a shock, and the peace has to go in again. Upset fades when the thumb lets go. Each time somebody is upset the circle breathes faster for a while. With a warning on the screen first, somebody sneezes or the ship's guns fire, and everybody gasps, which is breathing in (`gasps`). Recruit has no clock. The score is mostly grenades, then how seldom the circle was upset, then time left (`result`). The up and down arrow keys work too.
 
 At the end all six go off at once to see if they work, and the whole circle falls asleep smiling. If the time ran out, the ones that are left still have death in them. The room is `src/scene/commune.ts` (the rainbow is in the shader of the wall, `paint`), the launcher and the grenades `src/scene/deescalator.ts`, sitting cross-legged is `lotus` in `src/scene/crew.ts`, the screen `src/ui/HushView.tsx`. Test with `node tests/browser.mjs hush 390`; `tests/breather.ts` plays it by itself.
+
+### Commando: pump up first
+
+Nobody in the crew has the arms for a Commando, so they go to the gym (`src/game/curl.ts`, `CURL` in `config.ts`). Two sets: one of them does curls, and then the other one does triceps pulldowns. A thumb anywhere (or the space bar) is the effort: hold it, and the weight goes up; let go while the marker at the side is in the green, and the rep counts. Push again while it is in the green on its way back, and that earns a bonus. It gets a little faster with every rep, and the green is never quite in the same place.
+
+Let go too early or too late and the rep does not count. Hold on all the way and the bar hits his chin, or the other one's knees, which takes a moment. Pushing again before the weight has come back far enough is half a rep, and those don't count. Six reps a set on Recruit, which has no clock, and eight on the other two.
+
+Every rep makes the arms thicker, from 21 to 58 centimeters. `src/scene/brawn.ts` takes the sleeves off a `Person` and puts on arms that can grow and flex. Everything heavy in the room is a Commando: the weights of the barbell, the pile of the machine, and the row along the wall. At the end the two of them pose for a picture, one of them with a Commando on his shoulder, and then General Brasch wants to know where all the Commandos went. Whoever did nothing poses as well, with the arms that he came with.
+
+The room is `src/scene/irongym.ts`, the launcher `src/scene/commando.ts`, the film posters `src/scene/posters.ts` (made by `tools/gym-posters.py` from pictures of our own model), the screen `src/ui/CurlView.tsx`. Test with `node tests/browser.mjs curl 390`; `tests/lifter.ts` plays it by itself.
 
 ### Railgun: lock the rails
 
