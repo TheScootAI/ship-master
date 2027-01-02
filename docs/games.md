@@ -142,7 +142,7 @@ At the end the engineer crosses out JET, writes JUMP, and the pack makes its las
 
 ### Railgun: lock the rails
 
-The RS-422 stands on end over the hole it will leave through, and its two rails stick out at the top (`src/game/latch.ts`, `LATCH` in `src/game/config.ts`). Each has to go down onto its spring, catch by catch: four for each rail on Recruit, five otherwise. Pull a handle down with a thumb and let go while the catch is around the arm. The gap between the jaws is exactly as wide as the arm may be off (`room`), and they turn green while it is in there.
+The RS-422 stands on end over the hole it will leave through, and its two rails stick out at the top (`src/game/latch.ts`, `LATCH` in `src/game/config.ts`). Each has to go down onto its spring, catch by catch: five for each rail on Recruit, six otherwise. Pull a handle down with a thumb and let go while the catch is around the arm. The gap between the jaws is exactly as wide as the arm may be off (`room`), and they turn green while it is in there.
 
 Let go beside it, pull too far past it (`PAST`) or hold it for too long (`holds`, never on Recruit), and the rail shoots up, hits the crew member on the forehead and falls back onto its last catch. What is locked stays locked. A small pull that is let go again is no mistake. Further down the catches go up and down (`sways`, `pace`) and the springs need more thumb for the same way (`stiff`). The rails can be done in any order, or both at once with two thumbs. Left and right choose a rail, and the down arrow pulls it for as long as it is held. The score is mostly catches, then time left, then how seldom a rail got away (`result`).
 
