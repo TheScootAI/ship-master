@@ -261,7 +261,7 @@ async function shoot(s: Shot): Promise<string[]> {
   const dipper = run instanceof SpearRun && s.steer !== 'none' ? (s.steer === 'rough' ? new Dipper(run, 0.6, false, 4) : new Dipper(run)) : null;
   const copilot = run instanceof FerryRun && s.steer !== 'none' ? new Copilot(run, ...(s.steer === 'rough' ? [0.8, 1.6, 5] as const : [] as const)) : null;
   const loader = run instanceof TrayRun && s.steer !== 'none' ? new Loader(run, s.steer !== 'rough') : null;
-  const holder = run instanceof GlowRun && s.steer !== 'none' ? new Holder(run, s.steer !== 'rough', s.steer === 'rough' ? 3.2 : 5) : null;
+  const holder = run instanceof GlowRun && s.steer !== 'none' ? new Holder(run, s.steer !== 'rough') : null;
   const turner = run instanceof ParryRun && s.steer !== 'none' ? new Turner(run, s.steer === 'rough' ? 0.75 : 0.25) : null;
   const washer = run instanceof WashRun && s.steer !== 'none' ? new Washer(run, 3, s.steer === 'rough' ? 0 : 0.3) : null;
   const dodger = run instanceof DodgeRun && s.steer !== 'none' ? new Dodger(run, s.steer === 'rough' ? 0.16 : 0.3) : null;

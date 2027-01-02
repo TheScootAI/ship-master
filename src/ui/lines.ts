@@ -253,8 +253,8 @@ export const LINES = {
   crew: {
     speargo: ['Stick it in his backside. When it glows, it goes in the case.'], spearfelt: ['He felt that! Pull it out!'], spearlooks: ['He\'s looking. Act natural.'],
     spearkick: ['Ow! Right in the democracy!', 'He kicks! Why does nobody say that he kicks?'], speardone: ['Oh no. He was saving one.'],
-    glowstart: ['Draw rings around it! Every ring makes it smaller!'], glowsnap: ['It bites! Wait for the red one to go away!'], glowsmaller: ['It\'s shrinking! And it\'s getting angry!', 'Nearly there! It knows!'],
-    glowloose: ['It shook one off! Keep them coming!'], glowlate: ['It doesn\'t fit! Push! Push!'],
+    glowstart: ['I\'ve got the beam on it! You steer it into the funnel!'], glowsnap: ['Ow. When it turns red, let go!', 'I said let go! Red means let go!'],
+    glowgulp: ['It swallowed some! Look how small it is!', 'That\'s it! Get the rest in there!'], glowlate: ['It doesn\'t fit! Push! Push!'], glowhat: ['Is there something on my head?'],
     traystart: ['You run, I carry! Stay out of the red!'], traymilk: ['That was UncleBob\'s milk. I was never here.'], traylunch: ['Hey! Who loaded the sausages?'], traydry: ['It\'s empty! Why is it looking at me?'],
     trayblast: ['I\'m fine! Who turned off the lights?', 'I can smell colors.', 'Could somebody move the lockers?'], traydone: ['That\'s all of them! I\'ll just stand here for a second.'], trayoh: ['Oh no.'], traylast: ['Tell my mother I was wearing clean underwear.', 'Still the best sentry we have.', 'It\'s nice in here. Quiet.'],
     stowstart: ['It goes in like a blanket! Back and forth!'], stowtwist: ['Stop! It\'s twisted! Give it a flick!', 'Another twist! Who winds these?!'], stowtight: ['Don\'t pull! Now it\'s angry!'], stowfull: ['That\'s full! Cut it at the yellow one!'], stowmiscut: ['Close enough! Sit on the lid!'],

@@ -6,11 +6,12 @@ axeboy-starlight-0
 ballgame-hovered-0
 ballgame-loot-0
 ballgame-starlight-0
+crew-glowgulp-0
+crew-glowgulp-1
+crew-glowhat-0
 crew-glowlate-0
-crew-glowloose-0
-crew-glowsmaller-0
-crew-glowsmaller-1
 crew-glowsnap-0
+crew-glowsnap-1
 crew-glowstart-0
 crew-washeagle-0
 crew-washfall-0

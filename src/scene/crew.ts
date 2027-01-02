@@ -425,6 +425,13 @@ export class Person {
     this.head.rotation.set(-back * 0.72 + 0.02 * breath, 0, 0);
     this.hands(0.5); this.feet(0);
   }
+  /** Holding on to something that pulls: leaning back, legs apart. `hard` 0 to 1 is how much it pulls, `air` 0 to 1 is off the floor, and then the legs run for nothing. `low` 0 to 1 is how deep the knees go, to get up. The hands come after this, with `clasp` or `touch`. */
+  tug(t: number, hard: number, air: number, low = 0): void {
+    const shake = 0.02 * hard * Math.sin(t * 31), ground = 1 - air, run = Math.sin(t * 15);
+    this.hips.position.set(0, 0.88 - 0.07 * hard * ground - 0.84 * (1 - Math.cos(low)), 0); this.hips.rotation.set(0.1 + 0.16 * hard + shake, 0, 0); this.chest.rotation.set(0.05 + 0.14 * hard, 0, 0);
+    this.legs.forEach((l, i) => { const s = i ? 1 : -1, ahead = i ? 1 : -1; l.top.rotation.set((ahead > 0 ? 0.42 + 0.12 * hard : -0.42) * ground - 0.08 + low + air * (0.35 + 0.75 * run * s), 0, s * (0.13 + 0.06 * hard)); l.low.rotation.set((ahead > 0 ? -0.42 - 0.1 * hard : -0.28) * ground - 2 * low - air * (0.75 - 0.5 * run * s), 0, 0); });
+    this.head.rotation.set(0.1 - 0.16 * hard, 0, 0); this.hands(1.2); this.feet(ground);
+  }
   /** Beside himself. Both hands wring in front of the chest, and he bounces. `lean` 0 to 1 is over the desk, `turn` which way he looks. */
   fidget(t: number, lean: number, turn: number, joy: number): void {
     const hop = Math.abs(Math.sin(t * 7)) * joy;
