@@ -14,6 +14,7 @@ import { GlowRun, type GlowEvent, type GlowResult } from './glow';
 import { LatchRun, type LatchEvent, type LatchResult } from './latch';
 import { CigarRun, TALES , type CigarEvent, type CigarResult } from './cigar';
 import { ParryRun, type ParryEvent, type ParryResult } from './parry';
+import { WashRun, type WashEvent, type WashResult } from './wash';
 import { DodgeRun, type DodgeEvent, type DodgeResult } from './dodge';
 import { BellRun, type BellEvent, type BellResult } from './bell';
 import { PumpRun, type PumpEvent, type PumpResult } from './pump';
@@ -114,6 +115,8 @@ export interface Drop {
   shield: PedalResult | null;
   /** A shield to carry: how its test went. */
   parry?: ParryResult;
+  /** A Hover Pack: how the windows look now. */
+  wash?: WashResult;
   /** A Hellbomb that left without its heart. */
   dud: boolean;
   /** A drone backpack: how its Guard Dog did in training. */
@@ -155,7 +158,7 @@ const STRIKES: Record<StrikeKind, new (...a: ConstructorParameters<typeof LaserR
 /** Enough of a shift to go on with it after the page has had to start over. */
 export interface KeptShift { level: DifficultyId; stats: Game['stats']; mission?: KeptMission; spent?: AmmoId[]; call: { diver: string; stratagemId: string } }
 
-export type GameEvent = 'goal' | FerryEvent | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SewEvent | SpearEvent | PumpEvent | CigarEvent | BellEvent | TrayEvent | GlowEvent | LatchEvent | ParryEvent | DodgeEvent | FeedEvent | SeekEvent | ZeroEvent | PrismEvent | FrankEvent | RunEvent;
+export type GameEvent = 'goal' | WashEvent | FerryEvent | PickupEvent | LiftEvent | 'arrow' | 'wrong-arrow' | 'decoded' | 'locked-right' | 'locked-wrong' | 'switch' | 'landed' | 'next-call' | 'run-done' | 'computer-back' | 'dead-key' | 'paid' | 'unpaid' | 'fined' | LoadEvent | StowEvent | CartEvent | DrillEvent | RearmEvent | WireEvent | MinesEvent | CloneEvent | PackEvent | PedalEvent | StinkEvent | RaceEvent | ConfettiEvent | StashEvent | FlybyEvent | CoreEvent | FluidEvent | SpinEvent | FoldEvent | FlingEvent | CatchEvent | CramEvent | SewEvent | SpearEvent | PumpEvent | CigarEvent | BellEvent | TrayEvent | GlowEvent | LatchEvent | ParryEvent | DodgeEvent | FeedEvent | SeekEvent | ZeroEvent | PrismEvent | FrankEvent | RunEvent;
 
 /** The story General Brasch told last on this visit, so that the next one is another. */
 let told = -1;
@@ -200,6 +203,7 @@ export class Game {
     glow: (g, diver, requestId) => g.startGlow(diver, requestId),
     latch: (g, diver, requestId) => g.startLatch(diver, requestId),
     parry: (g, diver, requestId, id) => g.startParry(id as ShieldKind, diver, requestId),
+    wash: (g, diver, requestId) => g.startWash(diver, requestId),
     dodge: (g, diver, requestId) => g.startDodge(diver, requestId),
     feed: (g, diver, requestId) => g.startFeed('beltlauncher', diver, requestId),
     seek: (g, diver, requestId, id) => g.startSeek(id as SeekerKind, diver, requestId),
@@ -283,6 +287,9 @@ export class Game {
   lastCigar: (CigarResult & { requestId: number }) | null = null;
   parry: ParryRun | null = null;
   lastParry: (ParryResult & { requestId: number }) | null = null;
+  /** The windows of the hangar bay that get washed with a Hover Pack, if any. */
+  wash: WashRun | null = null;
+  lastWash: (WashResult & { requestId: number }) | null = null;
   /** The Autocannon Sentry that will not stop turning, if any. */
   dodge: DodgeRun | null = null;
   lastDodge: (DodgeResult & { requestId: number }) | null = null;
@@ -411,7 +418,7 @@ export class Game {
   }
 
   /** The mini-game that is on, or the flight down or home. This is the one list of them: the screens and the checks in tests/ ask here. While there is one, the console waits. */
-  get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.cigar ?? this.bell ?? this.tray ?? this.glow ?? this.latch ?? this.parry ?? this.dodge ?? this.feed ?? this.seek ?? this.zero ?? this.prism ?? this.stow ?? this.frank ?? this.ferry ?? this.lift; }
+  get job() { return this.run ?? this.load ?? this.cart ?? this.drill ?? this.rearm ?? this.wire ?? this.mines ?? this.clone ?? this.pack ?? this.pedal ?? this.stink ?? this.race ?? this.confetti ?? this.stash ?? this.flyby ?? this.core ?? this.fluid ?? this.spin ?? this.fold ?? this.fling ?? this.sheet ?? this.cram ?? this.sew ?? this.spear ?? this.pump ?? this.cigar ?? this.bell ?? this.tray ?? this.glow ?? this.latch ?? this.parry ?? this.wash ?? this.dodge ?? this.feed ?? this.seek ?? this.zero ?? this.prism ?? this.stow ?? this.frank ?? this.ferry ?? this.lift; }
   get away(): boolean { return !!this.job; }
 
   /** They want to go home: their code, and then the call to Frank. */
@@ -464,6 +471,7 @@ export class Game {
       else if (this.glow) this.stepGlow(this.glow);
       else if (this.latch) this.stepLatch(this.latch);
       else if (this.parry) this.stepParry(this.parry);
+      else if (this.wash) this.stepWash(this.wash);
       else if (this.dodge) this.stepDodge(this.dodge);
       else if (this.feed) this.stepFeed(this.feed);
       else if (this.seek) this.stepSeek(this.seek);
@@ -1022,6 +1030,22 @@ export class Game {
     this.settle(this.lastParry.score);
   }
 
+
+  private startWash(diver: string, requestId: number): void {
+    this.lastWash = null;
+    this.runFor = requestId;
+    this.wash = new WashRun(this.difficulty, this.rng.int(2 ** 31), diver);
+  }
+  private stepWash(wash: WashRun): void {
+    for (const e of wash.step()) this.changed(e);
+    if (!wash.over) return;
+    this.lastWash = { ...wash.result, requestId: this.runFor };
+    if (this.waiting) this.waiting.wash = this.lastWash;
+    this.wash = null;
+    this.launch();
+    this.changed('run-done');
+    this.settle(this.lastWash.score);
+  }
 
   private startDodge(diver: string, requestId: number): void {
     this.lastDodge = null;

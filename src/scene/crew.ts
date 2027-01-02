@@ -513,6 +513,19 @@ export class Person {
     this.head.rotation.set(much && k > 0.45 ? 0.55 * (1 - drop * 0.6) : -0.12, 0, much && k > 0.45 ? 0.3 : 0);
     this.hands(0.2); this.feet(0.5 + 0.5 * drop);
   }
+  /** Something that is worn on the back, and goes wherever the back goes. The shoulders are at 0.4. */
+  strap(pack: T.Object3D): void { this.chest.add(pack); }
+  /** Hanging from a pack that flies: the legs trail behind the way they go (`side`, `up`, in meters a second) and do not know what to do. Arms come after this, with `clasp` or `touch`. */
+  hover(t: number, side: number, up: number): void {
+    this.squat(0, 0.08);
+    this.legs.forEach((l, i) => { const k = Math.sin(t * 2.1 + i * 2.2), s = i ? 1 : -1; l.top.rotation.set(0.24 + 0.1 * k + 0.05 * up, 0, s * 0.07 - Math.max(-0.4, Math.min(0.4, side * 0.075))); l.low.rotation.set(-0.5 - 0.16 * k - 0.1 * Math.max(-2, Math.min(3, up)), 0, 0); });
+    this.chest.rotation.set(-0.05, 0, 0.02 * Math.sin(t * 1.7)); this.head.rotation.set(0.28, 0, 0); this.feet(0.25);
+    this.arms.forEach((a, i) => { a.top.rotation.set(0.3, 0, (i ? 1 : -1) * 0.3); a.low.rotation.set(0.5, 0, 0); });
+  }
+  /** Up against a window, to see better. `k` 0 to 1 is how near the nose is. The hands come after this, with `touch`. */
+  peer(k: number, t: number): void {
+    this.squat(0.02 + 0.02 * Math.sin(t * 3) * k, 0.12); this.chest.rotation.set(-0.16 * k, 0, 0.03 * Math.sin(t * 2.2)); this.head.rotation.set(0.14 * k, 0.1 * Math.sin(t * 1.9) * k, 0); this.hands(0.05);
+  }
   /** From a bar, by both hands, which are at `HANG` over the feet. */
   dangle(t: number): void {
     this.squat(0, 0.03);

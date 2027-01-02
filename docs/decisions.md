@@ -87,6 +87,10 @@ Where two differ, the later one counts. Numbers and names are from the day of th
 
 - Jan 1, 2027: Autocannon Sentry: "since it has a long muzzle it is spinning out of control and you need to get to the off switch by ducking under the muzzle as it spins?" So one finger ducks, and nothing else. The three switches, the plug and the ride on the barrel are our additions.
 
+## Hover Pack
+
+- January 2, 2027: "How about they are using the hover packs to wash the inside of the windows in the hanger bay and then someone yells that they need one to send down to the planet."
+
 ## Spear and W.A.S.P.
 
 - Dec 31, 2026: Spear and W.A.S.P.: "For these lock on ones there should be something about tuning the lock on process. Like you need to move the circle to a group of targets and friendlys and then touch to put the triangle on only the enemies to teach it what it should lock onto." So both share one game, `src/game/seek.ts`. Then: "Are there bots in cardboard boxes of helldivers?  Or a hulk with a mech disguise?" So there are both.
