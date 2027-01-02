@@ -19,6 +19,7 @@ import { broken } from './spin';
 import { loaded } from './tray';
 import { contained } from './glow';
 import { crossed } from './jet';
+import { railed } from './latch';
 import { folded } from './fold';
 import { thrown } from './fling';
 import { bounced } from './catch';
@@ -82,6 +83,7 @@ export function outcome(g: Game): [string, string] | null {
   if (g.lastPump) return pumped(g.lastPump);
   if (g.lastGlow) return contained(g.lastGlow);
   if (g.lastJet) return crossed(g.lastJet);
+  if (g.lastLatch) return railed(g.lastLatch);
   if (g.lastTray) return loaded(g.lastTray);
   if (g.lastBell) return belled(g.lastBell);
   if (g.lastWash) return washed(g.lastWash);
