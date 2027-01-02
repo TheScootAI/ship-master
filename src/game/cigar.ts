@@ -2,7 +2,7 @@ import { CIGAR, SHARED, UNTIMED, type DifficultyId } from './config';
 import type { Point } from './parts';
 import { Rng } from './rng';
 
-export type CigarEvent = 'flame-on' | 'flame-off' | 'cigar-asks' | 'cigar-story' | 'cigar-warm' | 'draw-soon' | 'draw-in' | 'singe' | 'cigar-lit' | 'cigar-boom' | 'cigar-tea' | 'cigar-last' | 'cigar-late' | 'match-on' | 'foam-on' | 'flame-learned' | 'sentry-sorry' | 'sentry-sent' | 'cigar-told';
+export type CigarEvent = 'flame-on' | 'flame-off' | 'cigar-story' | 'cigar-warm' | 'draw-soon' | 'draw-in' | 'singe' | 'cigar-lit' | 'cigar-boom' | 'cigar-tea' | 'cigar-last' | 'cigar-late' | 'match-on' | 'foam-on' | 'flame-learned' | 'sentry-sorry' | 'sentry-sent' | 'cigar-told';
 export interface CigarResult { diver: string; /** How often he got a light, of LIGHTS, and how often he got more than that. */ lit: number; singes: number; late: boolean; score: number }
 
 /** How often he needs a light. */
@@ -174,7 +174,6 @@ export class CigarRun {
     this.time += dt;
     const { time: t, rules } = this, passed = (at: number) => was < at && t >= at;
     if (this.push.x || this.push.y) this.aim(this.target.x + this.push.x * dt * 0.8, this.target.y + this.push.y * dt * 0.8);
-    if (passed(OPENS)) this.events.push('cigar-asks');
     if (this.round === 1 && this.doneAt === Infinity) {
       if (!this.tales ? passed(this.litAt + TELLS) : this.open && this.tales < TALES.length && this.heat < 0.5 && t > this.began + TALES[this.tale] + 1) { if (this.tales++) this.tale = (this.tale + 1) % TALES.length; this.began = t; this.events.push('cigar-story'); }
       if (this.full < Infinity && t > this.began + TALES[this.tale] - 0.9) { this.full = Infinity; this.next(t); }

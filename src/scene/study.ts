@@ -207,7 +207,7 @@ export class Study {
     this.match.scale.setScalar(lights > 0.05 ? 1 : 0.001);
 
     // His face: he talks, he enjoys it, and not much else gets through to him.
-    const enjoys = after < ENJOYS + 0.2 ? smooth(0, 0.2, after) * (1 - smooth(ENJOYS - 0.1, ENJOYS + 0.2, after)) : won ? smooth(LEARNED + 0.2, LEARNED + 0.5, done) * (1 - smooth(LEARNED + 1.3, LEARNED + 1.6, done)) : 0, mouth = tells && !run.gasp && hurt > 0.5 ? (run.telling ? 0.16 + 0.36 * Math.abs(Math.sin(s * 8.3) * Math.sin(s * 2.9 + 1)) : run.round === 0 && t > OPENS && t < OPENS + 2.9 ? 0.06 + 0.16 * Math.abs(Math.sin(s * 9)) : 0.02) : 0.02;
+    const enjoys = after < ENJOYS + 0.2 ? smooth(0, 0.2, after) * (1 - smooth(ENJOYS - 0.1, ENJOYS + 0.2, after)) : won ? smooth(LEARNED + 0.2, LEARNED + 0.5, done) * (1 - smooth(LEARNED + 1.3, LEARNED + 1.6, done)) : 0, mouth = tells && !run.gasp && hurt > 0.5 ? (run.telling ? 0.16 + 0.36 * Math.abs(Math.sin(s * 8.3) * Math.sin(s * 2.9 + 1)) : run.round === 0 && t > 0.1 && t < 3.6 ? 0.06 + 0.16 * Math.abs(Math.sin(s * 9)) : 0.02) : 0.02;
     face.set(Math.max(mouth, 0.95 * boom, hurt < 0.5 && run.singes ? 0.25 : 0), hurt < 0.5 && run.singes ? 0.6 : -0.5 + 0.3 * run.gasp - 0.3 * enjoys + 0.5 * boom, Math.max(0.85 * enjoys, 0.45 * draws, foamed * (1 - smooth(FOAMED, FOAMED + 0.5, done)))); face.look(foamed && done < TURNS + 1 ? 0.5 : -0.1, draws ? -0.35 : story ? 0.05 : -0.05);
 
     // How it glows. What is dark is as black as coal.

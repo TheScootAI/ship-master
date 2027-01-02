@@ -284,7 +284,6 @@ export function comment(e: GameEvent, game: Game): void {
     case 'bell-pod': return say('crew', 'bellpack', Rank.Talk);
     case 'bell-last': return say('crew', 'belllast', Rank.Alert);
     case 'hammer-away': if (!game.bell!.result.rang) return; say('crew', 'bellprize', Rank.Talk); return say('ship', 'noduck', Rank.Talk, said.get('crew-bellprize')); // and the computer has the answer
-    case 'cigar-asks': return say('brasch', 'light', Rank.Alert);
     case 'cigar-story': return say('brasch', 'story', Rank.Alert, game.cigar!.tale); // nothing stops him, not even his own hair on fire
     case 'singe': return game.cigar!.telling ? undefined : say('brasch', 'singed', Rank.Alert, Math.min(3, game.cigar!.singes) - 1);
     case 'cigar-lit': return game.cigar!.doneAt < Infinity ? say('brasch', 'lit', Rank.Alert) : undefined; // and then somebody cuts in
@@ -624,7 +623,7 @@ export function begin(game: Game, rank = Rank.Alert): void {
   if (game.cram) return say('ship', 'airburstlauncher', rank);
   if (game.sew) { say('ship', 'trueflag', rank); return say('crew', 'sewstart'); }
   if (game.spear) { say('ship', 'speargun', rank); return say('crew', 'speargo'); }
-  if (game.cigar) return say('ship', 'flamesentry', rank);
+  if (game.cigar) return say('brasch', 'light', rank); // the general himself, at once: Scott was half done before he had asked
   if (game.pump) return say('ship', 'cremator', rank);
   if (game.parry) { say('ship', game.parry.shield, rank); return say('crew', 'parrystart'); }
   if (game.dodge) { say('ship', 'autocannonsentry', rank); return say('crew', 'dodgestart'); }
