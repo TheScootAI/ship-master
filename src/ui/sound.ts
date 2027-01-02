@@ -1246,6 +1246,18 @@ case 'bar-up': return [392, 494, 587].forEach((f, i) => tone(f, f * 1.01, i * 0.
     case 'bell-hit': rush(900, 70, 0, 0.16, 1); tone(120, 44, 0, 0.18, 'sine', 0.5); clang(190, 0.01, 0.12); return tone(260, 260 + step * 95, 0.05, 0.25 + 0.05 * step, 'sine', 0.13); // and up goes the puck, with a whistle
     case 'bell-foot': rush(700, 90, 0, 0.12, 0.8); tone(100, 50, 0, 0.14, 'sine', 0.45); return tone(520, 1250, 0.12, 0.28, 'sawtooth', 0.07);
     case 'bell-top': return step > 9 ? [0, 0.16, 0.32].forEach((t) => tone(1240, 1235, t, 0.05, 'triangle', 0.05)) : tone(420, 300, 0, 0.18, 'triangle', 0.08); // so close, and not a sound from the bell
+    // The light hums higher the smaller it gets, and every ring is one note up the same ladder.
+    case 'glow-ring': { const f = 262 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][Math.min(12, step)] / 12); rush(2600, 5200, 0, 0.12, 0.12); tone(f, f, 0, 0.5, 'sine', 0.24); tone(f * 1.5, f * 1.5, 0.05, 0.4, 'sine', 0.1); return tone(f * 3, f * 3, 0.07, 0.25, 'triangle', 0.035); }
+    case 'glow-smaller': tone(180, 620, 0.1, 0.55, 'sawtooth', 0.055); return tone(90, 310, 0.1, 0.6, 'sine', 0.25);
+    case 'glow-warn': return tone(330, 560, 0, 0.42, 'sine', 0.065);
+    case 'glow-flare': rush(500, 2100, 0, 0.3, 0.4); return tone(120, 70, 0, 0.3, 'sawtooth', 0.07);
+    case 'glow-snap': rush(5200, 900, 0, 0.2, 0.5); tone(1400, 190, 0, 0.16, 'square', 0.09); return [0.1, 0.17, 0.22].forEach((t) => rush(4200, 2400, t, 0.03, 0.3)); // it sizzles
+    case 'glow-loose': tone(700, 190, 0, 0.4, 'triangle', 0.16); return rush(1900, 300, 0, 0.35, 0.35);
+    case 'glow-done': return [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.12 + i * 0.09, 0.3, 'triangle', 0.14));
+    case 'glow-late': return [0, 0.26].forEach((t) => tone(233, 220, t, 0.2, 'sawtooth', 0.12));
+    case 'glow-in': rush(3000, 90, 0, 0.5, 1); tone(900, 55, 0, 0.5, 'sine', 0.5); clang(140, 0.05, 0.3); return [0.75, 0.84].forEach((t) => clang(230, t, 0.14)); // gulp, and it lies down again
+    case 'glow-dark': return tone(190, 38, 0, 1, 'sawtooth', 0.1); // somebody has switched off the sun
+    case 'glow-told': tone(58, 61, 0, 1.3, 'sawtooth', 0.1); return tone(466, 470, 0, 1.1, 'sine', 0.05);
     // Each tray holds sixteen, and they leave in pairs: a crack at the front, and a roar at the back.
     case 'rocket-warn': clang(260, 0, 0.08); return [0, 0.17, 0.34, 0.51].forEach((t, i) => tone(740 + i * 110, 760 + i * 110, t, 0.09, 'square', 0.055));
     case 'rocket-fire': rush(3200, 260, 0, 0.42, 0.75); rush(700, 60, 0, 0.5, 0.9); return tone(150, 38, 0, 0.3, 'square', 0.24);
